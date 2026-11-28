@@ -28,6 +28,7 @@ mod lyrics;
 mod measure;
 mod models;
 mod motion;
+mod pace;
 mod recent;
 mod serial;
 mod served;

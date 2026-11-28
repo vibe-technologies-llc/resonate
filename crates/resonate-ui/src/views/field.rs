@@ -206,6 +206,7 @@ pub(crate) struct Field {
     scrolled_by: Pixels,
     dragging: bool,
     holds_focus: bool,
+    window_active: bool,
     lit: bool,
     blink: Task<()>,
     catches: Option<fn(&str) -> bool>,
@@ -228,6 +229,13 @@ impl Field {
             .detach();
         cx.on_blur(&focus, window, |this, _, cx| this.drop_the_caret(cx))
             .detach();
+        cx.observe_window_activation(window, |this, window, cx| {
+            this.window_active = window.is_window_active();
+            if this.holds_focus {
+                this.touched(cx);
+            }
+        })
+        .detach();
 
         Self {
             edit: Edit::default(),
@@ -240,6 +248,7 @@ impl Field {
             scrolled_by: px(0.0),
             dragging: false,
             holds_focus: false,
+            window_active: window.is_window_active(),
             lit: false,
             blink: Task::ready(()),
             catches: None,
@@ -307,7 +316,8 @@ impl Field {
 
     fn touched(&mut self, cx: &mut Context<Self>) {
         self.lit = true;
-        if self.holds_focus {
+        self.blink = Task::ready(());
+        if self.holds_focus && self.window_active {
             self.blink = cx.spawn(async move |this, cx| {
                 loop {
                     let half = cx.update(|cx| cx.global::<ResonateApp>().caret.half());
@@ -317,8 +327,12 @@ impl Field {
                         .await;
 
                     let shown = this.update(cx, |this, cx| {
-                        this.lit = half.is_none() || !this.lit;
-                        cx.notify();
+                        let lit = half.is_none() || !this.lit;
+
+                        if lit != this.lit {
+                            this.lit = lit;
+                            cx.notify();
+                        }
                     });
                     if shown.is_err() {
                         return;

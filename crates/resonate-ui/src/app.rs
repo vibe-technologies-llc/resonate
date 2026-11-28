@@ -22,7 +22,7 @@ use resonate_core::{
 use resonate_engine::{
     ArtRead, BitRate, Command, CommandKind, Event, Learnt, MediaInfo, NodeName, Outcome,
     OutputSettings, PlaybackState, Player, PlayerState, QueueRows, Queued, SinkId, SinkInfo,
-    StreamDigest, Tapped, TrackState, Zones,
+    StreamDigest, Tapped, TrackState, Watched, Zones,
 };
 use resonate_eq::Corrected;
 use resonate_library::{
@@ -45,6 +45,7 @@ use crate::{
         AtSide, Consulted, Drawn, FirstRead, Forget, Magnifying, Picture, Scale, drawn_within,
         held, magnified_of,
     },
+    pace::{self, POLL_INTERVAL, Pace, Poll, Presses, Woken},
     recent::Recent,
     served::Serving,
     settings::{
@@ -57,12 +58,6 @@ use crate::{
 
 const APP_ID: &str = "resonate";
 pub(crate) const WINDOW_TITLE: &str = "Resonate";
-
-const POLL_INTERVAL: Duration = Duration::from_millis(16);
-
-const RESTING_POLL_INTERVAL: Duration = Duration::from_millis(64);
-
-const QUIET_POLLS_BEFORE_RESTING: u32 = 30;
 
 const WIND_DOWN_WITHIN: Duration = Duration::from_secs(10);
 
@@ -372,24 +367,30 @@ pub struct PlayerModel {
     grain: Grain,
     moved: Moved,
     player: Arc<Player>,
+    presses: Presses,
     _poll: Task<()>,
 }
 
 impl PlayerModel {
     pub fn new(player: Arc<Player>, cx: &mut Context<Self>) -> Self {
+        let presses = Presses::default();
+        let heard = presses.clone();
         let poll = cx.spawn(async move |this, cx| {
-            let mut quiet = 0_u32;
+            let mut pace = Pace::default();
+            let mut interval = POLL_INTERVAL;
             loop {
-                let interval = if quiet >= QUIET_POLLS_BEFORE_RESTING {
-                    RESTING_POLL_INTERVAL
-                } else {
-                    POLL_INTERVAL
-                };
+                let pressed = heard.heard();
 
-                cx.background_executor().timer(interval).await;
-                match this.update(cx, Self::refresh) {
-                    Ok(Poll::Quiet) => quiet = quiet.saturating_add(1),
-                    Ok(Poll::Busy) => quiet = 0,
+                if pace::waited(cx.background_executor().timer(interval), pressed).await
+                    == Woken::ByAPress
+                {
+                    pace.pressed();
+                }
+                match this.update(cx, |model, cx| {
+                    let poll = model.refresh(cx);
+                    pace.after(poll, Watched::now(), model.grain)
+                }) {
+                    Ok(next) => interval = next,
                     Err(_) => return,
                 }
             }
@@ -413,6 +414,7 @@ impl PlayerModel {
             grain: Grain::default(),
             moved: Moved::default(),
             player,
+            presses,
             _poll: poll,
         }
     }
@@ -436,6 +438,7 @@ impl PlayerModel {
             return;
         };
 
+        self.presses.press();
         match self.player.request(Command::Seek(position)) {
             Ok(outcome) => {
                 self.seeking = Some(Seeking {
@@ -681,6 +684,7 @@ impl PlayerModel {
     }
 
     pub fn send(&self, command: Command) {
+        self.presses.press();
         if let Err(error) = self.player.send(command) {
             tracing::error!(?error, "the engine refused a transport command");
         }
@@ -691,6 +695,7 @@ impl PlayerModel {
     }
 
     pub fn send_by_position_at(&self, revision: u64, command: Command) {
+        self.presses.press();
         if let Err(error) = self.player.send_if_the_queue_is_still(revision, command) {
             tracing::error!(?error, "the engine refused a transport command");
         }
@@ -828,23 +833,20 @@ impl PlayerModel {
             moved = Some(Moved::More);
         }
 
-        let busy = moved.is_some()
-            || self.seeking.is_some()
-            || self.state.playback == PlaybackState::Playing
-            || self.state.sleeping.is_some();
+        let poll = if moved.is_some() || self.seeking.is_some() {
+            Poll::Moving
+        } else if self.state.playback == PlaybackState::Playing || self.state.sleeping.is_some() {
+            Poll::Playing
+        } else {
+            Poll::Quiet
+        };
 
         if let Some(moved) = moved {
             self.moved = moved;
             cx.notify();
         }
-        if busy { Poll::Busy } else { Poll::Quiet }
+        poll
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Poll {
-    Busy,
-    Quiet,
 }
 
 fn moved_by(before: &PlayerState, after: &PlayerState) -> Moved {

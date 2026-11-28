@@ -8,7 +8,7 @@ use std::{
 
 use gpui::{Context, ScrollHandle, Task, UniformListScrollHandle, Window, prelude::*, px};
 use resonate_core::ZoneId;
-use resonate_engine::Command;
+use resonate_engine::{Command, Watched};
 use resonate_library::{Direction, RowOrder, SortOrder, is_a_followed_link};
 
 use super::{
@@ -481,9 +481,11 @@ impl RootView {
         })
         .detach();
         cx.observe_window_visibility(window, |this, visibility, _, cx| {
-            this.library.update(cx, |library, _| {
-                library.window_seen(visibility.is_visible())
-            });
+            let seen = visibility.is_visible();
+
+            watched_as_seen(seen);
+            this.library
+                .update(cx, |library, _| library.window_seen(seen));
         })
         .detach();
         cx.on_app_quit(|this, cx| {
@@ -547,5 +549,13 @@ impl RootView {
             self.settings_written
                 .change(SettingChange::Store(Setting::WindowSize(size)));
         }
+    }
+}
+
+fn watched_as_seen(seen: bool) {
+    if seen {
+        Watched::Closely.set();
+    } else {
+        Watched::Loosely.set();
     }
 }

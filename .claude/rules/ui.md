@@ -396,7 +396,10 @@ so `editing` sees it.
   maps every offset both ways; copies and cuts nothing. The input method is told marks too: `text_for_range` answers a `•` per letter and every UTF-16 range it sends or is sent counts marks (`Shown::offset_of`, `Shown::utf16_of`), and a masked field is one word (`Shown::motion`, `Field::word_selected_at`: a double click selects all, word motions and word deletions go to an end), so neither the letters nor their boundaries reach an IME or a plugin
   (`a_masked_field_tells_the_input_method_marks_in_the_offsets_it_counts_them_by`).
 - **The caret blinks as the desktop says.** `CaretBlink` on `Stored` and `ResonateApp` (`as_built`
-  500 ms; `steady` holds it lit); every field's blink task rereads it each tick. The binary's
+  500 ms; `steady` holds it lit); every field's blink task rereads it each tick, a steady caret looking
+  again each second and redrawing only when it went dark, and no field blinks while its window is
+  inactive (`Field::window_active`, from `observe_window_activation`: the caret is held lit and the
+  task dropped until the window is active again). The binary's
   `caret_as_the_desktop_blinks` asks on a `resonate-caret` thread via
   `resonate_mpris::caret_blinking` (Settings portal, one-second deadline); no answer keeps the half
   second.
@@ -1580,10 +1583,20 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   were one row tall (the same goes for the settings body). A synced sheet's head is the container's top
   *padding*, its tail a spacer *child* (`content_size` is the children's extent alone). The pane asks
   its own frames (a zero-size `canvas` calling `Window::request_animation_frame` while any clock is in
-  flight); the 16 ms poll (`POLL_INTERVAL`) notifies only when state *changed* and **rests while nothing
-  moves**: `PlayerModel::refresh` answers `Poll::Quiet` when not playing, no sleep timer, no seek in
-  flight and nothing changed, and after `QUIET_POLLS_BEFORE_RESTING` (30) the loop waits
-  `RESTING_POLL_INTERVAL` (64 ms).
+  flight); the 16 ms poll (`POLL_INTERVAL`) notifies only when state *changed* and **is paced by
+  what it saw** (`pace.rs`): `PlayerModel::refresh` answers `Poll::Moving` (something changed, a seek
+  in flight), `Poll::Playing` (playing or a sleep timer, nothing else changed) or `Poll::Quiet`, and
+  `Pace::after` waits `POLL_INTERVAL` after a move, the clock's own step after a play (`Grain`'s
+  step held between `POLL_INTERVAL` and `STEPPED_POLL_AT_MOST`, 100 ms; every poll for the
+  visualiser and a held thumb), and when quiet `POLL_INTERVAL`, then `RESTING_POLL_INTERVAL` (64 ms)
+  after `QUIET_POLLS_BEFORE_RESTING` (30), then `ASLEEP_POLL_INTERVAL` (250 ms) after
+  `QUIET_POLLS_BEFORE_SLEEPING` (90); a window nobody sees (`Watched::Loosely`, above) waits
+  `UNSEEN_POLL_INTERVAL` (500 ms) whatever moves. **A press wakes it**: `send`, `send_by_position_at`
+  and `seek` ring the model's `Presses`, which ends the wait (`pace::waited`, `Woken::ByAPress`) and
+  starts the pace over, so an answer is drawn at once however long the poll had rested
+  (`a_quiet_poll_rests_and_then_sleeps_and_a_press_wakes_it`,
+  `a_press_ends_the_wait_and_a_press_nobody_waits_for_is_dropped`). The lyrics pane reads its clock
+  through `keep_time`, which runs on between polls, so a slower poll costs it nothing.
 - **A sheet that runs early or late is moved by the listener, for that track.** A `kit::stepper` in time's order (`RootView::lyric_timing`;
   `LyricsAhead::STEP_MS` 100, within `MOST_MS` 30 s; `resonate-library`'s `sung.rs`): minus is sooner,
   plus later, and the reading between them is signed the same way (*−0.3 s*, `said_ahead`, though

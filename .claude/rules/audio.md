@@ -760,7 +760,9 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   deferred answer still shortens the wait as before
   (`a_player_watched_loosely_naps_up_to_the_loose_tick_on_a_deep_ring`,
   `a_player_watched_loosely_keeps_a_deep_ring_fed_at_real_time_without_running_dry`). The flag is
-  one process-wide atomic, as the spoken language is; a desktop never sets it. `IDLE_TICK` with no
+  one process-wide atomic, as the spoken language is; the desktop window sets it as it is hidden
+  and shown (`watched_as_seen`, from `observe_window_visibility`), so a minimised window's engines nap
+  as a phone's do and its player models poll at `UNSEEN_POLL_INTERVAL` (`ui.md`). `IDLE_TICK` with no
   stream or nothing wanting more; a transport at rest parks `AT_REST_TICK`. A disconnected receiver reports ready forever: `changes` dropped and
   `Output::deaf` set the first time one does, and a survey worker that ended is no longer
   awaited (`Surveying::awaited`, which `Heard::is_what` compares, so the set is rebuilt without
