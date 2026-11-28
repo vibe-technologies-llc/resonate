@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -177,24 +178,22 @@ fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Mod
 
 @Composable
 private fun MiniProgress(model: PlayerViewModel, durationMs: Long) {
-    val position by model.position.collectAsStateWithLifecycle()
-    val fraction = if (durationMs > 0) (position.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val position = model.position.collectAsStateWithLifecycle()
+    val hundredths by
+        remember(position, durationMs) {
+            derivedStateOf { (playedFraction(position.value, durationMs) * 100).toInt() }
+        }
     val progress = stringResource(R.string.player_song_progress)
-    val percent =
-        pluralStringResource(
-            R.plurals.player_percent,
-            (fraction * 100).toInt(),
-            (fraction * 100).toInt(),
-        )
+    val percent = pluralStringResource(R.plurals.player_percent, hundredths, hundredths)
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp).semantics {
             contentDescription = progress
             stateDescription = percent
-            progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+            progressBarRangeInfo = ProgressBarRangeInfo(hundredths / 100f, 0f..1f)
         }
     ) {
         LinearProgressIndicator(
-            progress = { fraction },
+            progress = { playedFraction(position.value, durationMs) },
             strokeCap = StrokeCap.Round,
             gapSize = 0.dp,
             trackColor = MaterialTheme.colorScheme.outline,
@@ -203,6 +202,9 @@ private fun MiniProgress(model: PlayerViewModel, durationMs: Long) {
         )
     }
 }
+
+private fun playedFraction(positionMs: Long, durationMs: Long): Float =
+    if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 
 private val SHORT_WINDOW_BELOW = 480.dp
 private val CAPSULE_CORNER = 16.dp

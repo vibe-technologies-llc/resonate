@@ -78,6 +78,7 @@ object ResonateWidgets {
         )
     private val io = Dispatchers.IO.limitedParallelism(1)
     @Volatile private var latest: WidgetSong? = null
+    @Volatile private var kept: WidgetSong? = null
     private var publishing: Job? = null
 
     private data class WidgetSong(
@@ -106,21 +107,36 @@ object ResonateWidgets {
         publishing?.cancel()
         publishing = scope.launch {
             withContext(io) {
-                val preferences = context.getSharedPreferences("widgets", Context.MODE_PRIVATE)
-                preferences
-                    .edit()
-                    .putString("title", song.title)
-                    .putString("artist", song.artist)
-                    .putString("album", song.album)
-                    .putString(
-                        "artwork",
-                        song.artwork?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
-                    )
-                    .apply()
+                keep(context, song)
                 ensureActive()
                 render(context, song)
             }
         }
+    }
+
+    private fun keep(context: Context, song: WidgetSong) {
+        val before = kept
+        val artworkMoved = before == null || before.artwork !== song.artwork
+        val wordsMoved =
+            before == null ||
+                before.title != song.title ||
+                before.artist != song.artist ||
+                before.album != song.album
+        if (!artworkMoved && !wordsMoved) return
+        val editing =
+            context
+                .getSharedPreferences("widgets", Context.MODE_PRIVATE)
+                .edit()
+                .putString("title", song.title)
+                .putString("artist", song.artist)
+                .putString("album", song.album)
+        if (artworkMoved)
+            editing.putString(
+                "artwork",
+                song.artwork?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
+            )
+        editing.apply()
+        kept = song
     }
 
     fun stopped(context: Context) {

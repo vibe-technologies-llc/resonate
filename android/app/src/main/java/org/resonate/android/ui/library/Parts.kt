@@ -73,6 +73,8 @@ import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.words
 
+internal val NARROW_HEADER_COVER_AT_MOST = Sizes.headerCover + 24.dp
+
 object Shelves {
     val albumWidth = 152.dp
     val playlistWidth = 152.dp
@@ -303,7 +305,7 @@ fun CollectionHeader(
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val wide = maxWidth >= 600.dp
-        val side = if (wide) minOf(maxWidth * 0.32f, Sizes.headerCover) else minOf(maxWidth - 96.dp, Sizes.headerCover + 24.dp)
+        val side = if (wide) minOf(maxWidth * 0.32f, Sizes.headerCover) else minOf(maxWidth - 96.dp, NARROW_HEADER_COVER_AT_MOST)
         val details: @Composable (Alignment.Horizontal, TextAlign) -> Unit = { alignment, align ->
             Column(horizontalAlignment = alignment, modifier = Modifier.fillMaxWidth()) {
                 if (overline != null) {

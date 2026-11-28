@@ -129,12 +129,11 @@ internal fun rememberExplorePlaylists(
     val features = resonate.features
     val online by features.online.collectAsStateWithLifecycle()
     val accounts by features.served.accounts.collectAsStateWithLifecycle()
-    val snapshot by resonate.library.snapshot.collectAsStateWithLifecycle()
+    val catalog by resonate.snapshotPart { it?.catalogRevision }
     val now = ZonedDateTime.now()
     val day = now.toLocalDate()
     var retried by remember(accounts, day, online) { mutableIntStateOf(0) }
     var page by remember(accounts, day, online) { mutableStateOf<Loaded<ExplorePlaylistsFeed>>(Loaded.Loading) }
-    val catalog = snapshot?.catalogRevision
     LaunchedEffect(accounts, day, online, retry, catalog) {
         if (!online) return@LaunchedEffect
         val refresh = retry != retried
@@ -169,12 +168,11 @@ internal fun rememberMixExplore(
     val features = resonate.features
     val online by features.online.collectAsStateWithLifecycle()
     val accounts by features.served.accounts.collectAsStateWithLifecycle()
-    val snapshot by resonate.library.snapshot.collectAsStateWithLifecycle()
+    val catalog by resonate.snapshotPart { it?.catalogRevision }
     val now = ZonedDateTime.now()
     val day = now.toLocalDate()
     var retried by remember(scope, accounts, day, online) { mutableIntStateOf(0) }
     var page by remember(scope, accounts, day, online) { mutableStateOf<Loaded<ExploreFeed>>(Loaded.Loading) }
-    val catalog = snapshot?.catalogRevision
     LaunchedEffect(scope, enabled, accounts, day, online, retry, catalog) {
         if (!enabled || scope == null || !online) return@LaunchedEffect
         val refresh = retry != retried

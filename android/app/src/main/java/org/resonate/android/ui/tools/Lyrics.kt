@@ -85,6 +85,7 @@ import org.resonate.android.nativecore.LyricNudge
 import org.resonate.android.nativecore.LyricSheet
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.library.snapshotPart
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.rememberCalm
 
@@ -214,9 +215,9 @@ private fun NoLyrics(title: String, detail: String, action: String?, onAction: (
 @Composable
 private fun LyricLines(track: Track, sheet: LyricSheet, style: TextStyle) {
     val resonate = LocalResonate.current
-    val snapshot by resonate.library.snapshot.collectAsStateWithLifecycle()
+    val playingId by resonate.snapshotPart { it?.current?.id }
     val frame by resonate.features.lyricFrame.collectAsStateWithLifecycle()
-    val playing = snapshot?.current?.id == track.id
+    val playing = playingId == track.id
     val calm = rememberCalm()
     val listState = rememberLazyListState()
     var touching by remember(track.id) { mutableStateOf(false) }

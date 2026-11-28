@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.PI
 import kotlin.math.abs
@@ -72,6 +71,7 @@ import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.withContext
 import org.resonate.android.R
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.library.snapshotPart
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.rememberCalm
 import org.resonate.android.ui.components.Sizes
@@ -89,8 +89,7 @@ private class Heard(val levels: List<Float>, val wave: List<Float>, val loudness
 @Composable
 fun VisualizerScreen() {
     val resonate = LocalResonate.current
-    val snapshot by resonate.library.snapshot.collectAsStateWithLifecycle()
-    val current = snapshot?.current
+    val current by resonate.snapshotPart { it?.current }
     Page(stringResource(R.string.visualizer_title)) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
             val wide = maxWidth > maxHeight

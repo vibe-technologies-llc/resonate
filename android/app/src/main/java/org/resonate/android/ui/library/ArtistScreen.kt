@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -169,7 +170,8 @@ fun ArtistScreen(screen: Screen.Artist) {
     val page = loaded.valueOrNull()
     val portraitSong = screen.artworkTrack ?: page?.tracks?.firstOrNull()?.id
     val name = screen.name.ifBlank { stringResource(R.string.unknown_artist) }
-    val picture = rememberPicture(information?.picture)
+    val portraitEdge = with(LocalDensity.current) { NARROW_HEADER_COVER_AT_MOST.roundToPx() }
+    val picture = rememberPicture(information?.picture, portraitEdge)
     val seed = rememberSeedOf(picture ?: rememberArtwork(portraitSong, 0u, 96))
     LaunchedEffect(portraitSong) { portraitSong?.let(model::learn) }
     val every = page?.tracks.orEmpty()

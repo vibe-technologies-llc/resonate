@@ -83,7 +83,8 @@ only to let it go mid-resumption (`PlaybackLifecycleTest`'s cold next, cold prev
 skip). Metadata and the bounded session thumbnail are kept in app preferences for
 launcher refresh after process death; that fallback is paused until a live session publishes.
 Widget updates deduplicate metadata, artwork and playing state instead of sending polling ticks
-to the launcher; a drawing that fails (a launcher refusing the views, a cover too big for memory, the
+to the launcher, and the preferences are written only when the words or the artwork move, never for a
+play or a pause; a drawing that fails (a launcher refusing the views, a cover too big for memory, the
 cover decoded at most 512 px) is logged and never ends the process. No widget starts a second engine or decodes the original music file.
 
 Each APK variant owns its native build task. Release uses Cargo's release profile, including
@@ -227,12 +228,12 @@ ends, if still shown; the expanded player shows the same timed, dismissible noti
 with the full message wrapped above the bottom edge. It never replaces the format label between
 the elapsed and remaining times, where a waiting sentence was clipped and stayed until the route
 returned. Dismissing or timing out a notice leaves the engine's wait and recovery alone.
-`LibraryRepository.place` is the position the poll last read with the time it was read at; the player's position (`PlayerViewModel.position`: scrubber, mini-player progress) runs from it every 50 ms while the transport plays, clamped to the duration, and is corrected by the next poll at a seek, a skip or a pause. The scrubber's draft and drag are keyed on the playing queue row and a release commits only for the song it began on.
+`LibraryRepository.place` is the position the poll last read with the time it was read at; the player's position (`PlayerViewModel.position`: scrubber, mini-player progress) runs from it every 50 ms while the transport plays, clamped to the duration, and is corrected by the next poll at a seek, a skip or a pause. That tick recomposes the scrubber's slider alone: the mini-player reads it in its indicator's `progress` lambda and its percent through `derivedStateOf`, and the expanded player's elapsed and remaining texts follow whole seconds (`ClockSeconds`). A screen collects only the part of the snapshot it reads (`snapshotPart`: the catalog revision for *Explore*, the playing song for the lyrics and the visualiser). The scrubber's draft and drag are keyed on the playing queue row and a release commits only for the song it began on.
 The poll runs at the pace `PollPace` gives: 250 ms while the transport plays or loads, an analysis, a
 download or a scan runs, or for two seconds after any `request` (so a press is answered at once);
 once a second at rest in the foreground; every two seconds in the background. A request, a
 foreground change and the boundary's `watch_player` (registered once the engine opens, told of a track
-started or finished, an output change, a failure or a wait) wake it early, as on iOS. The poll catches a failing tick (a snapshot, queue read, save or listening count refused by
+started or finished, an output change, a failure or a wait) wake it early, as on iOS. **The engine is told whether anyone looks** (`watchClosely`, `mobile.md`): `LibraryFeatures.foreground` tells it once the engine opens (`initialize`) and at every change, and `PlaybackService`, `PartyService`, `DownloadService` and `SyncJobService` mark the features not in the foreground as each is created where no Activity is attached (`ResonateApplication.inBackgroundUnlessShown`), so a media button, a widget, a party, a download or a sync begun with no window lets every engine thread nap as a backgrounded app's does. A page's or sheet's own periodic read (the *Zones* sheet's renderers, a driven device, the sharing sheet, a party) runs under `repeatOnLifecycle(STARTED)`, and the renderers are read through `holding`, never `request`, so the sheet never holds the poll at its fast pace. The poll catches a failing tick (a snapshot, queue read, save or listening count refused by
 a full disk) and says it once per distinct message, so one error never ends the loop; a loop that
 ends for any other reason clears `started`, so the next retain reopens the engine. The queue is read
 off the poll and off `access`, by a reader of its own (`readQueues`, sent each tick's `QueueAsk` on a
@@ -616,7 +617,11 @@ the twelve songs of an album decode one image and a picture never goes stale. A 
 its song, art revision, the generation or the song's stamp moves (`ArtworkClock`): the stamp moves
 for the songs `art_changed_since` names, so an enrichment finding one cover refetches that song's
 alone, and the generation moves only where everything may have changed (a scan, an explicit
-refresh). Missing art is a quiet `surfaceContainerHighest` square with a note.
+refresh). Missing art is a quiet `surfaceContainerHighest` square with a note. A picture the boundary
+hands over as bytes (an artist's portrait, the sleeve of a release the library lacks, a recognised
+song's cover) is decoded at the bucket drawn into a 16 MiB `LruCache` (`rememberPicture`), keyed by the
+bytes' hash or by the release group, so a sleeve scrolled back into view is neither fetched nor decoded
+again.
 
 **Collection pages** (album, artist, playlist, mix, favourites) share cover-led headers with the song
 count and length and Play and Shuffle. Albums keep disc and track order (`album_tracks`); an artist
@@ -1035,7 +1040,7 @@ moved to another song before it saw one. **A lookup that throws is not asked aga
 `lyricsUnread` holds the song's id, the pane says *Lyrics could not be read* with *Try again*, and a refresh
 of a song that already has its sheet keeps that sheet. The lyric frame is not computed in the poll's
 `access` lock: `followLyrics` (a child of the playback job, every 33 ms while a pane is open and the
-Activity is forward) asks `keptLyricFrame` and only on a miss `lyricFrame`, at the position the
+Activity is forward, and otherwise waiting on `lyricsWatched` rather than waking to look) asks `keptLyricFrame` and only on a miss `lyricFrame`, at the position the
 `Place` clock reads.
 
 **Tags are written through the desktop's writer, on a copy of the document, then the document is replaced** (`tagging.rs`, `rewriting.rs`).

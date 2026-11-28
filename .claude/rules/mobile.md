@@ -152,7 +152,8 @@ threads, never the engine's, and wait for the catalog's lock at most
 **`watch_closely(closely)` tells the engine whether anyone is looking.** A free function, so it is
 told before the player opens: it sets `Watched` (`resonate-engine`, `audio.md`'s run loop), whose
 `Loosely` lets every zone's engine thread nap up to `LOOSE_TICK` between fills rather than
-`PUBLISH_TICK`. iOS tells it from `Features.foreground` (`ios.md`); Android does not tell it yet.
+`PUBLISH_TICK`. iOS tells it from `Features.foreground` (`ios.md`), Android from `LibraryFeatures.foreground`
+once the engine opens (`android.md`).
 
 `watching.rs` keeps one thread per player (`resonate-watch`, holding a `Weak` so a dropped player
 ends it, and ending when the engine's event channel closes), which owns two jobs a front end's poll

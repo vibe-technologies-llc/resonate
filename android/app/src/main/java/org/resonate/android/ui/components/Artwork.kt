@@ -1,7 +1,7 @@
 package org.resonate.android.ui.components
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.Row
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.resonate.android.ArtworkSizes
+import org.resonate.android.decoded
 import org.resonate.android.nativecore.Track
 import org.resonate.android.served
 import org.resonate.android.ui.LocalResonate
@@ -105,18 +106,43 @@ private class DrawnSong {
     var song: ULong? = null
 }
 
+private object Pictures {
+    private const val KEPT_BYTES = 16 * 1024 * 1024
+    private val kept =
+        object : LruCache<String, Bitmap>(KEPT_BYTES) {
+            override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+        }
+
+    fun cached(key: String, edge: Int): Bitmap? = kept.get(keyed(key, edge))
+
+    fun decode(key: String, bytes: ByteArray, edge: Int): Bitmap? =
+        decoded(bytes, edge)?.also { kept.put(keyed(key, edge), it) }
+
+    private fun keyed(key: String, edge: Int) = "$key@$edge"
+}
+
 @Composable
-fun rememberPicture(bytes: ByteArray?): Bitmap? {
+fun rememberPicture(key: String?, edgePx: Int, bytes: suspend () -> ByteArray?): Bitmap? {
+    val bucket = ArtworkSizes.edgeFor(edgePx)
+    val cached = remember(key, bucket) { key?.let { Pictures.cached(it, bucket) } }
     val bitmap by
-        produceState<Bitmap?>(null, bytes) {
+        produceState(cached, key, bucket) {
+            if (key == null || cached != null) {
+                value = cached
+                return@produceState
+            }
             value =
-                bytes?.let {
-                    withContext(Dispatchers.Default) {
-                        BitmapFactory.decodeByteArray(it, 0, it.size)
-                    }
+                bytes()?.let { fetched ->
+                    withContext(Dispatchers.Default) { Pictures.decode(key, fetched, bucket) }
                 }
         }
     return bitmap
+}
+
+@Composable
+fun rememberPicture(bytes: ByteArray?, edgePx: Int): Bitmap? {
+    val key = remember(bytes) { bytes?.let { "held-${it.size}-${it.contentHashCode()}" } }
+    return rememberPicture(key, edgePx) { bytes }
 }
 
 @Composable

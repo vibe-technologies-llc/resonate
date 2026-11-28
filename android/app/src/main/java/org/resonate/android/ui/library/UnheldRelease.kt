@@ -23,11 +23,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,18 +60,12 @@ fun <T> firstOf(items: List<T>, all: Boolean, folded: Int = SONGS_LACKED_FOLDED)
 @Composable
 fun UnheldReleaseCard(release: ReleaseNotHeld, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val resonate = LocalResonate.current
-    val sleeve by
-        produceState<ByteArray?>(null, release.group, release.covered) {
-            value =
-                if (release.covered) {
-                    resonate
-                        .read { native ->
-                            withContext(Dispatchers.IO) { native.unheldReleaseCover(release.group) }
-                        }
-                        .getOrNull()
-                } else {
-                    null
-                }
+    val edge = with(LocalDensity.current) { Shelves.albumWidth.roundToPx() }
+    val sleeve =
+        rememberPicture(release.group.takeIf { release.covered }?.let { "release-$it" }, edge) {
+            resonate
+                .read { native -> withContext(Dispatchers.IO) { native.unheldReleaseCover(release.group) } }
+                .getOrNull()
         }
     val notInYourLibrary = stringResource(R.string.library_not_in_your_library)
     CoverCard(
@@ -82,7 +76,7 @@ fun UnheldReleaseCard(release: ReleaseNotHeld, onClick: () -> Unit, modifier: Mo
             modifier.testTag("not-held-release").semantics { stateDescription = notInYourLibrary },
     ) {
         Picture(
-            rememberPicture(sleeve),
+            sleeve,
             Modifier.fillMaxWidth().aspectRatio(1f).alpha(NOT_HELD_COVER_ALPHA),
             shape = MaterialTheme.shapes.large,
         )

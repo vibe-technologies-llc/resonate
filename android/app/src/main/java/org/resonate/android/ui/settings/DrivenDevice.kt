@@ -38,6 +38,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -185,19 +188,25 @@ object DrivenWords {
 
 @Composable
 fun DrivenDevice(resonate: Resonate, device: String, press: (UInt, RemoteControl, ULong?) -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val shown by
-        produceState<DrivenWatch>(DrivenWatch.Asking, device) {
-            try {
-                while (true) {
-                    value =
-                        DrivenWords.watched(
-                            resonate.read { native -> withContext(Dispatchers.IO) { native.syncWatch(device) } }
-                        )
-                    if (value is DrivenWatch.Ended) break
-                    delay(DRIVEN_READ_EVERY_MS)
+        produceState<DrivenWatch>(DrivenWatch.Asking, device, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (value is DrivenWatch.Ended) return@repeatOnLifecycle
+                try {
+                    while (true) {
+                        value =
+                            DrivenWords.watched(
+                                resonate.read { native -> withContext(Dispatchers.IO) { native.syncWatch(device) } }
+                            )
+                        if (value is DrivenWatch.Ended) break
+                        delay(DRIVEN_READ_EVERY_MS)
+                    }
+                } finally {
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        resonate.read { native -> native.syncUnwatch(device) }
+                    }
                 }
-            } finally {
-                withContext(NonCancellable + Dispatchers.IO) { resonate.read { native -> native.syncUnwatch(device) } }
             }
         }
     Column(

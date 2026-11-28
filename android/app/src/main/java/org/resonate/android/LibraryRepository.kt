@@ -57,6 +57,10 @@ class ResonateApplication : Application() {
     val current by lazy { CurrentActivity() }
     val resonate by lazy { Resonate(library, Playback(library) { current.controller }, current) }
 
+    fun inBackgroundUnlessShown() {
+        if (!current.attached) library.features.foreground(false)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         library.languagesChanged(newConfig)

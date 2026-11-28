@@ -102,7 +102,7 @@ class SyncJobService : JobService() {
         val library = resonateApplication.library
         running.remove(params.jobId)?.cancel()
         library.retain()
-        if (!resonateApplication.current.attached) library.features.foreground(false)
+        resonateApplication.inBackgroundUnlessShown()
         val pass =
             scope.launch {
                 val outcome =

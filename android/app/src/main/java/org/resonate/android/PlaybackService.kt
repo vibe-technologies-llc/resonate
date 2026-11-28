@@ -239,6 +239,7 @@ class PlaybackService : MediaLibraryService() {
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
         val library = (application as ResonateApplication).library
         library.retain()
+        (application as ResonateApplication).inBackgroundUnlessShown()
         val adapter = RustMediaPlayer(this, library)
         player = adapter
         val skipping =

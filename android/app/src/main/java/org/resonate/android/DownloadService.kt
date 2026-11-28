@@ -28,10 +28,12 @@ class DownloadService : Service() {
 
     private var watching: Job? = null
     private var lastStart = 0
+    private var linesShown: TransferLines? = null
 
     override fun onCreate() {
         super.onCreate()
         library.retain()
+        (application as ResonateApplication).inBackgroundUnlessShown()
         notifications.createNotificationChannel(
             NotificationChannel(
                 "downloads",
@@ -43,7 +45,7 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStart = startId
-        startForeground(2, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        startForeground(2, notification(lines()), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         library.features.transferServiceRunning.value = true
         if (watching?.isActive != true) watching = scope.launch { watch() }
         library.features.downloadServiceReady()
@@ -56,7 +58,8 @@ class DownloadService : Service() {
             currentCoroutineContext().isActive &&
                 (library.features.downloading.value || library.features.transferring.value)
         ) {
-            notifications.notify(2, notification())
+            val lines = lines()
+            if (lines != linesShown) notifications.notify(2, notification(lines))
             delay(1000)
         }
         finish()
@@ -83,7 +86,36 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
-    private fun notification(): Notification {
+    private fun lines(): TransferLines {
+        if (!library.features.downloading.value) {
+            val moving = library.features.syncStatus.value?.moving ?: 0u
+            return TransferLines(
+                title = getString(R.string.transfer_notification_sync_title),
+                text =
+                    if (moving > 0u)
+                        resources.getQuantityString(
+                            R.plurals.transfer_notification_moving,
+                            moving.toInt(),
+                            moving.toInt(),
+                        )
+                    else getString(R.string.transfer_notification_keeping),
+                cancellable = false,
+            )
+        }
+        return TransferLines(
+            title = getString(R.string.transfer_notification_title),
+            text =
+                getString(
+                    R.string.transfer_notification_progress,
+                    library.features.downloadStatus.value.orEmpty(),
+                    (library.features.downloadedBytes.value / 1024uL).toLong(),
+                ),
+            cancellable = true,
+        )
+    }
+
+    private fun notification(lines: TransferLines): Notification {
+        linesShown = lines
         val cancel =
             PendingIntent.getService(
                 this,
@@ -104,30 +136,10 @@ class DownloadService : Service() {
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setProgress(0, 0, true)
-        if (!library.features.downloading.value) {
-            val moving = library.features.syncStatus.value?.moving ?: 0u
-            return builder
-                .setContentTitle(getString(R.string.transfer_notification_sync_title))
-                .setContentText(
-                    if (moving > 0u)
-                        resources.getQuantityString(
-                            R.plurals.transfer_notification_moving,
-                            moving.toInt(),
-                            moving.toInt(),
-                        )
-                    else getString(R.string.transfer_notification_keeping)
-                )
-                .build()
-        }
+                .setContentTitle(lines.title)
+                .setContentText(lines.text)
+        if (!lines.cancellable) return builder.build()
         return builder
-            .setContentTitle(getString(R.string.transfer_notification_title))
-            .setContentText(
-                getString(
-                    R.string.transfer_notification_progress,
-                    library.features.downloadStatus.value.orEmpty(),
-                    (library.features.downloadedBytes.value / 1024uL).toLong(),
-                )
-            )
             .addAction(
                 Notification.Action.Builder(
                         null,
@@ -139,3 +151,5 @@ class DownloadService : Service() {
             .build()
     }
 }
+
+private data class TransferLines(val title: String, val text: String, val cancellable: Boolean)

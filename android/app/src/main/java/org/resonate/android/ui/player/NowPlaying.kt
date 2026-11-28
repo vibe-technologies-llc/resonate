@@ -66,6 +66,8 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -467,19 +469,35 @@ private fun ColumnScope.Controls(
 
 @Composable
 private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
-    val position by model.position.collectAsStateWithLifecycle()
+    val position = model.position.collectAsStateWithLifecycle()
     val duration = playing?.durationMs ?: 0L
     val song = playing?.track?.queueId ?: playing?.track?.id
+    val draft = remember(song) { mutableStateOf<Float?>(null) }
+    val end = duration.coerceAtLeast(1L).toFloat()
+    val shown =
+        remember(position, draft, end) {
+            derivedStateOf { (draft.value ?: position.value.toFloat()).coerceIn(0f, end) }
+        }
+    ScrubberSlider(model, song, duration, shown) { draft.value = it }
+    ScrubberTimes(playing?.track?.quality.orEmpty(), duration, shown)
+}
+
+@Composable
+private fun ScrubberSlider(
+    model: PlayerViewModel,
+    song: ULong?,
+    duration: Long,
+    shown: State<Float>,
+    onDraft: (Float?) -> Unit,
+) {
     val heard by rememberUpdatedState(song)
-    var draft by remember(song) { mutableStateOf<Float?>(null) }
-    val shown = (draft ?: position.toFloat()).coerceIn(0f, duration.coerceAtLeast(1L).toFloat())
     val words = words()
     val progress = stringResource(R.string.player_song_progress)
     key(song) {
         CommitSlider(
-            value = shown,
+            value = shown.value,
             onCommit = { if (song == heard) model.seek(it.toLong()) },
-            onDraft = { draft = it },
+            onDraft = onDraft,
             range = 0f..duration.coerceAtLeast(1L).toFloat(),
             enabled = duration > 0,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = progress },
@@ -490,15 +508,29 @@ private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
             skips = model.skipActions(words, duration),
         )
     }
+}
+
+private data class ClockSeconds(val elapsed: Long, val remaining: Long) {
+    companion object {
+        fun of(shownMs: Long, durationMs: Long) =
+            ClockSeconds(shownMs / 1000, (durationMs - shownMs).coerceAtLeast(0) / 1000)
+    }
+}
+
+@Composable
+private fun ScrubberTimes(line: String, duration: Long, shown: State<Float>) {
+    val seconds by
+        remember(shown, duration) {
+            derivedStateOf { ClockSeconds.of(shown.value.toLong(), duration) }
+        }
     val times = MaterialTheme.typography.labelMedium
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            clock(shown.toLong()),
+            clock(seconds.elapsed * 1000),
             style = times,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            val line = playing?.track?.quality.orEmpty()
             if (line.isNotEmpty()) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -525,7 +557,7 @@ private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
             }
         }
         Text(
-            "-" + clock((duration - shown.toLong()).coerceAtLeast(0)),
+            "-" + clock(seconds.remaining * 1000),
             style = times,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

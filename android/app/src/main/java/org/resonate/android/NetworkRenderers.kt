@@ -3,9 +3,11 @@ package org.resonate.android
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.NetworkRenderer
 import org.resonate.android.nativecore.RendererLearnt
@@ -117,8 +119,8 @@ class NetworkRenderers(
         }
     }
 
-    fun refresh() {
-        library.request { native -> mutableListed.value = native.renderers() }
+    suspend fun refresh() {
+        mutableListed.value = library.holding { native -> withContext(Dispatchers.IO) { native.renderers() } }
     }
 
     fun learn(node: String) {

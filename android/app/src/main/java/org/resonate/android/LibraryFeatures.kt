@@ -35,6 +35,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -84,6 +87,7 @@ import org.resonate.android.nativecore.syncCodeInLink
 import org.resonate.android.nativecore.syncCodeSpelled
 import org.resonate.android.nativecore.syncDeviceCalled
 import org.resonate.android.nativecore.syncNewCode
+import org.resonate.android.nativecore.watchClosely
 import org.resonate.android.ui.home.HomeFeed
 import org.resonate.android.ui.library.LibraryOpening
 
@@ -149,6 +153,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
                 }
         )
     private val derivedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val shown = MutableStateFlow(true)
     private val accounts = ProviderAccountStore(context)
     private val settings = context.getSharedPreferences("library-features", Context.MODE_PRIVATE)
     val appearance = AppearanceStore(context.getSharedPreferences("appearance", Context.MODE_PRIVATE))
@@ -359,7 +364,9 @@ class LibraryFeatures(private val context: Context, private val library: Library
     private val beaconsHeard = multicastHearing<MobilePlayer>(context, "resonate-sync")
     @Volatile private var unmetered = false
     @Volatile private var connection = ConnectionMeter.UNKNOWN
-    @Volatile private var foreground = true
+    private val foreground: Boolean
+        get() = shown.value
+    @Volatile private var boundaryOpen = false
     @Volatile private var foldersReadAt = 0L
 
     fun downloadServiceReady() {
@@ -374,11 +381,16 @@ class LibraryFeatures(private val context: Context, private val library: Library
         object : LruCache<String, ByteArray>(16 * 1024 * 1024) {
             override fun sizeOf(key: String, value: ByteArray) = value.size
         }
-    @Volatile private var lyricWatchers = 0
+    private val lyricWatchers = MutableStateFlow(0)
+    private val lyricsWatched =
+        combine(lyricWatchers, shown) { watchers, visible -> watchers > 0 && visible }
+            .distinctUntilChanged()
 
     fun routeInUse(): OutputRoute? = routes.routeNow()
 
     fun initialize(native: MobilePlayer) {
+        boundaryOpen = true
+        tellHowClosely()
         beaconsHeard.begin(native)
         room.restore(native)
         zones.bindRoutes(native, outputsNow())
@@ -927,12 +939,18 @@ class LibraryFeatures(private val context: Context, private val library: Library
         get() = foreground
 
     fun foreground(visible: Boolean) {
-        foreground = visible
+        shown.value = visible
+        tellHowClosely()
         library.wakePoll()
         enrichment.foreground(visible)
         downloads.wantsChanged()
         if (visible) forgetMissing(afterScan = false)
         if (visible && syncConfig.value == null && syncApplied.value) work(::readSyncAgain)
+    }
+
+    @Synchronized
+    private fun tellHowClosely() {
+        if (boundaryOpen) watchClosely(foreground)
     }
 
     private suspend fun readSyncAgain(native: MobilePlayer) {
@@ -1831,36 +1849,35 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
     }
 
-    @Synchronized
     fun watchLyrics(watching: Boolean) {
-        lyricWatchers = if (watching) lyricWatchers + 1 else (lyricWatchers - 1).coerceAtLeast(0)
+        lyricWatchers.update { if (watching) it + 1 else (it - 1).coerceAtLeast(0) }
     }
 
-    @Synchronized
     fun stopWatchingLyrics() {
-        lyricWatchers = 0
+        lyricWatchers.value = 0
     }
 
     suspend fun followLyrics(native: MobilePlayer, place: StateFlow<Place?>) {
         var failing: String? = null
-        while (currentCoroutineContext().isActive) {
-            delay(LYRIC_FRAME_EVERY_MS)
-            if (lyricWatchers == 0 || !foreground) continue
-            try {
-                val sheet = lyrics.value ?: continue
-                val at = place.value?.takeIf { it.track == sheet.trackId } ?: continue
-                val position = at.now().toULong()
-                lyricFrame.value =
-                    library.openEngine.holding(native) {
-                        it.keptLyricFrame(sheet.trackId, position)
-                            ?: it.lyricFrame(sheet.trackId, position)
-                    }
-                failing = null
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                if (failure.message != failing) library.report(failure)
-                failing = failure.message
+        lyricsWatched.collectLatest { watched ->
+            while (watched && currentCoroutineContext().isActive) {
+                delay(LYRIC_FRAME_EVERY_MS)
+                try {
+                    val sheet = lyrics.value ?: continue
+                    val at = place.value?.takeIf { it.track == sheet.trackId } ?: continue
+                    val position = at.now().toULong()
+                    lyricFrame.value =
+                        library.openEngine.holding(native) {
+                            it.keptLyricFrame(sheet.trackId, position)
+                                ?: it.lyricFrame(sheet.trackId, position)
+                        }
+                    failing = null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    if (failure.message != failing) library.report(failure)
+                    failing = failure.message
+                }
             }
         }
     }

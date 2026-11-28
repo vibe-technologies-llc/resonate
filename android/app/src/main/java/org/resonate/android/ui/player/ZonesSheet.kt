@@ -47,7 +47,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.resonate.android.R
 import org.resonate.android.RendererHeard
@@ -82,11 +85,15 @@ fun ZonesSheet(onDismiss: () -> Unit) {
     var addressingReceiver by remember { mutableStateOf(false) }
     var learning by remember { mutableStateOf(false) }
     val shown = zones.firstOrNull { it.shown }?.id
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) { features.refreshOutputs() }
-    LaunchedEffect(looking, addresses.isNotEmpty()) {
-        while (looking || addresses.isNotEmpty()) {
-            features.renderers.refresh()
-            delay(RENDERERS_READ_EVERY_MS)
+    LaunchedEffect(lifecycle, looking, addresses.isNotEmpty()) {
+        if (!looking && addresses.isEmpty()) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                features.renderers.refresh()
+                delay(RENDERERS_READ_EVERY_MS)
+            }
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {

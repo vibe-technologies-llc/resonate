@@ -38,6 +38,7 @@ class PartyService : Service() {
     override fun onCreate() {
         super.onCreate()
         library.retain()
+        (application as ResonateApplication).inBackgroundUnlessShown()
         notifications.createNotificationChannel(
             NotificationChannel(
                 CHANNEL,

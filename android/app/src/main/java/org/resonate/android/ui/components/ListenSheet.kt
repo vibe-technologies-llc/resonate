@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -246,7 +247,7 @@ private fun Message(icon: ImageVector, title: String, detail: String?, action: @
 private fun Found(song: HeardSong, dismiss: () -> Unit) {
     val resonate = LocalResonate.current
     val navigator = LocalNavigator.current
-    val picture = rememberPicture(song.picture)
+    val picture = rememberPicture(song.picture, with(LocalDensity.current) { FOUND_COVER.roundToPx() })
     val cover = remember(picture) { picture?.asImageBitmap() }
     Spacer(Modifier.height(16.dp))
     if (cover != null) {
@@ -254,7 +255,7 @@ private fun Found(song: HeardSong, dismiss: () -> Unit) {
             cover,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+            modifier = Modifier.size(FOUND_COVER).clip(RoundedCornerShape(16.dp)),
         )
     } else {
         Icon(Icons.Rounded.MusicNote, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
@@ -300,3 +301,5 @@ private fun Found(song: HeardSong, dismiss: () -> Unit) {
         }
     }
 }
+
+private val FOUND_COVER = 160.dp

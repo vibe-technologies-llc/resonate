@@ -1,5 +1,9 @@
 package org.resonate.android.ui.library
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.SavedSearch
+import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.TrackFilter
 import org.resonate.android.pagedPinned
@@ -44,6 +49,14 @@ fun Resonate.catalogChanges(): Flow<Any> =
 
 fun Resonate.playingId(): Flow<ULong?> =
     library.snapshot.map { it?.current?.id }.distinctUntilChanged()
+
+@Composable
+fun <T> Resonate.snapshotPart(part: (Snapshot?) -> T): State<T> {
+    val parts = remember(this) { library.snapshot.map(part).distinctUntilChanged() }
+    return parts.collectAsStateWithLifecycle(snapshotPartNow(part))
+}
+
+private fun <T> Resonate.snapshotPartNow(part: (Snapshot?) -> T): T = part(library.snapshot.value)
 
 fun Resonate.catalogReady(): Flow<Boolean> =
     combine(library.snapshot.map { it != null }, library.allTracks.map { it.isNotEmpty() }) {

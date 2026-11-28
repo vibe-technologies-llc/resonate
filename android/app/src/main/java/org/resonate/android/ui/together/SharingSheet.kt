@@ -30,7 +30,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.resonate.android.R
 import org.resonate.android.SharingBlock
@@ -64,10 +67,13 @@ fun SharingSheet(id: ULong, name: String, sharedHere: Boolean, onDismiss: () -> 
     val list = lists.firstOrNull { it.playlist == id }
     val words = words()
     val held = list != null
-    LaunchedEffect(id) {
-        while (true) {
-            together.readLists()
-            delay(SHEET_READ_EVERY_MS)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(id, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                together.readLists()
+                delay(SHEET_READ_EVERY_MS)
+            }
         }
     }
     DisposableEffect(id, held) {
