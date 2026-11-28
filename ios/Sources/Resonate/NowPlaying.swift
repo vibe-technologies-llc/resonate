@@ -183,7 +183,7 @@ final class NowPlaying {
         let native = native
         Work.enqueueInOrder { [weak self] in
             Self.configureSession()
-            if let state = try? native?.snapshot(), !state.anyZoneSounds {
+            if let native, !native.anyZoneSounds() {
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             }
             Task { @MainActor in self?.reportRoute(rebind: false) }
@@ -392,7 +392,7 @@ final class NowPlaying {
     private func releaseSessionIfDone(_ snapshot: Snapshot) {
         guard release.owed(by: snapshot, listening: listening), let native else { return }
         Work.enqueueInOrder {
-            guard let state = try? native.snapshot(), !state.anyZoneSounds else { return }
+            guard !native.anyZoneSounds() else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }

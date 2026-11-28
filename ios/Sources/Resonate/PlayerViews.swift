@@ -1177,7 +1177,7 @@ struct SleepCountdown: View {
     @Environment(Navigation.self) private var navigation
 
     var body: some View {
-        if let text = Self.text(library.sleepTimer, remaining: library.clock.sleepRemainingMs) {
+        if let text = Self.text(library.sleepTimer, secondsLeft: library.clock.sleepSecondsLeft) {
             Button {
                 navigation.sleepTimer = true
             } label: {
@@ -1190,9 +1190,9 @@ struct SleepCountdown: View {
         }
     }
 
-    static func text(_ timer: SleepTimer?, remaining: UInt64?) -> String? {
+    static func text(_ timer: SleepTimer?, secondsLeft: UInt64?) -> String? {
         switch timer {
-        case .after: said("player.sleep.pausing-in", clock((remaining ?? 0) + 999))
+        case .after: said("player.sleep.pausing-in", clock((secondsLeft ?? 0) * 1000))
         case .endOfTrack: said("player.sleep.end-of-song.pauses")
         case .endOfQueue: said("player.sleep.end-of-queue.pauses")
         case nil: nil
@@ -2124,7 +2124,7 @@ struct SleepTimerState: View {
     @Environment(Library.self) private var library
 
     var body: some View {
-        if let text = SleepCountdown.text(library.sleepTimer, remaining: library.clock.sleepRemainingMs) {
+        if let text = SleepCountdown.text(library.sleepTimer, secondsLeft: library.clock.sleepSecondsLeft) {
             Text(text).font(.headline.monospacedDigit())
         } else {
             Text("player.sleep.none").foregroundStyle(.secondary)

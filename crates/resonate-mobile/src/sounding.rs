@@ -80,6 +80,13 @@ impl MobilePlayer {
 
 #[uniffi::export]
 impl MobilePlayer {
+    pub fn any_zone_sounds(&self) -> bool {
+        self.playing
+            .listed()
+            .iter()
+            .any(|zone| transport_of(zone.player.state().playback).sounds())
+    }
+
     pub fn pause_sounding_zones(&self) -> Result<Vec<u32>> {
         let sounding = self.zones_where(Transport::sounds);
 
@@ -222,6 +229,22 @@ mod tests {
             transport_of_zone(&harness, ZoneId::FIRST),
             Transport::Paused
         );
+    }
+
+    #[test]
+    fn a_zone_sounds_while_any_plays_unseen_and_none_once_every_zone_is_stopped() {
+        let (harness, kitchen) = playing_in_the_kitchen_unseen();
+
+        assert!(!transport_of_zone(&harness, ZoneId::FIRST).sounds());
+        assert!(harness.player.any_zone_sounds());
+
+        harness
+            .player
+            .stop_every_zone()
+            .expect("every zone stopped");
+        settled_at(&harness, kitchen, Transport::Stopped);
+
+        assert!(!harness.player.any_zone_sounds());
     }
 
     #[test]

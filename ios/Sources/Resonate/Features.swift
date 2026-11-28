@@ -197,6 +197,7 @@ final class Features {
     @ObservationIgnored private var correctionRequest = 0
     @ObservationIgnored private var analysisRequest = 0
     @ObservationIgnored private var recognitionRequest = 0
+    @ObservationIgnored private var analysisFollowing: Task<Void, Never>?
     @ObservationIgnored private var lyricRequest = 0
     @ObservationIgnored private var lyricNudging: Task<Void, Never>?
     @ObservationIgnored private var playlistRequest = 0
@@ -537,11 +538,8 @@ final class Features {
         return first.prefix(1).uppercased() + sentence.dropFirst()
     }
 
-    func tick(_ native: MobilePlayer, _ snapshot: Snapshot) async {
+    func tick(_ snapshot: Snapshot) {
         enrichment.playing(snapshot.current?.id)
-        guard analysisBusy else { return }
-        let progress = (try? await Work.aside { native.analysisProgress() }) ?? nil
-        if analysisProgress != progress { analysisProgress = progress }
     }
 
     func setOnline(_ enabled: Bool) {
@@ -1878,6 +1876,7 @@ final class Features {
         analysisProgress = nil
         analysisBusy = true
         work({ [weak self] native in
+            self?.followAnalysis(native, request)
             do {
                 let report = try await Work.aside { try native.analyseTrack(id: id) }
                 if request == self?.analysisRequest { self?.analysis = report }
@@ -1885,8 +1884,32 @@ final class Features {
                 if request == self?.analysisRequest { throw error }
             }
         }, finally: { [weak self] in
-            if request == self?.analysisRequest { self?.analysisBusy = false }
+            guard let self, request == analysisRequest else { return }
+            analysisBusy = false
+            stopFollowingAnalysis()
         })
+    }
+
+    private func followAnalysis(_ native: MobilePlayer, _ request: Int) {
+        analysisFollowing?.cancel()
+        analysisFollowing = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Polling.analysisFollowedEvery)
+                guard self?.analysingStill(request) == true else { return }
+                let progress = (try? await Work.aside { native.analysisProgress() }) ?? nil
+                guard let self, analysingStill(request), analysisProgress != progress else { continue }
+                analysisProgress = progress
+            }
+        }
+    }
+
+    private func analysingStill(_ request: Int) -> Bool {
+        !Task.isCancelled && analysisBusy && request == analysisRequest
+    }
+
+    private func stopFollowingAnalysis() {
+        analysisFollowing?.cancel()
+        analysisFollowing = nil
     }
 
     func cancelAnalysis() {
@@ -1895,6 +1918,7 @@ final class Features {
         let request = analysisRequest
         analysisBusy = false
         analysisProgress = nil
+        stopFollowingAnalysis()
         work { [weak self] native in
             if request == self?.analysisRequest { native.cancelAnalysis() }
         }

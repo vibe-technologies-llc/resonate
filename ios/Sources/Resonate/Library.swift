@@ -40,7 +40,8 @@ struct RemovedQueueRow {
 final class PlayClock {
     private(set) var positionMs: UInt64 = 0
     private(set) var durationMs: UInt64 = 0
-    private(set) var sleepRemainingMs: UInt64?
+    @ObservationIgnored private(set) var sleepRemainingMs: UInt64?
+    private(set) var sleepSecondsLeft: UInt64?
     private(set) var outputRate: UInt32 = 0
     private(set) var underruns: UInt64 = 0
     private(set) var overs: UInt64 = 0
@@ -48,7 +49,9 @@ final class PlayClock {
     func follow(_ state: Snapshot) {
         if positionMs != state.positionMs { positionMs = state.positionMs }
         if durationMs != state.durationMs { durationMs = state.durationMs }
-        if sleepRemainingMs != state.sleepRemainingMs { sleepRemainingMs = state.sleepRemainingMs }
+        sleepRemainingMs = state.sleepRemainingMs
+        let secondsLeft = Polling.wholeSecondsLeft(state.sleepRemainingMs)
+        if sleepSecondsLeft != secondsLeft { sleepSecondsLeft = secondsLeft }
         if outputRate != state.outputRate { outputRate = state.outputRate }
         if underruns != state.underruns { underruns = state.underruns }
         if overs != state.overs { overs = state.overs }
@@ -462,7 +465,6 @@ final class Library {
                 wait = Polling.interval(
                     foreground: features.foreground,
                     state: state,
-                    analysing: features.analysisBusy,
                     asked: ContinuousClock.now < busyUntil
                 )
                 let steeringFresh = steeringSettled && steering.asked == steeringAsked
@@ -474,7 +476,7 @@ final class Library {
                 listQueue(of: native, as: state)
                 listZones(as: state)
                 nowPlaying.update(shown, answered: state)
-                await features.tick(native, state)
+                features.tick(state)
             } catch {
                 reportPolling(.snapshot, error)
             }

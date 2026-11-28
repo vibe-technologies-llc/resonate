@@ -109,31 +109,47 @@ import Testing
     }
 
     @Test(arguments: [
-        (true, Transport.playing, 100_000, false, Polling.busy),
-        (true, .loading, 100_000, false, Polling.busy),
-        (true, .playing, 199_000, false, Polling.nearEnd),
-        (true, .loading, 199_000, false, Polling.busy),
-        (true, .paused, 0, false, Polling.idle),
-        (true, .paused, 0, true, Polling.busy),
-        (false, .playing, 100_000, false, Polling.background),
-        (false, .paused, 0, true, Polling.background),
+        (true, Transport.playing, 100_000, Polling.busy),
+        (true, .loading, 100_000, Polling.busy),
+        (true, .playing, 199_000, Polling.nearEnd),
+        (true, .loading, 199_000, Polling.busy),
+        (true, .paused, 0, Polling.idle),
+        (false, .playing, 100_000, Polling.background),
+        (false, .paused, 0, Polling.background),
     ])
     func theWaitBetweenPollsFollowsTheSceneAndWhatMoves(
         foreground: Bool,
         transport: Transport,
         positionMs: UInt64,
-        analysing: Bool,
         wait: Duration
     ) {
         let state = snapshot(transport, positionMs: positionMs, durationMs: 200_000)
 
-        #expect(Polling.interval(foreground: foreground, state: state, analysing: analysing, asked: false) == wait)
+        #expect(Polling.interval(foreground: foreground, state: state, asked: false) == wait)
     }
 
     @Test func aCommandJustAskedKeepsTheBusyPaceWhateverElseSays() {
         let state = snapshot(.paused)
 
-        #expect(Polling.interval(foreground: false, state: state, analysing: false, asked: true) == Polling.busy)
+        #expect(Polling.interval(foreground: false, state: state, asked: true) == Polling.busy)
+    }
+
+    @Test func aSleepCountdownShowsTheWholeSecondsLeftRoundedUp() {
+        #expect(Polling.wholeSecondsLeft(nil) == nil)
+        #expect(Polling.wholeSecondsLeft(0) == 0)
+        #expect(Polling.wholeSecondsLeft(1) == 1)
+        #expect(Polling.wholeSecondsLeft(1_000) == 1)
+        #expect(Polling.wholeSecondsLeft(1_001) == 2)
+        #expect(Polling.wholeSecondsLeft(59_750) == 60)
+        #expect(Polling.wholeSecondsLeft(59_500) == Polling.wholeSecondsLeft(59_001))
+    }
+
+    @Test func aSleepCountdownInWholeSecondsReadsAsTheMillisecondsDid() {
+        for remaining: UInt64 in [0, 1, 999, 1_000, 1_001, 59_999, 3_600_500] {
+            let seconds = Polling.wholeSecondsLeft(remaining) ?? 0
+
+            #expect(clock(seconds * 1000) == clock(remaining + 999))
+        }
     }
 
     @Test func aSongIsEndingSoonOnlyInTheLastMomentsOfAKnownLength() {

@@ -81,14 +81,20 @@ public enum Polling {
     public static let background: Duration = .seconds(2)
     public static let nearTheEndMs: UInt64 = 1500
 
-    public static func interval(foreground: Bool, state: Snapshot, analysing: Bool, asked: Bool) -> Duration {
+    public static let analysisFollowedEvery: Duration = .seconds(1)
+
+    public static func interval(foreground: Bool, state: Snapshot, asked: Bool) -> Duration {
         if asked { return busy }
         let moving = state.transport == .playing || state.transport == .loading
         switch (foreground, moving) {
         case (true, true): return endingSoon(state) ? nearEnd : busy
-        case (true, false): return analysing ? busy : idle
+        case (true, false): return idle
         case (false, _): return background
         }
+    }
+
+    public static func wholeSecondsLeft(_ milliseconds: UInt64?) -> UInt64? {
+        milliseconds.map { $0 / 1000 + ($0 % 1000 == 0 ? 0 : 1) }
     }
 
     public static func endingSoon(_ state: Snapshot) -> Bool {

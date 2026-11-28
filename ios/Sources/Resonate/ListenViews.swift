@@ -221,6 +221,7 @@ struct ListenControl: View {
 
 struct HeardCard: View {
     @ScaledMetric private var edge: CGFloat = 168
+    @Environment(\.displayScale) private var displayScale
 
     let song: HeardSong
     @State private var picture: UIImage?
@@ -263,10 +264,8 @@ struct HeardCard: View {
                 picture = nil
                 return
             }
-            picture = try? await Work.aside {
-                guard let image = UIImage(data: data) else { return nil }
-                return image.preparingForDisplay() ?? image
-            }
+            let pixels = ArtworkBucket.fitting(points: edge, scale: displayScale).rawValue
+            picture = try? await Work.aside { ArtworkDecoder.thumbnail(data, edge: pixels) }
         }
     }
 

@@ -57,9 +57,9 @@ struct SettingsView: View {
         return hidden
     }
 
-    static func sleepSummary(_ timer: SleepTimer?, remaining: UInt64?) -> String {
+    static func sleepSummary(_ timer: SleepTimer?, secondsLeft: UInt64?) -> String {
         switch timer {
-        case .after: remaining.map { said("settings.sleep.pauses-in", clock($0 + 999)) } ?? said("settings.sleep.after")
+        case .after: secondsLeft.map { said("settings.sleep.pauses-in", clock($0 * 1000)) } ?? said("settings.sleep.after")
         case .endOfTrack: said("settings.sleep.end-of-song")
         case .endOfQueue: said("settings.sleep.end-of-queue")
         case nil: said("settings.sleep.none")
@@ -280,7 +280,7 @@ private struct SleepTimerRow: View {
     var body: some View {
         ToolRow(
             title: SettingsPlace.sleepTimer.title,
-            detail: matched ?? SettingsView.sleepSummary(library.sleepTimer, remaining: library.clock.sleepRemainingMs),
+            detail: matched ?? SettingsView.sleepSummary(library.sleepTimer, secondsLeft: library.clock.sleepSecondsLeft),
             symbol: SettingsPlace.sleepTimer.symbol,
             detailLines: 1
         )

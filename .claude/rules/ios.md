@@ -196,7 +196,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   The catalog is read in a task of its own beside the poll, so the restored mini player and the lock
   screen's info and commands never wait on a large library.
   The poll reads the snapshot every 250 ms while the scene is in the foreground and
-  playing (or loading, or analysing, or for 2 s after a command: `nudgePoll` wakes it at once),
+  playing (or loading, or for 2 s after a command: `nudgePoll` wakes it at once),
   100 ms in the last 1.5 s of a playing song in the foreground (so an automatic change is seen, and its rate asked, at once), 1 s paused in the foreground and 2 s in the background whatever plays: the engine's own events wake it (`PlayerWake`, a `PlayerWatch` registered when the player opens, `wakePoll`; a wake that lands while a snapshot is in flight is owed, `wakeOwed`, so the next sleep is skipped), so a song that changes by itself is seen at once with the app asleep, and listening is counted in the boundary (`mobile.md`), not by the poll,
   and saves every 5 s, as Android does, on a lane of its own (`Work.inSaving`), so a queue rewrite
   never sits between a tap and the transport (the save on leaving the foreground stays on the
@@ -261,7 +261,11 @@ sync seals its records and talks QUIC (TLS) of its own.
   loop or linked-playlist loop (whose ten-minute cadence would start over), toggles no visualizer
   tap and queues no save, as `cameForward` acts on coming back from `.background` alone.
 - **What moves every tick lives in `PlayClock`** (`library.clock`): position, duration, sleep time
-  left, output rate, underruns and clamped samples. `snapshot` is assigned only when something else changed, and
+  left, output rate, underruns and clamped samples. The sleep time left is published as whole
+  seconds, rounded up (`sleepSecondsLeft`, `Polling.wholeSecondsLeft`), assigned only when the
+  second changes; the milliseconds are kept unobserved for a steer (`withLiveClock`), so the sleep
+  countdowns (`SleepCountdown`, `SleepTimerState`, `SleepTimerRow`), which read only the seconds,
+  are redrawn once a second, not at every poll. `snapshot` is assigned only when something else changed, and
   `currentId`/`currentQueueId` only when the song does, so a list that marks the playing row is not
   redrawn four times a second; `transport`, `shuffled`, `repeatMode`, `sleepTimer`, `playingTrack` and `playingNext` are derived from each
   snapshot assigned (`Library.derive`) and stored only when they move, so a view that needs the
@@ -457,7 +461,10 @@ sync seals its records and talks QUIC (TLS) of its own.
   import opens the `fileImporter`'s URL inside its security scope for `importHistoryFile`.
 - **Analysis runs while its page is open**: `.task(id: track.id)` starts it unless a report for
   that song is already held, leaving the page cancels it (`cancelAnalysis`), and progress is
-  indeterminate until the engine reports a fraction. A silent level reads "Silent", never
+  indeterminate until the engine reports a fraction. The fraction is read by a task of its own
+  (`followAnalysis`), every `analysisFollowedEvery` (1 s) while `analysisBusy`, ended with the
+  analysis or its cancel, never by the main poll, which an analysis of a paused song held at its
+  250 ms pace, every snapshot redrawn four times a second for a bar that moves by the second. A silent level reads "Silent", never
   `-inf`; the spectrum arrives in dB and is drawn from a 120 dB floor, as Android does.
 - **`NearbyDevices`** (`Nearby.swift`) is how an iPhone meets devices on its network without a
   server: sync's own beacons are multicast and broadcast, which need the
@@ -569,7 +576,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   `.notifyOthersOnDeactivation` when the transport turns stopped (Stop, the queue's end) or a sleep
   timer paused it while no other zone sounds, or the last zone heard elsewhere fell silent with the
   zone shown stopped, never for showing another zone (`SessionRelease`; `releaseSessionIfDone`, on the transport's lane and only if no zone
-  plays by then (`Snapshot.anyZoneSounds`), decided from the snapshot the engine answered, never a steered one: a steered stop ran ahead of the stop itself, found the transport still playing and was never owed again; the lock screen meanwhile shows the steered snapshot the app shows), so the app audio it interrupted may resume. **The session is asked for
+  plays by then (`any_zone_sounds`, every zone's published transport and nothing else, so the ask drains no event a poll's snapshot would have told and builds no snapshot), decided from the snapshot the engine answered, never a steered one: a steered stop ran ahead of the stop itself, found the transport still playing and was never owed again; the lock screen meanwhile shows the steered snapshot the app shows), so the app audio it interrupted may resume. **The session is asked for
   the playing song's rate** (`preferRate`): on every song change and activation (a `play` or `jump` names the song it loads, `activation(loading:)`, not the one on the lock screen), while "Match the
   song's sample rate" is on (the output page; `follow-song-rate` in the `playback` suite, on by
   default), `setPreferredSampleRate(track.rate)`, `0` (no preference) while off, then the route is
@@ -2149,7 +2156,7 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   *asking* frees the next run at once and the late answer is dropped, and the stage turns to
   recording on the tap itself, so extra taps start nothing. *Keep listening* ends where a clip
   cannot be asked (a service out of reach, a failure, offline), saying why, instead of recording
-  every 20 s. Resonate pauses when it listens, since the microphone would only hear it. A found song is a card (cover decoded on `Work.aside`, title, artist, album · year, the
+  every 20 s. Resonate pauses when it listens, since the microphone would only hear it. A found song is a card (cover decoded on `Work.aside` through `ArtworkDecoder.thumbnail` at the card's bucket, never at the picture's full size, title, artist, album · year, the
   naming service) with *Find it* (the Search tab, Your library, artist and title typed), *Open*
   where the service gave a link and *Listen again*; the last eight stay as *Heard earlier* for the
   run, and a new song is felt (`sensoryFeedback(.success)`).
