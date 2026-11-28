@@ -38,6 +38,7 @@ mod notifier;
 mod notify;
 #[cfg(target_os = "macos")]
 mod nowplaying;
+mod pacing;
 #[cfg(target_os = "macos")]
 mod pathing;
 mod peer;

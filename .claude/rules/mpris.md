@@ -73,7 +73,14 @@ below, `macos.md`).
 
 `Tracks` = `Queued::in_list_order` as object paths, `AddTrack`/`RemoveTrack` =
 `Command::Insert`/`Remove`, four signals diffed from the 200 ms `POLL` that also drives `Player`
-property changes. **The list is the queue unshuffled, not the play order** (`Queued::in_list_order`:
+property changes. **The poll rests while nothing sounds or moves** (`pacing.rs`): `seen` reads each
+snapshot against the last as `Seen::Sounding` (playing or buffering), `Moved` or `Still`, and after
+five still polls `Pace` waits `RESTING_POLL` (1 s); every command the bus settles rings the
+`Nudge` in `Shared` (`Shared::settle`), which ends the wait at once and puts the pace back to
+`POLL`, so a client's press is published as soon as the engine took it
+(`a_player_that_sounds_or_moves_is_polled_at_the_poll_and_a_still_one_rests`,
+`a_nudge_ends_a_wait_at_once_and_one_given_before_the_wait_is_kept_for_it`). Only the bus thread
+paces; the Windows and macOS transport loops keep `POLL`. **The list is the queue unshuffled, not the play order** (`Queued::in_list_order`:
 the unshuffled order with rows queued next after the row heard, worked out on the bus thread from
 the vectors the publish shares), so shuffling moves nothing on the bus
 and play-order positions never reach a client; ids are found by id, not position

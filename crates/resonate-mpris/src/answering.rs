@@ -13,6 +13,7 @@ use crate::{
     Host, Opened, PlaybackStatus, Playlists, Result,
     art::Pictures,
     interfaces::{Owed, OwnInterface, PlayerInterface, Shared},
+    pacing::Nudge,
     remote::described,
     track::{no_track, track_of, track_path},
     tracklist::TrackList,
@@ -40,6 +41,7 @@ impl Answering {
                 host,
                 pictures: Pictures::default(),
                 owed: Owed::default(),
+                nudge: Nudge::default(),
             }),
             playlists,
         )

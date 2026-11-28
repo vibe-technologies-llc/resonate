@@ -32,6 +32,7 @@ use crate::{
     desktop::Errands,
     interfaces::{Owed, OwnInterface, PlayerInterface, Root, RowArt, Shared, waiting_to_play},
     notify::{Shown, shown},
+    pacing::{Nudge, POLL, Pace, Seen},
     playlists::{PlaylistsInterface, listed, moved},
     reopening::Reopening,
     track::{
@@ -43,7 +44,6 @@ use crate::{
 
 pub(crate) const OBJECT_PATH: &str = "/org/mpris/MediaPlayer2";
 pub(crate) const BUS_NAME: &str = "org.mpris.MediaPlayer2.resonate";
-const POLL: Duration = Duration::from_millis(200);
 const HEARD_READ_EVERY: Duration = Duration::from_secs(1);
 const WAITING_TELLS: usize = 4;
 const ANNOUNCE_BUDGET: Duration = Duration::from_millis(100);
@@ -149,6 +149,7 @@ impl Mpris {
             host,
             pictures: Pictures::default(),
             owed: Owed::default(),
+            nudge: Nudge::default(),
         });
         let stop = Arc::new(AtomicBool::new(false));
         let (tells, told) = bounded(WAITING_TELLS);
@@ -784,9 +785,11 @@ fn announce(linking: &Linking, link: Link, told: &Receiver<Told>) {
     let mut watched = snapshot(shared, playlists, None);
     let mut link = Some(link);
     let mut reopening = Reopening::default();
+    let mut pace = Pace::default();
+    let mut wait = POLL;
 
     while !linking.stop.load(Ordering::Acquire) {
-        thread::sleep(POLL);
+        let waited = shared.nudge.waited(wait);
 
         let next = snapshot(shared, playlists, Some(&watched));
         let seeked = next
@@ -805,6 +808,7 @@ fn announce(linking: &Linking, link: Link, told: &Receiver<Told>) {
             }
         }
         told = tell_the_desktop(shared, errands.as_ref(), &next, told, heard_from);
+        wait = pace.after(seen(&watched, &next), waited);
         watched = next;
     }
 
@@ -978,6 +982,33 @@ pub(crate) fn can_go_previous(state: &PlayerState) -> bool {
 
 fn described_otherwise(before: &Watched, now: &Watched) -> bool {
     !Arc::ptr_eq(&before.metadata, &now.metadata) && before.metadata != now.metadata
+}
+
+fn seen(before: &Watched, now: &Watched) -> Seen {
+    if matches!(
+        now.playback,
+        PlaybackState::Playing | PlaybackState::Buffering
+    ) {
+        return Seen::Sounding;
+    }
+
+    let still = before.playback == now.playback
+        && before.track == now.track
+        && before.seeks == now.seeks
+        && before.rows_revision == now.rows_revision
+        && before.reads == now.reads
+        && before.repeat == now.repeat
+        && before.shuffle == now.shuffle
+        && before.volume == now.volume
+        && before.sleep == now.sleep
+        && before.waiting == now.waiting
+        && before.playhead.map(|at| (at.position, at.rate))
+            == now.playhead.map(|at| (at.position, at.rate))
+        && Arc::ptr_eq(&before.metadata, &now.metadata)
+        && before.zone == now.zone
+        && before.identity == now.identity;
+
+    if still { Seen::Still } else { Seen::Moved }
 }
 
 fn snapshot(

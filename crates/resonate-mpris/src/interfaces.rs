@@ -12,6 +12,7 @@ use zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant, fdo, interface};
 use crate::{
     HandedOver, Heard, Host, Opened, Reloadable, Reloaded, Tunable, Tuned,
     art::Pictures,
+    pacing::Nudge,
     service,
     track::{
         PlaybackStatus, Sleep, SleepMode, frames, loop_status, metadata, micros, playing_digest,
@@ -69,6 +70,7 @@ pub(crate) struct Shared {
     pub(crate) host: Arc<dyn Host>,
     pub(crate) pictures: Pictures,
     pub(crate) owed: Owed,
+    pub(crate) nudge: Nudge,
 }
 
 impl Shared {
@@ -128,6 +130,7 @@ impl Shared {
         if let Err(error) = landing.wait_for(SETTLE) {
             tracing::debug!(%error, ?kind, "the engine has not applied a command from the bus yet");
         }
+        self.nudge.nudge();
         Ok(())
     }
 }
