@@ -4,10 +4,20 @@ Cost: work done more often, in more memory or on a thread it should not be on. F
 are in [ROADMAP.md](ROADMAP.md).
 
 ## Startup and idle
+- [S · 0.18.0] The Linux Game Mode watch asks Feral GameMode over the session bus every 2 s
+  whatever plays (`resonate-mpris`' `gaming.rs`), where its `ClientCount` property's change signal
+  would wake it only when a game starts or ends
+- [S · 0.18.0] A background pass Game Mode holds wakes every 100 ms to ask whether it may go on
+  (`resonate_core::gaming::wait`), where a condition variable `report` notifies would sleep it
+  until the game ends
+- [S · 0.18.0] The Google Cast browse thread wakes every 250 ms (`BROWSE_WAKES_EVERY`) with no
+  receiver in sight, and a cast link's reader every 20 ms (`READS_WAKE_EVERY`) while the receiver
+  says nothing, each to look at a stop flag a closed channel could carry
+- [S · 0.18.0] A catalog read by ids in batches of `IN (?, …)` prepares its statement afresh each
+  batch; a full batch has one shape and could go through `prepare_cached`, leaving only the last,
+  shorter batch prepared each time
 
 ## Android
-- [S · 0.18.0] Android never tells the boundary it left the foreground (`watch_closely`), so its
-  engine thread keeps the 16 ms tick a window needs while the screen is off
 
 ## Performance and scale
 - [L · blocked: gpui] Every frame the visualiser or lyrics pane asks for is a whole-window GPU
@@ -17,6 +27,9 @@ are in [ROADMAP.md](ROADMAP.md).
 ## Device sync
 
 ## iOS
+- [S · 0.18.0] The app polls the boundary every 2 s in the background (`Polling.background`) even
+  while nothing plays and no analysis runs, where it could stop until the audio session or a
+  remote command wakes it
 
 ## Later: Analysis
 - [S] `TruePeakMeter` multiplies out the phase at whole samples (weights of one tap of 1 and the rest 0, so the
