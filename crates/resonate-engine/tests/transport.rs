@@ -13732,6 +13732,139 @@ fn a_float_track_over_full_scale_nobody_studied_is_measured_and_turned_down_unde
     Ok(())
 }
 
+#[derive(Default)]
+struct KeepsWhatWasMeasured {
+    kept: Mutex<Vec<Gain>>,
+}
+
+impl Hinting for KeepsWhatWasMeasured {
+    fn hints(&self, _: &MediaLocation, _: Option<FrameSpan>) -> TrackHints {
+        TrackHints {
+            true_peak: self.kept.lock().last().copied(),
+            ..TrackHints::default()
+        }
+    }
+
+    fn measured(&self, _: &MediaLocation, _: Option<FrameSpan>, peak: Gain) {
+        self.kept.lock().push(peak);
+    }
+}
+
+fn first_mode_until_turned_down(player: &Player, graph: &Arc<Mutex<Graph>>) -> Option<OutputMode> {
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::F32);
+    let mut first_mode = None;
+
+    play_until(
+        player,
+        graph,
+        block,
+        |player, graph| {
+            let mode = player.state().output.map(|output| output.mode);
+
+            if first_mode.is_none() {
+                first_mode = mode;
+            }
+            mode == Some(OutputMode::Converted) && !graph.played.is_empty()
+        },
+        "the peak to turn the stream down",
+    );
+    first_mode
+}
+
+#[test]
+fn a_peak_measured_once_is_kept_and_the_next_play_opens_turned_down_without_measuring_again()
+-> Result<()> {
+    let tree = Tree::new();
+    let path = tree.write("hot.wav", &floating_wave(2.0, 10 * RATE as usize));
+    let rate = SampleRate::HZ_44100;
+    let keeps = Arc::new(KeepsWhatWasMeasured::default());
+    let sources = Arc::new(Sources::local().hinted_by(Arc::clone(&keeps) as Arc<dyn Hinting>));
+
+    let mut modes = Vec::new();
+
+    for _ in 0..2 {
+        let (player, graph) = settled_over(
+            vec![sink(&[rate], &[SampleFormat::F32])],
+            Arc::clone(&sources),
+            ring_deep(),
+        )?;
+
+        player.send(Command::Load {
+            items: vec![track(&path, 1)],
+            start_at: 0,
+            autoplay: true,
+        })?;
+        modes.push(first_mode_until_turned_down(&player, &graph));
+    }
+
+    let kept = keeps.kept.lock();
+
+    assert_eq!(
+        modes,
+        vec![Some(OutputMode::BitPerfect), Some(OutputMode::Converted)],
+        "the second play did not open on the peak kept from the first"
+    );
+    assert_eq!(kept.len(), 1, "the track was measured again: {kept:?}");
+    assert!(kept[0].get() > 1.9, "the peak kept was {}", kept[0].get());
+    Ok(())
+}
+
+struct KeptHere(InMemory);
+
+impl MediaProvider for KeptHere {
+    fn source(&self) -> &SourceId {
+        self.0.source()
+    }
+
+    fn open(&self, location: &MediaLocation) -> CodecResult<Media> {
+        self.0.open(location)
+    }
+
+    fn kept_on_this_device(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn a_document_kept_on_this_device_is_measured_though_it_names_no_path() -> Result<()> {
+    let named = SourceId::new("content").expect("a lowercase name");
+    let keeps = Arc::new(KeepsWhatWasMeasured::default());
+
+    let sources = Arc::new(
+        Sources::local()
+            .and(Arc::new(KeptHere(InMemory {
+                source: named.clone(),
+                key: "hot.wav".to_owned(),
+                bytes: floating_wave(2.0, 10 * RATE as usize),
+            })))
+            .hinted_by(Arc::clone(&keeps) as Arc<dyn Hinting>),
+    );
+    let rate = SampleRate::HZ_44100;
+
+    let (player, graph) = settled_over(
+        vec![sink(&[rate], &[SampleFormat::F32])],
+        sources,
+        ring_deep(),
+    )?;
+
+    player.send(Command::Load {
+        items: vec![QueueItem {
+            id: TrackId::new(1).expect("a non-zero track id"),
+            location: MediaLocation::new(named, "hot.wav"),
+            span: None,
+        }],
+        start_at: 0,
+        autoplay: true,
+    })?;
+
+    let mode = first_mode_until_turned_down(&player, &graph);
+    let kept = keeps.kept.lock();
+
+    assert_eq!(mode, Some(OutputMode::BitPerfect));
+    assert_eq!(kept.len(), 1, "the document was not measured: {kept:?}");
+    Ok(())
+}
+
 #[test]
 fn a_player_watched_loosely_keeps_a_deep_ring_fed_at_real_time_without_running_dry() -> Result<()> {
     const PLAYED_FOR: Duration = Duration::from_secs(3);

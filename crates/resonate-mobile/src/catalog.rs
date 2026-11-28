@@ -423,7 +423,17 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     EXPLORE_SEARCHES_ARE_KEPT,
     A_RECEIVED_FILE_IS_FORGOTTEN_ONLY_ONCE_REMOVED,
     RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES,
+    PEAKS_MEASURED_IN_PLAYING_ARE_KEPT,
 ];
+
+pub(crate) const PEAKS_MEASURED_IN_PLAYING_ARE_KEPT: &str = "
+CREATE TABLE measured_peaks (
+    track     INTEGER PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+    true_peak REAL NOT NULL,
+    measured  INTEGER NOT NULL
+) STRICT;
+CREATE TRIGGER documents_forget_the_peak_measured AFTER UPDATE OF size, modified ON documents WHEN old.size IS NOT new.size OR old.modified IS NOT new.modified BEGIN DELETE FROM measured_peaks WHERE track = new.id; END;
+";
 
 const REFOLDED_KEY: &str = "refolded_key";
 

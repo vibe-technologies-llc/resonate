@@ -10,7 +10,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_core::{FrameSpan, MediaLocation, SourceId, TrackHints};
+use resonate_core::{FrameSpan, Gain, MediaLocation, SourceId, TrackHints};
 
 use crate::{Error, Result, TagSet, walked::Walked};
 
@@ -43,6 +43,10 @@ pub trait MediaProvider: Send + Sync {
     fn source(&self) -> &SourceId;
 
     fn open(&self, location: &MediaLocation) -> Result<Media>;
+
+    fn kept_on_this_device(&self) -> bool {
+        false
+    }
 }
 
 pub struct Reading<R> {
@@ -156,6 +160,10 @@ impl MediaProvider for LocalFiles {
         &self.source
     }
 
+    fn kept_on_this_device(&self) -> bool {
+        true
+    }
+
     fn open(&self, location: &MediaLocation) -> Result<Media> {
         let path = location.as_path().ok_or_else(|| Error::LocatorNotUsable {
             location: location.clone(),
@@ -182,6 +190,8 @@ pub trait Hinting: Send + Sync {
     fn walked(&self, _location: &MediaLocation) -> Option<Walked> {
         None
     }
+
+    fn measured(&self, _location: &MediaLocation, _span: Option<FrameSpan>, _peak: Gain) {}
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -274,6 +284,12 @@ impl Sources {
             .map_or_else(TrackHints::default, |hinting| hinting.hints(location, span))
     }
 
+    pub fn measured(&self, location: &MediaLocation, span: Option<FrameSpan>, peak: Gain) {
+        if let Some(hinting) = &self.hinting {
+            hinting.measured(location, span, peak);
+        }
+    }
+
     pub(crate) fn stood_in(
         &self,
         location: &MediaLocation,
@@ -302,6 +318,11 @@ impl Sources {
             .iter()
             .find(|provider| provider.source() == source)
             .map(AsRef::as_ref)
+    }
+
+    pub fn kept_on_this_device(&self, location: &MediaLocation) -> bool {
+        self.provider(location.source())
+            .is_some_and(MediaProvider::kept_on_this_device)
     }
 
     pub fn open(&self, location: &MediaLocation) -> Result<Media> {

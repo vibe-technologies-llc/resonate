@@ -21,7 +21,10 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
 use crate::{
     Credit, EnrichProgress, Error, Fingerprinters, Library, Mbid, RecordingMatch, Result, Sounded,
-    StoreOp, TrackToAsk, enrich, reference::credited_as, store,
+    StoreOp, TrackToAsk, enrich,
+    hinted::{StudiedSong, album_loudness_of},
+    reference::credited_as,
+    store,
 };
 
 pub const HEARD_AT_LEAST: u8 = 80;
@@ -531,32 +534,20 @@ pub(crate) fn album_loudness(connection: &Connection, track: TrackId) -> Result<
         .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
         .map_err(|source| Error::store(StoreOp::Query, source))?;
 
-    let mut energy = 0.0;
-    let mut seconds = 0.0;
-
-    for (frames, rate, studied, loudness) in rows {
-        if !studied {
-            return Ok(None);
-        }
-
-        let Some(loudness) = loudness else {
-            continue;
-        };
-        let Some(frames) = frames.filter(|frames| *frames > 0) else {
-            return Ok(None);
-        };
-
-        if rate <= 0 {
-            return Ok(None);
-        }
-
-        let lasting = frames as f64 / rate as f64;
-
-        energy += lasting * 10_f64.powf(loudness / 10.0);
-        seconds += lasting;
-    }
-
-    Ok((seconds > 0.0).then(|| 10.0 * (energy / seconds).log10()))
+    Ok(album_loudness_of(rows.into_iter().map(
+        |(frames, rate, studied, loudness)| {
+            match (studied, loudness) {
+                (false, _) => StudiedSong::Unstudied,
+                (true, None) => StudiedSong::Quiet,
+                (true, Some(loudness)) => StudiedSong::Sounding {
+                    seconds: frames
+                        .filter(|frames| *frames > 0 && rate > 0)
+                        .map(|frames| frames as f64 / rate as f64),
+                    loudness,
+                },
+            }
+        },
+    )))
 }
 
 pub(crate) fn track_held(

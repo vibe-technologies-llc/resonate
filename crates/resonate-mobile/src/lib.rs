@@ -20,6 +20,7 @@ mod features;
 mod foreign;
 #[cfg(test)]
 mod harness;
+mod hinted;
 mod history;
 mod language;
 mod launch;

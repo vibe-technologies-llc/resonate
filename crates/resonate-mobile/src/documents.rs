@@ -39,6 +39,10 @@ impl MediaProvider for GrantedFiles {
         &self.source
     }
 
+    fn kept_on_this_device(&self) -> bool {
+        true
+    }
+
     fn open(&self, location: &MediaLocation) -> resonate_codec::Result<Media> {
         let Locator::Key(key) = location.locator() else {
             return Err(resonate_codec::Error::LocatorNotUsable {

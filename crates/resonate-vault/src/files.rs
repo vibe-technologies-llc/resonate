@@ -29,6 +29,10 @@ impl MediaProvider for VaultFiles {
         &self.source
     }
 
+    fn kept_on_this_device(&self) -> bool {
+        true
+    }
+
     fn open(&self, location: &MediaLocation) -> CodecResult<Media> {
         let path = location
             .as_path()

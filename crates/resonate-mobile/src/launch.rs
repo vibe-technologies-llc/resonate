@@ -15,6 +15,7 @@ use crate::{
     downloads::Downloads,
     enrichment::Enriching,
     features::Services,
+    hinted::Hinted,
     offering::Offered,
     output::{self, Routing},
     rendering::{Kinds, Rendering},
@@ -75,14 +76,20 @@ impl MobilePlayer {
         let files = Arc::clone(&documents);
         let served = Arc::new(Served::default());
 
-        let sources = Arc::new(GRANTED_SCHEMES.iter().try_fold(
-            served.sources(Sources::local().spooling_under(Path::new(folder).to_path_buf())),
-            |sources, scheme| {
-                Ok::<_, Error>(
-                    sources.and(Arc::new(GrantedFiles::new(Arc::clone(&documents), scheme)?)),
-                )
-            },
-        )?);
+        let sources = Arc::new(
+            GRANTED_SCHEMES.iter().try_fold(
+                served.sources(
+                    Sources::local()
+                        .spooling_under(Path::new(folder).to_path_buf())
+                        .hinted_by(Arc::new(Hinted::over(Arc::clone(&catalog)))),
+                ),
+                |sources, scheme| {
+                    Ok::<_, Error>(
+                        sources.and(Arc::new(GrantedFiles::new(Arc::clone(&documents), scheme)?)),
+                    )
+                },
+            )?,
+        );
         let routing = Arc::new(Routing::new());
         let kept = catalog.kept_zones()?;
 

@@ -31,12 +31,13 @@ pub(crate) enum Measured {
 impl Measuring {
     pub(crate) fn wanted(
         config: &EngineConfig,
+        sources: &Sources,
         location: &MediaLocation,
         info: &MediaInfo,
         gain: AppliedGain,
     ) -> bool {
         config.true_peak
-            && location.is_local()
+            && sources.kept_on_this_device(location)
             && info.is_seekable
             && gain.peak.is_none()
             && info.packing == Packing::Samples
@@ -57,7 +58,10 @@ impl Measuring {
             .name("resonate-peak".into())
             .spawn(move || {
                 let measured = match loudest(&sources, &location, span, &stopped) {
-                    Some(Some(peak)) => Measured::Peaking(peak),
+                    Some(Some(peak)) => {
+                        sources.measured(&location, span, peak);
+                        Measured::Peaking(peak)
+                    }
                     Some(None) => Measured::Unmeasured,
                     None => return,
                 };

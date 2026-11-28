@@ -130,7 +130,24 @@ const MIGRATIONS: &[&str] = &[
     RELEASES_ARE_READ_IN_THE_ORDER_THEY_WERE_ANSWERED,
     RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES,
     FILES_ARE_LISTED_LARGEST_FIRST_OFF_AN_INDEX,
+    A_PEAK_MEASURED_IN_PLAYING_IS_KEPT,
 ];
+
+const A_PEAK_MEASURED_IN_PLAYING_IS_KEPT: &str = "
+CREATE TABLE measured_peaks (
+    track_id  INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+    true_peak REAL NOT NULL,
+    measured  INTEGER NOT NULL
+) STRICT;
+CREATE TRIGGER measured_peaks_forget_a_changed_file
+AFTER UPDATE OF file_size, modified, span_frames ON tracks
+WHEN old.file_size IS NOT new.file_size
+  OR old.modified IS NOT new.modified
+  OR old.span_frames IS NOT new.span_frames
+BEGIN
+    DELETE FROM measured_peaks WHERE track_id = new.id;
+END;
+";
 
 const FILES_ARE_LISTED_LARGEST_FIRST_OFF_AN_INDEX: &str = "
 CREATE INDEX tracks_by_file_size ON tracks(file_size DESC, path);

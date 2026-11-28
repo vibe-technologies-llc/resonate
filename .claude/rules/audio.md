@@ -1558,11 +1558,17 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `Library::hinting` answers from `track_studies` by the row's path and span; `Unwrapped::open` asks
   once and folds it into the gain in `levelled`. **A track nobody studied is measured where its peak
   would matter** (`true-peak` on, non-DoP sample-packed source, gain in force has no peak and asks
-  for a boost or source is float, and the row is a local file that seeks: a song played in place from
+  for a boost or source is float, and the row is a file that seeks and that its provider keeps on this device (`MediaProvider::kept_on_this_device`, asked through `Sources::kept_on_this_device`: local files, the vault and the phones' granted documents, `a_document_kept_on_this_device_is_measured_though_it_names_no_path`): a song played in place from
   a service is never opened a second time for it, a live stream never at all, so the guard alone holds
   its peak, `a_track_played_in_place_from_a_service_is_opened_once_and_its_peak_left_to_the_guard`): `measure::Measuring` decodes the row whole on a `resonate-peak`
   thread through a `TruePeakMeter`. `Track::peak` is a `Peak` (`Unasked`, `Measuring`,
   `Unmeasurable`) so a row that will not decode to its end is not decoded again per settings change.
+  **A peak measured is kept**: the `resonate-peak` thread hands it to `Sources::measured`, which tells
+  the `Hinting` (`Hinting::measured`, a no-op by default) before the engine heeds it, so the catalog
+  writes off the engine thread and the next open of the row is hinted with it rather than decoded
+  again (`a_peak_measured_once_is_kept_and_the_next_play_opens_turned_down_without_measuring_again`):
+  the desktop library keeps it in `measured_peaks` (`library.md`), the phones in their document
+  catalog's (`mobile.md`), each forgotten when the file moves; a study's own peak outranks it.
 - **Samples past full scale are counted where nothing guards them.** With `true-peak` off a plan that
   runs the chain ends it with `Overs` (`resonate-dsp`), a pass-through stage after gain counting
   samples above unity beside the dither that would clamp them; `GainStage` counts its own per-sample

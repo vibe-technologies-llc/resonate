@@ -130,6 +130,23 @@ samples*, `audio.md`), all 0 with no stream open
 `snapshot` consumes (it drains engine events and takes the failure), so a caller that
 only needs the transport asks `transport`, which reads the engine's state and nothing else.
 
+**The engine is hinted from the document catalog, as the desktop's is from the library**
+(`hinted.rs`, installed by `launch.rs` through `Sources::hinted_by`): `Hinted::hints` reads a whole
+document's study (by `document_uri`, a cut is never hinted) into the library's `StudiedHints`, its
+true peak, its wall as the lowpass and its loudness as the track's measured gain, the album's
+gain over every document of its `album_key` through `album_loudness_of` (none where one of them is
+unstudied), so a studied song opens turned down where it would clip and is never decoded again for
+its peak. A song nobody studied is measured by the engine as it plays and the peak is handed back
+through `Hinting::measured`, kept in `measured_peaks` (step 45, `PEAKS_MEASURED_IN_PLAYING_ARE_KEPT`,
+forgotten by the `documents_forget_the_peak_measured` trigger when `size` or `modified` moves), so
+the next play opens hinted; a study's peak outranks it. Both run on the track-open and peak
+threads, never the engine's, and wait for the catalog's lock at most
+`THE_CATALOG_AWAITED_AT_MOST` (100 ms), opening unhinted (and so measured) past it
+(`a_studied_song_is_hinted_with_its_peak_its_wall_and_the_gains_of_it_and_its_album`,
+`an_album_holding_a_song_nobody_studied_gives_no_album_gain`,
+`a_peak_measured_in_playing_is_kept_until_the_file_changes`,
+`a_study_outranks_a_peak_measured_in_playing`).
+
 ## The engine's events are heard on a thread of the boundary's
 
 **`watch_closely(closely)` tells the engine whether anyone is looking.** A free function, so it is

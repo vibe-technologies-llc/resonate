@@ -11,8 +11,8 @@ use std::{ffi::OsStr, os::unix::fs::MetadataExt as _, process};
 
 use parking_lot::Mutex;
 use resonate_core::{
-    AlbumId, ChannelLayout, Frames, MediaLocation, Resumable, Resumption, SampleFormat, SampleRate,
-    StreamSpec, TrackId, ZoneId,
+    AlbumId, ChannelLayout, Frames, Gain, MediaLocation, Resumable, Resumption, SampleFormat,
+    SampleRate, StreamSpec, TrackId, ZoneId,
 };
 #[cfg(unix)]
 use resonate_library::faults;
@@ -152,6 +152,44 @@ fn a_scan_keeps_the_frames_it_walked_and_the_catalog_hands_them_to_playback() ->
             .walked(&MediaLocation::local(tree.path().join("absent.mp3")))
             .is_none()
     );
+    Ok(())
+}
+
+#[test]
+fn a_peak_measured_in_playing_is_kept_for_the_row_and_forgotten_once_its_file_changes() -> Result<()>
+{
+    let tree = Tree::new();
+    let bytes = a_variable_rate_stream();
+
+    let path = tree.write("hot.mp3", &bytes);
+    let location = MediaLocation::local(&path);
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let hinting = library.hinting();
+    let peak = Gain::new(1.5).expect("a peak");
+
+    assert_eq!(hinting.hints(&location, None).true_peak, None);
+
+    hinting.measured(&location, None, peak);
+    hinting.measured(
+        &MediaLocation::local(tree.path().join("absent.mp3")),
+        None,
+        peak,
+    );
+
+    assert_eq!(hinting.hints(&location, None).true_peak, Some(peak));
+
+    replaced_keeping_its_length(
+        &path,
+        &another_variable_rate_stream_of_the_same_length(),
+        SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000),
+    );
+    scan(&library, &options(&tree))?;
+
+    assert_eq!(hinting.hints(&location, None).true_peak, None);
     Ok(())
 }
 

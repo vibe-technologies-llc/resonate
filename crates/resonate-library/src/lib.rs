@@ -160,6 +160,7 @@ pub use crate::{
     fingerprint::{Fingerprinters, Fingerprints, NoFingerprints, Printed, Recognition, Sounded},
     foresight::FORESEEN_FOR,
     hearing::{RefusedBefore, Refusing, Reply, either_way},
+    hinted::{StudiedHints, StudiedSong, album_loudness_of},
     history::{Aged, HistoryKept},
     identical::{identical_among, kept_first, same_bytes},
     import::{
