@@ -363,9 +363,11 @@ here, add it there.
   the shared-list page with.
 - **`ring`** (direct): sealing (ChaCha20-Poly1305), HKDF, SHA-256, randomness and the peer
   signature check in `resonate-sync`; the crate rustls already links. **`x25519-dalek`**
-  (`static_secrets`, pure Rust) is `resonate-sync`'s Diffie-Hellman for sealing a removal's new
+  (`static_secrets`, `precomputed-tables`, pure Rust) is `resonate-sync`'s Diffie-Hellman for sealing a removal's new
   code to each person who stays (`shared/moved.rs`), the one piece of its cryptography `ring` does
-  not carry. **`rcgen`** (`ring`, under `device`): the
+  not carry. `precomputed-tables` is not optional: `curve25519-dalek` 5.1's AVX-512 IFMA backend,
+  which `target-cpu=native` selects on a CPU that has it, imports a table only that feature defines,
+  so without it the debug build fails to compile there. **`rcgen`** (`ring`, under `device`): the
   space's peer certificate (a dev-dependency of `resonate-server` and `resonate-cast`, for the tests'
   self-signed ones). **`rustls-pki-types`** (`std`):
   PEM reading (`sync-server-certificate`, the server's chain and key). `rustls` takes `ring` there

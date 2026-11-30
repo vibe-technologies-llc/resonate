@@ -46,7 +46,7 @@ tokio-rustls = { workspace = true, optional = true }
 tokio-tungstenite.workspace = true
 tracing.workspace = true
 webpki-root-certs = { workspace = true, optional = true }
-x25519-dalek = { workspace = true, features = ["static_secrets"] }
+x25519-dalek = { workspace = true, features = ["precomputed-tables", "static_secrets"] }
 
 [build-dependencies]
 resonate-words-build.workspace = true
