@@ -612,9 +612,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures",
@@ -1439,9 +1439,9 @@ dependencies = [
 
 [[package]]
 name = "interprocess"
-version = "2.4.10"
+version = "2.4.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a50ad48c57a73eb3e157c55c3bf6a35cbc9c57b4ebc177d24a92b02de884388d"
+checksum = "3224ab05fe77e9d2dc7bb73963d0f6fdcac2df6cbc2f40d4fae55920193a7e3b"
 dependencies = [
  "doctest-file",
  "libc",
@@ -2043,9 +2043,9 @@ dependencies = [
 
 [[package]]
 name = "mibz2"
-version = "0.5.17"
+version = "0.5.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08e9610f142ed586145c9d873e1d7dea0319fee539c4adec1be7c6ee4c45bd1a"
+checksum = "cc0058822877c9698ac08a90175bc6a258f94a7e61133c12c1f09f2d70720010"
 
 [[package]]
 name = "minimal-lexical"
@@ -3666,9 +3666,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures",
@@ -4949,9 +4949,9 @@ dependencies = [
 
 [[package]]
 name = "zbus"
-version = "6.5.0"
+version = "6.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a7f9f5dd97fa527c1202ba1cb35d48e07f77d4de8542317c854f7aef22b0668"
+checksum = "1e0ea2f1a9da0558d47969ca08a4bb5397aa0a2d1e700e599c72f2064b2c0abe"
 dependencies = [
  "async-trait",
  "bitflags",
@@ -4976,9 +4976,9 @@ dependencies = [
 
 [[package]]
 name = "zbus_macros"
-version = "6.5.0"
+version = "6.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f5aa7f2c4ea81b7ccfb26bafefdb4d1a44dd9d4f82c8426173a3727311743e4"
+checksum = "f6101224e3a5ff01f23f19510837e30aae926060869781b79f7b230203420c26"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4988,9 +4988,9 @@ dependencies = [
 
 [[package]]
 name = "zbus_utils"
-version = "6.1.0"
+version = "6.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af55e52da295311b368c45bcae221f020e28e97a2420360170ce389218e76ec7"
+checksum = "7b180774785a9d3ae6695dbf0d0baac91eb4facef62f7be0007d3e3965d86fc6"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5194,9 +5194,9 @@ dependencies = [
 
 [[package]]
 name = "zune-core"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d56377fd46368984a170bc5aac5567e52ca5da874caa60bea39fcbca78fb658b"
+checksum = "c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18"
 
 [[package]]
 name = "zune-jpeg"
@@ -5209,9 +5209,9 @@ dependencies = [
 
 [[package]]
 name = "zune-jpegxl"
-version = "0.5.2"
+version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cba11ecd07cc23351500e840ae03841b7e4997923ec8e4832ee3ae199ea0b6b4"
+checksum = "51dc9fa4bd004eb3cabd2f76ac20deb4c5c48b526cdbd0719e62bd4e97e32449"
 dependencies = [
  "zune-core",
 ]
