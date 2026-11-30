@@ -2677,9 +2677,15 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   search at once and kept it out after a failed download. **Of the takes of one folded title and credit
   it offers the one a provider can deliver** (`the_take_worth_offering`: ISRC first, then the best
   standing and kind of release, then the most releases). **Songs are ranked before the cap**:
-  `found_among` orders groups by `Fit` (`Titled`, `SpeltTitle`, `Answered`, `Partly`), then by the
+  `found_among` orders groups by `Fit` (`Named`, `SpeltTitle`, `Answered`, `Partly`), then by the
   distinct releases the group's takes are on, then first place in the answer; to
-  `FOUND_ELSEWHERE_AT_MOST` (12). The
+  `FOUND_ELSEWHERE_AT_MOST` (12). **An artist the words name whole fits as well as a title they
+  name whole** (`is_by_the_artist_named`: the whole credit or one credited name is the words, in
+  any order), so the releases decide between an artist's own songs and songs titled after it:
+  *marlow fenn* lists Marlow Fenn's songs released most, not the tributes titled *Marlow Fenn*,
+  while a title on more releases still leads an artist of that name
+  (`an_artist_the_words_name_whole_leads_with_its_songs_released_most_however_the_words_are_ordered`,
+  `a_song_titled_with_the_words_still_leads_an_artist_named_after_them_on_fewer_releases`). The
   answer it ranks is up to a hundred recordings (`online.md`), where the original of a title many
   artists recorded sits far down MusicBrainz's order of equal scores yet leads on its releases
   (`a_song_on_the_most_releases_leads_a_hundred_answers_however_far_down_they_put_it`). A title
@@ -2772,7 +2778,10 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   albums and EPs of library artists' discographies held by no album, and the window lists them ahead
   of MusicBrainz's answer. `elsewhere::artists_named_by` reads credits of the `find_songs` matches:
   a credit with a MusicBrainz id whose folded name has a word begun by every word typed, once per
-  id; `Library::unheld_artists_among` drops those held, up to `ARTISTS_FOUND_ELSEWHERE_AT_MOST` (4);
+  id, heaviest first by the releases of the distinct recordings credited to it, a namesake of a
+  heavier one left out, since a found artist shows its name alone and two alike cannot be told apart
+  (`the_artists_a_search_names_lead_by_the_releases_their_songs_are_on_and_a_namesake_is_left_out`);
+  `Library::unheld_artists_among` drops those held, up to `ARTISTS_FOUND_ELSEWHERE_AT_MOST` (4);
   `Library::open_artist_found` bills it through `store::artist_named` under the id, stamps
   `artists.found_elsewhere` where it holds no track, album or credit, lands the profile
   (`land_artist`) and release groups (`land_artist_releases`). **`ORPHANS` spares an artist stamped

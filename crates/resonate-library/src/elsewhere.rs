@@ -1,5 +1,6 @@
 use std::{
     cmp::Reverse,
+    collections::HashSet,
     time::{Duration, SystemTime},
 };
 
@@ -202,6 +203,13 @@ pub(crate) fn albums_named_by(matches: &[AlbumMatch], text: &str) -> Vec<AlbumFo
     named
 }
 
+struct CreditedOn<'a> {
+    found: ArtistFound,
+    recordings: HashSet<&'a Mbid>,
+    releases: usize,
+    first: usize,
+}
+
 pub(crate) fn artists_named_by(matches: &[RecordingMatch], text: &str) -> Vec<ArtistFound> {
     let words = name_words_asked(text);
 
@@ -209,23 +217,49 @@ pub(crate) fn artists_named_by(matches: &[RecordingMatch], text: &str) -> Vec<Ar
         return Vec::new();
     }
 
-    let mut seen = AHashSet::new();
-    let mut named = Vec::new();
+    let mut credited: Vec<CreditedOn<'_>> = Vec::new();
 
-    for credit in matches.iter().flat_map(|matched| &matched.credit) {
-        let Some(mbid) = &credit.mbid else {
-            continue;
-        };
-        let answers = every_word_begins_one(&words, &words_of_a_name(&credit.name));
-        if answers && seen.insert(mbid.clone()) {
-            named.push(ArtistFound {
-                mbid: mbid.clone(),
-                name: credit.name.clone(),
-            });
+    for (place, matched) in matches.iter().enumerate() {
+        for credit in &matched.credit {
+            let Some(mbid) = &credit.mbid else {
+                continue;
+            };
+
+            if !every_word_begins_one(&words, &words_of_a_name(&credit.name)) {
+                continue;
+            }
+
+            let at = match credited.iter().position(|seen| seen.found.mbid == *mbid) {
+                Some(at) => at,
+                None => {
+                    credited.push(CreditedOn {
+                        found: ArtistFound {
+                            mbid: mbid.clone(),
+                            name: credit.name.clone(),
+                        },
+                        recordings: HashSet::new(),
+                        releases: 0,
+                        first: place,
+                    });
+                    credited.len() - 1
+                }
+            };
+            let on = &mut credited[at];
+
+            if on.recordings.insert(&matched.recording) {
+                on.releases += matched.releases.len();
+            }
         }
     }
 
-    named
+    credited.sort_by_key(|on| (Reverse(on.releases), on.first));
+
+    let mut names = HashSet::new();
+    credited
+        .into_iter()
+        .filter(|on| names.insert(store::folded_letters(&on.found.name)))
+        .map(|on| on.found)
+        .collect()
 }
 
 pub(crate) fn artist_of_found(tx: &Transaction<'_>, found: &ArtistFound) -> Result<ArtistId> {
@@ -468,7 +502,7 @@ fn the_take_worth_offering(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Fit {
-    Titled,
+    Named,
     SpeltTitle,
     Answered,
     Partly,
@@ -504,6 +538,9 @@ fn fit_of(matched: &RecordingMatch, asked: &SongsAsked) -> Fit {
     let credited = words_of_a_name(&matched.credited_as());
     let named: Vec<String> = titled.iter().chain(&credited).cloned().collect();
 
+    if !words.is_empty() && is_by_the_artist_named(matched, &credited, &words) {
+        return Fit::Named;
+    }
     if !words.is_empty() {
         let fit = std::iter::once(titled.clone())
             .chain(std::iter::once(named.clone()))
@@ -527,9 +564,17 @@ fn fit_of(matched: &RecordingMatch, asked: &SongsAsked) -> Fit {
     }
 }
 
+fn is_by_the_artist_named(matched: &RecordingMatch, credited: &[String], typed: &[String]) -> bool {
+    same_words(credited, typed)
+        || matched
+            .credit
+            .iter()
+            .any(|credit| same_words(&words_of_a_name(&credit.name), typed))
+}
+
 fn title_fit(named: &[String], typed: &[String]) -> Fit {
     if same_words(named, typed) {
-        Fit::Titled
+        Fit::Named
     } else if named.len() == typed.len()
         && typed
             .iter()
@@ -629,7 +674,7 @@ fn recordings_among(
                 .same
                 .iter()
                 .flat_map(|matched| matched.releases.iter().map(|release| &release.id))
-                .collect::<std::collections::HashSet<_>>()
+                .collect::<HashSet<_>>()
                 .len();
             (fit, Reverse(released_on), takes.first)
         });
@@ -1157,6 +1202,84 @@ mod tests {
             ["Ben E. King", "Vivian Vance Kelly", "The Stand by Me"]
         );
         assert!(found.iter().all(|found| found.artist != "Akili and Me"));
+    }
+
+    #[test]
+    fn an_artist_the_words_name_whole_leads_with_its_songs_released_most_however_the_words_are_ordered()
+     {
+        let mut answer: Vec<RecordingMatch> = (0..14)
+            .map(|n| on_releases(n, &format!("Glass Harbour {n}"), "Marlow Fenn", 20 + n))
+            .collect();
+
+        answer.extend((0..14).map(|n| {
+            on_releases(
+                100 + n,
+                "Marlow Fenn",
+                &format!("Tribute Band {n}"),
+                1 + n % 3,
+            )
+        }));
+
+        for typed in ["marlow fenn", "fenn marlow"] {
+            let asked = songs_asked(typed).expect("words worth asking");
+            let found = found_among(answer.clone(), Some(&asked), |_| false);
+
+            assert_eq!(found.len(), FOUND_ELSEWHERE_AT_MOST);
+            assert!(
+                found.iter().all(|found| found.artist == "Marlow Fenn"),
+                "{typed}"
+            );
+            assert_eq!(found[0].title, "Glass Harbour 13", "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_song_titled_with_the_words_still_leads_an_artist_named_after_them_on_fewer_releases() {
+        let asked = songs_asked("lantern").expect("words worth asking");
+        let found = found_among(
+            vec![
+                on_releases(1, "Days", "Lantern", 4),
+                on_releases(2, "Lantern", "Tideline", 130),
+                on_releases(3, "Nights", "Lantern", 2),
+            ],
+            Some(&asked),
+            |_| false,
+        );
+
+        assert_eq!(
+            found
+                .iter()
+                .map(|found| found.artist.as_str())
+                .collect::<Vec<_>>(),
+            ["Tideline", "Lantern", "Lantern"]
+        );
+    }
+
+    fn credited_to(mut matched: RecordingMatch, artist: &str) -> RecordingMatch {
+        matched.credit[0].mbid = Some(mbid(artist));
+        matched
+    }
+
+    #[test]
+    fn the_artists_a_search_names_lead_by_the_releases_their_songs_are_on_and_a_namesake_is_left_out()
+     {
+        let answer = vec![
+            credited_to(on_releases(1, "Quiet Pier", "Marlow Fenn", 2), THREE),
+            credited_to(on_releases(2, "Glass Harbour", "Marlow Fenn", 40), ONE),
+            credited_to(on_releases(2, "Glass Harbour", "Marlow Fenn", 40), ONE),
+            credited_to(on_releases(3, "Salt Road", "Marlow Fenn Trio", 25), TWO),
+            credited_to(on_releases(4, "Low Tide", "Marlow Fenn", 30), ONE),
+        ];
+
+        let found = artists_named_by(&answer, "marlow fenn");
+
+        assert_eq!(
+            found
+                .iter()
+                .map(|found| (found.name.as_str(), found.mbid.as_str()))
+                .collect::<Vec<_>>(),
+            [("Marlow Fenn", ONE), ("Marlow Fenn Trio", TWO)]
+        );
     }
 
     #[test]
