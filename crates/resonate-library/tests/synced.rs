@@ -2021,7 +2021,9 @@ fn a_song_deleted_everywhere_waits_to_be_told_and_one_the_trash_refused_or_delet
 
     library.delete_tracks(&[only_here])?;
 
+    let before_the_deletion = now_in_nanos();
     let deleted = library.delete_tracks_everywhere(&tracks)?;
+    let after_the_deletion = now_in_nanos();
     let waiting = library.deleted_everywhere_to_tell()?;
 
     assert_eq!((deleted.files, deleted.kept), (1, 1));
@@ -2031,6 +2033,11 @@ fn a_song_deleted_everywhere_waits_to_be_told_and_one_the_trash_refused_or_delet
             .map(|told| told.recording.title.as_str())
             .collect::<Vec<_>>(),
         ["Paper Boats"]
+    );
+    assert!(
+        waiting
+            .iter()
+            .all(|told| (before_the_deletion..=after_the_deletion).contains(&told.at))
     );
     assert!(library.deleted_recording(&song("Paper Boats", "Example Band", "Tideline"))?);
     assert!(!library.deleted_recording(&song("Lantern", "Example Band", "Tideline"))?);

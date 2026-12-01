@@ -985,6 +985,7 @@ impl Catalog for Catalogued {
                     .map(|told| DeletedEverywhere {
                         id: told.id,
                         recording: told.recording,
+                        at: told.at,
                     })
                     .collect()
             })

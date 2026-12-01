@@ -243,6 +243,18 @@ impl Clock {
         Stamp { nanos, device }
     }
 
+    pub fn made_at(&mut self, made: i64, outranking: Option<Stamp>, device: DeviceId) -> Stamp {
+        let past_what_was_known =
+            outranking.map_or(i64::MIN, |known| known.nanos.saturating_add(1));
+        let stamp = Stamp {
+            nanos: made.min(wall_nanos()).max(past_what_was_known),
+            device,
+        };
+
+        self.saw(stamp);
+        stamp
+    }
+
     pub fn saw(&mut self, stamp: Stamp) {
         self.last = self.last.max(stamp.nanos);
     }
@@ -296,6 +308,32 @@ mod tests {
         assert!(second.nanos > ahead.nanos);
         assert!(second > first);
         assert!(clock.after(0, device) > second);
+    }
+
+    #[test]
+    fn a_stamp_made_earlier_keeps_its_time_outranks_what_was_known_and_never_passes_the_wall() {
+        let device = DeviceId([1; 16]);
+        let mut clock = Clock::from_last(0);
+        let wall = wall_nanos();
+        let an_hour = 3_600_000_000_000;
+
+        let known = Stamp {
+            nanos: wall - an_hour,
+            device: DeviceId([2; 16]),
+        };
+
+        let later = clock.now(device);
+        let made = clock.made_at(wall - 2 * an_hour, None, device);
+        let past_the_known = clock.made_at(wall - 2 * an_hour, Some(known), device);
+        let ahead_of_the_wall = clock.made_at(wall + an_hour, None, device);
+        let after = clock.now(device);
+
+        assert_eq!(made.nanos, wall - 2 * an_hour);
+        assert!(made < later);
+        assert_eq!(past_the_known.nanos, known.nanos + 1);
+        assert!(past_the_known > known);
+        assert!(ahead_of_the_wall.nanos <= wall_nanos());
+        assert!(after > later);
     }
 
     #[test]

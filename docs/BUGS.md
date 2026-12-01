@@ -19,10 +19,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   before rather than refusing every such write; Linux and Android wait for the readers under a lease
 
 ## Sync
-- [S · 0.18.0] A deletion from every device made while sync is off is stamped by the ledger's clock
-  when sync next runs, not when it was made (`look_at_deletions`; the catalogs' queue keeps a
-  `deleted` time the `Catalog` seam does not pass), so a device paired between the two takes the
-  deletion though the listener's *every device* was the devices paired then
 
 ## Equaliser
 

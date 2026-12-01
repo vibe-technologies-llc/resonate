@@ -204,6 +204,7 @@ impl Shelf {
         inside.to_tell.push(DeletedEverywhere {
             id,
             recording: gone,
+            at: resonate_sync::wall_nanos(),
         });
         drop(inside);
         self.moved();

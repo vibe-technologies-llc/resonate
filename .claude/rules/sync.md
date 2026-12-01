@@ -532,10 +532,22 @@ platforms; the catalog seam stays thin.
   The listener's *Delete from every device* is the catalog's own delete, which also queues the
   recording of each file it removed; a look reads the queue (`Catalog::deleted_everywhere`), stamps
   a `deletions` row (`key` the recording's key, `named` its named key, the encoded recording,
-  `deleted`, the stamp, `heard` the wall time this ledger wrote it, `owed`, `settled`) for each and
-  empties it (`deletions_told`). The stamp is the look's clock, not the delete's, so a deletion queued
-  while sync was off (the Manage storage pages offer *Delete from every device* whether or not sync
-  is on) is stamped when sync next runs and `state.joined` is weighed against that. Rows live as long as the space, like a device's tombstone, and every
+  `deleted`, the stamp, `heard` the wall time this device learnt of it, `owed`, `settled`) for each and
+  empties it (`deletions_told`). **A deletion is stamped when it was made, not when sync next runs**:
+  the queue keeps the wall time of the delete (`DeletedEverywhere::at`, nanoseconds, the `deleted`
+  column both catalogs write as they queue), and `Clock::made_at` stamps the row at that time, never
+  past the wall at the look and lifted just past the newest word on the recording this ledger had
+  heard by then (a row whose `heard` is not after it), so a deletion queued while sync was off (the
+  Manage storage pages offer *Delete from every device* whether or not sync is on) reaches only the
+  devices whose `state.joined` is before it and still outranks what this device knew as the listener
+  deleted; a word heard since is ordered against it by its stamp alone, as any other device's word.
+  The row's `heard` is that time too, so a copy added again by hand between the delete and the look
+  answers it. Nothing new travels: the wire's stamp is the one it always was, so an older peer weighs
+  it as it weighs any stamp, and a queue an older build left is read with the time it always kept
+  (`a_deletion_made_while_sync_was_off_reaches_only_the_devices_paired_when_it_was_made`,
+  `a_song_added_again_by_hand_after_a_deletion_made_while_sync_was_off_answers_it`,
+  `a_deletion_made_while_sync_was_off_outranks_an_answer_heard_before_it_though_stamped_ahead`).
+  Rows live as long as the space, like a device's tombstone, and every
   snapshot carries them. **What a song's deletion stands at is the newest row naming it**
   (`deleted_everywhere`, over every row `names_the_same_song_as` the recording, as a favourite's newest
   word): a standing deletion is never lacked, so neither `wanted`, the `everything` follow nor a

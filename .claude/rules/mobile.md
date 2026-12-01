@@ -1411,8 +1411,9 @@ draw it (`android.md`'s and `ios.md`'s *Find another version*).
 is `forget_deleted_songs` for songs the listener deleted from every device: the same forgetting and
 `songs_deleted` marks, and in the same transaction the recording of each forgotten song goes into
 `songs_deleted_everywhere` (the `SONGS_DELETED_EVERYWHERE_ARE_TOLD_AND_TAKEN` step, which also made
-`deletions_from_other_devices`), which the sync reads (`Catalog::deleted_everywhere`) and empties once
-its ledger holds them. A deletion another device told, while `SyncConfig.takes_deletions` (default on,
+`deletions_from_other_devices`) with the wall time of the forgetting in nanoseconds (`deleted`),
+which the sync reads (`Catalog::deleted_everywhere`, the time as `DeletedEverywhere::at`, so the
+ledger stamps the deletion when it was made) and empties once its ledger holds them. A deletion another device told, while `SyncConfig.takes_deletions` (default on,
 *Let my other devices delete songs here*) lets it, puts each visible document of the recording added
 before the moment the ledger passes (`documents.added`, Unix seconds, against the earlier of the
 tombstone's stamp and when this device heard it, `sync.md`) and surely named by it (`Recording::surely_names`

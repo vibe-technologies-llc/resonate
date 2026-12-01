@@ -2188,10 +2188,12 @@ name as a performer. Names are append-only: the undo record keeps fields by `Tag
   (`Library::delete_tracks_everywhere`, `Why::DeletedEverywhere`) is the same deletion, marks
   included, and in the transaction that forgets the files `deleted::settle` reads the recordings at each
   file still catalogued (`synced::recordings_at`) and queues the recording of each
-  file that went (removed or already gone, never one the trash kept) in `songs_deleted_everywhere`,
-  which the sync reads (`deleted_everywhere_to_tell`) and empties once its ledger holds them
-  (`deletions_told`, `sync.md`). The queue asks nothing of the sync, so a deletion made while sync is
-  off or never set up waits there for the first look that runs. **A deletion another device told** (`Library::take_deletion(recording,
+  file that went (removed or already gone, never one the trash kept) in `songs_deleted_everywhere`
+  with the wall time of the delete in nanoseconds (`deleted`), which the sync reads
+  (`deleted_everywhere_to_tell`, the time as `DeletedEverywhere::at`) and empties once its ledger
+  holds them (`deletions_told`, `sync.md`). The queue asks nothing of the sync, so a deletion made
+  while sync is off or never set up waits there for the first look that runs, which stamps it when
+  it was made. **A deletion another device told** (`Library::take_deletion(recording,
   before)`) deletes through `delete_tracks` only the copies holding the recording (every row
   `synced::every_row_holding` finds, hidden ones too, kept by `everywhere::copies_of` under
   `Naming::Surely` only where every recording at the path is one `Recording::surely_names`:

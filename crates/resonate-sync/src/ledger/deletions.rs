@@ -51,6 +51,16 @@ enum Weighed {
 }
 
 fn noted(connection: &Connection, note: &DeletionNote, owed: Owed, settled: Settled) -> Result<()> {
+    noted_as_heard(connection, note, wall_nanos(), owed, settled)
+}
+
+fn noted_as_heard(
+    connection: &Connection,
+    note: &DeletionNote,
+    heard: i64,
+    owed: Owed,
+    settled: Settled,
+) -> Result<()> {
     connection
         .execute(
             NOTED,
@@ -61,7 +71,7 @@ fn noted(connection: &Connection, note: &DeletionNote, owed: Owed, settled: Sett
                 note.deleted,
                 note.stamp.nanos,
                 note.stamp.device.0.as_slice(),
-                wall_nanos(),
+                heard,
                 owed == Owed::ToTell,
                 settled == Settled::Already,
             ],
@@ -81,13 +91,20 @@ impl Ledger {
                 .map_err(|source| Error::store(StoreOp::Write, source))?;
 
             for deleted in &told {
+                let made = deleted.at.min(wall_nanos());
+                let known_when_made = alike_in(&transaction, &deleted.recording)?
+                    .into_iter()
+                    .filter(|(_, heard)| *heard <= made)
+                    .map(|(note, _)| note.stamp)
+                    .max();
+
                 let note = DeletionNote {
                     recording: deleted.recording.clone(),
                     deleted: true,
-                    stamp: self.clock.now(self.device),
+                    stamp: self.clock.made_at(made, known_when_made, self.device),
                 };
 
-                noted(&transaction, &note, Owed::ToTell, Settled::Already)?;
+                noted_as_heard(&transaction, &note, made, Owed::ToTell, Settled::Already)?;
             }
             transaction
                 .commit()
@@ -96,6 +113,7 @@ impl Ledger {
             let ids: Vec<i64> = told.iter().map(|deleted| deleted.id).collect();
 
             catalog.deletions_told(&ids).map_err(Error::Catalog)?;
+            self.deletions_tried_at = None;
         }
         self.look_for_songs_added_again(catalog)
     }
@@ -253,30 +271,10 @@ impl Ledger {
     }
 
     fn alike(&self, recording: &Recording) -> Result<Vec<DeletionNote>> {
-        let mut statement = self
-            .connection
-            .prepare_cached(
-                "SELECT recording, deleted, nanos, stamped_by, heard FROM deletions
-                  WHERE key IN (?1, ?2) OR named = ?2",
-            )
-            .map_err(|source| Error::store(StoreOp::Read, source))?;
-
-        let rows = statement
-            .query_map(
-                params![recording.key().as_str(), recording.named_key().as_str()],
-                deletion_row,
-            )
-            .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
-            .map_err(|source| Error::store(StoreOp::Read, source))?;
-        let mut alike = Vec::with_capacity(rows.len());
-
-        for row in rows {
-            let note = row.into_note()?;
-            if note.recording.names_the_same_song_as(recording) {
-                alike.push(note);
-            }
-        }
-        Ok(alike)
+        Ok(alike_in(&self.connection, recording)?
+            .into_iter()
+            .map(|(note, _)| note)
+            .collect())
     }
 
     pub(super) fn deletions_where(&self, condition: &str) -> Result<Vec<DeletionNote>> {
@@ -320,6 +318,34 @@ impl Ledger {
             .map(drop)
             .map_err(|source| Error::store(StoreOp::Write, source))
     }
+}
+
+fn alike_in(connection: &Connection, recording: &Recording) -> Result<Vec<(DeletionNote, i64)>> {
+    let mut statement = connection
+        .prepare_cached(
+            "SELECT recording, deleted, nanos, stamped_by, heard FROM deletions
+              WHERE key IN (?1, ?2) OR named = ?2",
+        )
+        .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+    let rows = statement
+        .query_map(
+            params![recording.key().as_str(), recording.named_key().as_str()],
+            deletion_row,
+        )
+        .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
+        .map_err(|source| Error::store(StoreOp::Read, source))?;
+    let mut alike = Vec::with_capacity(rows.len());
+
+    for row in rows {
+        let heard = row.heard;
+        let note = row.into_note()?;
+
+        if note.recording.names_the_same_song_as(recording) {
+            alike.push((note, heard));
+        }
+    }
+    Ok(alike)
 }
 
 fn counted(copies: u64) -> usize {

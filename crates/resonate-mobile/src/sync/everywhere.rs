@@ -13,7 +13,7 @@ impl DocumentCatalog {
         let connection = self.catalog.0.lock();
         let mut query = connection
             .prepare_cached(
-                "SELECT id, title, artist, album, mbid, length FROM songs_deleted_everywhere ORDER BY id",
+                "SELECT id, title, artist, album, mbid, length, deleted FROM songs_deleted_everywhere ORDER BY id",
             )
             .map_err(unavailable)?;
         query
@@ -32,6 +32,7 @@ impl DocumentCatalog {
                             .and_then(|millis| u64::try_from(millis).ok())
                             .map(Duration::from_millis),
                     },
+                    at: row.get(6)?,
                 })
             })
             .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
@@ -281,9 +282,11 @@ mod tests {
             .forget_deleted_songs(vec![luna.id])
             .expect("deleted here");
 
+        let before_the_deletion = wall_nanos();
         let deleted = player
             .forget_songs_deleted_everywhere(vec![wavebreak.id])
             .expect("deleted everywhere");
+        let after_the_deletion = wall_nanos();
         let waiting = documents.deleted_everywhere().expect("the waiting");
 
         documents
@@ -301,6 +304,11 @@ mod tests {
                 .map(|told| told.recording.title.as_str())
                 .collect::<Vec<_>>(),
             ["Wavebreak"]
+        );
+        assert!(
+            waiting
+                .iter()
+                .all(|told| (before_the_deletion..=after_the_deletion).contains(&told.at))
         );
         assert!(told.is_empty());
         assert!(

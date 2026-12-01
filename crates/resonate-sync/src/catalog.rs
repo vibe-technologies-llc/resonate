@@ -141,6 +141,7 @@ pub struct HeldShare {
 pub struct DeletedEverywhere {
     pub id: i64,
     pub recording: Recording,
+    pub at: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

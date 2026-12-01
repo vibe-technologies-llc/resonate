@@ -13,6 +13,7 @@ use crate::{Error, Result, StoreOp, db::Inner, store, synced};
 pub struct DeletedEverywhere {
     pub id: i64,
     pub recording: Recording,
+    pub at: i64,
 }
 
 pub(crate) struct Copy {
@@ -46,7 +47,7 @@ pub(crate) fn waiting_to_be_told(inner: &Inner) -> Result<Vec<DeletedEverywhere>
     inner.read(|connection| {
         let mut statement = connection
             .prepare_cached(
-                "SELECT id, title, artist, album, mbid, length FROM songs_deleted_everywhere ORDER BY id",
+                "SELECT id, title, artist, album, mbid, length, deleted FROM songs_deleted_everywhere ORDER BY id",
             )
             .map_err(|source| Error::store(StoreOp::Prepare, source))?;
         statement
@@ -65,6 +66,7 @@ pub(crate) fn waiting_to_be_told(inner: &Inner) -> Result<Vec<DeletedEverywhere>
                             .and_then(|millis| u64::try_from(millis).ok())
                             .map(Duration::from_millis),
                     },
+                    at: row.get(6)?,
                 })
             })
             .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())

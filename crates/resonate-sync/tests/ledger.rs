@@ -2957,6 +2957,87 @@ fn a_device_paired_after_a_deletion_keeps_the_songs_it_held_and_tells_none_back(
 }
 
 #[test]
+fn a_deletion_made_while_sync_was_off_reaches_only_the_devices_paired_when_it_was_made() {
+    let mut desk = Device::new("Desk", &["A", "B"]);
+    let mut phone = Device::new("Phone", &["A", "B"]);
+
+    sync(&mut desk, &mut phone);
+    desk.shelf.delete_everywhere("A");
+    thread::sleep(Duration::from_millis(5));
+
+    let mut laptop = Device::new("Laptop", &["A", "B"]);
+
+    let told = desk.send();
+
+    phone.receive(&told);
+    laptop.receive(&told);
+
+    assert_eq!(deletions(&told), [("A".to_owned(), true)]);
+    assert_eq!(phone.shelf.song_titles(), ["B"]);
+    assert_eq!(laptop.shelf.song_titles(), ["A", "B"]);
+    assert!(
+        laptop
+            .ledger
+            .deleted_everywhere(&song("A"))
+            .expect("recorded")
+    );
+    assert!(deletions(&laptop.send()).is_empty());
+}
+
+#[test]
+fn a_song_added_again_by_hand_after_a_deletion_made_while_sync_was_off_answers_it() {
+    let mut desk = Device::new("Desk", &["A", "B"]);
+    let mut phone = Device::new("Phone", &["A", "B"]);
+
+    sync(&mut desk, &mut phone);
+    desk.shelf.delete_everywhere("A");
+    thread::sleep(Duration::from_millis(5));
+    desk.shelf.add_song(song("A"), b"A".repeat(1000));
+
+    let told = desk.send();
+
+    phone.receive(&told);
+
+    assert_eq!(deletions(&told), [("A".to_owned(), false)]);
+    assert_eq!(desk.shelf.song_titles(), ["A", "B"]);
+    assert_eq!(phone.shelf.song_titles(), ["A", "B"]);
+    assert!(!desk.ledger.deleted_everywhere(&song("A")).expect("asked"));
+    assert!(!phone.ledger.deleted_everywhere(&song("A")).expect("asked"));
+}
+
+#[test]
+fn a_deletion_made_while_sync_was_off_outranks_an_answer_heard_before_it_though_stamped_ahead() {
+    let mut desk = Device::new("Desk", &["A", "B"]);
+    let mut phone = Device::new("Phone", &["A", "B"]);
+
+    sync(&mut desk, &mut phone);
+    sync(&mut phone, &mut desk);
+    phone.shelf.delete_everywhere("A");
+    sync(&mut phone, &mut desk);
+    phone
+        .ledger
+        .asked_back(&phone.shelf, &song("A"))
+        .expect("answered");
+
+    let answered = stamped_ahead(phone.send(), A_DAY_IN_NANOS / 2);
+
+    desk.receive(&answered);
+    desk.shelf.add_song(song("A"), b"A".repeat(1000));
+    desk.look();
+    thread::sleep(Duration::from_millis(5));
+    desk.shelf.delete_everywhere("A");
+
+    let told = desk.send();
+
+    phone.receive(&told);
+
+    assert_eq!(deletions(&answered), [("A".to_owned(), false)]);
+    assert_eq!(deletions(&told), [("A".to_owned(), true)]);
+    assert!(desk.ledger.deleted_everywhere(&song("A")).expect("asked"));
+    assert!(phone.ledger.deleted_everywhere(&song("A")).expect("asked"));
+}
+
+#[test]
 fn a_deletion_the_trash_refuses_keeps_the_song_and_is_not_tried_again() {
     let mut desk = Device::new("Desk", &["A", "B"]);
     let mut phone = Device::new("Phone", &["A", "B"]);
