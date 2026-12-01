@@ -13,9 +13,6 @@ are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.18.0] The Google Cast browse thread wakes every 250 ms (`BROWSE_WAKES_EVERY`) with no
   receiver in sight, and a cast link's reader every 20 ms (`READS_WAKE_EVERY`) while the receiver
   says nothing, each to look at a stop flag a closed channel could carry
-- [S · 0.18.0] A catalog read by ids in batches of `IN (?, …)` prepares its statement afresh each
-  batch; a full batch has one shape and could go through `prepare_cached`, leaving only the last,
-  shorter batch prepared each time
 
 ## Android
 

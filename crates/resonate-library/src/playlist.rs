@@ -18,6 +18,7 @@ use crate::{
     AsDrawn, Clause, Cut, Direction, Error, Exported, Imported, Kept, Library, NamedPlaylist,
     OrderedColumn, Playlist, PlaylistEntry, PlaylistName, PlaylistOrder, Result, RowOrder,
     SavedQuery, Search, Sources, StoreOp, Track, TrackQuery,
+    batched::prepare_batch,
     db::{self, BESIDE_A_TRACK, Inner, Narrowed, RawTrack, TRACK_COLUMNS},
     sheet::{self, Listed},
     sourced, store, synced,
@@ -924,19 +925,18 @@ pub fn servable_counted_each(inner: &Inner, ids: &[PlaylistId]) -> Result<Vec<(P
     let mut counted = Vec::with_capacity(ids.len());
 
     for some in ids.chunks(PLAYLISTS_COUNTED_AT_ONCE) {
-        let sql = format!(
-            "SELECT p.id, q.playlist_id IS NOT NULL,
+        let read = inner.read(|connection| {
+            let mut statement =
+                prepare_batch(connection, PLAYLISTS_COUNTED_AT_ONCE, some.len(), |held| {
+                    format!(
+                        "SELECT p.id, q.playlist_id IS NOT NULL,
                     (SELECT count(*) FROM playlist_entries e JOIN tracks ON {ON_THE_SAME_CUT}
                       WHERE e.playlist_id = p.id AND {})
                FROM playlists p LEFT JOIN playlist_queries q ON q.playlist_id = p.id
-              WHERE p.id IN ({})",
-            *db::SHOWN_AND_SERVABLE,
-            vec!["?"; some.len()].join(", ")
-        );
-        let read = inner.read(|connection| {
-            let mut statement = connection
-                .prepare(&sql)
-                .map_err(|source| Error::store(StoreOp::Prepare, source))?;
+              WHERE p.id IN ({held})",
+                        *db::SHOWN_AND_SERVABLE
+                    )
+                })?;
 
             statement
                 .query_map(

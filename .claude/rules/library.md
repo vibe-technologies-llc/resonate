@@ -621,6 +621,7 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   `prepare_cached`; every per-row write uses it; per-row reads and the 39-column track upsert use
   `store::queried`. A scan cycles through more statements than rusqlite's default cache of 16, so
   `connect` raises it to `STATEMENTS_CACHED` (128). `format!`-built SQL stays on `execute`, except where it runs once a path of a removal: `forgetting::forget_rows`'s statements and `deleted::forget_files`'s run through `store::cached` and `prepare_cached`, and `deleted::files_of` reads a deletion's tracks 256 at a time.
+- **A read by ids in batches goes through `batched::prepare_batch`.** A full batch of `at_once` ids has one SQL text, so it is `prepare_cached`; the shorter last batch is prepared fresh, since its text varies with its length and would fill the cache with shapes asked once. `Prepared` derefs to the statement either way, and `placeholders` writes the `?` list. Its users are `Library::tracks_with_ids`, `Library::album_titles`, `Library::tracks_among`, `pictures_of_albums`, `servable_counted_each`, `chosen::among` and `deleted::files_of`.
 - **A track is keyed by `(path, span_start)`.** N cue rows share a path: `UNIQUE` on the pair,
   `span_start` `NOT NULL DEFAULT 0` (NULLs are distinct in a unique index). Every lookup meaning
   *this row* takes the span beside the path (`Library::track_at`, `Library::track_played`). A

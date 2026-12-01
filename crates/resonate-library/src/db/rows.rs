@@ -7,7 +7,9 @@ use resonate_core::{
     ReleaseTrackId, SampleRate, StreamSpec, TrackId, WantId,
 };
 use resonate_vault::{Encoding, Replacing};
-use rusqlite::{Connection, OptionalExtension as _, Row, params, params_from_iter, types::Value};
+use rusqlite::{
+    Connection, OptionalExtension as _, Row, Statement, params, params_from_iter, types::Value,
+};
 
 use super::{Inner, ordered::Reading, statements::FIRST_DISC};
 use crate::{
@@ -214,6 +216,14 @@ pub(super) fn rows<T>(
         .prepare(sql)
         .map_err(|source| Error::store(StoreOp::Prepare, source))?;
 
+    read_rows(&mut statement, binds, read)
+}
+
+pub(super) fn read_rows<T>(
+    statement: &mut Statement<'_>,
+    binds: Vec<Value>,
+    read: impl Fn(&Row<'_>) -> rusqlite::Result<Result<T>>,
+) -> Result<Vec<T>> {
     let found = statement
         .query_map(params_from_iter(binds), read)
         .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())

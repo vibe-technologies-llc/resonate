@@ -19,8 +19,8 @@ use super::{
     ordered::{album_order_by, artist_order_by, order_by},
     searched::{self, Infix, listing, matching_tracks, scoped, sought},
     statements::{
-        ALBUMS_NOT_HELD_BY_AN_ARTIST, MISSING_FROM_AN_ARTISTS_ALBUMS, UNHELD_IN_ORDER,
-        UNHELD_RELEASES,
+        ALBUMS_NOT_HELD_BY_AN_ARTIST, IDS_READ_AT_ONCE, MISSING_FROM_AN_ARTISTS_ALBUMS,
+        UNHELD_IN_ORDER, UNHELD_RELEASES,
     },
     *,
 };
@@ -2103,6 +2103,56 @@ fn the_tracks_among_some_paths_are_those_the_named_roots_hold_however_many_are_a
         library.tracks_among(&[], &many)?,
         AHashSet::from_iter([slow_water])
     );
+    Ok(())
+}
+
+#[test]
+fn tracks_read_by_ids_come_back_whole_across_full_batches_and_a_shorter_last_one() -> Result<()> {
+    let library = Library::open_in_memory()?;
+    let held = IDS_READ_AT_ONCE * 2 + 3;
+
+    library.inner.write(|transaction| {
+        transaction
+            .execute("INSERT INTO roots (id, path) VALUES (1, '/music')", [])
+            .map_err(|source| Error::store(StoreOp::Insert, source))?;
+        for at in 0..held {
+            transaction
+                .execute(
+                    "INSERT INTO tracks (root_id, path, title, sample_rate, channels,
+                                         sample_format, codec, file_size, modified, added, seen)
+                     VALUES (1, ?1, ?2, 44100, 2, ?3, ?4, 0, 0, 0, 0)",
+                    params![
+                        format!("/music/{at}.wav"),
+                        format!("Song {at}"),
+                        store::format_code(SampleFormat::S16),
+                        store::codec_code(Codec::Pcm),
+                    ],
+                )
+                .map_err(|source| Error::store(StoreOp::Insert, source))?;
+        }
+        Ok(())
+    })?;
+
+    let ids: Vec<TrackId> = (1..=held as u64)
+        .map(|id| TrackId::new(id).expect("a row id is not zero"))
+        .collect();
+
+    for _ in 0..2 {
+        let read = library.tracks_with_ids(&ids)?;
+        let mut read_ids: Vec<TrackId> = read.iter().map(|track| track.id).collect();
+
+        read_ids.sort_unstable();
+
+        assert_eq!(read_ids, ids);
+        assert!(
+            read.iter()
+                .all(|track| track.title == format!("Song {}", track.id.get() - 1))
+        );
+    }
+
+    let tail_only = &ids[..3];
+
+    assert_eq!(library.tracks_with_ids(tail_only)?.len(), 3);
     Ok(())
 }
 

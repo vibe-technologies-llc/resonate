@@ -11,7 +11,9 @@ use resonate_core::TrackId;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params, params_from_iter};
 
 use crate::{
-    Error, Result, StoreOp, everywhere,
+    Error, Result, StoreOp,
+    batched::prepare_batch,
+    everywhere,
     forgetting::{Forgetting, Rows, forget_rows},
     scan, store, synced,
     volumes::OutOfReach,
@@ -102,10 +104,9 @@ pub(crate) fn files_of(connection: &Connection, tracks: &[TrackId]) -> Result<BT
     let mut paths: AHashMap<TrackId, String> = AHashMap::with_capacity(tracks.len());
 
     for batch in tracks.chunks(PATHS_ASKED_AT_ONCE) {
-        let held = vec!["?"; batch.len()].join(",");
-        let mut statement = connection
-            .prepare_cached(&format!("SELECT id, path FROM tracks WHERE id IN ({held})"))
-            .map_err(|source| Error::store(StoreOp::Prepare, source))?;
+        let mut statement = prepare_batch(connection, PATHS_ASKED_AT_ONCE, batch.len(), |held| {
+            format!("SELECT id, path FROM tracks WHERE id IN ({held})")
+        })?;
 
         let found = statement
             .query_map(

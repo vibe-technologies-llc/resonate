@@ -4,7 +4,7 @@ use ahash::AHashMap;
 use resonate_core::{FrameSpan, MediaLocation, TrackId};
 use rusqlite::{Connection, OptionalExtension, Transaction, params, params_from_iter};
 
-use crate::{Cut, Error, Result, StoreOp, Track, store};
+use crate::{Cut, Error, Result, StoreOp, Track, batched::prepare_batch, store};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChosenVersion {
@@ -156,12 +156,11 @@ pub(crate) fn among(
     let mut chosen = Vec::new();
 
     for batch in tracks.chunks(at_once) {
-        let held = vec!["?"; batch.len()].join(",");
-        let mut statement = connection
-            .prepare(&format!(
+        let mut statement = prepare_batch(connection, at_once, batch.len(), |held| {
+            format!(
                 "SELECT track, held FROM versions_chosen WHERE held IS NOT NULL AND track IN ({held})"
-            ))
-            .map_err(|source| Error::store(StoreOp::Prepare, source))?;
+            )
+        })?;
 
         let rows = statement
             .query_map(

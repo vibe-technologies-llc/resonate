@@ -9,7 +9,7 @@ use super::{
     searched::{tracks, tracks_counted, tracks_from},
     statements::{IDS_READ_AT_ONCE, THE_FAVOURITES_SEARCH, TRACK_COLUMNS},
 };
-use crate::{Error, Favoured, Result, StoreOp, Track, TrackQuery, store};
+use crate::{Error, Favoured, Result, StoreOp, Track, TrackQuery, batched::prepare_batch, store};
 
 impl Library {
     pub fn track(&self, id: TrackId) -> Result<Option<Track>> {
@@ -32,12 +32,10 @@ impl Library {
             let mut read = Vec::with_capacity(ids.len());
 
             for batch in ids.chunks(IDS_READ_AT_ONCE) {
-                let held = vec!["?"; batch.len()].join(",");
-                let mut statement = connection
-                    .prepare(&format!(
-                        "SELECT {TRACK_COLUMNS} FROM tracks WHERE id IN ({held})"
-                    ))
-                    .map_err(|source| Error::store(StoreOp::Prepare, source))?;
+                let mut statement =
+                    prepare_batch(connection, IDS_READ_AT_ONCE, batch.len(), |held| {
+                        format!("SELECT {TRACK_COLUMNS} FROM tracks WHERE id IN ({held})")
+                    })?;
 
                 let rows = statement
                     .query_map(
@@ -60,12 +58,10 @@ impl Library {
             let mut read = Vec::with_capacity(ids.len());
 
             for batch in ids.chunks(IDS_READ_AT_ONCE) {
-                let held = vec!["?"; batch.len()].join(",");
-                let mut statement = connection
-                    .prepare(&format!(
-                        "SELECT id, title FROM albums WHERE id IN ({held})"
-                    ))
-                    .map_err(|source| Error::store(StoreOp::Prepare, source))?;
+                let mut statement =
+                    prepare_batch(connection, IDS_READ_AT_ONCE, batch.len(), |held| {
+                        format!("SELECT id, title FROM albums WHERE id IN ({held})")
+                    })?;
 
                 let rows = statement
                     .query_map(

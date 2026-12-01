@@ -1,5 +1,6 @@
 mod alternatives;
 mod answers;
+mod batched;
 mod chosen;
 mod copies;
 mod credits;

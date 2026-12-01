@@ -13,7 +13,7 @@ use super::{
     rooted,
     rows::{
         RawFiled, RawRelease, RawReleaseTrack, RawToVault, TrackToVault, grouped_links, read_link,
-        rows,
+        read_rows, rows,
     },
     statements::{
         ALBUM_DISCS, FILED_IN_ORDER, FILES_TO_FILE, LINKS_OF_RELEASE_TRACKS, RELEASE_TRACK_COLUMNS,
@@ -23,6 +23,7 @@ use super::{
 };
 use crate::{
     Error, HeldMedium, HeldReleaseTrack, ReleaseDetail, Result, StoreOp,
+    batched::prepare_batch,
     organise::{Filing, TrackToFile},
     store,
 };
@@ -107,11 +108,13 @@ impl Library {
                     .map(|path| Value::Text(store::path_text(path).into_owned())),
             );
 
-            let sql = tracks_among(named.len(), chunk.len());
             let found = self.inner.read(|connection| {
-                rows(connection, &sql, binds, |row| {
-                    row.get::<_, String>(0).map(Ok)
-                })
+                let mut statement =
+                    prepare_batch(connection, PATHS_ASKED_AT_ONCE, chunk.len(), |among| {
+                        tracks_among(named.len(), among)
+                    })?;
+
+                read_rows(&mut statement, binds, |row| row.get::<_, String>(0).map(Ok))
             })?;
 
             tracked.extend(found.iter().map(|path| store::path_of(path)));

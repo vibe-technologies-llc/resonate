@@ -73,6 +73,7 @@ pub use self::{
 use crate::{
     Cancelling, CoverArt, Error, ListeningService, Measured, MusicFilters, PassKind, Playing,
     Result, SavedQuery, Spellings, StoreOp, Suggestion, Track, TrackQuery, Vault,
+    batched::placeholders,
     deleted::Trashes,
     filed::{AlbumToFile, DeliveryFolder},
     foresight::Foresight,
@@ -1466,8 +1467,7 @@ fn rooted(roots: &[PathBuf]) -> Result<Vec<Value>> {
 
 const PATHS_ASKED_AT_ONCE: usize = 512;
 
-fn tracks_among(roots: usize, paths: usize) -> String {
-    let among = vec!["?"; paths].join(", ");
+fn tracks_among(roots: usize, among: &str) -> String {
     match roots {
         0 => format!(
             "SELECT DISTINCT tracks.path FROM tracks JOIN roots ON roots.id = tracks.root_id
@@ -1476,7 +1476,7 @@ fn tracks_among(roots: usize, paths: usize) -> String {
         held => format!(
             "SELECT DISTINCT tracks.path FROM tracks JOIN roots ON roots.id = tracks.root_id
               WHERE roots.path IN ({}) AND tracks.path IN ({among})",
-            vec!["?"; held].join(", ")
+            placeholders(held)
         ),
     }
 }
