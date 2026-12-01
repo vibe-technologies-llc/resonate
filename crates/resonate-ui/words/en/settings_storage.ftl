@@ -1,7 +1,7 @@
 manage-storage = Manage storage
 page-about = The files taking the most room, deleted or written smaller
 largest-files = Largest files
-largest-files-hint = Every file the library holds, the largest first, with its size and format. Delete moves a file to the trash and takes its song out of the library; while sync runs, Delete from every device asks your other devices to do the same. Re-compress writes a FLAC file again, smaller or at the quality chosen under Re-compressing, and keeps the original whenever the copy is not both verified and smaller.
+largest-files-hint = Every file the library holds, the largest first, with its size and format. Delete moves a file to the trash and takes its song out of the library; Delete from every device asks your other devices to do the same, at once while sync runs and otherwise the next time it does. Re-compress writes a FLAC file again, smaller or at the quality chosen under Re-compressing, and keeps the original whenever the copy is not both verified and smaller.
 largest-files-also-called = storage space size disk largest biggest files delete remove free room manage
 recompressing = Re-compressing
 recompressing-hint = Writes FLAC files again as tightly as the encoder can, or lowered to the highest quality chosen here. A copy replaces its file only once it has been decoded whole and read back as the sound it was made from, and only where it is smaller; otherwise the file is kept as it was. Tags and pictures are carried across, and a song keeps its plays, favourite and playlists.

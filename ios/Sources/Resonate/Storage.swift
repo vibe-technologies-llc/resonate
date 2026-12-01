@@ -313,12 +313,10 @@ struct StorageView: View {
                 navigation.deleting = SongsToDelete(tracks: [track])
             }
             .tint(.red)
-            if library.features.syncsWithOtherDevices {
-                Button("song.delete-everywhere", systemImage: "trash.slash", role: .destructive) {
-                    navigation.deleting = SongsToDelete(tracks: [track], everywhere: true)
-                }
-                .tint(.red)
+            Button("song.delete-everywhere", systemImage: "trash.slash", role: .destructive) {
+                navigation.deleting = SongsToDelete(tracks: [track], everywhere: true)
             }
+            .tint(.red)
         }
     }
 

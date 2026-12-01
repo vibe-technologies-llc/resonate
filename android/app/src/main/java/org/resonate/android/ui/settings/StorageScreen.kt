@@ -145,8 +145,6 @@ class StorageViewModel(private val resonate: Resonate) : ViewModel() {
 
     fun deletable(track: Track): Boolean = resonate.features.songDeletable(track)
 
-    fun everywhere(): Boolean = resonate.features.syncsWithOtherDevices()
-
     private suspend fun reread() =
         reading.withLock {
             val asked = SizedPages.rereadAsking(mutableView.value)
@@ -291,7 +289,7 @@ private fun SongActions(model: StorageViewModel, track: Track, idle: Boolean) {
                 MenuEntry.Action(deleteEverywhere, Icons.Rounded.DeleteOutline, destructive = true) {
                         sheets.delete(listOf(track), everywhere = true)
                     }
-                    .takeIf { model.deletable(track) && model.everywhere() },
+                    .takeIf { model.deletable(track) },
             ),
         )
     )

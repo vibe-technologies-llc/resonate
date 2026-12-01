@@ -533,7 +533,9 @@ platforms; the catalog seam stays thin.
   recording of each file it removed; a look reads the queue (`Catalog::deleted_everywhere`), stamps
   a `deletions` row (`key` the recording's key, `named` its named key, the encoded recording,
   `deleted`, the stamp, `heard` the wall time this ledger wrote it, `owed`, `settled`) for each and
-  empties it (`deletions_told`). Rows live as long as the space, like a device's tombstone, and every
+  empties it (`deletions_told`). The stamp is the look's clock, not the delete's, so a deletion queued
+  while sync was off (the Manage storage pages offer *Delete from every device* whether or not sync
+  is on) is stamped when sync next runs and `state.joined` is weighed against that. Rows live as long as the space, like a device's tombstone, and every
   snapshot carries them. **What a song's deletion stands at is the newest row naming it**
   (`deleted_everywhere`, over every row `names_the_same_song_as` the recording, as a favourite's newest
   word): a standing deletion is never lacked, so neither `wanted`, the `everything` follow nor a

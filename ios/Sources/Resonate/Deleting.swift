@@ -24,6 +24,14 @@ struct SongsToDelete: Identifiable {
     var title: String {
         tracks.count == 1 ? said("deleting.song.title", tracks[0].shownTitle) : said("deleting.songs.title", tracks.count)
     }
+
+    func message(syncing: Bool) -> String {
+        switch (everywhere, syncing) {
+        case (false, _): said("deleting.songs.message", tracks.count)
+        case (true, true): said("deleting.everywhere.message", tracks.count)
+        case (true, false): said("deleting.everywhere.later.message", tracks.count)
+        }
+    }
 }
 
 extension Library {
@@ -159,7 +167,7 @@ struct DeleteSongsConfirmation: ViewModifier {
                 library.deleteSongs(asked.tracks, everywhere: asked.everywhere)
             }
         } message: { asked in
-            Text(said(asked.everywhere ? "deleting.everywhere.message" : "deleting.songs.message", asked.tracks.count))
+            Text(asked.message(syncing: library.features.syncsWithOtherDevices))
         }
     }
 }

@@ -44,4 +44,21 @@ class DeletionSentencesTest {
         )
         assertNull(DeletionSentences.stayed(English, Deleted(0, 0, folded = 3)))
     }
+
+    @Test
+    fun aDeletionFromEveryDeviceWithSyncOffSaysTheOthersAreToldWhenItNextRuns() {
+        assertEquals(
+            "Its file is deleted from your phone, and it leaves the queue, your playlists and favourites.",
+            DeletionSentences.explained(English, 1, everywhere = false, syncing = false),
+        )
+        assertEquals(
+            "Its file is deleted from your phone, and your other devices that let other devices delete songs delete their copy too.",
+            DeletionSentences.explained(English, 1, everywhere = true, syncing = true),
+        )
+        assertEquals(
+            "Their files are deleted from your phone now. Sync is off, so your other devices are told " +
+                "the next time it runs, and those that let other devices delete songs delete their copies then.",
+            DeletionSentences.explained(English, 2, everywhere = true, syncing = false),
+        )
+    }
 }

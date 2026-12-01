@@ -130,3 +130,4 @@ delete-songs-from-every-device = { $count ->
    *[other] Supprimez ces chansons de chaque appareil ?
 }
 goes-from-every-device = Vos autres appareils qui laissent d’autres appareils supprimer des chansons déplacer leur copie à la poubelle aussi.
+told-when-sync-next-runs = La synchronisation est coupée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui laissent d’autres appareils supprimer des chansons mettront alors leur copie à la corbeille.

@@ -3078,10 +3078,15 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`show_more_files`), never by offset. A row is the song's title and artist (a file a sheet cuts:
   its name and how many songs), size and `kit::format_badge`, then marks: *Re-compress* for a whole
   FLAC file not in the vault (`StoredFile::recompresses`), *Delete* (`RootView::ask_to_delete` with
-  `Deleting::each` of the file's songs, the same sheet and reach as the song menu's) and, only while
-  `syncs_with_other_devices`, *Delete from every device* (`Deleting::on_every_device`)
+  `Deleting::each` of the file's songs, the same sheet and reach as the song menu's) and *Delete from
+  every device* (`Deleting::on_every_device`) whether or not sync runs, unlike a song's menu, which
+  offers it only while `syncs_with_other_devices`. The catalog queues an every-device deletion in
+  `songs_deleted_everywhere` with no `Syncing` seam in play, so with sync off it waits for the next
+  sync's look, and the sheet says the other devices are told then (`told-when-sync-next-runs` in
+  place of `goes-from-every-device`)
   (`the_page_lists_the_files_largest_first_and_shows_more_a_page_at_a_time`,
-  `a_file_deleted_from_the_page_is_asked_about_first_and_every_device_only_while_syncing`). One file's
+  `a_file_deleted_from_the_page_is_asked_about_first_and_every_device_is_offered_with_sync_off`,
+  `a_file_deleted_from_every_device_while_syncing_says_the_others_move_it_now`). One file's
   re-compression, from its row or a song's menu, is `LibraryModel::recompress_the_file` =
   `Library::recompress` after the edit chain, a `Work::Recompressing` of that track (its mark greyed,
   every other row's too, while any `Work` runs), and its toast (`recompressed_told`) says the sizes

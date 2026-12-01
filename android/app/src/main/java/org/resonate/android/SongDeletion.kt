@@ -42,6 +42,17 @@ object DeletionSentences {
             .takeIf { it.isNotEmpty() }
             ?.joinToString("; ")
 
+    fun explained(words: Words, count: Int, everywhere: Boolean, syncing: Boolean): String =
+        words.plural(
+            when {
+                !everywhere -> R.plurals.sheet_delete_explained
+                syncing -> R.plurals.sheet_delete_everywhere_explained
+                else -> R.plurals.sheet_delete_everywhere_when_sync_runs_explained
+            },
+            count,
+            count,
+        )
+
     fun title(words: Words, titles: List<String>): String =
         if (titles.size == 1) words.string(R.string.deletion_title_one, titles.single())
         else words.plural(R.plurals.deletion_title_songs, titles.size, titles.size)

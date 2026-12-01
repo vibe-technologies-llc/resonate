@@ -700,6 +700,10 @@
         <item quantity="one">Its file is deleted from your phone, and your other devices that let other devices delete songs delete their copy too.</item>
         <item quantity="other">Their files are deleted from your phone, and your other devices that let other devices delete songs delete their copies too.</item>
     </plurals>
+    <plurals name="sheet_delete_everywhere_when_sync_runs_explained">
+        <item quantity="one">Its file is deleted from your phone now. Sync is off, so your other devices are told the next time it runs, and those that let other devices delete songs delete their copy then.</item>
+        <item quantity="other">Their files are deleted from your phone now. Sync is off, so your other devices are told the next time it runs, and those that let other devices delete songs delete their copies then.</item>
+    </plurals>
     <plurals name="selection_delete_everywhere">
         <item quantity="one">Delete from every device</item>
         <item quantity="other">Delete %1$d songs from every device</item>

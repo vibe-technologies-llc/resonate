@@ -700,6 +700,10 @@
         <item quantity="one">Le fichier de %1$d morceau sera supprimé du téléphone. Les appareils qui autorisent les suppressions à distance effaceront aussi leur copie.</item>
         <item quantity="other">Les fichiers de %1$d morceaux seront supprimés du téléphone. Les appareils qui autorisent les suppressions à distance effaceront aussi leurs copies.</item>
     </plurals>
+    <plurals name="sheet_delete_everywhere_when_sync_runs_explained">
+        <item quantity="one">Le fichier de %1$d morceau sera supprimé du téléphone dès maintenant. La synchronisation est coupée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui autorisent les suppressions à distance effaceront alors leur copie.</item>
+        <item quantity="other">Les fichiers de %1$d morceaux seront supprimés du téléphone dès maintenant. La synchronisation est coupée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui autorisent les suppressions à distance effaceront alors leurs copies.</item>
+    </plurals>
     <plurals name="selection_delete_everywhere">
         <item quantity="one">Supprimer %1$d morceau de tous les appareils</item>
         <item quantity="other">Supprimer %1$d morceaux de tous les appareils</item>

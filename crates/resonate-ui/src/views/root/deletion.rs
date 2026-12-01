@@ -6,6 +6,7 @@ use crate::{
     models::Reach,
     motion, theme,
     views::{
+        browser::syncs_with_other_devices,
         kit::{self},
         sheets::{self},
         spoken::Spoken,
@@ -74,7 +75,7 @@ impl RootView {
                         body.child(words::root::a_cut_goes_whole())
                     })
                     .when(deleting.everywhere, |body| {
-                        body.child(words::root::goes_from_every_device())
+                        body.child(told_on_every_device(syncs_with_other_devices(cx)))
                     })
                     .child(
                         div()
@@ -111,4 +112,15 @@ impl RootView {
 
         kit::over_a_scrim(motion::lifted_in(card, "delete-sheet-arrives"))
     }
+}
+
+fn told_on_every_device(syncing: bool) -> Div {
+    if syncing {
+        return div()
+            .debug_selector(|| "delete-sheet-told-now".to_owned())
+            .child(words::root::goes_from_every_device());
+    }
+    div()
+        .debug_selector(|| "delete-sheet-told-when-sync-runs".to_owned())
+        .child(words::root::told_when_sync_next_runs())
 }

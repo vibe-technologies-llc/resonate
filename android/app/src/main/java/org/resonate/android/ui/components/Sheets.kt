@@ -234,11 +234,11 @@ private fun DeleteSongsDialog(tracks: List<Track>, everywhere: Boolean, dismiss:
         },
         text = {
             Text(
-                pluralStringResource(
-                    if (everywhere) R.plurals.sheet_delete_everywhere_explained
-                    else R.plurals.sheet_delete_explained,
+                DeletionSentences.explained(
+                    words(),
                     tracks.size,
-                    tracks.size,
+                    everywhere,
+                    resonate.features.syncsWithOtherDevices(),
                 )
             )
         },

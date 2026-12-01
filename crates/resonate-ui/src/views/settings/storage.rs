@@ -9,7 +9,6 @@ use crate::{
     icons::Icon,
     models::StoredFile,
     views::{
-        browser::syncs_with_other_devices,
         kit::{self, Press},
         root::{Deleting, RootView},
         settings::{Armed, Choice, Rows, action, note, progress},
@@ -186,7 +185,6 @@ impl RootView {
         let reading = library.is_reading_the_files();
         let busy = library.is_busy();
         let recompressing = library.recompressing_track();
-        let everywhere = syncs_with_other_devices(cx);
 
         if files.is_empty() {
             return kit::rows()
@@ -209,16 +207,7 @@ impl RootView {
             listed = listed.child(kit::row(
                 name_of(stored),
                 under_it(stored),
-                self.file_controls(
-                    stored,
-                    first,
-                    FileGestures {
-                        busy,
-                        at_work,
-                        everywhere,
-                    },
-                    cx,
-                ),
+                self.file_controls(stored, first, FileGestures { busy, at_work }, cx),
             ));
         }
 
@@ -284,20 +273,17 @@ impl RootView {
             cx,
         );
 
-        let everywhere = gestures.everywhere.then(|| {
-            let named = format!("storage-delete-everywhere-{id}");
-
-            self.in_the_ring_at(
-                named.clone(),
-                kit::icon_button(
-                    named,
-                    Icon::Sync,
-                    words::settings_storage::delete_the_file_everywhere(name.as_str()),
-                ),
-                move |this, _, cx| this.ask_to_delete(gone_everywhere.clone(), cx),
-                cx,
-            )
-        });
+        let everywhere_named = format!("storage-delete-everywhere-{id}");
+        let everywhere = self.in_the_ring_at(
+            everywhere_named.clone(),
+            kit::icon_button(
+                everywhere_named,
+                Icon::Sync,
+                words::settings_storage::delete_the_file_everywhere(name.as_str()),
+            ),
+            move |this, _, cx| this.ask_to_delete(gone_everywhere.clone(), cx),
+            cx,
+        );
 
         div()
             .flex()
@@ -306,7 +292,7 @@ impl RootView {
             .child(kit::format_badge(stored.file.codec, stored.file.spec))
             .children(recompress)
             .child(delete)
-            .children(everywhere)
+            .child(everywhere)
     }
 }
 
@@ -314,7 +300,6 @@ impl RootView {
 struct FileGestures {
     busy: bool,
     at_work: bool,
-    everywhere: bool,
 }
 
 fn name_of(stored: &StoredFile) -> String {
@@ -477,7 +462,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_file_deleted_from_the_page_is_asked_about_first_and_every_device_only_while_syncing(
+    fn a_file_deleted_from_the_page_is_asked_about_first_and_every_device_is_offered_with_sync_off(
         cx: &mut TestAppContext,
     ) {
         let folder = Folder::new();
@@ -490,11 +475,9 @@ mod tests {
         let id = largest.first().expect("a song in the file").get();
         let delete = leaked(format!("storage-delete-{id}"));
         let everywhere = leaked(format!("storage-delete-everywhere-{id}"));
+        let catalog = driven.read(|root, cx| root.library.read(cx).catalog());
 
         reach(&mut driven, delete);
-
-        assert!(driven.cx.debug_bounds(everywhere).is_none());
-
         driven.click(delete);
 
         let asked = driven
@@ -508,6 +491,51 @@ mod tests {
 
         assert!(doomed.exists());
 
+        reach(&mut driven, everywhere);
+        driven.click(everywhere);
+        driven.settle();
+
+        let asked = driven
+            .read(|root, _| root.deleting.clone())
+            .expect("the deletion is asked about");
+
+        assert!(asked.everywhere);
+        assert!(
+            driven
+                .cx
+                .debug_bounds("delete-sheet-told-when-sync-runs")
+                .is_some()
+        );
+        assert!(driven.cx.debug_bounds("delete-sheet-told-now").is_none());
+
+        driven.click("delete-the-track");
+        driven.until(|_, _| !doomed.exists());
+        driven.until(|root, cx| root.library.read(cx).largest_files().len() == 1);
+
+        let waiting = catalog
+            .deleted_everywhere_to_tell()
+            .expect("the queue reads");
+
+        assert!(kept.exists());
+        assert_eq!(waiting.len(), 1);
+    }
+
+    #[gpui::test]
+    fn a_file_deleted_from_every_device_while_syncing_says_the_others_move_it_now(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let doomed = folder.tone("Doomed.wav", 1);
+
+        let mut driven = on_the_page(cx, &folder);
+
+        let id = listed(&mut driven)[0]
+            .first()
+            .expect("a song in the file")
+            .get();
+        let everywhere = leaked(format!("storage-delete-everywhere-{id}"));
+        let catalog = driven.read(|root, cx| root.library.read(cx).catalog());
+
         driven.cx.update(|_, cx| {
             cx.update_global::<ResonateApp, _>(|app, _| {
                 app.syncing = Some(Arc::new(Paired));
@@ -517,18 +545,25 @@ mod tests {
         driven.settle();
         reach(&mut driven, everywhere);
         driven.click(everywhere);
+        driven.settle();
 
-        let asked = driven
-            .read(|root, _| root.deleting.clone())
-            .expect("the deletion is asked about");
-
-        assert!(asked.everywhere);
+        assert!(driven.cx.debug_bounds("delete-sheet-told-now").is_some());
+        assert!(
+            driven
+                .cx
+                .debug_bounds("delete-sheet-told-when-sync-runs")
+                .is_none()
+        );
 
         driven.click("delete-the-track");
         driven.until(|_, _| !doomed.exists());
-        driven.until(|root, cx| root.library.read(cx).largest_files().len() == 1);
+        driven.until(|root, cx| root.library.read(cx).largest_files().is_empty());
 
-        assert!(kept.exists());
+        let waiting = catalog
+            .deleted_everywhere_to_tell()
+            .expect("the queue reads");
+
+        assert_eq!(waiting.len(), 1);
     }
 
     #[gpui::test]

@@ -1397,8 +1397,10 @@ every route change (a pair of headphones at the same rate included), not from th
   next asked as the row at the foot appears (`StoragePages`: the songs read, the `SizedSongAfter` the
   next page begins after, and whether a short page ended them), each row its cover, title and
   `StorageRows.line` (artist, `ByteCountFormatter`'s size, format). A row's trailing swipe and menu
-  hold *Delete song* and, while sync is on, *Delete from every device*, both through
-  `Navigation.deleting` and `DeleteSongsConfirmation`, as a song's menu does; rows that leave the
+  hold *Delete song* and *Delete from every device*, the latter whether or not sync is on, both
+  through `Navigation.deleting` and `DeleteSongsConfirmation`, as a song's menu does: with sync off
+  the catalog still queues the deletion in `songs_deleted_everywhere` for the next sync to tell, and
+  the confirmation says so (`SongsToDelete.message(syncing:)`, `deleting.everywhere.later.message`); rows that leave the
   catalog leave the list at the next catalog read (`StoragePages.retain`). Its leading swipe and
   menu hold *Re-compress* for a FLAC (`StorageRows.recompressible`, the `Track`'s codec) whose folder
   is writable (`songDeletable`). **The ceiling is a picker at the top** (`RecompressTo`: lossless as

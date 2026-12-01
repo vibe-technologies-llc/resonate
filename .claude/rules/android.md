@@ -1200,9 +1200,11 @@ asked again as the last row is drawn, each song once by id (`SizedPages.appended
 `REREAD_AT_MOST_EVERY_MS` (2 s), so a deletion, a re-compression or a scan reorders it
 (`StoragePagesTest`). A row is the song with its size (`Formatter.formatShortFileSize`), codec and
 artist; a tap opens the song sheet and its menu holds *Re-compress* (a FLAC, `Recompressible.isFlac`,
-whose folder is writable, `songDeletable`), *Delete from this phone* and, while sync is on
-(`syncsWithOtherDevices`), *Delete from every device*, both through the one `DeleteSongsDialog` and
-`SongDeletion`. **The ceiling is one choice** (`RecompressTo`: *Lossless only*, *96 kHz, 24-bit*, *48 kHz,
+whose folder is writable, `songDeletable`), *Delete from this phone* and *Delete from every device*,
+whether or not sync is on, both through the one `DeleteSongsDialog` and `SongDeletion`. With sync off
+the catalog still queues the deletion in `songs_deleted_everywhere`, which waits for the next sync to
+tell it, and the dialog says so (`DeletionSentences.explained`,
+`sheet_delete_everywhere_when_sync_runs_explained`, `DeletionSentencesTest`). **The ceiling is one choice** (`RecompressTo`: *Lossless only*, *96 kHz, 24-bit*, *48 kHz,
 24-bit*, *CD: 44.1 kHz, 16-bit*, the boundary's `RecompressCeiling` in order), kept as `recompress-to`
 in `library-features` (`kept`, `studio`, `high`, `cd`; *Lossless only* until chosen). *Re-compress
 every FLAC* counts the catalog's re-compressible songs, asks first, then walks `largest_songs` for
@@ -1605,8 +1607,8 @@ it on again is what asks for the copy.
 
 **A song is deleted from every device beside its plain *Delete*** (`mobile.md`'s *A song deleted
 from every device*): while sync is on (`LibraryFeatures.syncsWithOtherDevices`) the song sheet offers
-*Delete from every device* and the selection bar *Delete from every device* for deletable songs; both
-open the same dialog (`Sheets.delete(tracks, everywhere = true)`, `sheet_delete_everywhere_explained`),
+*Delete from every device* and the selection bar *Delete from every device* for deletable songs (the
+Manage storage menu offers it whether or not sync is on, above); all open the same dialog (`Sheets.delete(tracks, everywhere = true)`, `sheet_delete_everywhere_explained`),
 and `SongDeletion.delete(tracks, everywhere)` forgets the removed songs through
 `forget_songs_deleted_everywhere`. `pollSync` first asks `take_deletions_from_other_devices()` and
 removes the deletable ones with no consent asked (a MediaStore file waiting on the listener's consent

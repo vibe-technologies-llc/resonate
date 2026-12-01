@@ -226,6 +226,22 @@
 			<string>Leurs fichiers sont supprimés de votre iPhone, et vos autres appareils qui laissent d’autres appareils supprimer des chansons supprimer leurs copies aussi.</string>
 		</dict>
 	</dict>
+	<key>deleting.everywhere.later.message</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Son fichier est supprimé de votre iPhone dès maintenant. La synchronisation est coupée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui laissent d’autres appareils supprimer des chansons mettront alors leur copie à la corbeille.</string>
+			<key>other</key>
+			<string>Leurs fichiers sont supprimés de votre iPhone dès maintenant. La synchronisation est coupée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui laissent d’autres appareils supprimer des chansons mettront alors leurs copies à la corbeille.</string>
+		</dict>
+	</dict>
 	<key>deleting.songs.deleted</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
