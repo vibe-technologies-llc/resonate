@@ -141,24 +141,47 @@ private const val BYTES_A_GIGABYTE = 1_000_000_000.0
 
 fun gigabytes(bytes: ULong): String = String.format(Locale.ROOT, "%.1f", bytes.toDouble() / BYTES_A_GIGABYTE)
 
-fun musicbrainzCopyLine(words: Words, copy: MusicbrainzCopy?, keeping: Boolean): String {
-    val dump = copy?.dump
-    if (!keeping && dump == null) return words.string(R.string.sync_musicbrainz_copy_off)
+enum class MusicbrainzCopyState {
+    OFF,
+    LOOKING,
+    NO_DEVICE,
+    WAITING,
+    RECEIVING,
+    HELD,
+    NO_ROOM,
+}
+
+fun musicbrainzCopyState(copy: MusicbrainzCopy?, keeping: Boolean): MusicbrainzCopyState {
+    val held = copy?.dump != null
+    if (!keeping && !held) return MusicbrainzCopyState.OFF
     return when (copy?.standing) {
-        MusicbrainzCopyStanding.RECEIVING ->
-            words.string(R.string.sync_musicbrainz_copy_receiving, gigabytes(copy.received), gigabytes(copy.of))
-        MusicbrainzCopyStanding.NO_ROOM -> words.string(R.string.sync_musicbrainz_copy_no_room)
+        MusicbrainzCopyStanding.RECEIVING -> MusicbrainzCopyState.RECEIVING
+        MusicbrainzCopyStanding.NO_ROOM -> MusicbrainzCopyState.NO_ROOM
         MusicbrainzCopyStanding.WAITING_FOR_TRANSFERS ->
-            if (dump == null) words.string(R.string.sync_musicbrainz_copy_waiting)
-            else heldLine(words, copy, dump)
-        MusicbrainzCopyStanding.NO_DEVICE_HOLDS_ONE ->
-            words.string(R.string.sync_musicbrainz_copy_none_held)
+            if (held) MusicbrainzCopyState.HELD else MusicbrainzCopyState.WAITING
+        MusicbrainzCopyStanding.NO_DEVICE_HOLDS_ONE -> MusicbrainzCopyState.NO_DEVICE
         MusicbrainzCopyStanding.LOOKING,
         MusicbrainzCopyStanding.OFF,
         MusicbrainzCopyStanding.HELD,
-        null ->
-            if (dump != null) heldLine(words, copy, dump)
-            else words.string(R.string.sync_musicbrainz_copy_looking)
+        null -> if (held) MusicbrainzCopyState.HELD else MusicbrainzCopyState.LOOKING
+    }
+}
+
+fun musicbrainzCopyLine(words: Words, copy: MusicbrainzCopy?, keeping: Boolean): String {
+    val dump = copy?.dump
+    return when (musicbrainzCopyState(copy, keeping)) {
+        MusicbrainzCopyState.OFF -> words.string(R.string.sync_musicbrainz_copy_off)
+        MusicbrainzCopyState.RECEIVING ->
+            words.string(
+                R.string.sync_musicbrainz_copy_receiving,
+                gigabytes(copy?.received ?: 0uL),
+                gigabytes(copy?.of ?: 0uL),
+            )
+        MusicbrainzCopyState.NO_ROOM -> words.string(R.string.sync_musicbrainz_copy_no_room)
+        MusicbrainzCopyState.WAITING -> words.string(R.string.sync_musicbrainz_copy_waiting)
+        MusicbrainzCopyState.NO_DEVICE -> words.string(R.string.sync_musicbrainz_copy_none_held)
+        MusicbrainzCopyState.LOOKING -> words.string(R.string.sync_musicbrainz_copy_looking)
+        MusicbrainzCopyState.HELD -> heldLine(words, copy, dump.orEmpty())
     }
 }
 

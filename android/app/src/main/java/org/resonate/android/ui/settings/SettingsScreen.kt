@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Dataset
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -122,6 +123,7 @@ private val Setting.icon: ImageVector
             Setting.SUGGESTIONS -> Icons.AutoMirrored.Rounded.QueueMusic
             Setting.WANTED -> Icons.Rounded.BookmarkBorder
             Setting.STORAGE -> Icons.Rounded.Storage
+            Setting.MUSICBRAINZ_COPY -> Icons.Rounded.Dataset
             Setting.ONLINE -> Icons.Rounded.Public
             Setting.EXPLORE -> Icons.Rounded.Explore
             Setting.PROVIDERS -> Icons.Rounded.CloudDownload
@@ -153,6 +155,7 @@ private val Setting.destination: Screen?
             Setting.SUGGESTIONS -> Screen.Suggestions
             Setting.WANTED -> Screen.Wanted
             Setting.STORAGE -> Screen.Storage
+            Setting.MUSICBRAINZ_COPY -> Screen.MusicbrainzCopy
             Setting.PROVIDERS -> Screen.Providers
             Setting.SERVER -> Screen.Server
             Setting.SCROBBLING -> Screen.Scrobbling

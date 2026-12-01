@@ -23,6 +23,7 @@ import org.resonate.android.ui.server.ServedArtistScreen
 import org.resonate.android.ui.server.ServerScreen
 import org.resonate.android.ui.settings.AppearanceScreen
 import org.resonate.android.ui.settings.FoldersScreen
+import org.resonate.android.ui.settings.MusicbrainzCopyScreen
 import org.resonate.android.ui.settings.IdenticalSongsScreen
 import org.resonate.android.ui.settings.LibraryToolsScreen
 import org.resonate.android.ui.settings.OrganiseScreen
@@ -80,6 +81,7 @@ fun ScreenContent(screen: Screen) {
         Screen.IdenticalSongs -> IdenticalSongsScreen()
         Screen.Wanted -> WantedScreen()
         Screen.Storage -> StorageScreen()
+        Screen.MusicbrainzCopy -> MusicbrainzCopyScreen()
         Screen.Providers -> ProvidersScreen()
         is Screen.ProviderAccount -> ProviderAccountScreen(screen)
         Screen.Scrobbling -> ScrobblingScreen()

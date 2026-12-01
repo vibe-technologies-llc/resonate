@@ -207,6 +207,17 @@ enum class Setting(
         ),
         names = listOf("FLAC"),
     ),
+    MUSICBRAINZ_COPY(
+        SettingsGroup.LIBRARY,
+        R.string.musicbrainz_copy_title,
+        R.string.settings_musicbrainz_copy_detail,
+        listOf(
+            R.string.settings_inner_offline_lookups,
+            R.string.musicbrainz_copy_fetch,
+            R.string.sync_musicbrainz_copy_remove,
+        ),
+        names = listOf("MusicBrainz"),
+    ),
     ONLINE(
         SettingsGroup.ONLINE,
         R.string.settings_online_title,
@@ -281,7 +292,6 @@ enum class Setting(
             R.string.settings_inner_only_this_network,
             R.string.settings_inner_mobile_data,
             R.string.settings_inner_sync_now,
-            R.string.sync_musicbrainz_copy,
         ),
     ),
     APPEARANCE(

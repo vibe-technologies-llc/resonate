@@ -761,6 +761,17 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
     }
 
+    suspend fun refreshMusicbrainzCopy() {
+        try {
+            musicbrainzCopy.value =
+                library.holding { native -> withContext(Dispatchers.IO) { native.musicbrainzCopy() } }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            android.util.Log.w("Resonate", "The copy of MusicBrainz could not be read", failure)
+        }
+    }
+
     fun removeMusicbrainzCopy() {
         work { native ->
             withContext(Dispatchers.IO) { native.removeMusicbrainzCopy() }

@@ -1595,15 +1595,24 @@ dispatcher, never the main thread. Background tasks of `LibraryFeatures` share a
 `CoroutineExceptionHandler` that logs and says the failure, and `Resonate.attempt` catches every
 native failure, a `LinkageError` included, so a screen never waits for ever.
 
-**Device sync keeps a copy of MusicBrainz where asked** (`SyncScreen`'s *MusicBrainz* section;
-`mobile.md`'s *A copy of MusicBrainz fetched from a desktop*): *Keep a copy of MusicBrainz* is
-`SyncConfig.musicbrainz_copy`, kept as `sync-musicbrainz-copy-chosen` (on by default, read by
-`StoredChoices.musicbrainzCopy`: `mobile.md`'s *Taken by default*, `StoredChoicesTest`), its line
-`musicbrainzCopyLine` over the `musicbrainz_copy()` that `pollSync` reads into
-`LibraryFeatures.musicbrainzCopy` (sizes in GB by `gigabytes`), with *Remove the copy* (confirmed,
-`removeMusicbrainzCopy`) while one is held (`SettingsWordsTest`). A removal saves the switch off
-(`SyncPairing.afterMusicbrainzCopyRemoved`, `SyncPairingTest`), so the line reads *off* and turning
-it on again is what asks for the copy.
+**The copy of MusicBrainz has a page of its own** (`MusicbrainzCopyScreen`, `Screen.MusicbrainzCopy`, the `Setting.MUSICBRAINZ_COPY`
+row of the *Library* group, found by the search under *MusicBrainz*, *copy* and *offline lookups*; `mobile.md`'s *A copy of
+MusicBrainz fetched from a desktop*). It says the state (`musicbrainzCopyState` over `MusicbrainzCopy.standing` and `dump`: off, none
+online holds one, waiting for transfers, no room, looking, receiving, held), and for a copy held its export (the date read from the
+dump name by `musicbrainzCopyDumpDate`, in the listener's locale), its size in GB and the packet its amendments follow to with when
+they were applied (`musicbrainzCopyFacts`). While one is received a determinate `LinearProgressIndicator` of `received` over `of`
+(`musicbrainzCopyProgress`, *N of M GB* and the percentage, its `stateDescription` the same line so TalkBack reads a progress bar with
+its value) is redrawn from `musicbrainz_copy()`, read by `LibraryFeatures.refreshMusicbrainzCopy` on the page's own
+`repeatOnLifecycle(STARTED)` loop every `MUSICBRAINZ_COPY_READ_EVERY_MS` (a second) only while receiving, through `holding`, so the page never holds the
+main poll at its fast pace. *Fetch a copy from my other devices* is `SyncConfig.musicbrainz_copy`, kept as
+`sync-musicbrainz-copy-chosen` (on by default, read by `StoredChoices.musicbrainzCopy`: `mobile.md`'s *Taken by default*,
+`StoredChoicesTest`), with its effect said under it (`musicbrainzCopyEffect`: lookups answered on the phone, the size, Wi-Fi only
+unless `SyncConfig.metered_allowed`). *Remove the copy* (confirmed, `removeMusicbrainzCopy`, which calls a receive under way off)
+shows while one is held or received (`musicbrainzCopyRemovable`), and a removal saves the switch off
+(`SyncPairing.afterMusicbrainzCopyRemoved`, `SyncPairingTest`), so the state reads *off* and turning the switch on again is what
+asks for the copy. Device sync's *MusicBrainz* section is one navigation row to the page whose line is `musicbrainzCopyLine`
+over the same `LibraryFeatures.musicbrainzCopy` that `pollSync` reads (sizes in GB by `gigabytes`), never a second switch
+(`MusicbrainzCopyWordsTest`, `SettingsWordsTest`).
 
 **A song is deleted from every device beside its plain *Delete*** (`mobile.md`'s *A song deleted
 from every device*): while sync is on (`LibraryFeatures.syncsWithOtherDevices`) the song sheet offers

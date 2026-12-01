@@ -131,8 +131,6 @@ class SyncViewModel(private val resonate: Resonate) : ViewModel() {
         if (forOthers.trim() != nameForOthers.value) features.together.nameForOthers(forOthers)
     }
 
-    fun removeMusicbrainzCopy() = features.removeMusicbrainzCopy()
-
     fun keepCertificate(uri: Uri) = features.keepSyncCertificate(uri)
 
     fun forgetCertificate() = features.forgetSyncCertificate()
@@ -222,7 +220,6 @@ fun SyncScreen() {
     val inBackground by model.inBackground.collectAsStateWithLifecycle()
     val keptNameForOthers by model.nameForOthers.collectAsStateWithLifecycle()
     val musicbrainzCopy by model.musicbrainzCopy.collectAsStateWithLifecycle()
-    var removingCopy by rememberSaveable { mutableStateOf(false) }
     val offered = remember { syncControlOffered() }
     var showCode by remember { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
@@ -493,24 +490,13 @@ fun SyncScreen() {
                 SectionHeader(stringResource(R.string.sync_musicbrainz_header))
             }
             item(key = "musicbrainz-copy") {
-                SwitchRow(
-                    title = stringResource(R.string.sync_musicbrainz_copy),
+                SettingRow(
+                    title = stringResource(R.string.musicbrainz_copy_title),
                     icon = Icons.Rounded.Storage,
                     supporting = musicbrainzCopyLine(words, musicbrainzCopy, config.musicbrainzCopy),
-                    checked = config.musicbrainzCopy,
-                    onCheckedChange = { value -> model.change { it.copy(musicbrainzCopy = value) } },
+                    onClick = { navigator.open(Screen.MusicbrainzCopy) },
+                    modifier = Modifier.testTag("musicbrainz-copy"),
                 )
-                if (musicbrainzCopy?.dump != null) {
-                    ButtonRow {
-                        TextButton(
-                            onClick = { removingCopy = true },
-                            modifier = Modifier.testTag("remove-musicbrainz-copy"),
-                        ) {
-                            Text(stringResource(R.string.sync_musicbrainz_copy_remove))
-                        }
-                    }
-                }
-                Footnote(stringResource(R.string.sync_musicbrainz_copy_note))
             }
             item(key = "destination-header") {
                 SectionHeader(stringResource(R.string.sync_destination_header))
@@ -702,17 +688,6 @@ fun SyncScreen() {
                 onDismiss = { asking = null },
             )
         null -> Unit
-    }
-    if (removingCopy) {
-        ConfirmDialog(
-            title = stringResource(R.string.sync_musicbrainz_copy_remove_asked),
-            text = stringResource(R.string.sync_musicbrainz_copy_remove_told),
-            confirm = stringResource(R.string.sync_musicbrainz_copy_remove),
-            icon = Icons.Rounded.DeleteOutline,
-            destructive = true,
-            onConfirm = model::removeMusicbrainzCopy,
-            onDismiss = { removingCopy = false },
-        )
     }
     val leaving = status?.devices?.firstOrNull { it.id == forgetting }
     if (leaving != null) {
