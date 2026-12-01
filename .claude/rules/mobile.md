@@ -164,11 +164,15 @@ listen is warned once until counting recovers. `snapshot` does not count, so no 
 rate decides what a listen is. **It tells the front end**: `watch_player(PlayerWatch)` registers a
 callback whose `moved()` is called, off every lock, when an event that changes what is shown arrives
 (`TrackStarted`, `TrackFinished`, `QueueFinished`, `OutputChanged`, `Failed`, `Waiting`,
-`CommandFailed`, however many arrive at once: one call), so a front end need not poll fast to see a
-song change the engine already knows. The thread and `snapshot` both drain the events (whichever
+`CommandFailed`, however many arrive at once: one call), and once for each command another device
+sends a zone that is carried out (`Telling`, the `Controlled` the phones hand to sync around
+`Driven`, so a play, pause, seek, volume or queue edit from a driving device is seen with no held
+poll; a refused one tells nothing), so a front end need not poll fast to see a song change the
+engine already knows. The thread and `snapshot` both drain the events (whichever
 reads one stores its failure or wait through `take_in`); a poll that finds none was just told
 (`engine_events_that_change_what_is_shown_tell_the_watch_once_however_many_arrive`,
-`an_underrun_alone_does_not_wake_the_watch`).
+`an_underrun_alone_does_not_wake_the_watch`,
+`a_command_another_device_carried_out_tells_the_watch_and_a_refused_one_does_not`).
 
 **A song being opened is the song a snapshot names.** The engine opens every row off its thread and
 publishes no `current` meanwhile (`audio.md`'s *Every track opens off the engine thread*), so a

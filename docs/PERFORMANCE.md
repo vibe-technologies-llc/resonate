@@ -15,10 +15,6 @@ are in [ROADMAP.md](ROADMAP.md).
 ## Device sync
 
 ## iOS
-- [S · 0.18.1] An iPhone that sync may drive polls the boundary every 2 s in the background
-  (`Features.pollHeld`) though nothing plays, since a play or pause another device sends reaches
-  the engine with no `PlayerWatch` call; the boundary telling `moved()` for a transport change
-  made by `resonate-driven` would let that poll rest too
 
 ## Later: Analysis
 - [S] `TruePeakMeter` multiplies out the phase at whole samples (weights of one tap of 1 and the rest 0, so the

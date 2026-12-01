@@ -599,7 +599,7 @@ final class Features {
     }
 
     var pollHeld: Bool {
-        transferring || syncRuns && syncConfig?.control != .nothing
+        transferring
     }
 
     var syncRuns: Bool {

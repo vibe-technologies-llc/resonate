@@ -10,13 +10,14 @@ use resonate_core::{RemoteTrust, ZoneId};
 use resonate_driven::{Driven, RowNames, unnamed};
 use resonate_engine::{Player, QueueItem};
 use resonate_sync::{
-    Controlling, Mirror, Permille, RemoteCommand, RemotePlayback, RemoteRow, RemoteZone, Watched,
+    Controlled, Controlling, Mirror, Permille, RemoteCommand, RemotePlayback, RemoteRow,
+    RemoteZone, Uncontrolled, Watched,
 };
 
 use super::the_device;
 use crate::{
     Error, MobilePlayer, Result, Track, catalog::Catalog, documents::document_uri, served::Served,
-    words::driving as said,
+    watching::Watching, words::driving as said,
 };
 
 const ROWS_KEPT_AT_MOST: usize = 8_192;
@@ -199,12 +200,53 @@ impl RowNames for NamedByTheCatalog {
     }
 }
 
+type Carried = std::result::Result<(), Uncontrolled>;
+
+pub(super) struct Telling<C> {
+    controlled: C,
+    watching: Arc<Watching>,
+}
+
+impl<C> Telling<C> {
+    fn once(&self, carried_out: Carried) -> Carried {
+        if carried_out.is_ok() {
+            self.watching.tell();
+        }
+        carried_out
+    }
+}
+
+impl<C: Controlled> Controlled for Telling<C> {
+    fn zones(&self) -> Vec<RemoteZone> {
+        self.controlled.zones()
+    }
+
+    fn control(&self, zone: ZoneId, command: RemoteCommand) -> Carried {
+        self.once(self.controlled.control(zone, command))
+    }
+
+    fn control_if_the_queue_is_still(
+        &self,
+        zone: ZoneId,
+        revision: u64,
+        command: RemoteCommand,
+    ) -> Carried {
+        self.once(
+            self.controlled
+                .control_if_the_queue_is_still(zone, revision, command),
+        )
+    }
+}
+
 impl MobilePlayer {
-    pub(super) fn driven(&self) -> Option<Driven> {
+    pub(super) fn driven(&self) -> Option<Telling<Driven>> {
         let zones = self.playing.zones().ok()?;
         let names = NamedByTheCatalog::over(Arc::clone(&self.catalog), Arc::clone(&self.served));
 
-        Some(Driven::zones(&zones, names))
+        Some(Telling {
+            controlled: Driven::zones(&zones, names),
+            watching: Arc::clone(&self.services.watching),
+        })
     }
 }
 
@@ -429,7 +471,9 @@ pub(super) mod tests {
         env, fs,
         net::{Ipv4Addr, SocketAddr},
         path::Path,
-        process, thread,
+        process,
+        sync::atomic::{AtomicUsize, Ordering},
+        thread,
     };
 
     use resonate_core::Recording;
@@ -443,6 +487,7 @@ pub(super) mod tests {
     use crate::{
         harness::{Harness, SECONDS_A_SONG},
         sync::SyncConfig,
+        watching::PlayerWatch,
     };
 
     type Answer<T> = std::result::Result<T, Refused>;
@@ -527,6 +572,52 @@ pub(super) mod tests {
             driven.control(ZoneId::new(9).expect("a zone"), RemoteCommand::Play),
             Err(Uncontrolled::NoSuchZone)
         );
+    }
+
+    struct Told(Arc<AtomicUsize>);
+
+    impl PlayerWatch for Told {
+        fn moved(&self) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    #[test]
+    fn a_command_another_device_carried_out_tells_the_watch_and_a_refused_one_does_not() {
+        let harness = Harness::sounding();
+        let player = &harness.player;
+        let driven = player.driven().expect("the zones");
+        let told = Arc::new(AtomicUsize::new(0));
+
+        player
+            .load(harness.ids("abc"), 0, false)
+            .expect("the queue loaded");
+        player.watch_player(Box::new(Told(Arc::clone(&told))));
+
+        driven
+            .control(ZoneId::FIRST, RemoteCommand::Pause)
+            .expect("a pause");
+
+        assert_eq!(told.load(Ordering::Relaxed), 1);
+
+        driven
+            .control_if_the_queue_is_still(
+                ZoneId::FIRST,
+                u64::MAX,
+                RemoteCommand::Volume(Permille::new(250)),
+            )
+            .expect("a volume");
+
+        assert_eq!(told.load(Ordering::Relaxed), 2);
+        assert_eq!(
+            driven.control(ZoneId::FIRST, RemoteCommand::Remove(7)),
+            Err(Uncontrolled::NoSuchRow)
+        );
+        assert_eq!(
+            driven.control(ZoneId::new(9).expect("a zone"), RemoteCommand::Play),
+            Err(Uncontrolled::NoSuchZone)
+        );
+        assert_eq!(told.load(Ordering::Relaxed), 2);
     }
 
     #[test]
