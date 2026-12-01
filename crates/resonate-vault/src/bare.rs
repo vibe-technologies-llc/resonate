@@ -3,7 +3,7 @@ use std::{
     ops::Range,
 };
 
-use resonate_codec::{Container, MediaStream};
+use resonate_codec::{Container, MediaStream, before_trailing_tags, past_leading_tags};
 use resonate_core::MediaLocation;
 
 use crate::{
@@ -22,27 +22,6 @@ const STREAM_INFO: u8 = 0;
 const MOST_METADATA_BYTES: u64 = 64 << 20;
 const STREAM_INFO_BYTES: usize = 34;
 const STREAM_INFO_DIGEST_AT: usize = STREAM_INFO_BYTES - KEY_BYTES;
-
-const ID3V2_MAGIC: &[u8; 3] = b"ID3";
-const ID3V2_HEADER_BYTES: u64 = 10;
-const ID3V2_FOOTER_BYTES: u64 = 10;
-const ID3V2_HAS_A_FOOTER: u8 = 0x10;
-const ID3V2_FOOTER_MAGIC: &[u8; 3] = b"3DI";
-const ID3V1_MAGIC: &[u8; 3] = b"TAG";
-const ID3V1_BYTES: u64 = 128;
-const ENHANCED_ID3V1_MAGIC: &[u8; 4] = b"TAG+";
-const ENHANCED_ID3V1_BYTES: u64 = 227;
-const APE_MAGIC: &[u8; 8] = b"APETAGEX";
-const APE_FOOTER_BYTES: u64 = 32;
-const APE_SIZE_AT: usize = 12;
-const APE_FLAGS_AT: usize = 20;
-const APE_HAS_A_HEADER: u32 = 1 << 31;
-const LYRICS3_MAGIC: &[u8; 9] = b"LYRICS200";
-const LYRICS3_SIZE_DIGITS: usize = 6;
-const LYRICS3_TRAILER_BYTES: u64 = 15;
-const STACKED_TAGS_AT_MOST: usize = 8;
-const SYNCSAFE_BITS: u32 = 7;
-const SYNCSAFE_CEILING: u8 = 0x80;
 
 const DSF_MAGIC: &[u8; 4] = b"DSD ";
 const DSF_HEAD_BYTES: usize = 28;
@@ -257,118 +236,6 @@ fn untagged_frames(stream: &mut Box<dyn MediaStream>) -> Option<Bare> {
     })
 }
 
-pub(crate) fn past_leading_tags<S: Read + Seek + ?Sized>(
-    stream: &mut S,
-    length: u64,
-) -> Option<u64> {
-    let mut at = 0_u64;
-
-    for _ in 0..STACKED_TAGS_AT_MOST {
-        let Some(header) = read_at::<10>(stream, at) else {
-            break;
-        };
-        let Some(size) = id3v2_size(&header, ID3V2_MAGIC) else {
-            break;
-        };
-        let footer = if header[5] & ID3V2_HAS_A_FOOTER != 0 {
-            ID3V2_FOOTER_BYTES
-        } else {
-            0
-        };
-
-        let past = at
-            .checked_add(ID3V2_HEADER_BYTES)?
-            .checked_add(size)?
-            .checked_add(footer)?;
-
-        if past > length {
-            return None;
-        }
-        at = past;
-    }
-    Some(at)
-}
-
-pub(crate) fn before_trailing_tags<S: Read + Seek + ?Sized>(
-    stream: &mut S,
-    from: u64,
-    length: u64,
-) -> Option<u64> {
-    let mut end = length;
-
-    for _ in 0..STACKED_TAGS_AT_MOST {
-        let Some(shed) = trailing_tag(stream, end) else {
-            break;
-        };
-
-        end = end.checked_sub(shed).filter(|end| *end >= from)?;
-    }
-    Some(end)
-}
-
-fn trailing_tag<S: Read + Seek + ?Sized>(stream: &mut S, end: u64) -> Option<u64> {
-    if let Some(at) = end.checked_sub(ENHANCED_ID3V1_BYTES + ID3V1_BYTES)
-        && read_at::<4>(stream, at).is_some_and(|magic| magic == *ENHANCED_ID3V1_MAGIC)
-        && ends_in_id3v1(stream, end)
-    {
-        return Some(ENHANCED_ID3V1_BYTES + ID3V1_BYTES);
-    }
-    if ends_in_id3v1(stream, end) {
-        return Some(ID3V1_BYTES);
-    }
-    if let Some(at) = end.checked_sub(APE_FOOTER_BYTES)
-        && let Some(footer) = read_at::<32>(stream, at)
-        && footer.starts_with(APE_MAGIC)
-    {
-        let size = u32::from_le_bytes(footer[APE_SIZE_AT..APE_SIZE_AT + 4].try_into().ok()?);
-        let flags = u32::from_le_bytes(footer[APE_FLAGS_AT..APE_FLAGS_AT + 4].try_into().ok()?);
-        let header = if flags & APE_HAS_A_HEADER != 0 {
-            APE_FOOTER_BYTES
-        } else {
-            0
-        };
-
-        return u64::from(size)
-            .checked_add(header)
-            .filter(|shed| *shed >= APE_FOOTER_BYTES);
-    }
-    if let Some(at) = end.checked_sub(LYRICS3_TRAILER_BYTES)
-        && let Some(trailer) = read_at::<15>(stream, at)
-        && trailer.ends_with(LYRICS3_MAGIC)
-    {
-        let digits = std::str::from_utf8(&trailer[..LYRICS3_SIZE_DIGITS]).ok()?;
-
-        return digits
-            .parse::<u64>()
-            .ok()?
-            .checked_add(LYRICS3_TRAILER_BYTES);
-    }
-    if let Some(at) = end.checked_sub(ID3V2_FOOTER_BYTES)
-        && let Some(footer) = read_at::<10>(stream, at)
-        && let Some(size) = id3v2_size(&footer, ID3V2_FOOTER_MAGIC)
-    {
-        return size.checked_add(ID3V2_HEADER_BYTES + ID3V2_FOOTER_BYTES);
-    }
-    None
-}
-
-fn ends_in_id3v1<S: Read + Seek + ?Sized>(stream: &mut S, end: u64) -> bool {
-    end.checked_sub(ID3V1_BYTES)
-        .and_then(|at| read_at::<3>(stream, at))
-        .is_some_and(|magic| magic == *ID3V1_MAGIC)
-}
-
-fn id3v2_size(header: &[u8; 10], magic: &[u8; 3]) -> Option<u64> {
-    let [a, b, c, major, minor, _, sizes @ ..] = *header;
-
-    if [a, b, c] != *magic || major == 0xFF || minor == 0xFF {
-        return None;
-    }
-    sizes.iter().try_fold(0_u64, |size, byte| {
-        (*byte < SYNCSAFE_CEILING).then(|| (size << SYNCSAFE_BITS) | u64::from(*byte))
-    })
-}
-
 fn bare_dsf(stream: &mut Box<dyn MediaStream>) -> Option<Bare> {
     let head = read_at::<DSF_HEAD_BYTES>(stream, 0)?;
 
@@ -413,6 +280,13 @@ mod tests {
     use resonate_codec::Reading;
 
     use super::*;
+
+    const ID3V2_HAS_A_FOOTER: u8 = 0x10;
+    const ID3V1_BYTES: u64 = 128;
+    const APE_MAGIC: &[u8; 8] = b"APETAGEX";
+    const APE_FOOTER_BYTES: u64 = 32;
+    const APE_HAS_A_HEADER: u32 = 1 << 31;
+    const LYRICS3_MAGIC: &[u8; 9] = b"LYRICS200";
 
     const FRAMES: &[u8] = b"\xFF\xFB\x90\x00 the frames of an mpeg stream";
 

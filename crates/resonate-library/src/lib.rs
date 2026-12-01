@@ -93,7 +93,6 @@ mod volumes;
 mod walk;
 mod watch;
 mod weighing;
-mod windowed;
 mod wrapped;
 mod xspf;
 

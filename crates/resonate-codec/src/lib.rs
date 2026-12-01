@@ -1,4 +1,5 @@
 mod ape;
+mod around;
 mod artwork;
 mod boxes;
 mod caf;
@@ -46,6 +47,7 @@ mod vorbis;
 mod walked;
 mod wavpack;
 mod wide;
+mod windowed;
 mod writing;
 
 pub use symphonia::core::{codecs::audio::AudioCodecId, formats::FormatId};
@@ -56,6 +58,7 @@ pub use crate::fuzzing::{
     read_an_undo_journal,
 };
 pub use crate::{
+    around::{before_trailing_tags, past_leading_tags},
     artwork::{Drawing, Likeness, Raster, decode_cover},
     boxes::{BoxKind, BoxLayout, Faststart, TopLevelBox},
     cue::{

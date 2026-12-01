@@ -91,6 +91,22 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   the probe opens the stored `RIFF` header as WAVE; 32-bit stereo refused; the last frame ends where
   the audio does, before a trailing APEv2 or ID3v1 tag and the terminating data, as the SDK counts it); WAVE too long for RIFF
   (`wide.rs`, RF64/BW64 `ds64` and Wave64; scan takes `.rf64`, `.w64`).
+- **A FLAC is decoded through a window ending before the tags after its frames.** symphonia finds a
+  FLAC frame's end by the next sync or the end of the stream, so an ID3v1, APE, Lyrics3 or footed
+  ID3v2 tag after the last frame reads as that frame's tail, its CRC fails and the frame is
+  dropped. Where the source can seek and the prescan found a FLAC (`Flac::frames_at`, where its
+  last metadata block ends, past any stacked ID3v2 tags), `windowed::a_flac_ended_before_its_tags`
+  measures the tags after the frames (`around.rs`, the walkers `past_leading_tags` and
+  `before_trailing_tags` the vault measures with too, over one read of the last `TAIL_HELD` bytes,
+  512, so an untagged FLAC costs a seek to the end and that read alone:
+  `a_flac_with_nothing_after_its_frames_costs_one_read_of_its_tail`) and hands
+  symphonia a `Windowed` stream ending where they begin, its length and `SeekFrom::End` the
+  window's, so every decode, probe, seek and study hears the last frame. Since symphonia would then
+  never see those tags, the ID3v1 and APE tags among them are read first with its own readers, in
+  the order they stand, into the `FormatOptions` metadata log the probe starts from, so the tags read
+  are those a whole open read. A source that cannot seek (a still-arriving spool) is left whole
+  (`a_flac_with_tags_after_its_frames_decodes_every_frame_and_still_reads_them`,
+  `a_seek_into_a_flac_with_tags_after_it_hears_its_last_frame`).
 - **Every PCM symphonia names = `Codec::Pcm`; ADPCM = `Codec::Adpcm`** (lossy). **64-bit float
   decodes as 32-bit float** (`container::representable`); declared depth stays 64, written or not
   (`float_wider_than_it_decodes`, since a plain WAVE's IEEE `fmt ` names none), and

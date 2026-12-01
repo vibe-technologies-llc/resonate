@@ -23,7 +23,7 @@ use resonate_vault::{
     narrowed_to_depth,
 };
 
-use crate::{Error, RecompressOp, Result, rescaled::CueSheet, windowed::Windowed};
+use crate::{Error, RecompressOp, Result, rescaled::CueSheet};
 
 const ENCODER_RATE_AT_MOST: u32 = 96_000;
 const ENCODER_BITS_AT_MOST: u8 = 24;
@@ -223,18 +223,9 @@ fn written_into(
         Err(fault) => return Ok(Recompressed::Kept(KeptOriginal::HeadUnread(fault))),
     };
 
-    let audio_until = before.saturating_sub(head.after.len() as u64);
-    let opened = match head.after.is_empty() {
-        true => {
-            drop(media);
-            Decoder::open(sources, location)
-        }
-        false => Decoder::open_reader(
-            Windowed::until(media.stream, audio_until).map_err(source_unread)?,
-            location,
-        ),
-    };
-    let (mut decoder, info) = opened.map_err(read_failed)?;
+    drop(media);
+
+    let (mut decoder, info) = Decoder::open(sources, location).map_err(read_failed)?;
 
     if Codec::from_id(info.codec) != Codec::Flac {
         return Ok(Recompressed::Kept(KeptOriginal::NotAFlac));

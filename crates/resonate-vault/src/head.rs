@@ -1,11 +1,9 @@
 use std::io::{self, Read, Seek, SeekFrom};
 
+use resonate_codec::{before_trailing_tags, past_leading_tags};
 use resonate_core::Frames;
 
-use crate::{
-    bare::{before_trailing_tags, past_leading_tags},
-    key::{KEY_BYTES, VaultKey},
-};
+use crate::key::{KEY_BYTES, VaultKey};
 
 const MAGIC: [u8; 4] = *b"fLaC";
 const ID3V2_MAGIC: [u8; 3] = *b"ID3";

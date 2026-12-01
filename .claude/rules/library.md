@@ -2281,15 +2281,16 @@ library, `db/recompressing.rs` the rows it reads.
   holds.
 - **The tags around the stream are carried whole**: the ID3v2 tags before `fLaC` (`FlacHead::ahead`)
   and the ID3v1, enhanced ID3v1, APE, Lyrics3 and footed ID3v2 tags after the last frame
-  (`FlacHead::after`) are measured by the vault's own walkers (`past_leading_tags`,
-  `before_trailing_tags`, the ones `bare.rs` sheds them with) and held as bytes. The copy is written
+  (`FlacHead::after`) are measured by the codec's walkers (`past_leading_tags`,
+  `before_trailing_tags`, the ones the codec bounds a FLAC's decode with and `bare.rs` sheds them
+  with) and held as bytes. The copy is written
   as the original was laid out: `ahead` first, then the stream (`FlacWriter::over` starts at the
   file's position and rewrites its header there), then `after`, so a reader that knows those tags
   reads them as before (`tags_before_and_after_the_stream_are_carried_byte_for_byte_and_still_read`).
   The encoder's size ceiling is the original's less both, so `Shrunk::after` is the whole copy. The
-  source is decoded through `Windowed`, which ends it before `after`, since symphonia takes a
-  tag after the last frame for that frame's tail and drops the frame on its CRC; the copy is
-  verified before `after` is written, then `after` is appended and synced.
+  source is decoded through `Decoder::open`, which already ends a FLAC before the tags after its
+  frames (`audio.md`), so the last frame is heard; the copy is verified before `after` is written,
+  then `after` is appended and synced.
 - **A cue sheet follows the rate**: under a new depth alone the CUESHEET block is carried as it
   was; under a new rate `rescaled.rs` reads it (`CueSheet::read`, refusing a body whose tracks and
   indices do not add up to its length as `TiedToTheSamples(BlockKind::CueSheet)` before decoding)

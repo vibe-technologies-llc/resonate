@@ -47,6 +47,7 @@ use crate::{
     tags::{self, Revisions, TagSet},
     timeline::Timeline,
     walked::Walked,
+    windowed::{self, Bounded},
 };
 
 const MP3_DECODER_DELAY: u32 = 529;
@@ -390,17 +391,20 @@ fn open_spooling_within(
         None => {}
     }
 
+    let Bounded { bytes, read_after } = match seekable {
+        true => windowed::a_flac_ended_before_its_tags(bytes, prescan.flac.frames_at),
+        false => Bounded::whole(bytes),
+    };
     let stream = MediaSourceStream::new(
         Box::new(Probed::over(bytes, prescan.segment.voided.clone())),
         MediaSourceStreamOptions::default(),
     );
+    let mut options = FormatOptions::default();
+
+    options.external_data.metadata = read_after;
+
     let mut reader = crate::registry::formats()
-        .probe(
-            &hint,
-            stream,
-            FormatOptions::default(),
-            MetadataOptions::default(),
-        )
+        .probe(&hint, stream, options, MetadataOptions::default())
         .map_err(|source| match source {
             errors::Error::Unsupported(_) => Error::UnrecognisedContainer {
                 location: location.clone(),

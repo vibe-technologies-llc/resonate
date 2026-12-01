@@ -2088,6 +2088,166 @@ fn the_credits_a_matroska_carries_reach_the_set_rather_than_stopping_at_the_raw_
     assert_eq!(tags.beats_per_minute, Some(68));
 }
 
+fn synchsafe(length: usize) -> [u8; 4] {
+    [21, 14, 7, 0].map(|shift| ((length >> shift) & 0x7f) as u8)
+}
+
+fn id3v1_tag(title: &str) -> Vec<u8> {
+    let mut tag = b"TAG".to_vec();
+    let mut field = title.as_bytes().to_vec();
+
+    field.resize(30, 0);
+    tag.extend_from_slice(&field);
+    tag.resize(127, 0);
+    tag.push(255);
+    tag
+}
+
+fn ape_tag(title: &str) -> Vec<u8> {
+    let mut items = (title.len() as u32).to_le_bytes().to_vec();
+
+    items.extend_from_slice(&0_u32.to_le_bytes());
+    items.extend_from_slice(b"Title\0");
+    items.extend_from_slice(title.as_bytes());
+
+    let size = (items.len() + 32) as u32;
+    let edge = |flags: u32| {
+        let mut edge = b"APETAGEX".to_vec();
+
+        edge.extend_from_slice(&2_000_u32.to_le_bytes());
+        edge.extend_from_slice(&size.to_le_bytes());
+        edge.extend_from_slice(&1_u32.to_le_bytes());
+        edge.extend_from_slice(&flags.to_le_bytes());
+        edge.extend_from_slice(&[0; 8]);
+        edge
+    };
+
+    [edge(1 << 31 | 1 << 29), items, edge(1 << 31)].concat()
+}
+
+fn footed_id3v2_tag(title: &str) -> Vec<u8> {
+    let text = [&[3_u8][..], title.as_bytes()].concat();
+    let mut frame = b"TIT2".to_vec();
+
+    frame.extend_from_slice(&synchsafe(text.len()));
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(&text);
+
+    let size = synchsafe(frame.len());
+
+    [
+        b"ID3\x04\x00\x10".to_vec(),
+        size.to_vec(),
+        frame,
+        b"3DI\x04\x00\x10".to_vec(),
+        size.to_vec(),
+    ]
+    .concat()
+}
+
+fn tagged_after(tree: &Tree, name: &str, after: &[u8]) -> Option<(PathBuf, Vec<i32>)> {
+    if !ffmpeg() {
+        passed_over!("no ffmpeg to build a {name} fixture");
+        return None;
+    }
+
+    let samples = tone(CD);
+    let source = tree.at("untitled.wav");
+    let path = tree.at(name);
+
+    wav(&source, CD, &samples);
+    if !ran(
+        "ffmpeg",
+        &[
+            "-y",
+            "-v",
+            "error",
+            "-i",
+            &source.to_string_lossy(),
+            "-map_metadata",
+            "-1",
+            "-c:a",
+            "flac",
+            &path.to_string_lossy(),
+        ],
+    ) {
+        passed_over!("ffmpeg would not encode {name}");
+        return None;
+    }
+
+    let mut bytes = fs::read(&path).expect("the fixture reads back");
+
+    bytes.extend_from_slice(after);
+    fs::write(&path, bytes).expect("the tags are written after the frames");
+    Some((path, samples))
+}
+
+#[test]
+fn a_flac_with_tags_after_its_frames_decodes_every_frame_and_still_reads_them() {
+    let id3v1 = id3v1_tag("Lantern");
+    let ape = ape_tag("Lantern");
+    let footed = footed_id3v2_tag("Lantern");
+
+    for (name, after) in [
+        ("id3v1.flac", id3v1.clone()),
+        ("ape.flac", ape.clone()),
+        ("both.flac", [ape.clone(), id3v1.clone()].concat()),
+        ("footed.flac", [footed, ape, id3v1].concat()),
+    ] {
+        let tree = Tree::new();
+        let Some((path, samples)) = tagged_after(&tree, name, &after) else {
+            return;
+        };
+        let location = MediaLocation::local(&path);
+
+        let decoded = decode(&path);
+        let info = probe(&Sources::local(), &location).expect("a tagged flac probes");
+        let (mut read, read_info) = Decoder::open_reader(
+            Cursor::new(fs::read(&path).expect("the file reads back")),
+            &location,
+        )
+        .expect("a tagged flac opens over a reader");
+
+        assert_eq!(
+            decoded.samples,
+            widened(&samples, 16),
+            "{name} did not decode every frame"
+        );
+        assert_eq!(info.duration, Some(Frames(CD.frames() as u64)), "{name}");
+        assert_eq!(info.tags.title.as_deref(), Some("Lantern"), "{name}");
+        assert_eq!(
+            drain(&mut read, read_info.spec),
+            widened(&samples, 16),
+            "{name} did not decode every frame over a reader"
+        );
+    }
+}
+
+#[test]
+fn a_seek_into_a_flac_with_tags_after_it_hears_its_last_frame() {
+    let tree = Tree::new();
+    let Some((path, samples)) = tagged_after(
+        &tree,
+        "tagged.flac",
+        &[ape_tag("Lantern"), id3v1_tag("Lantern")].concat(),
+    ) else {
+        return;
+    };
+    let frames = CD.frames() as u64;
+    let target = Frames(frames - u64::from(RATE) / 10);
+
+    let (mut decoder, info) = Decoder::open(&Sources::local(), &MediaLocation::local(&path))
+        .expect("a tagged flac opens");
+    let landed = decoder.seek(target).expect("a tagged flac seeks");
+
+    let tail = drain(&mut decoder, info.spec);
+
+    let from = target.get() as usize * usize::from(CHANNELS);
+
+    assert_eq!(landed, target);
+    assert_eq!(tail, widened(&samples[from..], 16));
+}
+
 #[test]
 fn seeking_a_real_container_lands_where_it_was_asked_to() {
     let tree = Tree::new();

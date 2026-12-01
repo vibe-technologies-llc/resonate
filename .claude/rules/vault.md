@@ -177,7 +177,7 @@ vault's own `encode` is that writer with no block carried, its output byte for b
 (`the_encoders_an_object_is_stamped_for_are_the_ones_this_build_runs`). `FlacHead::read` reads a
 FLAC's STREAMINFO (`StreamInfo`) and every other block (`BlockKind`) without allocating what a
 header declares (bounded at `HEAD_BYTES_AT_MOST` and `BLOCKS_AT_MOST`), with the tags before the
-stream (`ahead`) and after its frames (`after`) as bytes, measured by `bare.rs`'s walkers, refusing
+stream (`ahead`) and after its frames (`after`) as bytes, measured by the codec's walkers (`past_leading_tags`, `before_trailing_tags`, which `bare.rs` sheds with too), refusing
 as a `HeadFault` (`NotAFlac`, `TagBeforeTheStream` for an ID3v2 opening that leads to no stream,
 `TagAfterTheStream` for tags at the end that claim more than the file, `NoStreamInfo`,
 `CutShort`, `TooLarge`, `Unread`); `FlacHead::carried` is every block but the seek table. `SampleDigest` hashes samples as FLAC's MD5 does (each sample little-endian in its

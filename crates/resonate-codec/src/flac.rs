@@ -19,6 +19,7 @@ const MOST_COMMENTS: usize = 4_096;
 const CHAPTER_COMMENT: &str = "CHAPTER";
 
 const MAX_BLOCKS: usize = 1_024;
+const STACKED_ID3_AT_MOST: usize = 8;
 const MAX_CUESHEET_BYTES: u64 = 1 << 20;
 
 const CATALOG_BYTES: usize = 128;
@@ -59,6 +60,7 @@ pub(crate) const FRAME_HEADER_BYTES_AT_MOST: usize = 16;
 pub(crate) struct Flac {
     pub(crate) cue: Option<CueFile>,
     pub(crate) chapters: Vec<(String, String)>,
+    pub(crate) frames_at: Option<u64>,
 }
 
 pub(crate) fn samples_in_a_frame(header: &[u8]) -> Option<u64> {
@@ -110,8 +112,24 @@ pub(crate) fn read<S: Read + Seek + ?Sized>(source: &mut S) -> Flac {
     found
 }
 
+fn past_every_id3<S: Read + Seek + ?Sized>(source: &mut S) -> Option<u64> {
+    let mut at = source.stream_position().ok()?;
+
+    for _ in 0..STACKED_ID3_AT_MOST {
+        source.seek(SeekFrom::Start(at)).ok()?;
+
+        let past = past_id3(source)?;
+
+        if past == at {
+            break;
+        }
+        at = past;
+    }
+    Some(at)
+}
+
 fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Flac> {
-    let start = past_id3(source)?;
+    let start = past_every_id3(source)?;
 
     source.seek(SeekFrom::Start(start)).ok()?;
     if read_exact::<4, S>(source)? != MAGIC {
@@ -144,6 +162,7 @@ fn scan<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Flac> {
             break;
         }
         if is_last(&header) {
+            found.frames_at = Some(next);
             break;
         }
     }
@@ -641,6 +660,23 @@ mod tests {
         let cut = found(file).cue.expect("an embedded sheet");
 
         assert_eq!(cut.audio_tracks().count(), 3);
+    }
+
+    #[test]
+    fn a_sheet_behind_stacked_id3_tags_is_found_and_the_frames_placed_after_the_last_block() {
+        let tag = b"ID3\x04\x00\x00\x00\x00\x00\x20".to_vec();
+        let mut file = [tag.clone(), vec![0; 32], tag, vec![0; 32]].concat();
+
+        let ahead = file.len() as u64;
+        let stream = flac(&[(CUESHEET, cuesheet(&low_tide(), None))]);
+
+        file.extend_from_slice(&stream);
+        file.extend_from_slice(&[0xFF, 0xF8, 0, 0]);
+
+        let scanned = found(file);
+
+        assert_eq!(scanned.cue.map(|cut| cut.audio_tracks().count()), Some(3));
+        assert_eq!(scanned.frames_at, Some(ahead + stream.len() as u64));
     }
 
     #[test]
