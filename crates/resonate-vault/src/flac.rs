@@ -6,7 +6,7 @@ use std::{
 
 use flacenc::{
     bitsink::MemSink,
-    component::{BitRepr, MetadataBlockData, Stream},
+    component::{BitRepr, MetadataBlockData, Stream, StreamInfo},
     config,
     constant::{fixed, qlpc, rice},
     encode_fixed_size_frame,
@@ -53,6 +53,8 @@ pub struct FlacWritten {
 struct Writing {
     file: File,
     path: PathBuf,
+    starts_at: u64,
+    head_bytes: usize,
     written: u64,
     ceiling: Option<u64>,
 }
@@ -79,13 +81,14 @@ pub struct FlacWriter {
     writing: Writing,
     pending: Vec<i32>,
     whole_block: usize,
+    pushed: u64,
     spec: StreamSpec,
     bits: u8,
 }
 
 impl FlacWriter {
     pub fn over(
-        file: File,
+        mut file: File,
         path: &Path,
         spec: StreamSpec,
         bits: u8,
@@ -97,32 +100,28 @@ impl FlacWriter {
         let rate = spec.rate.hz() as usize;
         let config = at_the_most_compression()?;
 
-        let mut stream = unencodable(Stream::new(rate, channels, depth), spec, bits)?;
+        let mut info = unencodable(StreamInfo::new(rate, channels, depth), spec, bits)?;
 
-        unencodable(
-            stream
-                .stream_info_mut()
-                .set_block_sizes(BLOCK_FRAMES, BLOCK_FRAMES),
-            spec,
-            bits,
-        )?;
-        for block in carried {
-            stream.add_metadata_block(unencodable(
-                MetadataBlockData::new_unknown(block.kind.tag(), &block.body),
-                spec,
-                bits,
-            )?);
-        }
+        unencodable(info.set_block_sizes(BLOCK_FRAMES, BLOCK_FRAMES), spec, bits)?;
+
+        let stream = carrying(info, carried, spec, bits)?;
 
         let framebuf = unencodable(FrameBuf::with_size(channels, BLOCK_FRAMES), spec, bits)?;
+        let starts_at = file
+            .stream_position()
+            .map_err(|source| Error::io(VaultOp::Write, path, source))?;
+        let header = written(&stream)?;
+
         let mut writing = Writing {
             file,
             path: path.to_path_buf(),
+            starts_at,
+            head_bytes: header.len(),
             written: 0,
             ceiling,
         };
 
-        writing.write(&written(&stream)?)?;
+        writing.write(&header)?;
         Ok(Self {
             config,
             stream,
@@ -131,6 +130,7 @@ impl FlacWriter {
             writing,
             pending: Vec::with_capacity(BLOCK_FRAMES * channels * 2),
             whole_block: BLOCK_FRAMES * channels,
+            pushed: 0,
             spec,
             bits,
         })
@@ -140,8 +140,15 @@ impl FlacWriter {
         self.writing.outgrew()
     }
 
+    pub fn frames_pushed(&self) -> Frames {
+        let channels = (self.whole_block / BLOCK_FRAMES).max(1) as u64;
+
+        Frames(self.pushed / channels)
+    }
+
     pub fn push(&mut self, interleaved: &[i32]) -> Result<()> {
         self.pending.extend_from_slice(interleaved);
+        self.pushed += interleaved.len() as u64;
 
         let mut at = 0;
 
@@ -160,7 +167,15 @@ impl FlacWriter {
         Ok(())
     }
 
-    pub fn finish(mut self) -> Result<FlacWritten> {
+    pub fn finish(self) -> Result<FlacWritten> {
+        self.settled(None)
+    }
+
+    pub fn finish_carrying(self, carried: &[HeadBlock]) -> Result<FlacWritten> {
+        self.settled(Some(carried))
+    }
+
+    fn settled(mut self, carried: Option<&[HeadBlock]>) -> Result<FlacWritten> {
         if !self.pending.is_empty() {
             emit(
                 &self.config,
@@ -195,10 +210,30 @@ impl FlacWriter {
             self.bits,
         )?;
 
-        let header = written(&self.stream)?;
-        let Writing { mut file, path, .. } = self.writing;
+        let header = match carried {
+            None => written(&self.stream)?,
+            Some(carried) => written(&carrying(
+                self.stream.stream_info().clone(),
+                carried,
+                self.spec,
+                self.bits,
+            )?)?,
+        };
+        let Writing {
+            mut file,
+            path,
+            starts_at,
+            head_bytes,
+            ..
+        } = self.writing;
 
-        file.seek(SeekFrom::Start(0))
+        if header.len() != head_bytes {
+            return Err(Error::HeadResized {
+                room: head_bytes,
+                written: header.len(),
+            });
+        }
+        file.seek(SeekFrom::Start(starts_at))
             .map_err(|source| Error::io(VaultOp::Write, &path, source))?;
         file.write_all(&header)
             .map_err(|source| Error::io(VaultOp::Write, &path, source))?;
@@ -289,6 +324,19 @@ pub(crate) fn encode(
         frames: written.frames,
         outgrew: written.outgrew,
     }))
+}
+
+fn carrying(info: StreamInfo, carried: &[HeadBlock], spec: StreamSpec, bits: u8) -> Result<Stream> {
+    let mut stream = Stream::with_stream_info(info);
+
+    for block in carried {
+        stream.add_metadata_block(unencodable(
+            MetadataBlockData::new_unknown(block.kind.tag(), &block.body),
+            spec,
+            bits,
+        )?);
+    }
+    Ok(stream)
 }
 
 fn emit(
@@ -434,6 +482,71 @@ mod tests {
         assert!(
             cut_bytes < whole_bytes / 2,
             "an encode past its ceiling went on writing: {cut_bytes} of {whole_bytes}"
+        );
+    }
+
+    fn written_past(prefix: &[u8], at: &Path, carried: &[HeadBlock]) -> Result<FlacWritten> {
+        let mut file = File::create(at).expect("a scratch file");
+
+        file.write_all(prefix).expect("a written prefix");
+
+        let spec = StreamSpec::new(
+            resonate_core::SampleRate::HZ_44100,
+            resonate_core::ChannelLayout::Stereo,
+            SampleFormat::S16,
+        );
+        let kept = [HeadBlock {
+            kind: crate::BlockKind::Application,
+            body: b"tide".to_vec(),
+        }];
+
+        let mut writer = FlacWriter::over(file, at, spec, 16, &kept, None)?;
+        let samples: Vec<i32> = (0..8_192).map(|sample| (sample % 200) - 100).collect();
+
+        writer.push(&samples)?;
+
+        assert_eq!(writer.frames_pushed(), Frames(4_096));
+        writer.finish_carrying(carried)
+    }
+
+    #[test]
+    fn a_stream_written_past_a_prefix_keeps_it_and_takes_a_block_of_the_same_length_at_the_end() {
+        let folder = env::temp_dir().join(format!("resonate-vault-prefixed-{}", process::id()));
+
+        fs::create_dir_all(&folder).expect("a scratch folder");
+
+        let at = folder.join("prefixed.flac");
+        let prefix = b"a tag before the stream";
+        let swapped = [HeadBlock {
+            kind: crate::BlockKind::Application,
+            body: b"wave".to_vec(),
+        }];
+        let longer = [HeadBlock {
+            kind: crate::BlockKind::Application,
+            body: b"longer".to_vec(),
+        }];
+
+        let written = written_past(prefix, &at, &swapped).expect("a written stream");
+        let bytes = fs::read(&at).expect("the written file");
+        let head = crate::FlacHead::read(&mut std::io::Cursor::new(&bytes[prefix.len()..]))
+            .expect("a head after the prefix");
+        let resized = written_past(prefix, &at, &longer);
+        let _ = fs::remove_dir_all(&folder);
+
+        assert_eq!(&bytes[..prefix.len()], prefix);
+        assert_eq!(written.bytes, (bytes.len() - prefix.len()) as u64);
+        assert_eq!(written.frames, Frames(4_096));
+        assert_eq!(head.blocks, swapped);
+        assert_eq!(head.info.frames, Some(Frames(4_096)));
+        assert!(
+            matches!(
+                resized,
+                Err(Error::HeadResized {
+                    room: 50,
+                    written: 52
+                })
+            ),
+            "{resized:?}"
         );
     }
 

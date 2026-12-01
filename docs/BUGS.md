@@ -27,6 +27,11 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Equaliser
 
 ## Formats
+- [S · 0.18.0] A FLAC with an ID3v1 or APE tag after its audio plays short of its last frame:
+  symphonia 0.6.1 finds a frame's end by the next sync or the end of the file, so the tag is read
+  as the last frame's tail, its CRC fails and the frame is dropped (`Decoder::open` answers 40,960
+  of a 44,100-frame file's samples); re-compression decodes such a file through `Windowed`, ending
+  it before the tags, and the codec could bound every FLAC the same way
 - [M · blocked: symphonia] A file embedding a huge picture still costs one materialisation:
   symphonia 0.6.1 reads it into its own buffer before `probe_cover_art` can weigh it; its
   `limit_visual_bytes` is honoured by no reader

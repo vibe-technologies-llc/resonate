@@ -33,7 +33,7 @@ pub use crate::{
     files::VaultFiles,
     flac::{FlacWriter, FlacWritten},
     form::Form,
-    head::{BlockKind, FlacHead, HeadBlock, HeadFault, StreamInfo, TrailingTag},
+    head::{BlockKind, FlacHead, HeadBlock, HeadFault, StreamInfo},
     key::VaultKey,
     samples::{HeardSamples, SampleDigest, heard_at_depth, narrowed_to_depth},
     vault::{

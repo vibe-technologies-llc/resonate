@@ -494,6 +494,7 @@ impl Vault {
             | Error::Codec { .. }
             | Error::Unencodable { .. }
             | Error::Encoding { .. }
+            | Error::HeadResized { .. }
             | Error::Written { .. }
             | Error::Picture { .. }
             | Error::PictureWritten { .. }

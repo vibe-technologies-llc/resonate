@@ -57,6 +57,7 @@ mod recompressing;
 mod reference;
 mod renamed;
 mod replacing;
+mod rescaled;
 mod resumed;
 mod retag;
 #[cfg(test)]
@@ -92,6 +93,7 @@ mod volumes;
 mod walk;
 mod watch;
 mod weighing;
+mod windowed;
 mod wrapped;
 mod xspf;
 
@@ -108,8 +110,8 @@ pub use resonate_codec::{
 pub use resonate_core::{Chromaprint, Isrc, Link, Mbid, Relation, Service, TextEncoding};
 pub use resonate_vault::{
     BlockKind, Compacting, Encoding, Form, Halt, HeadFault, HeldFile, Holdings, Keeping,
-    Kept as KeptInVault, KeptCover, Reframing, Refusal as VaultRefusal, Taking, TrailingTag, Vault,
-    VaultFiles, VaultKey,
+    Kept as KeptInVault, KeptCover, Reframing, Refusal as VaultRefusal, Taking, Vault, VaultFiles,
+    VaultKey,
 };
 
 #[cfg(fuzzing)]

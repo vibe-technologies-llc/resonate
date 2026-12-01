@@ -11,7 +11,7 @@ use gpui::{Context, Task};
 use resonate_core::TrackId;
 use resonate_library::{
     BlockKind, Ceiling, KeptOriginal, Library, RecompressProgress, RecompressStats,
-    RecompressSummary, Recompressed, SizedAfter, SizedFile, SoundShape, Track, TrailingTag,
+    RecompressSummary, Recompressed, SizedAfter, SizedFile, SoundShape, Track,
 };
 
 use super::{LibraryModel, Notice, SCAN_POLL, Work};
@@ -395,12 +395,6 @@ pub(crate) fn kept_because(kept: KeptOriginal) -> String {
         KeptOriginal::CutBySheet => words::models::kept_cut_by_sheet(),
         KeptOriginal::OutsideTheLibrary => words::models::kept_outside_the_library(),
         KeptOriginal::HeadUnread(_) => words::models::kept_head_unread(),
-        KeptOriginal::TagAfterTheAudio(TrailingTag::Id3v1) => {
-            words::models::kept_id3_after_the_audio()
-        }
-        KeptOriginal::TagAfterTheAudio(TrailingTag::Ape) => {
-            words::models::kept_ape_after_the_audio()
-        }
         KeptOriginal::BeyondTheEncoder(shape) => return beyond_the_encoder(shape),
         KeptOriginal::TiedToTheSamples(block) => {
             return words::models::kept_tied_to_the_samples(block_named(block));

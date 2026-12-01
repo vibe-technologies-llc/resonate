@@ -8,7 +8,8 @@ use std::{
 
 use resonate_core::{MediaLocation, SampleFormat, SampleRate, TrackId};
 use resonate_library::{
-    Ceiling, KeptOriginal, Library, Recompressed, Result, SizedAfter, Sources, faults,
+    BlockKind, Ceiling, KeptOriginal, Library, RecompressStage, Recompressed, Result, SizedAfter,
+    Sources, faults, recompress_into,
 };
 use resonate_vault::{FlacHead, Halt, SampleDigest, heard_at_depth};
 
@@ -20,6 +21,11 @@ const BLOCK: usize = 4_096;
 const STREAM_INFO: u8 = 0;
 const VORBIS_COMMENT: u8 = 4;
 const PICTURE: u8 = 6;
+const APPLICATION: u8 = 2;
+const CUE_SHEET: u8 = 5;
+const CUE_TRACKS_AT: usize = 396;
+const CUE_TRACK_BYTES: usize = 36;
+const CUE_INDEX_BYTES: usize = 12;
 const LAST_BLOCK: u8 = 0x80;
 const VERBATIM: u8 = 0b0000_0010;
 static NEVER: AtomicBool = AtomicBool::new(false);
@@ -66,6 +72,15 @@ impl Plain {
     }
 
     fn written(&self, tags: &[(&str, &str)], picture: Option<&[u8]>) -> Vec<u8> {
+        let pictured: Vec<(u8, Vec<u8>)> = picture
+            .map(|picture| (PICTURE, picture_block(picture)))
+            .into_iter()
+            .collect();
+
+        self.written_with(tags, &pictured)
+    }
+
+    fn written_with(&self, tags: &[(&str, &str)], more: &[(u8, Vec<u8>)]) -> Vec<u8> {
         let samples = self.samples();
         let mut digest = SampleDigest::default();
 
@@ -75,9 +90,7 @@ impl Plain {
         let mut blocks = vec![(STREAM_INFO, self.stream_info(*digest.settled().as_bytes()))];
 
         blocks.push((VORBIS_COMMENT, comments(tags)));
-        if let Some(picture) = picture {
-            blocks.push((PICTURE, picture_block(picture)));
-        }
+        blocks.extend(more.iter().cloned());
 
         let last = blocks.len() - 1;
 
@@ -514,4 +527,342 @@ fn the_largest_files_are_listed_first_a_page_at_a_time_with_a_sheets_cuts_as_one
     assert!(paged.windows(2).all(|pair| pair[0].bytes >= pair[1].bytes));
     assert!(paged.iter().all(|file| !file.vaulted));
     Ok(())
+}
+
+fn id3v2_tag(title: &str) -> Vec<u8> {
+    let mut frame = b"TIT2".to_vec();
+    let text = [&[3_u8][..], title.as_bytes()].concat();
+
+    frame.extend_from_slice(&synchsafe(text.len()));
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(&text);
+
+    let mut tag = b"ID3\x04\x00\x00".to_vec();
+
+    tag.extend_from_slice(&synchsafe(frame.len()));
+    tag.extend_from_slice(&frame);
+    tag
+}
+
+fn synchsafe(length: usize) -> [u8; 4] {
+    [21, 14, 7, 0].map(|shift| ((length >> shift) & 0x7f) as u8)
+}
+
+fn id3v1_tag(title: &str) -> Vec<u8> {
+    let mut tag = b"TAG".to_vec();
+    let mut field = title.as_bytes().to_vec();
+
+    field.resize(30, 0);
+    tag.extend_from_slice(&field);
+    tag.resize(127, 0);
+    tag.push(255);
+    tag
+}
+
+fn ape_tag(title: &str) -> Vec<u8> {
+    let mut items = (title.len() as u32).to_le_bytes().to_vec();
+
+    items.extend_from_slice(&0_u32.to_le_bytes());
+    items.extend_from_slice(b"Title\0");
+    items.extend_from_slice(title.as_bytes());
+
+    let size = (items.len() + 32) as u32;
+    let edge = |flags: u32| {
+        let mut edge = b"APETAGEX".to_vec();
+
+        edge.extend_from_slice(&2_000_u32.to_le_bytes());
+        edge.extend_from_slice(&size.to_le_bytes());
+        edge.extend_from_slice(&1_u32.to_le_bytes());
+        edge.extend_from_slice(&flags.to_le_bytes());
+        edge.extend_from_slice(&[0; 8]);
+        edge
+    };
+
+    [edge(1 << 31 | 1 << 29), items, edge(1 << 31)].concat()
+}
+
+fn tags_of(path: &Path) -> resonate_library::TagSet {
+    resonate_codec::probe(&Sources::local(), &MediaLocation::local(path))
+        .expect("a file that probes")
+        .tags
+}
+
+#[test]
+fn tags_before_and_after_the_stream_are_carried_byte_for_byte_and_still_read() -> Result<()> {
+    let id3v2 = id3v2_tag("Lantern");
+    let id3v1 = id3v1_tag("Lantern");
+    let ape = ape_tag("Lantern");
+
+    for (ahead, after) in [
+        (Vec::new(), id3v1.clone()),
+        (Vec::new(), ape.clone()),
+        (id3v2.clone(), Vec::new()),
+        (id3v2.clone(), [ape.clone(), id3v1.clone()].concat()),
+    ] {
+        let tree = Tree::new();
+        let held = Tree::new();
+        let stream = Plain::cd(44_100).written(&[("TITLE", "Lantern")], None);
+
+        let untagged = held.write("Lantern.flac", &stream);
+        let path = tree.write(
+            "Tideline/Lantern.flac",
+            &[ahead.clone(), stream, after.clone()].concat(),
+        );
+        let heard_untagged = heard(&untagged, 16);
+        let tags_before = tags_of(&path);
+        let library = scanned(&tree)?;
+
+        let id = the_id_of(&library, &path)?;
+
+        let outcome = library.recompress(id, Ceiling::Kept, &NEVER)?;
+
+        let Recompressed::Smaller(shrunk) = outcome else {
+            panic!("a tagged FLAC was kept: {outcome:?}");
+        };
+        let bytes = fs::read(&path).expect("the file");
+        let head = head_of(&path);
+        let row = library.track(id)?.expect("the row kept its id");
+
+        assert_eq!(shrunk.after, bytes.len() as u64);
+        assert!(bytes.starts_with(&ahead));
+        assert!(bytes.ends_with(&after));
+        assert_eq!(&bytes[ahead.len()..ahead.len() + 4], b"fLaC");
+        assert_eq!(head.ahead, ahead);
+        assert_eq!(head.after, after);
+        assert_eq!(head.info.digest, Some(heard_untagged.digest));
+        assert_eq!(head.info.frames, Some(heard_untagged.frames));
+        assert_eq!(tags_of(&path), tags_before);
+        assert_eq!(row.title, "Lantern");
+        assert_eq!(row.file_size, bytes.len() as u64);
+        assert_eq!(left_beside(&path), Vec::<PathBuf>::new());
+    }
+    Ok(())
+}
+
+struct CueTrack {
+    number: u8,
+    offset: u64,
+    indices: Vec<u64>,
+}
+
+fn cue_sheet(tracks: &[CueTrack]) -> Vec<u8> {
+    let mut body = vec![0_u8; CUE_TRACKS_AT - 1];
+
+    body.push(tracks.len() as u8);
+    for track in tracks {
+        body.extend_from_slice(&track.offset.to_be_bytes());
+        body.push(track.number);
+        body.extend_from_slice(&[0; 26]);
+        body.push(track.indices.len() as u8);
+        for (number, offset) in track.indices.iter().enumerate() {
+            body.extend_from_slice(&offset.to_be_bytes());
+            body.push(number as u8);
+            body.extend_from_slice(&[0; 3]);
+        }
+    }
+    body
+}
+
+fn places_in(sheet: &[u8]) -> Vec<(u8, u64, Vec<u64>)> {
+    let offset_at =
+        |at: usize| u64::from_be_bytes(sheet[at..at + 8].try_into().expect("eight bytes"));
+    let mut at = CUE_TRACKS_AT;
+    let mut places = Vec::new();
+
+    for _ in 0..sheet[CUE_TRACKS_AT - 1] {
+        let indices = usize::from(sheet[at + CUE_TRACK_BYTES - 1]);
+        let first = at + CUE_TRACK_BYTES;
+
+        places.push((
+            sheet[at + 8],
+            offset_at(at),
+            (0..indices)
+                .map(|index| offset_at(first + index * CUE_INDEX_BYTES))
+                .collect(),
+        ));
+        at = first + indices * CUE_INDEX_BYTES;
+    }
+    places
+}
+
+fn sheet_of(path: &Path) -> Vec<u8> {
+    head_of(path)
+        .blocks
+        .into_iter()
+        .find(|block| block.kind == BlockKind::CueSheet)
+        .expect("a cue sheet")
+        .body
+}
+
+fn staged(source: &Path, ceiling: Ceiling) -> (PathBuf, Recompressed) {
+    let stage = source.with_extension(ceiling.as_str());
+    let file = fs::File::create(&stage).expect("a stage");
+
+    let outcome = recompress_into(
+        &Sources::local(),
+        &MediaLocation::local(source),
+        RecompressStage { path: &stage, file },
+        ceiling,
+        Halt::NEVER,
+    )
+    .expect("a re-compression");
+
+    (stage, outcome)
+}
+
+#[test]
+fn a_cue_sheet_under_a_new_rate_has_every_place_moved_to_it_and_its_lead_out_at_the_new_end() {
+    let tree = Tree::new();
+    let studio = Plain {
+        rate: 96_000,
+        bits: 24,
+        channels: 2,
+        frames: 96_000,
+        noise: 0.001,
+    };
+    let high = Plain {
+        rate: 48_000,
+        frames: 48_000,
+        ..studio
+    };
+    let ninety_six = cue_sheet(&[
+        CueTrack {
+            number: 1,
+            offset: 0,
+            indices: vec![0],
+        },
+        CueTrack {
+            number: 2,
+            offset: 48_000,
+            indices: vec![0, 4_801],
+        },
+        CueTrack {
+            number: 255,
+            offset: 96_000,
+            indices: vec![],
+        },
+    ]);
+    let forty_eight = cue_sheet(&[
+        CueTrack {
+            number: 1,
+            offset: 1_001,
+            indices: vec![0],
+        },
+        CueTrack {
+            number: 2,
+            offset: 24_007,
+            indices: vec![0, 333],
+        },
+        CueTrack {
+            number: 255,
+            offset: 48_000,
+            indices: vec![],
+        },
+    ]);
+
+    let from_studio = tree.write(
+        "Studio/Harbour.flac",
+        &studio.written_with(&[("TITLE", "Harbour")], &[(CUE_SHEET, ninety_six)]),
+    );
+    let from_high = tree.write(
+        "High/Harbour.flac",
+        &high.written_with(&[("TITLE", "Harbour")], &[(CUE_SHEET, forty_eight)]),
+    );
+
+    let (halved, halving) = staged(&from_studio, Ceiling::High);
+    let (to_a_disc, bringing) = staged(&from_high, Ceiling::Cd);
+
+    assert!(matches!(halving, Recompressed::Smaller(_)), "{halving:?}");
+    assert!(matches!(bringing, Recompressed::Smaller(_)), "{bringing:?}");
+    assert_eq!(head_of(&halved).info.rate, 48_000);
+    assert_eq!(heard(&halved, 24).frames.get(), 48_000);
+    assert_eq!(
+        places_in(&sheet_of(&halved)),
+        vec![
+            (1, 0, vec![0]),
+            (2, 24_000, vec![0, 2_401]),
+            (255, 48_000, vec![]),
+        ]
+    );
+    assert_eq!(head_of(&to_a_disc).info.rate, 44_100);
+    assert_eq!(heard(&to_a_disc, 16).frames.get(), 44_100);
+    assert_eq!(
+        places_in(&sheet_of(&to_a_disc)),
+        vec![
+            (1, 920, vec![0]),
+            (2, 22_056, vec![0, 306]),
+            (255, 44_100, vec![]),
+        ]
+    );
+}
+
+#[test]
+fn a_cue_sheet_under_a_new_depth_alone_is_carried_as_it_was() {
+    let tree = Tree::new();
+    let deep = Plain {
+        rate: 44_100,
+        bits: 24,
+        channels: 2,
+        frames: 44_100,
+        noise: 0.001,
+    };
+    let sheet = cue_sheet(&[
+        CueTrack {
+            number: 1,
+            offset: 0,
+            indices: vec![0, 588],
+        },
+        CueTrack {
+            number: 170,
+            offset: 44_100,
+            indices: vec![],
+        },
+    ]);
+
+    let path = tree.write(
+        "Deep/Harbour.flac",
+        &deep.written_with(&[("TITLE", "Harbour")], &[(CUE_SHEET, sheet.clone())]),
+    );
+
+    let (narrowed, outcome) = staged(&path, Ceiling::Cd);
+
+    assert!(matches!(outcome, Recompressed::Smaller(_)), "{outcome:?}");
+    assert_eq!(head_of(&narrowed).info.bits, 16);
+    assert_eq!(sheet_of(&narrowed), sheet);
+}
+
+#[test]
+fn an_application_block_is_carried_as_it_was_and_keeps_the_original_under_a_new_shape() {
+    let tree = Tree::new();
+    let studio = Plain {
+        rate: 96_000,
+        bits: 24,
+        channels: 2,
+        frames: 48_000,
+        noise: 0.001,
+    };
+    let application = (APPLICATION, b"tide and the data it keeps".to_vec());
+
+    let path = tree.write(
+        "Studio/Harbour.flac",
+        &studio.written_with(&[("TITLE", "Harbour")], std::slice::from_ref(&application)),
+    );
+    let bytes = fs::read(&path).expect("the file");
+
+    let (reshaped, refused) = staged(&path, Ceiling::High);
+    let (kept, carried) = staged(&path, Ceiling::Kept);
+
+    assert_eq!(
+        refused,
+        Recompressed::Kept(KeptOriginal::TiedToTheSamples(BlockKind::Application))
+    );
+    assert!(!reshaped.exists());
+    assert_eq!(fs::read(&path).expect("the file"), bytes);
+    assert!(matches!(carried, Recompressed::Smaller(_)), "{carried:?}");
+    assert!(
+        head_of(&kept)
+            .blocks
+            .iter()
+            .any(|block| block.kind == BlockKind::Application && block.body == application.1)
+    );
 }

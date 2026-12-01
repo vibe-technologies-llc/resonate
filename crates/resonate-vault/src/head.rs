@@ -2,7 +2,10 @@ use std::io::{self, Read, Seek, SeekFrom};
 
 use resonate_core::Frames;
 
-use crate::key::{KEY_BYTES, VaultKey};
+use crate::{
+    bare::{before_trailing_tags, past_leading_tags},
+    key::{KEY_BYTES, VaultKey},
+};
 
 const MAGIC: [u8; 4] = *b"fLaC";
 const ID3V2_MAGIC: [u8; 3] = *b"ID3";
@@ -14,10 +17,6 @@ const SAMPLES_PACKED_AT: usize = 10;
 const DIGEST_AT: usize = STREAM_INFO_BYTES - KEY_BYTES;
 const BLOCKS_AT_MOST: usize = 1_024;
 const HEAD_BYTES_AT_MOST: u64 = 64 << 20;
-const ID3V1_BYTES: u64 = 128;
-const ID3V1_MAGIC: [u8; 3] = *b"TAG";
-const APE_FOOTER_BYTES: u64 = 32;
-const APE_MAGIC: [u8; 8] = *b"APETAGEX";
 
 const STREAM_INFO: u8 = 0;
 const PADDING: u8 = 1;
@@ -84,15 +83,10 @@ pub struct StreamInfo {
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
-pub enum TrailingTag {
-    Id3v1,
-    Ape,
-}
-
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum HeadFault {
     NotAFlac,
     TagBeforeTheStream,
+    TagAfterTheStream,
     NoStreamInfo,
     CutShort,
     TooLarge,
@@ -103,26 +97,34 @@ pub enum HeadFault {
 pub struct FlacHead {
     pub info: StreamInfo,
     pub blocks: Vec<HeadBlock>,
-    pub trailing: Option<TrailingTag>,
+    pub ahead: Vec<u8>,
+    pub after: Vec<u8>,
 }
 
 impl FlacHead {
     pub fn read<S: Read + Seek + ?Sized>(stream: &mut S) -> Result<Self, HeadFault> {
+        let length = stream.seek(SeekFrom::End(0)).map_err(unread)?;
+        let stream_at = past_leading_tags(stream, length).ok_or(HeadFault::TagBeforeTheStream)?;
+
+        if stream_at > HEAD_BYTES_AT_MOST {
+            return Err(HeadFault::TooLarge);
+        }
         stream.seek(SeekFrom::Start(0)).map_err(unread)?;
 
+        let ahead = held_whole(stream, stream_at)?;
         let mut magic = [0_u8; MAGIC.len()];
 
         stream.read_exact(&mut magic).map_err(unread)?;
-        if magic[..ID3V2_MAGIC.len()] == ID3V2_MAGIC {
-            return Err(HeadFault::TagBeforeTheStream);
-        }
         if magic != MAGIC {
-            return Err(HeadFault::NotAFlac);
+            return Err(match ahead.is_empty() && !magic.starts_with(&ID3V2_MAGIC) {
+                true => HeadFault::NotAFlac,
+                false => HeadFault::TagBeforeTheStream,
+            });
         }
 
         let mut info = None;
         let mut blocks = Vec::new();
-        let mut held = 0_u64;
+        let mut held = ahead.len() as u64;
 
         loop {
             let mut header = [0_u8; BLOCK_HEADER_BYTES];
@@ -163,12 +165,22 @@ impl FlacHead {
         }
 
         let info = info.ok_or(HeadFault::NoStreamInfo)?;
-        let trailing = trailing_tag(stream).map_err(unread)?;
+        let frames_at = stream.stream_position().map_err(unread)?;
+        let tags_at =
+            before_trailing_tags(stream, frames_at, length).ok_or(HeadFault::TagAfterTheStream)?;
+
+        if held + (length - tags_at) > HEAD_BYTES_AT_MOST {
+            return Err(HeadFault::TooLarge);
+        }
+        stream.seek(SeekFrom::Start(tags_at)).map_err(unread)?;
+
+        let after = held_whole(stream, length - tags_at)?;
 
         Ok(Self {
             info,
             blocks,
-            trailing,
+            ahead,
+            after,
         })
     }
 
@@ -209,30 +221,16 @@ fn stream_info(body: &[u8]) -> Result<StreamInfo, HeadFault> {
     })
 }
 
-fn trailing_tag<S: Read + Seek + ?Sized>(stream: &mut S) -> io::Result<Option<TrailingTag>> {
-    let length = stream.seek(SeekFrom::End(0))?;
+fn held_whole<S: Read + Seek + ?Sized>(stream: &mut S, length: u64) -> Result<Vec<u8>, HeadFault> {
+    let mut held = Vec::new();
 
-    if length >= ID3V1_BYTES {
-        stream.seek(SeekFrom::Start(length - ID3V1_BYTES))?;
-
-        let mut magic = [0_u8; ID3V1_MAGIC.len()];
-
-        stream.read_exact(&mut magic)?;
-        if magic == ID3V1_MAGIC {
-            return Ok(Some(TrailingTag::Id3v1));
-        }
+    Read::take(&mut *stream, length)
+        .read_to_end(&mut held)
+        .map_err(unread)?;
+    if held.len() as u64 != length {
+        return Err(HeadFault::CutShort);
     }
-    if length >= APE_FOOTER_BYTES {
-        stream.seek(SeekFrom::Start(length - APE_FOOTER_BYTES))?;
-
-        let mut magic = [0_u8; APE_MAGIC.len()];
-
-        stream.read_exact(&mut magic)?;
-        if magic == APE_MAGIC {
-            return Ok(Some(TrailingTag::Ape));
-        }
-    }
-    Ok(None)
+    Ok(held)
 }
 
 #[cfg(test)]
@@ -240,6 +238,16 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
+
+    const ID3V2_SIZE_AT: usize = 6;
+    const ID3V2_FOOTER: u8 = 0x10;
+    const SYNCHSAFE_HIGH_BIT: u8 = 0x80;
+    const ID3V1_BYTES: u64 = 128;
+    const ID3V1_MAGIC: [u8; 3] = *b"TAG";
+    const APE_FOOTER_BYTES: u64 = 32;
+    const APE_MAGIC: [u8; 8] = *b"APETAGEX";
+    const APE_SIZE_AT: usize = 12;
+    const APE_HAS_A_HEADER: u32 = 1 << 31;
 
     fn block(tag: u8, last: bool, body: &[u8]) -> Vec<u8> {
         let length = (body.len() as u32).to_be_bytes();
@@ -262,8 +270,53 @@ mod tests {
         body
     }
 
-    #[test]
-    fn a_head_names_its_stream_and_every_block_after_it_and_a_tag_at_the_end() {
+    fn ape_tag(header: bool) -> Vec<u8> {
+        let items = b"\x05\0\0\0\0\0\0\0Title\0Tides";
+        let size = (items.len() as u64 + APE_FOOTER_BYTES) as u32;
+        let flags = if header { APE_HAS_A_HEADER } else { 0 };
+        let edge = |flags: u32| {
+            let mut edge = APE_MAGIC.to_vec();
+
+            edge.extend_from_slice(&2_000_u32.to_le_bytes());
+            edge.extend_from_slice(&size.to_le_bytes());
+            edge.extend_from_slice(&1_u32.to_le_bytes());
+            edge.extend_from_slice(&flags.to_le_bytes());
+            edge.extend_from_slice(&[0; 8]);
+            edge
+        };
+
+        let mut tag = Vec::new();
+
+        if header {
+            tag.extend(edge(flags | 1 << 29));
+        }
+        tag.extend_from_slice(items);
+        tag.extend(edge(flags));
+        tag
+    }
+
+    fn id3v1_tag() -> Vec<u8> {
+        let mut tag = ID3V1_MAGIC.to_vec();
+
+        tag.resize(ID3V1_BYTES as usize, b' ');
+        tag
+    }
+
+    fn id3v2_tag(footer: bool) -> Vec<u8> {
+        let frames = b"TIT2\0\0\0\x06\0\0\x03Tides";
+        let mut tag = ID3V2_MAGIC.to_vec();
+
+        tag.extend_from_slice(&[4, 0, if footer { ID3V2_FOOTER } else { 0 }]);
+        tag.extend_from_slice(&[0, 0, 0, frames.len() as u8]);
+        tag.extend_from_slice(frames);
+        if footer {
+            tag.extend_from_slice(b"3DI\x04\0\x10");
+            tag.extend_from_slice(&[0, 0, 0, frames.len() as u8]);
+        }
+        tag
+    }
+
+    fn stream(after_the_audio: &[u8]) -> Vec<u8> {
         let mut file = MAGIC.to_vec();
 
         file.extend(block(
@@ -275,10 +328,13 @@ mod tests {
         file.extend(block(VORBIS_COMMENT, false, b"comments"));
         file.extend(block(PADDING, true, &[0; 4]));
         file.extend_from_slice(&[0xff, 0xf8, 0, 0]);
-        file.extend_from_slice(&APE_MAGIC);
-        file.extend_from_slice(&[0; 24]);
+        file.extend_from_slice(after_the_audio);
+        file
+    }
 
-        let head = FlacHead::read(&mut Cursor::new(file)).expect("a head");
+    #[test]
+    fn a_head_names_its_stream_and_every_block_after_it() {
+        let head = FlacHead::read(&mut Cursor::new(stream(&[]))).expect("a head");
 
         assert_eq!(head.info.rate, 96_000);
         assert_eq!(head.info.channels, 2);
@@ -303,23 +359,70 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![BlockKind::VorbisComment, BlockKind::Padding]
         );
-        assert_eq!(head.trailing, Some(TrailingTag::Ape));
+        assert!(head.ahead.is_empty());
+        assert!(head.after.is_empty());
+    }
+
+    #[test]
+    fn the_tags_after_the_audio_are_held_whole_however_they_are_stacked() {
+        let ape = ape_tag(false);
+        let headed = ape_tag(true);
+        let id3v1 = id3v1_tag();
+
+        let both = [headed.clone(), id3v1.clone()].concat();
+
+        for tags in [ape, headed, id3v1, both] {
+            let head = FlacHead::read(&mut Cursor::new(stream(&tags))).expect("a head");
+
+            assert_eq!(head.after, tags);
+            assert!(head.ahead.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_tag_before_the_stream_is_held_whole_with_its_footer() {
+        for footer in [false, true] {
+            let tag = id3v2_tag(footer);
+            let file = [tag.clone(), stream(&id3v1_tag())].concat();
+
+            let head = FlacHead::read(&mut Cursor::new(file)).expect("a head");
+
+            assert_eq!(head.ahead, tag);
+            assert_eq!(head.after, id3v1_tag());
+            assert_eq!(head.info.rate, 96_000);
+            assert_eq!(head.blocks.len(), 3);
+        }
     }
 
     #[test]
     fn a_file_that_opens_on_a_tag_or_ends_short_is_no_head_to_carry() {
-        let mut tagged = ID3V2_MAGIC.to_vec();
+        let tagged = [id3v2_tag(false), b"RIFF....".to_vec()].concat();
+        let mut unsynchsafe = id3v2_tag(false);
 
-        tagged.extend_from_slice(&[4, 0, 0, 0, 0, 0, 0]);
+        unsynchsafe[ID3V2_SIZE_AT] = SYNCHSAFE_HIGH_BIT;
 
         let mut cut = MAGIC.to_vec();
 
         cut.extend(block(STREAM_INFO, true, &stream_info_of(44_100, 2, 16, 9)));
         cut.truncate(cut.len() - 3);
 
+        let mut overlong = ape_tag(false);
+
+        let size_at = overlong.len() - APE_FOOTER_BYTES as usize + APE_SIZE_AT;
+
+        overlong[size_at..size_at + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+
         assert_eq!(
             FlacHead::read(&mut Cursor::new(tagged)),
             Err(HeadFault::TagBeforeTheStream)
+        );
+        assert_eq!(
+            FlacHead::read(&mut Cursor::new([unsynchsafe, stream(&[])].concat())),
+            Err(HeadFault::TagBeforeTheStream)
+        );
+        assert_eq!(
+            FlacHead::read(&mut Cursor::new(stream(&overlong))),
+            Err(HeadFault::TagAfterTheStream)
         );
         assert_eq!(
             FlacHead::read(&mut Cursor::new(cut)),
@@ -328,6 +431,10 @@ mod tests {
         assert_eq!(
             FlacHead::read(&mut Cursor::new(b"RIFF....".to_vec())),
             Err(HeadFault::NotAFlac)
+        );
+        assert_eq!(
+            FlacHead::read(&mut Cursor::new(b"fLa".to_vec())),
+            Err(HeadFault::CutShort)
         );
     }
 }

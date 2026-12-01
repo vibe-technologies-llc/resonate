@@ -2271,13 +2271,45 @@ library, `db/recompressing.rs` the rows it reads.
   would keep the old bytes) and the copy carries its owner, mode and attributes
   (`carries_what_the_file_did`, else `AttributesNotCarried`).
 - **The header is carried, not rewritten**: `resonate_vault::FlacHead` reads every metadata block
-  (bounded at 64 MiB and 1024 blocks) and the copy carries each one byte for byte but the seek
-  table, which names places in the old frames, so every Vorbis comment and picture is kept as it
-  was. A block tied to the samples refuses a reshaped copy (`TiedToTheSamples`: a cue sheet under
-  a new rate, an application block under a new rate or depth), and a tag after the audio
-  (ID3v1, APE) or before the stream refuses any (`TagAfterTheAudio`, `HeadUnread`), since the
-  copy would drop it; carrying those is `docs/FEATURES.md`'s. A file that is no FLAC is
-  `NotAFlac`.
+  (bounded at 64 MiB and 1024 blocks, the tags around the stream counted in) and the copy carries
+  each one byte for byte but the seek table, which names places in the old frames, so every Vorbis
+  comment and picture is kept as it was. A file that is no FLAC is `NotAFlac`; one whose head or
+  tags cannot be measured is `HeadUnread(HeadFault)`, `TagBeforeTheStream` where an `ID3` opening
+  leads to no `fLaC` and `TagAfterTheStream` where the tags at the end claim more than the file
+  holds.
+- **The tags around the stream are carried whole**: the ID3v2 tags before `fLaC` (`FlacHead::ahead`)
+  and the ID3v1, enhanced ID3v1, APE, Lyrics3 and footed ID3v2 tags after the last frame
+  (`FlacHead::after`) are measured by the vault's own walkers (`past_leading_tags`,
+  `before_trailing_tags`, the ones `bare.rs` sheds them with) and held as bytes. The copy is written
+  as the original was laid out: `ahead` first, then the stream (`FlacWriter::over` starts at the
+  file's position and rewrites its header there), then `after`, so a reader that knows those tags
+  reads them as before (`tags_before_and_after_the_stream_are_carried_byte_for_byte_and_still_read`).
+  The encoder's size ceiling is the original's less both, so `Shrunk::after` is the whole copy. The
+  source is decoded through `Windowed`, which ends it before `after`, since symphonia takes a
+  tag after the last frame for that frame's tail and drops the frame on its CRC; the copy is
+  verified before `after` is written, then `after` is appended and synced.
+- **A cue sheet follows the rate**: under a new depth alone the CUESHEET block is carried as it
+  was; under a new rate `rescaled.rs` reads it (`CueSheet::read`, refusing a body whose tracks and
+  indices do not add up to its length as `TiedToTheSamples(BlockKind::CueSheet)` before decoding)
+  and, once the encoder has the new length (`FlacWriter::frames_pushed`), writes it anew at the
+  same length through `FlacWriter::finish_carrying`, which refuses a header of another size
+  (`HeadResized`). Every place moves to the nearest sample of the new rate in integer arithmetic,
+  half rounded up; an index, relative to its track, is moved as the absolute place it names and
+  taken back off the moved track, so a track and its indices round alike; a place past the new end
+  is held at it; the lead-out (the last track) is the new length. A sheet flagged CD-DA stays one
+  only where the new rate is 44.1 kHz and the new length a whole number of CD frames (588
+  samples), its places then rounded to the nearest frame; otherwise the flag is cleared, the
+  lead-in made 0 and a lead-out numbered 170 renumbered 255, as a sheet that is no disc's is
+  written, since a disc's frames mean nothing at another rate and the places stay exact for a
+  player (`a_cue_sheet_under_a_new_rate_has_every_place_moved_to_it_and_its_lead_out_at_the_new_end`,
+  `a_disc_sheet_landing_on_44_khz_keeps_its_flag_with_every_place_on_a_disc_frame`). A FLAC whose
+  embedded sheet names audio tracks is cut into rows by the scan, so `Library::recompress` refuses
+  it as `CutBySheet` before this; the phones' `recompress_into` and a sheet naming no audio track
+  reach it.
+- **An application block keeps the original under a new shape**: its body belongs to another
+  program and may describe the samples, so a new rate or depth with one is
+  `TiedToTheSamples(BlockKind::Application)`; kept bit for bit it is carried
+  (`an_application_block_is_carried_as_it_was_and_keeps_the_original_under_a_new_shape`).
 - **Verified both ways before it is kept**: the source's decoded samples are hashed as FLAC hashes
   them (`SampleDigest`) and must match the MD5 and frame count its STREAMINFO declares
   (`DisagreesWithItsDigest`); kept bit for bit, the copy's digest must be the source's; and the

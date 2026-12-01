@@ -9,7 +9,7 @@ use std::{
 use resonate_core::StreamSpec;
 use resonate_library::{
     BlockKind, Ceiling, Codec, KeptOriginal, Library, PassKind, RecompressSummary, Recompressed,
-    SoundShape, TrailingTag,
+    SoundShape,
 };
 
 use crate::{
@@ -236,12 +236,6 @@ fn kept_because(kept: KeptOriginal) -> String {
         KeptOriginal::CutBySheet => words::recompress::why_cut_by_sheet(),
         KeptOriginal::OutsideTheLibrary => words::recompress::why_outside_the_library(),
         KeptOriginal::HeadUnread(_) => words::recompress::why_head_unread(),
-        KeptOriginal::TagAfterTheAudio(TrailingTag::Id3v1) => {
-            words::recompress::why_id3_after_the_audio()
-        }
-        KeptOriginal::TagAfterTheAudio(TrailingTag::Ape) => {
-            words::recompress::why_ape_after_the_audio()
-        }
         KeptOriginal::BeyondTheEncoder(shape) => return beyond_the_encoder(shape),
         KeptOriginal::TiedToTheSamples(block) => {
             return words::recompress::why_tied_to_the_samples(block_named(block));

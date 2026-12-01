@@ -165,17 +165,22 @@ rips re-encoded, 24-bit generally kept and stripped, no rule naming depths.
 The vault's encoder is the one FLAC writer of the tree, and the library's re-compression
 (`library.md`'s *Re-compressing a FLAC*) writes through it rather than a second copy:
 `FlacWriter::over(file, path, spec, bits, carried, ceiling)` takes the metadata blocks to carry
-(`HeadBlock`s, written after STREAMINFO in order), `push` takes interleaved samples at `bits`,
-`outgrew` says the output reached `ceiling` (writing stops, the digest still runs) and `finish`
-answers a `FlacWritten` (digest, frames, bytes, `outgrew`), rewriting STREAMINFO with the MD5 and
-total only where it did not outgrow. The vault's own `encode` is that writer with no block carried,
-its output byte for byte what it was
+(`HeadBlock`s, written after STREAMINFO in order) and writes the stream from where the file stands,
+so a caller may write a tag ahead of it first; `push` takes interleaved samples at `bits`
+(`frames_pushed` counts them), `outgrew` says the stream reached `ceiling` (writing stops, the
+digest still runs) and `finish` answers a `FlacWritten` (digest, frames, the stream's bytes,
+`outgrew`), rewriting the header where the stream began with the MD5 and total only where it did
+not outgrow. `finish_carrying(carried)` does the same with other blocks in place of those given to
+`over`, refusing a header of another length (`HeadResized`), since the frames already follow it
+(`a_stream_written_past_a_prefix_keeps_it_and_takes_a_block_of_the_same_length_at_the_end`). The
+vault's own `encode` is that writer with no block carried, its output byte for byte what it was
 (`the_encoders_an_object_is_stamped_for_are_the_ones_this_build_runs`). `FlacHead::read` reads a
 FLAC's STREAMINFO (`StreamInfo`) and every other block (`BlockKind`) without allocating what a
-header declares (bounded at `HEAD_BYTES_AT_MOST` and `BLOCKS_AT_MOST`), refusing as a `HeadFault`
-(`NotAFlac`, `TagBeforeTheStream` for a leading ID3v2, `NoStreamInfo`, `CutShort`, `TooLarge`,
-`Unread`) and naming a tag after the audio (`TrailingTag`); `FlacHead::carried` is every block but
-the seek table. `SampleDigest` hashes samples as FLAC's MD5 does (each sample little-endian in its
+header declares (bounded at `HEAD_BYTES_AT_MOST` and `BLOCKS_AT_MOST`), with the tags before the
+stream (`ahead`) and after its frames (`after`) as bytes, measured by `bare.rs`'s walkers, refusing
+as a `HeadFault` (`NotAFlac`, `TagBeforeTheStream` for an ID3v2 opening that leads to no stream,
+`TagAfterTheStream` for tags at the end that claim more than the file, `NoStreamInfo`,
+`CutShort`, `TooLarge`, `Unread`); `FlacHead::carried` is every block but the seek table. `SampleDigest` hashes samples as FLAC's MD5 does (each sample little-endian in its
 whole bytes), `narrowed_to_depth` takes decoded 32-bit samples to a depth only where no dropped bit
 lives, and `heard_at_depth(sources, location, bits, halt)` decodes a location whole and answers its
 `HeardSamples` (digest, frames, whether any sample is wider than the depth). `Halt::is_asked` is the

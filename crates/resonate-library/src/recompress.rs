@@ -1,7 +1,7 @@
 use std::{
     ffi::OsStr,
     fs::{self, File},
-    io::{self, Seek, SeekFrom},
+    io::{self, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     process,
     sync::atomic::{AtomicU64, Ordering},
@@ -19,11 +19,11 @@ use resonate_dsp::{
     Dither, DitherKind, FilterPhase, NoiseShaping, Processor, Quality, Resampler, ResamplerConfig,
 };
 use resonate_vault::{
-    BlockKind, FlacHead, FlacWriter, Halt, HeadBlock, HeadFault, SampleDigest, TrailingTag,
-    heard_at_depth, narrowed_to_depth,
+    BlockKind, FlacHead, FlacWriter, Halt, HeadBlock, HeadFault, SampleDigest, heard_at_depth,
+    narrowed_to_depth,
 };
 
-use crate::{Error, RecompressOp, Result};
+use crate::{Error, RecompressOp, Result, rescaled::CueSheet, windowed::Windowed};
 
 const ENCODER_RATE_AT_MOST: u32 = 96_000;
 const ENCODER_BITS_AT_MOST: u8 = 24;
@@ -160,7 +160,6 @@ pub enum KeptOriginal {
     CutBySheet,
     OutsideTheLibrary,
     HeadUnread(HeadFault),
-    TagAfterTheAudio(TrailingTag),
     BeyondTheEncoder(SoundShape),
     TiedToTheSamples(BlockKind),
     DisagreesWithItsDigest,
@@ -210,28 +209,32 @@ fn written_into(
         location: location.clone(),
         source: Box::new(source),
     };
+    let source_unread = |source| Error::RecompressStage {
+        op: RecompressOp::Read,
+        path: stage.path.to_path_buf(),
+        source,
+    };
     let mut media = sources.open(location).map_err(read_failed)?;
 
-    let before = media
-        .stream
-        .seek(SeekFrom::End(0))
-        .map_err(|source| Error::RecompressStage {
-            op: RecompressOp::Read,
-            path: stage.path.to_path_buf(),
-            source,
-        })?;
+    let before = media.stream.seek(SeekFrom::End(0)).map_err(source_unread)?;
     let head = match FlacHead::read(media.stream.as_mut()) {
         Ok(head) => head,
         Err(HeadFault::NotAFlac) => return Ok(Recompressed::Kept(KeptOriginal::NotAFlac)),
         Err(fault) => return Ok(Recompressed::Kept(KeptOriginal::HeadUnread(fault))),
     };
 
-    drop(media);
-    if let Some(tag) = head.trailing {
-        return Ok(Recompressed::Kept(KeptOriginal::TagAfterTheAudio(tag)));
-    }
-
-    let (mut decoder, info) = Decoder::open(sources, location).map_err(read_failed)?;
+    let audio_until = before.saturating_sub(head.after.len() as u64);
+    let opened = match head.after.is_empty() {
+        true => {
+            drop(media);
+            Decoder::open(sources, location)
+        }
+        false => Decoder::open_reader(
+            Windowed::until(media.stream, audio_until).map_err(source_unread)?,
+            location,
+        ),
+    };
+    let (mut decoder, info) = opened.map_err(read_failed)?;
 
     if Codec::from_id(info.codec) != Codec::Flac {
         return Ok(Recompressed::Kept(KeptOriginal::NotAFlac));
@@ -252,6 +255,11 @@ fn written_into(
 
     let spec = StreamSpec::new(to.rate, info.spec.channels, DECODED_AS);
     let carried = head.carried();
+    let Some(sheets) = sheets_to_move(&carried, from, to) else {
+        return Ok(Recompressed::Kept(KeptOriginal::TiedToTheSamples(
+            BlockKind::CueSheet,
+        )));
+    };
 
     let encoded = encoded(
         &mut decoder,
@@ -261,6 +269,9 @@ fn written_into(
             from,
             to,
             carried: &carried,
+            sheets: &sheets,
+            ahead: &head.ahead,
+            after: &head.after,
             before,
             halt,
         },
@@ -310,12 +321,25 @@ fn written_into(
         }
     }
 
+    if !head.after.is_empty() {
+        settled_after(&heard.tail, &head.after).map_err(|source| Error::RecompressStage {
+            op: RecompressOp::Stage,
+            path: heard.stage.clone(),
+            source,
+        })?;
+    }
     Ok(Recompressed::Smaller(Shrunk {
         before,
-        after: heard.written.bytes,
+        after: heard.bytes,
         from,
         to,
     }))
+}
+
+fn settled_after(mut tail: &File, after: &[u8]) -> io::Result<()> {
+    tail.seek(SeekFrom::End(0))?;
+    tail.write_all(after)?;
+    tail.sync_all()
 }
 
 fn tied_to_the_samples(
@@ -323,17 +347,53 @@ fn tied_to_the_samples(
     from: SoundShape,
     to: SoundShape,
 ) -> Option<BlockKind> {
-    let resampled = from.rate != to.rate;
-    let reshaped = resampled || from.bits != to.bits;
+    let reshaped = from != to;
 
     blocks
         .iter()
         .map(|block| block.kind)
-        .find(|kind| match kind {
-            BlockKind::CueSheet => resampled,
-            BlockKind::Application => reshaped,
-            _ => false,
+        .find(|kind| *kind == BlockKind::Application && reshaped)
+}
+
+struct SheetToMove {
+    carried_at: usize,
+    sheet: CueSheet,
+}
+
+fn sheets_to_move(
+    carried: &[HeadBlock],
+    from: SoundShape,
+    to: SoundShape,
+) -> Option<Vec<SheetToMove>> {
+    if from.rate == to.rate {
+        return Some(Vec::new());
+    }
+    carried
+        .iter()
+        .enumerate()
+        .filter(|(_, block)| block.kind == BlockKind::CueSheet)
+        .map(|(carried_at, block)| {
+            Some(SheetToMove {
+                carried_at,
+                sheet: CueSheet::read(&block.body)?,
+            })
         })
+        .collect()
+}
+
+fn with_sheets_moved(
+    carried: &[HeadBlock],
+    sheets: &[SheetToMove],
+    from: SoundShape,
+    to: SoundShape,
+    frames: resonate_core::Frames,
+) -> Vec<HeadBlock> {
+    let mut moved = carried.to_vec();
+
+    for sheet in sheets {
+        moved[sheet.carried_at].body = sheet.sheet.rescaled(from.rate, to.rate, frames);
+    }
+    moved
 }
 
 struct Encoding<'a> {
@@ -342,6 +402,9 @@ struct Encoding<'a> {
     from: SoundShape,
     to: SoundShape,
     carried: &'a [HeadBlock],
+    sheets: &'a [SheetToMove],
+    ahead: &'a [u8],
+    after: &'a [u8],
     before: u64,
     halt: Halt<'a>,
 }
@@ -351,6 +414,8 @@ struct Heard {
     source: resonate_vault::VaultKey,
     source_frames: resonate_core::Frames,
     written: resonate_vault::FlacWritten,
+    bytes: u64,
+    tail: File,
 }
 
 enum Ended {
@@ -361,6 +426,7 @@ enum Ended {
 enum Failed {
     Vault(RecompressOp, resonate_vault::Error),
     Read(resonate_codec::Error),
+    Staged(PathBuf, io::Error),
 }
 
 impl Failed {
@@ -374,6 +440,11 @@ impl Failed {
             Self::Read(source) => Error::RecompressRead {
                 location: location.clone(),
                 source: Box::new(source),
+            },
+            Self::Staged(path, source) => Error::RecompressStage {
+                op: RecompressOp::Stage,
+                path,
+                source,
             },
         }
     }
@@ -390,19 +461,36 @@ fn encoded(
         from,
         to,
         carried,
+        sheets,
+        ahead,
+        after,
         before,
         halt,
     } = encoding;
     let stage_path = stage.path.to_path_buf();
+    let staging_failed = |source| Failed::Staged(stage_path.clone(), source);
 
-    let mut writer =
-        match FlacWriter::over(stage.file, stage.path, spec, to.bits, carried, Some(before)) {
-            Ok(writer) => writer,
-            Err(resonate_vault::Error::Unencodable { .. }) => {
-                return Ok(Ended::Kept(KeptOriginal::BeyondTheEncoder(from)));
-            }
-            Err(error) => return Err(Failed::Vault(RecompressOp::Stage, error)),
-        };
+    let around = (ahead.len() + after.len()) as u64;
+    let stream_at_most = before.saturating_sub(around);
+    let mut file = stage.file;
+
+    file.write_all(ahead).map_err(staging_failed)?;
+
+    let tail = file.try_clone().map_err(staging_failed)?;
+    let mut writer = match FlacWriter::over(
+        file,
+        stage.path,
+        spec,
+        to.bits,
+        carried,
+        Some(stream_at_most),
+    ) {
+        Ok(writer) => writer,
+        Err(resonate_vault::Error::Unencodable { .. }) => {
+            return Ok(Ended::Kept(KeptOriginal::BeyondTheEncoder(from)));
+        }
+        Err(error) => return Err(Failed::Vault(RecompressOp::Stage, error)),
+    };
     let mut converting = match from == to {
         true => None,
         false => match Converting::between(from, to, channels) {
@@ -462,18 +550,26 @@ fn encoded(
         return Ok(Ended::Kept(KeptOriginal::Silent));
     }
 
-    let written = writer
-        .finish()
-        .map_err(|error| Failed::Vault(RecompressOp::Encode, error))?;
+    let finished = match sheets.is_empty() {
+        true => writer.finish(),
+        false => {
+            let moved = with_sheets_moved(carried, sheets, from, to, writer.frames_pushed());
+
+            writer.finish_carrying(&moved)
+        }
+    };
+    let written = finished.map_err(|error| Failed::Vault(RecompressOp::Encode, error))?;
 
     if written.outgrew {
         return Ok(Ended::Kept(KeptOriginal::NoSmaller { before }));
     }
     Ok(Ended::Heard(Heard {
-        stage: stage_path,
+        stage: stage_path.clone(),
         source: source.settled(),
         source_frames: resonate_core::Frames(source_frames),
         written,
+        bytes: written.bytes + around,
+        tail,
     }))
 }
 

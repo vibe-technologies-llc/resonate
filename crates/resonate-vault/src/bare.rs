@@ -257,7 +257,10 @@ fn untagged_frames(stream: &mut Box<dyn MediaStream>) -> Option<Bare> {
     })
 }
 
-fn past_leading_tags(stream: &mut Box<dyn MediaStream>, length: u64) -> Option<u64> {
+pub(crate) fn past_leading_tags<S: Read + Seek + ?Sized>(
+    stream: &mut S,
+    length: u64,
+) -> Option<u64> {
     let mut at = 0_u64;
 
     for _ in 0..STACKED_TAGS_AT_MOST {
@@ -286,7 +289,11 @@ fn past_leading_tags(stream: &mut Box<dyn MediaStream>, length: u64) -> Option<u
     Some(at)
 }
 
-fn before_trailing_tags(stream: &mut Box<dyn MediaStream>, from: u64, length: u64) -> Option<u64> {
+pub(crate) fn before_trailing_tags<S: Read + Seek + ?Sized>(
+    stream: &mut S,
+    from: u64,
+    length: u64,
+) -> Option<u64> {
     let mut end = length;
 
     for _ in 0..STACKED_TAGS_AT_MOST {
@@ -299,7 +306,7 @@ fn before_trailing_tags(stream: &mut Box<dyn MediaStream>, from: u64, length: u6
     Some(end)
 }
 
-fn trailing_tag(stream: &mut Box<dyn MediaStream>, end: u64) -> Option<u64> {
+fn trailing_tag<S: Read + Seek + ?Sized>(stream: &mut S, end: u64) -> Option<u64> {
     if let Some(at) = end.checked_sub(ENHANCED_ID3V1_BYTES + ID3V1_BYTES)
         && read_at::<4>(stream, at).is_some_and(|magic| magic == *ENHANCED_ID3V1_MAGIC)
         && ends_in_id3v1(stream, end)
@@ -345,7 +352,7 @@ fn trailing_tag(stream: &mut Box<dyn MediaStream>, end: u64) -> Option<u64> {
     None
 }
 
-fn ends_in_id3v1(stream: &mut Box<dyn MediaStream>, end: u64) -> bool {
+fn ends_in_id3v1<S: Read + Seek + ?Sized>(stream: &mut S, end: u64) -> bool {
     end.checked_sub(ID3V1_BYTES)
         .and_then(|at| read_at::<3>(stream, at))
         .is_some_and(|magic| magic == *ID3V1_MAGIC)
@@ -390,7 +397,7 @@ fn bare_dsf(stream: &mut Box<dyn MediaStream>) -> Option<Bare> {
     })
 }
 
-fn read_at<const N: usize>(stream: &mut Box<dyn MediaStream>, at: u64) -> Option<[u8; N]> {
+fn read_at<const N: usize>(stream: &mut (impl Read + Seek + ?Sized), at: u64) -> Option<[u8; N]> {
     stream.seek(SeekFrom::Start(at)).ok()?;
 
     let mut bytes = [0_u8; N];

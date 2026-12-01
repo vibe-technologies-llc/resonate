@@ -9,8 +9,7 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::writer::{self, Held, Writer};
 use resonate_library::{
-    BlockKind, Ceiling, Halt, KeptOriginal, RecompressStage, Recompressed, TrailingTag,
-    recompress_into,
+    BlockKind, Ceiling, Halt, KeptOriginal, RecompressStage, Recompressed, recompress_into,
 };
 
 use crate::{
@@ -55,8 +54,6 @@ pub enum RecompressKept {
     CutBySheet,
     OutsideTheLibrary,
     HeadUnread,
-    Id3AfterTheAudio,
-    ApeAfterTheAudio,
     BeyondTheEncoder,
     TiedToTheSamples,
     DisagreesWithItsDigest,
@@ -272,8 +269,6 @@ const fn reason_of(kept: KeptOriginal) -> RecompressKept {
         KeptOriginal::CutBySheet => RecompressKept::CutBySheet,
         KeptOriginal::OutsideTheLibrary => RecompressKept::OutsideTheLibrary,
         KeptOriginal::HeadUnread(_) => RecompressKept::HeadUnread,
-        KeptOriginal::TagAfterTheAudio(TrailingTag::Id3v1) => RecompressKept::Id3AfterTheAudio,
-        KeptOriginal::TagAfterTheAudio(TrailingTag::Ape) => RecompressKept::ApeAfterTheAudio,
         KeptOriginal::BeyondTheEncoder(_) => RecompressKept::BeyondTheEncoder,
         KeptOriginal::TiedToTheSamples(_) => RecompressKept::TiedToTheSamples,
         KeptOriginal::DisagreesWithItsDigest => RecompressKept::DisagreesWithItsDigest,
@@ -297,12 +292,6 @@ fn said_of(kept: KeptOriginal) -> String {
         KeptOriginal::CutBySheet => words::recompress::cut_by_sheet(),
         KeptOriginal::OutsideTheLibrary => words::recompress::outside_the_library(),
         KeptOriginal::HeadUnread(_) => words::recompress::head_unread(),
-        KeptOriginal::TagAfterTheAudio(TrailingTag::Id3v1) => {
-            words::recompress::id3_after_the_audio()
-        }
-        KeptOriginal::TagAfterTheAudio(TrailingTag::Ape) => {
-            words::recompress::ape_after_the_audio()
-        }
         KeptOriginal::BeyondTheEncoder(shape) => {
             return words::recompress::BeyondTheEncoder {
                 bits: shape.bits.to_string(),

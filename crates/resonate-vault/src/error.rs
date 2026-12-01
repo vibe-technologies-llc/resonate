@@ -79,6 +79,9 @@ pub enum Error {
     #[error("{op:?} of a FLAC stream found nothing this build can encode")]
     Encoding { op: FlacOp },
 
+    #[error("a FLAC header of {written} bytes cannot be written over the {room} it was given")]
+    HeadResized { room: usize, written: usize },
+
     #[error("writing a FLAC stream failed")]
     Written {
         #[source]

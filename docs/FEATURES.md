@@ -119,12 +119,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   families 2 and 3 would also need projection decoding
 
 ## Tagging
-- [M · 0.18.0] A FLAC re-compressed keeps no tag outside its metadata blocks and no cue sheet
-  under a new rate: a file with an ID3v1 or APE tag after the audio or an ID3v2 tag before the
-  stream, a CUESHEET block under a resampling ceiling and an APPLICATION block under a new rate or
-  depth are kept as they were (`KeptOriginal::TagAfterTheAudio`, `HeadUnread`,
-  `TiedToTheSamples`), where the trailing tags could be carried after the new audio and the cue
-  sheet's offsets rescaled to the new rate
 - [M · blocked: lofty] `.caf` and the DSD containers have no writer (lofty 0.25.5 has no such file
   type); `.oga` alone could be mapped to Vorbis by hand; `.mka` is written by hand (`library.md`) and
   has no way to take a picture back out
