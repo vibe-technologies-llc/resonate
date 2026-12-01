@@ -159,7 +159,9 @@ final class Features {
     @ObservationIgnored private var portraitStamps: [String: ArtStamp] = [:]
     @ObservationIgnored private var portraitsLacking: Set<String> = []
     private(set) var portraitEpoch = 0
-    var syncConfig: SyncConfig?
+    var syncConfig: SyncConfig? {
+        didSet { library.wakePoll() }
+    }
     private(set) var syncCodeUnkept = false
     private(set) var syncCodeStarting: String?
     @ObservationIgnored private var secretsUnread = false
@@ -177,7 +179,11 @@ final class Features {
     var syncFolder: String?
     var syncNotice: String?
     var playlistSync: PlaylistSync?
-    var transferring = false
+    var transferring = false {
+        didSet {
+            if transferring != oldValue { library.wakePoll() }
+        }
+    }
     var syncAskedAt: Date? {
         didSet { syncActivityMoved() }
     }
@@ -590,6 +596,10 @@ final class Features {
                 MeteredDownloads.keep(enabled, in: self.settings)
             }
         }
+    }
+
+    var pollHeld: Bool {
+        transferring || syncRuns && syncConfig?.control != .nothing
     }
 
     var syncRuns: Bool {

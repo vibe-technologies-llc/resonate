@@ -114,8 +114,9 @@ import Testing
         (true, .playing, 199_000, Polling.nearEnd),
         (true, .loading, 199_000, Polling.busy),
         (true, .paused, 0, Polling.idle),
+        (true, .stopped, 0, Polling.idle),
         (false, .playing, 100_000, Polling.background),
-        (false, .paused, 0, Polling.background),
+        (false, .loading, 0, Polling.background),
     ])
     func theWaitBetweenPollsFollowsTheSceneAndWhatMoves(
         foreground: Bool,
@@ -132,6 +133,64 @@ import Testing
         let state = snapshot(.paused)
 
         #expect(Polling.interval(foreground: false, state: state, asked: true) == Polling.busy)
+    }
+
+    @Test(arguments: [Transport.paused, .stopped])
+    func aBackgroundWithNothingMovingRestsUntilItIsWoken(transport: Transport) {
+        let state = snapshot(transport, current: track(1), positionMs: 5_000, durationMs: 200_000)
+
+        #expect(Polling.interval(foreground: false, state: state, asked: false) == nil)
+        #expect(Polling.interval(foreground: false, state: state, asked: false, held: false) == nil)
+    }
+
+    @Test func aBackgroundHeldByATransferOrADrivenZoneKeepsItsPaceWhateverTheTransport() {
+        let state = snapshot(.paused)
+
+        #expect(Polling.interval(foreground: false, state: state, asked: false, held: true) == Polling.background)
+    }
+
+    @Test func aBackgroundWhereAnotherZoneSoundsKeepsItsPaceThoughTheShownOneIsStopped() {
+        let state = snapshot(.stopped, heardElsewhere: soundingElsewhere())
+
+        #expect(Polling.interval(foreground: false, state: state, asked: false) == Polling.background)
+    }
+
+    @Test func aBackgroundWaitingForADeviceKeepsItsPace() {
+        var state = snapshot(.paused)
+        state.waiting = "Waiting for a device"
+
+        #expect(Polling.interval(foreground: false, state: state, asked: false) == Polling.background)
+    }
+
+    @Test func theForegroundNeverRestsWhatEverHoldsIt() {
+        let state = snapshot(.paused)
+
+        #expect(Polling.interval(foreground: true, state: state, asked: false, held: false) == Polling.idle)
+        #expect(Polling.interval(foreground: true, state: state, asked: false, held: true) == Polling.idle)
+    }
+
+    @Test func theRestIsLongerThanAnyRunOfTheApp() {
+        #expect(Polling.untilWoken > .seconds(365 * 24 * 3600))
+    }
+
+    @Test func aSaveIsOwedOnceAStateChangedAndNotAgainWhileItStaysThere() {
+        var unsaved = SaveOwed()
+
+        #expect(!unsaved.owed)
+
+        unsaved.read(snapshot(.playing, positionMs: 1_000))
+        #expect(unsaved.owed)
+
+        unsaved.saved()
+        unsaved.read(snapshot(.playing, positionMs: 1_000))
+        #expect(!unsaved.owed)
+
+        unsaved.read(snapshot(.paused, positionMs: 1_000))
+        #expect(unsaved.owed)
+
+        unsaved.saved()
+        unsaved.read(snapshot(.paused, positionMs: 1_000))
+        #expect(!unsaved.owed)
     }
 
     @Test func aSleepCountdownShowsTheWholeSecondsLeftRoundedUp() {

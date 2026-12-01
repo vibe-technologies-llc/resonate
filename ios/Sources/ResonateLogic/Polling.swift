@@ -79,18 +79,23 @@ public enum Polling {
     public static let nearEnd: Duration = .milliseconds(100)
     public static let idle: Duration = .seconds(1)
     public static let background: Duration = .seconds(2)
+    public static let untilWoken: Duration = .seconds(UInt32.max)
     public static let nearTheEndMs: UInt64 = 1500
 
     public static let analysisFollowedEvery: Duration = .seconds(1)
 
-    public static func interval(foreground: Bool, state: Snapshot, asked: Bool) -> Duration {
+    public static func interval(foreground: Bool, state: Snapshot, asked: Bool, held: Bool = false) -> Duration? {
         if asked { return busy }
         let moving = state.transport == .playing || state.transport == .loading
         switch (foreground, moving) {
         case (true, true): return endingSoon(state) ? nearEnd : busy
         case (true, false): return idle
-        case (false, _): return background
+        case (false, _): return needsWatching(state, held: held) ? background : nil
         }
+    }
+
+    public static func needsWatching(_ state: Snapshot, held: Bool) -> Bool {
+        held || state.anyZoneSounds || state.waiting != nil
     }
 
     public static func wholeSecondsLeft(_ milliseconds: UInt64?) -> UInt64? {
@@ -115,6 +120,22 @@ public enum Polling {
         steady.queueRevision = 0
         steady.catalogRevision = 0
         return steady
+    }
+}
+
+public struct SaveOwed {
+    private var last: Snapshot?
+    public private(set) var owed = false
+
+    public init() {}
+
+    public mutating func read(_ state: Snapshot) {
+        if last != state { owed = true }
+        last = state
+    }
+
+    public mutating func saved() {
+        owed = false
     }
 }
 

@@ -444,19 +444,22 @@ final class Library {
     private func serveActions() async {
         for await action in actions {
             await action(try? await player())
+            if !features.foreground { wakePoll() }
         }
     }
 
     private func poll(_ native: MobilePlayer) async {
         var lastSaved = ContinuousClock.now
+        var unsaved = SaveOwed()
         queueListed = nil
         queueUnreadable = nil
         while !Task.isCancelled {
-            var wait = Polling.busy
+            var wait: Duration? = Polling.busy
             let steeringAsked = steering.asked
             let steeringSettled = steering.settled
             if lastSaved.duration(to: .now) >= Self.savedEvery {
                 lastSaved = .now
+                unsaved.saved()
                 save(native)
             }
             wakeOwed = false
@@ -465,8 +468,15 @@ final class Library {
                 wait = Polling.interval(
                     foreground: features.foreground,
                     state: state,
-                    asked: ContinuousClock.now < busyUntil
+                    asked: ContinuousClock.now < busyUntil,
+                    held: features.pollHeld
                 )
+                unsaved.read(state)
+                if wait == nil, unsaved.owed {
+                    lastSaved = .now
+                    unsaved.saved()
+                    save(native)
+                }
                 let steeringFresh = steeringSettled && steering.asked == steeringAsked
 
                 pollFailures[.snapshot] = nil
@@ -799,9 +809,9 @@ final class Library {
         pollSleep?.cancel()
     }
 
-    private func sleepBetweenPolls(_ wait: Duration) async {
+    private func sleepBetweenPolls(_ wait: Duration?) async {
         if wakeOwed { return }
-        let sleeper = Task<Void, Never> { try? await Task.sleep(for: wait) }
+        let sleeper = Task<Void, Never> { try? await Task.sleep(for: wait ?? Polling.untilWoken) }
         pollSleep = sleeper
         await withTaskCancellationHandler {
             await sleeper.value

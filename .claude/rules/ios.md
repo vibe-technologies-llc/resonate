@@ -197,10 +197,10 @@ sync seals its records and talks QUIC (TLS) of its own.
   screen's info and commands never wait on a large library.
   The poll reads the snapshot every 250 ms while the scene is in the foreground and
   playing (or loading, or for 2 s after a command: `nudgePoll` wakes it at once),
-  100 ms in the last 1.5 s of a playing song in the foreground (so an automatic change is seen, and its rate asked, at once), 1 s paused in the foreground and 2 s in the background whatever plays: the engine's own events wake it (`PlayerWake`, a `PlayerWatch` registered when the player opens, `wakePoll`; a wake that lands while a snapshot is in flight is owed, `wakeOwed`, so the next sleep is skipped), so a song that changes by itself is seen at once with the app asleep, and listening is counted in the boundary (`mobile.md`), not by the poll,
-  and saves every 5 s, as Android does, on a lane of its own (`Work.inSaving`), so a queue rewrite
+  100 ms in the last 1.5 s of a playing song in the foreground (so an automatic change is seen, and its rate asked, at once), 1 s paused in the foreground and, in the background, 2 s only while something needs watching (`Polling.needsWatching`: a zone sounds, the engine is waiting for a device, or `Features.pollHeld`: a transfer is moving, or sync runs with *This iPhone is driven by another* not set to nothing, since a driving device's play or pause raises no engine event and the poll is what activates the session for a sound begun from elsewhere). **A background with nothing to watch rests**: `Polling.interval` answers nil and the loop sleeps `Polling.untilWoken` until a wake cuts the nap. What wakes it: the engine's own events (`PlayerWake`, a `PlayerWatch` registered when the player opens, `wakePoll`; a wake that lands while a snapshot is in flight is owed, `wakeOwed`, so the next sleep is skipped), every command (`nudgePoll`: the lock screen's, Control Centre's and Siri's, an interruption's end resuming, a handoff), every action the lane serves while the scene is out of the foreground (`serveActions`, so a steer or edit answered after the busy 2 s is read, not left steered), the scene coming forward, `transferring` changing and `syncConfig` changing. A song that changes by itself is seen at once with the app asleep, and listening is counted in the boundary (`mobile.md`), not by the poll. An analysis followed (`Polling.analysisFollowedEvery`) and the sync poll are tasks of their own and neither needs this poll.
+  The poll saves every 5 s, as Android does, on a lane of its own (`Work.inSaving`), so a queue rewrite
   never sits between a tap and the transport (the save on leaving the foreground stays on the
-  transport's lane, after the edits queued before it); the snapshot is published (the clock, the lock screen,
+  transport's lane, after the edits queued before it; and once more before the poll rests, if the snapshot moved since the last save (`SaveOwed`), so a pause made in the background is kept though no timer is left to save it); the snapshot is published (the clock, the lock screen,
   `Features.tick`) before the queue is read, and the queue is read in a task of its own
   (`listQueue`, one in flight), so a whole-library queue read never holds up the song a tap
   started. The queue is read
@@ -368,7 +368,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   playlists in a task of their own (`adoptArrivals`), and received songs are copied in another
   (`landing`, awaited on erasing), so neither a long refresh nor a large song holds the poll, the
   progress, `syncHandoffs` or `answerSyncAsked`. `SyncProgress` is a glass card in the status
-  banner that opens the sync page. `transferring` (the background hold, the 2 s poll) counts only
+  banner that opens the sync page. `transferring` (the background hold, and what keeps the 2 s poll from resting) counts only
   received songs that can land now (`landable`: a writable folder and no back-off), so a song with
   nowhere to go never holds the app awake or keeps `cameForward` from rebuilding sync.
 - **Erase all data** (the last row of Settings, confirmed) first reads every song's URI
