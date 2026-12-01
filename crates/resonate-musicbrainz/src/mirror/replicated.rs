@@ -15,6 +15,7 @@ use super::{
     documents::{Builders, rows_of},
     import::Building,
     looked_up::{LookedUp, gid_bytes, store_read},
+    replicating::Replicating,
     tables::{Change, TABLES_FILE, applied, opened, sequenced_at},
 };
 use crate::{
@@ -38,7 +39,7 @@ const TRUE: &str = "t";
 const FALSE: &str = "f";
 
 #[derive(Clone, Debug, PartialEq)]
-enum Json {
+pub(crate) enum Json {
     Null,
     Bool(bool),
     Number(String),
@@ -222,7 +223,7 @@ impl<'a> Parser<'a> {
     }
 }
 
-fn object_of(text: &str) -> std::result::Result<Vec<(String, Json)>, usize> {
+pub(crate) fn object_of(text: &str) -> std::result::Result<Vec<(String, Json)>, usize> {
     Parser {
         bytes: text.as_bytes(),
         at: 0,
@@ -773,12 +774,14 @@ pub(crate) fn rewritten(
     amending: &Amending<'_>,
     touched: &Touched,
     building: &Building,
+    replicating: &Replicating,
 ) -> Result<u64> {
     let failed = store_read(Store::Tables);
     let looked_up = LookedUp::asking(tables)?;
     let mut builders = Builders::prepared(tables)?;
     let mut rewritten = 0_u64;
 
+    replicating.rewriting(touched.documents.len() as u64);
     for (code, id) in &touched.documents {
         let Some(kind) = Entity::coded(*code) else {
             continue;
@@ -806,6 +809,7 @@ pub(crate) fn rewritten(
             }
         }
         rewritten += 1;
+        replicating.reached(rewritten);
         if rewritten.is_multiple_of(1024) {
             building.looked_at()?;
         }
@@ -826,6 +830,7 @@ pub fn replicated(
     mirror: &Mirror,
     mut packet: impl FnMut(u64) -> Result<Option<Packet>>,
     building: &Building,
+    replicating: &Replicating,
     _held: &Held,
 ) -> Result<Replicated> {
     let (tables, kept) = opened(&folder.join(TABLES_FILE))?;
@@ -859,13 +864,17 @@ pub fn replicated(
     };
     let mut ended = false;
 
+    replicating.began(kept.sequence);
     while !ended {
         building.looked_at()?;
 
         let mut batch = Vec::new();
 
         while batch.len() < PACKETS_A_BATCH {
-            match packet(done.to + 1 + batch.len() as u64)? {
+            let asked = done.to + 1 + batch.len() as u64;
+
+            replicating.asking(asked);
+            match packet(asked)? {
                 Some(read) => {
                     if read.schema != kept.schema {
                         ended = true;
@@ -900,14 +909,20 @@ pub fn replicated(
             let mut changes = 0_u64;
 
             for read in &batch {
+                let mut applied = 0_u64;
+
+                replicating.applying(read.sequence, read.changes() as u64);
                 for change in &read.changes {
                     changed(&tables, change, &mut touched)?;
-                    changes += 1;
+                    applied += 1;
+                    replicating.reached(applied);
                 }
+                changes += applied;
                 building.looked_at()?;
+                replicating.applied(read.sequence, applied);
             }
 
-            let documents = rewritten(&tables, mirror, &amending, &touched, building)?;
+            let documents = rewritten(&tables, mirror, &amending, &touched, building, replicating)?;
 
             sequenced_at(&tables, last)?;
             amending.sequenced_at(last, now())?;

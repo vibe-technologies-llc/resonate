@@ -6,6 +6,7 @@ use std::{
     time::Duration,
 };
 
+use parking_lot::Mutex;
 use resonate_core::{Isrc, Mbid};
 use resonate_library::{
     ArtistMatch, ArtistPressings, Barcode, GroupAsked, RecordingAsked, Reference, ReleaseAsked,
@@ -13,9 +14,9 @@ use resonate_library::{
 };
 use resonate_musicbrainz::{
     AMENDED_FILE, Answer, ArchiveOp, Archives, Asked, Building, Consultation, CopyPart, Error,
-    Keeping, Kept, Layer, Layered, Mirror, Mirrored, Offered, Packet, TABLES_FILE, built_from,
-    held_for_building, mirror_in, packet_read, received_amendments, received_copy, removed_copy,
-    replicated, settled,
+    Keeping, Kept, Layer, Layered, Mirror, Mirrored, Offered, Packet, PacketApplied, Replicating,
+    ReplicationStep, TABLES_FILE, built_from, held_for_building, mirror_in, packet_read,
+    received_amendments, received_copy, removed_copy, replicated, settled,
 };
 
 const TIDELINE: &str = "a74b1b7f-71a5-4011-9441-d0b5e4122711";
@@ -1698,6 +1699,15 @@ fn replicated_through(
     folder: &Path,
     packets: Vec<Packet>,
 ) -> resonate_musicbrainz::Result<resonate_musicbrainz::Replicated> {
+    replicated_telling(mirror, folder, packets, &Replicating::default())
+}
+
+fn replicated_telling(
+    mirror: &Mirror,
+    folder: &Path,
+    packets: Vec<Packet>,
+    replicating: &Replicating,
+) -> resonate_musicbrainz::Result<resonate_musicbrainz::Replicated> {
     let held = held_for_building(folder).expect("the building lock");
     let mut packets = packets.into_iter();
     replicated(
@@ -1709,8 +1719,54 @@ fn replicated_through(
                 .inspect(|packet| assert_eq!(packet.sequence, asked)))
         },
         &Building::default(),
+        replicating,
         &held,
     )
+}
+
+#[test]
+fn replication_tells_each_packet_as_it_is_applied_and_stands_where_it_reached() {
+    let scratch = Scratch::new("replicating");
+    let folder = scratch.0.join("musicbrainz");
+    let mirror = built_keeping(&scratch, Keeping::TheMirrorAndItsTables);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let telling = Arc::clone(&told);
+    let replicating = Replicating::telling(move |applied| telling.lock().push(applied));
+    let newest = DUMPED_AT_SEQUENCE + 2;
+
+    replicating.newest_published(Some(newest));
+
+    let done = replicated_telling(
+        &mirror,
+        &folder,
+        vec![first_packet(), packet(DUMPED_AT_SEQUENCE + 2, SCHEMA, &[])],
+        &replicating,
+    )
+    .expect("replicated");
+    let standing = replicating.standing();
+
+    assert_eq!(
+        *told.lock(),
+        vec![
+            PacketApplied {
+                sequence: DUMPED_AT_SEQUENCE + 1,
+                changes: 8,
+                newest: Some(newest),
+            },
+            PacketApplied {
+                sequence: DUMPED_AT_SEQUENCE + 2,
+                changes: 0,
+                newest: Some(newest),
+            },
+        ]
+    );
+    assert_eq!(done.to, newest);
+    assert_eq!(standing.from, DUMPED_AT_SEQUENCE);
+    assert_eq!(standing.applied, 2);
+    assert_eq!(standing.due(), Some(2));
+    assert_eq!(standing.step, ReplicationStep::Rewriting);
+    assert_eq!(standing.of, done.documents);
+    assert_eq!(standing.done, done.documents);
 }
 
 #[test]

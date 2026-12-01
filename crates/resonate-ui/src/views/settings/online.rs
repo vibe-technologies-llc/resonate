@@ -8,7 +8,8 @@ use resonate_core::Switch;
 use resonate_listen::Listening;
 
 use crate::{
-    MirrorStep, MirrorTold, ResonateApp, Setting,
+    MirrorFollowed, MirrorFollows, MirrorStep, MirrorTold, ResonateApp, Setting, UpdateStanding,
+    UpdateStep, UpdateUnmade,
     icons::Icon,
     views::{
         kit,
@@ -21,6 +22,7 @@ use crate::{
 };
 
 const MIRROR_REDRAWN_EVERY: Duration = Duration::from_secs(1);
+const MIRROR_UPDATE_PACKETS: &str = "musicbrainz-update-packets";
 
 const BYTES_IN_A_GIGABYTE: f64 = 1_000_000_000.0;
 const WHOLE_PERCENT: f64 = 100.0;
@@ -102,30 +104,192 @@ fn mirror_said(told: &MirrorTold) -> String {
         MirrorTold::Building { step, .. } => {
             words::settings_online::mirror_building(step_said(*step))
         }
-        MirrorTold::Held {
-            dump,
-            bytes,
-            amended_at: None,
-        } => words::settings_online::MirrorHeld {
+        MirrorTold::Updating(standing) => updating_said(standing),
+        MirrorTold::Held { dump, bytes, .. } => words::settings_online::MirrorHeld {
             dump: dump.to_string(),
-            held: resonate_words::decimal(*bytes as f64 / BYTES_IN_A_GIGABYTE, 1),
-        }
-        .said(),
-        MirrorTold::Held {
-            dump,
-            bytes,
-            amended_at: Some(at),
-        } => words::settings_online::MirrorHeldAndFollowed {
-            ago: resonate_core::elapsed::since(
-                UNIX_EPOCH + Duration::from_secs(*at),
-                SystemTime::now(),
-            ),
-            dump: dump.to_string(),
-            held: resonate_words::decimal(*bytes as f64 / BYTES_IN_A_GIGABYTE, 1),
+            held: gigabytes(*bytes),
         }
         .said(),
         MirrorTold::Stopped => words::settings_online::mirror_stopped().to_owned(),
-        MirrorTold::Failed(why) => words::settings_online::mirror_failed(why.to_string()),
+        MirrorTold::Failed { why, .. } => words::settings_online::mirror_failed(why.to_string()),
+    }
+}
+
+fn ago(at: u64) -> String {
+    resonate_core::elapsed::since(UNIX_EPOCH + Duration::from_secs(at), SystemTime::now())
+}
+
+fn followed_said(followed: Option<MirrorFollowed>, follows: MirrorFollows) -> String {
+    match (follows, followed) {
+        (MirrorFollows::TheChanges, Some(followed)) => words::settings_online::MirrorFollowedTo {
+            ago: ago(followed.at),
+            packet: followed.packet.to_string(),
+        }
+        .said(),
+        (MirrorFollows::TheChanges, None) => {
+            words::settings_online::mirror_follows_from_the_export().to_owned()
+        }
+        (MirrorFollows::NoToken, Some(followed)) => {
+            words::settings_online::MirrorFollowedNoFurther {
+                ago: ago(followed.at),
+                packet: followed.packet.to_string(),
+            }
+            .said()
+        }
+        (MirrorFollows::NoToken, None) => {
+            words::settings_online::mirror_follows_without_a_token().to_owned()
+        }
+        (MirrorFollows::NoTables, _) => {
+            words::settings_online::mirror_follows_without_its_tables().to_owned()
+        }
+    }
+}
+
+fn offered_said(offered: bool) -> &'static str {
+    if offered {
+        words::settings_online::mirror_offered()
+    } else {
+        words::settings_online::mirror_kept_here()
+    }
+}
+
+fn unmade_said(unmade: UpdateUnmade) -> &'static str {
+    match unmade {
+        UpdateUnmade::Busy => words::settings_online::update_unmade_busy(),
+        UpdateUnmade::OnlineOff => words::settings_online::update_unmade_online_off(),
+        UpdateUnmade::NoToken => words::settings_online::update_unmade_no_token(),
+        UpdateUnmade::MalformedToken => words::settings_online::update_unmade_malformed_token(),
+        UpdateUnmade::TokenRefused => words::settings_online::update_unmade_token_refused(),
+        UpdateUnmade::NoCopy => words::settings_online::update_unmade_no_copy(),
+        UpdateUnmade::NoTables => words::settings_online::update_unmade_no_tables(),
+        UpdateUnmade::NewSchema => words::settings_online::update_unmade_new_schema(),
+        UpdateUnmade::Unreachable => words::settings_online::update_unmade_unreachable(),
+        UpdateUnmade::Unapplied => words::settings_online::update_unmade_unapplied(),
+    }
+}
+
+fn updating_said(standing: &UpdateStanding) -> String {
+    let packet = standing.packet.to_string();
+
+    match standing.newest {
+        Some(newest) => words::settings_online::MirrorUpdating {
+            newest: newest.max(standing.packet).to_string(),
+            packet,
+        }
+        .said(),
+        None => words::settings_online::mirror_updating_to_the_newest(packet),
+    }
+}
+
+fn update_step_said(standing: &UpdateStanding) -> String {
+    let packet = standing.packet.to_string();
+
+    match standing.step {
+        UpdateStep::Asking => words::settings_online::update_step_asking(packet),
+        UpdateStep::Applying => words::settings_online::update_step_applying(packet),
+        UpdateStep::Rewriting => words::settings_online::update_step_rewriting().to_owned(),
+    }
+}
+
+fn share_of(done: u64, of: u64) -> f32 {
+    if of == 0 {
+        return 0.0;
+    }
+    (done.min(of) as f64 / of as f64) as f32
+}
+
+fn packets_standing(standing: &UpdateStanding) -> (String, f32) {
+    match standing.due {
+        Some(due) if due > 0 => (
+            words::settings_online::UpdatePacketsApplied {
+                applied: standing.applied,
+                due,
+            }
+            .said(),
+            share_of(standing.applied, due),
+        ),
+        _ => (
+            words::settings_online::update_packets_applied_so_far(standing.applied),
+            0.0,
+        ),
+    }
+}
+
+fn within_the_packet(standing: &UpdateStanding) -> (String, f32) {
+    match (standing.step, standing.done) {
+        (UpdateStep::Applying, Some((done, of))) if of > 0 => (
+            words::settings_online::UpdateChanges {
+                done: done.min(of),
+                of,
+            }
+            .said(),
+            share_of(done, of),
+        ),
+        (UpdateStep::Rewriting, Some((done, of))) if of > 0 => (
+            words::settings_online::UpdateEntries {
+                done: done.min(of),
+                of,
+            }
+            .said(),
+            share_of(done, of),
+        ),
+        _ => (
+            words::settings_online::mirror_step_under_way().to_owned(),
+            0.0,
+        ),
+    }
+}
+
+fn update_steps(standing: &UpdateStanding) -> gpui::Div {
+    let (packets, packets_share) = packets_standing(standing);
+    let (within, within_share) = within_the_packet(standing);
+
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .debug_selector(|| MIRROR_UPDATE_PACKETS.to_owned())
+                .child(reading(words::settings_online::update_packets(), packets))
+                .child(progress(packets_share)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(reading(update_step_said(standing), within))
+                .child(progress(within_share)),
+        )
+}
+
+fn found_by_its_words(text: String) -> gpui::Stateful<gpui::Div> {
+    let selector = text.clone();
+
+    note(text).debug_selector(move || selector.clone())
+}
+
+fn held_notes(told: &MirrorTold) -> gpui::Div {
+    let notes = div().flex().flex_col().gap_1();
+
+    match told {
+        MirrorTold::Held {
+            followed,
+            follows,
+            offered,
+            unmade,
+            ..
+        } => notes
+            .child(found_by_its_words(followed_said(*followed, *follows)))
+            .child(note(offered_said(*offered)))
+            .when_some(*unmade, |notes, unmade| {
+                notes.child(found_by_its_words(unmade_said(unmade).to_owned()))
+            }),
+        _ => notes,
     }
 }
 
@@ -242,8 +406,19 @@ impl RootView {
             .as_ref()
             .map(|mirroring| mirroring.told());
         let building = matches!(told, Some(MirrorTold::Building { .. }));
+        let updating = matches!(told, Some(MirrorTold::Updating(_)));
 
-        if building {
+        let busy = building || updating;
+        let held = told.as_ref().is_some_and(MirrorTold::holds_a_copy);
+        let updatable = matches!(
+            told,
+            Some(MirrorTold::Held {
+                follows: MirrorFollows::TheChanges,
+                ..
+            })
+        );
+
+        if busy {
             self.settings_pane.update(cx, |pane, cx| {
                 pane.remotely.mirror_redraws.beats_while_drawn(
                     MIRROR_REDRAWN_EVERY,
@@ -252,8 +427,6 @@ impl RootView {
                 );
             });
         }
-
-        let held = matches!(told, Some(MirrorTold::Held { .. }));
 
         rows.child(self.in_the_ring(
             "musicbrainz-mirror",
@@ -273,12 +446,20 @@ impl RootView {
                     .flex_col()
                     .gap_2()
                     .child(note(mirror_said(&told)))
+                    .child(held_notes(&told))
                     .when_some(
                         match told {
-                            MirrorTold::Building { step, done } => Some((step, done)),
+                            MirrorTold::Building { step, done, .. } => Some((step, done)),
                             _ => None,
                         },
                         |body, (step, done)| body.child(mirror_steps(step, done)),
+                    )
+                    .when_some(
+                        match told {
+                            MirrorTold::Updating(standing) => Some(standing),
+                            _ => None,
+                        },
+                        |body, standing| body.child(update_steps(&standing)),
                     )
                     .child(
                         kit::action_row()
@@ -290,7 +471,7 @@ impl RootView {
                                     words::settings_online::build_it_now()
                                 },
                                 Icon::Download,
-                                building,
+                                busy,
                                 |_, _, cx| {
                                     if let Some(mirroring) =
                                         cx.global::<ResonateApp>().mirroring.clone()
@@ -320,12 +501,48 @@ impl RootView {
                                     cx,
                                 ))
                             })
+                            .when(updatable, |row| {
+                                row.child(action(
+                                    "musicbrainz-mirror-update",
+                                    words::settings_online::update_now(),
+                                    Icon::Import,
+                                    false,
+                                    |_, _, cx| {
+                                        if let Some(mirroring) =
+                                            cx.global::<ResonateApp>().mirroring.clone()
+                                        {
+                                            mirroring.update();
+                                        }
+                                        cx.notify();
+                                    },
+                                    self,
+                                    cx,
+                                ))
+                            })
+                            .when(updating, |row| {
+                                row.child(action(
+                                    "musicbrainz-mirror-stop-updating",
+                                    words::settings_online::stop_updating(),
+                                    Icon::Stop,
+                                    false,
+                                    |_, _, cx| {
+                                        if let Some(mirroring) =
+                                            cx.global::<ResonateApp>().mirroring.clone()
+                                        {
+                                            mirroring.stop_updating();
+                                        }
+                                        cx.notify();
+                                    },
+                                    self,
+                                    cx,
+                                ))
+                            })
                             .when(held, |row| {
                                 row.child(action(
                                     "musicbrainz-mirror-remove",
                                     words::settings_online::remove_the_copy(),
                                     Icon::Delete,
-                                    building,
+                                    busy,
                                     |_, _, cx| {
                                         if let Some(mirroring) =
                                             cx.global::<ResonateApp>().mirroring.clone()
@@ -695,33 +912,200 @@ impl RootView {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    use gpui::TestAppContext;
+    use parking_lot::Mutex;
+    use resonate_library::Library;
+
     use super::*;
+    use crate::{
+        Mirroring,
+        driven::Driven,
+        views::settings::{find::Category, pages::reach},
+    };
 
     const SECONDS_IN_AN_HOUR: u64 = 3_600;
+    const FOLLOWED_TO: u64 = 171_234;
 
-    #[test]
-    fn a_copy_followed_says_its_export_its_size_and_when_its_changes_were_last_followed() {
-        let three_hours_ago = SystemTime::now()
+    fn hours_ago(hours: u64) -> u64 {
+        SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("the clock reads after the epoch")
             .as_secs()
-            - 3 * SECONDS_IN_AN_HOUR;
+            - hours * SECONDS_IN_AN_HOUR
+    }
+
+    fn held(followed: Option<MirrorFollowed>, unmade: Option<UpdateUnmade>) -> MirrorTold {
+        MirrorTold::Held {
+            dump: "20260301-001001".to_owned(),
+            bytes: 4_200_000_000,
+            followed,
+            follows: MirrorFollows::TheChanges,
+            offered: true,
+            unmade,
+        }
+    }
+
+    const UPDATING: UpdateStanding = UpdateStanding {
+        step: UpdateStep::Applying,
+        packet: FOLLOWED_TO + 2,
+        newest: Some(FOLLOWED_TO + 4),
+        applied: 1,
+        due: Some(4),
+        done: Some((120, 480)),
+    };
+
+    #[test]
+    fn a_copy_held_says_its_export_its_size_and_the_packet_it_follows_the_changes_to() {
+        let three_hours_ago = hours_ago(3);
+        let followed = Some(MirrorFollowed {
+            packet: FOLLOWED_TO,
+            at: three_hours_ago,
+        });
 
         assert_eq!(
-            mirror_said(&MirrorTold::Held {
-                dump: "20260301-001001".to_owned(),
-                bytes: 4_200_000_000,
-                amended_at: Some(three_hours_ago),
-            }),
-            "The export of 20260301-001001 is held, 4.2 GB on disc, and MusicBrainz's changes were last followed 3 hours ago."
-        );
-        assert_eq!(
-            mirror_said(&MirrorTold::Held {
-                dump: "20260301-001001".to_owned(),
-                bytes: 4_200_000_000,
-                amended_at: None,
-            }),
+            mirror_said(&held(followed, None)),
             "The export of 20260301-001001 is held, 4.2 GB on disc."
         );
+        assert_eq!(
+            followed_said(followed, MirrorFollows::TheChanges),
+            "It follows MusicBrainz's changes up to packet 171234, applied 3 hours ago."
+        );
+        assert_eq!(
+            followed_said(None, MirrorFollows::TheChanges),
+            "It follows MusicBrainz's changes; no packet has been applied since the export yet."
+        );
+        assert_eq!(
+            followed_said(None, MirrorFollows::NoToken),
+            "It does not follow MusicBrainz's changes, since no MetaBrainz token is set."
+        );
+        assert_eq!(
+            followed_said(followed, MirrorFollows::NoToken),
+            "It followed MusicBrainz's changes up to packet 171234, applied 3 hours ago, and follows them no further, since no MetaBrainz token is set."
+        );
+    }
+
+    #[test]
+    fn an_update_says_the_packet_applied_of_the_newest_and_how_far_within_it() {
+        let unbounded = UpdateStanding {
+            newest: None,
+            due: None,
+            step: UpdateStep::Asking,
+            done: None,
+            ..UPDATING
+        };
+
+        assert_eq!(
+            updating_said(&UPDATING),
+            "Updating: packet 171236 of 171238."
+        );
+        assert_eq!(
+            packets_standing(&UPDATING),
+            ("1 of 4 packets".to_owned(), 0.25)
+        );
+        assert_eq!(
+            within_the_packet(&UPDATING),
+            ("120 of 480 changes".to_owned(), 0.25)
+        );
+        assert_eq!(updating_said(&unbounded), "Updating: packet 171236.");
+        assert_eq!(
+            packets_standing(&unbounded),
+            ("1 packet applied".to_owned(), 0.0)
+        );
+        assert_eq!(update_step_said(&unbounded), "Asking for packet 171236");
+        assert!(MirrorTold::Updating(UPDATING).holds_a_copy());
+    }
+
+    struct Followed {
+        told: Mutex<MirrorTold>,
+        updates: AtomicUsize,
+        stops: AtomicUsize,
+    }
+
+    impl Mirroring for Followed {
+        fn told(&self) -> MirrorTold {
+            self.told.lock().clone()
+        }
+
+        fn build(&self) {}
+
+        fn cancel(&self) {}
+
+        fn update(&self) {
+            self.updates.fetch_add(1, Ordering::Relaxed);
+            *self.told.lock() = MirrorTold::Updating(UPDATING);
+        }
+
+        fn stop_updating(&self) {
+            self.stops.fetch_add(1, Ordering::Relaxed);
+            *self.told.lock() = held(None, None);
+        }
+
+        fn remove(&self) {}
+    }
+
+    #[gpui::test]
+    fn a_held_copy_shows_its_packet_and_an_update_asked_draws_its_progress_until_stopped(
+        cx: &mut TestAppContext,
+    ) {
+        let followed = Some(MirrorFollowed {
+            packet: FOLLOWED_TO,
+            at: hours_ago(3),
+        });
+        let seam = Arc::new(Followed {
+            told: Mutex::new(held(followed, None)),
+            updates: AtomicUsize::new(0),
+            stops: AtomicUsize::new(0),
+        });
+        let mut driven = Driven::open(cx, Arc::new(Library::open_in_memory().expect("a catalog")));
+        let mirroring = Arc::clone(&seam) as Arc<dyn Mirroring>;
+        let root = driven.root.clone();
+        let followed_line: &'static str =
+            Box::leak(followed_said(followed, MirrorFollows::TheChanges).into_boxed_str());
+
+        driven.cx.update(|_, cx| {
+            cx.update_global::<ResonateApp, _>(|app, _| {
+                app.mirroring = Some(mirroring);
+                app.online.musicbrainz_mirror = true;
+            });
+        });
+        driven.click("tab-settings");
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                root.open_the_place(Category::Online, None, cx)
+            });
+        });
+        driven.settle();
+
+        reach(&mut driven, followed_line);
+        reach(&mut driven, "musicbrainz-mirror-remove");
+        reach(&mut driven, "musicbrainz-mirror-update");
+        driven.click("musicbrainz-mirror-update");
+        driven.settle();
+        reach(&mut driven, MIRROR_UPDATE_PACKETS);
+        reach(&mut driven, "musicbrainz-mirror-stop-updating");
+
+        let offered_again = driven
+            .cx
+            .debug_bounds("musicbrainz-mirror-update")
+            .is_some();
+        let removable = driven
+            .cx
+            .debug_bounds("musicbrainz-mirror-remove")
+            .is_some();
+
+        driven.click("musicbrainz-mirror-stop-updating");
+        driven.settle();
+        reach(&mut driven, "musicbrainz-mirror-update");
+
+        assert!(!offered_again);
+        assert!(removable);
+        assert_eq!(seam.updates.load(Ordering::Relaxed), 1);
+        assert_eq!(seam.stops.load(Ordering::Relaxed), 1);
+        assert!(driven.cx.debug_bounds(MIRROR_UPDATE_PACKETS).is_none());
     }
 }

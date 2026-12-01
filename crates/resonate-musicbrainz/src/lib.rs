@@ -22,6 +22,7 @@ pub use crate::{
         exported_after, held_for_building, mirror_in, received_amendments, received_copy,
         removed_beside_the_mirror, removed_copy,
         replicated::{PACKETS_A_BATCH, Packet, Replicated, packet_read, replicated},
+        replicating::{PacketApplied, Replicating, ReplicationStanding, ReplicationStep},
         settled,
     },
 };

@@ -65,7 +65,47 @@ mirror-step-under-way = En cours
 mirror-step-bytes = { $read } de { $of } GB
 mirror-step-share = { $percent }%
 mirror-held = L’exportation de { $dump } est tenue, { $held } GB sur disque.
-mirror-held-and-followed = L’exportation de { $dump } est tenue, { $held } GB sur disque, et les changements de MusicBrainz ont été suivis pour la dernière fois { $ago }.
 replication-note = Un jeton d’accès MetaBrainz, exempt de metabrainz.org pour une utilisation qui n’est pas commerciale, permet à la copie de suivre les changements horaires de MusicBrainz, donc il n’est jamais plus d’une heure de retard. La prochaine construction garde les tables de l’exportation à côté de la copie pour elle, environ 30 Go de plus. Laissez vide pour rafraîchir la copie seulement de chaque nouvelle exportation.
 mirror-failed = La dernière construction a échoué : { $why }.
 mirror-stopped = La construction a été arrêtée; ce qui a été téléchargé est conservé pour le suivant. Il recommence quand demandé, ou par lui-même une fois MusicBrainz publie une nouvelle exportation.
+mirror-followed-to = Elle suit les changements de MusicBrainz jusqu’au paquet { $packet }, appliqué { $ago }.
+mirror-follows-from-the-export = Elle suit les changements de MusicBrainz ; aucun paquet n’a encore été appliqué depuis l’exportation.
+mirror-followed-no-further = Elle a suivi les changements de MusicBrainz jusqu’au paquet { $packet }, appliqué { $ago }, et ne les suit plus, faute de jeton MetaBrainz.
+mirror-follows-without-a-token = Elle ne suit pas les changements de MusicBrainz, faute de jeton MetaBrainz.
+mirror-follows-without-its-tables = Elle ne suit pas les changements de MusicBrainz : elle a été construite sans les tables auxquelles ils s’appliquent. Construisez-la de nouveau pour les garder.
+mirror-offered = Elle est proposée à vos téléphones.
+mirror-kept-here = Elle n’est pas proposée à vos téléphones.
+update-now = Mettre à jour maintenant
+stop-updating = Arrêter la mise à jour
+mirror-updating = Mise à jour : paquet { $packet } sur { $newest }.
+mirror-updating-to-the-newest = Mise à jour : paquet { $packet }.
+update-packets = Paquets
+update-packets-applied = { $applied } sur { $due ->
+    [one] { $due } paquet
+   *[other] { $due } paquets
+}
+update-packets-applied-so-far = { $applied ->
+    [one] { $applied } paquet appliqué
+   *[other] { $applied } paquets appliqués
+}
+update-step-asking = Demande du paquet { $packet }
+update-step-applying = Application du paquet { $packet }
+update-step-rewriting = Réécriture des entrées touchées
+update-changes = { $done } sur { $of ->
+    [one] { $of } changement
+   *[other] { $of } changements
+}
+update-entries = { $done } sur { $of ->
+    [one] { $of } entrée
+   *[other] { $of } entrées
+}
+update-unmade-busy = La copie n’a pas pu être mise à jour : une construction ou une autre mise à jour la tient.
+update-unmade-online-off = La copie n’a pas pu être mise à jour : Atteindre le réseau est désactivé.
+update-unmade-no-token = La copie n’a pas pu être mise à jour : aucun jeton MetaBrainz n’est défini.
+update-unmade-malformed-token = La copie n’a pas pu être mise à jour : un jeton MetaBrainz compte quarante lettres et chiffres.
+update-unmade-token-refused = La copie n’a pas pu être mise à jour : MetaBrainz a refusé le jeton.
+update-unmade-no-copy = La copie n’a pas pu être mise à jour : aucune copie n’est conservée.
+update-unmade-no-tables = La copie n’a pas pu être mise à jour : elle a été construite sans les tables auxquelles les changements s’appliquent.
+update-unmade-new-schema = La copie n’a pas pu être mise à jour : MusicBrainz a changé de schéma, elle suivra donc les changements de nouveau une fois la prochaine exportation construite.
+update-unmade-unreachable = La copie n’a pas pu être mise à jour : MetaBrainz est injoignable.
+update-unmade-unapplied = La copie n’a pas pu être mise à jour : les changements n’ont pas pu être appliqués ici, et le journal dit pourquoi.

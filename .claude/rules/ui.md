@@ -91,7 +91,7 @@ the root's list:
   standing, the listening test, the vault's tending, the release heard of, the device tried, and the
   tasks reading them), `Accounts` (each service's sign-in under way) and `Remotely` (the other
   devices' songs and their card's fold and scroll, its own `Controls`, the device driven with its rails and
-  rows, and the `Pulse`s redrawing the driven zones and a mirror's build). What feeds it is its own:
+  rows, and the `Pulse`s redrawing the driven zones and a mirror's build or update). What feeds it is its own:
   `SettingsPane::new` starts the watch of what other devices play (`watch_remote_playback`) and the
   look for a newer release (`SettingsPane::look_for_a_newer_release`), each landing on the pane,
   which the root observes. The armed press's gestures are the pane's (`SettingsPane::arm`,

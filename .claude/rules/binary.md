@@ -739,15 +739,22 @@ subject.
   names). The Online category's *Reference lookups* group has the switch (`Setting::Switched(Switch::MusicbrainzMirror, _)`,
   applied live through `musicbrainz::follow` over the file read again after the write: `settings::File`
   holds the `Config` it last read and keeps it where the file will not read, never the defaults, as
-  `musicbrainz::current` does: `a_file_that_will_not_read_again_leaves_the_last_read_standing_rather_than_the_defaults`), and under it what is held, the build's step and
-  a row and bar for each step (`MirrorStep`; read through the `resonate_ui::Mirroring` seam, redrawn every second while building),
+  `musicbrainz::current` does: `a_file_that_will_not_read_again_leaves_the_last_read_standing_rather_than_the_defaults`), and under it what is held (the export, its size,
+  the packet it follows the changes to and when it was applied, or that it does not follow them and
+  why, and whether it is offered to the phones), the build's step and
+  a row and bar for each step (`MirrorStep`; read through the `resonate_ui::Mirroring` seam, redrawn every second while building or updating),
   *Build it now*, *Stop building* while a build runs (`Mirroring::cancel`: that build alone, told as
-  stopped and not begun again by itself for the same export, `musicbrainz.md`) and *Remove the copy*. `resonate musicbrainz` is the terminal's way in:
+  stopped and not begun again by itself for the same export, `musicbrainz.md`), *Update now* where
+  the copy follows the changes (`Mirroring::update`) and, while an update runs (asked or hourly), its
+  packets and step drawn the same way with *Stop updating* (`Mirroring::stop_updating`, that run
+  alone), and *Remove the copy* wherever a copy is held (`musicbrainz.md`'s *Following the
+  changes*). `resonate musicbrainz` is the terminal's way in:
   - bare, it prints what is held and how many answers are kept;
   - `--build [--from FOLDER]` builds in the foreground, a build in another process being
     `AlreadyBuilding`;
   - `--remove` takes the copy, its tables, its amendments and its downloads away;
-  - `--replicate` applies MusicBrainz's changes published since (`NoReplicationToken`,
+  - `--replicate` applies MusicBrainz's changes published since, saying each packet as it is
+    applied (`NoReplicationToken`,
     `MalformedReplicationToken`, `NoMusicbrainzCopy` before anything is asked);
   - `--search WORDS` lists recordings by score.
 

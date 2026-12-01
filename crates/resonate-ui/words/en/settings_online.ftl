@@ -65,7 +65,47 @@ mirror-step-under-way = Under way
 mirror-step-bytes = { $read } of { $of } GB
 mirror-step-share = { $percent }%
 mirror-held = The export of { $dump } is held, { $held } GB on disc.
-mirror-held-and-followed = The export of { $dump } is held, { $held } GB on disc, and MusicBrainz's changes were last followed { $ago }.
 replication-note = A MetaBrainz access token, free from metabrainz.org for use that is not commercial, lets the copy follow MusicBrainz's hourly changes, so it is never more than an hour behind. The next build keeps the export's tables beside the copy for it, some 30 GB more. Leave it empty to refresh the copy only from each new export.
 mirror-failed = The last build failed: { $why }.
 mirror-stopped = The build was stopped; what was downloaded is kept for the next one. It begins again when asked, or by itself once MusicBrainz publishes a newer export.
+mirror-followed-to = It follows MusicBrainz's changes up to packet { $packet }, applied { $ago }.
+mirror-follows-from-the-export = It follows MusicBrainz's changes; no packet has been applied since the export yet.
+mirror-followed-no-further = It followed MusicBrainz's changes up to packet { $packet }, applied { $ago }, and follows them no further, since no MetaBrainz token is set.
+mirror-follows-without-a-token = It does not follow MusicBrainz's changes, since no MetaBrainz token is set.
+mirror-follows-without-its-tables = It does not follow MusicBrainz's changes: it was built without the tables they are applied to. Build it again to keep them.
+mirror-offered = It is offered to your phones.
+mirror-kept-here = It is kept from your phones.
+update-now = Update now
+stop-updating = Stop updating
+mirror-updating = Updating: packet { $packet } of { $newest }.
+mirror-updating-to-the-newest = Updating: packet { $packet }.
+update-packets = Packets
+update-packets-applied = { $applied } of { $due ->
+    [one] { $due } packet
+   *[other] { $due } packets
+}
+update-packets-applied-so-far = { $applied ->
+    [one] { $applied } packet applied
+   *[other] { $applied } packets applied
+}
+update-step-asking = Asking for packet { $packet }
+update-step-applying = Applying packet { $packet }
+update-step-rewriting = Rewriting the entries it touched
+update-changes = { $done } of { $of ->
+    [one] { $of } change
+   *[other] { $of } changes
+}
+update-entries = { $done } of { $of ->
+    [one] { $of } entry
+   *[other] { $of } entries
+}
+update-unmade-busy = The copy could not be updated: a build or another update holds it.
+update-unmade-online-off = The copy could not be updated: Reach the network is off.
+update-unmade-no-token = The copy could not be updated: no MetaBrainz token is set.
+update-unmade-malformed-token = The copy could not be updated: a MetaBrainz token is forty letters and digits.
+update-unmade-token-refused = The copy could not be updated: MetaBrainz refused the token.
+update-unmade-no-copy = The copy could not be updated: no copy is held.
+update-unmade-no-tables = The copy could not be updated: it was built without the tables the changes are applied to.
+update-unmade-new-schema = The copy could not be updated: MusicBrainz changed its schema, so it follows the changes again once the next export is built.
+update-unmade-unreachable = The copy could not be updated: MetaBrainz could not be reached.
+update-unmade-unapplied = The copy could not be updated: the changes could not be applied here, and the log says why.

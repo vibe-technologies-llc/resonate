@@ -22,7 +22,7 @@ use resonate_library::{RecordingAsked, Reference, Wording};
 use resonate_musicbrainz::Consultation;
 use resonate_musicbrainz::{
     AmendedTo, Archives, Asked as Lookup, Building, Heard, KEPT_FILE, Keeping, Kept, Layered,
-    Mirror, Mirrored, Peers, Phase, Replicated, built_from,
+    Mirror, Mirrored, PacketApplied, Peers, Phase, Replicated, Replicating, built_from,
     download::{self, CORE_ARCHIVE, DERIVED_ARCHIVE},
     held_for_building, mirror_in, removed_beside_the_mirror, replicated, settled,
 };
@@ -53,6 +53,17 @@ static FAILED: Mutex<Option<String>> = Mutex::new(None);
 static FOLLOWING: Mutex<Option<Arc<Building>>> = Mutex::new(None);
 #[cfg(feature = "ui")]
 static STOP_ASKED: AtomicBool = AtomicBool::new(false);
+#[cfg(feature = "ui")]
+static UPDATING: Mutex<Option<Updating>> = Mutex::new(None);
+#[cfg(feature = "ui")]
+static UNMADE: Mutex<Option<resonate_ui::UpdateUnmade>> = Mutex::new(None);
+
+#[cfg(feature = "ui")]
+#[derive(Clone)]
+struct Updating {
+    stopping: Arc<Building>,
+    replicating: Arc<Replicating>,
+}
 
 fn failed(error: resonate_musicbrainz::Error) -> Error {
     Error::Musicbrainz(Box::new(error))
@@ -143,6 +154,18 @@ pub fn stop_building() {
     if let Some(following) = FOLLOWING.lock().as_ref() {
         following.cancel();
     }
+    stop_this_update();
+}
+
+#[cfg(feature = "ui")]
+fn stop_this_update() -> bool {
+    let running = UPDATING.lock();
+    let Some(updating) = running.as_ref() else {
+        return false;
+    };
+
+    updating.stopping.cancel();
+    true
 }
 
 #[cfg(feature = "ui")]
@@ -296,7 +319,11 @@ fn token_of(config: &Config) -> Result<String> {
     Ok(token)
 }
 
-pub fn replicate(config: &Config, following: &Building) -> Result<Replicated> {
+pub fn replicate(
+    config: &Config,
+    following: &Building,
+    replicating: &Replicating,
+) -> Result<Replicated> {
     if !current(config).is_on(Switch::Online) {
         return Err(Error::OnlineOff);
     }
@@ -307,11 +334,19 @@ pub fn replicate(config: &Config, following: &Building) -> Result<Replicated> {
     let held = held_for_building(&folder).map_err(failed)?;
     let agent = download::agent();
 
+    match download::newest_packet(&agent, &token) {
+        Ok(newest) => replicating.newest_published(newest),
+        Err(error) => {
+            tracing::debug!(%error, "the newest replication packet could not be asked for");
+        }
+    }
+
     let done = replicated(
         &folder,
         &mirror,
         |sequence| download::packet(&agent, &token, sequence),
         following,
+        replicating,
         &held,
     )
     .map_err(failed)?;
@@ -400,23 +435,22 @@ pub fn follow_the_changes(config: &Config) {
                         folder.join(resonate_musicbrainz::TABLES_FILE).is_file()
                     });
 
-                if due && ready {
+                if due
+                    && ready
+                    && let Some(updating) = begun_updating()
+                {
                     last = Some(Instant::now());
-                    match replicate(&config, &following) {
-                        Ok(done) if done.to != done.from => tracing::info!(
-                            to = done.to,
-                            changes = done.changes,
-                            documents = done.documents,
-                            "the copy of MusicBrainz follows the changes published"
-                        ),
-                        Ok(_) => {}
-                        Err(error) if was_cancelled(&error) => {
+                    if following.is_cancelled() {
+                        *UPDATING.lock() = None;
+                        continue;
+                    }
+                    match updated(&config, &updating) {
+                        Ok(done) => told_updated(&done),
+                        Err(error) if was_cancelled(&error) && following.is_cancelled() => {
                             let_go_of(&mut FOLLOWING.lock(), &following);
                             break;
                         }
-                        Err(error) => {
-                            tracing::warn!(%error, "MusicBrainz's changes could not be followed");
-                        }
+                        Err(error) => told_unupdated(&error),
                     }
                 }
                 thread::sleep(FOLLOWING_LOOKED_AT_EVERY);
@@ -426,6 +460,120 @@ pub fn follow_the_changes(config: &Config) {
         tracing::debug!(%error, "MusicBrainz's changes could not begin to be followed");
         let_go_of(&mut FOLLOWING.lock(), &held);
     }
+}
+
+#[cfg(feature = "ui")]
+fn begun_updating() -> Option<Updating> {
+    let mut current = UPDATING.lock();
+
+    if current.is_some() {
+        return None;
+    }
+
+    let updating = Updating {
+        stopping: Arc::new(Building::default()),
+        replicating: Arc::new(Replicating::default()),
+    };
+
+    *current = Some(updating.clone());
+    Some(updating)
+}
+
+#[cfg(feature = "ui")]
+fn updated(config: &Config, updating: &Updating) -> Result<Replicated> {
+    let done = replicate(config, &updating.stopping, &updating.replicating);
+
+    *UPDATING.lock() = None;
+    *UNMADE.lock() = match &done {
+        Err(error) if !was_cancelled(error) => Some(unmade_by(error)),
+        _ => None,
+    };
+    done
+}
+
+#[cfg(feature = "ui")]
+fn told_updated(done: &Replicated) {
+    if done.to != done.from {
+        tracing::info!(
+            to = done.to,
+            changes = done.changes,
+            documents = done.documents,
+            "the copy of MusicBrainz follows the changes published"
+        );
+    }
+}
+
+#[cfg(feature = "ui")]
+fn told_unupdated(error: &Error) {
+    if was_cancelled(error) {
+        tracing::info!("updating the copy of MusicBrainz was stopped");
+    } else {
+        tracing::warn!(%error, "MusicBrainz's changes could not be followed");
+    }
+}
+
+#[cfg(feature = "ui")]
+fn unmade_by(error: &Error) -> resonate_ui::UpdateUnmade {
+    use resonate_musicbrainz::Error as Musicbrainz;
+    use resonate_ui::UpdateUnmade;
+
+    match error {
+        Error::OnlineOff => UpdateUnmade::OnlineOff,
+        Error::NoReplicationToken => UpdateUnmade::NoToken,
+        Error::MalformedReplicationToken => UpdateUnmade::MalformedToken,
+        Error::NoMusicbrainzCopy => UpdateUnmade::NoCopy,
+        Error::Musicbrainz(inner) => match **inner {
+            Musicbrainz::AlreadyBuilding => UpdateUnmade::Busy,
+            Musicbrainz::TokenRefused { .. } => UpdateUnmade::TokenRefused,
+            Musicbrainz::NoTables { .. } | Musicbrainz::TablesOfAnotherExport { .. } => {
+                UpdateUnmade::NoTables
+            }
+            Musicbrainz::PacketSchema { .. } => UpdateUnmade::NewSchema,
+            Musicbrainz::Fetch { .. } | Musicbrainz::Refused { .. } => UpdateUnmade::Unreachable,
+            _ => UpdateUnmade::Unapplied,
+        },
+        _ => UpdateUnmade::Unapplied,
+    }
+}
+
+#[cfg(feature = "ui")]
+fn update_refused(config: &Config) -> Option<resonate_ui::UpdateUnmade> {
+    if BUILDING.lock().is_some() {
+        return Some(resonate_ui::UpdateUnmade::Busy);
+    }
+    if !current(config).is_on(Switch::Online) {
+        return Some(resonate_ui::UpdateUnmade::OnlineOff);
+    }
+    token_of(config).err().map(|error| unmade_by(&error))
+}
+
+#[cfg(feature = "ui")]
+fn update_in_the_background(config: &Config) -> bool {
+    if let Some(refused) = update_refused(config) {
+        *UNMADE.lock() = Some(refused);
+        return false;
+    }
+
+    let Some(updating) = begun_updating() else {
+        return false;
+    };
+
+    *UNMADE.lock() = None;
+
+    let config = config.clone();
+    let spawned = thread::Builder::new()
+        .name("resonate-musicbrainz-update".to_owned())
+        .spawn(move || match updated(&config, &updating) {
+            Ok(done) => told_updated(&done),
+            Err(error) => told_unupdated(&error),
+        });
+
+    if let Err(error) = spawned {
+        tracing::warn!(%error, "the copy of MusicBrainz could not begin to be updated");
+        *UPDATING.lock() = None;
+        return false;
+    }
+    true
 }
 
 #[cfg(feature = "ui")]
@@ -623,7 +771,9 @@ fn replicated_now(config: &Config) -> Result<()> {
     let following = Arc::new(Building::default());
     let cancelling = Arc::clone(&following);
     let interrupting = crate::signals::cancel_when_told(move || cancelling.cancel());
-    let done = replicate(config, &following);
+    let replicating = Replicating::telling(|applied| said!("{}", packet_applied_said(&applied)));
+
+    let done = replicate(config, &following, &replicating);
 
     drop(interrupting);
 
@@ -647,6 +797,24 @@ fn replicated_said(done: &Replicated) -> String {
         to: done.to.to_string(),
     }
     .said()
+}
+
+fn packet_applied_said(applied: &PacketApplied) -> String {
+    let sequence = applied.sequence.to_string();
+
+    match applied.newest {
+        Some(newest) => words::musicbrainz::PacketApplied {
+            changes: applied.changes,
+            newest: newest.max(applied.sequence).to_string(),
+            sequence,
+        }
+        .said(),
+        None => words::musicbrainz::PacketAppliedToTheNewest {
+            changes: applied.changes,
+            sequence,
+        }
+        .said(),
+    }
 }
 
 fn amended_said(amended: &AmendedTo, now: std::time::SystemTime) -> String {
@@ -836,29 +1004,89 @@ const fn step_of(phase: Phase) -> resonate_ui::MirrorStep {
 }
 
 #[cfg(feature = "ui")]
+const fn update_step_of(step: resonate_musicbrainz::ReplicationStep) -> resonate_ui::UpdateStep {
+    match step {
+        resonate_musicbrainz::ReplicationStep::Asking => resonate_ui::UpdateStep::Asking,
+        resonate_musicbrainz::ReplicationStep::Applying => resonate_ui::UpdateStep::Applying,
+        resonate_musicbrainz::ReplicationStep::Rewriting => resonate_ui::UpdateStep::Rewriting,
+    }
+}
+
+#[cfg(feature = "ui")]
+fn update_standing_of(
+    standing: &resonate_musicbrainz::ReplicationStanding,
+) -> resonate_ui::UpdateStanding {
+    resonate_ui::UpdateStanding {
+        step: update_step_of(standing.step),
+        packet: standing.packet,
+        newest: standing.newest,
+        applied: standing.applied,
+        due: standing.due(),
+        done: (standing.of > 0).then_some((standing.done, standing.of)),
+    }
+}
+
+#[cfg(feature = "ui")]
+const fn follows_with(token: bool, tables: bool) -> resonate_ui::MirrorFollows {
+    match (token, tables) {
+        (false, _) => resonate_ui::MirrorFollows::NoToken,
+        (true, false) => resonate_ui::MirrorFollows::NoTables,
+        (true, true) => resonate_ui::MirrorFollows::TheChanges,
+    }
+}
+
+#[cfg(feature = "ui")]
+fn held_told(
+    mirror: &Mirror,
+    config: &Config,
+    unmade: Option<resonate_ui::UpdateUnmade>,
+) -> resonate_ui::MirrorTold {
+    let current = current(config);
+    let tables =
+        folder().is_ok_and(|folder| folder.join(resonate_musicbrainz::TABLES_FILE).is_file());
+
+    resonate_ui::MirrorTold::Held {
+        dump: mirror.made().dump.clone(),
+        bytes: bytes_of(mirror.path()),
+        followed: mirror
+            .amended_to()
+            .map(|amended| resonate_ui::MirrorFollowed {
+                packet: amended.sequence,
+                at: amended.at,
+            }),
+        follows: follows_with(current.musicbrainz_replication_token().is_some(), tables),
+        offered: cfg!(feature = "sync") && current.is_on(Switch::OfferMusicbrainzCopy),
+        unmade,
+    }
+}
+
+#[cfg(feature = "ui")]
 fn told_of(
     building: Option<&Building>,
+    updating: Option<&resonate_musicbrainz::ReplicationStanding>,
     failed: Option<String>,
-    held: impl FnOnce() -> Option<Arc<Mirror>>,
+    held: Option<resonate_ui::MirrorTold>,
     stopped: impl FnOnce() -> bool,
 ) -> resonate_ui::MirrorTold {
+    let holds = held.is_some();
+
     if let Some(building) = building {
         let (read, of) = building.bytes();
 
         return resonate_ui::MirrorTold::Building {
             step: step_of(building.phase()),
             done: (of > 0).then_some((read, of)),
+            held: holds,
         };
     }
-    if let Some(why) = failed {
-        return resonate_ui::MirrorTold::Failed(why);
+    if let Some(standing) = updating {
+        return resonate_ui::MirrorTold::Updating(update_standing_of(standing));
     }
-    match held() {
-        Some(mirror) => resonate_ui::MirrorTold::Held {
-            dump: mirror.made().dump.clone(),
-            bytes: bytes_of(mirror.path()),
-            amended_at: mirror.amended_to().map(|amended| amended.at),
-        },
+    if let Some(why) = failed {
+        return resonate_ui::MirrorTold::Failed { why, held: holds };
+    }
+    match held {
+        Some(held) => held,
         None if stopped() => resonate_ui::MirrorTold::Stopped,
         None => resonate_ui::MirrorTold::Absent,
     }
@@ -868,10 +1096,21 @@ fn told_of(
 impl resonate_ui::Mirroring for Mirroring {
     fn told(&self) -> resonate_ui::MirrorTold {
         let building = BUILDING.lock().clone();
+        let updating = UPDATING
+            .lock()
+            .as_ref()
+            .map(|updating| updating.replicating.standing());
+        let unmade = *UNMADE.lock();
+        let held = mirrored(&self.config)
+            .held()
+            .or_else(held_mirror)
+            .map(|mirror| held_told(&mirror, &self.config, unmade));
+
         told_of(
             building.as_deref(),
+            updating.as_ref(),
             FAILED.lock().clone(),
-            || mirrored(&self.config).held().or_else(held_mirror),
+            held,
             stopped_here,
         )
     }
@@ -885,6 +1124,14 @@ impl resonate_ui::Mirroring for Mirroring {
 
     fn cancel(&self) {
         stop_this_build();
+    }
+
+    fn update(&self) {
+        update_in_the_background(&self.config);
+    }
+
+    fn stop_updating(&self) {
+        stop_this_update();
     }
 
     fn remove(&self) {
@@ -1112,6 +1359,182 @@ mod tests {
     }
 
     #[test]
+    fn each_packet_is_said_as_it_is_applied_with_the_newest_where_it_is_known() {
+        let known = PacketApplied {
+            sequence: 12_345,
+            changes: 1,
+            newest: Some(12_350),
+        };
+        let unknown = PacketApplied {
+            newest: None,
+            changes: 40,
+            ..known
+        };
+
+        assert_eq!(
+            packet_applied_said(&known),
+            "Packet 12345 of 12350 applied (1 change)."
+        );
+        assert_eq!(
+            packet_applied_said(&unknown),
+            "Packet 12345 applied (40 changes)."
+        );
+    }
+
+    #[cfg(feature = "ui")]
+    #[test]
+    fn an_update_asked_is_refused_while_a_build_runs_while_online_is_off_and_with_no_token() {
+        let followed = settings_file(FOLLOWING_THE_CHANGES);
+        let offline = settings_file(
+            "online = false\nmusicbrainz-mirror = true\n\
+             musicbrainz-replication-token = \"metabrainz-sesame\"\n",
+        );
+        let tokenless = settings_file("online = true\nmusicbrainz-mirror = true\n");
+        let running = Arc::new(Building::default());
+
+        *BUILDING.lock() = Some(Arc::clone(&running));
+
+        let while_building = update_in_the_background(&started_with(true, true, &followed));
+        let busy = *UNMADE.lock();
+
+        *BUILDING.lock() = None;
+
+        let while_offline = update_in_the_background(&started_with(true, true, &offline));
+        let offline_said = *UNMADE.lock();
+        let without_a_token = update_in_the_background(&started_with(true, true, &tokenless));
+        let tokenless_said = *UNMADE.lock();
+        let with_a_malformed_token = update_in_the_background(&started_with(true, true, &followed));
+        let malformed_said = *UNMADE.lock();
+
+        for file in [&followed, &offline, &tokenless] {
+            let _ = fs::remove_file(file);
+        }
+
+        assert!(!while_building);
+        assert_eq!(busy, Some(resonate_ui::UpdateUnmade::Busy));
+        assert!(!while_offline);
+        assert_eq!(offline_said, Some(resonate_ui::UpdateUnmade::OnlineOff));
+        assert!(!without_a_token);
+        assert_eq!(tokenless_said, Some(resonate_ui::UpdateUnmade::NoToken));
+        assert!(!with_a_malformed_token);
+        assert_eq!(
+            malformed_said,
+            Some(resonate_ui::UpdateUnmade::MalformedToken)
+        );
+        assert!(UPDATING.lock().is_none());
+    }
+
+    #[cfg(feature = "ui")]
+    #[test]
+    fn a_failed_update_is_told_by_its_cause_and_a_stop_by_none() {
+        let refused = failed(resonate_musicbrainz::Error::TokenRefused { status: 401 });
+        let unpublished_schema = failed(resonate_musicbrainz::Error::PacketSchema {
+            sequence: 9,
+            found: 32,
+            reads: 31,
+        });
+        let stopped = failed(resonate_musicbrainz::Error::Cancelled);
+
+        assert_eq!(unmade_by(&refused), resonate_ui::UpdateUnmade::TokenRefused);
+        assert_eq!(
+            unmade_by(&unpublished_schema),
+            resonate_ui::UpdateUnmade::NewSchema
+        );
+        assert_eq!(
+            unmade_by(&Error::NoMusicbrainzCopy),
+            resonate_ui::UpdateUnmade::NoCopy
+        );
+        assert!(was_cancelled(&stopped));
+    }
+
+    #[cfg(feature = "ui")]
+    #[test]
+    fn stopping_an_update_cancels_that_run_alone_and_a_switch_cancels_it_too() {
+        let following = Arc::new(Building::default());
+
+        *FOLLOWING.lock() = Some(Arc::clone(&following));
+
+        let asked = begun_updating().expect("an update begun");
+        let a_second = begun_updating();
+        let mirroring = Mirroring {
+            config: Config::default(),
+        };
+
+        resonate_ui::Mirroring::stop_updating(&mirroring);
+
+        let stopped_alone = asked.stopping.is_cancelled() && !following.is_cancelled();
+
+        *UPDATING.lock() = None;
+
+        let switched = begun_updating().expect("another update begun");
+
+        stop_building();
+
+        let switched_off = switched.stopping.is_cancelled() && following.is_cancelled();
+
+        *UPDATING.lock() = None;
+        *FOLLOWING.lock() = None;
+
+        assert!(a_second.is_none());
+        assert!(stopped_alone);
+        assert!(switched_off);
+    }
+
+    #[cfg(feature = "ui")]
+    #[test]
+    fn an_update_running_is_told_with_its_standing_and_a_copy_held_through_a_build_and_a_failure() {
+        let standing = resonate_musicbrainz::ReplicationStanding {
+            step: resonate_musicbrainz::ReplicationStep::Applying,
+            from: 100,
+            packet: 102,
+            newest: Some(104),
+            applied: 1,
+            done: 30,
+            of: 120,
+        };
+        let held = resonate_ui::MirrorTold::Held {
+            dump: "20261111-002335".to_owned(),
+            bytes: 1,
+            followed: None,
+            follows: follows_with(true, true),
+            offered: false,
+            unmade: None,
+        };
+
+        let updating = told_of(None, Some(&standing), None, Some(held.clone()), || false);
+        let failed = told_of(
+            None,
+            None,
+            Some("unread".to_owned()),
+            Some(held.clone()),
+            || false,
+        );
+        let building = told_of(Some(&Building::default()), None, None, Some(held), || false);
+
+        assert_eq!(
+            updating,
+            resonate_ui::MirrorTold::Updating(resonate_ui::UpdateStanding {
+                step: resonate_ui::UpdateStep::Applying,
+                packet: 102,
+                newest: Some(104),
+                applied: 1,
+                due: Some(4),
+                done: Some((30, 120)),
+            })
+        );
+        assert!(failed.holds_a_copy());
+        assert!(building.holds_a_copy());
+        assert_eq!(
+            follows_with(false, true),
+            resonate_ui::MirrorFollows::NoToken
+        );
+        assert_eq!(
+            follows_with(true, false),
+            resonate_ui::MirrorFollows::NoTables
+        );
+    }
+
+    #[test]
     fn an_amended_copy_says_its_packet_and_how_long_ago_it_was_applied() {
         let now = std::time::UNIX_EPOCH + Duration::from_secs(40 * 365 * 24 * 60 * 60);
         let amended = AmendedTo {
@@ -1324,7 +1747,7 @@ mod tests {
         ended(cancelled(), Some(dump), Some(&folder));
         *BUILDING.lock() = None;
 
-        let told = told_of(None, FAILED.lock().clone(), || None, stopped_here);
+        let told = told_of(None, None, FAILED.lock().clone(), None, stopped_here);
         let remembered = stopped_in(&folder);
 
         forget_stopped(&folder);

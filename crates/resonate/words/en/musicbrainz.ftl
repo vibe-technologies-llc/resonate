@@ -22,3 +22,11 @@ replicated = The copy of MusicBrainz follows the changes up to packet { $to } ({
 }).
 already-replicated = The copy of MusicBrainz already holds every change published, up to packet { $to }.
 amended = It follows MusicBrainz's changes up to packet { $sequence }, applied { $ago }.
+packet-applied = Packet { $sequence } of { $newest } applied ({ $changes ->
+    [one] { $changes } change
+   *[other] { $changes } changes
+}).
+packet-applied-to-the-newest = Packet { $sequence } applied ({ $changes ->
+    [one] { $changes } change
+   *[other] { $changes } changes
+}).

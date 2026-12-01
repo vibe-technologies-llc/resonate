@@ -485,11 +485,26 @@ then their own. `REPLICATION_SEQUENCE` naming another number than the one asked 
   `pending_data` rows alone (`read_pending_changes`, the hand-written JSON `Parser`); its seeds are
   the packets this suite replicates
   (`the_replication_seeds_hold_the_packets_this_suite_replicates`).
+- **Replication tells where it stands** through a `Replicating` (`mirror/replicating.rs`), so a
+  run can be drawn and said without the crate knowing who watches: `replicated` keeps its
+  `ReplicationStanding` (the `ReplicationStep`, `Asking`, `Applying` or `Rewriting`; the packet
+  asked for or applied; the packets applied this run; within the step the changes applied of the
+  packet's or the entries rewritten of those the batch touched) and hands its teller a
+  `PacketApplied` as each packet's changes go into the batch
+  (`replication_tells_each_packet_as_it_is_applied_and_stands_where_it_reached`). The newest packet
+  published is the caller's to give (`newest_published`): MetaBrainz's `replication-info`, asked
+  with the token, names it (`download::newest_packet`, the number in its `last_packet`, read by the
+  same hand-written JSON parser; a refusal there is `TokenRefused`, an answer naming none readably
+  `NewestUnnamed`), and an answer not had leaves it unknown rather than stopping the run
+  (`the_newest_packet_is_read_off_the_name_metabrainz_gives_it`,
+  `the_newest_packet_is_asked_for_with_the_token_and_a_refusal_is_the_tokens`).
+  `ReplicationStanding::due` is the packets from the copy's to the newest.
 - **The binary follows hourly.** `musicbrainz::follow_the_changes` (started by `keep_fresh`, by
   the settings pane when the token is given, and by `online::reach` when Online comes back on,
   through `musicbrainz::reached`) runs a `resonate-musicbrainz-follow` thread while the mirror,
-  Online and the token are on: every `FOLLOWED_EVERY` (an hour) it calls `replicate`, never while a
-  build runs, the lookup gate is shut or no tables are held, and `stop_building` cancels it.
+  Online and the token are on: every `FOLLOWED_EVERY` (an hour) it runs one update (`updated`, over
+  `replicate`), never while a build runs, the lookup gate is shut or no tables are held, and
+  `stop_building` cancels it.
   **The hold belongs to one follower.** `begun_following` takes it unless a follower not cancelled
   holds it, so one cancelled and still asleep is no follower, and a follower leaving lets go only of
   its own (`still_following`, `let_go_of`), so a switch turned off and on within the minute leaves
@@ -497,8 +512,38 @@ then their own. `REPLICATION_SEQUENCE` naming another number than the one asked 
   (`a_follower_stopped_by_online_going_off_is_begun_again_when_it_comes_back_on`,
   `a_cancelled_follower_leaving_cannot_let_go_of_the_hold_of_the_one_begun_after_it`).
   A replication that moved the copy swaps the `Mirrored` held. `resonate musicbrainz --replicate`
-  applies what is published now, the first interrupt cancelling the batch; the bare command says
-  the packet the copy follows to and when it was applied, and so does the settings pane.
+  applies what is published now, saying each packet as it is applied (`packet_applied_said`,
+  *Packet N of M applied (K changes)*, the newest where `replication-info` answered), the first
+  interrupt cancelling the batch; the bare command says the packet the copy follows to and when it
+  was applied, and so does the settings pane.
+- **One update runs at a time, asked or hourly.** `UPDATING` holds the run (a `Building` of its own
+  to stop it by, and its `Replicating`), taken by `begun_updating` for the follower's hourly run and
+  for the pane's *Update now* (`Mirroring::update`, `update_in_the_background`, on a
+  `resonate-musicbrainz-update` thread), so the two never overlap and the pane draws either. *Update
+  now* refuses before anything is asked while a build runs (`UpdateUnmade::Busy`), while Online is
+  off (`OnlineOff`) and with no token or a malformed one (`NoToken`, `MalformedToken`); a run that
+  fails is kept as its cause (`unmade_by`: the token refused, no tables, a new schema, MetaBrainz
+  out of reach, else `Unapplied` with the error in the log), and a run that lands or is stopped
+  clears it
+  (`an_update_asked_is_refused_while_a_build_runs_while_online_is_off_and_with_no_token`,
+  `a_failed_update_is_told_by_its_cause_and_a_stop_by_none`). *Stop updating*
+  (`Mirroring::stop_updating`, `stop_this_update`) cancels that run's batch alone, as the build's
+  *Stop building* cancels that build alone: the follower goes on and runs again at the next hour.
+  `stop_building` (a switch turned off) cancels the run and the follower together, and a follower
+  cancelled as it begins a run lets the run go before it asks anything
+  (`stopping_an_update_cancels_that_run_alone_and_a_switch_cancels_it_too`).
+- **The settings pane tells the copy whole.** `MirrorTold::Held` carries the export, its size, the
+  packet followed to and when it was applied (`MirrorFollowed`, from `amended_to`), whether it
+  follows the changes (`MirrorFollows::TheChanges`; `NoToken`; `NoTables` where a token is set but
+  the copy was built without its tables, `follows_with`), whether it is offered to the phones
+  (`offer-musicbrainz-copy`, in a build with `sync` alone) and the last update's `UpdateUnmade`;
+  `MirrorTold::Updating` carries an `UpdateStanding` (`update_standing_of`), drawn as a row and bar
+  for the packets applied of those due and one for the step within the packet, redrawn every second
+  as a build is, with *Stop updating*. *Update now* is drawn where a copy following the changes is
+  held; *Remove the copy* wherever one is held (`MirrorTold::holds_a_copy`, through a build, an
+  update or a failed build too), greyed while either runs
+  (`a_held_copy_shows_its_packet_and_an_update_asked_draws_its_progress_until_stopped`,
+  `an_update_running_is_told_with_its_standing_and_a_copy_held_through_a_build_and_a_failure`).
 
 ## A copy handed to another device
 

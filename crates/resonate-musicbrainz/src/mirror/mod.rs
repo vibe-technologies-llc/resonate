@@ -6,6 +6,7 @@ mod looked_up;
 mod offered;
 mod replacing;
 pub(crate) mod replicated;
+pub(crate) mod replicating;
 mod search;
 mod tables;
 mod weighed;

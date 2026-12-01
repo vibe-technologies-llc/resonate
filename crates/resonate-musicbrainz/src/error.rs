@@ -277,6 +277,10 @@ pub enum Error {
     NoLatest,
 
     #[cfg(feature = "download")]
+    #[error("MetaBrainz's replication-info named no newest packet it could be read as")]
+    NewestUnnamed,
+
+    #[cfg(feature = "download")]
     #[error(
         "replication packet {sequence} is larger than the {largest} bytes a packet is read up to"
     )]

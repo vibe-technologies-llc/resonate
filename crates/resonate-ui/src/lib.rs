@@ -64,11 +64,12 @@ pub use crate::{
     settings::{
         Asking, Bindings, CaretBlink, CatalogShared, ChecksYoutubeMusic, Continuing, Ephemeral,
         Followed, HandedOff, JellyfinBegun, JellyfinSession, JellyfinSignIn, ListOffered,
-        Measurers, MirrorStep, MirrorTold, Mirroring, Newer, Online, Places, Present, Registering,
-        RemoteKey, RemoteRowShown, RemoteShown, RemoteZoneShown, Renderers, Setting, SettingChange,
-        Settings, SettingsCategory, SignsInToJellyfin, SignsInToYoutubeMusic, Sourcing,
-        SpotifySignIn, Stored, Supplying, SyncShown, SyncStanding, SyncedDevice, SyncedPlatform,
-        Synchronised, Syncing, Tabs, TidalSignIn, Unkept, Updates, WindowButtons, WindowSize,
+        Measurers, MirrorFollowed, MirrorFollows, MirrorStep, MirrorTold, Mirroring, Newer, Online,
+        Places, Present, Registering, RemoteKey, RemoteRowShown, RemoteShown, RemoteZoneShown,
+        Renderers, Setting, SettingChange, Settings, SettingsCategory, SignsInToJellyfin,
+        SignsInToYoutubeMusic, Sourcing, SpotifySignIn, Stored, Supplying, SyncShown, SyncStanding,
+        SyncedDevice, SyncedPlatform, Synchronised, Syncing, Tabs, TidalSignIn, Unkept,
+        UpdateStanding, UpdateStep, UpdateUnmade, Updates, WindowButtons, WindowSize,
         YoutubeMusicConnection, YoutubeMusicSignIn,
     },
     together::{

@@ -1165,20 +1165,82 @@ impl MirrorStep {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MirrorFollows {
+    TheChanges,
+    NoToken,
+    NoTables,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MirrorFollowed {
+    pub packet: u64,
+    pub at: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateStep {
+    Asking,
+    Applying,
+    Rewriting,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UpdateStanding {
+    pub step: UpdateStep,
+    pub packet: u64,
+    pub newest: Option<u64>,
+    pub applied: u64,
+    pub due: Option<u64>,
+    pub done: Option<(u64, u64)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateUnmade {
+    Busy,
+    OnlineOff,
+    NoToken,
+    MalformedToken,
+    TokenRefused,
+    NoCopy,
+    NoTables,
+    NewSchema,
+    Unreachable,
+    Unapplied,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MirrorTold {
     Absent,
     Building {
         step: MirrorStep,
         done: Option<(u64, u64)>,
+        held: bool,
     },
+    Updating(UpdateStanding),
     Held {
         dump: String,
         bytes: u64,
-        amended_at: Option<u64>,
+        followed: Option<MirrorFollowed>,
+        follows: MirrorFollows,
+        offered: bool,
+        unmade: Option<UpdateUnmade>,
     },
     Stopped,
-    Failed(String),
+    Failed {
+        why: String,
+        held: bool,
+    },
+}
+
+impl MirrorTold {
+    pub const fn holds_a_copy(&self) -> bool {
+        match self {
+            Self::Absent | Self::Stopped => false,
+            Self::Updating(_) | Self::Held { .. } => true,
+            Self::Building { held, .. } | Self::Failed { held, .. } => *held,
+        }
+    }
 }
 
 pub trait Mirroring: Send + Sync {
@@ -1187,6 +1249,10 @@ pub trait Mirroring: Send + Sync {
     fn build(&self);
 
     fn cancel(&self);
+
+    fn update(&self);
+
+    fn stop_updating(&self);
 
     fn remove(&self);
 }

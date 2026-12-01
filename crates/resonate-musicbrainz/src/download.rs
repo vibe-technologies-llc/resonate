@@ -10,7 +10,11 @@ use resonate_fetch::{Ranged, Trusted, Unfetched, configured, downloading_agent, 
 use sha2::{Digest, Sha256};
 use ureq::Agent;
 
-use crate::{ArchiveOp, Archives, Building, Error, Packet, Phase, Result, packet_read};
+use crate::{
+    ArchiveOp, Archives, Building, Error, Packet, Phase, Result,
+    mirror::replicated::{Json, object_of},
+    packet_read,
+};
 
 pub const DUMP_SERVER: &str = "https://data.metabrainz.org/pub/musicbrainz/data/fullexport";
 pub const REPLICATION_SERVER: &str = "https://metabrainz.org/api/musicbrainz";
@@ -32,6 +36,9 @@ const GATE_LOOKED_AT_EVERY: Duration = Duration::from_secs(1);
 const NOT_YET_PUBLISHED: u16 = 404;
 const TOKEN_REFUSALS: [u16; 3] = [400, 401, 403];
 const TOKEN_LENGTH: usize = 40;
+const REPLICATION_INFO: &str = "replication-info";
+const NEWEST_NAMED_BY: &str = "last_packet";
+const PACKET_NAMED: &str = "replication-";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Carried {
@@ -189,6 +196,72 @@ pub fn packet(agent: &Agent, token: &str, sequence: u64) -> Result<Option<Packet
         sequence,
         LARGEST_PACKET,
     )
+}
+
+pub fn newest_packet(agent: &Agent, token: &str) -> Result<Option<u64>> {
+    newest_from(
+        agent,
+        &format!("{REPLICATION_SERVER}/{REPLICATION_INFO}"),
+        token,
+    )
+}
+
+fn newest_from(agent: &Agent, url: &str, token: &str) -> Result<Option<u64>> {
+    let fetch_failed = |source| Error::Fetch {
+        url: url.to_owned(),
+        source,
+    };
+    let response = followed(url, |url| {
+        agent
+            .get(url)
+            .query("token", token)
+            .config()
+            .http_status_as_error(false)
+            .build()
+            .call()
+    })
+    .map_err(|error| fetch_failed(resonate_fetch::as_io(error)))?;
+    let status = response.status().as_u16();
+
+    if TOKEN_REFUSALS.contains(&status) {
+        return Err(Error::TokenRefused { status });
+    }
+    if status != 200 {
+        return Err(Error::Refused {
+            url: url.to_owned(),
+            status,
+        });
+    }
+
+    let mut answer = String::new();
+
+    response
+        .into_body()
+        .into_reader()
+        .take(LONGEST_LISTING)
+        .read_to_string(&mut answer)
+        .map_err(fetch_failed)?;
+    newest_named_in(&answer).ok_or(Error::NewestUnnamed)
+}
+
+fn newest_named_in(answer: &str) -> Option<Option<u64>> {
+    let fields = object_of(answer.trim()).ok()?;
+
+    match fields
+        .into_iter()
+        .find(|(name, _)| name == NEWEST_NAMED_BY)?
+        .1
+    {
+        Json::Null => Some(None),
+        Json::Text(named) => named
+            .strip_prefix(PACKET_NAMED)?
+            .split(|letter: char| !letter.is_ascii_digit())
+            .next()?
+            .parse()
+            .ok()
+            .map(Some),
+        _ => None,
+    }
 }
 
 fn packet_from(
@@ -528,6 +601,40 @@ mod tests {
             packet_url(171_234),
             "https://metabrainz.org/api/musicbrainz/replication-171234-v2.tar.bz2"
         );
+    }
+
+    #[test]
+    fn the_newest_packet_is_read_off_the_name_metabrainz_gives_it() {
+        assert_eq!(
+            newest_named_in(r#"{"last_packet": "replication-171234.tar.bz2"}"#),
+            Some(Some(171_234))
+        );
+        assert_eq!(newest_named_in("{\"last_packet\":null}\n"), Some(None));
+        assert_eq!(
+            newest_named_in(r#"{"last_packet": "elsewhere.tar.bz2"}"#),
+            None
+        );
+        assert_eq!(newest_named_in(r#"{"other": 1}"#), None);
+        assert_eq!(newest_named_in("not an answer"), None);
+    }
+
+    #[test]
+    fn the_newest_packet_is_asked_for_with_the_token_and_a_refusal_is_the_tokens() {
+        let (url, serving) = served_in_turn(vec![
+            whole(br#"{"last_packet": "replication-9.tar.bz2"}"#),
+            Box::new(|_| {
+                b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    .to_vec()
+            }),
+        ]);
+
+        let newest = newest_from(&plain_agent(), &url, "a-token");
+        let refused = newest_from(&plain_agent(), &url, "a-token");
+        let asked = serving.join().expect("served");
+
+        assert_eq!(newest.expect("the newest packet"), Some(9));
+        assert!(matches!(refused, Err(Error::TokenRefused { status: 401 })));
+        assert!(asked[0].contains("token=a-token"), "{}", asked[0]);
     }
 
     #[test]
