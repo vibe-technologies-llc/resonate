@@ -2,6 +2,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     io::{self, BufRead, BufReader, Read},
+    iter,
     num::NonZero,
     panic::{self, AssertUnwindSafe},
     path::{Path, PathBuf},
@@ -14,17 +15,18 @@ use std::{
 };
 
 use resonate_core::{gaming, writer::Held};
-use rusqlite::{Connection, OpenFlags, Statement, params};
+use rusqlite::{Connection, OpenFlags, Statement, params, types::Null};
 use zstd::dict::EncoderDictionary;
 
 use super::{
     AMENDED_FILE, BLOCKS_INDEXED, FORMAT, MIRROR_FILE, SCHEMA,
     copy::{
-        Archive, ROW_LONGEST_BYTES, Row, SCHEMA_THE_COLUMNS_FOLLOW, TABLES, Table, fields,
-        row_read, table_named, unescaped,
+        Archive, FIELDS_SPLIT_BY, ROW_LONGEST_BYTES, Row, SCHEMA_THE_COLUMNS_FOLLOW, TABLES, Table,
+        field_read, row_read, table_named,
     },
     documents::{Builders, CODES_JOINED_BY, Document, rows_of, table_of, words_of},
     looked_up::{LookedUp, Shared, read_as_an_id, store_read},
+    offered::swept_snapshots,
     replacing::{Replacing, files_removed},
     tables::{Sequenced, TABLES_FILE, kept_beside_the_build},
     weighed::placed_by_weight,
@@ -34,7 +36,7 @@ use crate::{
 };
 
 pub const BLOCK_BYTES: usize = 64 * 1024;
-pub const BLOCKS_PACKED_AT: i32 = 9;
+pub const BLOCKS_PACKED_AT: i32 = 3;
 pub const DICTIONARY_BYTES: usize = 112 * 1024;
 pub const SAMPLED_BYTES: usize = 16 * 1024 * 1024;
 const ROWS_BETWEEN_LOOKS: u64 = 65_536;
@@ -45,6 +47,12 @@ const PLACED_FILE: &str = "musicbrainz.placed.sqlite";
 const BUILDING_FILE: &str = "musicbrainz.sqlite.building";
 const TABLES_BUILDING_FILE: &str = "musicbrainz.tables.sqlite.building";
 const BUILDING_LOCK: &str = "musicbrainz.building";
+const LEFT_BY_A_BUILD: [&str; 4] = [
+    STAGING_FILE,
+    PLACED_FILE,
+    BUILDING_FILE,
+    TABLES_BUILDING_FILE,
+];
 const STAGING_CACHE_KIB: i64 = 1024 * 1024;
 const WORDS_HELD_BEFORE_A_FLUSH: i64 = 64 * 1024 * 1024;
 pub(crate) const ROWS_WEIGHED_BY_ANALYZE: i64 = 4096;
@@ -211,21 +219,27 @@ pub struct Built {
     pub tables: Option<PathBuf>,
 }
 
+pub fn swept_beside_the_mirror(folder: &Path, _held: &Held) -> Result<()> {
+    for left in LEFT_BY_A_BUILD {
+        removed(&folder.join(left))?;
+    }
+    swept_snapshots(folder);
+    Ok(())
+}
+
 pub fn built_from(
     archives: &Archives,
     folder: &Path,
     keeping: Keeping,
     building: &Building,
-    _held: &Held,
+    held: &Held,
 ) -> Result<Built> {
     let staging_path = folder.join(STAGING_FILE);
     let placed_path = folder.join(PLACED_FILE);
     let building_path = folder.join(BUILDING_FILE);
     let tables_path = folder.join(TABLES_BUILDING_FILE);
 
-    for leftover in [&staging_path, &placed_path, &building_path, &tables_path] {
-        removed(leftover)?;
-    }
+    swept_beside_the_mirror(folder, held)?;
 
     let outcome = (|| {
         let staging = staged(&staging_path)?;
@@ -322,6 +336,23 @@ fn settled_stepping(
     folder: &Path,
     before: impl FnMut() -> io::Result<()>,
 ) -> Result<PathBuf> {
+    let landed = landed_stepping(built, folder, before);
+
+    if landed.is_err() {
+        for left in iter::once(&built.mirror).chain(&built.tables) {
+            if let Err(error) = removed(left) {
+                tracing::warn!(%error, "a copy that did not settle could not be removed");
+            }
+        }
+    }
+    landed
+}
+
+fn landed_stepping(
+    built: &Built,
+    folder: &Path,
+    before: impl FnMut() -> io::Result<()>,
+) -> Result<PathBuf> {
     let settled = folder.join(MIRROR_FILE);
     let tables = folder.join(TABLES_FILE);
     let mut replacing = Replacing::within(folder, before);
@@ -344,6 +375,7 @@ pub fn removed_beside_the_mirror(folder: &Path) -> Result<()> {
     for file in [AMENDED_FILE, TABLES_FILE] {
         removed(&folder.join(file))?;
     }
+    swept_snapshots(folder);
     Ok(())
 }
 
@@ -358,7 +390,8 @@ fn scratch(path: &Path, store: Store) -> Result<Connection> {
         .execute_batch(&format!(
             "PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; \
              PRAGMA locking_mode = EXCLUSIVE; PRAGMA cache_size = -{STAGING_CACHE_KIB}; \
-             PRAGMA temp_store = FILE;"
+             PRAGMA temp_store = FILE; PRAGMA threads = {sorters};",
+            sorters = all_cores_but(1)
         ))
         .map_err(Error::store(store, StoreOp::Configure))?;
     Ok(connection)
@@ -573,6 +606,7 @@ fn loaded(
     progress: &AtomicU64,
 ) -> Result<u64> {
     let wanted = table.columns.iter().max().map_or(0, |last| last + 1);
+    let numbered = table.numbered();
     let placeholders = vec!["?"; table.columns.len()].join(", ");
     let mut counted = 0_u64;
 
@@ -587,7 +621,6 @@ fn loaded(
             ))
             .map_err(Error::store(Store::Staging, StoreOp::Write))?;
         let mut line = Vec::new();
-        let mut values: Vec<Option<String>> = Vec::with_capacity(table.columns.len());
         let mut since_look = 0;
 
         loop {
@@ -608,20 +641,18 @@ fn loaded(
                 building.looked_at()?;
             }
 
-            let mut split = Vec::with_capacity(wanted);
+            let found = bound(&mut insert, table, &numbered, &line)
+                .map_err(Error::store(Store::Staging, StoreOp::Write))?;
 
-            fields(&line, &mut split);
-            if split.len() < wanted {
+            if found < wanted {
                 return Err(Error::Columns {
                     table: table.name,
-                    found: split.len(),
+                    found,
                     wanted,
                 });
             }
-            values.clear();
-            values.extend(table.columns.iter().map(|column| unescaped(split[*column])));
             insert
-                .execute(rusqlite::params_from_iter(values.iter()))
+                .raw_execute()
                 .map_err(Error::store(Store::Staging, StoreOp::Write))?;
             counted += 1;
             if counted.is_multiple_of(ROWS_BETWEEN_LOOKS) {
@@ -640,6 +671,34 @@ fn loaded(
         .execute_batch("COMMIT")
         .map_err(Error::store(Store::Staging, StoreOp::Write))?;
     Ok(counted)
+}
+
+fn bound(
+    insert: &mut Statement<'_>,
+    table: &Table,
+    numbered: &[bool],
+    line: &[u8],
+) -> rusqlite::Result<usize> {
+    let mut kept = table.columns.iter().zip(numbered).enumerate().peekable();
+    let mut found = 0;
+
+    for (at, field) in line.split(|byte| *byte == FIELDS_SPLIT_BY).enumerate() {
+        found = at + 1;
+
+        let Some((place, (_, numbered))) = kept.next_if(|(_, (column, _))| **column == at) else {
+            continue;
+        };
+        let place = place + 1;
+
+        match field_read(field) {
+            None => insert.raw_bind_parameter(place, Null)?,
+            Some(text) => match numbered.then(|| text.parse::<i64>().ok()).flatten() {
+                Some(number) => insert.raw_bind_parameter(place, number)?,
+                None => insert.raw_bind_parameter(place, &*text)?,
+            },
+        }
+    }
+    Ok(found)
 }
 
 fn indexed(staging: &Connection, building: &Building) -> Result<()> {
@@ -1665,6 +1724,55 @@ mod tests {
                 (3, Some(String::new())),
             ]
         );
+    }
+
+    #[test]
+    fn a_number_bound_as_one_is_kept_as_the_text_read_as_a_number_would_be() {
+        let staging = laid_out();
+        let ids = [
+            "7",
+            "+5",
+            "-0",
+            "007",
+            "1e3",
+            " 12",
+            "12 ",
+            "0x10",
+            "x",
+            "",
+            "1.5",
+            "9223372036854775807",
+            "9223372036854775808",
+            "-9223372036854775809",
+        ];
+        let rows: String = ids
+            .iter()
+            .map(|id| format!("{id}\tgid\tname\tx\n"))
+            .collect();
+
+        read(rows.as_bytes(), &staging).expect("the rows");
+        staging
+            .execute_batch("CREATE TABLE asked (id INTEGER, name TEXT);")
+            .expect("a table read as text");
+        for id in ids {
+            staging
+                .execute("INSERT INTO asked VALUES (?1, 'name')", [id])
+                .expect("a row read as text");
+        }
+
+        let kept = |table: &str| -> Vec<(String, String)> {
+            staging
+                .prepare(&format!(
+                    "SELECT typeof(id), quote(id) FROM {table} ORDER BY rowid"
+                ))
+                .expect("a statement")
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .expect("the rows")
+                .collect::<std::result::Result<_, _>>()
+                .expect("every row")
+        };
+
+        assert_eq!(kept("area"), kept("asked"));
     }
 
     #[test]

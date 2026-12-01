@@ -25,6 +25,7 @@ use resonate_musicbrainz::{
     Mirror, Mirrored, PacketApplied, Peers, Phase, Replicated, Replicating, built_from,
     download::{self, CORE_ARCHIVE, DERIVED_ARCHIVE},
     held_for_building, mirror_in, removed_beside_the_mirror, replicated, settled,
+    swept_beside_the_mirror,
 };
 
 use crate::{Error, Result, config, config::Config, metered, words};
@@ -143,6 +144,45 @@ pub fn follow(config: &Config, on: bool) {
     } else {
         stop_building();
         mirrored.hold(None);
+        sweep_in_the_background(config);
+    }
+}
+
+#[cfg(feature = "ui")]
+fn sweep_in_the_background(config: &Config) {
+    let Ok(folder) = folder() else {
+        return;
+    };
+    let mirroring = current(config).is_on(Switch::MusicbrainzMirror);
+
+    let spawned = thread::Builder::new()
+        .name("resonate-musicbrainz-sweep".to_owned())
+        .spawn(move || swept_in(&folder, mirroring));
+
+    if let Err(error) = spawned {
+        tracing::debug!(%error, "what a build of MusicBrainz left could not be swept");
+    }
+}
+
+#[cfg(feature = "ui")]
+fn swept_in(folder: &Path, mirroring: bool) {
+    if !folder.is_dir() {
+        return;
+    }
+
+    let held = match held_for_building(folder) {
+        Ok(held) => held,
+        Err(error) => {
+            tracing::debug!(%error, "a build of MusicBrainz is under way, so nothing is swept");
+            return;
+        }
+    };
+
+    if let Err(error) = swept_beside_the_mirror(folder, &held) {
+        tracing::warn!(%error, "what a build of MusicBrainz left could not be swept");
+    }
+    if !mirroring {
+        download::forget_downloads(folder);
     }
 }
 
@@ -600,6 +640,12 @@ pub fn build_in_the_background(config: &Config) -> bool {
 
             ended(built, dump.as_deref(), folder().ok().as_deref());
             *BUILDING.lock() = None;
+            if let Ok(folder) = folder() {
+                swept_in(
+                    &folder,
+                    self::current(&config).is_on(Switch::MusicbrainzMirror),
+                );
+            }
         });
 
     if let Err(error) = spawned {
@@ -690,6 +736,7 @@ pub fn keep_fresh(config: &Config) {
     if BUILDING.lock().is_some() {
         return;
     }
+    sweep_in_the_background(config);
 
     let built = mirrored(config).held().map(|mirror| mirror.made().clone());
     let lookups = metered::for_lookups(config);
@@ -730,10 +777,11 @@ pub fn keep_fresh(config: &Config) {
 
 pub fn remove(config: &Config) -> Result<bool> {
     let folder = folder()?;
-    let _held = held_for_building(&folder).map_err(failed)?;
+    let held = held_for_building(&folder).map_err(failed)?;
 
     mirrored(config).hold(None);
     download::forget_downloads(&folder);
+    swept_beside_the_mirror(&folder, &held).map_err(failed)?;
     removed_beside_the_mirror(&folder).map_err(failed)?;
 
     let path = mirror_in(&folder);
@@ -1726,6 +1774,46 @@ mod tests {
     #[cfg(feature = "ui")]
     fn cancelled() -> Result<PathBuf> {
         Err(failed(resonate_musicbrainz::Error::Cancelled))
+    }
+
+    #[cfg(feature = "ui")]
+    fn left_by_a_killed_build(folder: &Path) -> [PathBuf; 2] {
+        let staging = folder.join("musicbrainz.staging.sqlite");
+        let download = folder.join("downloads").join("20261111-002335");
+
+        fs::create_dir_all(&download).expect("a download folder");
+        fs::write(&staging, b"left by a build that was killed").expect("a staging file");
+        fs::write(download.join(format!("{CORE_ARCHIVE}.part")), b"part").expect("a part");
+        [staging, download]
+    }
+
+    #[cfg(feature = "ui")]
+    #[test]
+    fn a_killed_build_is_swept_once_none_runs_and_its_downloads_go_once_the_copy_is_off() {
+        let folder = a_folder("swept");
+        let [staging, download] = left_by_a_killed_build(&folder);
+
+        let held = held_for_building(&folder).expect("a build under way");
+
+        swept_in(&folder, false);
+
+        let swept_while_building = !staging.exists() || !download.exists();
+
+        drop(held);
+        swept_in(&folder, true);
+
+        let staging_left = staging.exists();
+        let download_kept_while_on = download.exists();
+
+        swept_in(&folder, false);
+
+        let download_left_once_off = download.exists();
+        let _ = fs::remove_dir_all(&folder);
+
+        assert!(!swept_while_building);
+        assert!(!staging_left);
+        assert!(download_kept_while_on);
+        assert!(!download_left_once_off);
     }
 
     #[cfg(feature = "ui")]

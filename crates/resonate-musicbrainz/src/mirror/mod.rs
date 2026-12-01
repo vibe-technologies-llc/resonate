@@ -30,7 +30,7 @@ pub use self::{
     amended::{AMENDED_FILE, AmendedTo},
     import::{
         Archives, Building, Built, Keeping, Phase, built_from, held_for_building,
-        removed_beside_the_mirror, settled,
+        removed_beside_the_mirror, settled, swept_beside_the_mirror,
     },
     offered::{
         CopyPart, Offered, OfferedFile, exported_after, received_amendments, received_copy,

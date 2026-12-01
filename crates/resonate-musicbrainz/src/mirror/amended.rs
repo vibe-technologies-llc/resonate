@@ -4,14 +4,16 @@ use resonate_core::Mbid;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use zstd::dict::EncoderDictionary;
 
-use super::documents::{Document, words_of};
+use super::{
+    documents::{Document, words_of},
+    import::BLOCKS_PACKED_AT,
+};
 use crate::{
     Entity, Error, PackOp, Result, Store, StoreOp,
     wire::{MBID_BYTES, mbid_bytes},
 };
 
 pub const AMENDED_FILE: &str = "musicbrainz.amended.sqlite";
-pub const AMENDED_PACKED_AT: i32 = 9;
 pub(crate) const WAITED_FOR_A_WRITER: Duration = Duration::from_secs(5);
 
 pub(crate) const AMENDED_SCHEMA: &str = "
@@ -194,12 +196,7 @@ pub(crate) fn prepared_for_amending(
 ) -> Vec<(Entity, EncoderDictionary<'static>)> {
     dictionaries
         .iter()
-        .map(|(kind, dictionary)| {
-            (
-                *kind,
-                EncoderDictionary::copy(dictionary, AMENDED_PACKED_AT),
-            )
-        })
+        .map(|(kind, dictionary)| (*kind, EncoderDictionary::copy(dictionary, BLOCKS_PACKED_AT)))
         .collect()
 }
 
@@ -213,7 +210,7 @@ impl Amending<'_> {
             Some((_, dictionary)) => {
                 zstd::bulk::Compressor::with_prepared_dictionary(dictionary).map_err(pack)?
             }
-            None => zstd::bulk::Compressor::new(AMENDED_PACKED_AT).map_err(pack)?,
+            None => zstd::bulk::Compressor::new(BLOCKS_PACKED_AT).map_err(pack)?,
         };
         compressor.compress(bytes).map_err(pack)
     }

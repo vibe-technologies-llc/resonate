@@ -114,7 +114,7 @@ decodes both and requires a decoded value to read back as itself.
 `mbdump-derived.tar.bz2` (`decoded_across`, `mibz2`'s `BzReader::parallel` on every core but `THREADS_THE_READ_KEEPS`,
 the one parsing and inserting and the decoder's own reader, then `tar`) and reads each
 table `copy::TABLES` names as PostgreSQL COPY text. A field is tab-separated, `\N` is null, and
-backslash escapes are read, octal and hex included (`\x` with no hex digit is an `x`, as PostgreSQL reads it). A row that is short of the projected columns is `Error::Columns`, and a final row with no line end is `Error::CutRow`, since PostgreSQL ends every row with one: a cut table is refused, never half kept. A row is read by `row_read`, up to `ROW_LONGEST_BYTES` (8 MiB) so the allocation itself is bounded, and a longer one is `Error::RowTooLong`; an entry the import does not read is read through `drained`, which looks at the cancel as it goes (`an_entry_nobody_wants_is_read_through_checking_the_cancel_it_is_handed`). Only the projected columns go into
+backslash escapes are read, octal and hex included (`\x` with no hex digit is an `x`, as PostgreSQL reads it). A row's projected fields are bound straight into the insert as they are split (`bound`, `field_read` borrowing a field with no escape), an `INTEGER` column's as a number where its text reads as one and as the text otherwise, which SQLite's affinity keeps exactly as it would the text (`a_number_bound_as_one_is_kept_as_the_text_read_as_a_number_would_be`), so a row allocates nothing but an escaped field; the projected columns ascend as a row holds them (`every_table_keeps_its_columns_in_the_order_a_row_holds_them`). A row that is short of the projected columns is `Error::Columns`, and a final row with no line end is `Error::CutRow`, since PostgreSQL ends every row with one: a cut table is refused, never half kept. A row is read by `row_read`, up to `ROW_LONGEST_BYTES` (8 MiB) so the allocation itself is bounded, and a longer one is `Error::RowTooLong`; an entry the import does not read is read through `drained`, which looks at the cancel as it goes (`an_entry_nobody_wants_is_read_through_checking_the_cancel_it_is_handed`). Only the projected columns go into
 `musicbrainz.staging.sqlite`.
 
 - **Column positions follow MusicBrainz's `CreateTables.sql`** at schema sequence 31
@@ -130,6 +130,10 @@ backslash escapes are read, octal and hex included (`\x` with no hex digit is an
   of its archive or a sequence file) must be a regular file, else `EntryNotAFile`, and come once,
   else `EntryTwice`: a link named `mbdump/artist` is no present, empty table and a repeated entry
   is never loaded twice (`a_table_held_as_a_link_is_refused_and_so_is_one_held_twice`).
+- **A sort runs on the cores.** The staging, the placement file and the copy are opened with
+  `PRAGMA threads` of every core but one (SQLite takes at most 8), so a sort too large for the cache
+  (an index of `copy::TABLES`, the placed tracks, the settling's ordered inserts) sorts its runs on
+  worker threads.
 - **The staging is indexed, then the small tables are read into memory** (`LookedUp`: names of
   types, credits, release groups and releases by id, about a gigabyte for the full export). The
   documents are then written kind by kind.
@@ -181,10 +185,19 @@ backslash escapes are read, octal and hex included (`\x` with no hex digit is an
 - **Blocks.** Documents are packed into blocks of about `BLOCK_BYTES` (64 KiB), each addressed by
   the ordinal of its first document. Each kind has its own zstd dictionary, trained on the first
   `SAMPLED_BYTES` of that kind.
-- **Packing.** Blocks are packed at `BLOCKS_PACKED_AT` on every core but one. A kind's dictionary
-  is digested once, as an `EncoderDictionary` every worker shares, never once a block: digesting a
-  112 KiB dictionary at that level costs about what packing the block does. Replication's
-  amendments do the same (`prepared_for_amending`, once a replication).
+- **Packing.** Blocks are packed at `BLOCKS_PACKED_AT` (zstd level 3) on every core but one. A kind's
+  dictionary is digested once, as an `EncoderDictionary` every worker shares, never once a block:
+  digesting a 112 KiB dictionary costs about what packing the block does. Replication's amendments
+  pack at the same constant (`prepared_for_amending`, once a replication). The level only says how
+  hard the packer looks for matches; a frame of any level unpacks the same way and nothing reads or
+  compares the level, so a copy packed at 9 reads as before and no `FORMAT` step was owed. Level 3
+  over 9, measured on the documents of MetaBrainz's sample export of 2026-12-01 (3.3 million
+  documents, 509 MB unpacked) with their trained dictionaries: the blocks grow 5.6 per cent (203 to
+  215 MB) and the whole copy 2.5 per cent (455 to 466 MB), and packing takes a third of the time
+  (5.2 to 2.2 s on one core, 0.61 to 0.20 s on fifteen). The full copy of 10.3 GB at 9 is so
+  about 10.6 GB at 3, inside the 12 GB a phone keeps room for (`ROOM_A_COPY_TAKES`, `mobile.md`).
+  A context kept by each worker across its blocks measured no faster than one made a block, so each
+  block still makes its own.
 - **Indexes.** An MBID (`entities`), an ISRC (`isrcs`) or a barcode (`barcodes`) leads to an
   ordinal. The contentless, `detail=none` FTS5 tables of folded words (`recording_words`,
   `release_words`, `group_words`, `artist_words`) lead to it too, through a rowid that places the
@@ -265,9 +278,23 @@ changes*).
 
 - **The hold.** `held_for_building` holds `musicbrainz.building` (`writer::Held::taken_over`); a
   second build is `AlreadyBuilding`.
-- **Before.** Leftover staging and a `.building` file, from a run that died, are removed first.
+- **Nothing a build makes outlives it.** `swept_beside_the_mirror`, under the hold, removes what
+  a build or an offer that was killed leaves: the staging, the placement file, a
+  `musicbrainz.sqlite.building` and `musicbrainz.tables.sqlite.building`, each with its
+  `-journal`, `-wal` and `-shm`, and an offered snapshot whose writer is gone. Every build sweeps
+  first; the window sweeps as it starts, when the copy is turned off and when a background build
+  ends (the binary's `swept_in`, which passes over a folder whose hold another build has); `--remove`
+  sweeps beside removing the copy. The hold's own file, `musicbrainz.building`, stays: removing a
+  lock file another process may already have opened would let two builds hold two files
+  (`a_finished_build_leaves_its_copy_its_tables_where_kept_and_its_hold_alone`,
+  `a_cancelled_build_leaves_nothing_it_made`,
+  `a_build_failing_while_it_writes_the_copy_leaves_nothing_it_made`,
+  `what_a_killed_build_left_is_swept_by_the_next_build`,
+  `what_a_killed_build_left_is_swept_without_a_build_and_a_copy_held_stays`,
+  `a_killed_build_is_swept_once_none_runs_and_its_downloads_go_once_the_copy_is_off`).
 - **After.** The new store is `musicbrainz.sqlite.building` until `settled` puts it in place. The
-  staging and placement files are removed whatever happened, and a build refused part-way (an archive cut, a schema it does not read, a row past the longest, a short row) leaves the copy held byte for byte, answering as before, with nothing staged beside it
+  staging and placement files are removed whatever happened, a settling that fails removes the
+  `.building` files it did not put in place, and a build refused part-way (an archive cut, a schema it does not read, a row past the longest, a short row) leaves the copy held byte for byte, answering as before, with nothing staged beside it
   (`an_archive_cut_mid_stream_is_refused_and_the_copy_held_goes_on_answering`,
   `a_schema_the_reader_does_not_read_is_refused_over_a_copy_held_which_goes_on_answering`,
   `a_row_past_the_longest_is_refused_over_a_copy_held_which_goes_on_answering`,
@@ -322,6 +349,21 @@ weight took 0.01 to 0.03 ms, as unranked did, and its 64 were the heaviest withi
 where an ordinal took 4, and the build writes the words to the placement file once more before
 inserting them.
 
+**What a build costs now, measured on MetaBrainz's sample export of 2026-12-01** (the 33 tables
+the build reads, 693 MB of COPY text, 3.3 million documents, mostly recordings; sixteen cores on a
+quiet machine, the `profiling` build, three runs each): 24.8 to 25.6 s before level 3, the bound
+rows and the sorting threads, 23.5 to 23.6 s after. Reading the export went from 3.7 to 2.5 s; indexing
+(1.6 s), placing (1.3 s), writing (10.4 s, the four dictionaries' training about a quarter of it at
+a cost that does not grow with the export, the writing thread's inserts most of the rest) and
+settling (7.6 s, the recordings' words 5 of it) were unchanged at this size, since their sorts fit
+the cache. The sorting threads pay where a sort does not: over 12 million synthetic track rows an
+index as wide as the track's took 8.9 s on one thread and 6.4 to 7.3 s on them, the placed tracks'
+ordered insert 9.8 s and 7.4 to 7.8 s. A copy built now holds byte for byte what one built before
+held (`a_copy_built_from_a_synthetic_export_holds_what_the_build_wrote_before_it_was_made_faster`
+pins digests of every unpacked block, index row and word row of a generated export, taken from the
+build before; a change meant to alter a document pins them again). The full export has not been
+built since its 71 minutes above.
+
 **A mirror is a cache rebuilt from the dump, not stored data.** A file of another `FORMAT` is
 `MirrorFormat`, left serving nothing until the next build replaces it. No migration is owed, since
 the export it came from is the source.
@@ -363,8 +405,12 @@ from its own host through nginx's internal redirect, never a `Location` elsewher
      (`a_whole_part_the_server_answers_past_the_end_is_verified_or_fetched_again`).
 3. Older dumps' folders are removed.
 
-What was downloaded goes once the build lands (`forget_downloads`). A build `--from` a folder
-leaves that folder alone.
+What was downloaded goes once the build lands (`forget_downloads`). A build that fails or is
+stopped keeps it: the next start builds a failed export again from the verified archives, and a
+stopped one resumes its `.part` downloads when built again, so neither fetches 7.5 GB twice; a newer
+export removes the older one's folder as it is fetched. Once the copy is turned off the downloads go
+too (`swept_in`), since no build would read them. A build `--from` a folder leaves that folder
+alone.
 
 **The binary keeps it fresh.** With `musicbrainz-mirror` on and `online` on, the window looks at
 start (`musicbrainz::keep_fresh`). With no copy, or a copy built over `LOOKED_AT_AGAIN_AFTER`
@@ -453,7 +499,7 @@ then their own. `REPLICATION_SEQUENCE` naming another number than the one asked 
   through the same `Builders` the build uses, over a `LookedUp::asking` that reads names and
   credits per id instead of holding them, so a replicated document is shaped as a built one is.
 - **The copy is never edited; the amendments stand beside it.** `AMENDED_FILE` holds every
-  rewritten document (`Amending::rewritten`, packed at `AMENDED_PACKED_AT` with the copy's own
+  rewritten document (`Amending::rewritten`, packed at `BLOCKS_PACKED_AT` with the copy's own
   dictionaries) or the mark that it is gone (`Amending::gone`), with its own ISRC, barcode and word
   tables, and `amended_from` (the dump, the last packet applied, when). `Mirror` opens it beside the
   copy for the same dump alone (`Amended::open`): a lookup asks it first, and a base document it
@@ -552,8 +598,9 @@ then their own. `REPLICATION_SEQUENCE` naming another number than the one asked 
 `OfferedFile` reading it): `CopyPart::TheCopy` is the copy's own file, immutable for its dump, read
 as it stands; `CopyPart::ItsAmendments` is a `VACUUM INTO` snapshot of the amended file beside it,
 named `musicbrainz.amended.offered-<pid>-<n>.sqlite`, held under `writer::Held` while read and
-removed when the `OfferedFile` drops, a snapshot whose writer is gone swept by the next offer
-(`writer_of`); a copy following no changes offers no amendments. SQLite writes and reads the held
+removed when the `OfferedFile` drops, a snapshot whose writer is gone swept by the next offer,
+whether or not the copy follows any changes, by a build and by a removal (`swept_snapshots`,
+`writer_of`); a copy following no changes offers no amendments. SQLite writes and reads the held
 snapshot through a `nolock` URI (`unlocked_uri_of`, every letter of the path but `/-_.~`
 percent-escaped), and the amended file it is taken from waits for a writer as `Amended` does: on
 macOS a `flock` and SQLite's own `fcntl` locks are one lock, so the hold made its own snapshot busy

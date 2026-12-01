@@ -23,7 +23,7 @@ pub use crate::{
         removed_beside_the_mirror, removed_copy,
         replicated::{PACKETS_A_BATCH, Packet, Replicated, packet_read, replicated},
         replicating::{PacketApplied, Replicating, ReplicationStanding, ReplicationStep},
-        settled,
+        settled, swept_beside_the_mirror,
     },
 };
 

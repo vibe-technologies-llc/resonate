@@ -78,10 +78,10 @@ fn prolific_releases() -> Vec<String> {
         .collect()
 }
 
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(pub(crate) PathBuf);
 
 impl Scratch {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let path = std::env::temp_dir().join(format!(
             "resonate-musicbrainz-{name}-{}",
             std::process::id()
@@ -99,7 +99,7 @@ impl Drop for Scratch {
     }
 }
 
-fn line(width: usize, set: &[(usize, &str)]) -> String {
+pub(crate) fn line(width: usize, set: &[(usize, &str)]) -> String {
     let mut fields = vec!["\\N".to_owned(); width];
 
     for (at, value) in set {
@@ -154,7 +154,7 @@ const STAMPED: Stamped = Stamped {
     schema: SCHEMA,
 };
 
-fn archive(path: &Path, tables: &[(&str, Vec<String>)]) {
+pub(crate) fn archive(path: &Path, tables: &[(&str, Vec<String>)]) {
     archive_then(path, STAMPED, tables, |_| {});
 }
 
@@ -187,7 +187,7 @@ fn archive_then(
     archived_then(file, &files, then);
 }
 
-fn dump(into: &Path) -> Archives {
+pub(crate) fn dump(into: &Path) -> Archives {
     dump_beside(into, &[])
 }
 
@@ -433,7 +433,7 @@ fn derived_tables() -> Vec<(&'static str, Vec<String>)> {
     ]
 }
 
-fn archives_in(into: &Path) -> Archives {
+pub(crate) fn archives_in(into: &Path) -> Archives {
     Archives {
         core: into.join("mbdump.tar.bz2"),
         derived: into.join("mbdump-derived.tar.bz2"),
@@ -441,7 +441,7 @@ fn archives_in(into: &Path) -> Archives {
     }
 }
 
-fn dump_beside(into: &Path, beside: &[(&str, Vec<String>)]) -> Archives {
+pub(crate) fn dump_beside(into: &Path, beside: &[(&str, Vec<String>)]) -> Archives {
     let archives = archives_in(into);
 
     archive(&archives.core, &core_tables(beside));
@@ -503,7 +503,7 @@ const FAR_RECORDING: &str = "0a1ac1a2-6b8f-4e2a-9bc6-1f1c6f9d0099";
 const FAR_ARTIST: &str = "8ed2e0b3-aa4c-4e13-bec3-dc7393420099";
 const A_REFUSAL_TAKES_AT_MOST: Duration = Duration::from_secs(60);
 
-fn far_recording(id: &str) -> String {
+pub(crate) fn far_recording(id: &str) -> String {
     line(
         9,
         &[

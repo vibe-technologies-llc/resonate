@@ -717,6 +717,7 @@ mod tests {
     struct Offer {
         dump: &'static str,
         gated: bool,
+        damaged: bool,
     }
 
     struct Phone {
@@ -782,7 +783,12 @@ mod tests {
         fs::create_dir_all(&folder).expect("a test folder");
 
         let key = SyncKey::minted().expect("a key");
-        let copy = a_copy_of(&folder, offer.dump);
+        let made = a_copy_of(&folder, offer.dump);
+        let copy = if offer.damaged {
+            vec![0; made.len()]
+        } else {
+            made
+        };
         let (gate, gated) = std_mpsc::channel();
 
         let offers = Arc::new(OffersACopy {
@@ -889,7 +895,11 @@ mod tests {
     }
 
     fn whole(dump: &'static str) -> Offer {
-        Offer { dump, gated: false }
+        Offer {
+            dump,
+            gated: false,
+            damaged: false,
+        }
     }
 
     #[test]
@@ -910,6 +920,7 @@ mod tests {
         assert_eq!(kept, offered.copy);
         assert!(player.syncing.copied.mirrored.held().is_some());
         assert!(!offered.kept_here().join(COPY_RECEIVED).exists());
+        assert!(!offered.kept_here().join(COPY_NOTED).exists());
 
         player.sync_stop();
         player.remove_musicbrainz_copy().expect("the copy removed");
@@ -1019,6 +1030,33 @@ mod tests {
     }
 
     #[test]
+    fn a_received_file_that_is_no_copy_goes_with_its_note_and_the_copy_held_stays() {
+        let offered = a_desk_offers(
+            Offer {
+                dump: DUMP,
+                gated: false,
+                damaged: true,
+            },
+            looked_at_by_a_phone_holding(EARLIER_DUMP, roomy),
+            "damaged",
+        );
+        let player = &offered.harness.player;
+        let reaching = player.copy_reaching();
+        let devices = offered.devices_met();
+
+        let looked = player.syncing.copied.looked_for(&reaching, &devices, false);
+        let kept = fs::read(mirror_in(&offered.kept_here())).expect("the copy held");
+
+        player.sync_stop();
+
+        assert_eq!(looked, Looked::Unheld);
+        assert_eq!(offered.held_dump().as_deref(), Some(EARLIER_DUMP));
+        assert_eq!(Some(kept), offered.held_before.clone());
+        assert!(!offered.kept_here().join(COPY_RECEIVED).exists());
+        assert!(!offered.kept_here().join(COPY_NOTED).exists());
+    }
+
+    #[test]
     fn a_later_export_with_room_beside_the_copy_replaces_it() {
         let offered = a_desk_offers(
             whole(DUMP),
@@ -1043,6 +1081,7 @@ mod tests {
         assert_eq!(offered.held_dump().as_deref(), Some(DUMP));
         assert_eq!(kept, offered.copy);
         assert!(!offered.kept_here().join(COPY_RECEIVED).exists());
+        assert!(!offered.kept_here().join(COPY_NOTED).exists());
     }
 
     #[test]
@@ -1052,6 +1091,7 @@ mod tests {
             Offer {
                 dump: DUMP,
                 gated: true,
+                damaged: false,
             },
             kept_by_a_phone_with(roomy),
             "removed",

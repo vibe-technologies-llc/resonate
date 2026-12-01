@@ -108,15 +108,14 @@ impl Mirror {
     }
 
     fn offered_amendments(&self) -> Result<Option<Offered>> {
-        if self.amended_to().is_none() {
-            return Ok(None);
-        }
-
         let Some(folder) = self.path().parent() else {
             return Ok(None);
         };
 
         swept_snapshots(folder);
+        if self.amended_to().is_none() {
+            return Ok(None);
+        }
 
         let snapshot = folder.join(format!(
             "{SNAPSHOT_STEM}{}-{}{SNAPSHOT_EXTENSION}",
@@ -195,7 +194,7 @@ fn unlocked_uri_of(path: &Path) -> String {
     uri
 }
 
-fn swept_snapshots(folder: &Path) {
+pub(crate) fn swept_snapshots(folder: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };

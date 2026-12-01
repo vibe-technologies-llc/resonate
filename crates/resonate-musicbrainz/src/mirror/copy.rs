@@ -1,4 +1,7 @@
-use std::io::{self, BufRead, Read};
+use std::{
+    borrow::Cow,
+    io::{self, BufRead, Read},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Archive {
@@ -16,15 +19,24 @@ pub struct Table {
 }
 
 pub const NULL: &[u8] = b"\\N";
+pub const FIELDS_SPLIT_BY: u8 = b'\t';
 pub const SCHEMA_THE_COLUMNS_FOLLOW: u32 = 31;
 
 const IDENTIFIED_BY: &str = "id";
+const NUMBERED_AS: &str = "INTEGER";
 
 impl Table {
     pub fn laid_names(&self) -> impl Iterator<Item = &'static str> {
         self.laid
             .split(',')
             .filter_map(|column| column.split_whitespace().next())
+    }
+
+    pub fn numbered(&self) -> Vec<bool> {
+        self.laid
+            .split(',')
+            .map(|column| column.split_whitespace().nth(1) == Some(NUMBERED_AS))
+            .collect()
     }
 
     pub fn identified(&self) -> bool {
@@ -401,15 +413,19 @@ pub fn row_read(rows: &mut impl BufRead, line: &mut Vec<u8>) -> io::Result<Row> 
 
 pub fn fields<'a>(line: &'a [u8], into: &mut Vec<&'a [u8]>) {
     into.clear();
-    into.extend(line.split(|byte| *byte == b'\t'));
+    into.extend(line.split(|byte| *byte == FIELDS_SPLIT_BY));
 }
 
 pub fn unescaped(field: &[u8]) -> Option<String> {
+    field_read(field).map(Cow::into_owned)
+}
+
+pub fn field_read(field: &[u8]) -> Option<Cow<'_, str>> {
     if field == NULL {
         return None;
     }
     if !field.contains(&b'\\') {
-        return Some(String::from_utf8_lossy(field).into_owned());
+        return Some(String::from_utf8_lossy(field));
     }
 
     let mut plain = Vec::with_capacity(field.len());
@@ -469,7 +485,7 @@ pub fn unescaped(field: &[u8]) -> Option<String> {
             other => plain.push(other),
         }
     }
-    Some(String::from_utf8_lossy(&plain).into_owned())
+    Some(Cow::Owned(String::from_utf8_lossy(&plain).into_owned()))
 }
 
 #[cfg(test)]
@@ -526,6 +542,27 @@ mod tests {
             );
             assert_eq!(table.columns.len(), table.named.len(), "{}", table.name);
         }
+    }
+
+    #[test]
+    fn every_table_keeps_its_columns_in_the_order_a_row_holds_them() {
+        for table in TABLES {
+            assert!(
+                table.columns.windows(2).all(|pair| pair[0] < pair[1]),
+                "{}",
+                table.name
+            );
+        }
+    }
+
+    #[test]
+    fn a_column_laid_out_as_an_integer_is_numbered_and_one_of_text_is_not() {
+        let release = table_called("release").expect("the release table");
+
+        assert_eq!(
+            release.numbered(),
+            [true, false, false, true, true, true, false, false]
+        );
     }
 
     #[test]

@@ -663,14 +663,18 @@ export that fits beside it (`an_earlier_export_offered_leaves_the_copy_held_as_i
 `a_later_export_with_room_beside_the_copy_replaces_it`). A copy
 received whole into `musicbrainz.sqlite.received` (resumed from a `.received-from` note across
 calls and restarts) is opened as a `Mirror` before `received_copy` renames it over `MIRROR_FILE`,
-removing the amendments of the dump before; then `ExportPart::Amendments` is asked (at once, and
+removing the amendments of the dump before. The note goes once the file is whole, and a file that
+is no copy is removed, so neither outlives a landing or a refusal
+(`a_received_file_that_is_no_copy_goes_with_its_note_and_the_copy_held_stays`); a part is kept
+only while it may be resumed. Then `ExportPart::Amendments` is asked (at once, and
 every `AMENDMENTS_ASKED_EVERY`, an hour, counted from the last request actually made by `AmendmentTimer`, so a wake that
 finds the copy unchanged inside the hour asks for none and neither restarts the hour nor rests longer than what is left of it:
 `wakes_within_the_hour_that_ask_for_nothing_leave_the_next_due_tick_asking`,
 `a_look_not_yet_due_for_amendments_asks_for_none_and_one_due_asks`), landing through `received_amendments`, which refuses a
 file not of the copy's dump (`AmendmentsOfAnotherExport`). The `Mirrored` is swapped as each lands,
 so lookups answer from it at once. Before a copy is fetched `room_in` (`fs4::available_space`) must
-leave `ROOM_LEFT_AT_LEAST` (2 GB) past `ROOM_A_COPY_TAKES` (12 GB) less what is already received,
+leave `ROOM_LEFT_AT_LEAST` (2 GB) past `ROOM_A_COPY_TAKES` (12 GB, the copy being about 10.6 GB at zstd
+level 3, `musicbrainz.md`) less what is already received,
 else `MusicbrainzCopyStanding::NoRoom`; the tests weigh it through `Copied::measures_room_by`, so
 whether a copy is fetched never rests on the room left on the machine running them
 (`a_phone_without_room_for_a_copy_asks_no_desk_for_one`). Nothing is asked again for `LOOKED_AT_AGAIN_AFTER` (5
