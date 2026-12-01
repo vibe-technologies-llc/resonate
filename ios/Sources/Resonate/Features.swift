@@ -35,6 +35,7 @@ final class Features {
     private static let syncForeground: Duration = .seconds(2)
     private static let syncBackground: Duration = .seconds(30)
     private static let syncAsked: Duration = .seconds(1)
+    private static let musicbrainzCopyFollowed: Duration = .seconds(1)
     private static let visualizerFrame: Duration = .milliseconds(33)
     private static let loudnessFrame: Duration = .milliseconds(50)
     private static let visualizerRetry: Duration = .seconds(2)
@@ -635,6 +636,16 @@ final class Features {
         }
     }
 
+    func followMusicbrainzCopy() async {
+        while !Task.isCancelled {
+            guard let native = try? await library.player() else { return }
+            guard let copy = try? await Work.aside({ native.musicbrainzCopy() }) else { return }
+            if musicbrainzCopy != copy { musicbrainzCopy = copy }
+            guard copy.standing == .receiving else { return }
+            try? await Task.sleep(for: Self.musicbrainzCopyFollowed)
+        }
+    }
+
     func removeMusicbrainzCopy() {
         work { [weak self] native in
             let copy = try await Work.aside {
@@ -643,7 +654,7 @@ final class Features {
             }
             self?.musicbrainzCopy = copy
             if let config = self?.syncConfig { self?.saveSync(config.afterMusicbrainzCopyRemoved()) }
-            self?.library.notice(said("sync.musicbrainz.removed"))
+            self?.library.notice(said("musicbrainz.copy.removed"))
         }
     }
 

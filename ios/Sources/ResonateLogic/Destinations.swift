@@ -42,6 +42,7 @@ public enum Destination: Hashable, Codable, Sendable {
     case listeningTest
     case otherOutputs
     case enrichment
+    case musicbrainzCopy
     case searchHistory
     case notices
     case syncSongs
@@ -72,7 +73,7 @@ public enum Destination: Hashable, Codable, Sendable {
         switch self {
         case .sound, .processing, .playback, .output, .scrobbling, .spotify, .providers, .sync, .server, .folders, .appearance,
             .background, .headphoneCorrection, .microphoneMeasurement, .roomCorrection, .listeningTest, .otherOutputs,
-            .enrichment, .storage, .searchHistory, .notices, .syncSongs, .syncConnection, .syncControl, .syncDevice:
+            .enrichment, .musicbrainzCopy, .storage, .searchHistory, .notices, .syncSongs, .syncConnection, .syncControl, .syncDevice:
             true
         default: false
         }

@@ -44,6 +44,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
     case sleepTimer
     case folders
     case enrichment
+    case musicbrainzCopy
     case storage
     case online
     case explore
@@ -69,7 +70,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .equaliser, .headphoneCorrection, .microphoneMeasurement, .roomCorrection, .listeningTest, .otherOutputs,
             .processing, .output, .playback, .sleepTimer:
             .sound
-        case .folders, .enrichment, .storage: .library
+        case .folders, .enrichment, .musicbrainzCopy, .storage: .library
         case .online, .explore, .providers, .server, .scrobbling, .spotify: .online
         case .sync, .syncSongs, .syncConnection, .syncControl: .devices
         case .accent, .background: .appearance
@@ -99,6 +100,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .sleepTimer: .sleepTimer
         case .folders: .page(.folders)
         case .enrichment: .page(.enrichment)
+        case .musicbrainzCopy: .page(.musicbrainzCopy)
         case .storage: .page(.storage)
         case .online: .online
         case .explore: .explore
@@ -133,6 +135,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .sleepTimer: said("settings.sleep-timer.title")
         case .folders: said("settings.folders.title")
         case .enrichment: said("settings.enrichment.title")
+        case .musicbrainzCopy: said("settings.musicbrainz-copy.title")
         case .storage: said("settings.storage.title")
         case .online: said("settings.online.title")
         case .explore: said("explore.setting")
@@ -167,6 +170,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .sleepTimer: said("settings.sleep-timer.summary")
         case .folders: said("settings.folders.summary")
         case .enrichment: said("settings.enrichment.summary")
+        case .musicbrainzCopy: said("settings.musicbrainz-copy.summary")
         case .storage: said("settings.storage.summary")
         case .online: said("settings.online.summary")
         case .explore: said("explore.setting.detail")
@@ -201,6 +205,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .sleepTimer: "moon"
         case .folders: "folder"
         case .enrichment: "photo.on.rectangle.angled"
+        case .musicbrainzCopy: "externaldrive.badge.icloud"
         case .storage: "internaldrive"
         case .online: "globe"
         case .explore: "safari"
@@ -338,6 +343,13 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
                 said("settings.enrichment.inner.musicbrainz"),
                 said("settings.enrichment.inner.portraits"),
                 said("settings.enrichment.inner.lyrics"),
+            ]
+        case .musicbrainzCopy:
+            [
+                said("settings.musicbrainz-copy.inner.offline-lookups"),
+                said("settings.musicbrainz-copy.inner.fetch-from-my-other-devices"),
+                said("settings.musicbrainz-copy.inner.progress"),
+                said("settings.musicbrainz-copy.inner.remove-the-copy"),
             ]
         case .storage:
             [

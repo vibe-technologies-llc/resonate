@@ -388,11 +388,7 @@ sync seals its records and talks QUIC (TLS) of its own.
   *Devices* (this iPhone first, then the others online first, each with its platform and *On this
   network*, *Online* or *Away*; *Add a device…* opens `PairingSheet`), *Continue listening*
   (`HandoffRows`, keyed and asked by `HandedOff.id`), the active then ten latest finished
-  transfers, and *Options*, each a `Destination`: *Songs* (`SyncSongsPage`: the three follow switches, mobile data, *Keep a copy of MusicBrainz*
-  (`SyncConfig.musicbrainz_copy`, on by default, kept as `sync-musicbrainz-copy-chosen`: `mobile.md`'s *Taken by default*; its line `musicbrainzCopyLine` over the
-  `musicbrainz_copy()` the sync poll reads, and *Remove the copy*, confirmed, which saves the switch off
-  (`SyncConfig.afterMusicbrainzCopyRemoved`, `MusicbrainzCopyRemovalTests`); `mobile.md`'s *A copy of
-  MusicBrainz fetched from a desktop*), *Let my other devices delete songs here*
+  transfers, and *Options*, each a `Destination`: *Songs* (`SyncSongsPage`: the three follow switches, mobile data, a link to *MusicBrainz copy* (`MusicbrainzCopyView`, below, its row the `MusicbrainzCopyReading.line`), *Let my other devices delete songs here*
   (`SyncConfig.takes_deletions`, on by default, kept as `sync-deletions-from-others`; `mobile.md`'s *A
   song deleted from every device*), the folder picker and the landing notice) and *Connection* (`SyncConnectionPage`: *Sync through*
   Resonate's server, your own server with its address, or *This network only*, which is
@@ -1391,6 +1387,25 @@ every route change (a pair of headphones at the same rate included), not from th
   download (`DownloadQueue`) and the songs a sync landing made, through `plan_organise` with `only`,
   `Folders.file` and `documents_moved`, its notice an unasked one (`noticeUnasked`) unless a move
   failed (`android.md`'s *A folder is organised*).
+- **The MusicBrainz copy is a page of Settings' Library group** (`MusicbrainzCopyView`,
+  `SettingsPlace.musicbrainzCopy`, `Destination.musicbrainzCopy`, found under *MusicBrainz*, *copy*,
+  *offline lookups*; `mobile.md`'s *A copy of MusicBrainz fetched from a desktop*), and the Songs
+  page links to it. Its sentences are `MusicbrainzCopyReading` over the `musicbrainz_copy()` the
+  sync poll reads (`MusicbrainzCopyReadingTests`): a *State* section with a headline (a copy is
+  held, receiving one, or why none is: off, looking, no device holds one, waiting for Wi-Fi, no
+  room) and, while one is held, the export's date read from the dump's name in universal time
+  (`musicbrainzDumpDate`, the name itself where it reads as no date), its size in GB and the packet
+  its changes follow to with how long ago they were applied; a *Progress* section while receiving,
+  a determinate `ProgressView(value:total:)` of `received` over `of` with *N of M GB* and the
+  percentage, its VoiceOver value the percentage and the sizes (no bar where the size is not known
+  yet); *Fetch a copy from my other devices*, the `SyncConfig.musicbrainz_copy` switch moved here
+  from the Songs page, with what it does said under it; and *Remove the copy*, shown while one is
+  held or being received, confirmed, through `Features.removeMusicbrainzCopy` (which saves the
+  switch off, `SyncConfig.afterMusicbrainzCopyRemoved`, `MusicbrainzCopyRemovalTests`). **The page
+  reads on its own pace**: `.task(id:)` on whether a copy is being received runs
+  `Features.followMusicbrainzCopy`, which reads `musicbrainz_copy()` aside once and then every second
+  while the standing is receiving, so the sync poll is never held at its foreground pace for a bar;
+  the row in Settings and on the Songs page moves at the poll's.
 - **Manage storage is a page of Settings' Library group** (`Storage.swift`, `StorageView`,
   `SettingsPlace.storage`, `Destination.storage`; `mobile.md`'s *Re-compressing a song and the songs
   by size*): every song largest first, a page of `largest_songs` at a time on `Work.onScreen`, the
@@ -2181,7 +2196,7 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
 
 - **The Settings tab is a stack of pages, one row each** (`SettingsView`, `SettingsViews.swift`),
   Android's groups and words (`android.md`): a search field, then *Sound* (Equaliser, Sound
-  processing, Audio output, Sleep timer), *Library* (Music folders, Artwork and details, Manage storage), *Online &
+  processing, Audio output, Sleep timer), *Library* (Music folders, Artwork and details, MusicBrainz copy, Manage storage), *Online &
   services* (Online features, a switch; Download sources; Server while serving; Scrobbling;
   Spotify), *Devices* (Device sync), *Appearance* (Accent colour, Background) and *App* (Search
   history, Notices, the version, *Erase all data* last). Every row is a `ToolRow` (the symbol in a

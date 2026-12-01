@@ -599,6 +599,7 @@ struct DestinationView: View {
         case .listeningTest: ListeningTestView()
         case .otherOutputs: OtherOutputsView()
         case .enrichment: EnrichmentView()
+        case .musicbrainzCopy: MusicbrainzCopyView()
         case .searchHistory: SearchHistoryView()
         case .notices: NoticesView()
         case .syncSongs: SyncSongsPage()

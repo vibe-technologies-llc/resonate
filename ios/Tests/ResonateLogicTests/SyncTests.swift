@@ -69,11 +69,15 @@ func config(enabled: Bool = true, nearbyOnly: Bool = false, server: String = "")
     )
 }
 
-@Suite struct MusicbrainzCopyLineTests {
+@Suite struct MusicbrainzCopyReadingTests {
+    let english = Locale(identifier: "en_US")
+    let threeHoursAgo = UInt64(Date().timeIntervalSince1970) - 3 * 3600 - 60
+
     func copy(
         _ standing: MusicbrainzCopyStanding,
         dump: String? = nil,
         amendedTo: UInt64? = nil,
+        amendedAt: UInt64? = nil,
         received: UInt64 = 0,
         of: UInt64 = 0
     ) -> MusicbrainzCopy {
@@ -82,26 +86,110 @@ func config(enabled: Bool = true, nearbyOnly: Bool = false, server: String = "")
             dump: dump,
             bytes: 10_300_000_000,
             amendedTo: amendedTo,
-            amendedAt: nil,
+            amendedAt: amendedAt,
             received: received,
             of: of
         )
     }
 
-    @Test func theCopySaysWhereItStandsAndWhatItHolds() {
-        #expect(musicbrainzCopyLine(copy(.off), keeping: false) == "Lookups ask a device that holds one")
+    func reading(_ copy: MusicbrainzCopy?, keeping: Bool = true) -> MusicbrainzCopyReading {
+        MusicbrainzCopyReading(copy, keeping: keeping, locale: english)
+    }
+
+    @Test func theCopySaysWhyNoneIsHeld() {
+        #expect(reading(copy(.off), keeping: false).headline == "Not fetching a copy: lookups ask a device that holds one")
+        #expect(reading(nil).headline == "Looking for a device that holds one")
+        #expect(reading(copy(.looking)).headline == "Looking for a device that holds one")
+        #expect(reading(copy(.noDeviceHoldsOne)).headline == "None of your devices online holds a copy")
+        #expect(reading(copy(.noRoom)).headline == "Not enough room here: a copy takes about 12 GB")
+        #expect(reading(copy(.waitingForTransfers)).headline == "Waiting for Wi-Fi, or for mobile data to be allowed")
+        #expect(reading(copy(.noDeviceHoldsOne)).details.isEmpty)
+        #expect(!reading(copy(.noDeviceHoldsOne)).removable)
+    }
+
+    @Test func aCopyHeldSaysWhichExportItIsHowBigAndWhereItsChangesReach() {
+        let held = reading(copy(.held, dump: "20261111-002335", amendedTo: 196_412, amendedAt: threeHoursAgo))
+
+        #expect(held.headline == "A copy is held")
         #expect(
-            musicbrainzCopyLine(copy(.receiving, received: 2_500_000_000, of: 10_300_000_000), keeping: true)
-                == "Receiving 2.5 of 10.3 GB"
+            held.details == [
+                "Export of November 11, 2026",
+                "10.3 GB on this iPhone",
+                "Changes applied up to packet 196412, 3 hours ago",
+            ]
         )
-        #expect(musicbrainzCopyLine(copy(.held, dump: "20261111-002335"), keeping: true) == "Export of 20261111-002335 · 10.3 GB")
+        #expect(held.removable)
+        #expect(held.progress == nil)
+    }
+
+    @Test func aCopyHeldStaysHeldWhateverElseItIsDoing() {
+        #expect(reading(copy(.held, dump: "20261111-002335"), keeping: false).headline == "A copy is held")
+        #expect(reading(copy(.waitingForTransfers, dump: "20261111-002335")).headline == "A copy is held")
+        #expect(reading(copy(.noDeviceHoldsOne, dump: "20261111-002335")).headline == "A copy is held")
+        #expect(reading(copy(.noRoom, dump: "20261111-002335")).headline == "Not enough room here: a copy takes about 12 GB")
+        #expect(reading(copy(.noRoom, dump: "20261111-002335")).details.count == 3)
+    }
+
+    @Test func changesNotYetArrivedOrUndatedAreToldAsThat() {
+        #expect(reading(copy(.held, dump: "20261111-002335")).details.last == "No changes applied since the export yet")
         #expect(
-            musicbrainzCopyLine(copy(.held, dump: "20261111-002335", amendedTo: 196_412), keeping: false)
-                == "Export of 20261111-002335 · 10.3 GB · changes to packet 196412"
+            reading(copy(.held, dump: "20261111-002335", amendedTo: 7, amendedAt: 0)).details.last
+                == "Changes applied up to packet 7"
         )
-        #expect(musicbrainzCopyLine(copy(.noDeviceHoldsOne), keeping: true) == "None of your devices online holds a copy")
-        #expect(musicbrainzCopyLine(copy(.noRoom), keeping: true) == "Not enough room here: a copy takes about 12 GB")
-        #expect(musicbrainzCopyLine(copy(.waitingForTransfers), keeping: true) == "Waiting for Wi-Fi, or for mobile data to be allowed")
+    }
+
+    @Test func aDumpNameThatReadsAsNoDateIsShownAsItIs() {
+        #expect(reading(copy(.held, dump: "latest")).details.first == "Export of latest")
+        #expect(reading(copy(.held, dump: "20261311-002335")).details.first == "Export of 20261311-002335")
+    }
+
+    @Test func theDateOfADumpIsReadFromItsNameInUniversalTime() {
+        let date = musicbrainzDumpDate("20261111-002335")
+
+        #expect(date == Date(timeIntervalSince1970: 1_794_356_615))
+        #expect(musicbrainzDumpDate("20261111") == nil)
+        #expect(musicbrainzDumpDate("20260230-000000") == nil)
+        #expect(musicbrainzDumpDate("2026111a-002335") == nil)
+        #expect(musicbrainzDumpDate("20261111-246000") == nil)
+    }
+
+    @Test func aCopyBeingReceivedSaysHowFarItIsAndCanBeRemoved() {
+        let receiving = reading(copy(.receiving, received: 2_575_000_000, of: 10_300_000_000))
+
+        #expect(receiving.headline == "Receiving a copy")
+        #expect(receiving.removable)
+        #expect(receiving.progress?.sizes == "2.6 of 10.3 GB")
+        #expect(receiving.progress?.percent == "25%")
+        #expect(receiving.progress?.spoken == "25%, 2.6 of 10.3 GB")
+        #expect(receiving.progress?.received == 2_575_000_000)
+        #expect(receiving.progress?.total == 10_300_000_000)
+        #expect(receiving.line == "Receiving a copy · 25%")
+    }
+
+    @Test func aReceiveOfNoKnownSizeShowsNoBarAndOneReadAheadOfItsSizeIsHeldAtTheEnd() {
+        #expect(reading(copy(.receiving)).progress == nil)
+        #expect(reading(copy(.receiving)).removable)
+        #expect(reading(copy(.receiving, received: 12_000_000_000, of: 10_300_000_000)).progress?.percent == "100%")
+        #expect(reading(copy(.receiving, received: 12_000_000_000, of: 10_300_000_000)).progress?.received == 10_300_000_000)
+    }
+
+    @Test func aReadingOutsideAReceiveCarriesNoBarEvenWhereBytesRemain() {
+        #expect(reading(copy(.held, dump: "20261111-002335", received: 5, of: 10)).progress == nil)
+        #expect(reading(copy(.held, dump: "20261111-002335")).line == "A copy is held")
+    }
+
+    @Test func theCopyIsAPageOfTheLibraryGroupFoundByItsWords() {
+        let place = SettingsPlace.musicbrainzCopy
+
+        #expect(place.group == .library)
+        #expect(place.opening == .page(.musicbrainzCopy))
+        #expect(place.title == "MusicBrainz copy")
+        #expect(Destination.musicbrainzCopy.belongsToSettings)
+        #expect(SettingsSearch.matching("musicbrainz").first?.place == place)
+        #expect(SettingsSearch.matching("copy").map(\.place).contains(place))
+        #expect(SettingsSearch.matching("offline lookups").first?.place == place)
+        #expect(SettingsSearch.matching("remove the copy").first?.place == place)
+        #expect(SettingsSearch.matching("").map(\.place).contains(place))
     }
 }
 
