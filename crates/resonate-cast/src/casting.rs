@@ -7,7 +7,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, unbounded};
+use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, unbounded};
+use flume::Selector;
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use parking_lot::Mutex;
 use resonate_audio::{
@@ -30,11 +31,14 @@ const RECEIVERS_AT_MOST: usize = 64;
 
 const UNPROVED_FOR: Duration = Duration::from_secs(300);
 
-const BROWSE_WAKES_EVERY: Duration = Duration::from_millis(250);
-
 const ADDRESSES_TRIED_AGAIN_EVERY: Duration = Duration::from_secs(60);
 
 const TURNING_LINKS_KEPT_FOR: Duration = Duration::from_secs(30);
+
+enum Woken {
+    Heard(ServiceEvent),
+    Stopped,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Finding {
@@ -76,7 +80,7 @@ pub struct Casting {
 }
 
 struct Looking {
-    stop: Sender<()>,
+    stop: flume::Sender<()>,
     daemon: Option<ServiceDaemon>,
     browsing: bool,
 }
@@ -370,7 +374,7 @@ impl Casting {
             }
         }
 
-        let (stop, stopped) = unbounded();
+        let (stop, stopped) = flume::unbounded();
         let browses = self.shared.searching.finding.admitting().is_some();
         let (daemon, browsing) = match (browses, browse) {
             (true, true) => {
@@ -528,23 +532,32 @@ impl Shared {
 
     fn browse_until(
         &self,
-        stopped: &Receiver<()>,
+        stopped: &flume::Receiver<()>,
         browsing: Option<&mdns_sd::Receiver<ServiceEvent>>,
     ) {
         let mut tried = Instant::now();
         let Some(browsing) = browsing else {
-            while let Err(RecvTimeoutError::Timeout) =
+            while let Err(flume::RecvTimeoutError::Timeout) =
                 stopped.recv_timeout(ADDRESSES_TRIED_AGAIN_EVERY)
             {
                 self.reach_located();
             }
             return;
         };
-        while let Err(TryRecvError::Empty) = stopped.try_recv() {
-            match browsing.recv_timeout(BROWSE_WAKES_EVERY) {
-                Ok(event) => self.take(event),
-                Err(mdns_sd::RecvTimeoutError::Timeout) => {}
-                Err(mdns_sd::RecvTimeoutError::Disconnected) => return,
+        loop {
+            let until_retry = ADDRESSES_TRIED_AGAIN_EVERY.saturating_sub(tried.elapsed());
+            let woken = Selector::new()
+                .recv(stopped, |_| Woken::Stopped)
+                .recv(browsing, |heard| match heard {
+                    Ok(event) => Woken::Heard(event),
+                    Err(_) => Woken::Stopped,
+                })
+                .wait_timeout(until_retry);
+
+            match woken {
+                Ok(Woken::Heard(event)) => self.take(event),
+                Ok(Woken::Stopped) => return,
+                Err(_) => {}
             }
             if tried.elapsed() >= ADDRESSES_TRIED_AGAIN_EVERY {
                 tried = Instant::now();
@@ -961,9 +974,14 @@ fn turned_on(
 
 #[cfg(test)]
 mod tests {
+    use crossbeam_channel::TryRecvError;
     use resonate_audio::NodeName;
 
     use super::*;
+
+    const STOPPED_WITHIN: Duration = Duration::from_millis(200);
+
+    const QUIET_FOR: Duration = Duration::from_millis(400);
 
     const ID: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 
@@ -1009,6 +1027,98 @@ mod tests {
 
         assert_eq!(sinks.len(), 1);
         sinks.remove(0)
+    }
+
+    fn browse_running(
+        casting: &Casting,
+        browsing: flume::Receiver<ServiceEvent>,
+    ) -> (flume::Sender<()>, thread::JoinHandle<()>) {
+        let (stop, stopped) = flume::unbounded();
+        let shared = Arc::clone(&casting.shared);
+
+        let running = thread::spawn(move || shared.browse_until(&stopped, Some(&browsing)));
+
+        (stop, running)
+    }
+
+    fn joined_within(running: thread::JoinHandle<()>, within: Duration) -> bool {
+        let by = Instant::now() + within;
+
+        while Instant::now() < by {
+            if running.is_finished() {
+                return running.join().is_ok();
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        false
+    }
+
+    #[test]
+    fn a_browse_hearing_nothing_stays_asleep_and_stops_at_once_when_told() {
+        let casting = Casting::resting(browsing()).expect("rests");
+        let (_events, browsing) = flume::unbounded();
+
+        let (stop, running) = browse_running(&casting, browsing);
+
+        thread::sleep(QUIET_FOR);
+
+        assert!(!running.is_finished());
+
+        let told = Instant::now();
+
+        stop.send(()).expect("the browse listens");
+
+        assert!(
+            joined_within(running, STOPPED_WITHIN),
+            "{:?}",
+            told.elapsed()
+        );
+    }
+
+    #[test]
+    fn a_browse_whose_stop_is_dropped_ends_at_once() {
+        let casting = Casting::resting(browsing()).expect("rests");
+        let (_events, browsing) = flume::unbounded();
+
+        let (stop, running) = browse_running(&casting, browsing);
+
+        drop(stop);
+
+        assert!(joined_within(running, STOPPED_WITHIN));
+    }
+
+    #[test]
+    fn a_browse_whose_daemon_is_gone_ends_at_once() {
+        let casting = Casting::resting(browsing()).expect("rests");
+        let (events, browsing) = flume::unbounded();
+
+        let (_stop, running) = browse_running(&casting, browsing);
+
+        drop(events);
+
+        assert!(joined_within(running, STOPPED_WITHIN));
+    }
+
+    #[test]
+    fn a_browse_takes_an_event_the_moment_it_arrives() {
+        let casting = Casting::resting(browsing()).expect("rests");
+        let (events, browsing) = flume::unbounded();
+
+        let (stop, running) = browse_running(&casting, browsing);
+
+        events
+            .send(ServiceEvent::ServiceRemoved(
+                CAST_SERVICE.to_owned(),
+                FULLNAME.to_owned(),
+            ))
+            .expect("the browse listens");
+        thread::sleep(QUIET_FOR);
+
+        assert!(!running.is_finished());
+
+        stop.send(()).expect("the browse listens");
+
+        assert!(joined_within(running, STOPPED_WITHIN));
     }
 
     #[test]

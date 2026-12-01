@@ -76,6 +76,11 @@ codec are dev-dependencies, for the end-to-end tests.
   what is left the IPv4 address is preferred (`preferred`) and the record's port kept (a group
   answers on a port of its own). A record removed (`ServiceRemoved`, or its TTL run out) removes
   the sink. A record seen again at the same address is not reached again.
+  **The browse thread sleeps** on one `flume::Selector` over the stop channel and the daemon's
+  events, with the time to the next `ADDRESSES_TRIED_AGAIN_EVERY` round as its only timeout, so
+  with no receiver in sight it wakes once a minute at most and a stop or a gone daemon ends it at
+  once (`a_browse_hearing_nothing_stays_asleep_and_stops_at_once_when_told`,
+  `a_browse_whose_stop_is_dropped_ends_at_once`).
 - **A record is reached before it is listed** (`Device::reached`): a TLS connection and a receiver
   `GET_STATUS`, which reads the volume and proves it speaks Cast; one that fails is left out. The
   certificate the receiver presented is kept on the `Device` (`Presented`) as what it answers as.
@@ -176,7 +181,19 @@ codec are dev-dependencies, for the end-to-end tests.
 - **The payloads are JSON, written and read by hand** (`json.rs`, depth at most 32), because the
   binary without `online` must not link `serde_json` (`refuse_headless`), and receivers are wanted
   there as UPnP renderers are.
-- **A `Link` is one TLS connection and its `resonate-cast-link` thread.** It `CONNECT`s to
+- **A `Link` is one TLS connection and two threads that sleep until there is something to do.**
+  The rustls `ClientConnection` is shared behind a mutex and the socket is cloned, so the
+  `resonate-cast-link` thread (`Reader`) blocks in `read` on the socket with no wake of its own
+  (its read timeout is `SILENT_AT_MOST`, the receiver silent that long ends the link), feeds what it
+  read to the connection under the lock and takes the messages out, and the
+  `resonate-cast-link-writer` thread (`Writer`) blocks on the outgoing channel, the reader's
+  exit and the next `PINGED_EVERY` ping, so an idle link wakes once in five seconds and a message
+  told is written at once. Each ends the other through the socket (`shutdown`) or the channel
+  (the reader dropping its end wakes the writer, the writer shutting the socket unblocks the
+  reader), so closing a link or a receiver hanging up ends both threads at once
+  (`a_link_dropped_closes_its_connection_at_once_though_nothing_was_said`,
+  `a_link_whose_receiver_hangs_up_is_dead_at_once_and_an_ask_is_closed`). The lock is held for a
+  record's processing and a write, never across the blocking read. It `CONNECT`s to
   `receiver-0` as `sender-0` with `userAgent` `resonate` and nothing else identifying
   the listener, `PING`s every 5 s, answers the receiver's `PING` with `PONG`, and counts the
   receiver gone after `SILENT_AT_MOST` (16 s) with nothing heard or a `CLOSE` from `receiver-0`.

@@ -7036,6 +7036,7 @@ name = "resonate-cast"
 version = "0.18.0"
 dependencies = [
  "crossbeam-channel",
+ "flume",
  "mdns-sd",
  "parking_lot 0.13.0",
  "rcgen",

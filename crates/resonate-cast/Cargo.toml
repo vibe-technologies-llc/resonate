@@ -9,6 +9,7 @@ doctest = false
 
 [dependencies]
 crossbeam-channel.workspace = true
+flume.workspace = true
 mdns-sd.workspace = true
 parking_lot.workspace = true
 resonate-audio.workspace = true

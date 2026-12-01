@@ -93,6 +93,7 @@ rayon = { version = "1.12.0", default-features = false }
 notify = { version = "9.0.0", default-features = false }
 bytemuck = { version = "1.25.2", default-features = false }
 crossbeam-channel = { version = "0.5.17", default-features = false, features = ["std"] }
+flume = { version = "0.12.0", default-features = false, features = ["select"] }
 futures-channel = { version = "0.3.34", default-features = false, features = ["alloc"] }
 signal-hook = { version = "0.4.6", default-features = false, features = ["iterator"] }
 same-file = { version = "1.0.6", default-features = false }

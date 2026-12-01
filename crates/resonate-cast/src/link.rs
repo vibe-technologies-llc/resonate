@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     io::{self, Read, Write},
-    net::{SocketAddr, TcpStream},
+    net::{Shutdown, SocketAddr, TcpStream},
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU32, Ordering},
@@ -11,10 +11,10 @@ use std::{
 };
 
 use crossbeam_channel::{
-    Receiver, RecvTimeoutError, Sender, TryRecvError, TrySendError, bounded, unbounded,
+    Receiver, RecvTimeoutError, Sender, TrySendError, bounded, select, unbounded,
 };
 use parking_lot::Mutex;
-use rustls::{ClientConnection, StreamOwned, pki_types::ServerName};
+use rustls::{ClientConnection, pki_types::ServerName};
 
 use crate::{
     Asked, Error, LinkOp, Refusal, Result,
@@ -34,8 +34,6 @@ const CONNECTED_WITHIN: Duration = Duration::from_secs(3);
 const HANDSHAKEN_WITHIN: Duration = Duration::from_secs(5);
 
 pub(crate) const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
-
-const READS_WAKE_EVERY: Duration = Duration::from_millis(20);
 
 const PINGED_EVERY: Duration = Duration::from_secs(5);
 
@@ -104,7 +102,7 @@ pub(crate) struct Link {
     presented: Option<Presented>,
 }
 
-type Tls = StreamOwned<ClientConnection, TcpStream>;
+type Tls = Arc<Mutex<ClientConnection>>;
 
 impl Link {
     pub(crate) fn connect(at: SocketAddr) -> Result<Self> {
@@ -126,35 +124,38 @@ impl Link {
                     source: Box::new(source),
                 },
             )?;
-        let mut tls = StreamOwned::new(connection, socket);
+        let mut connection = connection;
+        let mut socket = socket;
 
-        while tls.conn.is_handshaking() {
-            tls.conn
+        while connection.is_handshaking() {
+            connection
                 .complete_io(&mut Deadlined {
-                    socket: &mut tls.sock,
+                    socket: &mut socket,
                     by,
                 })
                 .map_err(failed(LinkOp::Handshake))?;
         }
-        tls.sock
-            .set_read_timeout(Some(READS_WAKE_EVERY))
+        socket
+            .set_read_timeout(Some(SILENT_AT_MOST))
             .map_err(failed(LinkOp::Connect))?;
-        tls.sock
+        socket
             .set_write_timeout(Some(ANSWERED_WITHIN))
             .map_err(failed(LinkOp::Connect))?;
 
-        let presented = tls
-            .conn
+        let presented = connection
             .peer_certificates()
             .and_then(<[_]>::first)
             .map(|certificate| Presented::new(certificate));
         let ping = heartbeat("PING").framed()?;
         let pong = heartbeat("PONG").framed()?;
 
+        let written_to = socket.try_clone().map_err(failed(LinkOp::Connect))?;
         let (outgoing, sent) = unbounded();
         let (tell, told) = bounded(TOLD_AT_MOST);
+        let (reader_exits, reader_ended) = bounded::<()>(0);
         let waiting = Waiting::default();
         let alive = Arc::new(AtomicBool::new(true));
+        let tls = Arc::new(Mutex::new(connection));
 
         let link = Self {
             outgoing,
@@ -165,19 +166,31 @@ impl Link {
             presented,
         };
 
-        let carried = Carried {
-            tls,
+        let writer = Writer {
+            tls: Arc::clone(&tls),
+            socket: written_to,
             sent,
+            reader_ended,
+            alive: Arc::clone(&alive),
+            ping,
+        };
+        let reader = Reader {
+            tls,
+            socket,
             waiting,
             tell,
             alive,
-            ping,
             pong,
+            _reader_exits: reader_exits,
         };
 
         thread::Builder::new()
+            .name("resonate-cast-link-writer".to_owned())
+            .spawn(move || writer.run())
+            .map_err(failed(LinkOp::Spawn))?;
+        thread::Builder::new()
             .name("resonate-cast-link".to_owned())
-            .spawn(move || carried.run())
+            .spawn(move || reader.run())
             .map_err(failed(LinkOp::Spawn))?;
 
         link.tell(
@@ -271,90 +284,164 @@ impl Drop for Link {
     }
 }
 
-struct Carried {
+struct Writer {
     tls: Tls,
+    socket: TcpStream,
     sent: Receiver<Vec<u8>>,
-    waiting: Waiting,
-    tell: Sender<Told>,
+    reader_ended: Receiver<()>,
     alive: Arc<AtomicBool>,
     ping: Vec<u8>,
-    pong: Vec<u8>,
 }
 
-enum Carrying {
-    On,
-    Ended,
-}
-
-impl Carried {
-    fn run(mut self) {
-        let mut held = Vec::new();
-        let mut buffer = vec![0; READ_AT_ONCE];
+impl Writer {
+    fn run(self) {
         let mut pinged_at = Instant::now();
-        let mut heard_at = Instant::now();
 
         loop {
-            match self.send_what_is_waiting() {
-                Ok(Carrying::On) => {}
-                Ok(Carrying::Ended) => {
-                    self.tls.conn.send_close_notify();
+            let until_ping = PINGED_EVERY.saturating_sub(pinged_at.elapsed());
 
-                    let _ = self.tls.flush();
-
-                    break;
-                }
-                Err(error) => {
-                    tracing::debug!(%error, "a Cast receiver could not be written to");
-                    break;
-                }
+            select! {
+                recv(self.sent) -> framed => match framed {
+                    Ok(framed) => {
+                        if let Err(error) = sent_whole(&self.tls, &self.socket, &framed) {
+                            tracing::debug!(%error, "a Cast receiver could not be written to");
+                            break;
+                        }
+                    }
+                    Err(_) => {
+                        self.close_politely();
+                        break;
+                    }
+                },
+                recv(self.reader_ended) -> _ => break,
+                default(until_ping) => {}
             }
             if pinged_at.elapsed() >= PINGED_EVERY {
                 pinged_at = Instant::now();
-                if let Err(error) = sent_whole(&mut self.tls, &self.ping) {
+                if let Err(error) = sent_whole(&self.tls, &self.socket, &self.ping) {
                     tracing::debug!(%error, "a Cast receiver could not be pinged");
-                    break;
-                }
-            }
-            if heard_at.elapsed() > SILENT_AT_MOST {
-                tracing::debug!("a Cast receiver fell silent");
-                break;
-            }
-
-            match self.tls.read(&mut buffer) {
-                Ok(0) => break,
-                Ok(read) => {
-                    heard_at = Instant::now();
-                    held.extend_from_slice(buffer.get(..read).unwrap_or_default());
-                    if !self.take_whole(&mut held) {
-                        break;
-                    }
-                }
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock
-                            | io::ErrorKind::TimedOut
-                            | io::ErrorKind::Interrupted
-                    ) => {}
-                Err(error) => {
-                    tracing::debug!(%error, "a Cast receiver could not be read");
                     break;
                 }
             }
         }
 
         self.alive.store(false, Ordering::Release);
-        self.waiting.lock().clear();
+
+        let _ = self.socket.shutdown(Shutdown::Both);
     }
 
-    fn send_what_is_waiting(&mut self) -> io::Result<Carrying> {
+    fn close_politely(&self) {
+        let mut tls = self.tls.lock();
+
+        tls.send_close_notify();
+
+        let _ = written_out(&mut tls, &self.socket);
+    }
+}
+
+struct Reader {
+    tls: Tls,
+    socket: TcpStream,
+    waiting: Waiting,
+    tell: Sender<Told>,
+    alive: Arc<AtomicBool>,
+    pong: Vec<u8>,
+    _reader_exits: Sender<()>,
+}
+
+impl Reader {
+    fn run(mut self) {
+        let mut held = Vec::new();
+        let mut raw = vec![0; READ_AT_ONCE];
+
+        if !self.take_read(&[], &mut held) {
+            self.end();
+            return;
+        }
         loop {
-            match self.sent.try_recv() {
-                Ok(framed) => sent_whole(&mut self.tls, &framed)?,
-                Err(TryRecvError::Empty) => return Ok(Carrying::On),
-                Err(TryRecvError::Disconnected) => return Ok(Carrying::Ended),
+            match self.socket.read(&mut raw) {
+                Ok(0) => break,
+                Ok(read) => {
+                    if !self.take_read(raw.get(..read).unwrap_or_default(), &mut held) {
+                        break;
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    tracing::debug!("a Cast receiver fell silent");
+                    break;
+                }
+                Err(error) => {
+                    tracing::debug!(%error, "a Cast receiver could not be read");
+                    break;
+                }
             }
         }
+        self.end();
+    }
+
+    fn end(&self) {
+        self.alive.store(false, Ordering::Release);
+        self.waiting.lock().clear();
+
+        let _ = self.socket.shutdown(Shutdown::Both);
+    }
+
+    fn take_read(&mut self, mut raw: &[u8], held: &mut Vec<u8>) -> bool {
+        let ended = {
+            let mut tls = self.tls.lock();
+
+            let taken = loop {
+                let read = if raw.is_empty() {
+                    0
+                } else {
+                    match tls.read_tls(&mut raw) {
+                        Ok(read) => read,
+                        Err(error) => {
+                            tracing::debug!(%error, "a Cast receiver could not be read");
+                            return false;
+                        }
+                    }
+                };
+
+                if let Err(error) = tls.process_new_packets() {
+                    tracing::debug!(%error, "a Cast receiver broke the TLS session");
+
+                    let _ = written_out(&mut tls, &self.socket);
+
+                    return false;
+                }
+
+                let ended = match plaintext_of(&mut tls, held) {
+                    Ok(ended) => ended,
+                    Err(error) => {
+                        tracing::debug!(%error, "a Cast receiver could not be read");
+                        return false;
+                    }
+                };
+
+                if ended || raw.is_empty() || read == 0 {
+                    break ended;
+                }
+            };
+
+            if !raw.is_empty() && !taken {
+                tracing::debug!("a Cast receiver's TLS records could not be taken in");
+                return false;
+            }
+
+            if let Err(error) = written_out(&mut tls, &self.socket) {
+                tracing::debug!(%error, "a Cast receiver could not be written to");
+                return false;
+            }
+            taken
+        };
+        self.take_whole(held) && !ended
     }
 
     fn take_whole(&mut self, held: &mut Vec<u8>) -> bool {
@@ -396,7 +483,7 @@ impl Carried {
 
         match (namespace, said.kind()) {
             (Namespace::Heartbeat, Some("PING")) => {
-                return match sent_whole(&mut self.tls, &self.pong) {
+                return match sent_whole(&self.tls, &self.socket, &self.pong) {
                     Ok(()) => true,
                     Err(error) => {
                         tracing::debug!(%error, "a Cast receiver's ping could not be answered");
@@ -430,9 +517,32 @@ impl Carried {
     }
 }
 
-fn sent_whole(tls: &mut Tls, framed: &[u8]) -> io::Result<()> {
-    tls.write_all(framed)?;
-    tls.flush()
+fn sent_whole(tls: &Tls, mut socket: &TcpStream, framed: &[u8]) -> io::Result<()> {
+    let mut tls = tls.lock();
+
+    tls.writer().write_all(framed)?;
+    written_out(&mut tls, socket)?;
+    socket.flush()
+}
+
+fn plaintext_of(tls: &mut ClientConnection, held: &mut Vec<u8>) -> io::Result<bool> {
+    let mut buffer = [0; READ_AT_ONCE];
+
+    loop {
+        match tls.reader().read(&mut buffer) {
+            Ok(0) => return Ok(true),
+            Ok(read) => held.extend_from_slice(buffer.get(..read).unwrap_or_default()),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(false),
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+fn written_out(tls: &mut ClientConnection, mut socket: &TcpStream) -> io::Result<()> {
+    while tls.wants_write() {
+        tls.write_tls(&mut socket)?;
+    }
+    Ok(())
 }
 
 struct Deadlined<'a> {
@@ -484,7 +594,17 @@ fn heartbeat(kind: &str) -> Message {
 mod tests {
     use std::net::TcpListener;
 
+    use rustls::{
+        ServerConfig, ServerConnection, StreamOwned,
+        crypto::ring,
+        pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
+    };
+
     use super::*;
+
+    const CLOSED_WITHIN: Duration = Duration::from_millis(250);
+
+    const IDLE_FOR: Duration = Duration::from_millis(300);
 
     const DEADLINE: Duration = Duration::from_millis(400);
 
@@ -511,6 +631,120 @@ mod tests {
         let connected = Link::connect_within(at, DEADLINE);
 
         (since.elapsed(), connected)
+    }
+
+    fn server_config() -> Arc<ServerConfig> {
+        let certified = rcgen::generate_simple_self_signed(vec!["fake-cast.local".to_owned()])
+            .expect("a certificate");
+        let chain = vec![CertificateDer::from(certified.cert.der().to_vec())];
+        let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
+            certified.signing_key.serialize_der(),
+        ));
+
+        Arc::new(
+            ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+                .with_safe_default_protocol_versions()
+                .expect("TLS versions")
+                .with_no_client_auth()
+                .with_single_cert(chain, key)
+                .expect("a server config"),
+        )
+    }
+
+    fn a_receiver(
+        answer: impl FnOnce(StreamOwned<ServerConnection, TcpStream>) + Send + 'static,
+    ) -> SocketAddr {
+        let config = server_config();
+
+        a_peer(move |stream| {
+            let connection = ServerConnection::new(config).expect("a TLS connection");
+            let mut tls = StreamOwned::new(connection, stream);
+
+            while tls.conn.is_handshaking() {
+                if tls.conn.complete_io(&mut tls.sock).is_err() {
+                    return;
+                }
+            }
+            answer(tls);
+        })
+    }
+
+    fn dead_within(link: &Link, within: Duration) -> bool {
+        let by = Instant::now() + within;
+
+        while Instant::now() < by {
+            if !link.is_alive() {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        false
+    }
+
+    #[test]
+    fn a_link_dropped_closes_its_connection_at_once_though_nothing_was_said() {
+        let (closed, closing) = bounded::<Instant>(1);
+        let at = a_receiver(move |mut tls| {
+            let mut buffer = [0; 4096];
+
+            while let Ok(read) = tls.read(&mut buffer) {
+                if read == 0 {
+                    break;
+                }
+            }
+
+            let _ = closed.send(Instant::now());
+        });
+
+        let link = Link::connect(at).expect("a link");
+
+        thread::sleep(IDLE_FOR);
+
+        let dropped = Instant::now();
+
+        drop(link);
+
+        let closed_at = closing
+            .recv_timeout(CLOSED_WITHIN)
+            .expect("the connection closed");
+
+        assert!(closed_at.duration_since(dropped) < CLOSED_WITHIN);
+    }
+
+    #[test]
+    fn a_link_whose_receiver_hangs_up_is_dead_at_once_and_an_ask_is_closed() {
+        let (hang_up, hung_up) = bounded::<()>(0);
+        let at = a_receiver(move |tls| {
+            let _ = hung_up.recv();
+
+            drop(tls);
+        });
+
+        let link = Link::connect(at).expect("a link");
+
+        thread::sleep(IDLE_FOR);
+
+        assert!(link.is_alive());
+
+        let hung_up_at = Instant::now();
+
+        drop(hang_up);
+
+        assert!(
+            dead_within(&link, CLOSED_WITHIN),
+            "{:?}",
+            hung_up_at.elapsed()
+        );
+
+        let asked = link.ask(
+            Namespace::Receiver,
+            RECEIVER,
+            Asked::Status,
+            Json::object([]),
+            ANSWERED_WITHIN,
+        );
+
+        assert!(matches!(asked, Err(Error::Closed { .. })));
     }
 
     #[test]
