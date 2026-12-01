@@ -5,6 +5,7 @@ dir = "target/nextest"
 
 [test-groups]
 engine-alone.max-threads = 1
+game-mode-name.max-threads = 1
 
 [profile.default]
 fail-fast = false
@@ -17,6 +18,10 @@ priority = 100
 [[profile.default.overrides]]
 filter = "package(resonate-library) | package(resonate-mobile) | package(resonate-upnp) | package(resonate-cast) | package(resonate-engine)"
 priority = 50
+
+[[profile.default.overrides]]
+filter = "package(resonate-mpris) & test(/gaming::/)"
+test-group = "game-mode-name"
 
 [profile.ci]
 failure-output = "immediate-final"

@@ -4,12 +4,6 @@ Cost: work done more often, in more memory or on a thread it should not be on. F
 are in [ROADMAP.md](ROADMAP.md).
 
 ## Startup and idle
-- [S · 0.18.0] The Linux Game Mode watch asks Feral GameMode over the session bus every 2 s
-  whatever plays (`resonate-mpris`' `gaming.rs`), where its `ClientCount` property's change signal
-  would wake it only when a game starts or ends
-- [S · 0.18.0] A background pass Game Mode holds wakes every 100 ms to ask whether it may go on
-  (`resonate_core::gaming::wait`), where a condition variable `report` notifies would sleep it
-  until the game ends
 - [S · 0.18.0] The Google Cast browse thread wakes every 250 ms (`BROWSE_WAKES_EVERY`) with no
   receiver in sight, and a cast link's reader every 20 ms (`READS_WAKE_EVERY`) while the receiver
   says nothing, each to look at a stop flag a closed channel could carry

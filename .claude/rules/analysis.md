@@ -762,4 +762,4 @@ could change (stored studies and kept analyses are weighed against it).
   unreachable recognition is held for the row on screen only: following the row again asks again
   (`RECOGNITIONS_KEPT` keeps what was heard, never a refusal, for the run).
 
-Background slabs and the decode feed wait on `core::gaming` while desktop Game Mode is active. The wait checks cancellation every 100 ms; foreground analysis continues. Enrichment waits between lookups and picture fetches too, retaining its queue and progress until the game ends. An already running stage or request completes before waiting.
+Background slabs and the decode feed wait on `core::gaming` while desktop Game Mode is active. The wait sleeps on a condition variable `gaming::report` notifies when the state changes, so the end of a game resumes it at once; it looks at cancellation once a second, since a cancel is a flag the caller polls and notifies nothing; foreground analysis continues. Enrichment waits between lookups and picture fetches too, retaining its queue and progress until the game ends. An already running stage or request completes before waiting.
