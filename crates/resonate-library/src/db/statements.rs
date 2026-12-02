@@ -1,7 +1,5 @@
 use crate::MusicFilters;
 
-pub(super) const INDEX_JOIN: &str = " JOIN tracks_fts ON tracks_fts.rowid = tracks.id";
-
 pub(super) const INDEX_LOOKUP: &str =
     "tracks.id IN (SELECT rowid FROM tracks_fts WHERE tracks_fts MATCH ?)";
 

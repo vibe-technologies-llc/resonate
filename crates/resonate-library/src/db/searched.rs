@@ -15,7 +15,7 @@ use super::{
     rows::{RawTrack, limit, read_rows, rows},
     statements::{
         A_FAVOURITE_TRACK, A_HIDDEN_TRACK, A_SHOWN_TRACK, CD_SAMPLE_DEPTH, CD_SAMPLE_RATE,
-        IDS_READ_AT_ONCE, INDEX_JOIN, INDEX_LOOKUP, LISTENS_SINCE, NOTHING_MATCHES, THE_BEST_COPY,
+        IDS_READ_AT_ONCE, INDEX_LOOKUP, LISTENS_SINCE, NOTHING_MATCHES, THE_BEST_COPY,
         TRACK_COLUMNS, artist_tracks, holds_a_best_copy, studied_as,
     },
 };
@@ -27,6 +27,7 @@ use crate::{
     filters::extended_by_one_of,
     keyed, likeness,
     playlist::{self},
+    relevance::{Leading, RELEVANCE, Sought},
     schema, search, store,
     studies::Agreement,
 };
@@ -46,17 +47,27 @@ pub(crate) struct Narrowing {
 pub(super) struct Matching {
     pub(super) ranked: bool,
     pub(super) insists_on_hidden: bool,
-    pub(super) join: &'static str,
     pub(super) filters: Vec<String>,
     pub(super) binds: Vec<Value>,
 }
 
 impl Matching {
     fn narrows(&self) -> bool {
-        !self.filters.is_empty()
+        self.ranked || !self.filters.is_empty()
     }
 
-    pub(super) fn grouped(&self, column: &str, onto: &str) -> String {
+    pub(super) fn join(&self, leading: Leading) -> String {
+        match self.ranked {
+            true => format!(
+                " JOIN (SELECT rowid AS id, {RELEVANCE}(title, artist, album, genre, ?, {}) AS rank \
+                 FROM tracks_fts WHERE tracks_fts MATCH ?) ranked ON ranked.id = tracks.id",
+                leading.code()
+            ),
+            false => String::new(),
+        }
+    }
+
+    pub(super) fn grouped(&self, column: &str, onto: &str, leading: Leading) -> String {
         let mut filters = self.filters.clone();
 
         filters.push(format!("tracks.{column} IS NOT NULL"));
@@ -65,11 +76,11 @@ impl Matching {
             " JOIN (SELECT tracks.{column} AS id, {} AS score FROM tracks{}{} \
              GROUP BY tracks.{column}) matched ON matched.id = {onto}",
             if self.ranked {
-                "min(tracks_fts.rank)"
+                "min(ranked.rank)"
             } else {
                 NOTHING_MATCHES
             },
-            self.join,
+            self.join(leading),
             clause(&filters)
         )
     }
@@ -153,11 +164,7 @@ fn listed_then_served(
 ) -> Option<ListedThenServed> {
     let scoped = scoped(query, narrowing, filters)?;
     let order = order_by(query.sort, query.reading, scoped.ranked);
-    let rank = if scoped.ranked {
-        "tracks_fts.rank"
-    } else {
-        "NULL"
-    };
+    let rank = if scoped.ranked { "ranked.rank" } else { "NULL" };
 
     Some(ListedThenServed {
         from: format!(
@@ -177,7 +184,7 @@ pub(crate) fn tracks_counted(inner: &Inner, query: &TrackQuery) -> Result<u32> {
     };
     let sql = format!(
         "SELECT count(*) FROM tracks{}{}",
-        matching.join,
+        matching.join(Leading::Track),
         clause(&matching.filters)
     );
     inner.read(|connection| {
@@ -276,7 +283,7 @@ pub(super) fn sought(
     (
         format!(
             "SELECT {TRACK_COLUMNS} FROM tracks{}{} ORDER BY {} LIMIT ?",
-            matching.join,
+            matching.join(Leading::Track),
             clause(&conditions),
             seek.order
         ),
@@ -498,7 +505,13 @@ fn lossless_codes() -> String {
 }
 
 pub(super) fn scoped_missing(narrowing: Option<&str>) -> Option<Scoped> {
-    narrowed_onto(narrowing, "album_id", "a.id", MusicFilters::default())
+    narrowed_onto(
+        narrowing,
+        "album_id",
+        "a.id",
+        MusicFilters::default(),
+        Leading::Album,
+    )
 }
 
 pub(super) struct Infix {
@@ -720,7 +733,13 @@ pub(super) fn scoped_albums(
     only: Option<&str>,
     filters: MusicFilters,
 ) -> Option<Scoped> {
-    let mut scoped = narrowed_onto(query.text.as_deref(), "album_id", "a.id", filters)?;
+    let mut scoped = narrowed_onto(
+        query.text.as_deref(),
+        "album_id",
+        "a.id",
+        filters,
+        Leading::Album,
+    )?;
     let mut conditions = vec![holds_a_best_copy(filters)];
 
     if let Some(artist) = query.artist {
@@ -771,7 +790,13 @@ pub(super) fn scoped_artists(
     only: Option<&str>,
     filters: MusicFilters,
 ) -> Option<Scoped> {
-    let mut scoped = narrowed_onto(query.text.as_deref(), "artist_id", "r.id", filters)?;
+    let mut scoped = narrowed_onto(
+        query.text.as_deref(),
+        "artist_id",
+        "r.id",
+        filters,
+        Leading::Artist,
+    )?;
     let mut conditions: Vec<String> = only.map(str::to_owned).into_iter().collect();
 
     if filters != MusicFilters::default() {
@@ -787,6 +812,7 @@ fn narrowed_onto(
     column: &str,
     onto: &str,
     filters: MusicFilters,
+    leading: Leading,
 ) -> Option<Scoped> {
     let mut matching = matching(&[text])?;
 
@@ -807,7 +833,7 @@ fn narrowed_onto(
     }
 
     Some(Scoped {
-        from: matching.grouped(column, onto),
+        from: matching.grouped(column, onto, leading),
         binds: matching.binds,
         ranked,
     })
@@ -821,7 +847,11 @@ pub(super) fn scoped(
     let matching = matching_tracks(query, narrowing, filters)?;
 
     Some(Scoped {
-        from: format!(" FROM tracks{}{}", matching.join, clause(&matching.filters)),
+        from: format!(
+            " FROM tracks{}{}",
+            matching.join(Leading::Track),
+            clause(&matching.filters)
+        ),
         binds: matching.binds,
         ranked: matching.ranked,
     })
@@ -908,8 +938,9 @@ pub(super) fn matching(texts: &[Option<&str>]) -> Option<Matching> {
 
     if let Some(query) = indexed {
         matching.ranked = true;
-        matching.join = INDEX_JOIN;
-        matching.filters.push("tracks_fts MATCH ?".to_owned());
+        matching
+            .binds
+            .push(Value::Text(Sought::of(&ranked).written()));
         matching.binds.push(Value::Text(query));
     }
     for narrowed in narrowing {
@@ -947,7 +978,7 @@ pub(crate) fn cuts_matching(text: &str, row: &str) -> Narrowed {
         sql: format!(
             "({row}.path, {row}.span_start) IN \
              (SELECT tracks.path, tracks.span_start FROM tracks{}{})",
-            matching.join,
+            matching.join(Leading::Track),
             clause(&matching.filters)
         ),
         binds: matching.binds,

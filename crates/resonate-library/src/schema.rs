@@ -1,7 +1,7 @@
 use resonate_core::RecordingKey;
 use rusqlite::{Connection, Transaction, TransactionBehavior, functions::FunctionFlags};
 
-use crate::{Error, Result, SchemaFingerprint, StoreOp, store};
+use crate::{Error, Result, SchemaFingerprint, StoreOp, relevance, store};
 
 const UNSTAMPED: u32 = 0;
 
@@ -1695,6 +1695,7 @@ pub fn configure(connection: &Connection, role: Role) -> Result<()> {
             |context| Ok(store::spread_of(context.get(0)?)),
         )
         .map_err(|source| Error::store(StoreOp::Open, source))?;
+    relevance::weigh_on(connection).map_err(|source| Error::store(StoreOp::Open, source))?;
     connection
         .execute_batch(&format!(
             "PRAGMA journal_mode = WAL;

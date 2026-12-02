@@ -55,6 +55,7 @@ mod reading;
 mod recompress;
 mod recompressing;
 mod reference;
+mod relevance;
 mod renamed;
 mod replacing;
 mod rescaled;

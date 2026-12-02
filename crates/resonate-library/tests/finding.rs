@@ -85,6 +85,57 @@ fn a_search_that_matches_nothing_is_answered_in_the_catalogs_own_spelling() -> R
 }
 
 #[test]
+fn a_song_titled_with_the_word_leads_however_long_its_lyrics_and_a_word_it_only_begins_comes_last()
+-> Result<()> {
+    let tree = Tree::new();
+    let verses = "toxicity of our city of our city ".repeat(40);
+
+    for (file, title, album, track, sung) in [
+        ("a.wav", "Arto", "Toxicity", "1", ""),
+        ("b.wav", "Toxicity", "Toxicity", "2", verses.as_str()),
+        ("c.wav", "Aerials", "Toxicity", "3", ""),
+        ("d.wav", "Toxicityless", "Elsewhere", "1", ""),
+    ] {
+        tree.write(
+            file,
+            &Wav::new()
+                .text(TITLE, title)
+                .text(ALBUM, album)
+                .text(ARTIST, "System")
+                .text(TRACK, track)
+                .sung(sung)
+                .build(),
+        );
+    }
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let ranked = library.tracks(&TrackQuery {
+        text: Some("toxicity".to_owned()),
+        ..TrackQuery::default()
+    })?;
+    let albums = library.albums(&AlbumQuery {
+        text: Some("toxicity".to_owned()),
+        ..AlbumQuery::default()
+    })?;
+
+    assert_eq!(
+        titles(&ranked),
+        vec!["Toxicity", "Arto", "Aerials", "Toxicityless"]
+    );
+    assert_eq!(
+        albums
+            .iter()
+            .map(|album| album.title.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Toxicity", "Elsewhere"]
+    );
+    Ok(())
+}
+
+#[test]
 fn a_text_search_is_ordered_by_relevance_rather_than_by_album() -> Result<()> {
     let tree = Tree::new();
 

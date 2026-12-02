@@ -51,8 +51,16 @@ macro_rules! lossless_codecs {
 pub(super) const fn order_by(sort: SortOrder, reading: Direction, ranked: bool) -> &'static str {
     let order = match sort {
         SortOrder::Relevance if ranked => Reading {
-            up: concat!("rank", track_ids_rising!()),
-            down: concat!("rank DESC", track_ids_falling!()),
+            up: concat!(
+                "rank, tracks.favourite IS NULL, tracks.plays DESC, tracks.album_id, \
+                 tracks.disc_number, tracks.track_number",
+                track_ids_rising!()
+            ),
+            down: concat!(
+                "rank DESC, tracks.favourite IS NULL DESC, tracks.plays, tracks.album_id DESC, \
+                 tracks.disc_number DESC, tracks.track_number DESC",
+                track_ids_falling!()
+            ),
         },
         SortOrder::Relevance | SortOrder::AlbumThenTrack => Reading {
             up: concat!(

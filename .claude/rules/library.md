@@ -2675,9 +2675,10 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   `album_owner_of`, so scan, enrichment and every reindex write the album artist alike), album,
   genres (lyrics apart); `db::indexed` folds every piece of a typed word likewise. Why: `unicode61
   remove_diacritics 2` folds `Ç` to `c`, `İ` to `i`, not dotless `ı`; `remove_diacritics` stays.
-  `prefix = '1 2'` answers a one- or two-letter word from a prefix index. No `tracks_fts` column is
-  read back. An index from before the fold holds spellings no folded query matches, so
-  a catalog stamped otherwise is deleted and rescanned.
+  `prefix = '1 2'` answers a one- or two-letter word from a prefix index. The four name columns
+  are read back only by the ranking (below), which splits them as the query is split. An index
+  from before the fold holds spellings no folded query matches, so a catalog stamped otherwise is
+  deleted and rescanned.
 - **Lighting reads the name, not the index.** `Search::lit` answers the byte runs of a display
   string a search matched, for one `Column`. FTS5 `highlight`/`snippet` answer the stored (folded)
   column, so the name is split on `char::is_alphanumeric`, each token folded whole keeping its
@@ -2873,10 +2874,33 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   MusicBrainz files a page under, taken only where exactly one; a Deezer artist is asked that way
   first, by name only where MusicBrainz files its page under nobody.
 - **Lone word ranked; denied or alternated word looked up.** Unnegated, unalternated, non-`=` words
-  are what `indexed` folds into the single FTS5 `MATCH` the index is joined for, so `rank` and
-  `SortOrder::Relevance` mean what they did. Any other word is `INDEX_LOOKUP` in the `WHERE` (a
-  subquery on the same index, scoring nothing); a search with every word denied or alternated has no
-  join and relevance falls back to album order. Denial is `NOT coalesce(…, 0)`: a row unable to
+  are what `indexed` folds into the single FTS5 `MATCH` the index is joined for. Any other word is
+  `INDEX_LOOKUP` in the `WHERE` (a subquery on the same index, scoring nothing); a search with every
+  word denied or alternated has no join and relevance falls back to album order.
+- **Relevance is weighed by where a word lands, never by FTS5's `bm25`.** `bm25` measures a row's
+  length across every column, lyrics included, so a song with words sank below the songs of its
+  own album (*toxicity* put *Arto* over *Toxicity*), and it cannot tell a word typed whole from one
+  it only begins (*numb* put *I Didn't Change My Number* over *Numb*). The match set is the
+  `MATCH`'s alone; only the order is `relevance.rs`: `Matching::join` joins `(SELECT rowid AS id,
+  relevance(title, artist, album, genre, ?, leading) AS rank FROM tracks_fts WHERE tracks_fts
+  MATCH ?) ranked`, binding the ranked words as `Sought::written` before the `MATCH` text, so every
+  statement placing the join keeps its binds in order, and `rank` is `ranked.rank` everywhere
+  (grouped listings take `min(ranked.rank)`). `weigh_on` registers the function on every
+  connection; the `Sought` is read once a statement through SQLite's auxiliary data. Each piece of a
+  plain word (a phrase as one run, a `lyrics:` word weighing nothing) lands on the token it is
+  (`EXACT`) or begins (`PREFIX_FLOOR` plus `PREFIX_SPAN` times the share of the token typed), in
+  the column where weight times landing is best; a column then earns its weight times the share of
+  its tokens the words landed on, plus `OPENING` where they landed on its first. Landing counts
+  `LANDING_OVER_COVERING` times covering, so a title holding the word leads a title the word only
+  begins. `Leading` sets the weights: a song list leads with the title (title 4, artist 3, album 2,
+  genre 1), the albums pane with the album, the artists pane with the artist, so *numb* lists an
+  album called *Numb* over the album holding the song. Rows weighed alike are ordered favourites
+  first, then most played, then in album order (`order_by`), so an artist's songs or an album's
+  read as listeners know them
+  (`a_song_named_by_the_words_leads_the_songs_of_an_album_named_alike`,
+  `a_word_typed_whole_leads_a_word_it_only_begins`,
+  `a_title_holding_the_word_leads_a_title_the_word_only_begins`,
+  `an_album_list_leads_with_the_album_named_over_an_album_holding_a_song_named`). Denial is `NOT coalesce(…, 0)`: a row unable to
   answer (no album for `year:`, no duration for `length:`) satisfies it. `Matching::grouped` carries
   the lot into album and artist listings.
 - **Words naming a title by an artist are read so, against the artists held.** `meant.rs`.
