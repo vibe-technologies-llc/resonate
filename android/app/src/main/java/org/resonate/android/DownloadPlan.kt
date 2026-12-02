@@ -64,6 +64,13 @@ object DownloadPlan {
     fun standing(jobs: List<DownloadJob>, song: SearchSong): DownloadState? =
         jobs.firstOrNull { !it.state.settled && it.song.heldKey() == song.heldKey() }?.state
 
+    fun standings(jobs: List<DownloadJob>): Map<String, DownloadState> =
+        buildMap {
+            for (job in jobs) {
+                if (!job.state.settled) putIfAbsent(job.song.heldKey(), job.state)
+            }
+        }
+
     fun stranded(journalled: Collection<String>, indexed: Set<String>): Set<String> =
         journalled.filter { it !in indexed }.toSet()
 

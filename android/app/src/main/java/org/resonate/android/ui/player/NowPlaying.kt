@@ -165,8 +165,7 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
         }
     }
     val scheme = rememberSchemeOf(rememberSeedOf(rememberCover(track, SEED_SAMPLE_EDGE)))
-    val comingUp by model.queue.collectAsStateWithLifecycle()
-    val next = comingUp.upNext.firstOrNull()
+    val next by model.nextTrack.collectAsStateWithLifecycle()
     rememberSchemeOf(rememberSeedOf(rememberCover(next, SEED_SAMPLE_EDGE)))
     val keyboard = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { keyboard.requestFocus() } }
@@ -493,6 +492,7 @@ private fun ScrubberSlider(
     val heard by rememberUpdatedState(song)
     val words = words()
     val progress = stringResource(R.string.player_song_progress)
+    val skips = remember(model, words, duration) { model.skipActions(words, duration) }
     key(song) {
         CommitSlider(
             value = shown.value,
@@ -505,7 +505,7 @@ private fun ScrubberSlider(
             stateText = {
                 words.string(R.string.player_position_of, clock(it.toLong()), clock(duration))
             },
-            skips = model.skipActions(words, duration),
+            skips = skips,
         )
     }
 }

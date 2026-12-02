@@ -223,7 +223,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
     val downloads = DownloadQueue(context, library, scope, settings, downloadSeams)
     val listening = Listening(library, scope, { online.value }, { auddToken.value })
-    val releases = ReleaseWatch(library, settings, scope, derivedScope) { foreground }
+    val releases = ReleaseWatch(library, settings, scope, derivedScope, shown)
     val tags = TagEditing(context, library, scope) { songDeletable(it) }
     val recompressing =
         Recompressing(context, library, scope, settings, { songDeletable(it) }) { rereadSongs(it) }
@@ -366,8 +366,15 @@ class LibraryFeatures(private val context: Context, private val library: Library
     @Volatile private var connection = ConnectionMeter.UNKNOWN
     private val foreground: Boolean
         get() = shown.value
+    @Volatile private var visualizing = false
     @Volatile private var boundaryOpen = false
     @Volatile private var foldersReadAt = 0L
+
+    fun trimMemory() {
+        pictures.evictAll()
+        encoded.evictAll()
+        served.trimMemory()
+    }
 
     fun downloadServiceReady() {
         downloads.serviceStarted()
@@ -439,47 +446,60 @@ class LibraryFeatures(private val context: Context, private val library: Library
         submitting?.cancel()
         submitting = scope.launch {
             var lastPlaying: ULong? = null
-            while (isActive) {
-                delay(30000)
-                val account = scrobbleAccount.value ?: continue
-                if (
-                    !online.value ||
-                        account.listenbrainzToken.isEmpty() && account.lastfmSession.isEmpty()
-                )
-                    continue
-                val state = library.snapshot.value
-                val playing =
-                    state?.current?.id?.takeIf {
-                        state.transport == org.resonate.android.nativecore.Transport.PLAYING
+            combine(online, scrobbleAccount) { isOnline, account ->
+                    account?.takeIf {
+                        isOnline &&
+                            (it.listenbrainzToken.isNotEmpty() || it.lastfmSession.isNotEmpty())
                     }
-                try {
-                    val count =
-                        library.holding {
-                            it.submitScrobbles(account, playing?.takeIf { it != lastPlaying })
+                }
+                .distinctUntilChanged()
+                .collectLatest { account ->
+                    if (account == null) return@collectLatest
+                    library.snapshot
+                        .map { state ->
+                            state?.current?.id?.takeIf {
+                                state.transport == org.resonate.android.nativecore.Transport.PLAYING
+                            } to (state?.transport == org.resonate.android.nativecore.Transport.PLAYING)
                         }
-                    lastPlaying = playing
-                    if (count > 0uL)
-                        scrobbleStatus.value =
-                            library.words.plural(
-                                R.plurals.features_scrobble_submitted,
-                                count.toInt(),
-                                count.toLong(),
-                            )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    scrobbleStatus.value = failure.message
+                        .distinctUntilChanged()
+                        .collectLatest { (playing, isPlaying) ->
+                            val shouldSubmit = playing != lastPlaying || isPlaying
+                            if (!shouldSubmit && !foreground) return@collectLatest
+                            do {
+                                try {
+                                    val count =
+                                        library.holding {
+                                            it.submitScrobbles(
+                                                account,
+                                                playing?.takeIf { it != lastPlaying },
+                                            )
+                                        }
+                                    lastPlaying = playing
+                                    if (count > 0uL)
+                                        scrobbleStatus.value =
+                                            library.words.plural(
+                                                R.plurals.features_scrobble_submitted,
+                                                count.toInt(),
+                                                count.toLong(),
+                                            )
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    scrobbleStatus.value = failure.message
+                                }
+                                try {
+                                    lovesSaid(library.words, library.holding { it.tellLoves(account) })
+                                        ?.let { scrobbleStatus.value = it }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    scrobbleStatus.value = failure.message
+                                }
+                                if (!isPlaying) break
+                                delay(30_000)
+                            } while (isActive)
+                        }
                 }
-                try {
-                    lovesSaid(library.words, library.holding { it.tellLoves(account) })?.let {
-                        scrobbleStatus.value = it
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    scrobbleStatus.value = failure.message
-                }
-            }
         }
         native.configureOnline(online.value)
         native.configureHostedServices(hostedServices.value)
@@ -954,14 +974,28 @@ class LibraryFeatures(private val context: Context, private val library: Library
         tellHowClosely()
         library.wakePoll()
         enrichment.foreground(visible)
+        renderers.foreground(visible)
+        updateSyncMulticast()
         downloads.wantsChanged()
-        if (visible) forgetMissing(afterScan = false)
+        if (visible) {
+            pollSoon.trySend(Unit)
+            forgetMissing(afterScan = false)
+        }
         if (visible && syncConfig.value == null && syncApplied.value) work(::readSyncAgain)
     }
 
     @Synchronized
     private fun tellHowClosely() {
-        if (boundaryOpen) watchClosely(foreground)
+        if (boundaryOpen) watchClosely(foreground && visualizing)
+    }
+
+    private fun updateSyncMulticast() {
+        work { native ->
+            val heard =
+                syncStatus.value?.standing?.runs == true &&
+                    (foreground || backgroundSyncs.get() > 0 || transferring.value)
+            beaconsHeard.hear(native, heard)
+        }
     }
 
     private suspend fun readSyncAgain(native: MobilePlayer) {
@@ -1047,8 +1081,13 @@ class LibraryFeatures(private val context: Context, private val library: Library
         try {
             val status = started()
             native.syncNetwork(unmetered)
-            beaconsHeard.hear(native, status.standing.runs)
+            beaconsHeard.hear(
+                native,
+                status.standing.runs &&
+                    (foreground || backgroundSyncs.get() > 0 || transferring.value),
+            )
             syncStatus.value = status
+            pollSoon.trySend(Unit)
             paceInBackground(config)
         } catch (failure: Exception) {
             syncStatus.value = native.syncStatus()
@@ -1111,9 +1150,19 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     private suspend fun pollSync() {
         var arrivals = 0uL
+        var seeded = false
         while (currentCoroutineContext().isActive) {
-            withTimeoutOrNull(landingWork.pollEveryMs(foreground, backgroundSyncs.get())) {
+            val idle =
+                seeded &&
+                    syncStatus.value?.standing?.runs != true &&
+                    landingWork.pending == 0 &&
+                    backgroundSyncs.get() == 0
+            if (idle) {
                 pollSoon.receive()
+            } else {
+                withTimeoutOrNull(landingWork.pollEveryMs(foreground, backgroundSyncs.get())) {
+                    pollSoon.receive()
+                }
             }
             try {
                 takeDeletionsFromOtherDevices(
@@ -1123,7 +1172,10 @@ class LibraryFeatures(private val context: Context, private val library: Library
                     val polledAt = SystemClock.elapsedRealtime()
                     val status = native.syncStatus()
                     syncStatus.value = status
-                    musicbrainzCopy.value = native.musicbrainzCopy()
+                    if (!seeded) {
+                        musicbrainzCopy.value = native.musicbrainzCopy()
+                        seeded = true
+                    }
                     val waiting = native.syncReceived()
                     landing.settle(waiting.map { it.id })
                     landingWork = landingWorkOf(waiting.size, status.moving > 0u)
@@ -1137,6 +1189,11 @@ class LibraryFeatures(private val context: Context, private val library: Library
                     val remaining = if (waiting.isEmpty()) 0 else native.syncReceived().size
                     landingWork = landingWorkOf(remaining, status.moving > 0u)
                     transferring.value = landingWork.transferring
+                    beaconsHeard.hear(
+                        native,
+                        status.standing.runs &&
+                            (foreground || backgroundSyncs.get() > 0 || transferring.value),
+                    )
                     syncNotice.value = landingWork.notice(library.words)
                     if (landingWork.rereadsFolders(SystemClock.elapsedRealtime(), foldersReadAt)) {
                         refreshFolders()
@@ -1145,6 +1202,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
                         if (status.standing.runs) native.syncHandoffs() else emptyList()
                     if (arrivals != status.arrivals) {
                         arrivals = status.arrivals
+                        musicbrainzCopy.value = native.musicbrainzCopy()
                         library.refresh()
                         playlists.value = native.playlists()
                         together.readLists(native)
@@ -1563,22 +1621,40 @@ class LibraryFeatures(private val context: Context, private val library: Library
     suspend fun artworkBitmap(track: Track, edge: Int): Bitmap? =
         if (track.served) served.bitmap(track.uri, null, edge) else artworkBitmap(track.id, edge)
 
-    private class SeenPicture(val picture: ULong, val generation: Int, val stamp: Int)
+    private class SeenPicture(
+        val picture: ULong,
+        val revision: ULong,
+        val generation: Int,
+        val stamp: Int,
+    )
 
     private val seenPictures = java.util.concurrent.ConcurrentHashMap<ULong, SeenPicture>()
 
-    fun cachedArtwork(song: ULong, edge: Int, generation: Int, stamp: Int): Bitmap? {
+    fun cachedArtwork(
+        song: ULong,
+        edge: Int,
+        revision: ULong = 0u,
+        generation: Int = 0,
+        stamp: Int = 0,
+    ): Bitmap? {
         val seen = seenPictures[song] ?: return null
-        if (seen.generation != generation || seen.stamp != stamp) return null
+        if (seen.revision != revision || seen.generation != generation || seen.stamp != stamp)
+            return null
         return pictures.get("${seen.picture}:$edge")
     }
 
-    suspend fun artworkBitmap(song: ULong, edge: Int, generation: Int = 0, stamp: Int = 0): Bitmap? =
+    suspend fun artworkBitmap(
+        song: ULong,
+        edge: Int,
+        revision: ULong = 0u,
+        generation: Int = 0,
+        stamp: Int = 0,
+    ): Bitmap? =
         withContext(Dispatchers.IO) {
             try {
                 library.holding { native ->
                     val picture = native.artworkPicture(song) ?: return@withContext null
-                    seenPictures[song] = SeenPicture(picture, generation, stamp)
+                    seenPictures[song] = SeenPicture(picture, revision, generation, stamp)
                     bitmapOf(native, picture, edge)
                 }
             } catch (cancelled: CancellationException) {
@@ -1870,27 +1946,33 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     suspend fun followLyrics(native: MobilePlayer, place: StateFlow<Place?>) {
         var failing: String? = null
-        lyricsWatched.collectLatest { watched ->
-            while (watched && currentCoroutineContext().isActive) {
-                delay(LYRIC_FRAME_EVERY_MS)
-                try {
-                    val sheet = lyrics.value ?: continue
-                    val at = place.value?.takeIf { it.track == sheet.trackId } ?: continue
-                    val position = at.now().toULong()
-                    lyricFrame.value =
-                        library.openEngine.holding(native) {
-                            it.keptLyricFrame(sheet.trackId, position)
-                                ?: it.lyricFrame(sheet.trackId, position)
-                        }
-                    failing = null
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    if (failure.message != failing) library.report(failure)
-                    failing = failure.message
+        combine(lyricsWatched, lyrics, place) { watched, sheet, at -> Triple(watched, sheet, at) }
+            .collectLatest { (watched, sheet, at) ->
+                if (!watched || sheet == null || at == null || at.track != sheet.trackId)
+                    return@collectLatest
+                if (sheet.detail == org.resonate.android.nativecore.LyricDetail.UNSYNCED) {
+                    lyricFrame.value = null
+                    return@collectLatest
+                }
+                while (currentCoroutineContext().isActive) {
+                    try {
+                        val position = at.now().toULong()
+                        lyricFrame.value =
+                            library.openEngine.holding(native) {
+                                it.keptLyricFrame(sheet.trackId, position)
+                                    ?: it.lyricFrame(sheet.trackId, position)
+                            }
+                        failing = null
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        if (failure.message != failing) library.report(failure)
+                        failing = failure.message
+                    }
+                    if (!at.moving) return@collectLatest
+                    delay(LYRIC_FRAME_EVERY_MS)
                 }
             }
-        }
     }
 
     fun tick(native: MobilePlayer, snapshot: Snapshot) {
@@ -2459,6 +2541,8 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     fun visualize(enabled: Boolean) {
+        visualizing = enabled
+        tellHowClosely()
         visualization?.cancel()
         visualization = null
         if (enabled)
@@ -2504,6 +2588,8 @@ class LibraryFeatures(private val context: Context, private val library: Library
         beaconsHeard.stop()
         renderers.stop()
         catalogOffering.stop()
+        seenPictures.clear()
+        visualizing = false
         unmetered = false
         connection = ConnectionMeter.UNKNOWN
         downloadsWaitOnTheMeter.value = false

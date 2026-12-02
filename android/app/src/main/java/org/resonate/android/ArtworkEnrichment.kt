@@ -32,6 +32,7 @@ class ArtworkEnrichment(
     @Volatile private var online = false
     @Volatile private var unmetered = false
     @Volatile private var foreground = true
+    @Volatile private var pausedByBackground = false
     @Volatile private var sought: ULong? = null
 
     private val mayAsk: Boolean
@@ -84,7 +85,23 @@ class ArtworkEnrichment(
     fun foreground(visible: Boolean) {
         if (foreground == visible) return
         foreground = visible
-        if (visible) read() else close()
+        if (visible) {
+            work { native ->
+                if (pausedByBackground) {
+                    pausedByBackground = false
+                    if (mayAsk) start(native, refresh = false, stopFirst = false) else update(native)
+                } else {
+                    update(native)
+                    if (status.value?.running == true) watch(native)
+                }
+            }
+        } else {
+            close()
+            if (status.value?.running == true) {
+                pausedByBackground = true
+                work { native -> native.pauseEnrichment() }
+            }
+        }
     }
 
     fun begin() = work { native ->
@@ -133,6 +150,7 @@ class ArtworkEnrichment(
     }
 
     private suspend fun stop(native: MobilePlayer) {
+        pausedByBackground = false
         watching?.cancel()
         watching = null
         native.stopEnrichment()

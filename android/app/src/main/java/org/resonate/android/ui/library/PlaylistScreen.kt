@@ -45,7 +45,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -284,20 +283,18 @@ fun PlaylistScreen(screen: Screen.Playlist) {
             }
             items(reorder.shown.size, key = { reorder.shown[it].key }) { at ->
                 val entry = reorder.shown[at]
-                key(rows) {
-                    Box(reorderable(reorder, entry.key)) {
-                        PlaylistRow(
-                            entry = entry,
-                            last = rows.size - 1,
-                            playing = entry.track.id == playing,
-                            onPlay = { resonate.playback.play(tracks, entry.position) },
-                            onMore = { sheets.song(entry.track) },
-                            onRemove = { model.remove(entry.position, playlist?.revision) },
-                            onMove = { to -> model.move(entry.position, to, playlist?.revision) },
-                            selection = selection.row(entry.key),
-                            handle = { DragHandle(reorder, entry.key, entry.track.shownTitle) },
-                        )
-                    }
+                Box(reorderable(reorder, entry.key)) {
+                    PlaylistRow(
+                        entry = entry,
+                        last = rows.size - 1,
+                        playing = entry.track.id == playing,
+                        onPlay = { resonate.playback.play(tracks, entry.position) },
+                        onMore = { sheets.song(entry.track) },
+                        onRemove = { model.remove(entry.position, playlist?.revision) },
+                        onMove = { to -> model.move(entry.position, to, playlist?.revision) },
+                        selection = selection.row(entry.key),
+                        handle = { DragHandle(reorder, entry.key, entry.track.shownTitle) },
+                    )
                 }
             }
         }

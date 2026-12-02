@@ -51,14 +51,15 @@ fun FastScroller(list: LazyListState, rows: Int, modifier: Modifier = Modifier) 
     var dragging by remember { mutableStateOf(false) }
     var dragShare by remember { mutableFloatStateOf(0f) }
     val shown = list.isScrollInProgress || dragging
-    val alpha by
+    val alphaState =
         animateFloatAsState(
             if (shown) 1f else 0f,
             tween(durationMillis = if (shown) 150 else 500, delayMillis = if (shown) 0 else 900),
             label = "scroller",
         )
+    val enabled by remember(alphaState) { derivedStateOf { alphaState.value > 0f } }
     val width by animateDpAsState(if (dragging) 8.dp else 5.dp, label = "thumb")
-    val share by remember(list) {
+    val shareState = remember(list) {
         derivedStateOf {
             val info = list.layoutInfo
             scrolledShare(list.firstVisibleItemIndex, info.totalItemsCount, info.visibleItemsInfo.size)
@@ -69,15 +70,17 @@ fun FastScroller(list: LazyListState, rows: Int, modifier: Modifier = Modifier) 
         val density = LocalDensity.current
         val thumb = with(density) { THUMB.toPx() }
         val travel = (constraints.maxHeight - thumb).coerceAtLeast(1f)
-        val at = if (dragging) dragShare else share
         Box(
-            Modifier.offset { IntOffset(0, (travel * at).roundToInt()) }
+            Modifier.offset {
+                    val at = if (dragging) dragShare else shareState.value
+                    IntOffset(0, (travel * at).roundToInt())
+                }
                 .align(Alignment.TopEnd)
                 .size(28.dp, THUMB)
-                .graphicsLayer { this.alpha = alpha }
+                .graphicsLayer { alpha = alphaState.value }
                 .draggable(
                     orientation = Orientation.Vertical,
-                    enabled = alpha > 0f,
+                    enabled = enabled,
                     state =
                         rememberDraggableState { delta ->
                             dragShare = (dragShare + delta / travel).coerceIn(0f, 1f)
@@ -85,7 +88,7 @@ fun FastScroller(list: LazyListState, rows: Int, modifier: Modifier = Modifier) 
                             scope.launch { list.scrollToItem(itemAtShare(dragShare, total)) }
                         },
                     onDragStarted = {
-                        dragShare = share
+                        dragShare = shareState.value
                         dragging = true
                     },
                     onDragStopped = { dragging = false },

@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +72,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.withContext
 import org.resonate.android.R
+import org.resonate.android.nativecore.Transport
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.library.snapshotPart
 import org.resonate.android.ui.components.Page
@@ -142,9 +145,10 @@ fun VisualizerScreen() {
 private fun LiveVisual() {
     val resonate = LocalResonate.current
     val features = resonate.features
+    val playing by resonate.snapshotPart { it?.transport == Transport.PLAYING }
     val calm = rememberCalm()
     var paused by rememberSaveable { mutableStateOf(false) }
-    val stopped = paused || calm.spoken
+    val stopped = paused || calm.spoken || !playing
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var heard by remember { mutableStateOf(Heard(List(BAND_COUNT) { 0f }, emptyList(), 0f)) }
     LaunchedEffect(lifecycle, calm.reduced, stopped) {
@@ -175,23 +179,52 @@ private fun LiveVisual() {
                     label = "visualizer-turn",
                 )
     val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val wavePath = remember { Path() }
+    val waveStroke = remember(density) { Stroke(with(density) { 2.dp.toPx() }, cap = StrokeCap.Round) }
     val described =
         stringResource(
             if (stopped) R.string.visualizer_paused_description
             else R.string.visualizer_playing_description
         )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(
+        Box(
             Modifier.fillMaxWidth()
                 .aspectRatio(1f)
                 .testTag("visualizer")
                 .semantics { contentDescription = described }
-        ) {
-            if (calm.reduced || stopped) drawCalmBars(heard.levels, scheme.primary, scheme.tertiary, scheme.surfaceContainerHighest)
-            else drawRing(heard, turn?.value ?: 0f, scheme.primary, scheme.tertiary, scheme.primaryContainer)
-        }
+                .drawWithCache {
+                    val centre = Offset(size.width / 2, size.height / 2)
+                    val sweep =
+                        Brush.sweepGradient(
+                            listOf(
+                                scheme.primary,
+                                scheme.tertiary,
+                                scheme.primary,
+                                scheme.tertiary,
+                                scheme.primary,
+                            ),
+                            center = centre,
+                        )
+                    val bars = Brush.verticalGradient(listOf(scheme.tertiary, scheme.primary))
+                    onDrawBehind {
+                        if (calm.reduced || stopped)
+                            drawCalmBars(heard.levels, bars, scheme.surfaceContainerHighest)
+                        else
+                            drawRing(
+                                heard,
+                                turn?.value ?: 0f,
+                                scheme.primary,
+                                scheme.primaryContainer,
+                                sweep,
+                            )
+                    }
+                }
+        )
         Spacer(Modifier.height(16.dp))
-        Canvas(Modifier.fillMaxWidth().height(56.dp)) { drawWave(heard.wave, scheme.secondary) }
+        Canvas(Modifier.fillMaxWidth().height(56.dp)) {
+            drawWave(heard.wave, scheme.secondary, wavePath, waveStroke)
+        }
         if (!calm.spoken) {
             Spacer(Modifier.height(16.dp))
             FilledTonalButton(
@@ -215,7 +248,7 @@ private fun LiveVisual() {
     }
 }
 
-private fun DrawScope.drawRing(heard: Heard, turn: Float, primary: Color, tertiary: Color, glow: Color) {
+private fun DrawScope.drawRing(heard: Heard, turn: Float, primary: Color, glow: Color, brush: Brush) {
     val centre = Offset(size.width / 2, size.height / 2)
     val outer = min(size.width, size.height) / 2
     val inner = outer * 0.42f
@@ -232,7 +265,6 @@ private fun DrawScope.drawRing(heard: Heard, turn: Float, primary: Color, tertia
     drawCircle(primary.copy(alpha = 0.18f), inner * swell * 0.92f, centre)
     val spokes = heard.levels.size * 2
     val stroke = (2 * PI * inner / spokes * 0.55f).toFloat()
-    val brush = Brush.sweepGradient(listOf(primary, tertiary, primary, tertiary, primary), center = centre)
     rotate(turn, centre) {
         repeat(spokes) { spoke ->
             val band = if (spoke < heard.levels.size) spoke else spokes - 1 - spoke
@@ -246,11 +278,10 @@ private fun DrawScope.drawRing(heard: Heard, turn: Float, primary: Color, tertia
     }
 }
 
-private fun DrawScope.drawCalmBars(levels: List<Float>, primary: Color, tertiary: Color, track: Color) {
+private fun DrawScope.drawCalmBars(levels: List<Float>, brush: Brush, track: Color) {
     if (levels.isEmpty()) return
     val step = size.width / levels.size
     val bar = step * 0.6f
-    val brush = Brush.verticalGradient(listOf(tertiary, primary))
     levels.forEachIndexed { index, level ->
         val x = index * step + step / 2
         drawLine(track, Offset(x, size.height - bar / 2), Offset(x, bar / 2), bar, StrokeCap.Round)
@@ -259,18 +290,18 @@ private fun DrawScope.drawCalmBars(levels: List<Float>, primary: Color, tertiary
     }
 }
 
-private fun DrawScope.drawWave(wave: List<Float>, line: Color) {
+private fun DrawScope.drawWave(wave: List<Float>, line: Color, path: Path, stroke: Stroke) {
     val middle = size.height / 2
     if (wave.size < 2) {
         drawLine(line.copy(alpha = 0.4f), Offset(0f, middle), Offset(size.width, middle), 2.dp.toPx(), StrokeCap.Round)
         return
     }
-    val path = Path()
+    path.reset()
     val gain = 1f / max(wave.maxOf { abs(it) }, SCOPE_FLOOR)
     wave.forEachIndexed { index, sample ->
         val x = index.toFloat() / (wave.size - 1) * size.width
         val y = middle - (sample * gain).coerceIn(-1f, 1f) * middle
         if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
-    drawPath(path, line, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(path, line, style = stroke)
 }

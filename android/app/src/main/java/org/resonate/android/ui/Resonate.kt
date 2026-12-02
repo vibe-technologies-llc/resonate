@@ -26,6 +26,7 @@ import org.resonate.android.mediaItem
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.QueueSong
 import org.resonate.android.nativecore.Track
+import org.resonate.android.served
 
 interface Host {
     fun chooseFolder()
@@ -76,7 +77,10 @@ class Playback(
     fun play(tracks: List<Track>, index: Int = 0) {
         val remote = remote() ?: return
         if (tracks.isEmpty()) return
-        remote.setMediaItems(tracks.map { it.mediaItem() }, index.coerceIn(tracks.indices), 0)
+        val start = index.coerceIn(tracks.indices).toUInt()
+        val songs =
+            tracks.map { if (it.served) QueueSong.Served(it.uri) else QueueSong.Library(it.id) }
+        library.request { it.loadSongs(songs, start, false) }
         remote.prepare()
         remote.play()
     }
@@ -84,7 +88,9 @@ class Playback(
     fun playServed(uris: List<String>, index: Int = 0) {
         val remote = remote() ?: return
         if (uris.isEmpty()) return
-        remote.setMediaItems(uris.map(::servedItem), index.coerceIn(uris.indices), 0)
+        val start = index.coerceIn(uris.indices).toUInt()
+        val songs = uris.map { QueueSong.Served(it) }
+        library.request { it.loadSongs(songs, start, false) }
         remote.prepare()
         remote.play()
     }
@@ -92,15 +98,16 @@ class Playback(
     fun playMixed(songs: List<QueueSong>, tracksById: Map<ULong, Track>, index: Int = 0) {
         val remote = remote() ?: return
         if (songs.isEmpty()) return
-        val items =
-            songs.mapNotNull { song ->
+        val playable =
+            songs.filter { song ->
                 when (song) {
-                    is QueueSong.Library -> tracksById[song.id]?.mediaItem()
-                    is QueueSong.Served -> servedItem(song.uri)
+                    is QueueSong.Library -> song.id in tracksById
+                    is QueueSong.Served -> true
                 }
             }
-        if (items.isEmpty()) return
-        remote.setMediaItems(items, index.coerceIn(items.indices), 0)
+        if (playable.isEmpty()) return
+        val start = index.coerceIn(playable.indices).toUInt()
+        library.request { it.loadSongs(playable, start, false) }
         remote.prepare()
         remote.play()
     }

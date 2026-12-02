@@ -107,9 +107,11 @@ object ResonateWidgets {
         publishing?.cancel()
         publishing = scope.launch {
             withContext(io) {
+                val installed = installedWidgets(context)
+                if (installed.isEmpty()) return@withContext
                 keep(context, song)
                 ensureActive()
-                render(context, song)
+                render(context, song, installed)
             }
         }
     }
@@ -245,9 +247,27 @@ object ResonateWidgets {
         }
     }
 
-    private fun render(context: Context, song: WidgetSong) {
+    private fun installedWidgets(context: Context): List<Pair<IntArray, Int>> {
+        val manager = AppWidgetManager.getInstance(context)
+        val layouts =
+            listOf(
+                ResonatePlayerWidgetProvider::class.java to R.layout.resonate_player_widget,
+                ResonateArtworkWidgetProvider::class.java to R.layout.resonate_artwork_widget,
+            )
+        return layouts
+            .map { (provider, layout) ->
+                manager.getAppWidgetIds(ComponentName(context, provider)) to layout
+            }
+            .filter { it.first.isNotEmpty() }
+    }
+
+    private fun render(
+        context: Context,
+        song: WidgetSong,
+        installed: List<Pair<IntArray, Int>> = installedWidgets(context),
+    ) {
         try {
-            drawn(context, song)
+            drawn(context, song, installed)
         } catch (failure: Exception) {
             Log.w("ResonateWidgets", "The widgets could not be drawn", failure)
         } catch (failure: OutOfMemoryError) {
@@ -255,20 +275,13 @@ object ResonateWidgets {
         }
     }
 
-    private fun drawn(context: Context, song: WidgetSong) {
-        val manager = AppWidgetManager.getInstance(context)
-        val layouts =
-            listOf(
-                ResonatePlayerWidgetProvider::class.java to R.layout.resonate_player_widget,
-                ResonateArtworkWidgetProvider::class.java to R.layout.resonate_artwork_widget,
-            )
-        val installed =
-            layouts
-                .map { (provider, layout) ->
-                    manager.getAppWidgetIds(ComponentName(context, provider)) to layout
-                }
-                .filter { it.first.isNotEmpty() }
+    private fun drawn(
+        context: Context,
+        song: WidgetSong,
+        installed: List<Pair<IntArray, Int>>,
+    ) {
         if (installed.isEmpty()) return
+        val manager = AppWidgetManager.getInstance(context)
         val art = song.artwork?.let(::decoded)
         val background = backdrop(art)
         for ((ids, layout) in installed) {

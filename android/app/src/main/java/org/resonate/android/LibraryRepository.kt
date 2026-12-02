@@ -49,8 +49,19 @@ import org.resonate.android.nativecore.documentNotFound
 import org.resonate.android.nativecore.documentRefused
 import org.resonate.android.ui.Playback
 import org.resonate.android.ui.Resonate
+import org.resonate.android.ui.components.trimPictureMemory
+import org.resonate.android.ui.theme.trimThemeMemory
 
 data class Favourited(val id: ULong, val enabled: Boolean)
+
+private data class PollSignature(
+    val zone: UInt,
+    val queueRevision: ULong,
+    val queueIndex: UInt?,
+    val trackId: ULong?,
+    val transport: Transport,
+    val positionSec: ULong,
+)
 
 class ResonateApplication : Application() {
     val library by lazy { LibraryRepository(this) }
@@ -64,6 +75,15 @@ class ResonateApplication : Application() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         library.languagesChanged(newConfig)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            library.features.trimMemory()
+            trimPictureMemory()
+            trimThemeMemory()
+        }
     }
 }
 
@@ -388,10 +408,13 @@ class LibraryRepository(private val context: Context) {
 
     private suspend fun poll(native: MobilePlayer) {
         var savedAt = SystemClock.elapsedRealtime()
+        var saveOwed = false
+        var lastSignature: PollSignature? = null
         var failing: String? = null
         var waiting: String? = null
         while (currentCoroutineContext().isActive) {
-            var wait = PollPace.BUSY_MS
+            var wait: Long? = PollPace.BUSY_MS
+            var shouldSave = false
             try {
                 access.withLock {
                     openEngine.holding(native) {
@@ -406,17 +429,37 @@ class LibraryRepository(private val context: Context) {
                                 moving = state.transport == Transport.PLAYING,
                                 readAt = SystemClock.elapsedRealtime(),
                             )
+                        val signature =
+                            PollSignature(
+                                zone = state.zone,
+                                queueRevision = state.queueRevision,
+                                queueIndex = state.queueIndex,
+                                trackId = state.current?.id,
+                                transport = state.transport,
+                                positionSec = state.positionMs / 1_000uL,
+                            )
+                        if (signature != lastSignature) {
+                            lastSignature = signature
+                            saveOwed = true
+                        }
+                        val moving =
+                            state.transport == Transport.PLAYING ||
+                                state.transport == Transport.LOADING
+                        val working =
+                            features.analysisBusy.value ||
+                                features.downloading.value ||
+                                mutableScanning.value
+                        val backgroundHeld =
+                            state.heardElsewhere != null ||
+                                state.waiting != null ||
+                                features.transferring.value
                         wait =
                             PollPace.intervalMs(
                                 foreground = features.inForeground,
-                                moving =
-                                    state.transport == Transport.PLAYING ||
-                                        state.transport == Transport.LOADING,
-                                working =
-                                    features.analysisBusy.value ||
-                                        features.downloading.value ||
-                                        mutableScanning.value,
+                                moving = moving,
+                                working = working,
                                 asked = SystemClock.elapsedRealtime() < busyUntil,
+                                backgroundHeld = backgroundHeld,
                             )
                         state.failure?.let(::fail)
                         if (state.waiting != waiting) {
@@ -435,11 +478,17 @@ class LibraryRepository(private val context: Context) {
                             )
                         )
                         val now = SystemClock.elapsedRealtime()
-                        if (now - savedAt >= SAVE_EVERY_MS) {
+                        val saveEvery =
+                            if (features.inForeground) SAVE_EVERY_MS else SAVE_BACKGROUND_EVERY_MS
+                        if (saveOwed && (wait == null || now - savedAt >= saveEvery)) {
                             savedAt = now
-                            native.save()
+                            saveOwed = false
+                            shouldSave = true
                         }
                     }
+                }
+                if (shouldSave) {
+                    openEngine.holding(native) { it.save() }
                 }
                 failing = null
             } catch (cancelled: CancellationException) {
@@ -448,7 +497,9 @@ class LibraryRepository(private val context: Context) {
                 if (failure.message != failing) report(failure)
                 failing = failure.message
             }
-            withTimeoutOrNull(wait) { pollWakes.receive() }
+            val sleepMs = wait
+            if (sleepMs == null) pollWakes.receive()
+            else withTimeoutOrNull(sleepMs) { pollWakes.receive() }
         }
     }
 
@@ -511,7 +562,7 @@ class LibraryRepository(private val context: Context) {
     }
 
     fun saveNow() {
-        request { native -> native.save() }
+        actions.trySend { native -> native.save() }
     }
 
     fun setFavourite(id: ULong, enabled: Boolean) = setFavourites(listOf(id), enabled)
@@ -849,6 +900,7 @@ class LibraryRepository(private val context: Context) {
 
     companion object {
         private const val SAVE_EVERY_MS = 5_000L
+        private const val SAVE_BACKGROUND_EVERY_MS = 30_000L
         private const val PAGE_ROWS = 500u
         private const val FOLDER_COVER_AT_MOST = 8 * 1024 * 1024
         private val FOLDER_COVER_NAMES =

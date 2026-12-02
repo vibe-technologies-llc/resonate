@@ -83,7 +83,8 @@ only to let it go mid-resumption (`PlaybackLifecycleTest`'s cold next, cold prev
 skip). Metadata and the bounded session thumbnail are kept in app preferences for
 launcher refresh after process death; that fallback is paused until a live session publishes.
 Widget updates deduplicate metadata, artwork and playing state instead of sending polling ticks
-to the launcher, and the preferences are written only when the words or the artwork move, never for a
+to the launcher, skip artwork encoding and preference writes when no widget is installed on the home
+screen, and write the preferences only when the words or the artwork move, never for a
 play or a pause; a drawing that fails (a launcher refusing the views, a cover too big for memory, the
 cover decoded at most 512 px) is logged and never ends the process. No widget starts a second engine or decodes the original music file.
 
@@ -145,8 +146,9 @@ disappears even while an Activity or another controller remains bound. Playing a
 pausing keeps the card. Stop clears pending audio-focus resumption so a later focus gain cannot
 restart music after Close.
 Controller actions enter one ordered worker, so load/prepare/play cannot race one another. The queue and
-place are saved every fifth second of polling and also when the Activity stops and when the task is
-dismissed (`LibraryRepository.saveNow`, through that worker), so a process kill while paused loses
+place are saved only when `PollSignature` moved — every fifth second in the foreground, every 30 s in
+the background, and also when the Activity stops and when the task is
+dismissed (`LibraryRepository.saveNow`, through that worker without bumping the fast-poll window), so a process kill while paused loses
 nothing. **The session is held while any zone sounds**, not only the zone shown: the snapshot
 names the first other zone that plays or loads (`Snapshot.heard_elsewhere`), and audio focus is asked
 when the first zone begins to sound and given up only when the last falls silent of itself (sleep
@@ -231,9 +233,11 @@ returned. Dismissing or timing out a notice leaves the engine's wait and recover
 `LibraryRepository.place` is the position the poll last read with the time it was read at; the player's position (`PlayerViewModel.position`: scrubber, mini-player progress) runs from it every 50 ms while the transport plays, clamped to the duration, and is corrected by the next poll at a seek, a skip or a pause. That tick recomposes the scrubber's slider alone: the mini-player reads it in its indicator's `progress` lambda and its percent through `derivedStateOf`, and the expanded player's elapsed and remaining texts follow whole seconds (`ClockSeconds`). A screen collects only the part of the snapshot it reads (`snapshotPart`: the catalog revision for *Explore*, the playing song for the lyrics and the visualiser). The scrubber's draft and drag are keyed on the playing queue row and a release commits only for the song it began on.
 The poll runs at the pace `PollPace` gives: 250 ms while the transport plays or loads, an analysis, a
 download or a scan runs, or for two seconds after any `request` (so a press is answered at once);
-once a second at rest in the foreground; every two seconds in the background. A request, a
+once a second at rest in the foreground; every two seconds in the background while playback, a sleep
+timer, a download, analysis, a scan, another sounding zone or a recent request is active, and resting
+without a timer in the background when none of those runs. A request, a
 foreground change and the boundary's `watch_player` (registered once the engine opens, told of a track
-started or finished, an output change, a failure or a wait) wake it early, as on iOS. **The engine is told whether anyone looks** (`watchClosely`, `mobile.md`): `LibraryFeatures.foreground` tells it once the engine opens (`initialize`) and at every change, and `PlaybackService`, `PartyService`, `DownloadService` and `SyncJobService` mark the features not in the foreground as each is created where no Activity is attached (`ResonateApplication.inBackgroundUnlessShown`), so a media button, a widget, a party, a download or a sync begun with no window lets every engine thread nap as a backgrounded app's does. A page's or sheet's own periodic read (the *Zones* sheet's renderers, a driven device, the sharing sheet, a party) runs under `repeatOnLifecycle(STARTED)`, and the renderers are read through `holding`, never `request`, so the sheet never holds the poll at its fast pace. The poll catches a failing tick (a snapshot, queue read, save or listening count refused by
+started or finished, an output change, a failure or a wait) wake it early, as on iOS. **The engine is told whether anyone looks** (`watchClosely`, `mobile.md`): `LibraryFeatures.foreground` and `LibraryFeatures.visualize` tell it once the engine opens (`initialize`) and at every change (`foreground && visualizing`), so the 100 Hz render-thread visualizer tap runs only while the visualizer screen is active in the foreground, and `PlaybackService`, `PartyService`, `DownloadService` and `SyncJobService` mark the features not in the foreground as each is created where no Activity is attached (`ResonateApplication.inBackgroundUnlessShown`), so a media button, a widget, a party, a download or a sync begun with no window lets every engine thread nap as a backgrounded app's does. `ResonateApplication.onTrimMemory` evicts decoded cover caches (`trimPictureMemory`), artwork color seeds (`trimThemeMemory`) and the served cache under memory pressure. A page's or sheet's own periodic read (the *Zones* sheet's renderers, a driven device, the sharing sheet, a party) runs under `repeatOnLifecycle(STARTED)`, and the renderers are read through `holding`, never `request`, so the sheet never holds the poll at its fast pace. The poll catches a failing tick (a snapshot, queue read, save or listening count refused by
 a full disk) and says it once per distinct message, so one error never ends the loop; a loop that
 ends for any other reason clears `started`, so the next retain reopens the engine. The queue is read
 off the poll and off `access`, by a reader of its own (`readQueues`, sent each tick's `QueueAsk` on a
@@ -289,9 +293,10 @@ counts, `outputTakes`); the switch and an offer that moved send `Command::Follow
 playing song reopens at once where its plan moves, and every later song opens at its own rate. The
 emulator offers no exclusive stream and no bit-perfect mixer, so it proves the mixed fallback alone
 (`TESTING.md`). DoP is not offered (`FEATURES.md`). The output thread waits on its commands as
-`output/waits.rs` says: 10 ms while draining, 100 ms while streaming (the latency is read again
+`output/waits.rs` says: 10 ms while draining, 1 s while streaming (the latency is read again
 each time; the callback stamps each fill from Oboe's own `getTimestamp(CLOCK_MONOTONIC)` and
-`getFramesWritten` instead, `realtime.md`) and 500 ms otherwise, in which a device error is still noticed. An open waits at most
+`getFramesWritten` instead, `realtime.md`) and indefinitely otherwise, waking immediately on a command
+or a device error over its error channel. An open waits at most
 `OPEN_WITHIN` (3 s) for the stream thread, so a stalled `open_stream` on a route change is a
 timed-out open the engine parks, not a blocked engine thread, and the late stream closes itself
 (`an_open_that_never_answers_times_out_instead_of_blocking`). **An open that timed out moves nothing**:
@@ -534,12 +539,14 @@ those found, read every two seconds while the switch is on and the sheet open. E
 *Play on a renderer* (a dialog of the renderers found, a radio on the one it plays to, each with its
 host) and, on one, *Play on this phone*; the row names the renderer before the device
 (`ZonePlan.heardOn`). The *Audio output* page takes its zone off a renderer before binding the device.
-Kotlin holds a `WifiManager.MulticastLock` (`resonate-renderers`, apart from sync's) exactly while the
-boundary searches, released at `stop`. **Every multicast lock is a `MulticastHearing`**, which takes,
+Kotlin holds a `WifiManager.MulticastLock` (`resonate-renderers`, apart from sync's) while the
+boundary searches and the app is in the foreground (`NetworkRenderers.foreground`), released in the
+background and at `stop`. **Every multicast lock is a `MulticastHearing`**, which takes,
 under one monitor, only what the engine `begin` named asks and refuses everything once `stop` ran, so a
 settle that ends after `stop` behind a native call cancellation cannot stop never takes the lock again,
 and an earlier engine's late answer moves nothing the open one set (`MulticastHearingTest`). A song played in place holds a `WifiLock` (`StreamingWifi`,
-`resonate-streaming`, under `WAKE_LOCK`) while the transport plays or loads it, released at pause, stop
+`resonate-streaming`, under `WAKE_LOCK`) while the transport plays or loads it (including on another
+zone named by `heardElsewhere`), released at pause, stop
 and `handleRelease`, so power saving with the screen off does not starve a hi-res stream
 (`StreamingWifiTest`). Below the switch, *Add a renderer by address*
 (`RendererAddressDialog`) takes the address of a renderer's description and lists those added, each
@@ -1039,8 +1046,8 @@ the lyrics view keeps the sheet it was given for its song, asking again only whe
 moved to another song before it saw one. **A lookup that throws is not asked again by itself**:
 `lyricsUnread` holds the song's id, the pane says *Lyrics could not be read* with *Try again*, and a refresh
 of a song that already has its sheet keeps that sheet. The lyric frame is not computed in the poll's
-`access` lock: `followLyrics` (a child of the playback job, every 33 ms while a pane is open and the
-Activity is forward, and otherwise waiting on `lyricsWatched` rather than waking to look) asks `keptLyricFrame` and only on a miss `lyricFrame`, at the position the
+`access` lock: `followLyrics` (a child of the playback job, every 33 ms while a pane is open, the
+Activity is forward, the transport plays and the sheet is synced, and otherwise waiting on state changes rather than waking to look) asks `keptLyricFrame` and only on a miss `lyricFrame`, at the position the
 `Place` clock reads.
 
 **Tags are written through the desktop's writer, on a copy of the document, then the document is replaced** (`tagging.rs`, `rewriting.rs`).
@@ -1398,7 +1405,7 @@ clause and `WAITS`; refusals end the pass at `REFUSALS_THAT_END_A_PASS` in a row
 requests for `stop_enrichment`, offline and the network. `enrichment_status` counts what was due,
 asked, matched, covers, portraits, lyrics and refusals and names how it stopped (`EnrichmentStop`).
 The `enrichment` mark is removed when the pass finishes or the listener stops it; a pass ended by
-the reference, the network, the app closing or `pause_enrichment` (iOS, on going to the background,
+the reference, the network, the app closing or `pause_enrichment` (Android and iOS, on going to the background,
 `ios.md`) leaves it, and the next start carries its refresh, skipping rows asked since it began. **A download is looked up first**: every pass puts the album and
 song asks of each `downloaded` document still due ahead of the rest, the newest download first, and
 orders the artists, the lyric reader and the study worker the same way
@@ -1961,10 +1968,10 @@ Download sources, read by `StoredChoices.downloadOnMetered`, which reads an olde
 `configureDownloadOnMetered` at
 start and on a change, and `tick` reads `downloadsWaitOnTheMeter()` while a download runs so the
 download card says *Waiting for a network that is not metered* (`DownloadPlan.meterLine`). While sync runs Kotlin holds a
-`WifiManager.MulticastLock` (`CHANGE_WIFI_MULTICAST_STATE`, a `MulticastHearing` begun by `initialize`, released when sync stops and when the
+`WifiManager.MulticastLock` (`CHANGE_WIFI_MULTICAST_STATE`, a `MulticastHearing` begun by `initialize`, held while the Activity is in the foreground or a background sync pass or transfer runs, released in the background at rest, when sync stops and when the
 repository closes), so beacons and Bonjour from devices on the same network are heard (`sync.md`'s *Nearby*); the status text counts them when the server is away and a
 playlist's menu offers fetching from a nearby device whatever the server's standing. Kotlin polls the status every two
-seconds while the Activity is started (30 s otherwise), refreshes the library and playlists when
+seconds while the Activity is started (30 s otherwise while sync runs or work is pending, sleeping until woken when sync is off and no transfer or copy runs), refreshes the library and playlists when
 `SyncStatus.arrivals` moves, and keeps the data-sync foreground service while songs move or can land. A landing that kept songs says *Kept N songs from your devices* only when that same switch is on.
 
 **Sync goes on with the app closed** (`BackgroundSync.kt`). The engine lives only while something

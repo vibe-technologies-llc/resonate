@@ -148,24 +148,36 @@ class ProviderAccountStore(context: Context) {
         }
     }
 
+    @Volatile private var cachedKey: SecretKey? = null
+
     private fun key(): SecretKey {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(alias, null) as? SecretKey)?.let {
+        cachedKey?.let {
             return it
         }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-            .apply {
-                init(
-                    KeyGenParameterSpec.Builder(
-                            alias,
-                            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-                        )
-                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                        .build()
-                )
+        return synchronized(this) {
+            cachedKey?.let {
+                return@synchronized it
             }
-            .generateKey()
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val loaded =
+                (store.getKey(alias, null) as? SecretKey)
+                    ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                        .apply {
+                            init(
+                                KeyGenParameterSpec.Builder(
+                                        alias,
+                                        KeyProperties.PURPOSE_ENCRYPT or
+                                            KeyProperties.PURPOSE_DECRYPT,
+                                    )
+                                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                                    .build()
+                            )
+                        }
+                        .generateKey()
+            cachedKey = loaded
+            loaded
+        }
     }
 
     private fun encrypt(value: String): String {

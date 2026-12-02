@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -30,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.R
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
@@ -52,7 +52,7 @@ fun SongSelectionBar(
 ) {
     val resonate = LocalResonate.current
     val sheets = LocalSheets.current
-    val catalog by resonate.library.allTracks.collectAsState()
+    val catalog by resonate.library.allTracks.collectAsStateWithLifecycle()
     val live = remember(catalog, tracks) { tracks.map { resonate.library.findTrack(it.id) ?: it } }
     val loved = live.isNotEmpty() && live.all { it.favourite }
     val deletable = live.isNotEmpty() && live.all(resonate.features::songDeletable)

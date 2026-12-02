@@ -107,7 +107,9 @@ class PlayerViewModel(private val resonate: Resonate) : ViewModel() {
 
     val sleepRemaining: StateFlow<Long?> =
         library.snapshot
-            .map { it?.sleepRemainingMs?.toLong() }
+            .map { snapshot ->
+                snapshot?.sleepRemainingMs?.toLong()?.let { ms -> ((ms + 999L) / 1000L) * 1000L }
+            }
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -127,11 +129,18 @@ class PlayerViewModel(private val resonate: Resonate) : ViewModel() {
                         read.total,
                     )
             }
+            .distinctUntilChanged()
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5_000),
                 QueueView(emptyList(), null, emptyList(), emptyList()),
             )
+
+    val nextTrack: StateFlow<Track?> =
+        queue
+            .map { it.upNext.firstOrNull() }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun toggle() = resonate.playback.toggle()
 

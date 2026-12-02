@@ -6,12 +6,15 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -35,6 +38,7 @@ fun <T> Loaded<T>.valueOrNull(): T? = (this as? Loaded.Ready)?.value
 
 private data class CatalogMark(val songs: List<Track>, val revision: ULong?, val artwork: Int)
 
+@OptIn(FlowPreview::class)
 fun Resonate.catalogChanges(): Flow<Any> =
     combine(
             library.allTracks,
@@ -46,6 +50,19 @@ fun Resonate.catalogChanges(): Flow<Any> =
         .distinctUntilChanged { old, new ->
             old.songs === new.songs && old.revision == new.revision && old.artwork == new.artwork
         }
+        .coalescedAfterFirst(CATALOG_QUIET_MS)
+
+@OptIn(FlowPreview::class)
+private fun <T> Flow<T>.coalescedAfterFirst(quietMs: Long): Flow<T> = flow {
+    var first = true
+    debounce {
+            if (first) {
+                first = false
+                0L
+            } else quietMs
+        }
+        .collect { emit(it) }
+}
 
 fun Resonate.playingId(): Flow<ULong?> =
     library.snapshot.map { it?.current?.id }.distinctUntilChanged()
@@ -141,3 +158,4 @@ fun Resonate.addToQueue(tracks: List<Track>) {
 }
 
 private const val PAGE_ROWS = 500u
+private const val CATALOG_QUIET_MS = 200L

@@ -21,13 +21,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.resonate.android.DownloadJob
 import org.resonate.android.DownloadPlan
+import org.resonate.android.DownloadState
 import org.resonate.android.R
 import org.resonate.android.Words
+import org.resonate.android.heldKey
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.Track
@@ -61,7 +64,11 @@ class AlbumViewModel(private val resonate: Resonate, key: String) : ViewModel() 
     val retry = Retry()
     val downloads = Downloads(resonate, viewModelScope)
 
-    val jobs: StateFlow<List<DownloadJob>> = resonate.features.downloads.jobs
+    val standings: StateFlow<Map<String, DownloadState>> =
+        resonate.features.downloads.jobs
+            .map(DownloadPlan::standings)
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, shared, emptyMap())
 
     init {
         viewModelScope.launch {
@@ -94,7 +101,7 @@ fun AlbumScreen(screen: Screen.Album) {
     val sheets = LocalSheets.current
     val loaded by model.page.collectAsStateWithLifecycle()
     val playing by model.playing.collectAsStateWithLifecycle()
-    val jobs by model.jobs.collectAsStateWithLifecycle()
+    val standings by model.standings.collectAsStateWithLifecycle()
     var acting by remember { mutableStateOf<SearchSong?>(null) }
     var choosing by remember { mutableStateOf<List<SearchSong>?>(null) }
     val page = loaded.valueOrNull()
@@ -211,7 +218,7 @@ fun AlbumScreen(screen: Screen.Album) {
                             item("not-held:${song.disc}:${song.position}:${song.recording}:${song.title}") {
                                 NotHeldSongRow(
                                     song,
-                                    standing = DownloadPlan.standing(jobs, song),
+                                    standing = standings[song.heldKey()],
                                     onDownload = {
                                         model.downloads.request(listOf(song)) { choosing = listOf(song) }
                                     },

@@ -47,7 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -218,14 +218,14 @@ fun ResonateApp(resonate: Resonate) {
                             }
                             val ground = MaterialTheme.colorScheme.surface
                             Column(
-                                Modifier.onSizeChanged { footerHeight = it.height }.drawBehind {
-                                    drawRect(
+                                Modifier.onSizeChanged { footerHeight = it.height }.drawWithCache {
+                                    val brush =
                                         Brush.verticalGradient(
                                             0f to ground.copy(alpha = 0f),
                                             GROUND_WHOLE_FROM to ground,
                                             1f to ground,
                                         )
-                                    )
+                                    onDrawBehind { drawRect(brush) }
                                 }
                             ) {
                                 Banners(showNotice = !expansion.shown)

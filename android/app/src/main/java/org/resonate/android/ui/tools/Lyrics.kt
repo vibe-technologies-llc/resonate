@@ -54,7 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -266,7 +266,8 @@ private fun LyricLines(track: Track, sheet: LyricSheet, style: TextStyle) {
                     style = style,
                     blurred = !calm.reduced && !calm.spoken,
                     reduced = calm.reduced,
-                    onSeek = seekAt?.let { at -> { resonate.playback.seek(at) } },
+                    seekAt = seekAt,
+                    onSeek = resonate.playback::seek,
                 )
             }
             item(key = "origin") {
@@ -306,7 +307,8 @@ private fun LyricLine(
     style: TextStyle,
     blurred: Boolean,
     reduced: Boolean,
-    onSeek: (() -> Unit)?,
+    seekAt: Long?,
+    onSeek: (Long) -> Unit,
 ) {
     val lit = look.tone == LineTone.LIT
     val plain = look.tone == LineTone.PLAIN
@@ -320,11 +322,11 @@ private fun LyricLine(
     val currentLine = stringResource(R.string.lyrics_current_line)
     val ink = LocalContentColor.current
     val clickable =
-        if (onSeek != null)
+        if (seekAt != null)
             Modifier.clickable(
                 role = Role.Button,
                 onClickLabel = playFromHere,
-                onClick = onSeek,
+                onClick = { onSeek(seekAt) },
             )
         else Modifier
     Box(
@@ -396,15 +398,16 @@ fun wiped(text: String, spans: WipeSpans?, ink: Color): AnnotatedString {
 
 private fun Modifier.fadedEdges(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            drawRect(
+        .drawWithCache {
+            val fade =
                 Brush.verticalGradient(
                     0f to Color.Transparent,
                     0.08f to Color.Black,
                     0.88f to Color.Black,
                     1f to Color.Transparent,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
+                )
+            onDrawWithContent {
+                drawContent()
+                drawRect(fade, blendMode = BlendMode.DstIn)
+            }
         }

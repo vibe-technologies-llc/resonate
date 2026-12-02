@@ -91,6 +91,10 @@ class Served(
                 size > MISSING_COVERS_AT_MOST
         }
 
+    fun trimMemory() {
+        pictures.evictAll()
+    }
+
     fun begin(native: MobilePlayer) {
         applying?.cancel()
         applying =

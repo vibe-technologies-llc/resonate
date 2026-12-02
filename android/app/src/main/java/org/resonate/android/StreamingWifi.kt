@@ -18,7 +18,10 @@ internal class StreamingWifi(context: Context) {
             ?.apply { setReferenceCounted(false) }
 
     fun follow(snapshot: Snapshot?) {
-        if (streamsOverTheNetwork(snapshot?.current, snapshot?.transport)) hold() else release()
+        val primary = streamsOverTheNetwork(snapshot?.current, snapshot?.transport)
+        val elsewhere =
+            snapshot?.heardElsewhere?.let { streamsOverTheNetwork(it.current, it.transport) } == true
+        if (primary || elsewhere) hold() else release()
     }
 
     fun release() {

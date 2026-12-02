@@ -172,18 +172,21 @@ fun ArtworkTheme(scheme: ColorScheme, content: @Composable () -> Unit) {
 
 const val SEED_OUTLASTS_ITS_COVER_MS = 600L
 
-private const val SEEDS_KEPT = 64
-
 private const val SCHEMES_KEPT = 16
 
 private class Seed(val color: Color?)
 
-private val seeds = LruCache<Bitmap, Seed>(SEEDS_KEPT)
+private val seeds = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Bitmap, Seed>())
+
+fun trimThemeMemory() {
+    seeds.clear()
+    schemes.evictAll()
+}
 
 private suspend fun seedFor(bitmap: Bitmap): Color? =
     (seeds[bitmap]
             ?: withContext(Dispatchers.Default) {
-                Seed(seedOf(bitmap.asImageBitmap())).also { seeds.put(bitmap, it) }
+                Seed(seedOf(bitmap.asImageBitmap())).also { seeds[bitmap] = it }
             })
         .color
 
@@ -231,6 +234,12 @@ fun rememberSchemeOf(seed: Color?): ColorScheme {
     val known = remember(asked) { schemes[asked] }
     val first = remember { asked.made() }
     val scheme by
-        produceState(first, asked) { value = withContext(Dispatchers.Default) { asked.made() } }
+        produceState(first, asked) {
+            if (known != null) {
+                value = known
+                return@produceState
+            }
+            value = withContext(Dispatchers.Default) { asked.made() }
+        }
     return known ?: scheme
 }

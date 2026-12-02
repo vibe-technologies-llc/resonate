@@ -67,7 +67,7 @@ import org.resonate.android.words
 fun HomeScreen() {
     val model = resonateViewModel { HomeViewModel(it) }
     val ready by model.ready.collectAsStateWithLifecycle()
-    val songs by model.songs.collectAsStateWithLifecycle()
+    val empty by model.empty.collectAsStateWithLifecycle()
     val unread by model.unread.collectAsStateWithLifecycle()
     var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
     FollowTheFeed(model)
@@ -79,8 +79,8 @@ fun HomeScreen() {
     Page(greeting(words(), hour), size = TitleSize.LARGE, back = false, actions = { SettingsAction() }) { padding ->
         when {
             !ready -> Loading(Modifier.padding(padding))
-            songs.isEmpty() && unread -> Unreadable(model::reread, Modifier.padding(padding))
-            else -> HomeFeedList(model, empty = songs.isEmpty(), padding = padding)
+            empty && unread -> Unreadable(model::reread, Modifier.padding(padding))
+            else -> HomeFeedList(model, empty = empty, padding = padding)
         }
     }
 }

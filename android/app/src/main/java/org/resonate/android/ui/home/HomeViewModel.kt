@@ -19,7 +19,6 @@ import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.SuggestedList
 import org.resonate.android.nativecore.SyncedDevice
-import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.library.catalogChanges
 import org.resonate.android.ui.library.catalogReady
@@ -36,7 +35,11 @@ class HomeViewModel(private val resonate: Resonate) : ViewModel() {
 
     val ready: StateFlow<Boolean> = resonate.catalogReady().stateIn(viewModelScope, shared, false)
 
-    val songs: StateFlow<List<Track>> = resonate.library.allTracks
+    val empty: StateFlow<Boolean> =
+        resonate.library.allTracks
+            .map { it.isEmpty() }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, shared, resonate.library.allTracks.value.isEmpty())
 
     val unread: StateFlow<Boolean> = resonate.library.unread
 

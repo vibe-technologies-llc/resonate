@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.ListenFollowing
 import org.resonate.android.ListenPlan
@@ -71,7 +72,7 @@ fun ListenSheet(dismiss: () -> Unit) {
     val keeps by listening.keepsListening.collectAsStateWithLifecycle()
     val following by listening.following.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { resonate.listen() }
-    DisposableEffect(Unit) { onDispose { listening.stop() } }
+    LifecycleStartEffect(listening) { onStopOrDispose { listening.stop() } }
     ModalBottomSheet(onDismissRequest = dismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState())

@@ -36,9 +36,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.resonate.android.DownloadJob
-import org.resonate.android.DownloadPlan
+import org.resonate.android.DownloadState
 import org.resonate.android.R
+import org.resonate.android.heldKey
 import org.resonate.android.nativecore.ReleaseNotHeld
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.ui.LocalResonate
@@ -88,7 +88,7 @@ fun UnheldReleaseSheet(
     resonate: Resonate,
     artist: String,
     release: ReleaseNotHeld,
-    jobs: List<DownloadJob>,
+    standings: Map<String, DownloadState>,
     onDownload: (List<SearchSong>) -> Unit,
     dismiss: () -> Unit,
 ) {
@@ -156,7 +156,7 @@ fun UnheldReleaseSheet(
                     listed.forEach { song ->
                         NotHeldSongRow(
                             song,
-                            standing = DownloadPlan.standing(jobs, song),
+                            standing = standings[song.heldKey()],
                             onDownload = {
                                 dismiss()
                                 onDownload(listOf(song))

@@ -170,14 +170,20 @@ fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Mod
                         )
                     }
                 }
-                MiniProgress(model, playing?.durationMs ?: 0L)
+                MiniProgress(model, playing?.durationMs ?: 0L, visible = !expansion.expanded)
             }
         }
     }
 }
 
 @Composable
-private fun MiniProgress(model: PlayerViewModel, durationMs: Long) {
+private fun MiniProgress(model: PlayerViewModel, durationMs: Long, visible: Boolean) {
+    if (!visible) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
+            Spacer(Modifier.fillMaxWidth().height(3.dp))
+        }
+        return
+    }
     val position = model.position.collectAsStateWithLifecycle()
     val hundredths by
         remember(position, durationMs) {

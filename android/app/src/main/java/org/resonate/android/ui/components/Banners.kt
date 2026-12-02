@@ -26,11 +26,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,9 +44,11 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import org.resonate.android.R
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.SYNC_ASKED_SHOWS_FOR_MS
 import org.resonate.android.ui.SyncActivity
 import org.resonate.android.ui.syncActivity
 
@@ -58,16 +58,19 @@ private const val PERCENT_STEP = 10
 @Composable
 fun Banners(modifier: Modifier = Modifier, showNotice: Boolean = true) {
     val resonate = LocalResonate.current
-    val scanning by resonate.library.scanning.collectAsState()
-    val sync by resonate.features.syncStatus.collectAsState()
-    val asked by resonate.syncAskedAt.collectAsState()
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(asked) {
-        while (asked != null) {
-            now = SystemClock.elapsedRealtime()
-            delay(1_000)
+    val scanning by resonate.library.scanning.collectAsStateWithLifecycle()
+    val sync by resonate.features.syncStatus.collectAsStateWithLifecycle()
+    val asked by resonate.syncAskedAt.collectAsStateWithLifecycle()
+    val now by
+        produceState(SystemClock.elapsedRealtime(), asked) {
+            value = SystemClock.elapsedRealtime()
+            val since = asked ?: return@produceState
+            val left = since + SYNC_ASKED_SHOWS_FOR_MS - value
+            if (left > 0) {
+                delay(left)
+                value = SystemClock.elapsedRealtime()
+            }
         }
-    }
     val activity = syncActivity(sync, asked, now)
     val leavingActivity = heldWhileLeaving(activity)
     Column(modifier.fillMaxWidth()) {
@@ -101,8 +104,8 @@ fun Banners(modifier: Modifier = Modifier, showNotice: Boolean = true) {
 @Composable
 fun StatusNotice(modifier: Modifier = Modifier) {
     val library = LocalResonate.current.library
-    val status by library.status.collectAsState()
-    val failed by library.statusIsFailure.collectAsState(false)
+    val status by library.status.collectAsStateWithLifecycle()
+    val failed by library.statusIsFailure.collectAsStateWithLifecycle(false)
     val context = LocalContext.current
     LaunchedEffect(status, failed) {
         val shown = status?.takeUnless { failed } ?: return@LaunchedEffect

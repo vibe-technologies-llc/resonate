@@ -40,6 +40,19 @@ class NetworkRenderers(
     private val mutableReceiverAddresses = MutableStateFlow<List<String>>(emptyList())
     val receiverAddresses = mutableReceiverAddresses.asStateFlow()
     private val searchesHeard = multicastHearing<MobilePlayer>(context, "resonate-renderers")
+    @Volatile private var foreground = true
+
+    fun foreground(visible: Boolean) {
+        if (foreground == visible) return
+        foreground = visible
+        scope.launch {
+            try {
+                library.holding { native ->
+                    searchesHeard.hear(native, visible && mutableLooking.value)
+                }
+            } catch (_: Exception) {}
+        }
+    }
 
     fun begin(native: MobilePlayer) {
         searchesHeard.begin(native)
@@ -69,7 +82,7 @@ class NetworkRenderers(
 
     fun look(on: Boolean) {
         library.request { native ->
-            searchesHeard.hear(native, on)
+            searchesHeard.hear(native, on && foreground)
             try {
                 native.lookForRenderers(on)
                 settings.edit().putBoolean(LOOKS_FOR_RENDERERS, on).apply()
@@ -176,7 +189,7 @@ class NetworkRenderers(
 
     private fun settle(native: MobilePlayer) {
         val looking = native.lookingForRenderers()
-        searchesHeard.hear(native, looking)
+        searchesHeard.hear(native, looking && foreground)
         mutableLooking.value = looking
         mutableListed.value = native.renderers()
         mutableAddresses.value = native.rendererAddresses()

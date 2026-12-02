@@ -37,6 +37,7 @@ class Selection<K : Any> {
     }
 
     fun retain(keys: Collection<K>) {
+        if (chosen.isEmpty()) return
         val kept = chosen.intersect(keys.toSet())
         if (kept.size != chosen.size) chosen = kept
     }
@@ -55,7 +56,7 @@ class Selection<K : Any> {
 }
 
 @Stable
-class RowSelection(
+data class RowSelection(
     val selecting: Boolean,
     val selected: Boolean,
     val toggle: () -> Unit,

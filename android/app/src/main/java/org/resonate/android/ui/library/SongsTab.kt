@@ -61,7 +61,8 @@ fun SongsTab(model: LibraryViewModel, padding: PaddingValues, selection: Selecti
     val songs by model.songs.collectAsStateWithLifecycle()
     val chosen by model.filter.collectAsStateWithLifecycle()
     val playing by model.playing.collectAsStateWithLifecycle()
-    val filter = chosen ?: defaultTrackFilter()
+    val defaultFilter = remember { defaultTrackFilter() }
+    val filter = chosen ?: defaultFilter
     var filtering by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
     val words = words()

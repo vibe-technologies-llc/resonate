@@ -51,7 +51,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -73,6 +72,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -271,9 +271,9 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
     val sheets = LocalSheets.current
     val scope = rememberCoroutineScope()
     val words = words()
-    val catalog by resonate.library.allTracks.collectAsState()
-    val online by resonate.features.online.collectAsState()
-    val enriching by resonate.features.enriching.collectAsState()
+    val catalog by resonate.library.allTracks.collectAsStateWithLifecycle()
+    val online by resonate.features.online.collectAsStateWithLifecycle()
+    val enriching by resonate.features.enriching.collectAsStateWithLifecycle()
     val track =
         remember(catalog, request) {
             if (request.track.served) request.track
@@ -459,7 +459,7 @@ fun SheetRow(icon: ImageVector, label: String, destructive: Boolean = false, onC
 private fun PlaylistPicker(tracks: List<Track>, dismiss: () -> Unit) {
     val resonate = LocalResonate.current
     val sheets = LocalSheets.current
-    val playlists by resonate.features.playlists.collectAsState()
+    val playlists by resonate.features.playlists.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { resonate.features.loadPlaylists() }
     val newPlaylist = stringResource(R.string.sheet_new_playlist)
     ModalBottomSheet(onDismissRequest = dismiss) {

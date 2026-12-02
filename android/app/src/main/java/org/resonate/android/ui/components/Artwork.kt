@@ -75,14 +75,15 @@ fun rememberArtwork(song: ULong?, revision: ULong, edgePx: Int): Bitmap? {
     val generation = clock.generation
     val cached =
         remember(song, revision, generation, stamp, bucket) {
-            song?.let { features.cachedArtwork(it, bucket, generation, stamp) }
+            song?.let { features.cachedArtwork(it, bucket, revision, generation, stamp) }
         }
     val drawn = remember { DrawnSong() }
     val bitmap by
         produceState(cached, song, revision, generation, stamp, bucket) {
             if (cached != null || song != drawn.song) value = cached
             drawn.song = song
-            value = song?.let { features.artworkBitmap(it, bucket, generation, stamp) }
+            if (song == null || cached != null) return@produceState
+            value = features.artworkBitmap(song, bucket, revision, generation, stamp)
         }
     return bitmap
 }
@@ -93,7 +94,13 @@ fun rememberServedCover(uri: String, cover: String?, edgePx: Int): Bitmap? {
     val bucket = ArtworkSizes.edgeFor(edgePx)
     val cached = remember(uri, bucket) { served.cached(uri, bucket) }
     val bitmap by
-        produceState(cached, uri, cover, bucket) { value = served.bitmap(uri, cover, bucket) ?: cached }
+        produceState(cached, uri, cover, bucket) {
+            if (cached != null) {
+                value = cached
+                return@produceState
+            }
+            value = served.bitmap(uri, cover, bucket) ?: cached
+        }
     return bitmap
 }
 
@@ -118,7 +125,15 @@ private object Pictures {
     fun decode(key: String, bytes: ByteArray, edge: Int): Bitmap? =
         decoded(bytes, edge)?.also { kept.put(keyed(key, edge), it) }
 
+    fun clear() {
+        kept.evictAll()
+    }
+
     private fun keyed(key: String, edge: Int) = "$key@$edge"
+}
+
+fun trimPictureMemory() {
+    Pictures.clear()
 }
 
 @Composable

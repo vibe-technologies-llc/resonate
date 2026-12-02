@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -102,6 +103,17 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
     val list = rememberLazyListState()
     val selection = rememberSelection<String>()
     val rows = remember(queue) { queue.history + listOfNotNull(queue.current) + queue.upNext }
+    val standing = remember(queue) {
+        buildSet(queue.history.size + 1) {
+            queue.history.forEach { add(rowKey(it)) }
+            queue.current?.let { add(rowKey(it)) }
+        }
+    }
+    val upNextIndex = remember(queue) {
+        buildMap(queue.upNext.size) {
+            queue.upNext.forEachIndexed { index, track -> putIfAbsent(rowKey(track), index) }
+        }
+    }
     LaunchedEffect(rows) { selection.retain(rows.map { rowKey(it) }) }
     val currentRows = if (queue.current != null) 2 else 0
     val removeFromQueue = stringResource(R.string.queue_remove)
@@ -212,8 +224,8 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                         }
                     }
                 }
-                items(queue.history, key = { rowKey(it) }) { track ->
-                    val row = queue.first + queue.history.indexOf(track)
+                itemsIndexed(queue.history, key = { _, track -> rowKey(track) }) { index, track ->
+                    val row = queue.first + index
                     QueueRow(model, track, onClick = { model.jump(row) }, sheets = sheets, selection = selection.row(rowKey(track)))
                 }
             }
@@ -230,10 +242,9 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                 }
             }
             item("next") { SectionHeader(stringResource(R.string.queue_up_next)) }
-            val standing = (queue.history + listOfNotNull(queue.current)).map { rowKey(it) }.toSet()
             items(reorder.shown.filter { rowKey(it) !in standing }, key = { rowKey(it) }) { track ->
                 val key = rowKey(track)
-                val at = queue.upNext.indexOfFirst { rowKey(it) == key }
+                val at = upNextIndex[key] ?: -1
                 val absolute = queue.first + queue.firstUpNext + at
                 Box(reorderable(reorder, key)) {
                     QueueRow(

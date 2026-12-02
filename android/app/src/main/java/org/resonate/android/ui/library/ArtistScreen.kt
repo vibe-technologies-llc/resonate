@@ -46,12 +46,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.resonate.android.DownloadJob
 import org.resonate.android.DownloadPlan
+import org.resonate.android.DownloadState
 import org.resonate.android.R
+import org.resonate.android.heldKey
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistInformation
 import org.resonate.android.nativecore.ReleaseNotHeld
@@ -92,7 +95,11 @@ class ArtistViewModel(private val resonate: Resonate, name: String) : ViewModel(
     val retry = Retry()
     val downloads = Downloads(resonate, viewModelScope)
 
-    val jobs: StateFlow<List<DownloadJob>> = resonate.features.downloads.jobs
+    val standings: StateFlow<Map<String, DownloadState>> =
+        resonate.features.downloads.jobs
+            .map(DownloadPlan::standings)
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, shared, emptyMap())
 
     init {
         viewModelScope.launch {
@@ -161,7 +168,7 @@ fun ArtistScreen(screen: Screen.Artist) {
     val loaded by model.page.collectAsStateWithLifecycle()
     val information by model.information.collectAsStateWithLifecycle()
     val playing by model.playing.collectAsStateWithLifecycle()
-    val jobs by model.jobs.collectAsStateWithLifecycle()
+    val standings by model.standings.collectAsStateWithLifecycle()
     var everySong by rememberSaveable { mutableStateOf(false) }
     var everySongLacked by rememberSaveable { mutableStateOf(false) }
     var openRelease by remember { mutableStateOf<ReleaseNotHeld?>(null) }
@@ -336,7 +343,7 @@ fun ArtistScreen(screen: Screen.Artist) {
                     item("song-lacked:$index:${song.recording}:${song.title}") {
                         NotHeldSongRow(
                             song,
-                            standing = DownloadPlan.standing(jobs, song),
+                            standing = standings[song.heldKey()],
                             onDownload = { model.downloads.request(listOf(song)) { choosing = listOf(song) } },
                             onMore = { acting = song },
                             withAlbum = true,
@@ -368,7 +375,7 @@ fun ArtistScreen(screen: Screen.Artist) {
             resonate,
             name,
             release,
-            jobs,
+            standings,
             onDownload = { songs -> model.downloads.request(songs) { choosing = songs } },
             dismiss = { openRelease = null },
         )

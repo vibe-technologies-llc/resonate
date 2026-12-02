@@ -117,17 +117,6 @@ class OutputWatch(
         return routeInUse(audioOutputs(manager, words), actual, expected)
     }
 
-    private fun offersNow() {
-        val manager = manager ?: return
-        val expected = manager.getAudioDevicesForAttributes(mediaAttributes()).map { it.id }
-        val device = deviceInUse(audioOutputs(manager, words), actual, expected)
-        val info =
-            device?.let { id ->
-                manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.id == id }
-            }
-        offered(device ?: 0, info?.let { bitPerfectFormats(manager, it) }.orEmpty())
-    }
-
     @Synchronized
     fun start() {
         if (registered != null) return
@@ -158,7 +147,13 @@ class OutputWatch(
     }
 
     private fun follow() {
-        offersNow()
-        changed(routeNow())
+        val manager = manager ?: return
+        val expected = manager.getAudioDevicesForAttributes(mediaAttributes()).map { it.id }
+        val devices = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val outputs = audioOutputs(manager, words)
+        val device = deviceInUse(outputs, actual, expected)
+        val info = device?.let { id -> devices.firstOrNull { it.id == id } }
+        offered(device ?: 0, info?.let { bitPerfectFormats(manager, it) }.orEmpty())
+        changed(routeInUse(outputs, actual, expected))
     }
 }

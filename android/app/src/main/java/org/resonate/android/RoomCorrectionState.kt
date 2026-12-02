@@ -20,6 +20,7 @@ private const val NAME_KEY = "room-correction-name"
 private const val ANGLE_KEY = "speaker-angle"
 private const val ELEVATION_KEY = "speaker-elevation"
 private const val YAW_KEY = "head-yaw"
+private const val STANDARD_SPEAKER_ANGLE_DEGREES = 30
 
 val RESPONSE_DOCUMENTS =
     arrayOf("audio/*", "application/x-hdf5", "application/x-netcdf", "application/octet-stream")
@@ -53,7 +54,7 @@ class RoomCorrectionState(
 ) {
     private val settings = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
     private val access = Mutex()
-    val limits = speakerLimits()
+    val limits by lazy { speakerLimits() }
     val view =
         MutableStateFlow(
             RoomView(
@@ -61,7 +62,7 @@ class RoomCorrectionState(
                 name = settings.getString(NAME_KEY, null),
                 kept = null,
                 reading = false,
-                angle = settings.getInt(ANGLE_KEY, limits.angleStandardDegrees.toInt()),
+                angle = settings.getInt(ANGLE_KEY, STANDARD_SPEAKER_ANGLE_DEGREES),
                 elevation = settings.getInt(ELEVATION_KEY, 0),
                 yaw = settings.getInt(YAW_KEY, 0),
             )
@@ -69,6 +70,10 @@ class RoomCorrectionState(
 
     fun restore(native: MobilePlayer) = step {
         try {
+            val defaultAngle = limits.angleStandardDegrees.toInt()
+            if (!settings.contains(ANGLE_KEY) && view.value.angle != defaultAngle) {
+                view.value = view.value.copy(angle = defaultAngle)
+            }
             native.setSpeakerAngle(view.value.angle.toUByte())
             native.setSpeakerElevation(view.value.elevation.toShort())
             native.setHeadYaw(view.value.yaw.toShort())

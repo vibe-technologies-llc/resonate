@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -20,7 +21,6 @@ import org.resonate.android.nativecore.NewerRelease
 
 object NewerReleases {
     const val LOOKED_AT_AGAIN_EVERY_MS = 6 * 60 * 60 * 1_000L
-    const val FOREGROUND_LOOKED_FOR_EVERY_MS = 60_000L
 
     fun shown(checks: Boolean, heard: NewerRelease?, dismissed: String?): NewerRelease? =
         heard?.takeIf { checks && it.version != dismissed }
@@ -34,7 +34,7 @@ class ReleaseWatch(
     private val settings: SharedPreferences,
     private val scope: CoroutineScope,
     derived: CoroutineScope,
-    private val foreground: () -> Boolean,
+    private val shown: StateFlow<Boolean>,
 ) {
     private val mutableChecks = MutableStateFlow(StoredChoices.checkForUpdates(settings::storedFlag))
     private val mutableAsksSomewhere = MutableStateFlow(false)
@@ -74,13 +74,22 @@ class ReleaseWatch(
         if (!mutableChecks.value) return
         looking =
             scope.launch {
-                while (isActive) {
-                    val now = SystemClock.elapsedRealtime()
-                    if (foreground() && NewerReleases.due(lookedAtMs, now)) {
-                        lookedAtMs = now
-                        hear()
+                shown.collectLatest { visible ->
+                    if (!visible) return@collectLatest
+                    while (isActive) {
+                        val now = SystemClock.elapsedRealtime()
+                        val last = lookedAtMs
+                        if (NewerReleases.due(last, now)) {
+                            lookedAtMs = now
+                            hear()
+                            delay(NewerReleases.LOOKED_AT_AGAIN_EVERY_MS)
+                        } else {
+                            val wait =
+                                (NewerReleases.LOOKED_AT_AGAIN_EVERY_MS - (now - (last ?: now)))
+                                    .coerceAtLeast(1_000L)
+                            delay(wait)
+                        }
                     }
-                    delay(NewerReleases.FOREGROUND_LOOKED_FOR_EVERY_MS)
                 }
             }
     }
