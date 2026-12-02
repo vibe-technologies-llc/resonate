@@ -277,6 +277,10 @@ impl Subscribers {
         self.held.lock().len()
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.held.lock().is_empty()
+    }
+
     pub(crate) fn directory_heard(&self) -> bool {
         self.held
             .lock()

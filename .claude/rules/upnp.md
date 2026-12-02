@@ -317,8 +317,8 @@ refused, a stream `Refused` or `Failed`, a sink left unlisted, a volume that nev
   renderer faults a pause), `Close` (or the `SinkStream` dropped) `Stop`, the token withdrawn and the
   feed closed. A refused `Play` is `StreamEvent::Refused` with the UPnP code, anything else failing
   `StateChanged` to `Failed`, so the engine waits for the device as for any sink gone.
-- **The renderer's clock is read, not assumed:** every `POSITION_ASKED_EVERY` (500 ms) while it
-  streams, `GetPositionInfo`'s `RelTime` (read through `Duration::try_from_secs_f64` and `checked_add`, so a figure no duration holds is no reading, never a panic) against the frames served gives the frames still ahead of
+- **The renderer's clock is read, not assumed:** every `POSITION_ASKED_EVERY` (2 s) while it
+  streams (blocking without timeout while paused or failed), `GetPositionInfo`'s `RelTime` (read through `Duration::try_from_secs_f64` and `checked_add`, so a figure no duration holds is no reading, never a panic) against the frames served gives the frames still ahead of
   the ear, published through `StreamClock::note` as a `GraphTime` ticking at the stream's rate,
   which is what the engine's position, the heard frame and the drain fallback read. **A reading in
   whole seconds is a span, not a point** (`Feed::heard_through`): most renderers truncate `RelTime`
@@ -637,7 +637,7 @@ cut from a cue sheet is the one exception (*A cut served as WAVE*).
   `one_senders_search_flood_leaves_another_senders_search_answered`). `ssdp:alive` goes out
   twice for each of the five on start and every `Offering::every` (600 s) inside `CACHE-CONTROL:
   max-age=1800`, from each interface with that interface's address as `LOCATION`; `ssdp:byebye`
-  goes out as the `MediaServer` drops, which joins the thread (`STOP_HEARD_WITHIN`, 250 ms). **A
+  goes out as the `MediaServer` drops, which wakes the `mio::Poll` announcer via `Waker` and joins the thread. `Feed::pour` waits on a `Condvar` while paused instead of sleeping on a short poll, and `tell_each_change` blocks without a timeout when `Subscribers::is_empty`. **A
   receive error on one datagram does not end the loop** (`Heard`, `heard_after`: Windows's
   `WSAEMSGSIZE` for a datagram past the buffer is one): the first of a run is logged and the loop
   tries again after `HEARING_RETRIED_AFTER`, only a socket that is `NotConnected` or `InvalidInput`

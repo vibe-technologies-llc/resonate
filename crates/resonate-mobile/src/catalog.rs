@@ -801,6 +801,8 @@ pub(crate) struct Catalog(
     Arc<AtomicU64>,
     pub(crate) Mutex<HashMap<(i64, i64), i64>>,
     Mutex<Option<KeptTrack>>,
+    Arc<AtomicU64>,
+    Arc<Mutex<Option<resonate_sync::CatalogNotifier>>>,
 );
 
 struct KeptTrack {
@@ -871,20 +873,38 @@ impl Catalog {
             .map_err(|source| Error::store(StoreOp::LayOut, source))?;
         connection
             .execute_batch(
-                "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;",
+                "PRAGMA foreign_keys = ON;
+                 PRAGMA journal_mode = WAL;
+                 PRAGMA synchronous = NORMAL;
+                 PRAGMA temp_store = MEMORY;
+                 PRAGMA cache_size = -8192;
+                 PRAGMA mmap_size = 33554432;
+                 PRAGMA analysis_limit = 400;
+                 PRAGMA optimize;",
             )
             .map_err(|source| Error::store(StoreOp::Open, source))?;
 
         let revision = Arc::new(AtomicU64::new(0));
         let written = Arc::clone(&revision);
+        let playlists_revision = Arc::new(AtomicU64::new(0));
+        let playlists_written = Arc::clone(&playlists_revision);
+        let notifier: Arc<Mutex<Option<resonate_sync::CatalogNotifier>>> =
+            Arc::new(Mutex::new(None));
+        let notified = Arc::clone(&notifier);
 
         connection
             .update_hook(Some(
                 move |action: Action, _database: &str, table: &str, _row: i64| {
+                    if table == "playlists" || table == "playlist_tracks" {
+                        playlists_written.fetch_add(1, Ordering::AcqRel);
+                    }
                     if TABLES_SYNC_READS.contains(&table)
                         || (table == "listens" && action != Action::SQLITE_UPDATE)
                     {
                         written.fetch_add(1, Ordering::AcqRel);
+                        if let Some(notifier) = notified.lock().as_ref() {
+                            notifier.notify();
+                        }
                     }
                 },
             ))
@@ -894,11 +914,21 @@ impl Catalog {
             revision,
             Mutex::new(HashMap::new()),
             Mutex::new(None),
+            playlists_revision,
+            notifier,
         ))
     }
 
     pub(crate) fn revision(&self) -> u64 {
         self.1.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn playlists_revision(&self) -> u64 {
+        self.4.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn on_move(&self, notifier: Option<resonate_sync::CatalogNotifier>) {
+        *self.5.lock() = notifier;
     }
 
     pub(crate) fn reader_of_its_own(&self) -> rusqlite::Result<Option<Connection>> {
@@ -917,6 +947,9 @@ impl Catalog {
         )?;
 
         reader.busy_timeout(Duration::from_secs(5))?;
+        reader.execute_batch(
+            "PRAGMA temp_store = MEMORY; PRAGMA cache_size = -4096; PRAGMA mmap_size = 33554432;",
+        )?;
         Ok(Some(reader))
     }
 
@@ -1191,36 +1224,50 @@ impl Catalog {
         transaction
             .execute(SERVED_ROWS_CLEARED, [zone.get()])
             .map_err(|source| Error::store(StoreOp::Write, source))?;
+
+        let mut insert_document = transaction
+            .prepare_cached(kept.row)
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+        let mut insert_served = transaction
+            .prepare_cached(
+                "INSERT INTO served_rows
+                     (zone, position, uri, title, artist, album, track, duration_ms, format, cover, rate, loaded)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            )
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+
         for (position, laid) in arranged.rows.iter().enumerate() {
             let loaded = laid.loaded as i64;
 
             match &laid.row {
-                KeptRow::Document(id) => transaction.execute(
-                    kept.row,
-                    params![zone.get(), position as i64, *id as i64, loaded],
-                ),
-                KeptRow::Served(served) => transaction.execute(
-                    "INSERT INTO served_rows
-                         (zone, position, uri, title, artist, album, track, duration_ms, format, cover, rate, loaded)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-                    params![
-                        zone.get(),
-                        position as i64,
-                        served.song.uri,
-                        served.song.title,
-                        served.song.artist,
-                        served.song.album,
-                        served.song.track,
-                        served.song.duration_ms.map(|length| length.min(i64::MAX as u64) as i64),
-                        served.song.format,
-                        served.song.cover,
-                        served.rate,
-                        loaded,
-                    ],
-                ),
+                KeptRow::Document(id) => insert_document.execute(params![
+                    zone.get(),
+                    position as i64,
+                    *id as i64,
+                    loaded,
+                ]),
+                KeptRow::Served(served) => insert_served.execute(params![
+                    zone.get(),
+                    position as i64,
+                    served.song.uri,
+                    served.song.title,
+                    served.song.artist,
+                    served.song.album,
+                    served.song.track,
+                    served
+                        .song
+                        .duration_ms
+                        .map(|length| length.min(i64::MAX as u64) as i64),
+                    served.song.format,
+                    served.song.cover,
+                    served.rate,
+                    loaded,
+                ]),
             }
             .map_err(|source| Error::store(StoreOp::Write, source))?;
         }
+        drop(insert_document);
+        drop(insert_served);
         transaction
             .execute(
                 kept.arranged,

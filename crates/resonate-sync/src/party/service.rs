@@ -36,6 +36,12 @@ use crate::{
 
 const PINGS_EVERY: Duration = Duration::from_secs(1);
 
+const PINGS_PLAYING_EVERY: Duration = Duration::from_secs(10);
+
+const PINGS_PAUSED_EVERY: Duration = Duration::from_secs(30);
+
+const PINGS_TO_SETTLE: u32 = 5;
+
 const FIRST_RETRY: Duration = Duration::from_secs(1);
 
 const LAST_RETRY: Duration = Duration::from_secs(15);
@@ -522,20 +528,28 @@ impl Running {
     async fn run(mut self, mut hearing: mpsc::UnboundedReceiver<Asked>) {
         let mut retry = FIRST_RETRY;
 
-        if let Some(server) = self.time_server.clone() {
+        let utc_task = self.time_server.clone().map(|server| {
             tokio::spawn(keep_utc(
                 server,
                 Arc::clone(&self.now_nanos),
                 Arc::clone(&self.utc),
-            ));
-        }
+            ))
+        });
 
         loop {
             let began = Instant::now();
 
             match self.session(&mut hearing).await {
-                Ok(Ended::Left) => return,
+                Ok(Ended::Left) => {
+                    if let Some(task) = utc_task {
+                        task.abort();
+                    }
+                    return;
+                }
                 Ok(Ended::Over(reach)) => {
+                    if let Some(task) = utc_task {
+                        task.abort();
+                    }
                     self.shown.write().reach = reach;
                     self.wait_until_left(&mut hearing).await;
                     return;
@@ -809,6 +823,8 @@ impl Running {
         self.send_what_waited(&mut send).await?;
 
         let mut pings = interval(PINGS_EVERY);
+        let mut ping_count = 0_u32;
+        let mut pinged_at = Instant::now() - PINGS_PAUSED_EVERY;
         let (frames_in, mut frames) = mpsc::unbounded_channel();
         let reading = tokio::spawn(async move {
             loop {
@@ -826,9 +842,22 @@ impl Running {
         let ended = loop {
             tokio::select! {
                 _ = pings.tick() => {
-                    let nonce = (self.now_nanos)();
-                    if send.send(&ToServer::RoomPing { nonce }.encoded()).await.is_err() {
-                        break Ended::Lost;
+                    let playing = self.told.as_ref().is_some_and(|now| now.playing)
+                        || self.shown.read().now.as_ref().is_some_and(|now| now.playing);
+                    let ping_every = if ping_count < PINGS_TO_SETTLE {
+                        PINGS_EVERY
+                    } else if playing {
+                        PINGS_PLAYING_EVERY
+                    } else {
+                        PINGS_PAUSED_EVERY
+                    };
+                    if pinged_at.elapsed() >= ping_every {
+                        pinged_at = Instant::now();
+                        ping_count = ping_count.saturating_add(1);
+                        let nonce = (self.now_nanos)();
+                        if send.send(&ToServer::RoomPing { nonce }.encoded()).await.is_err() {
+                            break Ended::Lost;
+                        }
                     }
                     if self.people_told.owed
                         && self.tell_everyone_who_is_here(&mut send).await.is_err()

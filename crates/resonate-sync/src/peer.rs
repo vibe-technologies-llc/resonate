@@ -33,8 +33,8 @@ use crate::{
     quic::{FrameReader, PEER_NAME, read_frame, send_frame},
     remote::{
         CONTROL_ANSWERED_WITHIN, Controlled, Controlling, MIRROR_GOES_STALE_AFTER,
-        MIRROR_LOOKED_AT_EVERY, MIRROR_TOLD_AGAIN_AFTER, Mirror, RemoteCommand, RemoteZone,
-        Revisions, Watched, told_alike,
+        MIRROR_LOOKED_AT_EVERY, MIRROR_TOLD_AGAIN_AFTER, Mirror, RemoteCommand, RemotePlayback,
+        RemoteZone, Revisions, Watched, told_alike,
     },
     wire::{
         FromPeer, KEPT_ASKED_AT_MOST, LARGEST_CONSULTED, LARGEST_KEPT_ANSWER, LARGEST_KEPT_KEY,
@@ -49,6 +49,7 @@ const CHUNKS_IN_FLIGHT: usize = 8;
 const NOTED_EXTENSION: &str = "from";
 pub const A_FETCH_GOES_QUIET_AFTER: Duration = Duration::from_secs(30);
 const A_LISTING_GOES_QUIET_AFTER: Duration = Duration::from_secs(30);
+const MIRROR_PAUSED_LOOKED_AT_EVERY: Duration = Duration::from_secs(1);
 const MIRROR_POLLED_EVERY: Duration = MIRROR_LOOKED_AT_EVERY.saturating_mul(4);
 pub const LARGEST_SONG_FETCHED: u64 = 4 * 1024 * 1024 * 1024;
 
@@ -496,9 +497,12 @@ async fn send_mirror(
 
         let zones = blocking(move || Ok(controlled.zones())).await?;
         let now = Instant::now();
+        let any_playing = zones
+            .iter()
+            .any(|zone| zone.playback == RemotePlayback::Playing);
 
         let alike = told.as_ref().is_some_and(|(was, at)| {
-            now.saturating_duration_since(*at) < MIRROR_TOLD_AGAIN_AFTER
+            (!any_playing || now.saturating_duration_since(*at) < MIRROR_TOLD_AGAIN_AFTER)
                 && told_alike(was, *at, &zones, now)
         });
 
@@ -514,7 +518,12 @@ async fn send_mirror(
             .await?;
             told = Some((zones, now));
         }
-        tokio::time::sleep(MIRROR_LOOKED_AT_EVERY).await;
+        tokio::time::sleep(if any_playing {
+            MIRROR_LOOKED_AT_EVERY
+        } else {
+            MIRROR_PAUSED_LOOKED_AT_EVERY
+        })
+        .await;
     }
     Ok(())
 }

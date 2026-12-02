@@ -10,13 +10,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use parking_lot::Mutex;
+use parking_lot::{Condvar, Mutex};
 use resonate_audio::{AudioSource, GraphTime, StreamClock};
 use resonate_core::{Ratio, StreamSpec};
 
 use crate::{Carriage, http::SERVED_AS, wire::Wire};
 
-const QUANTA_A_SECOND: u64 = 100;
+const QUANTA_A_SECOND: u64 = 25;
 
 const IDLE_TICK: Duration = Duration::from_millis(10);
 
@@ -65,6 +65,7 @@ pub struct Feed {
     served: AtomicU64,
     ended_at: AtomicU64,
     ahead: Mutex<Option<Ahead>>,
+    wake: (Mutex<()>, Condvar),
 }
 
 impl Feed {
@@ -87,19 +88,29 @@ impl Feed {
             served: AtomicU64::new(0),
             ended_at: AtomicU64::new(NOT_ENDED),
             ahead: Mutex::new(None),
+            wake: (Mutex::new(()), Condvar::new()),
         }
     }
 
     pub fn set_active(&self, active: bool) {
         self.active.store(active, Ordering::Release);
+        self.notify_all();
     }
 
     pub fn drain(&self) {
         self.draining.store(true, Ordering::Release);
+        self.notify_all();
     }
 
     pub fn close(&self) {
         self.closed.store(true, Ordering::Release);
+        self.notify_all();
+    }
+
+    fn notify_all(&self) {
+        let _guard = self.wake.0.lock();
+
+        self.wake.1.notify_all();
     }
 
     pub fn ended_at(&self) -> Option<u64> {
@@ -170,6 +181,8 @@ impl Feed {
             .fetch_add(1, Ordering::AcqRel)
             .saturating_add(1);
 
+        self.notify_all();
+
         stream.write_all(self.answer_head().as_bytes())?;
 
         let (mut wire, head) = Wire::begin(&self.carriage, self.spec).map_err(io::Error::other)?;
@@ -239,7 +252,12 @@ impl Feed {
                 return Ok(());
             }
             if !self.active.load(Ordering::Acquire) {
-                thread::sleep(IDLE_TICK);
+                let mut guard = self.wake.0.lock();
+
+                while !self.active.load(Ordering::Acquire) && !self.superseded(mine) {
+                    self.wake.1.wait(&mut guard);
+                }
+                drop(guard);
                 from = Instant::now();
                 sent = 0;
                 continue;
@@ -248,7 +266,11 @@ impl Feed {
             let due = frames_in(from.elapsed(), rate);
 
             if sent > due {
-                thread::sleep(lasting(sent - due, rate).min(IDLE_TICK));
+                let mut guard = self.wake.0.lock();
+
+                if self.active.load(Ordering::Acquire) && !self.superseded(mine) {
+                    self.wake.1.wait_for(&mut guard, lasting(sent - due, rate));
+                }
                 continue;
             }
             if due > sent + quantum {

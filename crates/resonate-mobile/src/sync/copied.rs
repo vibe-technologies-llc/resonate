@@ -29,6 +29,14 @@ const REMOVED_BY_THE_LISTENER: &str = "musicbrainz.removed";
 const ROOM_A_COPY_TAKES: u64 = 12_000_000_000;
 const ROOM_LEFT_AT_LEAST: u64 = 2_000_000_000;
 const LOOKED_AT_AGAIN_AFTER: Duration = Duration::from_secs(5 * 60);
+const LOOKED_AT_AGAIN_AT_MOST: Duration = Duration::from_secs(60 * 60);
+
+fn unheld_wait(streak: u32) -> Duration {
+    let shift = streak.min(4);
+    LOOKED_AT_AGAIN_AFTER
+        .saturating_mul(1_u32 << shift)
+        .min(LOOKED_AT_AGAIN_AT_MOST)
+}
 const AMENDMENTS_ASKED_EVERY: Duration = Duration::from_secs(60 * 60);
 const WAITED_ON_AN_ANSWER: Duration = Duration::from_secs(1);
 const A_RECEIVE_CALLED_OFF_SETTLES_WITHIN: Duration = Duration::from_secs(10);
@@ -263,6 +271,8 @@ impl Copied {
 
     fn follow(&self, reaching: &Reaching) {
         let mut amendments = AmendmentTimer::default();
+        let mut unheld_streak = 0_u32;
+        let mut last_devices: Vec<DeviceId> = Vec::new();
         while self.keeps() {
             let Some(running) = reaching.running.upgrade() else {
                 return;
@@ -290,9 +300,25 @@ impl Copied {
                 self.rest(LOOKED_AT_AGAIN_AFTER);
                 continue;
             };
+
+            if devices.iter().any(|device| !last_devices.contains(device)) {
+                unheld_streak = 0;
+            }
+            last_devices.clone_from(&devices);
+            if devices.is_empty() {
+                self.stand(self.held_or(MusicbrainzCopyStanding::NoDeviceHoldsOne));
+
+                let wait = unheld_wait(unheld_streak);
+
+                unheld_streak = unheld_streak.saturating_add(1);
+                self.rest(wait);
+                continue;
+            }
+
             let due_for_amendments = amendments.due(Instant::now());
             match self.looked_for(reaching, &devices, due_for_amendments) {
                 Looked::Current { amendments_asked } => {
+                    unheld_streak = 0;
                     if amendments_asked {
                         amendments.asked(Instant::now());
                     }
@@ -301,9 +327,14 @@ impl Copied {
                 }
                 Looked::Unheld => {
                     self.stand(self.held_or(MusicbrainzCopyStanding::NoDeviceHoldsOne));
-                    self.rest(LOOKED_AT_AGAIN_AFTER);
+
+                    let wait = unheld_wait(unheld_streak);
+
+                    unheld_streak = unheld_streak.saturating_add(1);
+                    self.rest(wait);
                 }
                 Looked::NoRoom => {
+                    unheld_streak = 0;
                     self.stand(self.held_or(MusicbrainzCopyStanding::NoRoom));
                     self.rest(LOOKED_AT_AGAIN_AFTER);
                 }

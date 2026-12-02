@@ -81,6 +81,22 @@ struct Queued {
 pub(super) struct Unsent(BTreeMap<DeviceId, Vec<Queued>>);
 
 impl Unsent {
+    pub(super) fn next_expiry(&self) -> Option<Instant> {
+        self.0
+            .values()
+            .flatten()
+            .filter_map(|queued| match &queued.work {
+                Work::Control { awaited, .. } => Some(awaited.sent_by),
+                Work::Fetch { asked: true, .. } => Some(queued.tried_since + UNREACHED_AFTER),
+                Work::Watch => Some(queued.tried_since + DIAL_WITHIN),
+                Work::Fetch { asked: false, .. }
+                | Work::Follow
+                | Work::Consult { .. }
+                | Work::Export(_) => None,
+            })
+            .min()
+    }
+
     pub(super) fn holds(&self, device: DeviceId) -> bool {
         self.0.contains_key(&device)
     }

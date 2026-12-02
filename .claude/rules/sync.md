@@ -916,10 +916,13 @@ will not open is left out of the holdings.
   records by digest (`server.md`) keeps it once. `Appended` or a `TooLarge` clears them. An older
   server stores the second copy, as it always did, and receivers apply it as a no-op.
 - **A look runs `LOOK_AFTER` (300 ms) after the catalog's revision moves, watched every
-  `WATCH_EVERY` (500 ms), and every five minutes regardless**, and at once whenever one falls due (a
+  `WATCH_EVERY` (500 ms) unless `Catalog::notifies_moves` is true (in which case `CatalogNotifier`
+  wakes the loop on writes and `next_due` arms `Unsent::next_expiry` and `LOOK_ANYWAY_EVERY`), and
+  every five minutes regardless**, and at once whenever one falls due (a
   neighbour's whole snapshot, a link caught up, *force*): the loop sleeps until the next look or
   follow falls due (`next_due`) and checks after every event; it settles held entries first, then tells neighbours and pushes what is
-  owed, one `Append` in flight. Catch-up comes before the first look, so a device joining adopts
+  owed, one `Append` in flight. Idle non-neighbour peer connections with no active watch, follow,
+  transfer or stream frames for `IDLE_PEER_FOR` (120 s) are closed (`sweep_idle_peers`). Catch-up comes before the first look, so a device joining adopts
   before it mints: caught up with the server (this link, or an earlier one while none stands) or
   with a whole snapshot from a neighbour. A device that has met nobody does not look; there is
   nobody to tell. `Shown.settled` asks the same, and nothing in flight to the server.
@@ -1633,7 +1636,7 @@ announce a device, both carrying the same sealed beacon, and either finds the ot
   ones (a failed leave is ignored, a failed join tried again at the next tick), so Wi-Fi coming up
   after launch is heard without restarting sync (`an_interface_appearing_is_joined_and_one_gone_is_left`).
   The IPv4 group is joined once, on the interface the kernel chooses. A group is told once per such
-  interface with its index as the scope (`told_over_ipv6`), so a network handing out IPv6 alone is found. A beacon heard over IPv6 is dialled where it came from with its
+  interface with its index as the scope (`told_over_ipv6`), all read from a single `NetworkHere::read` snapshot per beacon tick, so a network handing out IPv6 alone is found. A beacon heard over IPv6 is dialled where it came from with its
   scope kept, which is how a link local peer is reached, and an IPv6 candidate is dropped where the
   peer endpoint took IPv4 alone. Where the port is taken the socket binds anywhere: it still sends,
   and hears answers; an answer goes out of the socket of the family it was heard on

@@ -37,6 +37,7 @@ const TURNING_LINKS_KEPT_FOR: Duration = Duration::from_secs(30);
 
 enum Woken {
     Heard(ServiceEvent),
+    Located,
     Stopped,
 }
 
@@ -79,8 +80,13 @@ pub struct Casting {
     looking: Mutex<Option<Looking>>,
 }
 
+enum Signal {
+    Stop,
+    Located,
+}
+
 struct Looking {
-    stop: flume::Sender<()>,
+    stop: flume::Sender<Signal>,
     daemon: Option<ServiceDaemon>,
     browsing: bool,
 }
@@ -204,7 +210,7 @@ impl Casting {
                 return Ok(());
             }
             Some(held) => {
-                let _ = held.stop.send(());
+                let _ = held.stop.send(Signal::Stop);
             }
             None => {}
         }
@@ -312,6 +318,9 @@ impl Casting {
         let given = given.into();
 
         self.shared.located.lock().given.insert(given.clone());
+        if let Some(held) = self.looking.lock().as_ref() {
+            let _ = held.stop.send(Signal::Located);
+        }
         if !self.is_reaching() {
             return Ok(());
         }
@@ -357,7 +366,7 @@ impl Casting {
     }
 
     fn stop(held: Looking) {
-        let _ = held.stop.send(());
+        let _ = held.stop.send(Signal::Stop);
         if let Some(daemon) = held.daemon
             && let Err(error) = daemon.shutdown()
         {
@@ -532,34 +541,66 @@ impl Shared {
 
     fn browse_until(
         &self,
-        stopped: &flume::Receiver<()>,
+        stopped: &flume::Receiver<Signal>,
         browsing: Option<&mdns_sd::Receiver<ServiceEvent>>,
     ) {
         let mut tried = Instant::now();
         let Some(browsing) = browsing else {
-            while let Err(flume::RecvTimeoutError::Timeout) =
-                stopped.recv_timeout(ADDRESSES_TRIED_AGAIN_EVERY)
-            {
-                self.reach_located();
+            loop {
+                let has_given = !self.located.lock().given.is_empty();
+                let next = if has_given {
+                    stopped.recv_timeout(ADDRESSES_TRIED_AGAIN_EVERY)
+                } else {
+                    stopped
+                        .recv()
+                        .map_err(|_| flume::RecvTimeoutError::Disconnected)
+                };
+                match next {
+                    Ok(Signal::Stop) | Err(flume::RecvTimeoutError::Disconnected) => return,
+                    Ok(Signal::Located) => {}
+                    Err(flume::RecvTimeoutError::Timeout) => {
+                        self.reach_located();
+                    }
+                }
             }
-            return;
         };
         loop {
-            let until_retry = ADDRESSES_TRIED_AGAIN_EVERY.saturating_sub(tried.elapsed());
-            let woken = Selector::new()
-                .recv(stopped, |_| Woken::Stopped)
-                .recv(browsing, |heard| match heard {
-                    Ok(event) => Woken::Heard(event),
-                    Err(_) => Woken::Stopped,
-                })
-                .wait_timeout(until_retry);
+            let has_given = !self.located.lock().given.is_empty();
+            let woken = if has_given {
+                let until_retry = ADDRESSES_TRIED_AGAIN_EVERY.saturating_sub(tried.elapsed());
+                Selector::new()
+                    .recv(stopped, |signal| match signal {
+                        Ok(Signal::Located) => Woken::Located,
+                        Ok(Signal::Stop) | Err(_) => Woken::Stopped,
+                    })
+                    .recv(browsing, |heard| match heard {
+                        Ok(event) => Woken::Heard(event),
+                        Err(_) => Woken::Stopped,
+                    })
+                    .wait_timeout(until_retry)
+                    .ok()
+            } else {
+                Some(
+                    Selector::new()
+                        .recv(stopped, |signal| match signal {
+                            Ok(Signal::Located) => Woken::Located,
+                            Ok(Signal::Stop) | Err(_) => Woken::Stopped,
+                        })
+                        .recv(browsing, |heard| match heard {
+                            Ok(event) => Woken::Heard(event),
+                            Err(_) => Woken::Stopped,
+                        })
+                        .wait(),
+                )
+            };
 
             match woken {
-                Ok(Woken::Heard(event)) => self.take(event),
-                Ok(Woken::Stopped) => return,
-                Err(_) => {}
+                Some(Woken::Heard(event)) => self.take(event),
+                Some(Woken::Located) => tried = Instant::now(),
+                Some(Woken::Stopped) => return,
+                None => {}
             }
-            if tried.elapsed() >= ADDRESSES_TRIED_AGAIN_EVERY {
+            if has_given && tried.elapsed() >= ADDRESSES_TRIED_AGAIN_EVERY {
                 tried = Instant::now();
                 self.reach_located();
             }
@@ -1032,7 +1073,7 @@ mod tests {
     fn browse_running(
         casting: &Casting,
         browsing: flume::Receiver<ServiceEvent>,
-    ) -> (flume::Sender<()>, thread::JoinHandle<()>) {
+    ) -> (flume::Sender<Signal>, thread::JoinHandle<()>) {
         let (stop, stopped) = flume::unbounded();
         let shared = Arc::clone(&casting.shared);
 
@@ -1066,7 +1107,7 @@ mod tests {
 
         let told = Instant::now();
 
-        stop.send(()).expect("the browse listens");
+        stop.send(Signal::Stop).expect("the browse listens");
 
         assert!(
             joined_within(running, STOPPED_WITHIN),
@@ -1116,7 +1157,7 @@ mod tests {
 
         assert!(!running.is_finished());
 
-        stop.send(()).expect("the browse listens");
+        stop.send(Signal::Stop).expect("the browse listens");
 
         assert!(joined_within(running, STOPPED_WITHIN));
     }

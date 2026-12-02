@@ -183,16 +183,7 @@ impl SharedCatalog for DocumentCatalog {
     }
 
     fn shared_revision(&self) -> u64 {
-        self.catalog
-            .0
-            .lock()
-            .query_row(
-                "SELECT coalesce(sum(revision), 0) + count(*) FROM playlists",
-                [],
-                |row| row.get::<_, i64>(0),
-            )
-            .unwrap_or(0)
-            .cast_unsigned()
+        self.catalog.playlists_revision()
     }
 }
 

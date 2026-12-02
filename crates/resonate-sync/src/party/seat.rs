@@ -327,7 +327,7 @@ fn worth_telling(told: Option<&(PartyNow, u64)>, now: &PartyNow, at_nanos: u64) 
     {
         return true;
     }
-    if at_nanos.saturating_sub(*told_at) >= nanos_of(TOLD_AT_LEAST_EVERY) {
+    if now.playing && at_nanos.saturating_sub(*told_at) >= nanos_of(TOLD_AT_LEAST_EVERY) {
         return true;
     }
 

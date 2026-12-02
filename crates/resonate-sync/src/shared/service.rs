@@ -186,9 +186,12 @@ impl Shared {
             shown: Arc::clone(&shown),
             held: Arc::clone(&held),
             leaving: Arc::clone(&leaving),
+            invites: BTreeMap::new(),
             poll_due: Instant::now(),
             retry_after: FIRST_RETRY,
         };
+
+        let mut running = running;
 
         running.publish();
 
@@ -309,6 +312,7 @@ struct Running {
     shown: Arc<RwLock<Vec<SharedShown>>>,
     held: Arc<RwLock<Vec<HeldShare>>>,
     leaving: Arc<RwLock<Vec<(SpaceId, SharedStanding)>>>,
+    invites: BTreeMap<SpaceId, (Option<String>, Invites)>,
     poll_due: Instant,
     retry_after: Duration,
 }
@@ -362,27 +366,49 @@ fn digest_of(local: &LocalShared) -> Vec<u8> {
 impl Running {
     async fn run(mut self, mut asked: mpsc::UnboundedReceiver<Work>) {
         loop {
-            let wait = self.poll_due.saturating_duration_since(Instant::now());
+            let mut changed = false;
 
-            tokio::select! {
-                work = asked.recv() => {
-                    let Some(work) = work else {
-                        return;
-                    };
-                    if !self.worked(work).await {
-                        return;
+            if self.lists.is_empty() {
+                let Some(work) = asked.recv().await else {
+                    return;
+                };
+
+                if !self.worked(work).await {
+                    return;
+                }
+                changed = true;
+            } else {
+                let wait = self.poll_due.saturating_duration_since(Instant::now());
+
+                tokio::select! {
+                    work = asked.recv() => {
+                        let Some(work) = work else {
+                            return;
+                        };
+                        if !self.worked(work).await {
+                            return;
+                        }
+                        changed = true;
+                    }
+                    () = sleep(wait.min(LOOK_EVERY)) => {}
+                }
+            }
+
+            if !self.lists.is_empty() {
+                match self.look() {
+                    Ok(moved) => changed |= moved,
+                    Err(error) => {
+                        tracing::warn!(%error, "the shared playlists could not be looked at");
                     }
                 }
-                () = sleep(wait.min(LOOK_EVERY)) => {}
+                if Instant::now() >= self.poll_due {
+                    self.exchange().await;
+                    changed = true;
+                }
             }
-
-            if let Err(error) = self.look() {
-                tracing::warn!(%error, "the shared playlists could not be looked at");
+            if changed {
+                self.publish();
             }
-            if Instant::now() >= self.poll_due {
-                self.exchange().await;
-            }
-            self.publish();
         }
     }
 
@@ -716,11 +742,11 @@ impl Running {
         self.store.keep(&kept)
     }
 
-    fn look(&mut self) -> Result<()> {
+    fn look(&mut self) -> Result<bool> {
         let revision = self.catalog.shared_revision();
 
         if self.revision == Some(revision) {
-            return Ok(());
+            return Ok(false);
         }
         self.revision = Some(revision);
 
@@ -753,7 +779,7 @@ impl Running {
         }
         self.revision = Some(self.catalog.shared_revision());
 
-        Ok(())
+        Ok(any_moved)
     }
 
     fn edited(&mut self, at: usize, listed: &LocalShared, digest: Vec<u8>) -> Result<()> {
@@ -1668,13 +1694,24 @@ impl Running {
             .cloned()
     }
 
-    fn publish(&self) {
+    fn publish(&mut self) {
         let mut shown = Vec::with_capacity(self.lists.len());
+        let active: BTreeSet<SpaceId> = self.lists.iter().map(|kept| kept.space).collect();
+
+        self.invites.retain(|space, _| active.contains(space));
 
         for kept in self.lists.iter().filter(|kept| !kept.leaving) {
             let named = self.named_in_a_link(kept.server.as_ref());
-            let Ok(invites) = invites_of(&kept.access, named.as_deref()) else {
-                continue;
+            let invites = match self.invites.get(&kept.space) {
+                Some((cached_server, cached)) if *cached_server == named => cached.clone(),
+                _ => {
+                    let Ok(built) = invites_of(&kept.access, named.as_deref()) else {
+                        continue;
+                    };
+
+                    self.invites.insert(kept.space, (named, built.clone()));
+                    built
+                }
             };
             let written: std::collections::BTreeSet<EntryId> =
                 kept.written.iter().copied().collect();

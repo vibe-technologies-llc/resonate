@@ -179,10 +179,18 @@ struct Room {
     finder: Arc<Finder>,
 }
 
+struct UpNextCache {
+    queue_revision: u64,
+    position: Option<usize>,
+    catalog_revision: u64,
+    songs: (Option<PartySong>, Vec<PartySong>),
+}
+
 struct PhoneSeat {
     seat: Seat,
     catalog: Arc<Catalog>,
     served: Arc<served::Served>,
+    up_next: Mutex<Option<UpNextCache>>,
 }
 
 struct Finder {
@@ -284,8 +292,26 @@ impl PartySeat for PhoneSeat {
         let player = self.seat.player();
         let state = player.state();
         let queued = player.queued();
+        let catalog_revision = self.catalog.revision();
+
+        if let Some(cached) = self.up_next.lock().as_ref()
+            && cached.queue_revision == queued.revision
+            && cached.position == state.queue_position
+            && cached.catalog_revision == catalog_revision
+        {
+            return cached.songs.clone();
+        }
+
         let Some(at) = state.queue_position else {
-            return (None, Vec::new());
+            let empty = (None, Vec::new());
+
+            *self.up_next.lock() = Some(UpNextCache {
+                queue_revision: queued.revision,
+                position: None,
+                catalog_revision,
+                songs: empty.clone(),
+            });
+            return empty;
         };
 
         let song = queued
@@ -297,7 +323,15 @@ impl PartySeat for PhoneSeat {
             .filter_map(|item| song_of(&self.catalog, &self.served, &item.location, item.span))
             .collect();
 
-        (song, next)
+        let songs = (song, next);
+
+        *self.up_next.lock() = Some(UpNextCache {
+            queue_revision: queued.revision,
+            position: Some(at),
+            catalog_revision,
+            songs: songs.clone(),
+        });
+        songs
     }
 
     fn moved(&self) -> Vec<(u64, u64)> {
@@ -824,6 +858,7 @@ impl MobilePlayer {
             seat: Seat::on(Arc::clone(&player)),
             catalog: Arc::clone(&self.catalog),
             served: Arc::clone(&self.served),
+            up_next: Mutex::new(None),
         };
         let finder = Arc::new(Finder {
             resolve: self.syncing.resolver(),
@@ -1056,6 +1091,7 @@ mod tests {
             seat: Seat::on(Arc::clone(&player)),
             catalog: Arc::clone(&harness.player.catalog),
             served: Arc::clone(&harness.player.served),
+            up_next: Mutex::new(None),
         };
         let rows = [
             a_document(&harness.song('b').uri),

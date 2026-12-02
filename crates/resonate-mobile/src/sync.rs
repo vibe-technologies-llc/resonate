@@ -372,6 +372,7 @@ impl MobilePlayer {
     }
 
     pub fn sync_stop(&self) {
+        self.catalog.on_move(None);
         self.syncing.copied.keep(false, self.copy_reaching());
 
         let previous = {
@@ -806,6 +807,7 @@ impl MobilePlayer {
         let sync =
             Sync::start(settings, catalog).map_err(|source| Error::sync(SyncOp::Start, source))?;
 
+        self.catalog.on_move(Some(sync.notifier()));
         if let Some(driven) = self.driven() {
             sync.control_with(Arc::new(driven), config.control.into());
         }
@@ -1810,6 +1812,10 @@ impl Catalog for DocumentCatalog {
 
     fn organise_layout(&self) -> Option<String> {
         self.filed_as.lock().clone()
+    }
+
+    fn notifies_moves(&self) -> bool {
+        true
     }
 
     fn revision(&self) -> u64 {

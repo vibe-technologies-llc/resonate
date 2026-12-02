@@ -407,6 +407,10 @@ pub trait Catalog: Send + Sync + 'static {
         None
     }
 
+    fn notifies_moves(&self) -> bool {
+        false
+    }
+
     fn revision(&self) -> u64;
 }
 

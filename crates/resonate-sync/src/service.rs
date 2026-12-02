@@ -47,9 +47,9 @@ use crate::{
     merge::one_recording_a_song,
     nearby::{
         BEACON_EVERY, BEACON_SENT_WITHIN, BEACONS_HEARD_AT_MOST, Bonjour, Found, LARGEST_BEACON,
-        Memberships, Nearby, RECORD_RESEALED_EVERY, addresses_here, beacon_addresses_here,
-        beacon_recorded, bound, bound_v6, datagram_of, global_addresses_here, heard_in, record_of,
-        record_resolved, told_over_ipv6,
+        Memberships, Nearby, NetworkHere, RECORD_RESEALED_EVERY, addresses_here,
+        beacon_addresses_here, beacon_recorded, bound, bound_v6, datagram_of,
+        global_addresses_here, heard_in, record_of, record_resolved, told_over_ipv6,
     },
     peer::{
         Answering, ExportStaged, Heard, blocking, consult, control, covers_from, dialled,
@@ -84,6 +84,8 @@ const EVERYTHING_FOLLOWED_AGAIN_AT_MOST_EVERY: Duration = Duration::from_secs(10
 const FOLLOWED_AGAIN_AFTER_A_LOOK_EVERY: Duration = Duration::from_secs(60);
 const LOOK_ANYWAY_EVERY: Duration = Duration::from_secs(5 * 60);
 const WATCH_EVERY: Duration = Duration::from_millis(500);
+const IDLE_PEER_FOR: Duration = Duration::from_secs(120);
+const IDLE_PEERS_SWEPT_EVERY: Duration = Duration::from_secs(60);
 const COMPACT_PAST_RECORDS: u64 = 512;
 const COMPACT_PAST_BYTES: u64 = 4 * 1024 * 1024;
 const BLOBS_PER_APPEND: usize = 32;
@@ -315,7 +317,17 @@ enum Command {
         asked: ExportAsked,
     },
     KeptOwed,
+    CatalogMoved,
     Stop,
+}
+
+#[derive(Clone)]
+pub struct CatalogNotifier(UnboundedSender<Command>);
+
+impl CatalogNotifier {
+    pub fn notify(&self) {
+        let _ = self.0.send(Command::CatalogMoved);
+    }
 }
 
 struct ExportAsked {
@@ -861,6 +873,8 @@ struct Syncing {
     dialled_at: BTreeMap<DeviceId, Redial>,
     dialling_back: BTreeSet<DeviceId>,
     peers: BTreeMap<DeviceId, Connection>,
+    peer_activity: BTreeMap<DeviceId, (u64, Instant)>,
+    sweep_peers_at: Option<Instant>,
     punched_back: BTreeMap<DeviceId, Instant>,
     strangers_answered: BTreeMap<DeviceId, Instant>,
     punches_heard: HeardOnce,
@@ -1175,6 +1189,10 @@ impl Sync {
         *self.running.answering.controlled.write() = None;
     }
 
+    pub fn notifier(&self) -> CatalogNotifier {
+        CatalogNotifier(self.commands.clone())
+    }
+
     pub fn consult_with(&self, consulted: Arc<dyn Consultable>) {
         *self.running.answering.consulted.write() = Some(consulted);
 
@@ -1359,12 +1377,16 @@ impl Running {
     }
 
     fn beacon(&self, answering: bool) -> Option<Beacon> {
+        self.beacon_with(answering, beacon_addresses_here())
+    }
+
+    fn beacon_with(&self, answering: bool, addresses: Vec<IpAddr>) -> Option<Beacon> {
         let port = self.endpoint.local_addr().ok()?.port();
         Some(Beacon {
             device: self.device,
             port,
             answering,
-            addresses: beacon_addresses_here(),
+            addresses,
         })
     }
 
@@ -1380,8 +1402,15 @@ impl Running {
         if !self.nearby || !self.transfers_allowed() {
             return None;
         }
+        self.record_with(beacon_addresses_here())
+    }
 
-        let beacon = self.beacon(false)?;
+    fn record_with(&self, addresses: Vec<IpAddr>) -> Option<String> {
+        if !self.nearby || !self.transfers_allowed() {
+            return None;
+        }
+
+        let beacon = self.beacon_with(false, addresses)?;
         let now = wall_seconds();
         let mut held = self.record.lock();
 
@@ -1473,16 +1502,20 @@ async fn run(running: Arc<Running>, mut inbound: Inbound) {
     let accepting = tokio::spawn(accept_peers(Arc::clone(&running)));
     let mut syncing = Syncing::new(Arc::clone(&running));
     let mut bonjour = running.bonjour.then(Bonjour::started).flatten();
-    let mut watch = interval(WATCH_EVERY);
+    let notifies = running.catalog.notifies_moves();
+    let mut watch = (!notifies).then(|| {
+        let mut watch = interval(WATCH_EVERY);
 
-    watch.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        watch.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        watch
+    });
 
     let mut beacon_at = Instant::now();
     let mut beacon = vec![0; LARGEST_BEACON];
     let mut beacon_v6 = vec![0; LARGEST_BEACON];
 
     loop {
-        let due = syncing.next_due();
+        let due = syncing.next_due(notifies);
         let outcome = tokio::select! {
             frame = next_frame(&mut syncing.server) => match frame {
                 None => {
@@ -1509,7 +1542,7 @@ async fn run(running: Arc<Running>, mut inbound: Inbound) {
                 Some(Command::Transfers(allowed)) => {
                     let started = syncing.transfers(allowed).await;
                     if let Some(bonjour) = bonjour.as_mut() {
-                        syncing.advertise(bonjour);
+                        syncing.advertise(bonjour, None);
                     }
                     started
                 }
@@ -1530,6 +1563,7 @@ async fn run(running: Arc<Running>, mut inbound: Inbound) {
                     syncing.ask_every_peer_for_kept();
                     Ok(())
                 }
+                Some(Command::CatalogMoved) => syncing.watched().await,
                 Some(Command::Watch(device)) => {
                     if running.watching.lock().insert(device) {
                         syncing.want(device, Work::Watch).await
@@ -1557,24 +1591,28 @@ async fn run(running: Arc<Running>, mut inbound: Inbound) {
                 Ok(())
             }
             () = sleep_until(beacon_at) => {
-                syncing.beacon().await;
+                let addresses = syncing.beacon().await;
                 if let Some(bonjour) = bonjour.as_mut() {
-                    syncing.advertise(bonjour);
+                    syncing.advertise(bonjour, addresses);
                 }
                 beacon_at = Instant::now() + jittered(BEACON_EVERY);
                 Ok(())
             }
-            _ = watch.tick() => {
+            () = watch_tick(watch.as_mut()) => {
                 syncing.expire_unsent();
                 syncing.watched().await
             }
-            () = until(due) => Ok(()),
+            () = until(due) => {
+                syncing.expire_unsent();
+                syncing.sweep_idle_peers();
+                Ok(())
+            }
         };
 
         if let Err(error) = outcome {
             tracing::warn!(%error, "sync could not carry on with something");
         }
-        if syncing.look_is_due()
+        if (syncing.look_is_due() || syncing.looked_at.elapsed() >= LOOK_ANYWAY_EVERY)
             && let Err(error) = syncing.watched().await
         {
             tracing::warn!(%error, "sync could not look at the catalog");
@@ -1605,6 +1643,20 @@ async fn until(at: Option<Instant>) {
         Some(at) => sleep_until(at).await,
         None => pending().await,
     }
+}
+
+async fn watch_tick(watch: Option<&mut tokio::time::Interval>) {
+    match watch {
+        Some(watch) => {
+            watch.tick().await;
+        }
+        None => pending().await,
+    }
+}
+
+fn peer_frames(connection: &Connection) -> u64 {
+    let stats = connection.stats();
+    stats.frame_rx.stream.saturating_add(stats.frame_tx.stream)
 }
 
 async fn found_nearby(bonjour: Option<&Bonjour>) -> Found {
@@ -2065,6 +2117,8 @@ impl Syncing {
             dialled_at: BTreeMap::new(),
             dialling_back: BTreeSet::new(),
             peers: BTreeMap::new(),
+            peer_activity: BTreeMap::new(),
+            sweep_peers_at: None,
             punched_back: BTreeMap::new(),
             strangers_answered: BTreeMap::new(),
             punches_heard: HeardOnce::new(PUNCH_SEALED_WITHIN, PUNCHES_HEARD_AT_MOST),
@@ -2217,7 +2271,8 @@ impl Syncing {
                 self.ask_for_kept(device, &connection);
                 self.ask_for_lyricsfiles(device, &connection);
                 self.ask_for_prints(device, &connection);
-                self.peers.insert(device, connection);
+                self.peers.insert(device, connection.clone());
+                self.touch_peer(device, &connection);
             }
             Event::Punched(device, None) => self.relayed_or_unreached(device),
             Event::Relayed(device, None) => self.unreached(device),
@@ -2287,6 +2342,7 @@ impl Syncing {
                     .is_some_and(|connection| connection.stable_id() == id)
                 {
                     self.peers.remove(&device);
+                    self.peer_activity.remove(&device);
                 }
                 if self
                     .neighbours
@@ -2612,12 +2668,93 @@ impl Syncing {
         }
     }
 
-    fn next_due(&self) -> Option<Instant> {
-        let look = self.look_at.filter(|_| self.may_look());
-        match (look, self.follow_again_at) {
-            (Some(look), Some(follow)) => Some(look.min(follow)),
-            (look, follow) => look.or(follow),
+    fn next_due(&self, notifies: bool) -> Option<Instant> {
+        let mut next = self.look_at.filter(|_| self.may_look());
+
+        if let Some(follow) = self.follow_again_at {
+            next = Some(next.map_or(follow, |at| at.min(follow)));
         }
+        if let Some(sweep) = self.sweep_peers_at.filter(|_| !self.peers.is_empty()) {
+            next = Some(next.map_or(sweep, |at| at.min(sweep)));
+        }
+        if notifies {
+            let look_anyway = self.looked_at + LOOK_ANYWAY_EVERY;
+
+            next = Some(next.map_or(look_anyway, |at| at.min(look_anyway)));
+            if let Some(expiry) = self.unsent.next_expiry() {
+                let at = Instant::from_std(expiry);
+
+                next = Some(next.map_or(at, |soon| soon.min(at)));
+            }
+        }
+        next
+    }
+
+    fn touch_peer(&mut self, device: DeviceId, connection: &Connection) {
+        let now = Instant::now();
+
+        self.peer_activity
+            .insert(device, (peer_frames(connection), now));
+        if self.sweep_peers_at.is_none() {
+            self.sweep_peers_at = Some(now + IDLE_PEERS_SWEPT_EVERY);
+        }
+    }
+
+    fn sweep_idle_peers(&mut self) {
+        let now = Instant::now();
+
+        if self.peers.is_empty() {
+            self.sweep_peers_at = None;
+            return;
+        }
+        if self.sweep_peers_at.is_some_and(|at| at > now) {
+            return;
+        }
+
+        let active_transfers: BTreeSet<DeviceId> = self
+            .running
+            .shown
+            .read()
+            .transfers
+            .iter()
+            .filter(|transfer| {
+                matches!(
+                    transfer.state,
+                    TransferState::Waiting | TransferState::Moving
+                )
+            })
+            .map(|transfer| transfer.from)
+            .collect();
+
+        let mut close = Vec::new();
+
+        for (&device, connection) in &self.peers {
+            let frames = peer_frames(connection);
+            let entry = self.peer_activity.entry(device).or_insert((frames, now));
+
+            if entry.0 != frames {
+                *entry = (frames, now);
+                continue;
+            }
+            if self.neighbours.contains_key(&device)
+                || self.running.still_watched(device)
+                || self.following.contains(&device)
+                || active_transfers.contains(&device)
+            {
+                entry.1 = now;
+                continue;
+            }
+            if now.duration_since(entry.1) >= IDLE_PEER_FOR {
+                close.push(device);
+            }
+        }
+        for device in close {
+            if let Some(connection) = self.peers.remove(&device) {
+                connection.close(0_u32.into(), b"idle");
+            }
+            self.peer_activity.remove(&device);
+        }
+        self.sweep_peers_at = (!self.peers.is_empty()).then_some(now + IDLE_PEERS_SWEPT_EVERY);
     }
 
     fn follow_again_is_due(&self) -> bool {
@@ -3057,6 +3194,7 @@ impl Syncing {
     }
 
     fn spawn(&mut self, device: DeviceId, connection: Connection, work: Work) {
+        self.touch_peer(device, &connection);
         if matches!(work, Work::Follow) {
             self.following.insert(device);
         }
@@ -3321,36 +3459,40 @@ impl Syncing {
         Ok(())
     }
 
-    async fn beacon(&mut self) {
+    async fn beacon(&mut self) -> Option<Vec<IpAddr>> {
         if !self.running.transfers_allowed() || self.running.told.is_empty() {
-            return;
+            return None;
         }
+
+        let network = NetworkHere::read();
 
         if let Some(socket) = self.running.beacons_v6.as_ref() {
-            self.memberships.follow(socket);
+            self.memberships.follow(socket, &network.ipv6_interfaces);
         }
 
-        let Some(beacon) = self.running.beacon(false) else {
-            return;
+        let Some(beacon) = self.running.beacon_with(false, network.addresses.clone()) else {
+            return Some(network.addresses);
         };
+
         for told in &self.running.told {
             let Some(socket) = self.running.beacon_socket_for(told) else {
                 continue;
             };
             let sent_to = if told.is_ipv6() {
-                told_over_ipv6(*told)
+                told_over_ipv6(*told, &network.ipv6_interfaces)
             } else {
                 vec![*told]
             };
             for told in sent_to {
                 let Some(bytes) = self.sealed_beacon(&beacon) else {
-                    return;
+                    return Some(network.addresses);
                 };
                 if let Err(error) = socket.send_to(&bytes, told).await {
                     tracing::debug!(%error, %told, "a beacon could not be sent");
                 }
             }
         }
+        Some(network.addresses)
     }
 
     fn sealed_beacon(&self, beacon: &Beacon) -> Option<Vec<u8>> {
@@ -3359,14 +3501,18 @@ impl Syncing {
             .ok()
     }
 
-    fn advertise(&self, bonjour: &mut Bonjour) {
+    fn advertise(&self, bonjour: &mut Bonjour, addresses: Option<Vec<IpAddr>>) {
         let port = self
             .running
             .endpoint
             .local_addr()
             .ok()
             .map(|local| local.port());
-        match (self.running.record(), port) {
+        let record = match addresses {
+            Some(addresses) => self.running.record_with(addresses),
+            None => self.running.record(),
+        };
+        match (record, port) {
             (Some(record), Some(port)) => bonjour.advertise(&record, port),
             (None, _) | (_, None) => bonjour.withdraw(),
         }

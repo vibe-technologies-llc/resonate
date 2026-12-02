@@ -1,6 +1,5 @@
 use std::{
     collections::BTreeMap,
-    slice,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -128,13 +127,20 @@ impl NamedByTheCatalog {
     }
 
     fn read_outside_the_lock(&self, uris: Vec<String>) -> BTreeMap<String, RemoteRow> {
-        uris.into_iter()
-            .filter_map(|uri| {
-                let tracks = self.catalog.tracks_at(slice::from_ref(&uri));
-                let row = tracks.ok()?.first().map(row_of)?;
-                Some((uri, row))
-            })
-            .collect()
+        if uris.is_empty() {
+            return BTreeMap::new();
+        }
+
+        let mut named = BTreeMap::new();
+
+        for chunk in uris.chunks(200) {
+            if let Ok(tracks) = self.catalog.tracks_at(chunk) {
+                for track in tracks {
+                    named.insert(track.uri.clone(), row_of(&track));
+                }
+            }
+        }
+        named
     }
 
     fn documents(&self, items: &[Arc<QueueItem>]) -> BTreeMap<String, RemoteRow> {

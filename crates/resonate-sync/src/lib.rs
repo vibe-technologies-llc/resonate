@@ -79,8 +79,8 @@ pub use crate::{
     quic::check_trusted_certificate,
     relay::{RELAYED_PORT, Relay},
     service::{
-        AskedToControl, AskedToFetch, ExportWanted, FetchOutcome, SERVER_PORT, Server, Settings,
-        Shown, Standing, Sync, SyncDevice, Transfer, TransferState,
+        AskedToControl, AskedToFetch, CatalogNotifier, ExportWanted, FetchOutcome, SERVER_PORT,
+        Server, Settings, Shown, Standing, Sync, SyncDevice, Transfer, TransferState,
     },
     stun::{Reflector, STUN_PORT},
     web::{WEB_SERVER_PORT, WebAddress, connect, to_the_web, web_address},

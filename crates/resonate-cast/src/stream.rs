@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, unbounded};
+use crossbeam_channel::{Receiver, Sender, select, unbounded};
 use parking_lot::Mutex;
 use resonate_audio::{
     AudioSource, Downstream, Error as SinkError, Operation, SinkResult, SinkStream, StreamClock,
@@ -25,9 +25,7 @@ use crate::{
     link::{ANSWERED_WITHIN, Link, Namespace, Told},
 };
 
-const STEERED_EVERY: Duration = Duration::from_millis(50);
-
-const STATUS_ASKED_EVERY: Duration = Duration::from_millis(500);
+const STATUS_ASKED_EVERY: Duration = Duration::from_secs(2);
 
 const STATUS_FAILURES_AT_MOST: u32 = 6;
 
@@ -283,9 +281,29 @@ impl Watch {
         let mut unanswered = 0;
         let mut asked_at = Instant::now();
 
+        let link_told = self.link.told().clone();
+
         loop {
-            match steered.recv_timeout(STEERED_EVERY) {
-                Ok(Steer::Active(true)) => {
+            let received = if state == StreamState::Streaming {
+                let wait = STATUS_ASKED_EVERY.saturating_sub(asked_at.elapsed());
+
+                select! {
+                    recv(steered) -> steer => Some(Ok(steer)),
+                    recv(link_told) -> told => Some(Err(told)),
+                    default(wait) => None,
+                }
+            } else if state == StreamState::Failed {
+                Some(Ok(steered.recv()))
+            } else {
+                select! {
+                    recv(steered) -> steer => Some(Ok(steer)),
+                    recv(link_told) -> told => Some(Err(told)),
+                }
+            };
+            let mut incoming = Vec::new();
+
+            match received {
+                Some(Ok(Ok(Steer::Active(true)))) => {
                     self.offer.feed.set_active(true);
                     match self.offer.hold.steer(|| self.play(&mut played)) {
                         Some(Ok(true)) => state = self.moved(state, StreamState::Streaming),
@@ -293,7 +311,7 @@ impl Watch {
                         Some(Ok(false)) | None => {}
                     }
                 }
-                Ok(Steer::Active(false)) => {
+                Some(Ok(Ok(Steer::Active(false)))) => {
                     self.offer.feed.set_active(false);
                     if let Some(played) = &played
                         && let Some(Err(error)) =
@@ -305,21 +323,23 @@ impl Watch {
                         state = self.moved(state, StreamState::Paused);
                     }
                 }
-                Ok(Steer::Drain) => {
+                Some(Ok(Ok(Steer::Drain))) => {
                     self.offer.feed.drain();
                     drain_asked = true;
                 }
-                Ok(Steer::Close) | Err(RecvTimeoutError::Disconnected) => break,
-                Err(RecvTimeoutError::Timeout) => {}
+                Some(Ok(Ok(Steer::Close) | Err(_))) => break,
+                Some(Err(Ok(told))) => incoming.push(told),
+                Some(Err(Err(_))) => {}
+                None => {}
             }
 
             if state == StreamState::Failed {
                 continue;
             }
 
-            let told: Vec<Told> = self.link.told().try_iter().collect();
+            incoming.extend(link_told.try_iter());
 
-            for told in told {
+            for told in incoming {
                 let reading = played
                     .as_ref()
                     .and_then(|played| self.read_told(&told, played, drain_asked));

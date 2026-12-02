@@ -273,6 +273,8 @@ impl<C: Catalog> MediaServer<C> {
 impl<C: Catalog> Drop for MediaServer<C> {
     fn drop(&mut self) {
         self.hall.shared.stopped.store(true, Ordering::Release);
+
+        let _ = self.hall.shared.told.try_send(());
     }
 }
 
@@ -341,7 +343,18 @@ fn tell_each_change<C: Catalog>(shared: &Weak<Shared<C>>, heard: &Receiver<()>) 
     let mut read_at: Option<Instant> = None;
     let mut revision = 0;
     loop {
-        match heard.recv_timeout(EVENTS_WAIT_AT_MOST) {
+        let idle = match shared.upgrade() {
+            Some(shared) if shared.stopped.load(Ordering::Acquire) => return,
+            Some(shared) => shared.subscribers.is_empty(),
+            None => return,
+        };
+        let arrived = if idle {
+            heard.recv().map_err(|_| RecvTimeoutError::Disconnected)
+        } else {
+            heard.recv_timeout(EVENTS_WAIT_AT_MOST)
+        };
+
+        match arrived {
             Ok(()) | Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }

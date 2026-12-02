@@ -10,6 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use mio::{Events, Interest, Poll, Token as Source, Waker, net::UdpSocket as MioUdpSocket};
 use socket2::{Domain, Protocol, SockRef, Socket, Type};
 
 use crate::{
@@ -30,7 +31,11 @@ const HOPS: u32 = 2;
 
 const SEARCH_BYTES_AT_MOST: usize = 8 << 10;
 
-const STOP_HEARD_WITHIN: Duration = Duration::from_millis(250);
+const SOCKET: Source = Source(0);
+
+const WAKER: Source = Source(1);
+
+const EVENTS_AT_MOST: usize = 8;
 
 const HEARING_RETRIED_AFTER: Duration = Duration::from_millis(250);
 
@@ -57,6 +62,7 @@ pub(crate) struct Announcing {
 
 pub(crate) struct Announcer {
     stop: Arc<AtomicBool>,
+    waker: Waker,
     thread: Option<JoinHandle<()>>,
     heard_at: SocketAddr,
 }
@@ -66,25 +72,34 @@ impl Announcer {
         let failed = |source| Error::Announce { source };
 
         let socket = bound(announcing.heard_on).map_err(failed)?;
-
-        socket
-            .set_read_timeout(Some(STOP_HEARD_WITHIN))
-            .map_err(failed)?;
-
         let heard_at = socket.local_addr().map_err(failed)?;
 
         if announcing.told.ip().is_multicast() {
             join_the_group(&socket, announcing.told.ip());
         }
 
+        let sending = socket.try_clone().map_err(failed)?;
+
+        socket.set_nonblocking(true).map_err(failed)?;
+
+        let mut poll = Poll::new().map_err(failed)?;
+
+        let waker = Waker::new(poll.registry(), WAKER).map_err(failed)?;
+        let mut mio_socket = MioUdpSocket::from_std(socket);
+
+        poll.registry()
+            .register(&mut mio_socket, SOCKET, Interest::READABLE)
+            .map_err(failed)?;
+
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = Arc::clone(&stop);
         let thread = thread::Builder::new()
             .name("resonate-upnp-announce".to_owned())
-            .spawn(move || announce(&socket, &announcing, &stopped))
+            .spawn(move || announce(&mut poll, &mio_socket, &sending, &announcing, &stopped))
             .map_err(failed)?;
         Ok(Self {
             stop,
+            waker,
             thread: Some(thread),
             heard_at,
         })
@@ -98,6 +113,8 @@ impl Announcer {
 impl Drop for Announcer {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
+
+        let _ = self.waker.wake();
         if let Some(thread) = self.thread.take()
             && thread.join().is_err()
         {
@@ -229,73 +246,100 @@ fn heard_after(error: &io::Error) -> Heard {
     }
 }
 
-fn announce(socket: &UdpSocket, announcing: &Announcing, stop: &AtomicBool) {
+fn announce(
+    poll: &mut Poll,
+    socket: &MioUdpSocket,
+    sending: &UdpSocket,
+    announcing: &Announcing,
+    stop: &AtomicBool,
+) {
     let mut buffer = vec![0; SEARCH_BYTES_AT_MOST];
+    let mut events = Events::with_capacity(EVENTS_AT_MOST);
     let mut answering = Answering::new();
 
-    tell(socket, announcing, Nts::Alive);
+    tell(sending, announcing, Nts::Alive);
 
     let mut told_at = Instant::now();
     let mut failing = false;
 
     while !stop.load(Ordering::Acquire) {
         if told_at.elapsed() >= announcing.every {
-            tell(socket, announcing, Nts::Alive);
+            tell(sending, announcing, Nts::Alive);
             told_at = Instant::now();
         }
 
-        let (read, sender) = match socket.recv_from(&mut buffer) {
-            Ok(heard) => {
-                failing = false;
-                heard
+        let wait = announcing.every.saturating_sub(told_at.elapsed());
+
+        match poll.poll(&mut events, Some(wait)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => {
+                if !failing {
+                    tracing::warn!(%error, "the media server could not wait for a search, so it tries again");
+                }
+                failing = true;
+                thread::sleep(HEARING_RETRIED_AFTER);
+                continue;
             }
-            Err(error) => match heard_after(&error) {
-                Heard::Nothing => continue,
-                Heard::Failed => {
-                    if !failing {
-                        tracing::warn!(%error, "the media server could not hear a search, so it tries again");
+        }
+        if stop.load(Ordering::Acquire) {
+            break;
+        }
+        loop {
+            let (read, sender) = match socket.recv_from(&mut buffer) {
+                Ok(heard) => {
+                    failing = false;
+                    heard
+                }
+                Err(error) => match heard_after(&error) {
+                    Heard::Nothing => break,
+                    Heard::Failed => {
+                        if !failing {
+                            tracing::warn!(%error, "the media server could not hear a search, so it tries again");
+                        }
+                        failing = true;
+                        thread::sleep(HEARING_RETRIED_AFTER);
+                        break;
                     }
-                    failing = true;
-                    thread::sleep(HEARING_RETRIED_AFTER);
-                    continue;
+                    Heard::SocketGone => {
+                        tracing::warn!(%error, "the media server stopped hearing searches");
+                        tell(sending, announcing, Nts::ByeBye);
+                        return;
+                    }
+                },
+            };
+
+            if !neighbours::is_a_neighbour(sender.ip()) {
+                continue;
+            }
+
+            let Some(asked) = buffer.get(..read).and_then(searched_for) else {
+                continue;
+            };
+            let answers = answers_to(&asked, &announcing.udn);
+
+            if answers.is_empty() || !answering.room_for(sender.ip(), answers.len() as u32) {
+                continue;
+            }
+
+            let Ok(host) = host_toward(announcing.serving_on, sender) else {
+                continue;
+            };
+            for (st, usn) in answers {
+                let answer = format!(
+                    "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age={}\r\nEXT:\r\nLOCATION: \
+                     http://{host}:{}{DESCRIBED_AT}\r\nSERVER: {SERVED_AS}\r\nST: {st}\r\nUSN: \
+                     {usn}\r\nContent-Length: 0\r\n\r\n",
+                    ALIVE_FOR.as_secs(),
+                    announcing.port,
+                );
+                if let Err(error) = sending.send_to(answer.as_bytes(), sender) {
+                    tracing::debug!(%error, %sender, "a search could not be answered");
                 }
-                Heard::SocketGone => {
-                    tracing::warn!(%error, "the media server stopped hearing searches");
-                    break;
-                }
-            },
-        };
-
-        if !neighbours::is_a_neighbour(sender.ip()) {
-            continue;
-        }
-
-        let Some(asked) = buffer.get(..read).and_then(searched_for) else {
-            continue;
-        };
-        let answers = answers_to(&asked, &announcing.udn);
-
-        if answers.is_empty() || !answering.room_for(sender.ip(), answers.len() as u32) {
-            continue;
-        }
-
-        let Ok(host) = host_toward(announcing.serving_on, sender) else {
-            continue;
-        };
-        for (st, usn) in answers {
-            let answer = format!(
-                "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age={}\r\nEXT:\r\nLOCATION: \
-                 http://{host}:{}{DESCRIBED_AT}\r\nSERVER: {SERVED_AS}\r\nST: {st}\r\nUSN: \
-                 {usn}\r\nContent-Length: 0\r\n\r\n",
-                ALIVE_FOR.as_secs(),
-                announcing.port,
-            );
-            if let Err(error) = socket.send_to(answer.as_bytes(), sender) {
-                tracing::debug!(%error, %sender, "a search could not be answered");
             }
         }
     }
-    tell(socket, announcing, Nts::ByeBye);
+    tell(sending, announcing, Nts::ByeBye);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

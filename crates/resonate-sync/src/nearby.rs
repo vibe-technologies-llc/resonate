@@ -185,12 +185,12 @@ impl Memberships {
         }
     }
 
-    pub fn follow(&mut self, socket: &tokio::net::UdpSocket) {
+    pub fn follow(&mut self, socket: &tokio::net::UdpSocket, interfaces: &[u32]) {
         if self.groups.is_empty() {
             return;
         }
 
-        let wanted = memberships_wanted(&self.groups, &ipv6_interfaces_here());
+        let wanted = memberships_wanted(&self.groups, interfaces);
         let changes = membership_changes(&self.joined, &wanted);
 
         for (group, interface) in changes.leave {
@@ -211,25 +211,49 @@ impl Memberships {
     }
 }
 
-pub fn ipv6_interfaces_here() -> Vec<u32> {
-    let Ok(interfaces) = if_addrs::get_if_addrs() else {
-        return Vec::new();
-    };
-    let mut indexes = interfaces
-        .into_iter()
-        .filter(|interface| {
-            interface.is_oper_up() && !interface.is_loopback() && !interface.is_p2p()
-        })
-        .filter(|interface| interface.ip().is_ipv6())
-        .filter_map(|interface| interface.index)
-        .collect::<Vec<_>>();
-
-    indexes.sort_unstable();
-    indexes.dedup();
-    indexes
+pub struct NetworkHere {
+    pub addresses: Vec<IpAddr>,
+    pub ipv6_interfaces: Vec<u32>,
 }
 
-pub fn told_over_ipv6(told: SocketAddr) -> Vec<SocketAddr> {
+impl NetworkHere {
+    pub fn read() -> Self {
+        let interfaces = match if_addrs::get_if_addrs() {
+            Ok(interfaces) => interfaces,
+            Err(error) => {
+                tracing::debug!(%error, "this device's addresses could not be read");
+                return Self {
+                    addresses: Vec::new(),
+                    ipv6_interfaces: Vec::new(),
+                };
+            }
+        };
+        let usable = interfaces
+            .into_iter()
+            .filter(|interface| {
+                interface.is_oper_up() && !interface.is_loopback() && !interface.is_p2p()
+            })
+            .collect::<Vec<_>>();
+        let mut ipv6_interfaces = usable
+            .iter()
+            .filter(|interface| interface.ip().is_ipv6())
+            .filter_map(|interface| interface.index)
+            .collect::<Vec<_>>();
+
+        ipv6_interfaces.sort_unstable();
+        ipv6_interfaces.dedup();
+
+        let local = local_addresses_of(usable);
+        let addresses = beacon_addresses_of(&local);
+
+        Self {
+            addresses,
+            ipv6_interfaces,
+        }
+    }
+}
+
+pub fn told_over_ipv6(told: SocketAddr, interfaces: &[u32]) -> Vec<SocketAddr> {
     let SocketAddr::V6(address) = told else {
         return Vec::new();
     };
@@ -237,8 +261,9 @@ pub fn told_over_ipv6(told: SocketAddr) -> Vec<SocketAddr> {
     if !address.ip().is_multicast() {
         return vec![told];
     }
-    ipv6_interfaces_here()
-        .into_iter()
+    interfaces
+        .iter()
+        .copied()
         .map(|interface| {
             SocketAddr::V6(SocketAddrV6::new(
                 *address.ip(),
@@ -251,13 +276,28 @@ pub fn told_over_ipv6(told: SocketAddr) -> Vec<SocketAddr> {
 }
 
 pub fn beacon_addresses_here() -> Vec<IpAddr> {
-    let mut addresses = addresses_here();
+    beacon_addresses_of(&local_addresses())
+}
 
-    addresses.extend(
-        global_addresses_here()
-            .into_iter()
-            .take(IPV6_ADDRESSES_BEACONED_AT_MOST),
-    );
+fn beacon_addresses_of(local: &[LocalAddress]) -> Vec<IpAddr> {
+    let v4 = local
+        .iter()
+        .filter(|candidate| candidate.address.is_ipv4())
+        .cloned()
+        .collect::<Vec<_>>();
+    let mut addresses = ranked_addresses(&v4);
+
+    addresses.truncate(ADDRESSES_BEACONED_AT_MOST);
+
+    let v6 = local
+        .iter()
+        .filter(|candidate| is_reachable_over_ipv6(&candidate.address))
+        .cloned()
+        .collect::<Vec<_>>();
+    let mut global = ranked_addresses(&v6);
+
+    global.truncate(GLOBAL_ADDRESSES_OFFERED_AT_MOST);
+    addresses.extend(global.into_iter().take(IPV6_ADDRESSES_BEACONED_AT_MOST));
     addresses
 }
 
@@ -325,6 +365,10 @@ fn local_addresses() -> Vec<LocalAddress> {
             interface.is_oper_up() && !interface.is_loopback() && !interface.is_p2p()
         })
         .collect::<Vec<_>>();
+    local_addresses_of(usable)
+}
+
+fn local_addresses_of(usable: Vec<if_addrs::Interface>) -> Vec<LocalAddress> {
     let routed = [ROUTE_PROBE_V4, ROUTE_PROBE_V6]
         .into_iter()
         .filter_map(source_towards)
@@ -869,17 +913,18 @@ mod tests {
         let unicast: SocketAddr = "[::1]:41734".parse().expect("an address");
         let v4: SocketAddr = "127.0.0.1:41734".parse().expect("an address");
 
-        assert_eq!(told_over_ipv6(unicast), vec![unicast]);
-        assert!(told_over_ipv6(v4).is_empty());
+        assert_eq!(told_over_ipv6(unicast, &[]), vec![unicast]);
+        assert!(told_over_ipv6(v4, &[1]).is_empty());
     }
 
     #[test]
     fn a_multicast_group_is_told_once_on_each_interface_that_holds_an_ipv6_address() {
         let group = SocketAddr::new(IpAddr::V6(NEARBY_GROUP_V6), NEARBY_PORT);
+        let interfaces = NetworkHere::read().ipv6_interfaces;
 
-        let told = told_over_ipv6(group);
+        let told = told_over_ipv6(group, &interfaces);
 
-        assert_eq!(told.len(), ipv6_interfaces_here().len());
+        assert_eq!(told.len(), interfaces.len());
         assert!(told.iter().all(|told| matches!(
             told,
             SocketAddr::V6(address) if address.ip() == &NEARBY_GROUP_V6

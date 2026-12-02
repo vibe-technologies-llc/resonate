@@ -23,7 +23,7 @@ use crate::{
     serve::{Server, Token},
 };
 
-const POSITION_ASKED_EVERY: Duration = Duration::from_millis(500);
+const POSITION_ASKED_EVERY: Duration = Duration::from_secs(2);
 
 const POSITION_FAILURES_AT_MOST: u32 = 6;
 
@@ -251,7 +251,13 @@ impl Watch {
         let mut asked_at = Instant::now();
 
         loop {
-            match steered.recv_timeout(POSITION_ASKED_EVERY) {
+            let received = if state == StreamState::Streaming {
+                steered.recv_timeout(POSITION_ASKED_EVERY.saturating_sub(asked_at.elapsed()))
+            } else {
+                steered.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            };
+
+            match received {
                 Ok(Steer::Active(true)) => {
                     self.offer.feed.set_active(true);
                     match self.offer.hold.steer(|| self.renderer.play()) {
