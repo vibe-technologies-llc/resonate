@@ -143,6 +143,19 @@ import Testing
         #expect(ProgressFlow.step(.init(old: 0, now: 250, sinceLast: 0.25), conditions) == .snap(to: 250))
     }
 
+    @Test func aSceneAwaySetsTheBarAtOnce() {
+        let conditions = ProgressFlow.Conditions(
+            playing: true,
+            touched: false,
+            held: nil,
+            reduceMotion: false,
+            songChanged: false,
+            sceneActive: false
+        )
+
+        #expect(ProgressFlow.step(.init(old: 0, now: 250, sinceLast: 0.25), conditions) == .snap(to: 250))
+    }
+
     @Test func theTitlesKeepTheTallestHeightSeenAtOneWidth() {
         var held = HeldHeight()
 

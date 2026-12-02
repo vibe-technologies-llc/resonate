@@ -675,7 +675,7 @@ final class AmbientField: NSObject {
         link = nil
         lastStep = nil
         drawing = false
-        owed = true
+        if motion != .frozen { owed = true }
         schedule()
     }
 
@@ -797,7 +797,7 @@ final class AmbientField: NSObject {
     private func schedule() {
         let now = CACurrentMediaTime()
         let fading = blend?.fading(at: now) ?? false
-        let running = !shownOn.isEmpty && (flowingRate != nil || fading || owed)
+        let running = motion != .frozen && !shownOn.isEmpty && (flowingRate != nil || fading || owed)
 
         guard running else {
             link?.invalidate()
@@ -1374,7 +1374,7 @@ final class BackdropRenderer: Sendable {
 
 enum BackdropPipeline {
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
-    private static let shaderUniformBytes = 192
+    private static let shaderUniformBytes = 416
     private static let log = Logger(subsystem: "org.resonate.ios", category: "backdrop")
     private static let settledRendering = Mutex<BackdropRendering?>(nil)
     private static let frameFailureLogged = Atomic<Bool>(false)

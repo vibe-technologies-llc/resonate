@@ -4,6 +4,7 @@ import SwiftUI
 
 struct LyricsView: View {
     @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
     @State private var writing: LyricWriting?
     let chosen: Track?
 
@@ -22,7 +23,7 @@ struct LyricsView: View {
                     }
                 }
             }
-            .background(BackdropView(track: track))
+            .background(BackdropView(track: track, resting: navigation.nowPlaying, beneathASheet: writing != nil))
             .navigationTitle(track?.shownTitle ?? said("lyrics.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -346,6 +347,14 @@ struct RecognitionRow: View {
 
 struct VisualizerView: View {
     @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
+    @Environment(\.scenePhase) private var phase
+    @State private var visible = false
+    @State private var watching = false
+
+    private var wantsVisualizing: Bool {
+        visible && !navigation.nowPlaying && phase == .active
+    }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -356,11 +365,26 @@ struct VisualizerView: View {
             }
         }
         .padding()
-        .background(BackdropView(track: library.playingTrack))
+        .background(BackdropView(track: library.playingTrack, resting: navigation.nowPlaying))
         .navigationTitle("visualizer.title")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { library.features.visualize(true) }
-        .onDisappear { library.features.visualize(false) }
+        .onAppear {
+            visible = true
+            setWatching(wantsVisualizing)
+        }
+        .onDisappear {
+            visible = false
+            setWatching(false)
+        }
+        .onChange(of: wantsVisualizing) { _, wanted in
+            setWatching(wanted)
+        }
+    }
+
+    private func setWatching(_ wanted: Bool) {
+        guard wanted != watching else { return }
+        watching = wanted
+        library.features.visualize(wanted)
     }
 }
 

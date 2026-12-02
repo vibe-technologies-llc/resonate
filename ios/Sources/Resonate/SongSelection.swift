@@ -4,15 +4,26 @@ import SwiftUI
 
 @MainActor
 @Observable
-final class SelectedSongs {
-    private var selection = RowSelection<UInt64>()
+final class SelectionFlag {
+    var chosen: Bool
 
-    var selecting: Bool { selection.selecting }
-    var count: Int { selection.count }
-    var chosen: Set<UInt64> { selection.chosen }
+    init(_ chosen: Bool) {
+        self.chosen = chosen
+    }
+}
+
+@MainActor
+@Observable
+final class SelectedSongs {
+    @ObservationIgnored private var selection = RowSelection<UInt64>()
+    @ObservationIgnored private var flags: [UInt64: SelectionFlag] = [:]
+
+    private(set) var selecting = false
+    private(set) var count = 0
+    private(set) var chosen: Set<UInt64> = []
 
     func contains(_ id: UInt64) -> Bool {
-        selection.contains(id)
+        flag(for: id).chosen
     }
 
     func picked(from tracks: [Track]) -> [Track] {
@@ -21,28 +32,60 @@ final class SelectedSongs {
 
     func begin() {
         selection.begin()
+        publish(moved: [])
     }
 
     func begin(with id: UInt64) {
+        let before = selection.chosen
         selection.begin(with: id)
+        publish(moved: before.symmetricDifference(selection.chosen))
     }
 
     func toggle(_ id: UInt64) {
+        let before = selection.contains(id)
         selection.toggle(id)
+        guard selection.contains(id) != before else { return }
+        publish(moved: [id])
     }
 
     func selectAll(_ tracks: [Track]) {
+        let before = selection.chosen
         selection.selectAll(tracks.lazy.map(\.id))
+        publish(moved: before.symmetricDifference(selection.chosen))
     }
 
     func clear() {
         guard selection.selecting else { return }
         selection.clear()
+        flags.removeAll()
+        publish(moved: [])
     }
 
     func retain(_ tracks: [Track]) {
         guard selection.count > 0 else { return }
+        let before = selection.chosen
         selection.retain(Set(tracks.lazy.map(\.id)))
+        let moved = before.symmetricDifference(selection.chosen)
+        guard !moved.isEmpty else { return }
+        publish(moved: moved)
+    }
+
+    private func flag(for id: UInt64) -> SelectionFlag {
+        if let kept = flags[id] { return kept }
+        let made = SelectionFlag(selection.contains(id))
+        flags[id] = made
+        return made
+    }
+
+    private func publish(moved: Set<UInt64>) {
+        if selecting != selection.selecting { selecting = selection.selecting }
+        if count != selection.count { count = selection.count }
+        if chosen != selection.chosen { chosen = selection.chosen }
+        for id in moved {
+            guard let flag = flags[id] else { continue }
+            let now = selection.contains(id)
+            if flag.chosen != now { flag.chosen = now }
+        }
     }
 }
 

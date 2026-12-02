@@ -4,6 +4,7 @@ import SwiftUI
 
 struct MusicbrainzCopyView: View {
     @Environment(Library.self) private var library
+    @Environment(\.scenePhase) private var phase
     @State private var removing = false
 
     var body: some View {
@@ -56,6 +57,9 @@ struct MusicbrainzCopyView: View {
         } message: {
             Text("musicbrainz.copy.remove.confirm.message")
         }
-        .task(id: receiving) { await features.followMusicbrainzCopy() }
+        .task(id: "\(receiving):\(phase == .active)") {
+            guard phase == .active else { return }
+            await features.followMusicbrainzCopy()
+        }
     }
 }

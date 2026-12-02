@@ -7,6 +7,11 @@ import UIKit
 
 typealias NativeAction = @Sendable (MobilePlayer?) async -> Void
 
+private struct QueuedAction: Sendable {
+    let wakes: Bool
+    let run: NativeAction
+}
+
 struct StatusMessage: Equatable {
     enum Kind {
         case notice
@@ -87,7 +92,6 @@ struct CatalogShown: Sendable {
     let favourites: [Track]?
     let favouriteIds: Set<UInt64>
     let flagsMoved: Set<UInt64>
-    let artwork: [UInt64: Track]
 
     init(_ rows: [Track], before: CatalogBefore) {
         let favourites = rows.filter(\.favourite)
@@ -100,7 +104,6 @@ struct CatalogShown: Sendable {
         self.favourites = favourites == before.favourites ? nil : favourites
         self.favouriteIds = favouriteIds
         flagsMoved = favouriteIds.symmetricDifference(before.favouriteIds).union(entered)
-        artwork = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { kept, _ in kept })
     }
 }
 
@@ -165,6 +168,7 @@ final class Library {
     nonisolated static let page: UInt32 = 500
     nonisolated private static let playlistFileBytesAtMost = 8 * 1024 * 1024
     private static let savedEvery: Duration = .seconds(5)
+    private static let savedBackgroundEvery: Duration = .seconds(30)
     private static let busyAfterAsking: Duration = .seconds(2)
     private static let noticeLasts: Duration = .seconds(6)
     private static let documentsSettleFor: Duration = .seconds(2)
@@ -179,7 +183,6 @@ final class Library {
     let recompressing = Recompressing()
     @ObservationIgnored private var keptAllTracks: [Track] = []
     @ObservationIgnored private var keptTracks: [Track] = []
-    @ObservationIgnored private var keptArtworkTracks: [UInt64: Track] = [:]
     private(set) var tracksRead = false
     private(set) var catalogRead = false
     private(set) var catalogEpoch = 0
@@ -202,16 +205,6 @@ final class Library {
         }
         set {
             withMutation(keyPath: \.tracks) { keptTracks = newValue }
-        }
-    }
-
-    private(set) var artworkTracks: [UInt64: Track] {
-        get {
-            access(keyPath: \.artworkTracks)
-            return keptArtworkTracks
-        }
-        set {
-            withMutation(keyPath: \.artworkTracks) { keptArtworkTracks = newValue }
         }
     }
 
@@ -303,8 +296,8 @@ final class Library {
     @ObservationIgnored private var openingFailure: (any Swift.Error)?
     @ObservationIgnored private var opening: [URL] = []
     @ObservationIgnored private var openSettle: Task<Void, Never>?
-    @ObservationIgnored private let actions: AsyncStream<NativeAction>
-    @ObservationIgnored private let enqueue: AsyncStream<NativeAction>.Continuation
+    @ObservationIgnored private let actions: AsyncStream<QueuedAction>
+    @ObservationIgnored private let enqueue: AsyncStream<QueuedAction>.Continuation
     @ObservationIgnored private var polling: Task<Void, Never>?
     @ObservationIgnored private var queueReading: Task<Void, Never>?
     @ObservationIgnored private var queueListed: QueueListed?
@@ -365,7 +358,7 @@ final class Library {
     init() {
         support = Self.supportFolder
         folders = Folders(support: support)
-        (actions, enqueue) = AsyncStream.makeStream(of: NativeAction.self)
+        (actions, enqueue) = AsyncStream.makeStream(of: QueuedAction.self)
         Task { [weak self] in await self?.serveActions() }
     }
 
@@ -397,6 +390,7 @@ final class Library {
         polling = Task { [weak self] in
             do {
                 async let opening = Work.inOrder {
+                    documents.prepare()
                     _ = speakLanguages(tags: Locale.preferredLanguages)
                     return try MobilePlayer(folder: folder, documents: documents)
                 }
@@ -405,11 +399,17 @@ final class Library {
                 let current = await routed
                 guard let self else { return }
                 route = current
-                boundRoutes = preferencesStore.boundRoutes()
-                let stored = preferencesStore.read(for: route)
-                try await Work.inOrder { try opened.configurePlayback(preferences: stored) }
+                let store = preferencesStore
+                let (routes, stored, shownVolume) = try await Work.inOrder {
+                    let routes = store.boundRoutes()
+                    let stored = store.read(for: current)
+                    try opened.configurePlayback(preferences: stored)
+                    let shownVolume = opened.zones().first { $0.shown }?.volume ?? 1
+                    return (routes, stored, shownVolume)
+                }
+                boundRoutes = routes
                 preferences = stored
-                volume = try await Work.inOrder { opened.zones().first { $0.shown }?.volume ?? 1 }
+                volume = shownVolume
                 native = opened
                 restoreRenderers()
                 restoreCatalogShared()
@@ -443,8 +443,8 @@ final class Library {
 
     private func serveActions() async {
         for await action in actions {
-            await action(try? await player())
-            if !features.foreground { wakePoll() }
+            await action.run(try? await player())
+            if action.wakes, !features.foreground { wakePoll() }
         }
     }
 
@@ -457,7 +457,8 @@ final class Library {
             var wait: Duration? = Polling.busy
             let steeringAsked = steering.asked
             let steeringSettled = steering.settled
-            if lastSaved.duration(to: .now) >= Self.savedEvery {
+            let saveCadence = features.foreground ? Self.savedEvery : Self.savedBackgroundEvery
+            if unsaved.owed, lastSaved.duration(to: .now) >= saveCadence {
                 lastSaved = .now
                 unsaved.saved()
                 save(native)
@@ -868,21 +869,21 @@ final class Library {
 
     func request(_ action: @escaping @Sendable (MobilePlayer) throws -> Void) {
         nudgePoll()
-        enqueue.yield { native in
+        enqueue.yield(QueuedAction(wakes: true) { native in
             guard let native else { return }
             do {
                 try await Work.inOrder { try action(native) }
             } catch {
                 await MainActor.run { self.report(error) }
             }
-        }
+        })
     }
 
     func request<Value: Sendable>(
         _ action: @escaping @Sendable (MobilePlayer) throws -> Value,
         then: @escaping @MainActor @Sendable (Value) -> Void
     ) {
-        enqueue.yield { native in
+        enqueue.yield(QueuedAction(wakes: true) { native in
             guard let native else { return }
             do {
                 let value = try await Work.inOrder { try action(native) }
@@ -890,14 +891,14 @@ final class Library {
             } catch {
                 await MainActor.run { self.report(error) }
             }
-        }
+        })
     }
 
     private func attempt(
         _ action: @escaping @Sendable (MobilePlayer) throws -> Void,
         answered: @escaping @MainActor @Sendable ((any Swift.Error)?) -> Void
     ) {
-        enqueue.yield { native in
+        enqueue.yield(QueuedAction(wakes: true) { native in
             guard let native else {
                 await MainActor.run { answered(self.openingFailure ?? CancellationError()) }
                 return
@@ -908,7 +909,7 @@ final class Library {
             } catch {
                 await MainActor.run { answered(error) }
             }
-        }
+        })
     }
 
 
@@ -919,6 +920,7 @@ final class Library {
         if transport != shownTransport {
             transport = shownTransport
             features.tapHoldersChanged()
+            if shownTransport == .playing { features.wakeScrobbling() }
         }
         let shownShuffle = state?.shuffle ?? false
         let shownRepeat = RepeatMode(engineValue: state?.repeat ?? 0)
@@ -982,9 +984,11 @@ final class Library {
         catalogEpoch += 1
         catalogIndex = catalog.index
         allTracks = catalog.rows
-        artworkTracks = catalog.artwork
         if catalogCount != catalog.rows.count { catalogCount = catalog.rows.count }
         favouriteIds = catalog.favouriteIds
+        if favouriteFlags.count > catalog.index.count {
+            favouriteFlags = favouriteFlags.filter { catalog.index[$0.key] != nil }
+        }
         flagFavourites(catalog.flagsMoved)
         if let favourites = catalog.favourites { favouriteTracks = favourites }
         features.rereadVariants()
@@ -1328,6 +1332,7 @@ final class Library {
             guard favouriteWrites[id]?.serial == serial else { return }
             guard let failure else {
                 favouriteWrites[id]?.answeredAfter = catalogRequest
+                features.wakeScrobbling()
                 return
             }
             favouriteWrites[id] = nil
@@ -1492,40 +1497,73 @@ final class Library {
 
     func bindEqualiser(_ bound: Bool) {
         guard let route else { return }
-        if bound {
-            preferencesStore.bind(route, to: preferences?.equaliser ?? .flat)
-        } else {
-            preferencesStore.unbind(route)
+        let store = preferencesStore
+        let curve = preferences?.equaliser ?? .flat
+        Task { [weak self] in
+            let routes = (try? await Work.inOrder {
+                if bound {
+                    store.bind(route, to: curve)
+                } else {
+                    store.unbind(route)
+                }
+                return store.boundRoutes()
+            }) ?? []
+            guard let self else { return }
+            boundRoutes = routes
+            if !bound { followRoute() }
         }
-        boundRoutes = preferencesStore.boundRoutes()
-        if !bound { followRoute() }
     }
 
     func forgetEqualiser(for forgotten: OutputRoute) {
-        let kept = preferencesStore.isBound(forgotten) ? preferencesStore.read(for: forgotten).equaliser : nil
-        preferencesStore.unbind(forgotten)
-        boundRoutes = preferencesStore.boundRoutes()
-        if forgotten.id == route?.id { followRoute() }
-        guard let kept else { return }
-        forgottenEqualiser = ForgottenEqualiser(route: forgotten, curve: kept)
-        show(said("equaliser.route.forgotten", forgotten.name), as: .notice, offering: .restoreEqualiser)
+        let store = preferencesStore
+        Task { [weak self] in
+            let read = try? await Work.inOrder { () -> (EqualiserCurve?, [OutputRoute]) in
+                let kept = store.isBound(forgotten) ? store.read(for: forgotten).equaliser : nil
+                store.unbind(forgotten)
+                return (kept, store.boundRoutes())
+            }
+            guard let self, let (kept, routes) = read else { return }
+            boundRoutes = routes
+            if forgotten.id == route?.id { followRoute() }
+            guard let kept else { return }
+            forgottenEqualiser = ForgottenEqualiser(route: forgotten, curve: kept)
+            show(said("equaliser.route.forgotten", forgotten.name), as: .notice, offering: .restoreEqualiser)
+        }
     }
 
     private func restoreEqualiser() {
         guard let forgotten = forgottenEqualiser else { return }
         forgottenEqualiser = nil
         dismissStatus()
-        preferencesStore.bind(forgotten.route, to: forgotten.curve)
-        boundRoutes = preferencesStore.boundRoutes()
-        if forgotten.route.id == route?.id { followRoute() }
-        notice(said("equaliser.route.restored", forgotten.route.name))
+        let store = preferencesStore
+        Task { [weak self] in
+            let routes = (try? await Work.inOrder {
+                store.bind(forgotten.route, to: forgotten.curve)
+                return store.boundRoutes()
+            }) ?? []
+            guard let self else { return }
+            boundRoutes = routes
+            if forgotten.route.id == route?.id { followRoute() }
+            notice(said("equaliser.route.restored", forgotten.route.name))
+        }
     }
 
     private func followRoute() {
         guard native != nil else { return }
-        let curve = preferencesStore.read(for: route).equaliser
-        guard curve != preferences?.equaliser else { return }
-        updatePreferences { var next = $0; next.equaliser = curve; return next }
+        let store = preferencesStore
+        let chosen = route
+        let current = preferences?.equaliser
+        request({ native in
+            let curve = store.read(for: chosen).equaliser
+            guard curve != current else { return nil as PlaybackPreferences? }
+            var next = native.playbackPreferences()
+            next.equaliser = curve
+            try native.configurePlayback(preferences: next)
+            store.write(next, for: chosen)
+            return next
+        }) { [self] next in
+            if let next { preferences = next }
+        }
     }
 
     private func showScan() {
@@ -1537,7 +1575,9 @@ final class Library {
     var filtering: Bool { filter != Self.everything }
 
     func artworkTrack(_ id: UInt64) -> Track? {
-        artworkTracks[id]
+        _ = catalogEpoch
+        guard let at = catalogIndex[id] else { return nil }
+        return keptAllTracks[at]
     }
 
     func setFilter(_ value: TrackFilter) {
@@ -2255,12 +2295,20 @@ final class Library {
     }
 
     func save() {
-        request { try $0.save() }
+        enqueue.yield(QueuedAction(wakes: false) { native in
+            guard let native else { return }
+            do {
+                try await Work.inOrder { try native.save() }
+            } catch {
+                await MainActor.run { self.report(error) }
+            }
+        })
     }
 
     func eraseEverything() {
         guard !erasing else { return }
         erasing = true
+        favouriteFlags.removeAll()
         let documents = folders
         let holding = UIApplication.shared.beginBackgroundTask(withName: said("erasing.background"))
         Task {

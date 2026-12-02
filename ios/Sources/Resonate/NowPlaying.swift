@@ -10,6 +10,7 @@ import UIKit
 final class NowPlaying {
     private static let scaleWithoutAScreen: CGFloat = 3
     private static let secondsPerMillisecond = 0.001
+    private static let playbackBufferDuration: TimeInterval = 2048.0 / 44_100.0
     private static let rateSettles: [Duration] = [.milliseconds(250), .milliseconds(750), .seconds(2)]
     nonisolated private static let log = Logger(subsystem: "org.resonate.ios", category: "session")
     static let followsSongRateKey = "follow-song-rate"
@@ -166,6 +167,7 @@ final class NowPlaying {
                 let session = AVAudioSession.sharedInstance()
                 do {
                     try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+                    try? session.setPreferredIOBufferDuration(0)
                     try session.setActive(true)
                 } catch {
                     Self.configureSession()
@@ -223,7 +225,9 @@ final class NowPlaying {
     }
 
     nonisolated private static func configureSession() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .default, policy: .longFormAudio)
+        try? session.setPreferredIOBufferDuration(playbackBufferDuration)
     }
 
     private func reportRoute(rebind: Bool) {

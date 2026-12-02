@@ -649,7 +649,7 @@ struct AlbumView: View {
         }
         guard !Task.isCancelled, self.key == key else { return }
         failure = nil
-        if rows.isEmpty, let shown = tracks.compactMap({ library.artworkTracks[$0.id] }).first {
+        if rows.isEmpty, let shown = tracks.compactMap({ library.artworkTrack($0.id) }).first {
             let moved = albumKey(album: shown.album, artist: shown.artist, albumArtist: shown.albumArtist)
             guard let moved else { return dismiss() }
             guard moved == key else {
@@ -931,7 +931,7 @@ struct ArtistView: View {
             return
         }
         failure = nil
-        if rows.isEmpty, let shown = tracks.compactMap({ library.artworkTracks[$0.id] }).first {
+        if rows.isEmpty, let shown = tracks.compactMap({ library.artworkTrack($0.id) }).first {
             let followed = await Self.artist(holding: shown, native)
             if let followed, followed != name {
                 self.name = followed

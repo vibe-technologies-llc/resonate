@@ -5,22 +5,7 @@ public enum BackdropShader {
         #include <metal_stdlib>
         using namespace metal;
 
-        constant float tau = 6.28318530718;
         constant int blobCount = 5;
-        constant float2 blobPeriods[5] = {
-            float2(36.0, 45.0), float2(40.0, 24.0), float2(30.0, 40.0), float2(45.0, 36.0), float2(24.0, 30.0)
-        };
-        constant float2 blobAnchors[5] = {
-            float2(0.28, 0.22), float2(0.74, 0.34), float2(0.30, 0.68), float2(0.70, 0.82), float2(0.52, 0.50)
-        };
-        constant float2 blobPhases[5] = {
-            float2(0.0, 1.3), float2(2.1, 0.4), float2(4.2, 3.3), float2(1.1, 5.0), float2(3.6, 2.2)
-        };
-        constant float2 blobReach = float2(0.26, 0.22);
-        constant float blobBaseRadius = 0.38;
-        constant float blobWeightRadius = 0.30;
-        constant float blobBaseInfluence = 0.35;
-        constant float groundInfluence = 0.03;
         constant float chromaKeeping = 0.6;
         constant float chromaRestoredAtMost = 2.5;
         constant float energyGrowth = 0.25;
@@ -33,6 +18,12 @@ public enum BackdropShader {
         struct Field {
             float4 colours[5];
             float4 previous[5];
+            float4 blobs[5];
+            float4 previousBlobs[5];
+            float4 ground;
+            float4 previousGround;
+            float4 warp;
+            float4 frame;
             float time;
             float energy;
             float progress;
@@ -77,48 +68,31 @@ public enum BackdropShader {
                 dot(lms, float3(-0.0041960863, -0.7034186147, 1.7076147010)));
         }
 
-        float2 blobCentre(int index, float time, float2 frame) {
-            float2 angle = tau * time / blobPeriods[index] + blobPhases[index];
-            float2 wander = float2(sin(angle.x), cos(angle.y)) * blobReach;
-            return (blobAnchors[index] + wander - 0.5) * frame;
-        }
-
-        float3 fieldOf(constant float4 *labs, float2 place, float time, float energy, float2 frame) {
-            float growth = 1.0 + energyGrowth * energy;
-            float3 blended = float3(0.0);
-            float3 ground = float3(0.0);
-            float blendedChroma = 0.0;
-            float groundChroma = 0.0;
-            float total = 0.0;
-            float weights = 0.0;
+        float3 fieldOf(constant float4 *labs, constant float4 *blobs, float4 ground, float groundWeight, float2 place) {
+            float3 blended = ground.xyz;
+            float blendedChroma = ground.w;
+            float total = groundWeight;
             for (int index = 0; index < blobCount; index++) {
                 float4 colour = labs[index];
-                float3 lab = colour.xyz;
-                float chroma = length(lab.yz);
-                float2 offset = place - blobCentre(index, time, frame);
-                float radius = (blobBaseRadius + blobWeightRadius * sqrt(colour.w)) * growth;
-                float influence = (blobBaseInfluence + colour.w) * exp(-dot(offset, offset) / (radius * radius));
-                blended += influence * lab;
-                blendedChroma += influence * chroma;
+                float4 blob = blobs[index];
+                float2 offset = place - blob.xy;
+                float influence = blob.w * exp(dot(offset, offset) * blob.z);
+                blended += influence * colour.xyz;
+                blendedChroma += influence * colour.w;
                 total += influence;
-                ground += colour.w * lab;
-                groundChroma += colour.w * chroma;
-                weights += colour.w;
             }
-            float share = max(total + groundInfluence * weights, 0.0001);
-            float3 mixed = (blended + groundInfluence * ground) / share;
-            float meanChroma = (blendedChroma + groundInfluence * groundChroma) / share;
+            float share = max(total, 0.0001);
+            float3 mixed = blended / share;
+            float meanChroma = blendedChroma / share;
             float mixedChroma = length(mixed.yz);
             float wantedChroma = mix(mixedChroma, meanChroma, chromaKeeping);
             float restored = min(wantedChroma / max(mixedChroma, 0.02), chromaRestoredAtMost);
             return float3(mixed.x, mixed.yz * restored);
         }
 
-        float2 warped(float2 place, float time, float energy) {
-            float2 drift = float2(cos(tau * time / 120.0), sin(tau * time / 120.0)) * 1.6;
-            float2 eddy = float2(sin(tau * time / 90.0), cos(tau * time / 90.0)) * 2.4;
-            float2 broad = place * 1.25 + drift;
-            float2 fine = place * 2.7 - eddy;
+        float2 warped(float2 place, float4 warp, float energy) {
+            float2 broad = place * 1.25 + warp.xy;
+            float2 fine = place * 2.7 - warp.zw;
             float2 first = float2(valueNoise(broad), valueNoise(broad + float2(5.2, 1.3))) - 0.5;
             float2 second = float2(valueNoise(fine + float2(8.3, 2.8)), valueNoise(fine + float2(1.7, 9.2))) - 0.5;
             return place + (first * broadWarp + second * fineWarp) * (1.0 + energyGrowth * energy);
@@ -149,12 +123,10 @@ public enum BackdropShader {
         }
 
         fragment float4 backdropFragment(Varyings in [[stage_in]], constant Field &field [[buffer(0)]]) {
-            float aspect = max(field.aspect, 0.01);
-            float2 frame = float2(max(aspect, 1.0), max(1.0 / aspect, 1.0));
-            float2 place = warped((in.uv - 0.5) * frame, field.time, field.energy);
-            float3 lab = fieldOf(field.colours, place, field.time, field.energy, frame);
+            float2 place = warped((in.uv - 0.5) * field.frame.xy, field.warp, field.energy);
+            float3 lab = fieldOf(field.colours, field.blobs, field.ground, field.frame.z, place);
             if (field.progress < 1.0) {
-                float3 before = fieldOf(field.previous, place, field.time, field.energy, frame);
+                float3 before = fieldOf(field.previous, field.previousBlobs, field.previousGround, field.frame.w, place);
                 lab = mix(before, lab, smoothstep(0.0, 1.0, field.progress));
             }
             float3 rgb = saturate(linearFromOklab(shaped(lab, in.uv, field)));

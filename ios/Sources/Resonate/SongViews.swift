@@ -219,22 +219,48 @@ struct FilterNames: Equatable, Sendable {
     }
 }
 
+@MainActor
+private enum FilterNamesMemory {
+    private static var kept: (epoch: Int, names: FilterNames)?
+
+    static func recalled(epoch: Int) -> FilterNames? {
+        kept?.epoch == epoch ? kept?.names : nil
+    }
+
+    static func remember(_ names: FilterNames, epoch: Int) {
+        kept = (epoch, names)
+    }
+}
+
 private struct FilterNamesReader: View {
+    private static let settle: Duration = .milliseconds(300)
+
     @Environment(Library.self) private var library
     @Binding var names: FilterNames
 
     var body: some View {
         Color.clear
             .task(id: library.catalogEpoch) {
+                let epoch = library.catalogEpoch
+                if let recalled = FilterNamesMemory.recalled(epoch: epoch) {
+                    if recalled != names { names = recalled }
+                    return
+                }
+                if names != FilterNames() {
+                    try? await Task.sleep(for: Self.settle)
+                    guard !Task.isCancelled else { return }
+                }
                 let tracks = library.allTracks
                 let titles = library.albums.map(\.title)
-                let read = await Task.detached(priority: .userInitiated) {
+                let read = await Task.detached(priority: .utility) {
                     FilterNames(
                         genres: FilterNames.distinct(tracks.map(\.genre)),
                         artists: FilterNames.distinct(tracks.map(\.artist)),
                         albums: FilterNames.distinct(titles)
                     )
                 }.value
+                guard !Task.isCancelled else { return }
+                FilterNamesMemory.remember(read, epoch: epoch)
                 if read != names { names = read }
             }
     }

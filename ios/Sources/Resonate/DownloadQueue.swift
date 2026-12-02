@@ -26,11 +26,12 @@ final class DownloadQueue {
     private static let progressSteps: Int64 = 1000
     private static let erasureWaitTicks = 40
     private static let progressToldEvery: Duration = .seconds(1)
+    private static let standingsKeptAtMost = 256
 
     var jobs: [DownloadJob] = [] {
         didSet { jobsMoved(from: oldValue) }
     }
-    private(set) var held: Set<String> = []
+    @ObservationIgnored private var held: Set<String> = []
     private(set) var activeCount = 0
     private(set) var waitsOnTheMeter = false
     var awaitingFolder: [SearchSong] = []
@@ -90,7 +91,7 @@ final class DownloadQueue {
     }
 
     func holds(_ song: SearchSong) -> Bool {
-        held.contains(song.id)
+        flag(of: song).held
     }
 
     func standing(of song: SearchSong) -> DownloadStanding {
@@ -103,7 +104,10 @@ final class DownloadQueue {
 
     private func flag(of song: SearchSong) -> DownloadStandingFlag {
         if let kept = standings[song.id], kept.song == song { return kept }
-        let made = DownloadStandingFlag(song: song, read: read(song))
+        if standings.count >= Self.standingsKeptAtMost {
+            standings = standings.filter { held.contains($0.key) || latestJob[$0.key] != nil }
+        }
+        let made = DownloadStandingFlag(song: song, read: read(song), held: held.contains(song.id))
         standings[song.id] = made
         return made
     }
@@ -124,7 +128,7 @@ final class DownloadQueue {
     private func restand(_ songs: Set<String>) {
         for id in songs {
             guard let flag = standings[id] else { continue }
-            flag.show(read(flag.song))
+            flag.show(read(flag.song), held: held.contains(id))
         }
     }
 
@@ -210,6 +214,7 @@ final class DownloadQueue {
         }
         polling?.cancel()
         polling = nil
+        standings.removeAll()
     }
 
     func retry(_ id: UInt64) {
@@ -582,15 +587,18 @@ final class DownloadStandingFlag {
     @ObservationIgnored let song: SearchSong
     private(set) var standing: DownloadStanding
     private(set) var finished: Track?
+    private(set) var held: Bool
 
-    init(song: SearchSong, read: DownloadStandingRead) {
+    init(song: SearchSong, read: DownloadStandingRead, held: Bool) {
         self.song = song
         standing = read.standing
         finished = read.finished
+        self.held = held
     }
 
-    func show(_ read: DownloadStandingRead) {
+    func show(_ read: DownloadStandingRead, held: Bool) {
         if standing != read.standing { standing = read.standing }
         if finished != read.finished { finished = read.finished }
+        if self.held != held { self.held = held }
     }
 }

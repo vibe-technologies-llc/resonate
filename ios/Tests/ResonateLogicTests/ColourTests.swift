@@ -417,12 +417,12 @@ import Testing
     @Test func theUniformsAreAsBigAsTheShadersFieldReadsAndTheFieldIsWhatTheShaderDeclares() throws {
         let declared = try shaderField()
 
-        #expect(MemoryLayout<FieldUniforms>.stride == 192)
+        #expect(MemoryLayout<FieldUniforms>.stride == 416)
         #expect(MemoryLayout<FieldUniforms>.stride == declared.bytes)
         #expect(
             declared.names == [
-                "colours", "previous", "time", "energy", "progress", "aspect", "lightnessFloor", "lightnessRange", "chroma",
-                "vignette",
+                "colours", "previous", "blobs", "previousBlobs", "ground", "previousGround", "warp", "frame",
+                "time", "energy", "progress", "aspect", "lightnessFloor", "lightnessRange", "chroma", "vignette",
             ]
         )
     }
@@ -433,7 +433,7 @@ import Testing
 
         let floats = withUnsafeBytes(of: uniforms) { Array($0.bindMemory(to: Float.self)) }
 
-        #expect(Array(floats[40...]) == [1, 2, 3, 4, 5, 6, 7, 8])
+        #expect(Array(floats[96...]) == [1, 2, 3, 4, 5, 6, 7, 8])
     }
 
     @Test func aStillFieldIsDrawnAtThePlacedMomentWithNoEnergyAndAllTheWayThrough() {

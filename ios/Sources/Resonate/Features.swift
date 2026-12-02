@@ -215,6 +215,7 @@ final class Features {
     @ObservationIgnored private var onlinePending: Task<Void, Never>?
     @ObservationIgnored private var onlineAnswers = OnlineAnswers()
     @ObservationIgnored private var submitting: Task<Void, Never>?
+    @ObservationIgnored private var scrobbleNap: Task<Void, Never>?
     @ObservationIgnored private var visualization: Task<Void, Never>?
     @ObservationIgnored private var syncPolling: Task<Void, Never>?
     @ObservationIgnored private var syncNap: Task<Void, Never>?
@@ -233,9 +234,9 @@ final class Features {
     @ObservationIgnored var foreground = UIApplication.shared.applicationState != .background {
         didSet {
             guard foreground != oldValue else { return }
-            watchClosely(closely: foreground)
-            library.nudgePoll()
+            if foreground { library.nudgePoll() } else { library.wakePoll() }
             wakeSyncPoll()
+            wakeScrobbling()
             enrichment.foregroundChanged(foreground)
             downloads.foregroundChanged(foreground)
             followLinkedPlaylists()
@@ -256,7 +257,7 @@ final class Features {
         downloadOnMetered = MeteredDownloads.allowed(in: settings)
         historyKept = ListeningHistory.kept(in: settings)
         syncFolder = settings.string(forKey: "sync-folder")
-        watchClosely(closely: foreground)
+        watchClosely(closely: false)
     }
 
     var correctionBusy: Bool { searchingCorrections || applyingCorrection }
@@ -479,7 +480,9 @@ final class Features {
         case .failure(let error): failure = error
         }
         switch read.scrobbling {
-        case .success(let value): scrobbleAccount = value
+        case .success(let value):
+            scrobbleAccount = value
+            wakeScrobbling()
         case .failure(let error): failure = error
         }
         switch read.spotify {
@@ -508,29 +511,51 @@ final class Features {
         if let code = joinWaiting, syncConfig != nil { joinSync(code) }
     }
 
+    func wakeScrobbling() {
+        scrobbleNap?.cancel()
+    }
+
     private func submitScrobbles(_ native: MobilePlayer) async {
         var lastPlaying: UInt64?
+        var settled = false
         while !Task.isCancelled {
-            try? await Task.sleep(for: Self.scrobbleEvery)
+            let activeAccount = scrobbleAccount.flatMap { account in
+                online && (!account.listenbrainzToken.isEmpty || !account.lastfmSession.isEmpty) ? account : nil
+            }
+            let playingNow = library.snapshot?.transport == .playing
+            let idleInBackground = !foreground && !playingNow && lastPlaying == nil && settled
+            let pause = (activeAccount == nil || idleInBackground) ? Polling.untilWoken : Self.scrobbleEvery
+            let nap = Task { _ = try? await Task.sleep(for: pause) }
+            scrobbleNap = nap
+            await withTaskCancellationHandler { await nap.value } onCancel: { nap.cancel() }
+            guard !Task.isCancelled else { return }
             guard let account = scrobbleAccount, online,
                 !account.listenbrainzToken.isEmpty || !account.lastfmSession.isEmpty
             else { continue }
             let state = library.snapshot
             let playing = state?.transport == .playing ? state?.current?.id : nil
             let fresh = playing != lastPlaying ? playing : nil
+            var moved = false
             do {
                 let count = try await aside(native) { try $0.submitScrobbles(account: account, playing: fresh) }
                 lastPlaying = playing
-                if count > 0 { scrobbleStatus = said("scrobbling.submitted", Int(count)) }
+                if count > 0 {
+                    moved = true
+                    scrobbleStatus = said("scrobbling.submitted", Int(count))
+                }
             } catch {
                 scrobbleStatus = explained(error)
             }
             do {
                 let told = try await aside(native) { try $0.tellLoves(account: account) }
-                if let sentence = Self.sentence(told) { scrobbleStatus = sentence }
+                if let sentence = Self.sentence(told) {
+                    moved = true
+                    scrobbleStatus = sentence
+                }
             } catch {
                 scrobbleStatus = explained(error)
             }
+            settled = !moved && playing == nil
         }
     }
 
@@ -555,6 +580,7 @@ final class Features {
             await MainActor.run {
                 self?.online = enabled
                 self?.settings.set(enabled, forKey: "online")
+                self?.wakeScrobbling()
                 self?.downloads.wantsChanged()
                 self?.followLinkedPlaylists()
                 if enabled {
@@ -863,6 +889,7 @@ final class Features {
     func wentToBackground() {
         leftAt = Date()
         enrichment.wentToBackground()
+        if !transferring { nearby?.stop() }
     }
 
     func cameForward() {
@@ -950,6 +977,10 @@ final class Features {
     }
 
     private func announceNearby(_ native: MobilePlayer) async {
+        guard foreground || transferring else {
+            nearby?.stop()
+            return
+        }
         guard let record = try? await Work.aside({ native.syncNearbyRecord() }) else {
             nearby?.follow(record: nil)
             return
@@ -1011,24 +1042,44 @@ final class Features {
     private func pollSync(_ native: MobilePlayer) async {
         var arrivals: UInt64 = 0
         var failing = false
+        var seeded = false
         while !Task.isCancelled {
-            let pause = syncAskedAt != nil ? Self.syncAsked : foreground || transferring ? Self.syncForeground : Self.syncBackground
+            let active = syncRuns || transferring || syncAskedAt != nil || syncLanding > 0 || musicbrainzCopy?.standing == .receiving
+            let pause: Duration
+            if seeded && !active && !failing {
+                pause = Polling.untilWoken
+            } else if syncAskedAt != nil {
+                pause = Self.syncAsked
+            } else if foreground || transferring {
+                pause = Self.syncForeground
+            } else {
+                pause = Self.syncBackground
+            }
             let nap = Task { _ = try? await Task.sleep(for: pause) }
             syncNap = nap
             await withTaskCancellationHandler { await nap.value } onCancel: { nap.cancel() }
             guard !Task.isCancelled else { return }
+            seeded = true
+            let readUi = foreground || transferring
             do {
                 let told = try await Work.aside { try native.takeDeletionsFromOtherDevices() }
                 await library.takeDeletionsFromOtherDevices(told)
                 let (status, waiting, handoffs, record, shared, copy) = try await Work.aside {
                     let status = native.syncStatus()
                     let waiting = try native.syncReceived()
-                    let handoffs = status.standing.runs ? try native.syncHandoffs() : []
-                    return (status, waiting, handoffs, native.syncNearbyRecord(), native.sharedPlaylists(), native.musicbrainzCopy())
+                    let handoffs = readUi && status.standing.runs ? try native.syncHandoffs() : nil
+                    let record = readUi ? native.syncNearbyRecord() : nil
+                    let shared = readUi ? native.sharedPlaylists() : nil
+                    let copy = readUi ? native.musicbrainzCopy() : nil
+                    return (status, waiting, handoffs, record, shared, copy)
                 }
-                if musicbrainzCopy != copy { musicbrainzCopy = copy }
-                together.adopt(shared)
-                nearbyDevices(native).follow(record: record)
+                if let copy, musicbrainzCopy != copy { musicbrainzCopy = copy }
+                if let shared { together.adopt(shared) }
+                if readUi {
+                    nearbyDevices(native).follow(record: record)
+                } else {
+                    nearby?.stop()
+                }
                 if syncStatus != status { syncStatus = status }
                 let moving = status.moving > 0 || !landable(waiting).isEmpty
                 if transferring != moving { transferring = moving }
@@ -1046,7 +1097,7 @@ final class Features {
                     library.noticeUnasked(said("sync.landed", landedSongs))
                     landedSongs = 0
                 }
-                if syncHandoffs != handoffs { syncHandoffs = handoffs }
+                if let handoffs, syncHandoffs != handoffs { syncHandoffs = handoffs }
                 if arrivals != status.arrivals {
                     arrivals = status.arrivals
                     arriving?.cancel()
@@ -2062,6 +2113,7 @@ final class Features {
     private func scrobblingSaved(_ account: ScrobbleAccount, replacing previous: ScrobbleAccount?, includeHistory: Bool) {
         scrobbleAccount = account
         scrobbleStatus = said("scrobbling.saved")
+        wakeScrobbling()
 
         let listenbrainzStarts = !account.listenbrainzToken.isEmpty
             && (previous?.listenbrainzToken != account.listenbrainzToken || includeHistory)
@@ -2185,6 +2237,7 @@ final class Features {
             try await Work.inSecrets { try store.writeScrobbling(kept) }
             scrobbleAccount = signedIn
             scrobbleStatus = said("scrobbling.lastfm.signed-in")
+            wakeScrobbling()
             try await Work.aside { try native.startScrobbling(service: .lastFm, includeHistory: false) }
         }, finally: { [weak self] in
             guard let self, lastfmRequest == request else { return }
@@ -2624,10 +2677,16 @@ final class Features {
         visualizers > 0 && foreground && library.transport == .playing
     }
 
+    private var loudnessWatching: Bool {
+        loudnessListeners > 0 && foreground && library.transport == .playing
+    }
+
     func tapHoldersChanged() {
+        let watching = visualizersWatching || loudnessWatching
+        watchClosely(closely: watching)
         tapWatch.watch(visualizersWatching)
         if !visualizersWatching, !samples.isEmpty { samples = [] }
-        guard visualizersWatching || loudnessListeners > 0 else {
+        guard watching else {
             visualization?.cancel()
             visualization = nil
             heardLevel.hear(0, bands: .silence)

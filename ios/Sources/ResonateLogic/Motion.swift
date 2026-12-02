@@ -110,13 +110,22 @@ public enum ProgressFlow {
         public let held: Double?
         public let reduceMotion: Bool
         public let songChanged: Bool
+        public let sceneActive: Bool
 
-        public init(playing: Bool, touched: Bool, held: Double?, reduceMotion: Bool, songChanged: Bool) {
+        public init(
+            playing: Bool,
+            touched: Bool,
+            held: Double?,
+            reduceMotion: Bool,
+            songChanged: Bool,
+            sceneActive: Bool = true
+        ) {
             self.playing = playing
             self.touched = touched
             self.held = held
             self.reduceMotion = reduceMotion
             self.songChanged = songChanged
+            self.sceneActive = sceneActive
         }
     }
 
@@ -127,7 +136,7 @@ public enum ProgressFlow {
         let flows =
             reading.sinceLast != nil && !conditions.touched && !conditions.songChanged
             && conditions.playing && stepped >= 0 && stepped < flowsAcrossMs
-            && MotionRendering.of(.progress, reduceMotion: conditions.reduceMotion, sceneActive: true) == .animated
+            && MotionRendering.of(.progress, reduceMotion: conditions.reduceMotion, sceneActive: conditions.sceneActive) == .animated
         let ahead = elapsed * readingsAhead
         return flows ? .flow(to: reading.now + ahead * millisecondsPerSecond, over: ahead) : .snap(to: reading.now)
     }

@@ -198,9 +198,10 @@ sync seals its records and talks QUIC (TLS) of its own.
   The poll reads the snapshot every 250 ms while the scene is in the foreground and
   playing (or loading, or for 2 s after a command: `nudgePoll` wakes it at once),
   100 ms in the last 1.5 s of a playing song in the foreground (so an automatic change is seen, and its rate asked, at once), 1 s paused in the foreground and, in the background, 2 s only while something needs watching (`Polling.needsWatching`: a zone sounds, the engine is waiting for a device, or `Features.pollHeld`: a transfer is moving; a command another device sends raises no engine event, so the boundary tells `moved()` once it is carried out (`mobile.md`) and that wake, not a held poll, is what activates the session for a sound begun from elsewhere). **A background with nothing to watch rests**: `Polling.interval` answers nil and the loop sleeps `Polling.untilWoken` until a wake cuts the nap. What wakes it: the engine's own events (`PlayerWake`, a `PlayerWatch` registered when the player opens, `wakePoll`; a wake that lands while a snapshot is in flight is owed, `wakeOwed`, so the next sleep is skipped), every command (`nudgePoll`: the lock screen's, Control Centre's and Siri's, an interruption's end resuming, a handoff), every action the lane serves while the scene is out of the foreground (`serveActions`, so a steer or edit answered after the busy 2 s is read, not left steered), the scene coming forward, `transferring` changing and `syncConfig` changing. A song that changes by itself is seen at once with the app asleep, and listening is counted in the boundary (`mobile.md`), not by the poll. An analysis followed (`Polling.analysisFollowedEvery`) and the sync poll are tasks of their own and neither needs this poll.
-  The poll saves every 5 s, as Android does, on a lane of its own (`Work.inSaving`), so a queue rewrite
+  The poll saves only when the snapshot moved since the last save (`SaveOwed`) — every 5 s in the
+  foreground and every 30 s in the background — on a lane of its own (`Work.inSaving`), so a queue rewrite
   never sits between a tap and the transport (the save on leaving the foreground stays on the
-  transport's lane, after the edits queued before it; and once more before the poll rests, if the snapshot moved since the last save (`SaveOwed`), so a pause made in the background is kept though no timer is left to save it); the snapshot is published (the clock, the lock screen,
+  transport's lane without nudging or waking the poll, after the edits queued before it; and once more before the poll rests, if the snapshot moved since the last save, so a pause made in the background is kept though no timer is left to save it); the snapshot is published (the clock, the lock screen,
   `Features.tick`) before the queue is read, and the queue is read in a task of its own
   (`listQueue`, one in flight), so a whole-library queue read never holds up the song a tap
   started. The queue is read
@@ -237,9 +238,10 @@ sync seals its records and talks QUIC (TLS) of its own.
   **An `@Observable` setter compares before it notifies**: the macro's `set` skips an assignment
   `==` to the value held, which is a deep comparison on the main actor for an array of thousands
   of rows, while a subscript or mutating write (`_modify`) always notifies. So the arrays compared
-  off the main actor before they are written (`Library.allTracks`, `tracks`, `artworkTracks` and
+  off the main actor before they are written (`Library.allTracks`, `tracks` and
   `queue`, `Features.playlistRows`) are `@ObservationIgnored` storage behind a computed property
-  that calls `access(keyPath:)` and `withMutation(keyPath:)`, and are written only where their
+  that calls `access(keyPath:)` and `withMutation(keyPath:)`, and `Library.artworkTrack` reads
+  `keptAllTracks` through `catalogIndex` instead of keeping a second `[UInt64: Track]` dictionary, and are written only where their
   comparison on a `Work` lane found a change (`CatalogChanges`, `SongsListed`, `sameRows`, the
   playlist read, which also counts writes made meanwhile, `playlistRowsWritten`, so an optimistic
   edit is never left standing over a read that differs from it); the wants, a playlist read's
@@ -253,13 +255,21 @@ sync seals its records and talks QUIC (TLS) of its own.
   array, every `Track` retained, on the main actor at each swipe. The three library searches ask again only when a catalog
   read changed what is shown. `Features.foreground` starts from `applicationState` (a launch into
   the background by an intent or a background task is not taken for the foreground, which polled
-  at 250 ms, synced every 2 s and followed downloads at 250 ms until the scene first became active),
-  tells the boundary `watchClosely` as `Features` is made and on every change (`mobile.md`), and is
-  set only as the scene becomes active and
-  as it enters `.background`, never at `.inactive`, and acts only on a change: an `.inactive` blip
+  at 250 ms, synced every 2 s and followed downloads at 250 ms until the scene first became active);
+  `Features.tapHoldersChanged` tells the boundary `watchClosely` (`mobile.md`) only while a
+  visualizer or foreground playing loudness listener is active (leaving the engine at its loose 10 Hz
+  tick otherwise), and `foreground` is set only as the scene becomes active and
+  as it enters `.background`, never at `.inactive`, and acts only on a change (nudging the poll on
+  entering foreground and waking it without a 2 s busy burst on entering `.background`): an `.inactive` blip
   (Control Centre, a banner, the App Switcher) nudges no poll, restarts no enrichment watch, wants
   loop or linked-playlist loop (whose ten-minute cadence would start over), toggles no visualizer
-  tap and queues no save, as `cameForward` acts on coming back from `.background` alone.
+  tap and queues no save, as `cameForward` acts on coming back from `.background` alone. `pollSync`
+  sleeps until woken when sync is off and no transfer, ask or MusicBrainz copy runs, and skips UI-only
+  reads (`syncHandoffs`, `sharedPlaylists`, `musicbrainzCopy`) in the background without an active
+  transfer; `submitScrobbles` sleeps until woken (`wakeScrobbling`) when scrobbling is unconfigured,
+  offline, or paused and caught up in the background. `NowPlaying.configureSession` requests a
+  power-friendly `AVAudioSession` IO buffer duration (`playbackBufferDuration`, ~46 ms) for playback
+  and restores it after Listen returns from `.playAndRecord`.
 - **What moves every tick lives in `PlayClock`** (`library.clock`): position, duration, sleep time
   left, output rate, underruns and clamped samples. The sleep time left is published as whole
   seconds, rounded up (`sleepSecondsLeft`, `Polling.wholeSecondsLeft`), assigned only when the
@@ -467,7 +477,9 @@ sync seals its records and talks QUIC (TLS) of its own.
   `com.apple.developer.networking.multicast` entitlement a free signing cannot carry, so it
   advertises the record `syncNearbyRecord` hands out as `_resonate-sync._udp` with an `NWListener`
   (a random instance name, never the device's) and passes every record its `NWBrowser` finds to
-  `syncNearbyHeard`. All of its state lives on its own queue; the sync poll drives it, and a `nil`
+  `syncNearbyHeard`. All of its state lives on its own queue; the sync poll drives it while the app
+  is in the foreground or transferring (`wentToBackground` stops the listener and browser via
+  `NearbyDevices.stop` when no transfer runs), and a `nil`
   record (sync off, or transfers not allowed) withdraws both. It is told the record as soon as sync
   starts and whenever the network turns unmetered (`announceNearby`), not only by the poll.
   `Info.plist` lists the type under `NSBonjourServices` (`sync.md`'s *Nearby*). **A refused Local
@@ -1658,9 +1670,10 @@ in; it never opens on another colour first.
   per process with `makeLibrary(source:)` on a user-initiated task started in `ResonateApp.init` (`BackdropPipeline.prepare`), so the first page opens on the field rather than the gradient it falls back to while compiling (`BackdropPipeline`): the offline
   `metal` compiler in the SDK is an arm64 Mach-O that cannot run on the Linux host, so the package
   carries no `.metal` file and no `.metallib`, and SwiftUI's `ShaderLibrary` is unusable. One
-  fullscreen triangle; the uniforms (`FieldUniforms`, 192 bytes, mirrored by the shader's `Field`,
+  fullscreen triangle; the uniforms (`FieldUniforms`, 416 bytes, mirrored by the shader's `Field`,
   checked before the pipeline is built) are passed with `setFragmentBytes`; each palette colour goes
-  in already in Oklab (`FieldUniforms.packed`), never converted per pixel. Five Gaussian blobs
+  in already in Oklab (`FieldUniforms.packed`), with per-frame blob centres, inverse squared radii,
+  influence scales, ground blends and warp vectors computed on the CPU rather than per pixel. Five Gaussian blobs
   drift on Lissajous paths, the domain warped by two octaves of value noise; colours mix in Oklab
   with their chroma partly kept, so complementary blobs do not meet in grey; then a lightness
   curve, a vignette and triangular dither on the sRGB-encoded output (`bgra8Unorm`). Every period divides 360 s, the
@@ -1679,7 +1692,7 @@ in; it never opens on another colour first.
   back to the main actor once per entry into a window, to retire the placeholder.
   A view that enters a window (a tab switched to, a page popped back to) would show black, or the stale frame it last presented, until the link's first tick, so each time it enters a window with a size, while the application is active, it lays over the layer a picture of the field 96 pixels across (`BackdropRenderer.placeholder`) and removes it 0.15 s after its first live frame; the field is slow and blurred, so the two agree. **The placeholder never waits on the GPU on the main thread**: a view returning to a window wears the one rendered off the main thread as it left (`keepPlaceholder`, kept until the palette or tone moves), and a fresh view, as Now Playing's is on every opening (the cover builds its backdrop anew, so a renderer's own memory was always empty and each opening rendered and waited in the zoom's first frame, dropping frames every time), wears the field's opening frame from `OpeningPlaceholders`, a process-wide memory of the last six keyed by palette, tone, stillness and size (`OpeningLook`; a fresh renderer's frame depends on nothing else), which `BackdropView.prepare` fills off the main thread on every song change at the size Now Playing last opened at, or before it has opened in this launch at the key window's (`unopened`), so the first opening has its frame too; it renders nothing while the application is in the background, where a command buffer fails, and the scene becoming active prepares the playing song again. A miss renders off the main thread and is laid in only if no live frame came first. `nextDrawable` is never asked for: a layer with a `CAMetalDisplayLink` raises an exception there, which no `catch` reaches. The link is paused when dormant, paused again after a still frame, and invalidated when the view
   leaves its window, and dropped and made again whenever the application comes forward and becomes active
-  (`UIApplication.willEnterForegroundNotification` and `didBecomeActiveNotification`, `FieldDrawer.restart`; `AmbientField.cameForward` does the same at becoming active for its link and clears a draw that never completed), so a field never waits on a link the system stopped while the app was away.
+  (`UIApplication.willEnterForegroundNotification` and `didBecomeActiveNotification`, `FieldDrawer.restart`; `AmbientField.cameForward` does the same at becoming active for its link and clears a draw that never completed, keeping the display link stopped whenever `motion == .frozen`), so a field never waits on a link the system stopped while the app was away.
   **A dormant field draws the frame it owes**: a look (palette, tone, stillness) whose frame has not completed
   (`BackdropRenderer.owesFrame`, the look stamped by the frame's completion handler) is drawn once and the link paused again,
   when it changes while dormant out of the background (`redrawIfResting`, gated on `foreground`, the scene not in the

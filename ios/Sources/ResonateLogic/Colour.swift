@@ -314,8 +314,31 @@ public struct FieldBlend: Sendable {
 public struct FieldUniforms: Sendable {
     public typealias Five = (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
 
+    private static let tau: Float = 6.28318530718
+    private static let blobPeriods: [SIMD2<Float>] = [
+        SIMD2(36, 45), SIMD2(40, 24), SIMD2(30, 40), SIMD2(45, 36), SIMD2(24, 30),
+    ]
+    private static let blobAnchors: [SIMD2<Float>] = [
+        SIMD2(0.28, 0.22), SIMD2(0.74, 0.34), SIMD2(0.30, 0.68), SIMD2(0.70, 0.82), SIMD2(0.52, 0.50),
+    ]
+    private static let blobPhases: [SIMD2<Float>] = [
+        SIMD2(0.0, 1.3), SIMD2(2.1, 0.4), SIMD2(4.2, 3.3), SIMD2(1.1, 5.0), SIMD2(3.6, 2.2),
+    ]
+    private static let blobReach = SIMD2<Float>(0.26, 0.22)
+    private static let blobBaseRadius: Float = 0.38
+    private static let blobWeightRadius: Float = 0.30
+    private static let blobBaseInfluence: Float = 0.35
+    private static let groundInfluence: Float = 0.03
+    private static let energyGrowth: Float = 0.25
+
     public var colours: Five
     public var previous: Five
+    public var blobs: Five
+    public var previousBlobs: Five
+    public var ground: SIMD4<Float>
+    public var previousGround: SIMD4<Float>
+    public var warp: SIMD4<Float>
+    public var frame: SIMD4<Float>
     public var time: Float
     public var energy: Float
     public var progress: Float
@@ -328,8 +351,25 @@ public struct FieldUniforms: Sendable {
     public static let stillMoment: Float = 13
 
     public init(blend: FieldBlend, time: Float, energy: Float, progress: Float, aspect: Float, tone: BackdropTone) {
-        colours = blend.shownPacked
-        previous = blend.leavingPacked
+        let safeAspect = max(aspect, 0.01)
+        let frameSize = SIMD2<Float>(max(safeAspect, 1), max(1 / safeAspect, 1))
+        let growth = 1 + Self.energyGrowth * energy
+        let centres = Self.blobCentres(at: time, frame: frameSize)
+        let current = Self.prepared(blend.shownPacked, centres: centres, growth: growth)
+        let prior = Self.prepared(blend.leavingPacked, centres: centres, growth: growth)
+        let driftAngle = Double(Self.tau * time / 120)
+        let eddyAngle = Double(Self.tau * time / 90)
+        let drift = SIMD2<Float>(Float(cos(driftAngle)), Float(sin(driftAngle))) * 1.6
+        let eddy = SIMD2<Float>(Float(sin(eddyAngle)), Float(cos(eddyAngle))) * 2.4
+
+        colours = current.colours
+        previous = prior.colours
+        blobs = current.blobs
+        previousBlobs = prior.blobs
+        ground = current.ground
+        previousGround = prior.ground
+        warp = SIMD4(drift.x, drift.y, eddy.x, eddy.y)
+        frame = SIMD4(frameSize.x, frameSize.y, current.groundWeight, prior.groundWeight)
         self.time = time
         self.energy = energy
         self.progress = progress
@@ -350,5 +390,53 @@ public struct FieldUniforms: Sendable {
             return SIMD4<Float>(lab.x, lab.y, lab.z, weight)
         }
         return (packed[0], packed[1], packed[2], packed[3], packed[4])
+    }
+
+    private static func blobCentres(at time: Float, frame: SIMD2<Float>) -> [SIMD2<Float>] {
+        (0..<5).map { index in
+            let angle = tau * time / blobPeriods[index] + blobPhases[index]
+            let wander = SIMD2<Float>(Float(sin(Double(angle.x))), Float(cos(Double(angle.y)))) * blobReach
+            return (blobAnchors[index] + wander - 0.5) * frame
+        }
+    }
+
+    private static func prepared(
+        _ packed: Five,
+        centres: [SIMD2<Float>],
+        growth: Float
+    ) -> (colours: Five, blobs: Five, ground: SIMD4<Float>, groundWeight: Float) {
+        let items = [packed.0, packed.1, packed.2, packed.3, packed.4]
+        var colours: [SIMD4<Float>] = []
+        var blobs: [SIMD4<Float>] = []
+        colours.reserveCapacity(5)
+        blobs.reserveCapacity(5)
+        var groundLab = SIMD3<Float>.zero
+        var groundChroma: Float = 0
+        var weights: Float = 0
+        for index in 0..<5 {
+            let item = items[index]
+            let lab = SIMD3<Float>(item.x, item.y, item.z)
+            let weight = item.w
+            let chroma = (lab.y * lab.y + lab.z * lab.z).squareRoot()
+            let radius = (blobBaseRadius + blobWeightRadius * max(weight, 0).squareRoot()) * growth
+            let centre = centres[index]
+            colours.append(SIMD4(lab.x, lab.y, lab.z, chroma))
+            blobs.append(SIMD4(centre.x, centre.y, -1 / (radius * radius), blobBaseInfluence + weight))
+            groundLab += weight * lab
+            groundChroma += weight * chroma
+            weights += weight
+        }
+        let weightedGround = SIMD4<Float>(
+            groundInfluence * groundLab.x,
+            groundInfluence * groundLab.y,
+            groundInfluence * groundLab.z,
+            groundInfluence * groundChroma
+        )
+        return (
+            (colours[0], colours[1], colours[2], colours[3], colours[4]),
+            (blobs[0], blobs[1], blobs[2], blobs[3], blobs[4]),
+            weightedGround,
+            groundInfluence * weights
+        )
     }
 }

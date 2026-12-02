@@ -124,24 +124,45 @@ final class Folders: Documents, @unchecked Sendable {
     private var forgotten: [String: String] = [:]
     private var scans: [String: ScanStop] = [:]
     private var writing: Set<String> = []
-    private let extensions: Set<String>
+    private var loaded = false
+    private var extensions: Set<String> = []
 
     init(support: URL) {
         bookmarks = support.appendingPathComponent("folders.plist")
         forgottenFile = support.appendingPathComponent("forgotten-folders.plist")
-        extensions = Set(audioExtensions())
+    }
+
+    func prepare() {
+        loadIfNeeded()
+    }
+
+    private func loadIfNeeded() {
+        let already = lock.withLock { loaded }
+        if already { return }
+        let audio = Set(audioExtensions())
+        var readRoots: [String: Data] = [:]
+        var readNames: [String: String] = [:]
         if let data = try? Data(contentsOf: bookmarks),
             let stored = try? PropertyListDecoder().decode([String: [Data]].self, from: data)
         {
             for (id, entry) in stored where entry.count == 2 {
-                roots[id] = entry[0]
-                names[id] = String(decoding: entry[1], as: UTF8.self)
+                readRoots[id] = entry[0]
+                readNames[id] = String(decoding: entry[1], as: UTF8.self)
             }
         }
+        var readForgotten: [String: String] = [:]
         if let data = try? Data(contentsOf: forgottenFile),
             let stored = try? PropertyListDecoder().decode([String: String].self, from: data)
         {
-            forgotten = stored
+            readForgotten = stored
+        }
+        lock.withLock {
+            guard !loaded else { return }
+            extensions = audio
+            roots = readRoots
+            names = readNames
+            forgotten = readForgotten
+            loaded = true
         }
     }
 
@@ -162,6 +183,7 @@ final class Folders: Documents, @unchecked Sendable {
     }
 
     func folders() -> [MusicFolder] {
+        loadIfNeeded()
         let (known, cached) = lock.withLock { (names, access) }
         let local = FolderAccess.of(Self.documentsFolder)
         let chosen = known.map { id, name in
@@ -174,14 +196,17 @@ final class Folders: Documents, @unchecked Sendable {
     }
 
     func refreshed() async -> [MusicFolder] {
-        let known = lock.withLock { Array(names.keys) }
-        try? await Work.aside { [self] in
+        let measured = try? await Work.aside { [self] () -> [MusicFolder] in
+            loadIfNeeded()
+            let known = lock.withLock { Array(names.keys) }
             for id in known { recordAccess(id, fresh: true) }
+            return folders()
         }
-        return folders()
+        return measured ?? folders()
     }
 
     func add(_ url: URL) throws -> String {
+        loadIfNeeded()
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
 
@@ -211,6 +236,7 @@ final class Folders: Documents, @unchecked Sendable {
     }
 
     func remove(_ id: String) throws {
+        loadIfNeeded()
         lock.withLock {
             scans[id]?.stop()
             if let path = access[id]?.path, !path.isEmpty { forgotten[path] = id }
@@ -235,6 +261,8 @@ final class Folders: Documents, @unchecked Sendable {
         skipped: (String, any Swift.Error) -> Void,
         found: (FoundDocument) throws -> Void
     ) throws {
+        loadIfNeeded()
+        let allowed = lock.withLock { extensions }
         let stop = ScanStop()
         lock.withLock { scans[id] = stop }
         defer { lock.withLock { if scans[id] === stop { scans[id] = nil } } }
@@ -266,7 +294,7 @@ final class Folders: Documents, @unchecked Sendable {
                 let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
                 if values?.isDirectory == true {
                     if depth < Self.deepest { pending.append((child, path, depth + 1)) }
-                } else if extensions.contains((lower as NSString).pathExtension) {
+                } else if allowed.contains((lower as NSString).pathExtension) {
                     if !isBeingWritten(uri(root: id, relative: path)) { audio.append((child, path, FileStamp(values))) }
                 } else if lower.hasSuffix(".lrc") {
                     sidecars[String(lower.dropLast(4))] = uri(root: id, relative: path)
@@ -304,6 +332,7 @@ final class Folders: Documents, @unchecked Sendable {
     }
 
     func granted(_ url: URL) -> String? {
+        loadIfNeeded()
         let path = url.resolvingSymlinksInPath().standardizedFileURL.path
         let known = lock.withLock { Array(names.keys) }
         let chosen = known.map { id in (id, lock.withLock { access[id] } ?? recordAccess(id)) }
@@ -499,6 +528,7 @@ final class Folders: Documents, @unchecked Sendable {
 
     private func root(_ id: String, fresh: Bool = false) throws -> (URL, Bool) {
         if id == Self.local { return (Self.documentsFolder, false) }
+        loadIfNeeded()
         let (bookmark, kept) = lock.withLock { (roots[id], resolvedRoots[id]) }
         guard let bookmark else { throw FolderFailure.unknownFolder(id) }
         if !fresh, let kept { return (kept, kept.startAccessingSecurityScopedResource()) }

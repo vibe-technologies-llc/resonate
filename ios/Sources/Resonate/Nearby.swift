@@ -38,6 +38,10 @@ final class NearbyDevices: @unchecked Sendable {
         }
     }
 
+    func stop() {
+        queue.async { self.stopped() }
+    }
+
     private func followed(_ record: String?) {
         guard let record else {
             stopped()

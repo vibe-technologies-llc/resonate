@@ -762,6 +762,7 @@ struct PlayerScrubber: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var phase
     private static let nearEnoughMs: Double = 1500
     private static let holdAtMost: Duration = .seconds(4)
     private static let restingHeight: CGFloat = 7
@@ -866,8 +867,12 @@ struct PlayerScrubber: View {
             course = ScrubberCourse(to: Double(library.clock.positionMs), pace: .snap)
         }
         .onChange(of: library.transport) {
-            let settles = MotionRendering.of(.flip, reduceMotion: reduceMotion, sceneActive: true) == .animated
+            let settles = MotionRendering.of(.flip, reduceMotion: reduceMotion, sceneActive: phase == .active) == .animated
             course = ScrubberCourse(to: held ?? Double(library.clock.positionMs), pace: settles ? .settle(over: MotionSpan.flipsOver) : .snap)
+        }
+        .onChange(of: phase) {
+            course = ScrubberCourse(to: held ?? Double(library.clock.positionMs), pace: .snap)
+            lastReading.at = 0
         }
         .task(id: held) {
             guard held != nil else { return }
@@ -941,7 +946,8 @@ struct PlayerScrubber: View {
             touched: dragging != nil,
             held: held,
             reduceMotion: reduceMotion,
-            songChanged: SongChange(from: lastReading.song, to: song).handsOver
+            songChanged: SongChange(from: lastReading.song, to: song).handsOver,
+            sceneActive: phase == .active
         )
         lastReading.at = at
         lastReading.song = song

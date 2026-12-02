@@ -78,6 +78,9 @@ final class LibrarySearchReveal {
 }
 
 private struct RevealsLibrarySearch: ViewModifier {
+    private static let bandCeiling = 120.0
+    private static let deepStep = 8.0
+
     @Environment(LibrarySearchReveal.self) private var reveal: LibrarySearchReveal?
 
     func body(content: Content) -> some View {
@@ -85,10 +88,10 @@ private struct RevealsLibrarySearch: ViewModifier {
             .contentMargins(.top, reveal?.band ?? 0, for: .scrollContent)
             .onScrollGeometryChange(for: ScrollPlace.self) { geometry in
                 let insets = geometry.contentInsets
-                return ScrollPlace(
-                    offset: Double(geometry.contentOffset.y + insets.top),
-                    range: Double(geometry.contentSize.height + insets.top + insets.bottom - geometry.containerSize.height)
-                )
+                let raw = Double(geometry.contentOffset.y + insets.top)
+                let offset = raw > Self.bandCeiling ? (raw / Self.deepStep).rounded() * Self.deepStep : raw.rounded()
+                let range = Double(geometry.contentSize.height + insets.top + insets.bottom - geometry.containerSize.height).rounded()
+                return ScrollPlace(offset: offset, range: range)
             } action: { _, place in
                 reveal?.scrolled(place)
             }
