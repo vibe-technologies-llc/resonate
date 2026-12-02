@@ -2,7 +2,7 @@ use std::{env, fs, process};
 
 use rusqlite::{Connection, functions::FunctionFlags};
 
-use super::{Catalog, MIGRATIONS};
+use super::{Catalog, MIGRATIONS, refolding_on};
 
 const STEPS_RELEASED: &[(&str, u64)] = &[
     ("V1", 0x08c04e42ffe635a3),
@@ -87,6 +87,11 @@ const STEPS_RELEASED: &[(&str, u64)] = &[
         "A_RECEIVED_FILE_IS_FORGOTTEN_ONLY_ONCE_REMOVED",
         0x4edf5b6ff61fd2e8,
     ),
+    (
+        "RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES",
+        0xe92ebde8684bca30,
+    ),
+    ("PEAKS_MEASURED_IN_PLAYING_ARE_KEPT", 0x36d50d89a1d766bc),
 ];
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -129,6 +134,7 @@ fn a_catalog_stamped_at_any_released_step_opens_and_is_carried_to_the_last() {
             |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
         )
         .expect("the fold");
+        refolding_on(&laid).expect("the refold");
         for step in &MIGRATIONS[..stamped] {
             laid.execute_batch(step).expect("a released step");
         }

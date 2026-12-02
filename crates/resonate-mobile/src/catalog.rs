@@ -437,6 +437,18 @@ CREATE TRIGGER documents_forget_the_peak_measured AFTER UPDATE OF size, modified
 
 const REFOLDED_KEY: &str = "refolded_key";
 
+fn refolding_on(connection: &Connection) -> rusqlite::Result<()> {
+    connection.create_scalar_function(
+        REFOLDED_KEY,
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |context| {
+            let kept: Option<String> = context.get(0)?;
+            Ok(kept.map(|kept| RecordingKey::refolded(&kept).as_str().to_owned()))
+        },
+    )
+}
+
 pub(crate) const RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES: &str = "
 CREATE TEMP TABLE refolded AS
     SELECT rowid AS id, recording AS was, refolded_key(recording) AS recording
@@ -829,17 +841,7 @@ impl Catalog {
                 },
             )
             .map_err(|source| Error::store(StoreOp::Open, source))?;
-        connection
-            .create_scalar_function(
-                REFOLDED_KEY,
-                1,
-                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
-                |context| {
-                    let kept: Option<String> = context.get(0)?;
-                    Ok(kept.map(|kept| RecordingKey::refolded(&kept).as_str().to_owned()))
-                },
-            )
-            .map_err(|source| Error::store(StoreOp::Open, source))?;
+        refolding_on(&connection).map_err(|source| Error::store(StoreOp::Open, source))?;
 
         let transaction = connection
             .transaction_with_behavior(TransactionBehavior::Immediate)

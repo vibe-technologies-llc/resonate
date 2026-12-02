@@ -1,6 +1,6 @@
 use rusqlite::Connection;
 
-use super::{Ledger, MIGRATIONS};
+use super::{Ledger, MIGRATIONS, refolded::refolding_on};
 
 const STEPS_RELEASED: &[(&str, u64)] = &[
     ("V1", 0xcef1_16d7_c8d7_4f77),
@@ -16,6 +16,20 @@ const STEPS_RELEASED: &[(&str, u64)] = &[
     ),
     ("UNHELD_ANSWERS_WAIT_FOR_THEIR_SONGS", 0x3c2c_a663_c83b_5864),
     ("STAMPS_PAST_THE_BOUND_ARE_RESTAMPED", 0xd3c4_df7f_857e_0602),
+    (
+        "HELD_SONGS_OF_ONE_SECOND_ARE_TOLD_APART",
+        0xf594_7309_6181_60c6,
+    ),
+    (
+        "ANSWERS_OF_ONE_INSTANT_ARE_TOLD_APART",
+        0xb8e6_15f3_5f2e_5ebc,
+    ),
+    ("CHANGES_UNREAD_ARE_CARRIED_FORWARD", 0xce7e_24ad_69b0_b442),
+    ("A_SPACE_IS_KNOWN_BY_ITS_INCARNATION", 0x5817_fa32_564b_10be),
+    (
+        "RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES",
+        0xa664_ad7d_e861_246e,
+    ),
 ];
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -46,6 +60,7 @@ fn a_ledger_counted_at_any_released_step_opens_and_is_carried_to_the_last() {
     for counted in 1..=STEPS_RELEASED.len() {
         let connection = Connection::open_in_memory().expect("a ledger in memory");
 
+        refolding_on(&connection).expect("the refold");
         for step in &MIGRATIONS[..counted] {
             connection.execute_batch(step).expect("a released step");
         }

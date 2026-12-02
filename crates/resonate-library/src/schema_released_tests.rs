@@ -4,7 +4,7 @@ use rusqlite::Connection;
 
 use super::{
     MIGRATIONS, RECEIVED_SONGS_KEEP_THEIR_SPELLING, Role, SONGS_LEARNT_UNTIMED_ARE_LEARNT_AGAIN,
-    STAMPS, V1, as_signed, configure, lay_out,
+    STAMPS, V1, as_signed, configure, lay_out, refolding_on,
 };
 use crate::{Error, Library, StoreOp};
 
@@ -55,6 +55,9 @@ const STAMPS_RELEASED: &[u32] = &[
     0xb584_2ce7,
     0xd769_bcc2,
     0x3da1_f2b5,
+    0xf3e2_fd58,
+    0xaf77_78ba,
+    0xa82d_c9c8,
 ];
 
 const TIMED_GROUP: &str = "11111111-1111-4111-8111-111111111111";
@@ -272,6 +275,7 @@ fn laid_at(steps: usize) -> Connection {
 
 fn laid_in(connection: &Connection, steps: usize) {
     configure(connection, Role::Writing).expect("the pragmas apply");
+    refolding_on(connection).expect("the refold");
 
     connection
         .execute_batch(V1)
