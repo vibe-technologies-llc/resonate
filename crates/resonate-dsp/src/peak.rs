@@ -120,22 +120,6 @@ impl<const PHASES: usize> Oversampler<PHASES> {
         loudest
     }
 
-    fn loudest_that_could_pass(&mut self, frame: &[f64], quiet_below: f64) -> f64 {
-        if self.hold(frame) > quiet_below {
-            self.loud_for = TAPS;
-        }
-
-        let loudest = if self.loud_for == 0 {
-            0.0
-        } else {
-            self.loud_for -= 1;
-            self.read()
-        };
-
-        self.advance();
-        loudest
-    }
-
     fn loudest_that_could_beat(&mut self, frame: &[f64], beaten: f64) -> f64 {
         let quiet_below = self.quiet_below(beaten);
 
@@ -333,15 +317,6 @@ impl Sampling {
         }
     }
 
-    fn quiet_below(&self, ceiling: f64) -> f64 {
-        match self {
-            Self::Octuple(sampler) => sampler.quiet_below(ceiling),
-            Self::Quadruple(sampler) => sampler.quiet_below(ceiling),
-            Self::Double(sampler) => sampler.quiet_below(ceiling),
-            Self::Single(sampler) => sampler.quiet_below(ceiling),
-        }
-    }
-
     fn clear(&mut self) {
         match self {
             Self::Octuple(sampler) => sampler.clear(),
@@ -366,15 +341,6 @@ impl Sampling {
             Self::Quadruple(sampler) => sampler.loudest_that_could_beat(frame, beaten),
             Self::Double(sampler) => sampler.loudest_that_could_beat(frame, beaten),
             Self::Single(sampler) => sampler.loudest_that_could_beat(frame, beaten),
-        }
-    }
-
-    fn loudest_that_could_pass(&mut self, frame: &[f64], quiet_below: f64) -> f64 {
-        match self {
-            Self::Octuple(sampler) => sampler.loudest_that_could_pass(frame, quiet_below),
-            Self::Quadruple(sampler) => sampler.loudest_that_could_pass(frame, quiet_below),
-            Self::Double(sampler) => sampler.loudest_that_could_pass(frame, quiet_below),
-            Self::Single(sampler) => sampler.loudest_that_could_pass(frame, quiet_below),
         }
     }
 }
@@ -461,7 +427,6 @@ impl TruePeakMeter {
 
 pub struct TruePeak {
     ceiling: f64,
-    quiet_below: f64,
     channels: usize,
     oversampler: Option<Sampling>,
     held_for: usize,
@@ -491,7 +456,6 @@ impl TruePeak {
         let ceiling = 10_f64.powf(CEILING_DECIBELS / DECIBELS_PER_DECADE);
         Self {
             ceiling,
-            quiet_below: 0.0,
             channels: 1,
             oversampler: None,
             held_for: 1,
@@ -515,7 +479,7 @@ impl TruePeak {
         let Some(oversampler) = self.oversampler.as_mut() else {
             return false;
         };
-        let loudest = oversampler.loudest_that_could_pass(frame, self.quiet_below);
+        let loudest = oversampler.loudest_that_could_beat(frame, self.ceiling);
         let wanted = if loudest > self.ceiling {
             self.ceiling / loudest
         } else {
@@ -621,7 +585,6 @@ impl Processor for TruePeak {
 
         let oversampler = Sampling::at(spec.rate, channels);
 
-        self.quiet_below = oversampler.quiet_below(self.ceiling);
         self.oversampler = Some(oversampler);
 
         let lookahead = (LOOKAHEAD_SECONDS * rate).ceil() as usize;
@@ -1073,26 +1036,32 @@ mod tests {
 
         let quiet_below = skipping.quiet_below(ceiling);
         let quiet = sine(18_000.0, quiet_below, 0.4, 3_000);
+        let moderate = sine(1_000.0, 0.35, 0.3, 3_000);
         let loud = sine(18_000.0, 1.3, 0.4, 3_000);
         let mut skipped = 0;
 
-        let frames = [&quiet, &loud, &quiet]
+        let frames = [&quiet, &moderate, &loud, &quiet]
             .into_iter()
             .flat_map(|run| run.as_chunks::<2>().0);
 
         for frame in frames {
             let read = exact.loudest_after(frame);
-            let guarded = skipping.loudest_that_could_pass(frame, quiet_below);
+            let guarded = skipping.loudest_that_could_beat(frame, ceiling);
             if guarded == 0.0 {
                 skipped += 1;
 
                 assert!(read <= ceiling, "a skipped frame read {read}");
-            } else {
+            } else if read > ceiling {
                 assert_eq!(guarded, read);
+            } else {
+                assert!(
+                    guarded <= ceiling,
+                    "a quiet frame read {guarded} against {read}"
+                );
             }
         }
 
-        assert!(skipped > 5_000, "only {skipped} frames were skipped");
+        assert!(skipped > 7_500, "only {skipped} frames were skipped");
     }
 
     #[test]

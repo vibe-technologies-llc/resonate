@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, bounded, unbounded};
+use crossbeam_channel::{Receiver, Sender, bounded, select, unbounded};
 use oboe::{
     AudioFormat, AudioOutputCallback, AudioOutputStream, AudioStream, AudioStreamBase,
     AudioStreamBuilder, ChannelCount, ContentType, IsChannelCount, IsFormat, IsFrameType, Mono,
@@ -230,12 +230,12 @@ where
     }
 
     let empty = Arc::new(AtomicBool::new(false));
-    let failed = Arc::new(AtomicBool::new(false));
+    let (failed_tx, failed) = bounded(1);
 
     let rendering = Rendering::<(T, C)> {
         fed,
         empty: Arc::clone(&empty),
-        failed: Arc::clone(&failed),
+        failed: failed_tx,
         bytes: vec![0; RENDER_BYTES].into_boxed_slice(),
         clock: Arc::clone(&clock),
         rate: spec.rate,
@@ -320,7 +320,7 @@ fn serve(
     announced: &Sender<StreamEvent>,
     clock: &StreamClock,
     empty: &AtomicBool,
-    failed: &AtomicBool,
+    failed: &Receiver<()>,
 ) {
     let tick = Ratio {
         numer: NonZeroU32::MIN,
@@ -330,7 +330,7 @@ fn serve(
     let mut draining = false;
     let mut drain_after = None;
     loop {
-        if failed.load(Ordering::Acquire) {
+        if failed.try_recv().is_ok() {
             let _ = announced.send(StreamEvent::StateChanged {
                 from: state,
                 to: StreamState::Failed,
@@ -338,7 +338,9 @@ fn serve(
 
             return;
         }
-        if let Ok(latency) = stream.calculate_latency_millis() {
+        if state == StreamState::Streaming
+            && let Ok(latency) = stream.calculate_latency_millis()
+        {
             let frames = (latency.max(0.0) * f64::from(rate.hz()) / MILLISECONDS_A_SECOND) as u64;
 
             clock.note(
@@ -365,16 +367,44 @@ fn serve(
         } else {
             drain_after = None;
         }
-        match commands.recv_timeout(between_commands(state, draining)) {
-            Ok(Order::Command(StreamCommand::Close)) | Err(RecvTimeoutError::Disconnected) => {
+
+        let next_order = match between_commands(state, draining) {
+            Some(wait) => {
+                select! {
+                    recv(failed) -> _ => {
+                        let _ = announced.send(StreamEvent::StateChanged {
+                            from: state,
+                            to: StreamState::Failed,
+                        });
+                        return;
+                    }
+                    recv(commands) -> received => Some(received),
+                    default(wait) => None,
+                }
+            }
+            None => {
+                select! {
+                    recv(failed) -> _ => {
+                        let _ = announced.send(StreamEvent::StateChanged {
+                            from: state,
+                            to: StreamState::Failed,
+                        });
+                        return;
+                    }
+                    recv(commands) -> received => Some(received),
+                }
+            }
+        };
+        match next_order {
+            Some(Ok(Order::Command(StreamCommand::Close)) | Err(_)) => {
                 return;
             }
-            Ok(Order::Command(StreamCommand::Drain)) => draining = true,
-            Ok(Order::Reshaped) => {
+            Some(Ok(Order::Command(StreamCommand::Drain))) => draining = true,
+            Some(Ok(Order::Reshaped)) => {
                 draining = false;
                 drain_after = None;
             }
-            Ok(Order::Command(StreamCommand::SetActive(active))) => {
+            Some(Ok(Order::Command(StreamCommand::SetActive(active)))) => {
                 let result = if active {
                     stream.request_start()
                 } else {
@@ -394,7 +424,7 @@ fn serve(
 
                 state = next;
             }
-            Err(RecvTimeoutError::Timeout) => {}
+            None => {}
         }
     }
 }

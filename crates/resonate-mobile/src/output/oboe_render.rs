@@ -8,12 +8,10 @@
 
 use std::{
     marker::PhantomData,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, atomic::AtomicBool},
 };
 
+use crossbeam_channel::Sender;
 use oboe::{
     AudioOutputCallback, AudioOutputStreamSafe, DataCallbackResult, IsChannelCount, IsFormat,
     IsFrameType,
@@ -32,7 +30,7 @@ const NANOS_A_SECOND: u64 = 1_000_000_000;
 pub(crate) struct Rendering<S> {
     pub(crate) fed: Fed,
     pub(crate) empty: Arc<AtomicBool>,
-    pub(crate) failed: Arc<AtomicBool>,
+    pub(crate) failed: Sender<()>,
     pub(crate) bytes: Box<[u8]>,
     pub(crate) clock: Arc<StreamClock>,
     pub(crate) rate: SampleRate,
@@ -90,6 +88,6 @@ where
     }
 
     fn on_error_after_close(&mut self, _: &mut dyn AudioOutputStreamSafe, _: oboe::Error) {
-        self.failed.store(true, Ordering::Release);
+        let _ = self.failed.try_send(());
     }
 }

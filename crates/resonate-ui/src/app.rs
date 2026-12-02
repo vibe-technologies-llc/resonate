@@ -770,6 +770,7 @@ impl PlayerModel {
                 Event::OutputChanged(_)
                 | Event::TrackStarted(_)
                 | Event::TrackFinished(_)
+                | Event::PlaybackChanged(_)
                 | Event::QueueFinished
                 | Event::Underrun { .. } => {}
             }

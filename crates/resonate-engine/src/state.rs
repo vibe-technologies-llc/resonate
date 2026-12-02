@@ -331,6 +331,7 @@ impl StreamDigest {
 pub enum Event {
     TrackStarted(TrackId),
     TrackFinished(TrackId),
+    PlaybackChanged(PlaybackState),
     QueueFinished,
     OutputChanged(OutputStatus),
     Underrun { missing: Frames },

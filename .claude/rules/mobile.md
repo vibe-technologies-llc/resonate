@@ -157,8 +157,9 @@ once the engine opens (`android.md`).
 
 `watching.rs` keeps one thread per player (`resonate-watch`, holding a `Weak` so a dropped player
 ends it, and ending when the engine's event channel closes), which owns two jobs a front end's poll
-used to do. **It counts listening**: on each engine event and otherwise every second while playing
-(every two seconds otherwise, so a resumed song's first step stays inside `A_SEEK`), it reads the
+used to do. **It counts listening**: on each engine event (including `PlaybackChanged`, so a paused or
+idle zone blocks with no timed wake until playback resumes) and every two seconds while playing
+(`COUNTED_EVERY_WHILE_PLAYING`, safely inside `A_SEEK`), it reads the
 state and queue under the player lock and hands them to `Listening::heard`; a failure to store a
 listen is warned once until counting recovers. `snapshot` does not count, so no front end's poll
 rate decides what a listen is. **It tells the front end**: `watch_player(PlayerWatch)` registers a

@@ -14,6 +14,8 @@ use crate::{
     status::OsStatus,
 };
 
+const REMOTE_IO_MAX_FRAMES_PER_SLICE: u32 = 4096;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HostTime {
     pub now: u64,
@@ -89,6 +91,7 @@ pub(crate) trait Toolbox {
         unit: Self::Instance,
         bus: Bus,
     ) -> result::Result<AudioStreamBasicDescription, i32>;
+    fn set_max_frames_per_slice(&self, unit: Self::Instance, frames: u32) -> i32;
     fn set_render(&self, unit: Self::Instance, rendered: NonNull<Rendered>) -> i32;
     fn set_hearing(&self, unit: Self::Instance, hearing: NonNull<Hearing<Self::Instance>>) -> i32;
     fn initialize(&self, unit: Self::Instance) -> i32;
@@ -162,6 +165,14 @@ impl<T: Toolbox> Sequenced<T> {
                 .toolbox
                 .set_format(unit, Bus::Output, &shape.format.described()),
         )?;
+        if shape.component == Component::RemoteIo {
+            checked(
+                Op::SetBufferFrames,
+                opened
+                    .toolbox
+                    .set_max_frames_per_slice(unit, REMOTE_IO_MAX_FRAMES_PER_SLICE),
+            )?;
+        }
         checked(Op::SetCallback, opened.toolbox.set_render(unit, handed))?;
         checked(Op::Initialize, opened.toolbox.initialize(unit))?;
         Ok(opened)
@@ -274,6 +285,7 @@ mod tests {
         EnableIo(Bus, bool),
         SetDevice(u32),
         SetFormat(Bus),
+        SetMaxFramesPerSlice(u32),
         SetRender,
         SetHearing,
         Initialize,
@@ -363,6 +375,10 @@ mod tests {
             _: Bus,
         ) -> result::Result<AudioStreamBasicDescription, i32> {
             self.format.lock().ok_or(-50)
+        }
+
+        fn set_max_frames_per_slice(&self, _: u8, frames: u32) -> i32 {
+            self.answer(Call::SetMaxFramesPerSlice(frames))
         }
 
         fn set_render(&self, _: u8, rendered: NonNull<Rendered>) -> i32 {
@@ -481,6 +497,7 @@ mod tests {
             [
                 Call::Instantiate,
                 Call::SetFormat(Bus::Output),
+                Call::SetMaxFramesPerSlice(REMOTE_IO_MAX_FRAMES_PER_SLICE),
                 Call::SetRender,
                 Call::Initialize
             ]
@@ -647,6 +664,10 @@ mod tests {
     fn a_step_refused_after_the_instance_took_the_unit_down_and_frees_the_render_once() {
         for (refused, op) in [
             (Call::SetFormat(Bus::Output), Op::SetFormat),
+            (
+                Call::SetMaxFramesPerSlice(REMOTE_IO_MAX_FRAMES_PER_SLICE),
+                Op::SetBufferFrames,
+            ),
             (Call::SetRender, Op::SetCallback),
             (Call::Initialize, Op::Initialize),
         ] {
@@ -683,7 +704,7 @@ mod tests {
         drop(unit);
 
         assert_eq!(
-            fake.calls()[4..],
+            fake.calls()[5..],
             [Call::Stop, Call::Uninitialize, Call::Dispose]
         );
         assert_eq!(held.dropped.load(Ordering::Acquire), 1);
@@ -699,7 +720,7 @@ mod tests {
         assert_eq!(unit.reformatted(stereo_float(44_100.0)), Ok(()));
 
         assert_eq!(
-            fake.calls()[4..],
+            fake.calls()[5..],
             [
                 Call::Stop,
                 Call::Uninitialize,

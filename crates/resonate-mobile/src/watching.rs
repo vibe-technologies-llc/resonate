@@ -15,8 +15,7 @@ use crate::{
     zoning::Zoned,
 };
 
-const COUNTED_EVERY_WHILE_PLAYING: Duration = Duration::from_secs(1);
-const COUNTED_EVERY_OTHERWISE: Duration = Duration::from_secs(2);
+const COUNTED_EVERY_WHILE_PLAYING: Duration = Duration::from_secs(2);
 
 #[uniffi::export(callback_interface)]
 pub trait PlayerWatch: Send + Sync {
@@ -117,10 +116,19 @@ pub(crate) fn keep(player: &Arc<MobilePlayer>, zone: ZoneId) {
 }
 
 pub(crate) fn watch(player: &Weak<MobilePlayer>, zone: ZoneId, events: &Receiver<Event>) {
-    let mut wait = COUNTED_EVERY_OTHERWISE;
+    let mut playing = player.upgrade().is_some_and(|held| {
+        held.playing
+            .player_of(zone)
+            .is_ok_and(|engine| engine.state().playback == PlaybackState::Playing)
+    });
     let mut failing = false;
+
     loop {
-        let arrived = events.recv_timeout(wait);
+        let arrived = if playing {
+            events.recv_timeout(COUNTED_EVERY_WHILE_PLAYING)
+        } else {
+            events.recv().map_err(|_| RecvTimeoutError::Disconnected)
+        };
         let Some(player) = player.upgrade() else {
             return;
         };
@@ -133,11 +141,7 @@ pub(crate) fn watch(player: &Weak<MobilePlayer>, zone: ZoneId, events: &Receiver
         match absorbed.and_then(|()| player.counted_now(zone)) {
             Ok(playback) => {
                 failing = false;
-                wait = if playback == PlaybackState::Playing {
-                    COUNTED_EVERY_WHILE_PLAYING
-                } else {
-                    COUNTED_EVERY_OTHERWISE
-                };
+                playing = playback == PlaybackState::Playing;
             }
             Err(Error::Closed | Error::NoZone { .. }) => return,
             Err(error) => {

@@ -12,9 +12,10 @@ use objc2_audio_toolbox::{
     AudioOutputUnitStop, AudioUnit, AudioUnitGetProperty, AudioUnitInitialize,
     AudioUnitSetProperty, AudioUnitUninitialize, kAudioOutputUnitProperty_CurrentDevice,
     kAudioOutputUnitProperty_EnableIO, kAudioOutputUnitProperty_SetInputCallback,
-    kAudioUnitManufacturer_Apple, kAudioUnitProperty_SetRenderCallback,
-    kAudioUnitProperty_StreamFormat, kAudioUnitScope_Global, kAudioUnitScope_Input,
-    kAudioUnitScope_Output, kAudioUnitSubType_HALOutput, kAudioUnitType_Output,
+    kAudioUnitManufacturer_Apple, kAudioUnitProperty_MaximumFramesPerSlice,
+    kAudioUnitProperty_SetRenderCallback, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Global,
+    kAudioUnitScope_Input, kAudioUnitScope_Output, kAudioUnitSubType_HALOutput,
+    kAudioUnitType_Output,
 };
 use objc2_core_audio_types::AudioStreamBasicDescription;
 
@@ -171,6 +172,15 @@ impl Toolbox for AudioToolbox {
             0 => Ok(unsafe { format.assume_init() }),
             refused => Err(refused),
         }
+    }
+
+    fn set_max_frames_per_slice(&self, unit: AudioUnit, frames: u32) -> i32 {
+        Self::set(
+            unit,
+            kAudioUnitProperty_MaximumFramesPerSlice,
+            Place::OF_THE_UNIT,
+            &frames,
+        )
     }
 
     fn set_render(&self, unit: AudioUnit, rendered: NonNull<Rendered>) -> i32 {

@@ -7,16 +7,15 @@ use super::oboe_state::Claim;
 
 pub(crate) const OPEN_WITHIN: Duration = Duration::from_secs(3);
 const DRAINING_POLL: Duration = Duration::from_millis(10);
-const STREAMING_POLL: Duration = Duration::from_millis(100);
-const FAILURE_POLL: Duration = Duration::from_millis(500);
+const STREAMING_POLL: Duration = Duration::from_secs(1);
 
-pub(crate) fn between_commands(state: StreamState, draining: bool) -> Duration {
+pub(crate) fn between_commands(state: StreamState, draining: bool) -> Option<Duration> {
     if draining {
-        DRAINING_POLL
+        Some(DRAINING_POLL)
     } else if state == StreamState::Streaming {
-        STREAMING_POLL
+        Some(STREAMING_POLL)
     } else {
-        FAILURE_POLL
+        None
     }
 }
 
@@ -144,13 +143,13 @@ mod tests {
     }
 
     #[test]
-    fn a_stream_not_streaming_wakes_least_often_and_a_draining_one_most() {
+    fn a_stream_not_streaming_rests_until_told_and_a_draining_one_wakes_most() {
         let paused = between_commands(StreamState::Paused, false);
         let streaming = between_commands(StreamState::Streaming, false);
         let draining = between_commands(StreamState::Streaming, true);
 
+        assert_eq!(paused, None);
         assert!(draining < streaming);
-        assert!(streaming < paused);
-        assert!(paused <= Duration::from_secs(1));
+        assert!(streaming.is_some());
     }
 }

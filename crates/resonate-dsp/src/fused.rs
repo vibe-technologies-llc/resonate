@@ -1,4 +1,4 @@
-const FUSES: bool = cfg!(target_feature = "fma");
+const FUSES: bool = cfg!(any(target_feature = "fma", target_arch = "aarch64"));
 
 #[inline(always)]
 pub(crate) fn multiply_add(multiplied: f64, by: f64, added: f64) -> f64 {

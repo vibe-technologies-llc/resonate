@@ -24,7 +24,7 @@ impl MobilePlayer {
             .current
             .map(|track| track.id)
             .or_else(|| row_being_opened(state, rows))
-            .and_then(|id| self.queue_track(rows, id));
+            .and_then(|id| self.queue_track(rows, state.queue_position, id));
         let duration_ms = state
             .current
             .and_then(|track| {

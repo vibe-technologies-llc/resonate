@@ -1,10 +1,13 @@
-use std::{borrow::Cow, sync::Arc};
+use std::{
+    borrow::Cow,
+    sync::{Arc, atomic::Ordering},
+};
 
 use resonate_core::Frames;
 
 use super::{Engine, digest_is_due, output::Output};
 use crate::{
-    OutputSettings, PlaybackState, PlayerState, Sleeping, Tapped, TrackState, TransportState,
+    Event, OutputSettings, PlaybackState, PlayerState, Sleeping, Tapped, TrackState, TransportState,
 };
 
 impl Engine {
@@ -78,23 +81,33 @@ impl Engine {
         self.publish_settings();
         self.publish_tap();
 
-        *self.published.state.write() = PlayerState {
-            playback,
-            current,
-            volume: self.heard_volume(),
-            repeat: self.queue.repeat(),
-            skip_under_repeat: self.config.skip_under_repeat,
-            previous_restarts: self.config.previous_restarts,
-            shuffle: self.queue.shuffle(),
-            smart_shuffle: self.queue.smart_shuffle(),
-            queue_position: self.queue.cursor(),
-            loaded_position: self.queue.position(),
-            queue_len: self.queue.len(),
-            queue_stamp: self.queue.playing_from(),
-            seeks: self.seeks,
-            sleeping: self.sleep.map(Sleeping::published),
-            output: self.output.as_ref().map(|output| output.status),
+        let previous = {
+            let mut state = self.published.state.write();
+
+            let previous = state.playback;
+
+            *state = PlayerState {
+                playback,
+                current,
+                volume: self.heard_volume(),
+                repeat: self.queue.repeat(),
+                skip_under_repeat: self.config.skip_under_repeat,
+                previous_restarts: self.config.previous_restarts,
+                shuffle: self.queue.shuffle(),
+                smart_shuffle: self.queue.smart_shuffle(),
+                queue_position: self.queue.cursor(),
+                loaded_position: self.queue.position(),
+                queue_len: self.queue.len(),
+                queue_stamp: self.queue.playing_from(),
+                seeks: self.seeks,
+                sleeping: self.sleep.map(Sleeping::published),
+                output: self.output.as_ref().map(|output| output.status),
+            };
+            previous
         };
+        if previous != playback {
+            self.emit(Event::PlaybackChanged(playback));
+        }
     }
 
     fn publish_tap(&self) {
@@ -102,6 +115,10 @@ impl Engine {
 
         if !self.published.tap.read().is(&tapped) {
             *self.published.tap.write() = tapped;
+        }
+
+        if !self.published.listening.load(Ordering::Relaxed) {
+            return;
         }
 
         let moving = matches!(

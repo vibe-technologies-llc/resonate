@@ -144,6 +144,8 @@ impl GainStage {
                 *slot = scaled.clamp(-1.0, 1.0);
             }
             self.clamped = self.clamped.saturating_add(past);
+        } else if self.amplitude == 1.0 {
+            made.copy_from_slice(taken);
         } else {
             for (sample, slot) in taken.iter().zip(made.iter_mut()) {
                 *slot = sample * amplitude;

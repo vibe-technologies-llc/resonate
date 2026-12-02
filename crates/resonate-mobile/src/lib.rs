@@ -903,8 +903,11 @@ impl MobilePlayer {
             .collect())
     }
 
-    fn queue_track(&self, rows: &QueueRows, id: TrackId) -> Option<Track> {
-        let item = rows.iter().find(|item| item.id == id)?;
+    fn queue_track(&self, rows: &QueueRows, at: Option<usize>, id: TrackId) -> Option<Track> {
+        let item = at
+            .and_then(|index| rows.get(index))
+            .filter(|item| item.id == id)
+            .or_else(|| rows.iter().find(|item| item.id == id))?;
 
         if served::Served::names(&item.location) {
             return Some(self.served.track_of(item));

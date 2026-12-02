@@ -2,7 +2,7 @@ use std::{
     collections::{BTreeMap, VecDeque},
     fs,
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
     thread::{self, JoinHandle},
@@ -627,15 +627,13 @@ impl Shelf {
     }
 }
 
-pub(crate) struct Catalog {
-    shelf: Arc<Shelf>,
+struct Pool {
     wanted: Option<Asking>,
     readers: Vec<JoinHandle<()>>,
 }
 
-impl Catalog {
-    pub(crate) fn new(sources: Arc<Sources>) -> Self {
-        let shelf = Arc::new(Shelf::default());
+impl Pool {
+    fn start(shelf: Arc<Shelf>, sources: Arc<Sources>) -> Option<Self> {
         let (tags, tags_asked) = bounded(ROWS_ASKED);
         let (art, art_asked) = bounded(PICTURES_ASKED);
         let (look, look_asked) = bounded(LOOKS_ASKED);
@@ -664,16 +662,36 @@ impl Catalog {
 
         if readers.is_empty() {
             tracing::warn!("no tag reader started; a queued row keeps its file name");
-            return Self {
-                shelf,
-                wanted: None,
-                readers,
-            };
+            return None;
         }
-        Self {
-            shelf,
+        Some(Self {
             wanted: Some(Asking { tags, art, look }),
             readers,
+        })
+    }
+}
+
+impl Drop for Pool {
+    fn drop(&mut self) {
+        drop(self.wanted.take());
+        for reader in self.readers.drain(..) {
+            let _ = reader.join();
+        }
+    }
+}
+
+pub(crate) struct Catalog {
+    shelf: Arc<Shelf>,
+    sources: Arc<Sources>,
+    pool: OnceLock<Option<Pool>>,
+}
+
+impl Catalog {
+    pub(crate) fn new(sources: Arc<Sources>) -> Self {
+        Self {
+            shelf: Arc::new(Shelf::default()),
+            sources,
+            pool: OnceLock::new(),
         }
     }
 
@@ -775,18 +793,17 @@ impl Catalog {
     }
 
     fn send(&self, wanted: Wanted) -> Sent {
-        self.wanted
+        self.pool
+            .get_or_init(|| Pool::start(Arc::clone(&self.shelf), Arc::clone(&self.sources)))
             .as_ref()
+            .and_then(|pool| pool.wanted.as_ref())
             .map_or(Sent::NoReader, |reader| reader.send(wanted))
     }
 }
 
 impl Drop for Catalog {
     fn drop(&mut self) {
-        drop(self.wanted.take());
-        for reader in self.readers.drain(..) {
-            let _ = reader.join();
-        }
+        drop(self.pool.take());
     }
 }
 

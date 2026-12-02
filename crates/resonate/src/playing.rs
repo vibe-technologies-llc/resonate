@@ -654,6 +654,7 @@ fn announce(event: Event, player: &Player) -> bool {
             told!("{}", words::main::rejected(format!("{command:?}")));
             report(&error);
         }
+        Event::PlaybackChanged(_) => {}
         Event::QueueFinished => return true,
     }
     false
