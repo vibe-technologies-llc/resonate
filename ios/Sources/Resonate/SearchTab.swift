@@ -222,16 +222,6 @@ struct LibraryFindings: View, Equatable {
 
     var body: some View {
         if search.matchedNothing {
-            if let meant = search.found.didYouMean {
-                Button { search.text = meant } label: {
-                    Label {
-                        Text(NothingFound.meaning(meant))
-                    } icon: {
-                        Image(systemName: "text.magnifyingglass")
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
             Text(said("search.library.nothing", said("common.quoted", search.answered)))
                 .foregroundStyle(.secondary)
                 .listRowSeparator(.hidden)

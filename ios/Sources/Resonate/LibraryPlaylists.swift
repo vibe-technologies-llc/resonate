@@ -35,7 +35,7 @@ struct LibraryPlaylists: View {
                 }
                 Group {
                     ShelfHeader(title: said("library.playlists.yours")) {
-                        if features.playlists.count > 1 { PlaylistOrderButton(order: $library.playlistOrder) }
+                        if features.playlists.count > 1 { PlaylistOrderMenu(order: $library.playlistOrder) }
                     }
                     if playlists.isEmpty {
                         none(asked: asked, folded: folded)

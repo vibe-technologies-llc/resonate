@@ -2,7 +2,7 @@ import ResonateLogic
 import ResonateNative
 import SwiftUI
 
-private let highResolutionRate: UInt32 = 88_200
+let highResolutionRate: UInt32 = 88_200
 
 struct ToolRow: View {
     @ScaledMetric(relativeTo: .body) private var iconColumn: CGFloat = 28
@@ -58,7 +58,7 @@ struct LibraryToolsView: View {
                 NavigationLink(value: Destination.identicalSongs) {
                     ToolRow(title: said("tools.identical"), detail: said("tools.identical.detail"), symbol: "square.on.square")
                 }
-                Button { navigation.filters = true } label: {
+                FilterMenu(includingOrder: true) {
                     ToolRow(title: said("filter.title"), detail: said("tools.filter.detail"), symbol: "line.3.horizontal.decrease.circle")
                 }
             }
@@ -687,163 +687,5 @@ struct SuggestedMixCard: View {
                 library.report(error)
             }
         }
-    }
-}
-
-struct FilterSheet: View {
-    @Environment(Library.self) private var library
-    @Environment(\.dismiss) private var dismiss
-    @State private var filter = SongBrowsing.defaultFilter
-    @State private var genres: [String] = []
-    @State private var artists: [String] = []
-    @State private var albums: [String] = []
-    @State private var discarding = false
-    @State private var seeded = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                CataloguePicker(title: said("filter.genre"), choice: $filter.genre, names: genres)
-                CataloguePicker(title: said("filter.artist"), choice: $filter.artist, names: artists)
-                CataloguePicker(title: said("filter.album"), choice: $filter.album, names: albums)
-                Toggle("filter.favourites-only", isOn: $filter.favourites)
-                Toggle("filter.unplayed-only", isOn: $filter.unplayed)
-                Toggle("filter.high-resolution-only", isOn: Binding(
-                    get: { filter.minimumRate >= highResolutionRate },
-                    set: { filter.minimumRate = $0 ? highResolutionRate : 0 }
-                ))
-                Stepper(filter.minimumBits == 0 ? said("filter.bits.any") : said("filter.bits.at-least", Int(filter.minimumBits)), value: $filter.minimumBits, in: 0...32, step: 8)
-                OrderPicker(order: $filter.order)
-                Toggle("filter.descending", isOn: $filter.descending)
-                Section {
-                    Button("filter.reset", role: .destructive) { filter = SongBrowsing.defaultFilter }
-                        .disabled(filter == SongBrowsing.defaultFilter)
-                }
-            }
-            .navigationTitle("filter.title")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) {
-                        if filter == library.filter { dismiss() } else { discarding = true }
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("filter.apply") {
-                        library.setFilter(filter)
-                        dismiss()
-                    }
-                }
-            }
-            .onAppear {
-                guard !seeded else { return }
-                seeded = true
-                filter = library.filter
-            }
-            .task { await readNames() }
-        }
-        .keepingEditsUnlessDiscarded(filter != library.filter, asking: $discarding) { dismiss() }
-    }
-
-    private func readNames() async {
-        let tracks = library.allTracks
-        let titles = library.albums.map(\.title)
-        let (genres, artists, albums) = await Task.detached(priority: .userInitiated) {
-            (FilterSheet.distinct(tracks.map(\.genre)), FilterSheet.distinct(tracks.map(\.artist)), FilterSheet.distinct(titles))
-        }.value
-        self.genres = genres
-        self.artists = artists
-        self.albums = albums
-    }
-
-    nonisolated private static func distinct(_ names: [String]) -> [String] {
-        var seen = Set<String>()
-        var folded = Set<String>()
-        return names
-            .filter { !$0.isEmpty && seen.insert($0).inserted && folded.insert($0.searchFolded).inserted }
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    }
-}
-
-struct OrderPicker: View {
-    @Binding var order: TrackOrder
-
-    var body: some View {
-        NavigationLink {
-            OrderChoices(selection: $order)
-        } label: {
-            LabeledContent("filter.sort-by", value: order.title)
-        }
-    }
-}
-
-private struct OrderChoices: View {
-    @Environment(\.dismiss) private var dismiss
-    @Binding var selection: TrackOrder
-
-    var body: some View {
-        List {
-            ForEach(FilterChip.orderNames, id: \.0) { order, title in
-                OrderRow(title: title, symbol: order.symbol, chosen: selection == order) {
-                    selection = order
-                    dismiss()
-                }
-            }
-        }
-        .navigationTitle("filter.sort-by")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct CataloguePicker: View {
-    let title: String
-    @Binding var choice: String
-    let names: [String]
-
-    var body: some View {
-        NavigationLink {
-            CatalogueChoices(title: title, choice: $choice, names: names)
-        } label: {
-            LabeledContent(title, value: choice.isEmpty ? said("filter.any") : choice)
-        }
-    }
-}
-
-private struct CatalogueChoices: View {
-    @Environment(\.dismiss) private var dismiss
-    let title: String
-    @Binding var choice: String
-    let names: [String]
-
-    var body: some View {
-        List {
-            row(said("filter.any"), choosing: "")
-            if !choice.isEmpty, !names.contains(choice) {
-                row(choice, choosing: choice)
-            }
-            ForEach(names, id: \.self) { row($0, choosing: $0) }
-        }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func row(_ label: String, choosing name: String) -> some View {
-        Button {
-            choice = name
-            dismiss()
-        } label: {
-            HStack {
-                Text(label).foregroundStyle(.primary)
-                Spacer(minLength: 0)
-                if choice == name {
-                    Image(systemName: "checkmark")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                }
-            }
-            .contentShape(.rect)
-        }
-        .accessibilityAddTraits(choice == name ? .isSelected : [])
     }
 }

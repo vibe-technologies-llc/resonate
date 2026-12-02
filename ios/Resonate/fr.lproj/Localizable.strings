@@ -265,7 +265,6 @@
 "favourites.title" = "Favoris";
 "filter.album" = "Album";
 "filter.any" = "Toutes";
-"filter.apply" = "Appliquer";
 "filter.artist" = "Artiste";
 "filter.bits.any" = "N’importe quelle profondeur de bits";
 "filter.bits.at-least" = "Au moins %lldbit";
@@ -1120,7 +1119,6 @@
 "search.browse" = "Parcourir";
 "search.browse.high-resolution" = "Haute résolution";
 "search.browse.never-heard" = "Jamais entendu";
-"search.did-you-mean" = "Vous vouliez dire %@ ?";
 "search.heading.library" = "Bibliothèque";
 "search.heading.online" = "En ligne";
 "search.library.nothing" = "Pas de correspondance pour %@";

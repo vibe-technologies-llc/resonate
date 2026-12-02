@@ -59,7 +59,6 @@ final class Navigation {
     var choosingFolder = false
     var sleepTimer = false
     var zones = false
-    var filters = false
     var listening = false
     var tagging: TagEditing?
     var versioning: VersionsOf?
@@ -304,9 +303,6 @@ struct RootView: View {
         .modifier(PlaylistPickerHost(insidePlayer: false))
         .modifier(SleepTimerPresentation(insidePlayer: false))
         .modifier(ZonesPresentation(insidePlayer: false))
-        .sheet(isPresented: $navigation.filters) {
-            FilterSheet().sheetSized(.long)
-        }
         .sheet(item: $navigation.tagging) { editing in
             TagEditorSheet(tracks: editing.tracks).sheetSized(.long)
         }
@@ -354,7 +350,6 @@ struct RootView: View {
             navigation.nowPlaying = false
             navigation.sleepTimer = false
             navigation.zones = false
-            navigation.filters = false
             navigation.listening = false
             navigation.choosingFolder = false
             navigation.tagging = nil

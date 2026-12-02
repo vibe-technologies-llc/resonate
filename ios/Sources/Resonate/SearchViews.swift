@@ -257,25 +257,7 @@ struct NothingFound: View {
     var kind = "songs"
 
     var body: some View {
-        if let meant = search.found.didYouMean {
-            Button { search.text = meant } label: {
-                Label {
-                    Text(Self.meaning(meant))
-                } icon: {
-                    Image(systemName: "text.magnifyingglass")
-                        .accessibilityHidden(true)
-                }
-            }
-        }
         NoneMatch(kind: kind, query: search.answered, symbol: "magnifyingglass")
-    }
-
-    static func meaning(_ meant: String) -> AttributedString {
-        var asked = AttributedString(said("search.did-you-mean", meant))
-        if let shown = asked.range(of: meant) {
-            asked[shown].inlinePresentationIntent = .stronglyEmphasized
-        }
-        return asked
     }
 }
 

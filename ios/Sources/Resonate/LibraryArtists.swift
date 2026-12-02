@@ -21,7 +21,7 @@ struct ArtistRows: View {
         let artists = library.artists
         List {
             ShelfHeader(title: said("counted.artists", artists.count)) {
-                CollectionOrderButton(shelf: .artists)
+                CollectionOrderMenu(shelf: .artists)
             }
             .listRowSeparator(.hidden)
             .themedRows()

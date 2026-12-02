@@ -18,105 +18,29 @@ struct MoreRows: View {
     }
 }
 
-struct OrderChoice<Order: Hashable>: Identifiable {
+struct OrderOption<Order: Hashable>: View {
+    @Binding var selection: Order
     let order: Order
     let title: String
     let symbol: String
 
-    var id: Order { order }
-}
-
-struct OrderRow: View {
-    let title: String
-    let symbol: String
-    let chosen: Bool
-    let choose: () -> Void
-
     var body: some View {
-        Button(action: choose) {
-            HStack {
-                Label {
-                    Text(title).foregroundStyle(.primary)
-                } icon: {
-                    Image(systemName: symbol)
-                        .foregroundStyle(chosen ? Color.worn : Color.secondary)
-                        .accessibilityHidden(true)
-                }
-                Spacer(minLength: 0)
-                if chosen {
-                    Image(systemName: "checkmark")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                }
-            }
-            .contentShape(.rect)
+        let chosen = selection == order
+        Button {
+            selection = order
+        } label: {
+            Label(title, systemImage: chosen ? "checkmark" : symbol)
         }
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
-struct OrderSheet<Order: Hashable>: View {
-    @Environment(\.dismiss) private var dismiss
-    @Binding var selection: Order
-    let choices: [OrderChoice<Order>]
+struct DescendingOption: View {
+    @Binding var descending: Bool
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ForEach(choices) { choice in
-                        OrderRow(title: choice.title, symbol: choice.symbol, chosen: selection == choice.order) {
-                            if selection != choice.order { selection = choice.order }
-                            dismiss()
-                        }
-                    }
-                }
-            }
-            .navigationTitle("filter.sort-by")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
-            }
-        }
-    }
-}
-
-struct SongOrderSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Binding var ordering: SongOrdering
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ForEach(FilterChip.orderNames, id: \.0) { order, title in
-                        OrderRow(title: title, symbol: order.symbol, chosen: ordering.order == order) {
-                            if ordering.order != order { ordering.order = order }
-                        }
-                    }
-                }
-                Section {
-                    Toggle(isOn: $ordering.descending) {
-                        Label {
-                            Text("filter.descending")
-                        } icon: {
-                            Image(systemName: "arrow.down")
-                                .foregroundStyle(ordering.descending ? Color.worn : Color.secondary)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
-            }
-            .navigationTitle("filter.sort-by")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done", role: .confirm) { dismiss() }
-                }
-            }
+        Section {
+            Toggle("filter.descending", systemImage: "arrow.down", isOn: $descending)
         }
     }
 }
@@ -143,92 +67,61 @@ extension CollectionOrder {
     }
 }
 
-struct CollectionOrderButton: View {
+struct CollectionOrderMenu: View {
     @Environment(Library.self) private var library
     let shelf: LibraryShelf
-    @State private var sorting = false
 
     var body: some View {
         @Bindable var library = library
         let order = shelf == .albums ? $library.albumOrder : $library.artistOrder
-        let choices = shelf.orders.map { OrderChoice(order: $0, title: $0.title, symbol: $0.symbol) }
-        Button {
-            sorting = true
+        Menu {
+            ForEach(shelf.orders, id: \.self) { offered in
+                OrderOption(selection: order, order: offered, title: offered.title, symbol: offered.symbol)
+            }
         } label: {
-            ShelfChip(title: order.wrappedValue.title, symbol: "arrow.up.arrow.down")
+            ShelfChip(title: order.wrappedValue.title, symbol: "arrow.up.arrow.down", opens: true)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("filter.sort-by")
         .accessibilityValue(order.wrappedValue.title)
-        .sheet(isPresented: $sorting) {
-            OrderSheet(selection: order, choices: choices)
-                .sheetSized()
-                .presentationDetents([.medium, .large])
-        }
-        .onChange(of: library.erasing) { _, erasing in
-            if erasing { sorting = false }
-        }
     }
 }
 
-struct SongOrderButton: View {
-    @Environment(Library.self) private var library
+struct SongOrderMenu: View {
     @Binding var ordering: SongOrdering
     var asChip = false
-    @State private var sorting = false
 
     var body: some View {
         let title = ordering.order.title
-        Group {
+        Menu {
+            ForEach(FilterChip.orderNames, id: \.1) { order, title in
+                OrderOption(selection: $ordering.order, order: order, title: title, symbol: order.symbol)
+            }
+            DescendingOption(descending: $ordering.descending)
+        } label: {
             if asChip {
-                Button {
-                    sorting = true
-                } label: {
-                    ShelfChip(title: title, symbol: ordering.descending ? "arrow.down" : "arrow.up")
-                }
-                .buttonStyle(.plain)
+                ShelfChip(title: title, symbol: ordering.descending ? "arrow.down" : "arrow.up", opens: true)
             } else {
-                Button {
-                    sorting = true
-                } label: {
-                    Label("filter.sort-by", systemImage: "arrow.up.arrow.down")
-                }
+                Label("filter.sort-by", systemImage: "arrow.up.arrow.down")
             }
         }
         .accessibilityLabel("filter.sort-by")
         .accessibilityValue(ordering.descending ? said("order.descending", title) : said("order.ascending", title))
-        .sheet(isPresented: $sorting) {
-            SongOrderSheet(ordering: $ordering).sheetSized()
-        }
-        .onChange(of: library.erasing) { _, erasing in
-            if erasing { sorting = false }
-        }
     }
 }
 
-struct PlaylistOrderButton: View {
-    @Environment(Library.self) private var library
+struct PlaylistOrderMenu: View {
     @Binding var order: PlaylistOrder
-    @State private var sorting = false
 
     var body: some View {
-        let choices = PlaylistOrder.allCases.map { OrderChoice(order: $0, title: $0.title, symbol: $0.symbol) }
-        Button {
-            sorting = true
+        Menu {
+            ForEach(PlaylistOrder.allCases, id: \.self) { option in
+                OrderOption(selection: $order, order: option, title: option.title, symbol: option.symbol)
+            }
         } label: {
-            ShelfChip(title: order.title, symbol: "arrow.up.arrow.down")
+            ShelfChip(title: order.title, symbol: "arrow.up.arrow.down", opens: true)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel("filter.sort-by")
         .accessibilityValue(order.title)
-        .sheet(isPresented: $sorting) {
-            OrderSheet(selection: $order, choices: choices)
-                .sheetSized()
-                .presentationDetents([.medium, .large])
-        }
-        .onChange(of: library.erasing) { _, erasing in
-            if erasing { sorting = false }
-        }
     }
 }
 
@@ -236,6 +129,7 @@ struct ShelfChip: View {
     @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 34
     let title: String
     let symbol: String
+    var opens = false
     var lit = false
 
     var body: some View {
@@ -244,6 +138,12 @@ struct ShelfChip: View {
                 .font(.footnote.weight(.semibold))
                 .accessibilityHidden(true)
             Text(title).titleLines()
+            if opens {
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
         }
         .font(.subheadline.weight(.medium))
         .foregroundStyle(lit ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
@@ -305,23 +205,232 @@ struct FilterToken: View {
     }
 }
 
-struct FilterButton: View {
+struct FilterNames: Equatable, Sendable {
+    var genres: [String] = []
+    var artists: [String] = []
+    var albums: [String] = []
+
+    nonisolated static func distinct(_ names: [String]) -> [String] {
+        var seen = Set<String>()
+        var folded = Set<String>()
+        return names
+            .filter { !$0.isEmpty && seen.insert($0).inserted && folded.insert($0.searchFolded).inserted }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+}
+
+private struct FilterNamesReader: View {
     @Environment(Library.self) private var library
-    @Environment(Navigation.self) private var navigation
+    @Binding var names: FilterNames
 
     var body: some View {
-        let parts = FilterChip.parts(of: library.filter).count
+        Color.clear
+            .task(id: library.catalogEpoch) {
+                let tracks = library.allTracks
+                let titles = library.albums.map(\.title)
+                let read = await Task.detached(priority: .userInitiated) {
+                    FilterNames(
+                        genres: FilterNames.distinct(tracks.map(\.genre)),
+                        artists: FilterNames.distinct(tracks.map(\.artist)),
+                        albums: FilterNames.distinct(titles)
+                    )
+                }.value
+                if read != names { names = read }
+            }
+    }
+}
+
+private struct FilterChoiceOption: View {
+    @Binding var choice: String
+    let value: String
+    let title: String
+
+    var body: some View {
+        let chosen = choice == value
         Button {
-            navigation.filters = true
+            if choice != value { choice = value }
         } label: {
-            ShelfChip(
-                title: parts == 0 ? said("library.filters") : said("library.filters.counted", parts),
-                symbol: "line.3.horizontal.decrease",
-                lit: parts > 0
-            )
+            if chosen {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
         }
-        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+private struct FilterChoiceMenu: View {
+    let title: String
+    let activeTitle: String
+    let symbol: String
+    @Binding var choice: String
+    let names: [String]
+
+    var body: some View {
+        Menu {
+            FilterChoiceOption(choice: $choice, value: "", title: said("filter.any"))
+            if !choice.isEmpty, !names.contains(choice) {
+                FilterChoiceOption(choice: $choice, value: choice, title: choice)
+            }
+            ForEach(names, id: \.self) { name in
+                FilterChoiceOption(choice: $choice, value: name, title: name)
+            }
+        } label: {
+            Label(choice.isEmpty ? title : activeTitle, systemImage: symbol)
+        }
+    }
+}
+
+struct FilterChipLabel: View {
+    let parts: Int
+
+    var body: some View {
+        ShelfChip(
+            title: parts == 0 ? said("library.filters") : said("library.filters.counted", parts),
+            symbol: "line.3.horizontal.decrease",
+            opens: true,
+            lit: parts > 0
+        )
+    }
+}
+
+struct FilterMenu<Trigger: View>: View {
+    private static var bitDepths: [UInt32] { [0, 8, 16, 24, 32] }
+
+    @Environment(Library.self) private var library
+    @State private var names = FilterNames()
+    let includingOrder: Bool
+    private let trigger: (Int) -> Trigger
+
+    init(includingOrder: Bool = false, @ViewBuilder trigger: @escaping () -> Trigger) {
+        self.includingOrder = includingOrder
+        self.trigger = { _ in trigger() }
+    }
+
+    var body: some View {
+        let filter = library.filter
+        let parts = FilterChip.parts(of: filter)
+        let canReset = includingOrder ? filter != SongBrowsing.defaultFilter : !parts.isEmpty
+        Menu {
+            Section {
+                Toggle("filter.favourites-only", systemImage: "heart", isOn: binding(\.favourites))
+                Toggle("filter.unplayed-only", systemImage: "play.slash", isOn: binding(\.unplayed))
+                Toggle("filter.high-resolution-only", systemImage: "waveform", isOn: highResolution)
+            }
+            Section {
+                if !names.genres.isEmpty || !filter.genre.isEmpty {
+                    FilterChoiceMenu(
+                        title: said("filter.genre"),
+                        activeTitle: said("filter.chip.genre", filter.genre),
+                        symbol: "guitars",
+                        choice: binding(\.genre),
+                        names: names.genres
+                    )
+                }
+                if !names.artists.isEmpty || !filter.artist.isEmpty {
+                    FilterChoiceMenu(
+                        title: said("filter.artist"),
+                        activeTitle: said("filter.chip.artist", filter.artist),
+                        symbol: "music.mic",
+                        choice: binding(\.artist),
+                        names: names.artists
+                    )
+                }
+                if !names.albums.isEmpty || !filter.album.isEmpty {
+                    FilterChoiceMenu(
+                        title: said("filter.album"),
+                        activeTitle: said("filter.chip.album", filter.album),
+                        symbol: "square.stack",
+                        choice: binding(\.album),
+                        names: names.albums
+                    )
+                }
+                Menu {
+                    ForEach(Self.bitDepths, id: \.self) { bits in
+                        let chosen = filter.minimumBits == bits
+                        Button {
+                            var updated = library.filter
+                            guard updated.minimumBits != bits else { return }
+                            updated.minimumBits = bits
+                            library.setFilter(updated)
+                        } label: {
+                            if chosen {
+                                Label(Self.bitsTitle(bits), systemImage: "checkmark")
+                            } else {
+                                Text(Self.bitsTitle(bits))
+                            }
+                        }
+                        .accessibilityAddTraits(chosen ? .isSelected : [])
+                    }
+                } label: {
+                    Label(Self.bitsTitle(filter.minimumBits), systemImage: "slider.horizontal.3")
+                }
+            }
+            if includingOrder {
+                Section {
+                    Menu {
+                        ForEach(FilterChip.orderNames, id: \.1) { order, title in
+                            OrderOption(selection: binding(\.order), order: order, title: title, symbol: order.symbol)
+                        }
+                        DescendingOption(descending: binding(\.descending))
+                    } label: {
+                        Label("filter.sort-by", systemImage: "arrow.up.arrow.down")
+                    }
+                }
+            }
+            if canReset {
+                Section {
+                    Button("filter.reset", systemImage: "arrow.counterclockwise", role: .destructive) {
+                        if includingOrder {
+                            library.setFilter(SongBrowsing.defaultFilter)
+                        } else {
+                            library.setFilter(parts.reduce(filter) { $1.cleared(from: $0) })
+                        }
+                    }
+                }
+            }
+        } label: {
+            trigger(parts.count)
+        }
         .accessibilityHint("filter.title")
+        .background { FilterNamesReader(names: $names) }
+    }
+
+    private func binding<Value: Equatable>(_ keyPath: WritableKeyPath<TrackFilter, Value>) -> Binding<Value> {
+        Binding(
+            get: { library.filter[keyPath: keyPath] },
+            set: { value in
+                var updated = library.filter
+                guard updated[keyPath: keyPath] != value else { return }
+                updated[keyPath: keyPath] = value
+                library.setFilter(updated)
+            }
+        )
+    }
+
+    private var highResolution: Binding<Bool> {
+        Binding(
+            get: { library.filter.minimumRate >= highResolutionRate },
+            set: { enabled in
+                let rate: UInt32 = enabled ? highResolutionRate : 0
+                var updated = library.filter
+                guard updated.minimumRate != rate else { return }
+                updated.minimumRate = rate
+                library.setFilter(updated)
+            }
+        )
+    }
+
+    private static func bitsTitle(_ bits: UInt32) -> String {
+        bits == 0 ? said("filter.bits.any") : said("filter.bits.at-least", Int(bits))
+    }
+}
+
+extension FilterMenu where Trigger == FilterChipLabel {
+    init() {
+        includingOrder = false
+        trigger = { FilterChipLabel(parts: $0) }
     }
 }
 

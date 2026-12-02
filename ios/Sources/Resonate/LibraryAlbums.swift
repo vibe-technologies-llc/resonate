@@ -25,7 +25,7 @@ private struct AlbumsHeader: View {
     var body: some View {
         let asRows = library.features.albumsAsRows
         ShelfHeader(title: said("counted.albums", library.albums.count)) {
-            CollectionOrderButton(shelf: .albums)
+            CollectionOrderMenu(shelf: .albums)
             if !typeSize.isAccessibilitySize {
                 Button {
                     library.features.showAlbums(asRows: !asRows)
