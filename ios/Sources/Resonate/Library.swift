@@ -1500,15 +1500,15 @@ final class Library {
         let store = preferencesStore
         let curve = preferences?.equaliser ?? .flat
         Task { [weak self] in
-            let routes = (try? await Work.inOrder {
+            let routes = try? await Work.inOrder { () -> [OutputRoute] in
                 if bound {
                     store.bind(route, to: curve)
                 } else {
                     store.unbind(route)
                 }
                 return store.boundRoutes()
-            }) ?? []
-            guard let self else { return }
+            }
+            guard let self, let routes else { return }
             boundRoutes = routes
             if !bound { followRoute() }
         }
@@ -1537,11 +1537,11 @@ final class Library {
         dismissStatus()
         let store = preferencesStore
         Task { [weak self] in
-            let routes = (try? await Work.inOrder {
+            let routes = try? await Work.inOrder { () -> [OutputRoute] in
                 store.bind(forgotten.route, to: forgotten.curve)
                 return store.boundRoutes()
-            }) ?? []
-            guard let self else { return }
+            }
+            guard let self, let routes else { return }
             boundRoutes = routes
             if forgotten.route.id == route?.id { followRoute() }
             notice(said("equaliser.route.restored", forgotten.route.name))

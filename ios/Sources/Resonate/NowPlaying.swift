@@ -10,7 +10,7 @@ import UIKit
 final class NowPlaying {
     private static let scaleWithoutAScreen: CGFloat = 3
     private static let secondsPerMillisecond = 0.001
-    private static let playbackBufferDuration: TimeInterval = 2048.0 / 44_100.0
+    nonisolated private static let playbackBufferDuration: TimeInterval = 2048.0 / 44_100.0
     private static let rateSettles: [Duration] = [.milliseconds(250), .milliseconds(750), .seconds(2)]
     nonisolated private static let log = Logger(subsystem: "org.resonate.ios", category: "session")
     static let followsSongRateKey = "follow-song-rate"
