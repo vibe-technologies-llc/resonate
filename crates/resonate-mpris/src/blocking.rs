@@ -324,6 +324,7 @@ impl<S: Stream + Unpin> Iterator for Arrivals<S> {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl<S: Stream + Unpin> Arrivals<S> {
     pub(crate) fn next_with<T: Stream + Unpin>(&mut self, other: &mut Arrivals<T>) -> Option<()> {
         block_on(poll_fn(|context| {
@@ -339,7 +340,7 @@ impl<S: Stream + Unpin> Arrivals<S> {
 
 pub(crate) mod fdo {
     use zbus::{
-        fdo::{InterfacesAddedStream, ManagedObjects, NameLostStream, NameOwnerChangedStream},
+        fdo::{InterfacesAddedStream, ManagedObjects, NameLostStream},
         names::BusName,
         proxy::CacheProperties,
     };
@@ -356,10 +357,11 @@ pub(crate) mod fdo {
         pub(crate) fn receive_name_lost(&self) -> zbus::Result<Arrivals<NameLostStream>> {
             block_on(self.0.receive_name_lost()).map(Arrivals)
         }
+        #[cfg(target_os = "linux")]
         pub(crate) fn receive_name_owner_changed_of(
             &self,
             name: &str,
-        ) -> zbus::Result<Arrivals<NameOwnerChangedStream>> {
+        ) -> zbus::Result<Arrivals<zbus::fdo::NameOwnerChangedStream>> {
             block_on(self.0.receive_name_owner_changed_with_args(&[(0, name)])).map(Arrivals)
         }
 

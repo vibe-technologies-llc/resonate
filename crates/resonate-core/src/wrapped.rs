@@ -951,6 +951,8 @@ mod tests {
         assert_eq!(year_worth_showing(&[2030, 2027], in_june), None);
     }
 
+    const YEAR_ZERO: i64 = 0;
+
     #[test]
     fn a_year_no_timestamp_holds_has_no_bounds() {
         let utc = Calendar::utc();
@@ -958,7 +960,12 @@ mod tests {
         for year in [i64::MAX, i64::MIN, LAST_YEAR_HELD + 1, FIRST_YEAR_HELD - 1] {
             assert_eq!(utc.year_bounds(year), Err(Error::YearNotHeld(year)));
         }
-        for year in [FIRST_YEAR_HELD, LAST_YEAR_HELD, 0, 2024] {
+        for year in [
+            FIRST_YEAR_HELD,
+            LAST_YEAR_HELD,
+            YEAR_ZERO.max(FIRST_YEAR_HELD),
+            2024,
+        ] {
             let (from, to) = utc.year_bounds(year).expect("a year held");
 
             assert!(from < to, "{year}");

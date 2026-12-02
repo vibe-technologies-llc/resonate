@@ -30,17 +30,14 @@ use toml_edit::Item;
 #[cfg(feature = "ui")]
 use super::reading::tab;
 #[cfg(unix)]
-use super::{
-    places::entered_by_its_owner_alone,
-    writing::{STAGING_SUFFIX, followed},
-};
+use super::{places::entered_by_its_owner_alone, writing::STAGING_SUFFIX};
 use super::{
     places::{library_folder_for, windows_variable_for},
     reading::{
         SETTINGS_CATEGORIES, SETTINGS_CATEGORIES_SPELT_BEFORE, document, named_on_the_command_line,
         parse, settings_category,
     },
-    writing::{edit, write},
+    writing::{edit, followed, write},
     *,
 };
 use crate::{

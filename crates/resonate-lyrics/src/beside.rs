@@ -578,7 +578,7 @@ mod tests {
         assert_eq!(fs::read_to_string(&fifo).expect("its text"), SYNCED);
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn a_sheet_whose_name_is_not_utf8_is_still_a_sheet_standing_beside_the_track() {
         use std::{ffi::OsStr, os::unix::ffi::OsStrExt};

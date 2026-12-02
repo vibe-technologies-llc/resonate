@@ -282,8 +282,10 @@ fn every_path_a_crate_reads_above_itself_selects_that_crate() {
         let relative = source
             .strip_prefix(&root)
             .expect("under the root")
-            .to_string_lossy()
-            .into_owned();
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
         let Some(reader) = members
             .iter()
             .filter(|member| relative.starts_with(&format!("{}/", member.folder)))

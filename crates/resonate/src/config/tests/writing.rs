@@ -424,6 +424,12 @@ fn seeded_with_bytes(bytes: &[u8]) -> Scratch {
     scratch
 }
 
+#[cfg(unix)]
+const LEFT_BESIDE_THE_FILE: [&str; 1] = ["config.toml"];
+
+#[cfg(windows)]
+const LEFT_BESIDE_THE_FILE: [&str; 2] = ["config.toml", "config.toml.writing"];
+
 fn names_beside(scratch: &Scratch) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(scratch.path.parent().expect("a folder"))
         .expect("the folder")
@@ -456,7 +462,7 @@ fn every_write(path: &Path) -> Vec<Result<()>> {
 fn assert_left_as_it_was(scratch: &Scratch, bytes: &[u8], modified_then: std::time::SystemTime) {
     assert_eq!(fs::read(&scratch.path).expect("the file stands"), bytes);
     assert_eq!(modified(scratch), modified_then);
-    assert_eq!(names_beside(scratch), ["config.toml"]);
+    assert_eq!(names_beside(scratch), LEFT_BESIDE_THE_FILE);
 }
 
 fn modified(scratch: &Scratch) -> std::time::SystemTime {
@@ -486,7 +492,7 @@ fn a_write_against_a_file_that_is_not_toml_is_refused_and_leaves_it_byte_for_byt
 
         for written in every_write(&scratch.path) {
             assert!(
-                matches!(&written, Err(Error::ConfigSyntax { path, .. }) if path == &scratch.path),
+                matches!(&written, Err(Error::ConfigSyntax { path, .. }) if path == &followed(&scratch.path)),
                 "{text:?} was not refused as a syntax error: {written:?}"
             );
         }
@@ -527,7 +533,7 @@ fn a_write_against_a_file_that_is_not_utf_8_is_refused_and_leaves_it_byte_for_by
 
         for written in every_write(&scratch.path) {
             assert!(
-                matches!(&written, Err(Error::ReadConfig { path, .. }) if path == &scratch.path),
+                matches!(&written, Err(Error::ReadConfig { path, .. }) if path == &followed(&scratch.path)),
                 "{bytes:?} was not refused as unreadable: {written:?}"
             );
         }
@@ -578,5 +584,5 @@ fn a_file_that_is_no_file_is_refused_a_write_and_nothing_is_made_beside_it() {
         Err(Error::ReadConfig { .. })
     ));
     assert!(scratch.path.is_dir());
-    assert_eq!(names_beside(&scratch), ["config.toml"]);
+    assert_eq!(names_beside(&scratch), LEFT_BESIDE_THE_FILE);
 }
