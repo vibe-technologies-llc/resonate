@@ -434,8 +434,6 @@
 "library.playlists.none-matching" = "No playlists match “%@”";
 "library.playlists.yours" = "Your playlists";
 "library.reading" = "Reading your library";
-"library.scroller" = "Scroll position";
-"library.scroller.place" = "%1$lld of %2$lld";
 "library.search.clear" = "Clear search";
 "library.see-all" = "See all";
 "library.see-all.titled" = "See all %@";
@@ -570,9 +568,9 @@
 "listening-test.what-is-tested" = "What is tested";
 "listening-test.x-is-a" = "X is A";
 "listening-test.x-is-b" = "X is B";
-"listening.brief.hours" = "%lld h";
-"listening.brief.hours-minutes" = "%1$lld h %2$lld min";
-"listening.brief.minutes" = "%lld min";
+"listening.brief.hours" = "%lldh";
+"listening.brief.hours-minutes" = "%1$lldh %2$lldm";
+"listening.brief.minutes" = "%lldm";
 "listening.fact.run.caption" = "in a row";
 "listening.fact.songs-heard.caption" = "songs heard";
 "listening.fact.songs-heard.of" = "%1$lld of %2$lld";
@@ -1119,11 +1117,6 @@
 "search-history.keep" = "Keep search history";
 "search-history.keep.detail" = "Offer your recent searches again";
 "search-history.title" = "Search history";
-"search.all-library-results" = "All library results";
-"search.area.all" = "All";
-"search.area.library" = "Library";
-"search.area.online" = "Online";
-"search.area.spoken" = "Search in";
 "search.browse" = "Browse";
 "search.browse.high-resolution" = "High resolution";
 "search.browse.never-heard" = "Never heard";
@@ -1153,9 +1146,6 @@
 "search.reads.spoken" = "Searching for %@";
 "search.recents" = "Recent";
 "search.recents.clear-short" = "Clear";
-"search.save-as-playlist" = "Save as playlist";
-"search.save-as-playlist.title" = "Save search as playlist";
-"search.saved-as-playlist" = "Saved %@ among your playlists";
 "search.scope.albums" = "Albums";
 "search.scope.artists" = "Artists";
 "search.scope.songs" = "Songs";

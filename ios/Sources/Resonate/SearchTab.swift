@@ -2,20 +2,6 @@ import ResonateLogic
 import ResonateNative
 import SwiftUI
 
-private enum SearchArea: CaseIterable {
-    case all
-    case library
-    case online
-
-    var label: String {
-        switch self {
-        case .all: said("search.area.all")
-        case .library: said("search.area.library")
-        case .online: said("search.area.online")
-        }
-    }
-}
-
 struct SearchTab: View {
     @Environment(Library.self) private var library
 
@@ -40,84 +26,63 @@ struct SearchTab: View {
 private struct SearchTabContent: View {
     @Environment(Library.self) private var library
     @State private var seeAll: SearchScope?
+    @State private var onlineSeeAll: OnlineSeeAll?
     @State private var actions = OnlineSongActions()
-    @State private var savingSearch = false
-    @State private var area = SearchArea.all
     let search: SearchModel
 
     var body: some View {
         let query = search.query
         let link = OnlineAsked.isLink(query)
         let online = library.features.online
-        let onlineQuery = link || area != .library ? query : ""
 
         List {
             Group {
                 if query.isEmpty {
                     SearchStart(search: search, choose: { search.text = $0 })
                 } else {
-                    if !link, area != .online {
-                        SearchHeading(title: said("search.heading.library"))
-                        LibraryFindings(search: search, seeAll: $seeAll, compact: area == .all, chosen: stowKeyboard)
-                            .equatable()
-                        if area == .all, search.hasAnswer, !search.matchedNothing {
-                            Button { area = .library } label: {
-                                Label("search.all-library-results", systemImage: "chevron.forward")
-                                    .font(.subheadline)
-                            }
-                            .listRowSeparator(.hidden)
+                    if !link {
+                        Section {
+                            SearchHeading(title: said("search.heading.library"), first: true)
+                            LibraryFindings(search: search, seeAll: $seeAll, chosen: stowKeyboard)
+                                .equatable()
                         }
+                        .listSectionSeparator(.hidden)
                     }
-                    if link || area != .library {
-                        SearchHeading(title: said("search.heading.online"))
+                    if link {
+                        SearchHeading(title: said("search.heading.online"), first: true)
                         if online {
-                            OnlineSearchContent(actions: $actions)
+                            OnlineSearchContent(actions: $actions, seeAll: $onlineSeeAll)
                         } else {
                             OnlineOffRow()
                         }
+                    } else {
+                        Section {
+                            SearchHeading(title: said("search.heading.online"), first: false)
+                            if online {
+                                OnlineSearchContent(actions: $actions, seeAll: $onlineSeeAll)
+                            } else {
+                                OnlineOffRow()
+                            }
+                        }
+                        .listSectionSeparator(.hidden)
                     }
                 }
             }
             .themedRows()
         }
         .listStyle(.plain)
-        .safeAreaBar(edge: .top, spacing: 0) {
-            if !query.isEmpty, !link {
-                HStack(spacing: 8) {
-                    SearchAreaChooser(area: $area)
-                    Button { savingSearch = true } label: {
-                        Label("search.save-as-playlist", systemImage: "bookmark")
-                            .labelStyle(.iconOnly)
-                            .touchTarget()
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-            }
-        }
         .scrollDismissesKeyboard(.interactively)
         .navigationDestination(item: $seeAll) { LibrarySearchPage(scope: $0) }
-        .sheet(isPresented: $savingSearch) {
-            SavedSearchSheet(
-                title: said("search.save-as-playlist.title"),
-                draft: .starting(name: query, text: query)
-            ) { name, saved in
-                search.remember()
-                library.features.saveSearch(name, search: saved) { problem in
-                    if let problem {
-                        library.fail(problem)
-                    } else {
-                        library.notice(said("search.saved-as-playlist", name))
-                    }
-                }
+        .navigationDestination(item: $onlineSeeAll) { page in
+            switch page {
+            case .songs(let songs): OnlineSongsPage(songs: songs)
+            case .albums(let albums): OnlineAlbumsPage(albums: albums)
+            case .artists(let artists): OnlineArtistsPage(artists: artists)
             }
         }
         .onlineSongActions($actions)
         .onAppear { search.recallRecents() }
-        .onChange(of: area, initial: true) { _, area in search.includesLibrary = area != .online }
-        .onChange(of: onlineQuery, initial: true) { _, query in library.features.onlineQuery = query }
+        .onChange(of: query, initial: true) { _, query in library.features.onlineQuery = query }
     }
 
     private func stowKeyboard() {
@@ -127,11 +92,14 @@ private struct SearchTabContent: View {
 
 struct SearchHeading: View {
     let title: String
+    var first = false
 
     var body: some View {
         Text(title)
             .font(.title3.weight(.bold))
+            .listRowInsets(EdgeInsets(top: first ? 8 : 20, leading: 16, bottom: 2, trailing: 16))
             .listRowSeparator(.hidden)
+            .environment(\.defaultMinListRowHeight, 1)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -238,20 +206,18 @@ private struct SearchBrowse: View {
 struct LibraryFindings: View, Equatable {
     let search: SearchModel
     @Binding var seeAll: SearchScope?
-    let compact: Bool
     let chosen: () -> Void
     private let searched: ObjectIdentifier
 
-    init(search: SearchModel, seeAll: Binding<SearchScope?>, compact: Bool = false, chosen: @escaping () -> Void) {
+    init(search: SearchModel, seeAll: Binding<SearchScope?>, chosen: @escaping () -> Void) {
         self.search = search
         _seeAll = seeAll
-        self.compact = compact
         self.chosen = chosen
         searched = ObjectIdentifier(search)
     }
 
     nonisolated static func == (shown: LibraryFindings, other: LibraryFindings) -> Bool {
-        shown.searched == other.searched && shown.compact == other.compact
+        shown.searched == other.searched
     }
 
     var body: some View {
@@ -274,50 +240,10 @@ struct LibraryFindings: View, Equatable {
             SearchResults(
                 search: search,
                 scope: Binding(get: { .top }, set: { seeAll = $0 }),
-                chosen: chosen,
-                songsAtTop: compact ? 3 : 5,
-                showsCollections: !compact
+                chosen: chosen
             )
             .equatable()
         }
-    }
-}
-
-private struct SearchAreaChooser: View {
-    @Binding var area: SearchArea
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var chosen
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(SearchArea.allCases, id: \.self) { offered in
-                let isChosen = offered == area
-                Button {
-                    withAnimation(reduceMotion ? nil : Flip.animation) { area = offered }
-                } label: {
-                    Text(offered.label)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .foregroundStyle(isChosen ? Color.wornInk : Color.primary)
-                        .background {
-                            if isChosen {
-                                Capsule()
-                                    .fill(Color.worn)
-                                    .matchedGeometryEffect(id: "chosen", in: chosen)
-                            }
-                        }
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isChosen ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .glassEffect(.regular, in: .capsule)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("search.area.spoken")
     }
 }
 

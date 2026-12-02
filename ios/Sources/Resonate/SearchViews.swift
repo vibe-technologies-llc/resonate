@@ -11,6 +11,7 @@ extension ArtistHit {
 }
 
 struct SearchResults: View, Equatable {
+    private static let topSongs = 5
     private static let topCollections = 6
 
     @Environment(Library.self) private var library
@@ -18,32 +19,23 @@ struct SearchResults: View, Equatable {
     let search: SearchModel
     @Binding var scope: SearchScope
     let chosen: () -> Void
-    let songsAtTop: Int
-    let showsCollections: Bool
     private let searched: ObjectIdentifier
     private let scopeShown: SearchScope
 
     init(
         search: SearchModel,
         scope: Binding<SearchScope>,
-        chosen: @escaping () -> Void = {},
-        songsAtTop: Int = 5,
-        showsCollections: Bool = true
+        chosen: @escaping () -> Void = {}
     ) {
         self.search = search
         _scope = scope
         self.chosen = chosen
-        self.songsAtTop = songsAtTop
-        self.showsCollections = showsCollections
         searched = ObjectIdentifier(search)
         scopeShown = scope.wrappedValue
     }
 
     nonisolated static func == (shown: SearchResults, other: SearchResults) -> Bool {
-        shown.searched == other.searched
-            && shown.scopeShown == other.scopeShown
-            && shown.songsAtTop == other.songsAtTop
-            && shown.showsCollections == other.showsCollections
+        shown.searched == other.searched && shown.scopeShown == other.scopeShown
     }
 
     var body: some View {
@@ -67,27 +59,24 @@ struct SearchResults: View, Equatable {
 
     @ViewBuilder
     private func top(_ found: LibrarySearch, _ query: String) -> some View {
-        Section {
-            ForEach(found.tracks.prefix(songsAtTop), id: \.id) { track in
-                songRow(track, among: found.tracks, query)
-            }
-        } header: {
-            SeeAllHeader(title: SearchScope.songs.label, more: found.trackCount > songsAtTop) { scope = .songs }
+        SearchSubheader(title: SearchScope.songs.label, more: found.trackCount > Self.topSongs, first: true) {
+            scope = .songs
         }
-        if showsCollections, !found.albums.isEmpty {
-            Section {
-                AlbumShelf(albums: Array(found.albums.prefix(Self.topCollections)), query: query, picked: picked)
-            } header: {
-                SeeAllHeader(title: SearchScope.albums.label, more: found.albums.count > Self.topCollections) { scope = .albums }
+        ForEach(found.tracks.prefix(Self.topSongs), id: \.id) { track in
+            songRow(track, among: found.tracks, query)
+        }
+        if !found.albums.isEmpty {
+            SearchSubheader(title: SearchScope.albums.label, more: found.albums.count > Self.topCollections) {
+                scope = .albums
             }
+            AlbumShelf(albums: Array(found.albums.prefix(Self.topCollections)), query: query, picked: picked)
+        }
+        if !found.artists.isEmpty {
+            SearchSubheader(title: SearchScope.artists.label, more: found.artists.count > Self.topCollections) {
+                scope = .artists
             }
-        if showsCollections, !found.artists.isEmpty {
-            Section {
-                ArtistShelf(artists: Array(found.artists.prefix(Self.topCollections)), query: query, picked: picked)
-            } header: {
-                SeeAllHeader(title: SearchScope.artists.label, more: found.artists.count > Self.topCollections) { scope = .artists }
-            }
-            }
+            ArtistShelf(artists: Array(found.artists.prefix(Self.topCollections)), query: query, picked: picked)
+        }
     }
 
     @ViewBuilder
@@ -177,6 +166,39 @@ struct SearchResults: View, Equatable {
 enum Keyboard {
     static func stow() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+struct SearchSubheader: View {
+    private static let reachBeyondTheLine: CGFloat = 12
+
+    let title: String
+    let more: Bool
+    var first = false
+    let seeAll: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if more {
+                Button("search.see-all", action: seeAll)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .accessibilityLabel(said("search.see-all.spoken", title.lowercased()))
+                    .font(.subheadline)
+                    .frame(minWidth: 44)
+                    .padding(.vertical, Self.reachBeyondTheLine)
+                    .contentShape(.rect)
+                    .padding(.vertical, -Self.reachBeyondTheLine)
+            }
+        }
+        .listRowInsets(EdgeInsets(top: first ? 6 : 16, leading: 16, bottom: 4, trailing: 16))
+        .listRowSeparator(.hidden)
+        .environment(\.defaultMinListRowHeight, 1)
     }
 }
 

@@ -167,9 +167,10 @@ import Testing
     }
 
     @Test func timeListenedReadsBrieflyAndAloud() {
-        #expect(ListenedTime.brief(5 * Self.minuteMs) == "5 min")
-        #expect(ListenedTime.brief(6 * Self.hourMs + 12 * Self.minuteMs) == "6 h 12 min")
-        #expect(ListenedTime.brief(312 * Self.hourMs) == "312 h")
+        #expect(ListenedTime.brief(5 * Self.minuteMs) == "5m")
+        #expect(ListenedTime.brief(6 * Self.hourMs + 12 * Self.minuteMs) == "6h 12m")
+        #expect(ListenedTime.brief(15 * Self.hourMs) == "15h")
+        #expect(ListenedTime.brief(312 * Self.hourMs) == "312h")
         #expect(ListenedTime.spoken(Self.minuteMs) == "1 minute")
         #expect(ListenedTime.spoken(2 * Self.hourMs) == "2 hours")
         #expect(ListenedTime.spoken(Self.hourMs + 3 * Self.minuteMs) == "1 hour 3 minutes")
@@ -217,16 +218,16 @@ import Testing
 
         #expect(heard.standing == .heardThisWeek)
         #expect(heard.eyebrow == "Last 7 days")
-        #expect(heard.headline == "7 h 0 min")
+        #expect(heard.headline == "7h")
         #expect(heard.averageMs == Self.hourMs)
-        #expect(heard.detail == "1 h 0 min a day · up 100% on the week before")
+        #expect(heard.detail == "1h a day · up 100% on the week before")
     }
 
     @Test func aNewListenersPaceIsOverTheDaysSinceTheFirstPlay() {
         let new = glance([day(0, listenedMs: 2 * Self.hourMs), day(1, listenedMs: 2 * Self.hourMs)], firstHeardBack: 1)
 
         #expect(new.averageMs == 2 * Self.hourMs)
-        #expect(new.detail == "2 h 0 min a day")
+        #expect(new.detail == "2h a day")
     }
 
     @Test func aRunEndsTodayOrYesterdayAndOnlyTwoOrMoreDaysAreShown() {
@@ -255,7 +256,7 @@ import Testing
 
         #expect(away.standing == .restingThisWeek)
         #expect(away.eyebrow == "All time")
-        #expect(away.headline == "300 h")
+        #expect(away.headline == "300h")
         #expect(away.detail == "Nothing this week · last heard Oct 6")
         #expect(away.averageMs == 0)
         #expect(away.facts.map(\.kind) == [.songsHeard])

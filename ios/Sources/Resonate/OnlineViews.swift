@@ -2,15 +2,23 @@ import ResonateLogic
 import ResonateNative
 import SwiftUI
 
+enum OnlineSeeAll: Hashable {
+    case songs([SearchSong])
+    case albums([SearchAlbum])
+    case artists([SearchArtist])
+}
+
 struct OnlineSearchContent: View {
     @Environment(Library.self) private var library
     @Binding var actions: OnlineSongActions
+    @Binding var seeAll: OnlineSeeAll?
 
     var body: some View {
         let features = library.features
         let text = features.onlineQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let found = features.onlineFound
         let current = found.text == text
+        let link = OnlineAsked.isLink(text)
 
         if text.isEmpty {
             ContentUnavailableView(
@@ -27,7 +35,17 @@ struct OnlineSearchContent: View {
             if features.searching, !current {
                 OnlinePending(text: text, awaited: nil)
             }
-            OnlineTopSections(found: found, actions: $actions)
+            if link {
+                if let collection = found.link {
+                    OnlineLinkSections(collection: collection, link: found.text, actions: $actions)
+                }
+            } else {
+                OnlineTopSections(
+                    found: found,
+                    leading: !(features.searching && !current),
+                    seeAll: $seeAll
+                )
+            }
             if features.searching, current {
                 OnlinePending(text: text, awaited: found.awaited(for: text))
             }
@@ -112,62 +130,38 @@ struct OnlineTopSections: View {
     private static let topSongs = 5
     private static let topCollections = 6
 
-    @Environment(Library.self) private var library
     let found: OnlineFound
-    @Binding var actions: OnlineSongActions
+    let leading: Bool
+    @Binding var seeAll: OnlineSeeAll?
 
     var body: some View {
-        if let link = found.link {
-            OnlineLinkSections(collection: link, link: found.text, actions: $actions)
-        }
+        let hasSongs = !(found.songs ?? []).isEmpty
+        let hasAlbums = !(found.albums ?? []).isEmpty
         if let songs = found.songs, !songs.isEmpty {
             let shown = Array(songs.prefix(Self.topSongs))
-            Section {
-                ForEach(shown.indices, id: \.self) { index in
-                    OnlineSongRow(song: shown[index])
-                }
-            } header: {
-                SeeAllLink(title: said("online.songs"), more: songs.count > Self.topSongs) { OnlineSongsPage(songs: songs) }
+            SearchSubheader(title: said("online.songs"), more: songs.count > Self.topSongs, first: leading) {
+                seeAll = .songs(songs)
+            }
+            ForEach(shown.indices, id: \.self) { index in
+                OnlineSongRow(song: shown[index])
             }
         }
         if let albums = found.albums, !albums.isEmpty {
-            Section {
-                ForEach(albums.prefix(Self.topCollections), id: \.id) { album in
-                    NavigationLink { OnlineAlbumPage(album: album) } label: { OnlineAlbumRow(album: album) }
+            SearchSubheader(title: said("online.albums"), more: albums.count > Self.topCollections, first: leading && !hasSongs) {
+                seeAll = .albums(albums)
+            }
+            ForEach(albums.prefix(Self.topCollections), id: \.id) { album in
+                NavigationLink { OnlineAlbumPage(album: album) } label: { OnlineAlbumRow(album: album) }
                     .themedRows()
-                }
-            } header: {
-                SeeAllLink(title: said("online.albums"), more: albums.count > Self.topCollections) { OnlineAlbumsPage(albums: albums) }
             }
         }
         if let artists = found.artists, !artists.isEmpty {
-            Section {
-                ForEach(artists.prefix(Self.topCollections), id: \.id) { artist in
-                    NavigationLink { OnlineArtistPage(artist: artist) } label: { OnlineArtistRow(artist: artist) }
-                    .themedRows()
-                }
-            } header: {
-                SeeAllLink(title: said("online.artists"), more: artists.count > Self.topCollections) { OnlineArtistsPage(artists: artists) }
+            SearchSubheader(title: said("online.artists"), more: artists.count > Self.topCollections, first: leading && !hasSongs && !hasAlbums) {
+                seeAll = .artists(artists)
             }
-        }
-    }
-}
-
-struct SeeAllLink<Page: View>: View {
-    let title: String
-    let more: Bool
-    @ViewBuilder let page: () -> Page
-
-    var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
-            if more {
-                NavigationLink(destination: page) {
-                    Text("search.see-all").touchTarget()
-                }
-                .font(.subheadline)
-                .textCase(nil)
+            ForEach(artists.prefix(Self.topCollections), id: \.id) { artist in
+                NavigationLink { OnlineArtistPage(artist: artist) } label: { OnlineArtistRow(artist: artist) }
+                    .themedRows()
             }
         }
     }

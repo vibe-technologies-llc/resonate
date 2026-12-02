@@ -434,8 +434,6 @@
 "library.playlists.none-matching" = "Aucune liste de lecture ne correspond à « %@ »";
 "library.playlists.yours" = "Vos listes de lecture";
 "library.reading" = "Lire votre bibliothèque";
-"library.scroller" = "Position de défilement";
-"library.scroller.place" = "%1$lld de %2$lld";
 "library.search.clear" = "Effacer la recherche";
 "library.see-all" = "Voir tout";
 "library.see-all.titled" = "Voir tous %@";
@@ -570,9 +568,9 @@
 "listening-test.what-is-tested" = "Ce qui est testé";
 "listening-test.x-is-a" = "X est A";
 "listening-test.x-is-b" = "X est B";
-"listening.brief.hours" = "%lld h";
-"listening.brief.hours-minutes" = "%1$lld h %2$lld min";
-"listening.brief.minutes" = "%lld min";
+"listening.brief.hours" = "%lldh";
+"listening.brief.hours-minutes" = "%1$lldh %2$lldm";
+"listening.brief.minutes" = "%lldm";
 "listening.fact.run.caption" = "Dans une rangée";
 "listening.fact.songs-heard.caption" = "chansons entendues";
 "listening.fact.songs-heard.of" = "%1$lld de %2$lld";
@@ -1119,11 +1117,6 @@
 "search-history.keep" = "Garder l’historique de la recherche";
 "search-history.keep.detail" = "Offrez à nouveau vos recherches récentes";
 "search-history.title" = "Historique de la recherche";
-"search.all-library-results" = "Tous les résultats de bibliothèque";
-"search.area.all" = "Tous";
-"search.area.library" = "Bibliothèque";
-"search.area.online" = "En ligne";
-"search.area.spoken" = "Chercher dans";
 "search.browse" = "Parcourir";
 "search.browse.high-resolution" = "Haute résolution";
 "search.browse.never-heard" = "Jamais entendu";
@@ -1153,9 +1146,6 @@
 "search.reads.spoken" = "Recherche de %@";
 "search.recents" = "Récent";
 "search.recents.clear-short" = "Effacer";
-"search.save-as-playlist" = "Enregistrer comme liste de lecture";
-"search.save-as-playlist.title" = "Enregistrer la recherche comme liste de lecture";
-"search.saved-as-playlist" = "Enregistré %@ parmi vos playlists";
 "search.scope.albums" = "Albums";
 "search.scope.artists" = "Artistes";
 "search.scope.songs" = "Morceaux";

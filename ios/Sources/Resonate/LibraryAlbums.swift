@@ -52,41 +52,27 @@ struct AlbumGrid: View {
     private static let between: CGFloat = 12
 
     @Environment(Library.self) private var library
-    @State private var track = ScrollTrack()
 
     var body: some View {
         let albums = library.albums
-        ScrollViewReader { reader in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    AlbumsHeader()
-                    if albums.isEmpty {
-                        AlbumsStanding()
-                    } else {
-                        LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: Self.narrowest), spacing: Self.between, alignment: .top)],
-                            spacing: 16
-                        ) {
-                            ForEach(albums, id: \.key) { AlbumCell(album: $0) }
-                        }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                AlbumsHeader()
+                if albums.isEmpty {
+                    AlbumsStanding()
+                } else {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: Self.narrowest), spacing: Self.between, alignment: .top)],
+                        spacing: 16
+                    ) {
+                        ForEach(albums, id: \.key) { AlbumCell(album: $0) }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
             }
-            .revealsLibrarySearch()
-            .onScrollGeometryChange(for: Double.self) { geometry in
-                ScrollTrack.share(of: geometry)
-            } action: { _, share in
-                track.moved(to: share)
-            }
-            .overlay(alignment: .trailing) {
-                FastScroller(track: track, rows: albums.count, window: 0..<albums.count) { row in
-                    guard row < albums.count else { return }
-                    reader.scrollTo(albums[row].key, anchor: .top)
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
         }
+        .revealsLibrarySearch()
     }
 }
 

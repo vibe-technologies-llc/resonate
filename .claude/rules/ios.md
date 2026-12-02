@@ -1049,7 +1049,7 @@ every route change (a pair of headphones at the same rate included), not from th
   or `catalogEpoch` moves (`CatalogReading`), on coming forward after `.background` and when Now
   Playing closes while Home is the page showing, and by pull to refresh, which reads whatever the
   moment says. A part that failed leaves the moment unset, so the next ask reads again.
-- **Home's *Your listening* is a glance at the last seven days** (`HomeListeningGlance`, `ListeningGlanceViews.swift`; its words and sums in `ResonateLogic`'s `ListeningGlance`, held by `HomeTests`), under a *See all* header, and the whole card opens `Destination.statistics` (a `NavigationLink` in a horizontal `ScrollView` with scrolling disabled, as *Jump back in*'s tiles are, so the list draws it no chevron). The card reads from one figure down: *Last 7 days*, the time listened in large title, its pace a day (over the days since the first play, seven at most) and how it moved against the seven days before (`ListeningTrend`: steady within 5 %, the percentage, *more than double* past 100 %, nothing with no week before), then a Swift Charts bar chart (`ListeningWeekChart`) of the seven days ending today, today's bar in the accent and bold in the weekday letters, the others the accent faded (more strongly drawn under Increase Contrast), an empty day a stub so its place still shows, and the average a dashed rule whose *avg* sits in the trailing axis, outside the bars; then up to four facts in an adaptive grid, each its figure over its caption with no symbol beside it: the run of days ending today or yesterday (from two), the weekday heard most (from seven days heard), the time and plays in all and the songs heard of the library's. With nothing heard these seven days the card leads with the all-time figure and says when a song was last heard, with no chart. With no counted play at all it says *No plays yet* and how a play counts, over the chart's seven stubs and no facts. It draws one column on a phone and at accessibility text sizes and the words beside the chart where the width is regular (`ListeningGlanceArrangement`), and the chart's own letters stop growing at the first accessibility size. To VoiceOver the card is one element speaking every figure as sentences (`ListeningGlance.spoken`), since the bars need no second reading there; the Statistics page steps through them. The glance is `HomeFeed.glance`, read with the feed (above) from an all-time `statistics` and `listening_detail` of its own, never through the Statistics page's `loadStatistics`, so a period picked there never reads as all time on Home and Home's read never resets it; until the first read lands the card is redacted and says it is reading. A day ending with the app open in the foreground is seen at the feed's next read, whose moment holds the day. The all-time first song and album are the Statistics page's, which leads with them.
+- **Home's *Your listening* is a glance at the last seven days** (`HomeListeningGlance`, `ListeningGlanceViews.swift`; its words and sums in `ResonateLogic`'s `ListeningGlance`, held by `HomeTests`), under a *See all* header, and the whole card opens `Destination.statistics` (a `NavigationLink` in a horizontal `ScrollView` with scrolling disabled, as *Jump back in*'s tiles are, so the list draws it no chevron). Brief durations (`ListenedTime.brief`, shared with Statistics) use compact `15h 10m`, `15h` (on whole hours or from 100 hours) and `10m` with no space before the unit. The card reads from one figure down: *Last 7 days*, the time listened in large title, its pace a day (over the days since the first play, seven at most) and how it moved against the seven days before (`ListeningTrend`: steady within 5 %, the percentage, *more than double* past 100 %, nothing with no week before), then a Swift Charts bar chart (`ListeningWeekChart`) of the seven days ending today, today's bar in the accent and bold in the weekday letters, the others the accent faded (more strongly drawn under Increase Contrast), an empty day a stub so its place still shows, and the average a dashed rule whose *avg* sits in the trailing axis, outside the bars; then up to four facts in an adaptive grid, each its figure over its caption with no symbol beside it: the run of days ending today or yesterday (from two), the weekday heard most (from seven days heard), the time and plays in all and the songs heard of the library's. With nothing heard these seven days the card leads with the all-time figure and says when a song was last heard, with no chart. With no counted play at all it says *No plays yet* and how a play counts, over the chart's seven stubs and no facts. It draws one column on a phone and at accessibility text sizes and the words beside the chart where the width is regular (`ListeningGlanceArrangement`), and the chart's own letters stop growing at the first accessibility size. To VoiceOver the card is one element speaking every figure as sentences (`ListeningGlance.spoken`), since the bars need no second reading there; the Statistics page steps through them. The glance is `HomeFeed.glance`, read with the feed (above) from an all-time `statistics` and `listening_detail` of its own, never through the Statistics page's `loadStatistics`, so a period picked there never reads as all time on Home and Home's read never resets it; until the first read lands the card is redacted and says it is reading. A day ending with the app open in the foreground is seen at the feed's next read, whose moment holds the day. The all-time first song and album are the Statistics page's, which leads with them.
 - **The Playlists shelf opens on a pair of cards**, *Favourites* and *Party* (`ShortcutCards`,
   `ShortcutCard`; `FavouritesCard`, which reads its count in a view of its own so a heart never
   rebuilds the shelf, and `PartyCard`), side by side and stacked at accessibility text sizes. A card
@@ -1122,8 +1122,8 @@ every route change (a pair of headphones at the same rate included), not from th
     (`AlbumHit.byline`, *Various artists* for a gathered album); the rows (`AlbumRows`) keep the
     letter sections and the section index. Accessibility text sizes draw the rows and no toggle.
   - **Artists** (`LibraryArtists`, `ArtistRows`): the artist count, the sort chip over
-    `Library.artistOrder` (name, recently added, most played), circle rows under their letter
-    headings, and the thumb (below) in the section index's place.
+    `Library.artistOrder` (name, recently added, most played), and circle rows under their letter
+    headings with the system's section index.
   - **Playlists** (`LibraryPlaylists`): the two cards (above), *Your playlists* with its sort chip
     from two playlists (`PlaylistOrderMenu`), and a grid of `PlaylistCard`s as wide as Albums' (the
     mosaic, the name, and *Shared*, *Followed* or *Saved search* before the count), rows
@@ -1193,25 +1193,6 @@ every route change (a pair of headphones at the same rate included), not from th
   listener changed meanwhile carries a newer serial and is left out of the chunks still to send; a
   refused chunk puts back its songs and those not yet sent. The bar reads whether every chosen song
   is a favourite only up to 500 chosen, offering the heart beyond.
-- **A long list has a thumb to drag** (`FastScroller`, its arithmetic `FastScroll` in `ResonateLogic`,
-  `FastScrollTests`): on Songs, Artists and the Albums grid from 60 rows, Android's threshold, a capsule in the accent
-  at the trailing edge that shows while the list moves and for 0.9 s after (`ScrollTrack`, fed by
-  `onScrollGeometryChange`; it fades in over 0.15 s and out over 0.5 s, which Reduce Motion keeps,
-  opacity not being movement) and widens while held. A drag names a row by its share of the list and
-  scrolls there; a touch that has not moved 4 pt drags nothing (`FastScroll.moved`), since a row
-  named from a resting finger is not the row shown, and the touch is a `@GestureState`, so a drag
-  the system cancels lets go as one that ends does. Its hit shape is 24 pt wide, clear of a row's
-  heart. **The Songs list is a window, so the drag moves the window** (`RowWindow.anchor`: a
-  row outside it opens 300 rows leading 100 into that row, `ListsTests`; a sentinel at the window's
-  head widens it upward, `widenEarlier`, and scrolls back to the row that was first; the scroll to
-  a dragged row follows the window by 30 ms, at most one pending, and the sentinel is inert while
-  the thumb is held or a scroll is pending, since the list stood at the new window's head for a
-  frame and widened it there), and the
-  thumb's place is the window's place in the whole list. To VoiceOver the thumb is one adjustable
-  element saying its row of the total and stepping a tenth, shown while VoiceOver runs, where
-  Android's is hidden: it is the way through ten thousand rows there too. Albums' rows keep the
-  system's section index; Artists and the Albums grid, which has no sections, take the thumb, both
-  owning the trailing edge.
 - **Collections** are titled by their entity and drawn over a still backdrop, and grouped in Rust,
   never matched in Swift. `Destination.album` carries the album key: a Library or search hit passes
   `AlbumHit.key`, a song passes `Track.albumPage` (`album_key` of its album, artist and album artist,
@@ -1559,17 +1540,17 @@ A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 1
   closes it and *Reset* is a button in the form that clears the draft, applied with *Apply*), and each part of the filter set shows under the header as a small capsule token
   that clears it. Playlists are reached from the Library tab and Home, Suggestions from Home's *Made for you*,
   online search from the Search tab.
-- **The Search tab keeps library and online results within one tap** (`SearchTab.swift`): a pinned
-  chooser offers *All*, *Library* and *Online* under the navigation bar (`SearchAreaChooser`: a
-  glass capsule whose chosen area is a capsule of `Color.worn` lettered `Color.wornInk`, sliding
-  between areas in `Flip.animation`, in a `safeAreaBar` so the scroll edge effect sits under it;
-  the system segmented picker on a `.bar` material read as a grey strip over the themed field). *All* shows at
-  most three library songs and *All library results* before the online results, so album and artist
-  shelves cannot push online songs several screens down. *Library* shows the full Top with its
-  song, album and artist sections and *See all*. Each scope requests the results it displays.
-  Search text from typing, *Did you mean* and Listen's *Find it* follows the same path.
-  A shared link asks online only and hides the picker. With online features off no request leaves
-  and `OnlineOffRow` opens Settings.
+- **The Search tab merges library and online results into one list** (`SearchTab.swift`): there is
+  no scope chooser or save-search bar above the results, so the list sits directly under the
+  navigation bar. A query shows the *Library* section (full Top with up to five songs, six albums
+  and six artists, each with *See all*) followed by the *Online* section (songs, albums and artists,
+  each with *See all* through `OnlineSeeAll`). `SearchHeading` and `SearchSubheader` live as rows
+  within each group's `Section` (tight `listRowInsets`, `defaultMinListRowHeight` 1, hidden
+  separators) rather than separate plain-list `Section` headers, so the gap between *Online* and
+  its first present subheading (*Songs*, or *Albums* when there are no track results) stays compact
+  and uniform. Search text from typing, *Did you mean* and Listen's *Find it* follows the same path.
+  A shared link asks online only and omits the Library section. With online features off no request
+  leaves and `OnlineOffRow` opens Settings.
   Downloads live on a toolbar button's page (`DownloadsButton`), also on the online Songs and
   release pages, never above their results; its filled icon and spoken active count follow the
   queue independently of the search page. The page keeps provider setup, retry, cancellation and
@@ -1583,10 +1564,11 @@ A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 1
   `Navigation.openSearch`.
 - **Search's rows sit close**: *See all* reaches 12 pt above and below
   its line through its content shape while laying out at the line's height
-  (`SeeAllHeader.reachBeyondTheLine`), so a header never stands 44 pt tall.
+  (`SeeAllHeader.reachBeyondTheLine`, `SearchSubheader.reachBeyondTheLine`), so a header never
+  stands 44 pt tall.
 - **A result answers while the keyboard is up.** The Search tab attaches its system search field to a stable
-  view outside the changing result list. Downloads stays in the toolbar and *Save as playlist*
-  sits beside the scope chooser, so the first character cannot replace items in the field's
+  view outside the changing result list. Downloads stays in the toolbar with nothing added or
+  removed as the query changes, so the first character cannot replace items in the field's
   toolbar. **The Library tab's field is a sibling of the shelf in a `ZStack`, never its overlay**
   (`LibraryView`): `LibraryShelfContent`'s body is a `Group`, which hands a modifier to each child,
   so an overlay on it belonged to the list shown and was built anew when the first character typed
@@ -1607,11 +1589,11 @@ A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 1
   `albums(order)`/`artists(order)`, cached on `Library` and reloaded with the catalog. The ordered
   match of a filter is kept for the pages that follow it (`Ordered`: one filter, one index, 30 s),
   so paging 100 000 songs filters and sorts once; the index is built outside the catalog's lock
-  and by one caller at a time (`Searching::index`). Albums and artists with 40
-  rows or more ordered by name get a section per letter run, Albums' rows the section index too. The
+  and by one caller at a time (`Searching::index`). Albums' rows and Artists with 40
+  rows or more ordered by name get a section per letter run and the system's section index. The
   Songs shelf is always a flat list with no letter headings or alphabet index, **drawn as a window**
-  (`RowWindow`: 300 rows, 300 more each time its end row, `MoreRows`, scrolls in, moved by the
-  thumb's drag, back to the first 300 when the filter changes; the add-songs sheet the same, back to 300 with each search's answer), since one
+  (`RowWindow`: 300 rows, 300 more each time its end row, `MoreRows`, scrolls in, back to the first
+  300 when the filter changes; the add-songs sheet the same, back to 300 with each search's answer), since one
   `ForEach` of the whole library had its ids gathered and diffed on the main thread at every
   publish, several milliseconds past ten thousand songs; a press still plays the whole list, ordered by Added descending by
   default (`SongBrowsing.defaultFilter`). Resetting filters or clearing an order chip returns to

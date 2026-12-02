@@ -51,45 +51,23 @@ private struct SongsToolbar: ToolbarContent {
     }
 }
 
-struct EarlierRows: Hashable {
-    let before: Int
-}
-
 struct SongsBrowsed: View {
-    private static let landsAfter = Duration.milliseconds(30)
-
     @Environment(Library.self) private var library
     @Environment(SelectedSongs.self) private var selected
     @State private var window = RowWindow()
-    @State private var track = ScrollTrack()
-    @State private var landingOn: UInt64?
-    @State private var landing: Task<Void, Never>?
 
     var body: some View {
         let tracks = library.tracks
-        let rows = window.rows(of: tracks.count)
         let selecting = selected.selecting
-        ScrollViewReader { reader in
-            List {
-                SongsLead(playable: !tracks.isEmpty)
-                    .listRowSeparator(.hidden)
-                    .themedRows()
-                listed(tracks, rows, in: reader)
-                    .themedRows()
-            }
-            .listStyle(.plain)
-            .revealsLibrarySearch()
-            .onScrollGeometryChange(for: Double.self) { geometry in
-                ScrollTrack.share(of: geometry)
-            } action: { _, share in
-                track.moved(to: share)
-            }
-            .overlay(alignment: .trailing) {
-                FastScroller(track: track, rows: tracks.count, window: rows) { row in
-                    jump(to: row, of: tracks, in: reader)
-                }
-            }
+        List {
+            SongsLead(playable: !tracks.isEmpty)
+                .listRowSeparator(.hidden)
+                .themedRows()
+            listed(tracks)
+                .themedRows()
         }
+        .listStyle(.plain)
+        .revealsLibrarySearch()
         .safeAreaBar(edge: .bottom, spacing: 0) {
             if selecting { SongSelectionBar() }
         }
@@ -100,7 +78,7 @@ struct SongsBrowsed: View {
     }
 
     @ViewBuilder
-    private func listed(_ tracks: [Track], _ rows: Range<Int>, in reader: ScrollViewProxy) -> some View {
+    private func listed(_ tracks: [Track]) -> some View {
         if tracks.isEmpty, !library.tracksRead {
             ProgressView()
                 .frame(maxWidth: .infinity)
@@ -117,37 +95,12 @@ struct SongsBrowsed: View {
             }
             .listRowSeparator(.hidden)
         } else {
-            if window.holdsEarlier {
-                MoreRows { widenEarlier(tracks, rows, in: reader) }
-                    .id(EarlierRows(before: rows.lowerBound))
-            }
-            ForEach(tracks[rows], id: \.id) { track in
+            ForEach(tracks.prefix(window.shown(of: tracks.count)), id: \.id) { track in
                 TrackRow(track: track) { library.play(tracks, selected: track) }
             }
             if window.holdsMore(than: tracks.count) {
                 MoreRows { window.widen() }
             }
-        }
-    }
-
-    private func widenEarlier(_ tracks: [Track], _ rows: Range<Int>, in reader: ScrollViewProxy) {
-        guard !track.grabbed, landing == nil, rows.lowerBound < tracks.count else { return }
-        let wasFirst = tracks[rows.lowerBound].id
-
-        window.widenEarlier()
-        Task { reader.scrollTo(wasFirst, anchor: .top) }
-    }
-
-    private func jump(to row: Int, of tracks: [Track], in reader: ScrollViewProxy) {
-        guard row < tracks.count else { return }
-
-        window.anchor(at: row, of: tracks.count)
-        landingOn = tracks[row].id
-        guard landing == nil else { return }
-        landing = Task {
-            try? await Task.sleep(for: Self.landsAfter)
-            if let landingOn { reader.scrollTo(landingOn, anchor: .top) }
-            landing = nil
         }
     }
 }

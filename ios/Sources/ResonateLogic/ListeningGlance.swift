@@ -15,7 +15,8 @@ public enum ListenedTime {
         let minutes = Int(milliseconds / 60_000)
         if minutes < 60 { return said("listening.brief.minutes", minutes) }
         let hours = minutes / 60
-        if hours < 100 { return said("listening.brief.hours-minutes", hours, minutes % 60) }
+        let rest = minutes % 60
+        if hours < 100, rest > 0 { return said("listening.brief.hours-minutes", hours, rest) }
         return said("listening.brief.hours", hours)
     }
 }

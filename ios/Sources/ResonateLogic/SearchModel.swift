@@ -30,9 +30,6 @@ public final class SearchModel {
         }
     }
     public private(set) var query = ""
-    public var includesLibrary = true {
-        didSet { if includesLibrary != oldValue { ask(settling: false) } }
-    }
     public private(set) var found = SearchModel.nothing
     public private(set) var answered = ""
     public private(set) var asking = false
@@ -123,7 +120,7 @@ public final class SearchModel {
         let asked = generation
         let query = query
 
-        guard includesLibrary, !query.isEmpty, !ignoringLinks || !OnlineAsked.isLink(query) else {
+        guard !query.isEmpty, !ignoringLinks || !OnlineAsked.isLink(query) else {
             if hasAnswer {
                 found = Self.nothing
                 answered = ""

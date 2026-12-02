@@ -142,16 +142,13 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
         #expect(search.found.tracks.first?.title == "flo")
     }
 
-    @Test func hiddenLibraryResultsAndLinksAskNothing() async {
+    @Test func linksAskNothing() async {
         let search = model(ignoringLinks: true)
         search.text = "https://example.test/album"
         #expect(!search.asking)
-        search.includesLibrary = false
-        search.text = "floyd"
-        #expect(!search.asking)
         #expect(await asked.texts.isEmpty)
 
-        search.includesLibrary = true
+        search.text = "floyd"
         await eventually { search.answered == "floyd" }
         search.text = "  floyd "
         #expect(!search.asking)

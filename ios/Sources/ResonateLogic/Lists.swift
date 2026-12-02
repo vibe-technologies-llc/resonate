@@ -114,42 +114,20 @@ public struct RowWindow: Equatable, Sendable {
     public static let opening = 300
     public static let widenedBy = 300
 
-    public static let leadIn = 100
-
-    public private(set) var first = 0
     public private(set) var atMost = RowWindow.opening
 
     public init() {}
 
-    public var holdsEarlier: Bool { first > 0 }
-
     public func shown(of rows: Int) -> Int {
-        self.rows(of: rows).count
-    }
-
-    public func rows(of count: Int) -> Range<Int> {
-        let start = first < count ? first : max(count - atMost, 0)
-        return start..<min(start + atMost, count)
+        min(atMost, rows)
     }
 
     public func holdsMore(than rows: Int) -> Bool {
-        rows > first + atMost
+        rows > atMost
     }
 
     public mutating func widen() {
         atMost += Self.widenedBy
-    }
-
-    public mutating func widenEarlier() {
-        let earlier = min(first, Self.widenedBy)
-        first -= earlier
-        atMost += earlier
-    }
-
-    public mutating func anchor(at row: Int, of count: Int) {
-        guard row >= 0, row < count, !rows(of: count).contains(row) else { return }
-        first = max(row - Self.leadIn, 0)
-        atMost = Self.opening
     }
 }
 
