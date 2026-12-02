@@ -14,6 +14,7 @@ use crate::{
         ORDER_CONTEXT, OrderAbove, OrderBelow, OrderFirst, OrderLast, ReadTheFirstWay,
         ReadTheOtherWay, TakeTheOrder,
     },
+    icons::Icon,
     motion, theme,
     views::{
         kit,
@@ -34,9 +35,18 @@ const KEPT_FROM_THE_WINDOW_EDGE: f32 = 8.0;
 pub(crate) trait Ordering: Copy + PartialEq + 'static {
     const EVERY: &'static [Self];
 
+    fn icon(self) -> Icon;
+
     fn named(self) -> &'static str;
 
     fn read(self, reading: Direction) -> &'static str;
+}
+
+const fn direction_icon(reading: Direction) -> Icon {
+    match reading {
+        Direction::Ascending => Icon::ArrowUp,
+        Direction::Descending => Icon::ArrowDown,
+    }
 }
 
 pub(crate) fn shape(label: &'static str) -> Div {
@@ -231,7 +241,7 @@ impl RootView {
             .id("order-heading")
             .headed(2, title)
             .flex_none()
-            .px_2()
+            .px_2p5()
             .pt_1p5()
             .pb_1()
             .text_size(px(theme::text_xs()))
@@ -304,14 +314,14 @@ impl RootView {
             |orders, (at, order)| {
                 let chosen = order_by.clone();
                 orders.child(self.in_the_pane_ring(
-                    kit::checked_row(order_row_id(at), order.named(), order == held),
+                    kit::checked_row(order_row_id(at), order.icon(), order.named(), order == held),
                     move |this, _, cx| chosen(this, order, cx),
                     cx,
                 ))
             },
         );
         let readings = Direction::ALL.into_iter().fold(
-            kit::segmented()
+            kit::direction_well()
                 .id("order-readings")
                 .named_as(
                     Role::RadioGroup,
@@ -325,20 +335,24 @@ impl RootView {
                 .w_full(),
             |readings, direction| {
                 let taken = read_as.clone();
-                readings.child(
-                    self.in_the_pane_ring(
-                        kit::segment(
-                            reading_id(usize::from(direction.code())),
-                            held.read(direction),
-                            direction == reading,
-                        )
-                        .flex_1(),
-                        move |this, _, cx| taken(this, direction, cx),
-                        cx,
+                readings.child(self.in_the_pane_ring(
+                    kit::direction_row(
+                        reading_id(usize::from(direction.code())),
+                        direction_icon(direction),
+                        held.read(direction),
+                        direction == reading,
                     ),
-                )
+                    move |this, _, cx| taken(this, direction, cx),
+                    cx,
+                ))
             },
         );
+        let direction_heading = div()
+            .px_1p5()
+            .text_size(px(theme::text_xs()))
+            .font_weight(gpui::FontWeight::SEMIBOLD)
+            .text_color(rgb(theme::faint()))
+            .child(words::sorting::readings_label());
 
         div()
             .track_focus(&self.sheet_panels.holding(sheets::ORDER_PANEL, cx))
@@ -381,7 +395,7 @@ impl RootView {
             .on_key_down(order_typed(held_at, order_by, cx))
             .flex()
             .flex_col()
-            .gap_1()
+            .gap_1p5()
             .min_h(px(0.0))
             .child(
                 div()
@@ -395,8 +409,18 @@ impl RootView {
                             .vertical("order-scrollbar", self.scrolls(cx).ordering.clone()),
                     ),
             )
-            .child(kit::rule().mx_1())
-            .child(div().flex_none().px_1().pb_1().child(readings))
+            .child(kit::rule().mx_2())
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_none()
+                    .gap_1()
+                    .px_1()
+                    .pb_1()
+                    .child(direction_heading)
+                    .child(readings),
+            )
     }
 
     fn hold_the_order_at(&self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -420,6 +444,17 @@ impl RootView {
 
 impl Ordering for PlaylistOrder {
     const EVERY: &'static [Self] = &Self::ALL;
+
+    fn icon(self) -> Icon {
+        match self {
+            Self::Name => Icon::Alphabet,
+            Self::Created => Icon::Clock,
+            Self::Modified => Icon::Rename,
+            Self::Played => Icon::History,
+            Self::Plays => Icon::Statistics,
+            Self::PlaysThisMonth => Icon::Trending,
+        }
+    }
 
     fn named(self) -> &'static str {
         match self {
@@ -459,6 +494,16 @@ impl Ordering for PlaylistOrder {
 impl Ordering for RowOrder {
     const EVERY: &'static [Self] = &Self::ALL;
 
+    fn icon(self) -> Icon {
+        match self {
+            Self::Album => Icon::Albums,
+            Self::Artist => Icon::Artists,
+            Self::Title => Icon::Alphabet,
+            Self::Length => Icon::Timer,
+            Self::File => Icon::Folder,
+        }
+    }
+
     fn named(self) -> &'static str {
         match self {
             Self::Album => words::sorting::row_album_order(),
@@ -487,6 +532,22 @@ impl Ordering for RowOrder {
 
 impl Ordering for SortOrder {
     const EVERY: &'static [Self] = &Self::ALL;
+
+    fn icon(self) -> Icon {
+        match self {
+            Self::Relevance => Icon::Search,
+            Self::AlbumThenTrack => Icon::Albums,
+            Self::Title => Icon::Alphabet,
+            Self::Artist => Icon::Artists,
+            Self::DateAdded => Icon::Clock,
+            Self::Duration => Icon::Timer,
+            Self::Format => Icon::Inspector,
+            Self::Plays => Icon::Statistics,
+            Self::Played => Icon::History,
+            Self::Favourited => Icon::Favourite,
+            Self::PlaysThisMonth => Icon::Trending,
+        }
+    }
 
     fn named(self) -> &'static str {
         match self {
@@ -545,6 +606,18 @@ impl Ordering for SortOrder {
 impl Ordering for AlbumOrder {
     const EVERY: &'static [Self] = &Self::ALL;
 
+    fn icon(self) -> Icon {
+        match self {
+            Self::Relevance => Icon::Search,
+            Self::Title => Icon::Alphabet,
+            Self::Artist => Icon::Artists,
+            Self::Year => Icon::Calendar,
+            Self::Tracks => Icon::Tracks,
+            Self::Added => Icon::Clock,
+            Self::Favourited => Icon::Favourite,
+        }
+    }
+
     fn named(self) -> &'static str {
         match self {
             Self::Relevance => words::sorting::album_best_match(),
@@ -581,6 +654,16 @@ impl Ordering for AlbumOrder {
 
 impl Ordering for ArtistOrder {
     const EVERY: &'static [Self] = &Self::ALL;
+
+    fn icon(self) -> Icon {
+        match self {
+            Self::Relevance => Icon::Search,
+            Self::Name => Icon::Alphabet,
+            Self::Albums => Icon::Albums,
+            Self::Tracks => Icon::Tracks,
+            Self::Favourited => Icon::Favourite,
+        }
+    }
 
     fn named(self) -> &'static str {
         match self {
@@ -909,5 +992,26 @@ mod tests {
         all_apart::<SortOrder>("the tracks pane");
         all_apart::<AlbumOrder>("the albums pane");
         all_apart::<ArtistOrder>("the artists pane");
+    }
+
+    #[test]
+    fn no_two_orders_in_one_pane_share_an_icon() {
+        fn all_distinct<O: Ordering>(kind: &str) {
+            let mut seen = ahash::AHashSet::new();
+
+            for order in O::EVERY {
+                assert!(
+                    seen.insert(order.icon()),
+                    "{kind} gives {} an icon already worn by another order",
+                    order.named()
+                );
+            }
+        }
+
+        all_distinct::<PlaylistOrder>("a playlist listing");
+        all_distinct::<RowOrder>("a playlist's rows");
+        all_distinct::<SortOrder>("the tracks pane");
+        all_distinct::<AlbumOrder>("the albums pane");
+        all_distinct::<ArtistOrder>("the artists pane");
     }
 }

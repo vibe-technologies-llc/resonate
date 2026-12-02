@@ -55,8 +55,8 @@ share; `blended` lerps two colours.
 - `kit::segment`, settings rail: ground layer fades in under the label (`shown_while`), a child so
   callers keep building on the control. Sidebar chosen row likewise, accent bar growing from its
   middle. The bar's shuffle, repeat and queue toggles fade their accent dot the same way.
-- `kit::radio` grows its dot; `kit::checked_row` (the Sort pop-up's orders) fades its check by
-  `shown_while`, so the held order hands the check over as an arrow moves it. Play/pause, repeat glyph, mute mark `popped` on change.
+- `kit::radio` grows its dot; `kit::checked_row` (the Sort pop-up's orders) fades its trailing check by
+  `shown_while`, and `kit::direction_row` fades its elevated ground and trailing check the same way, so the held choice hands them over as an arrow moves it. Play/pause, repeat glyph, mute mark `popped` on change.
 - `kit::star` (`motion::starred`): a newly favoured star scales past its size and back, keyed by the
   `which` it marks, not the row id (a row redrawn over another track after a sort must not pop).
 

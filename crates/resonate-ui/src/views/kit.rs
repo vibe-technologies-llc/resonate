@@ -27,6 +27,10 @@ const WAY_BACK_GROUP: &str = "way-back";
 
 const NAV_ROW_GROUP: &str = "nav-row";
 
+const CHECKED_ROW_GROUP: &str = "checked-row";
+
+const DIRECTION_ROW_GROUP: &str = "direction-row";
+
 const MARK_WASH: u8 = 0x1c;
 
 const FIELD_LIT: u8 = 0x99;
@@ -644,43 +648,49 @@ pub(crate) fn radio_row(
 
 pub(crate) fn checked_row(
     id: impl Into<ElementId>,
+    icon: Icon,
     label: impl Into<SharedString>,
     held: bool,
 ) -> Stateful<Div> {
     let id = id.into();
     let label = label.into();
+    let mark = match held {
+        true => icons::icon(icon, theme::menu_icon(), theme::accent()),
+        false => icons::lit_on_hover(
+            icons::icon(icon, theme::menu_icon(), theme::faint()),
+            CHECKED_ROW_GROUP,
+        ),
+    };
 
     div()
         .id(id.clone())
         .found_as(&id)
         .chosen_among(&label, String::new, held)
         .focused_while(held)
+        .group(CHECKED_ROW_GROUP)
         .flex()
         .flex_none()
         .items_center()
         .gap_2p5()
         .h(px(theme::menu_row()))
-        .px_2()
+        .px_2p5()
         .rounded_md()
         .cursor_pointer()
         .text_size(px(theme::text_sm()))
-        .hover(|row| row.bg(rgb(theme::hover())))
         .when_else(
             held,
             |row| {
-                row.text_color(rgb(theme::text()))
+                row.bg(chosen_wash())
+                    .text_color(rgb(theme::text()))
                     .font_weight(FontWeight::MEDIUM)
             },
             |row| {
                 row.text_color(rgb(theme::muted()))
+                    .hover(|row| row.bg(rgb(theme::hover())))
                     .lit_under_the_pointer(id, |row| row.text_color(rgb(theme::text())))
             },
         )
-        .child(motion::shown_while(
-            icons::icon(Icon::Check, theme::menu_icon(), theme::accent()),
-            "held",
-            held,
-        ))
+        .child(mark)
         .child(
             div()
                 .flex_1()
@@ -689,6 +699,96 @@ pub(crate) fn checked_row(
                 .ends_in_an_ellipsis()
                 .child(label),
         )
+        .child(motion::shown_while(
+            icons::icon(Icon::Check, theme::menu_icon(), theme::accent()),
+            "held",
+            held,
+        ))
+}
+
+pub(crate) fn direction_well() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .flex_none()
+        .gap_0p5()
+        .p_0p5()
+        .rounded_lg()
+        .bg(rgb(theme::surface()))
+        .border_1()
+        .border_color(rgb(theme::border()))
+}
+
+pub(crate) fn direction_row(
+    id: impl Into<ElementId>,
+    icon: Icon,
+    label: impl Into<SharedString>,
+    chosen: bool,
+) -> Stateful<Div> {
+    let id = id.into();
+    let label = label.into();
+    let mark = match chosen {
+        true => icons::icon(icon, theme::menu_icon(), theme::accent()),
+        false => icons::lit_on_hover(
+            icons::icon(icon, theme::menu_icon(), theme::faint()),
+            DIRECTION_ROW_GROUP,
+        ),
+    };
+
+    div()
+        .id(id.clone())
+        .found_as(&id)
+        .named_as(Role::RadioButton, &label, "")
+        .thrown(chosen)
+        .focused_while(chosen)
+        .group(DIRECTION_ROW_GROUP)
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap_2()
+        .h(px(theme::menu_row()))
+        .px_2()
+        .rounded_md()
+        .text_size(px(theme::text_sm()))
+        .cursor_pointer()
+        .child(motion::shown_while(
+            focus::beneath_the_ring(div())
+                .rounded_md()
+                .bg(rgb(theme::raised()))
+                .border_1()
+                .border_color(rgb(theme::soft_edge())),
+            "chosen",
+            chosen,
+        ))
+        .when_else(
+            chosen,
+            |option| {
+                option
+                    .text_color(rgb(theme::text()))
+                    .font_weight(FontWeight::MEDIUM)
+            },
+            |option| {
+                option
+                    .text_color(rgb(theme::muted()))
+                    .hover(|option| option.bg(rgb(theme::hover())))
+                    .lit_under_the_pointer(id, |option| option.text_color(rgb(theme::text())))
+            },
+        )
+        .child(mark)
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .truncate()
+                .ends_in_an_ellipsis()
+                .child(label),
+        )
+        .child(motion::shown_while(
+            icons::icon(Icon::Check, theme::menu_icon(), theme::accent()),
+            "chosen-mark",
+            chosen,
+        ))
 }
 
 pub(crate) fn checkbox(
