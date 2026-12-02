@@ -185,6 +185,18 @@ public struct SongOrdering: Equatable, Hashable, Sendable {
 }
 
 extension TrackOrder {
+    public var title: String {
+        switch self {
+        case .title: said("filter.order.title")
+        case .album: said("filter.order.album")
+        case .artist: said("filter.order.artist")
+        case .duration: said("filter.order.duration")
+        case .added: said("filter.order.added")
+        case .plays: said("filter.order.plays")
+        case .played: said("filter.order.played")
+        }
+    }
+
     public var symbol: String {
         switch self {
         case .title: "textformat"
@@ -249,15 +261,7 @@ public enum FilterChip: Identifiable, Sendable {
     case order(TrackOrder, descending: Bool)
 
     public static var orderNames: [(TrackOrder, String)] {
-        [
-            (.title, said("filter.order.title")),
-            (.album, said("filter.order.album")),
-            (.artist, said("filter.order.artist")),
-            (.duration, said("filter.order.duration")),
-            (.added, said("filter.order.added")),
-            (.plays, said("filter.order.plays")),
-            (.played, said("filter.order.played")),
-        ]
+        [TrackOrder.title, .album, .artist, .duration, .added, .plays, .played].map { ($0, $0.title) }
     }
 
     static func sortedBy(_ order: TrackOrder) -> String {

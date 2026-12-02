@@ -1166,7 +1166,7 @@ struct FavouritesView: View {
         .navigationTitle("favourites.title")
         .toolbar {
             if !favourites.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) { SongOrderMenu(ordering: $library.favouritesOrder) }
+                ToolbarItem(placement: .topBarTrailing) { SongOrderButton(ordering: $library.favouritesOrder) }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             ToolbarItem(placement: .topBarTrailing) { CollectionMenu(tracks: favourites) }

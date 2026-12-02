@@ -123,7 +123,7 @@ struct SongsLead: View {
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 8, trailing: 16))
         }
         ShelfHeader(title: said("counted.songs", library.tracks.count), detail: length) {
-            SongOrderMenu(ordering: ordering, asChip: true)
+            SongOrderButton(ordering: ordering, asChip: true)
             FilterButton()
         }
         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))

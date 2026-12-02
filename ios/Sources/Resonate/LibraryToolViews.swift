@@ -713,9 +713,7 @@ struct FilterSheet: View {
                     set: { filter.minimumRate = $0 ? highResolutionRate : 0 }
                 ))
                 Stepper(filter.minimumBits == 0 ? said("filter.bits.any") : said("filter.bits.at-least", Int(filter.minimumBits)), value: $filter.minimumBits, in: 0...32, step: 8)
-                Picker("filter.sort-by", selection: $filter.order) {
-                    ForEach(FilterChip.orderNames, id: \.1) { Text($0.1).tag($0.0) }
-                }
+                OrderPicker(order: $filter.order)
                 Toggle("filter.descending", isOn: $filter.descending)
                 Section {
                     Button("filter.reset", role: .destructive) { filter = SongBrowsing.defaultFilter }
@@ -764,6 +762,36 @@ struct FilterSheet: View {
         return names
             .filter { !$0.isEmpty && seen.insert($0).inserted && folded.insert($0.searchFolded).inserted }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+}
+
+struct OrderPicker: View {
+    @Binding var order: TrackOrder
+
+    var body: some View {
+        NavigationLink {
+            OrderChoices(selection: $order)
+        } label: {
+            LabeledContent("filter.sort-by", value: order.title)
+        }
+    }
+}
+
+private struct OrderChoices: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var selection: TrackOrder
+
+    var body: some View {
+        List {
+            ForEach(FilterChip.orderNames, id: \.0) { order, title in
+                OrderRow(title: title, symbol: order.symbol, chosen: selection == order) {
+                    selection = order
+                    dismiss()
+                }
+            }
+        }
+        .navigationTitle("filter.sort-by")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

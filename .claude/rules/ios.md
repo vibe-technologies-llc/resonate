@@ -1104,17 +1104,17 @@ every route change (a pair of headphones at the same rate included), not from th
   playlists arrive from other devices before any folder is granted. **Each shelf's toolbar is one
   builder ending in `LibraryToolbar`**, never the shell's beside the shelf's, whose order in the bar
   SwiftUI would decide. **Every shelf leads with its count and its controls on one
-  line** (`ShelfHeader`, the controls beneath the count where they do not fit): a sort menu drawn as a
+  line** (`ShelfHeader`, the controls beneath the count where they do not fit): a sort button drawn as a
   chip naming the order held (`ShelfChip`, a capsule on the neutral ground, never glass, since it
   scrolls with the rows), and what else the shelf offers.
   - **Songs** (`LibrarySongs`, `SongsBrowsed`, `SongsLead`): *Play* and *Shuffle* as the collection
     pages' two capsules (`CollectionAction`), then the song count over the total length
     (`Library.tracksLengthMs`, summed where the list is read, `SongsListed`, never in a body) with the
-    sort chip (`SongOrderMenu` over the filter's order, its arrow the direction) and *Filters*,
+    sort chip (`SongOrderButton` over the filter's order, its arrow the direction, opening `SongOrderSheet`) and *Filters*,
     counting the parts set (`FilterButton`, `FilterChip.parts`, opening `FilterSheet`), the parts set
     as tokens beneath with *Clear* (`FilterChips`; the order is the chip's, never a token), and the
     windowed rows (*Browsing*, below).
-  - **Albums** (`LibraryAlbums`): the album count, the sort chip (`CollectionOrderMenu` over
+  - **Albums** (`LibraryAlbums`): the album count, the sort chip (`CollectionOrderButton` over
     `Library.albumOrder`: name, artist, year, recently added, most played) and a toggle between a
     grid and rows (`AlbumsLayout`, kept as `albums-as-rows` in `library-features`,
     `Features.showAlbums`). The grid (`AlbumGrid`, `AlbumCell`) is adaptive columns at least 150 pt
@@ -1125,7 +1125,7 @@ every route change (a pair of headphones at the same rate included), not from th
     `Library.artistOrder` (name, recently added, most played), and circle rows under their letter
     headings with the system's section index.
   - **Playlists** (`LibraryPlaylists`): the two cards (above), *Your playlists* with its sort chip
-    from two playlists (`PlaylistOrderMenu`), and a grid of `PlaylistCard`s as wide as Albums' (the
+    from two playlists (`PlaylistOrderButton`), and a grid of `PlaylistCard`s as wide as Albums' (the
     mosaic, the name, and *Shared*, *Followed* or *Saved search* before the count), rows
     (`PlaylistShelfRow`) at accessibility text sizes; none reads *No playlists yet* over *New
     playlist*. The shelf is a plain page, so its cards take `Color.cardGroundOnAPlainPage` (the
@@ -1136,16 +1136,17 @@ every route change (a pair of headphones at the same rate included), not from th
   **Albums and artists are ordered apart** (`Library.albumOrder`, `artistOrder`, either reloading
   both lists in one read), so Home's *See all* lands on the order its shelf showed. A list not yet
   read shows a spinner and a failed read `ReadFailure` (`ShelfStanding`, `Library.collectionsRead`,
-  `collectionsUnread`), never *No albums yet*. **Every sort menu is a
-  `Button` per order** (`OrderOption`, a `Label` with the order's symbol and a checkmark in its place
-  on the chosen one, `isSelected` to VoiceOver), never a `Picker`, which doubled *Sort by* and drew
-  no icons; *Descending* is a `Toggle` in a `Section` of its own (`DescendingOption`), and choosing
-  the order held does not flip it as Android's does, a checked row that silently reverses being
-  nothing VoiceOver can tell. **Playlists
-  sorts too** (`PlaylistOrderMenu` over `Library.playlistOrder`, a `PlaylistOrder` read in Swift
+  `collectionsUnread`), never *No albums yet*. **Sorting opens a `Form` sheet like Filters, never a
+  popup `Menu`**: each order is an `OrderRow` (`OrderChoice`, a `Label` with the order's symbol and
+  a trailing checkmark on the chosen one, `isSelected` to VoiceOver); Albums, Artists and Playlists
+  open `OrderSheet` at medium and large detents and dismiss on a choice; Songs and Favourites open
+  `SongOrderSheet` with *Descending* in a `Section` of its own and a *Done* confirmation button,
+  leaving the sheet open so order and direction change together without flipping on a second tap of
+  the order held (a checked row that silently reverses being nothing VoiceOver can tell). **Playlists
+  sorts too** (`PlaylistOrderButton` over `Library.playlistOrder`, a `PlaylistOrder` read in Swift
   since a `MusicPlaylist` carries no plays or added time): *Name* as the catalog gives it, *Recently
   added* by id, newest first, and *Most songs*. **Favourites sorts
-  too** (`SongOrderMenu`, the Songs shelf's orders and *Descending*, in its toolbar): newest added first is
+  too** (`SongOrderButton`, the Songs shelf's orders and *Descending*, in its toolbar): newest added first is
   `favouriteTracks` as kept, and any other `Library.favouritesOrder` (a `SongOrdering`, kept for the
   session) is read in Rust (`filtered_tracks` of the favourites alone, `SongOrdering.favourites`) on
   `Work.onScreen`, keyed by `favouriteEpoch` and the order, never sorted in Swift; its search
@@ -1536,7 +1537,8 @@ A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 1
   `CataloguePicker`: a `NavigationLink` row showing the choice, which pushes a lazy `List` of *Any* and
   the names with a check on the chosen one and pops on a choice (`CatalogueChoices`), never a
   `Picker`, which resolves every option to find the chosen one's label and so built thousands of
-  rows as the sheet rose; Cancel
+  rows as the sheet rose; *Sort by* pushes `OrderChoices` of `OrderRow`s (`OrderPicker`) the same
+  way; Cancel
   closes it and *Reset* is a button in the form that clears the draft, applied with *Apply*), and each part of the filter set shows under the header as a small capsule token
   that clears it. Playlists are reached from the Library tab and Home, Suggestions from Home's *Made for you*,
   online search from the Search tab.

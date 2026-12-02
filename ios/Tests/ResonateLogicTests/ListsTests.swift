@@ -390,7 +390,9 @@ import Testing
 
     @Test func everyOrderHasAName() {
         for order in [TrackOrder.title, .album, .artist, .duration, .added, .plays, .played] {
-            #expect(FilterChip.orderNames.contains { $0.0 == order })
+            #expect(!order.title.isEmpty)
+            #expect(!order.symbol.isEmpty)
+            #expect(FilterChip.orderNames.contains { $0.0 == order && $0.1 == order.title })
         }
     }
 }
