@@ -32,11 +32,10 @@ group its subject belongs to.
 `views/root/` one `impl RootView` a subject (`made` for `new`, `told`, `started`, `playlist_actions`,
 `keys`, `panes`, `reaching`, `acting`, `landing`, `pointer`, `wayback`, `typing_ahead`, `searching`,
 `loudness`, `heading`, `downloading`, `deletion`, `regions`) beside `tests.rs`. Its fields are grouped
-alike: `WindowScrolls` (the window's own scroll handles: the sidebar's, the downloads panel's and
-the sheets'), `Rooms` (the widths and heights measured a frame behind), `Rails` (seek, volume and a
-held band), `Remembered`, `Dropped` (files dragged in), `Typed` (the search, the zone and playlist names and the
-Match sheet's fields), `Social` (Wrapped, sharing and party offers), `Shows` (which tab or shape a
-pane is drawn in) and `TypedAhead`.
+alike: `WindowScrolls` (the window's own scroll handles: the sidebar's and those of the sheets
+with no entity of their own), `Rooms` (the widths and heights measured a frame behind), `Rails`
+(seek, volume and a held band), `Remembered`, `Dropped` (files dragged in), `Typed` (the search and
+the zone and playlist names), `Shows` (which tab or shape a pane is drawn in) and `TypedAhead`.
 
 **A pane with state of its own holds it in an entity of its own**, made in `RootView::new`, which
 observes it and redraws when it notifies (or, for one telling the root what was done, subscribes to
@@ -132,6 +131,23 @@ the root's list:
   `let_go_of_the_reach_where`); writing a kept order to the catalog stays the root's
   (`put_in_order`, `keep_in_order`). Since the Sort pop-up stands over the pane,
   `RootView::something_stands_over_the_pane` and `sheet_in_front` take a `cx` to ask it.
+- `MatchSheet` (`views/matching.rs`): the song the Match sheet is open on and what was found like
+  it (`Likely`), the `Serial` its asks are told apart by, the words and ISRC fields with the
+  subscriptions their enter acts through, and the found rows' scroll. Like `ServicesPane` it holds
+  the library and a clone of the window's focus, so a code that is no ISRC is toasted and a
+  recording or code taken goes to the library from the sheet itself, which then hands the caret
+  back; `RootView::ask_to_match` (closing the menu first) and `RootView::leave_the_matching` reach
+  it, and `sheet_in_front` and `close_what_stands_over_the_pane` ask `MatchSheet::is_open`.
+- `DownloadsPanel` (`views/root/downloading.rs`): whether the panel is open, the press beside it
+  that closed it (so that press, landing on the panel's own row, does not open it again within
+  `DOWNLOADS_TOGGLE_PRESS`) and the rows' scroll. Every change is the root's answer to a press or a
+  key (`open_the_downloads`, `close_the_downloads`, the row's press), after which the root redraws,
+  so the root does not observe it.
+- `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
+  task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
+  from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
+  send to `Together` and move the focus; each updates the entity and then redraws the root, and a
+  task the root spawns is stored on it, so the root does not observe it either.
 
 **A pane whose state the catalog reads takes it from `LibraryModel`'s `Landed`**: the read still
 lands in the library's one pass (`take_the_shelves`, `take_the_listing`), which leaves each pane's
@@ -156,7 +172,9 @@ is drawn alone, around the rows and on the record card, is `BrowsePanes`'.
 The root still draws them (`RootView::party_pane`, `RootView::inspector`, `RootView::server_pane`,
 `RootView::queue_pane`, `RootView::lyrics_pane`, `RootView::analysis_pane`,
 `RootView::missing_pane`, `RootView::statistics_pane`, `RootView::suggestions_pane`,
-`RootView::settings`):
+`RootView::settings`, `RootView::matching_sheet`, `RootView::downloads_over_the_app`,
+`RootView::wrapped_sheet`, `RootView::sharing_sheet`, `RootView::party_offer_sheet`,
+`RootView::list_offer_sheet`):
 every control of a pane goes into the root's focus ring (`Controls`, `in_the_pane_ring`) and a press
 may reach the root's navigation, so a press that changes only the pane's own state updates its entity
 (`this.party.update(…)`). A `Field` such an entity holds is still listed by `RootView::text_fields`,
@@ -1358,7 +1376,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   twice; an unscanned row has no `TrackId`). The queue draws `PlayerState::queue_position`; a playlist
   `PlayerState::loaded_position`, marked only while `Library::playing_playlist` names it, i.e. while
   the queue holds the rows it was loaded with.
-- **An answer that lands late acts only on the window it was asked from.** `RootView::attention` is a `Serial` moved by every pane change (`set_pane`), search change, `open_a_menu` and each lookup pressed (`press_a_lookup`); a lookup that answers later (*Find another version*, *Place on a release…*, an album or artist not held) holds the serial taken at its press and is dropped when `window_has_moved_on_from` says the serial moved or a sheet other than a menu stands in front (`an_album_not_held_does_not_open_over_a_pane_the_window_moved_to_while_it_was_asked`). Of two lookups pressed, the later wins whichever answers last. The Match sheet asks by `RootView::likely_asked`, a `Serial` that survives reopening, so an answer asked by an earlier opening never lands in a later one (`an_answer_asked_by_an_earlier_opening_of_the_sheet_is_not_taken_by_a_later_one`). The served covers' fetches hold the `Asked` of an `Underway` that `forget_the_covers` resets, so a fetch from before the reset neither lands nor frees a key a newer fetch holds (`an_answer_from_before_a_reset_neither_lands_nor_frees_the_key_a_newer_ask_holds`).
+- **An answer that lands late acts only on the window it was asked from.** `RootView::attention` is a `Serial` moved by every pane change (`set_pane`), search change, `open_a_menu` and each lookup pressed (`press_a_lookup`); a lookup that answers later (*Find another version*, *Place on a release…*, an album or artist not held) holds the serial taken at its press and is dropped when `window_has_moved_on_from` says the serial moved or a sheet other than a menu stands in front (`an_album_not_held_does_not_open_over_a_pane_the_window_moved_to_while_it_was_asked`). Of two lookups pressed, the later wins whichever answers last. The Match sheet asks by a `Serial` its `MatchSheet` holds, which survives reopening, so an answer asked by an earlier opening never lands in a later one (`an_answer_asked_by_an_earlier_opening_of_the_sheet_is_not_taken_by_a_later_one`). The served covers' fetches hold the `Asked` of an `Underway` that `forget_the_covers` resets, so a fetch from before the reset neither lands nor frees a key a newer fetch holds (`an_answer_from_before_a_reset_neither_lands_nor_frees_the_key_a_newer_ask_holds`).
 - **An edit never cancels the one before it.** `LibraryModel::edited_then` holds one task in `_edit`;
   each new edit takes the previous out of the slot and awaits it first
   (`two_edits_asked_for_at_once_both_land`); `track_passed` and the two `listened` writes on `_settled`
