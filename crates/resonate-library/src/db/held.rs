@@ -13,8 +13,8 @@ use super::{
 };
 use crate::{
     ALBUMS_FOUND_ELSEWHERE_AT_MOST, ARTISTS_FOUND_ELSEWHERE_AT_MOST, AlbumFound, AlbumMatch,
-    ArtistDetail, ArtistFound, ArtistRelease, Error, Found, Genre, MissingTrack, RecordingMatch,
-    Reference, Result, Search, StoreOp, Sung, TrackQuery, elsewhere, enrich, store,
+    ArtistDetail, ArtistFound, ArtistMatch, ArtistRelease, Error, Found, Genre, MissingTrack,
+    RecordingMatch, Reference, Result, Search, StoreOp, Sung, TrackQuery, elsewhere, enrich, store,
 };
 
 impl Library {
@@ -140,12 +140,13 @@ impl Library {
 
     pub fn unheld_artists_among(
         &self,
-        matches: &[RecordingMatch],
+        named: &[ArtistMatch],
+        credited: &[RecordingMatch],
         text: &str,
     ) -> Result<Vec<ArtistFound>> {
         let mut unheld = Vec::new();
 
-        for named in elsewhere::artists_named_by(matches, text) {
+        for named in elsewhere::artists_named_by(named, credited, text) {
             if unheld.len() == ARTISTS_FOUND_ELSEWHERE_AT_MOST {
                 break;
             }

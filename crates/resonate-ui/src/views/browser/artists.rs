@@ -638,9 +638,11 @@ impl RootView {
         let pointed = pointed::is_pointed_at(&cell_id);
         let opening = found.clone();
         let being_opened = self.library.read(cx).is_opening_artist(&found.mbid);
+        let selector = format!("artist-found-{}", found.mbid);
 
         div()
             .id(cell_id.clone())
+            .debug_selector(move || selector.clone())
             .listed_as(|| SharedString::from(found.name.clone()))
             .follows_the_pointer(cell_id)
             .group(CELL_GROUP)

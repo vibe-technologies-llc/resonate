@@ -54,14 +54,14 @@ use resonate_core::{
 };
 use resonate_library::{
     Album, AlbumFound, AlbumMatch, AlbumNotHeld, AlbumOrder, Artist, ArtistDetail, ArtistFound,
-    ArtistOrder, ArtistTotals, CatalogStamp, Day, DeliveryFolder, Direction, EnrichProgress,
-    EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease, Habits, HeldReleaseTrack,
-    HiddenTracks, ImportProgress, ImportSummary, KeepStopped, KeepSummary, KeptList, Layout,
-    Learning, Library, Listen, Mbid, Meant, Measured, Missing, MissingTrack, MostListened,
-    NamedPlaylist, OrganiseProgress, OrganiseSummary, Playlist, PlaylistEntry, PlaylistOrder,
-    PollOptions, PollProgress, PollStats, RecordingMatch, Reference, ReleaseDetail, RetagProgress,
-    RetagSummary, SavedQuery, ScanProgress, Search, SongsAsked, SortOrder, Sought, Statistics,
-    Suggestion, Sung, Track, UnheldRelease, Window,
+    ArtistMatch, ArtistOrder, ArtistTotals, CatalogStamp, Day, DeliveryFolder, Direction,
+    EnrichProgress, EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease, Habits,
+    HeldReleaseTrack, HiddenTracks, ImportProgress, ImportSummary, KeepStopped, KeepSummary,
+    KeptList, Layout, Learning, Library, Listen, Mbid, Meant, Measured, Missing, MissingTrack,
+    MostListened, NamedPlaylist, OrganiseProgress, OrganiseSummary, Playlist, PlaylistEntry,
+    PlaylistOrder, PollOptions, PollProgress, PollStats, RecordingMatch, Reference, ReleaseDetail,
+    RetagProgress, RetagSummary, SavedQuery, ScanProgress, Search, SongsAsked, SortOrder, Sought,
+    Statistics, Suggestion, Sung, Track, UnheldRelease, Window,
 };
 use resonate_providers::WhyAway;
 
@@ -334,12 +334,14 @@ impl WantsRead {
 struct Answer {
     songs: Arc<[RecordingMatch]>,
     albums: Arc<[AlbumMatch]>,
+    artists: Arc<[ArtistMatch]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shown {
     InPart,
     Whole,
+    Refused,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

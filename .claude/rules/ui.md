@@ -2317,9 +2317,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     MusicBrainz…* or *MusicBrainz could not be reached* (`nothing_beyond`). A found album's cell = an
     artist page's release-not-held cell (`unheld_album_cell`), press `land_album_not_held`. **An artist
     the search names that the catalog does not hold is a cell of its own**: `artists_found` =
-    `ArtistFound`s `show_answer` weighed beside the songs (`Library::unheld_artists_among`, off the
-    credits MB answered with: no request of its own), read only while `found_for` is the query; press =
-    `land_artist_found` (`Library::open_artist_found` on bg). While its id is in
+    `ArtistFound`s `show_answer` weighed beside the songs (`Library::unheld_artists_among`: the artists
+    MB found by the name typed, then those its songs credit, each once, `library.md`), read only while
+    `found_for` is the query, so a band no song title names still stands in *Artists not in your
+    library* and the *Top results* strip; press = `land_artist_found` (`Library::open_artist_found` on
+    bg), opening their page on the releases not held
+    (`an_artist_no_song_credits_is_found_by_name_at_the_top_and_opens_on_their_releases_not_held`,
+    `an_artist_found_by_name_and_credited_on_the_songs_found_is_listed_once`). While its id is in
     `albums_opening`/`artists_opening` a found album reads *Opening…* in the accent and a found artist
     carries *Opening…* under its name. **A song not held names its artist as a link too**:
     `unheld_row` draws a `Found`'s artist via `performed_by` (`Performer::Held` opens that artist;
@@ -2379,12 +2383,16 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     - *One ask in flight, the latest text winning*: `ask_elsewhere_after` waits `ASKED_ELSEWHERE_AFTER`
       (450 ms) behind the keystroke, only where Online is on, a reference is there, the search is not
       scoped to an album or artist (`a_search_inside_an_artist_asks_musicbrainz_nothing`) and
-      `songs_asked` names words worth it; then `reach_out`: songs (`songs_reached`, drawn at once as
-      `Shown::InPart`) then albums (`find_albums`). While a chain is out (`reaching_out`) the text is
-      `owed`; a chain whose text was typed past drops its albums
-      (`a_search_typed_past_does_not_ask_musicbrainz_for_its_albums`). Only a whole answer is remembered
-      (`found_in_part`); a refused albums half leaves the songs drawn and is asked again
-      (`songs_found_stand_where_musicbrainz_refused_the_albums_which_are_asked_for_again`). Enter
+      `songs_asked` names words worth it; then `reach_out`: songs (`songs_reached`), then albums
+      (`albums_reached`, `find_albums`), then artists by name (`artists_reached`, `find_artist`), each
+      drawn as it lands (`Shown::InPart`), so the artists' request, last, delays neither the songs nor
+      the albums. While a chain is out (`reaching_out`) the text is `owed`; a chain whose text was typed
+      past drops its later halves
+      (`a_search_typed_past_does_not_ask_musicbrainz_for_its_albums_or_artists`). Only a whole answer is
+      remembered (`found_in_part`); a refused albums or artists half ends the chain, leaves what was
+      found drawn and says so (`refused_in_part`, `Shown::Refused`: `unreached_for`, *Try again*), and
+      is asked again (`songs_found_stand_where_musicbrainz_refused_the_albums_which_are_asked_for_again`,
+      `artists_musicbrainz_refused_say_so_beside_what_was_found_and_are_asked_for_again`). Enter
       (`ask_elsewhere_now`) skips the settle.
     - *Narrowed while asking*: `found` stands in as `narrowed` (`still_answering` the new words) under
       `Beyond::Refining`; kept songs and albums and MB's albums and artists narrow likewise

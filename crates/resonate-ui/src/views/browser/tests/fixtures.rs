@@ -7,11 +7,11 @@ use parking_lot::Mutex;
 use resonate_core::{Isrc, SourceId};
 use resonate_library::{
     AlbumLink, AlbumMatch, AlbumNames, ArtistLink, ArtistMatch, ArtistPressings, ArtistProfile,
-    Barcode, BarcodeMatch, CoverArt, Credit, Discography, GroupAsked, GroupMatch, Issued, Link,
-    LinkNames, LinkedPlaylist, LinkedProfile, ListedSong, LookupOp, LyricText, LyricsAsked, Mbid,
-    Medium, PlaylistLink, ProfileLink, Recording, RecordingAsked, RecordingMatch, RecordingRelease,
-    Reference, Release, ReleaseAsked, ReleaseGroup, ReleaseMatch, ReleaseTrack, Result, SongLink,
-    SongsAsked, StreamAsked,
+    ArtistRelease, Barcode, BarcodeMatch, CoverArt, Credit, Discography, GroupAsked, GroupMatch,
+    Issued, Link, LinkNames, LinkedPlaylist, LinkedProfile, ListedSong, LookupOp, LyricText,
+    LyricsAsked, Mbid, Medium, PlaylistLink, ProfileLink, Recording, RecordingAsked,
+    RecordingMatch, RecordingRelease, Reference, Release, ReleaseAsked, ReleaseGroup, ReleaseMatch,
+    ReleaseTrack, Result, SongLink, SongsAsked, StreamAsked,
 };
 use resonate_providers::{Identity, Obtained, Provider};
 
@@ -32,6 +32,10 @@ const LIGHTS_RELEASE: &str = "2f3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c";
 const SKYLINE: &str = "4a5b6c7d-8e9f-4a0b-8c1d-2e3f4a5b6c7d";
 
 const ANOTHER_BAND: &str = "0b3c6f5d-2e1a-4c8b-9d7e-6f5a4b3c2d1e";
+
+pub(super) const MARLOW_FENN: &str = "7d2e9c4a-5b1f-4a3e-8c6d-0f9e8d7c6b5a";
+
+pub(super) const QUIET_PIER_GROUP: &str = "3e5a7c9b-1d2f-4b4a-8e6c-5d7f9a1b3c2e";
 
 pub(super) const NCS_PLAYLIST: u64 = 1_234;
 
@@ -68,6 +72,9 @@ pub(super) struct MusicBrainz {
     pub(super) albums_searched: Arc<Mutex<Vec<String>>>,
     pub(super) refusing: Arc<AtomicBool>,
     pub(super) refusing_albums: Arc<AtomicBool>,
+    pub(super) artists_searched: Arc<Mutex<Vec<String>>>,
+    pub(super) refusing_artists: Arc<AtomicBool>,
+    pub(super) artists: Arc<Mutex<Vec<ArtistMatch>>>,
 }
 
 impl MusicBrainz {
@@ -78,6 +85,9 @@ impl MusicBrainz {
             albums_searched: Arc::default(),
             refusing: Arc::default(),
             refusing_albums: Arc::default(),
+            artists_searched: Arc::default(),
+            refusing_artists: Arc::default(),
+            artists: Arc::default(),
         }
     }
 
@@ -88,7 +98,15 @@ impl MusicBrainz {
             albums_searched: Arc::clone(&self.albums_searched),
             refusing: Arc::clone(&self.refusing),
             refusing_albums: Arc::clone(&self.refusing_albums),
+            artists_searched: Arc::clone(&self.artists_searched),
+            refusing_artists: Arc::clone(&self.refusing_artists),
+            artists: Arc::clone(&self.artists),
         }
+    }
+
+    pub(super) fn knowing(self, artists: Vec<ArtistMatch>) -> Self {
+        *self.artists.lock() = artists;
+        self
     }
 }
 
@@ -202,12 +220,32 @@ impl Reference for MusicBrainz {
         Ok(None)
     }
 
-    fn find_artist(&self, _: &str) -> Result<Vec<ArtistMatch>> {
-        Ok(Vec::new())
+    fn find_artist(&self, name: &str) -> Result<Vec<ArtistMatch>> {
+        self.artists_searched.lock().push(name.to_owned());
+        if self.refusing_artists.load(Ordering::Relaxed) {
+            return Err(resonate_library::Error::Refused {
+                op: LookupOp::FindArtist,
+                status: 503,
+            });
+        }
+        Ok(self.artists.lock().clone())
     }
 
-    fn release_groups_of(&self, _: &Mbid, _: u32) -> Result<Discography> {
-        Ok(Discography::default())
+    fn release_groups_of(&self, artist: &Mbid, _: u32) -> Result<Discography> {
+        Ok(match artist.as_str() {
+            MARLOW_FENN => Discography {
+                releases: vec![ArtistRelease {
+                    mbid: mbid(QUIET_PIER_GROUP),
+                    title: "Quiet Pier".to_owned(),
+                    kind: Some("Album".to_owned()),
+                    secondary: Vec::new(),
+                    first_released: Some("2019-04-05".to_owned()),
+                }],
+                unread: 0,
+                read_to: 1,
+            },
+            _ => Discography::default(),
+        })
     }
 
     fn releases_of_group(&self, group: &Mbid) -> Result<Vec<Release>> {
@@ -407,5 +445,24 @@ impl Provider for Delivers {
         Ok(Obtained::Found(resonate_providers::Delivery::File(
             self.file.clone(),
         )))
+    }
+}
+
+pub(super) fn marlow_fenn() -> ArtistMatch {
+    ArtistMatch {
+        mbid: mbid(MARLOW_FENN),
+        name: "Marlow Fenn".to_owned(),
+        score: 100,
+        kind: Some("Group".to_owned()),
+        disambiguation: None,
+        aliases: Vec::new(),
+    }
+}
+
+pub(super) fn another_band_by_name() -> ArtistMatch {
+    ArtistMatch {
+        mbid: mbid(ANOTHER_BAND),
+        name: "Another Band".to_owned(),
+        ..marlow_fenn()
     }
 }

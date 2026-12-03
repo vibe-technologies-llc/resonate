@@ -2,8 +2,9 @@ use std::{borrow::Cow, sync::Arc, time::Duration};
 
 use gpui::{Context, Task};
 use resonate_library::{
-    AlbumFound, AlbumMatch, AlbumNotHeld, ArtistFound, Found, RecordingMatch, SongsAsked,
-    albums_still_answering, artists_still_answering, songs_asked, still_answering, weighed_for,
+    AlbumFound, AlbumMatch, AlbumNotHeld, ArtistFound, ArtistMatch, Found, RecordingMatch,
+    SongsAsked, albums_still_answering, artists_still_answering, songs_asked, still_answering,
+    weighed_for,
 };
 
 use super::{
@@ -269,12 +270,27 @@ impl LibraryModel {
                 return;
             };
             let asked = words.words.clone();
+            let asking = Arc::clone(&reference);
+
             let albums = cx
                 .background_executor()
-                .spawn(async move { reference.find_albums(&asked) })
+                .spawn(async move { asking.find_albums(&asked) })
+                .await;
+            let Ok(Some(reached)) = this.update(cx, |this, cx| {
+                this.albums_reached(&words, songs, albums, cx)
+            }) else {
+                return;
+            };
+            let asked = words.words.clone();
+
+            let artists = cx
+                .background_executor()
+                .spawn(async move { reference.find_artist(&asked) })
                 .await;
 
-            let _ = this.update(cx, |this, cx| this.albums_reached(words, songs, albums, cx));
+            let _ = this.update(cx, |this, cx| {
+                this.artists_reached(words, reached, artists, cx)
+            });
         });
     }
 
@@ -302,6 +318,7 @@ impl LibraryModel {
                     Answer {
                         songs: Arc::clone(&songs),
                         albums: Arc::default(),
+                        artists: Arc::default(),
                     },
                     Shown::InPart,
                     cx,
@@ -332,38 +349,86 @@ impl LibraryModel {
 
     fn albums_reached(
         &mut self,
-        words: SongsAsked,
+        words: &SongsAsked,
         songs: Arc<[RecordingMatch]>,
         answered: resonate_library::Result<Vec<AlbumMatch>>,
         cx: &mut Context<Self>,
-    ) {
-        self.outreach.reaching_out = None;
+    ) -> Option<Answer> {
+        let current = self.is_still_asked(words);
+        match answered {
+            Ok(albums) if current => {
+                let reached = Answer {
+                    songs,
+                    albums: albums.into(),
+                    artists: Arc::default(),
+                };
 
-        let albums: Arc<[AlbumMatch]> = match answered {
-            Ok(albums) => {
-                let albums: Arc<[AlbumMatch]> = albums.into();
-
-                self.outreach.answers.insert(
-                    words.clone(),
+                self.show_answer(reached.clone(), Shown::InPart, cx);
+                Some(reached)
+            }
+            Ok(_) => {
+                self.reach_out_for_what_is_owed(cx);
+                None
+            }
+            Err(error) if current => {
+                tracing::warn!(%error, "albums could not be asked elsewhere");
+                self.refused_in_part(
                     Answer {
-                        songs: Arc::clone(&songs),
-                        albums: Arc::clone(&albums),
+                        songs,
+                        albums: Arc::default(),
+                        artists: Arc::default(),
                     },
+                    cx,
                 );
-                albums
+                None
             }
             Err(error) => {
-                tracing::debug!(%error, "albums could not be asked elsewhere");
-                Arc::default()
+                tracing::debug!(%error, "albums typed past could not be asked elsewhere");
+                self.reach_out_for_what_is_owed(cx);
+                None
             }
-        };
-
-        if self.is_still_asked(&words) {
-            self.outreach.owed = None;
-            self.show_answer(Answer { songs, albums }, Shown::Whole, cx);
-            return;
         }
-        self.reach_out_for_what_is_owed(cx);
+    }
+
+    fn artists_reached(
+        &mut self,
+        words: SongsAsked,
+        reached: Answer,
+        answered: resonate_library::Result<Vec<ArtistMatch>>,
+        cx: &mut Context<Self>,
+    ) {
+        let current = self.is_still_asked(&words);
+        match answered {
+            Ok(artists) => {
+                let whole = Answer {
+                    artists: artists.into(),
+                    ..reached
+                };
+
+                self.outreach.answers.insert(words, whole.clone());
+                if current {
+                    self.outreach.reaching_out = None;
+                    self.outreach.owed = None;
+                    self.show_answer(whole, Shown::Whole, cx);
+                    return;
+                }
+                self.reach_out_for_what_is_owed(cx);
+            }
+            Err(error) if current => {
+                tracing::warn!(%error, "artists could not be asked elsewhere");
+                self.refused_in_part(reached, cx);
+            }
+            Err(error) => {
+                tracing::debug!(%error, "artists typed past could not be asked elsewhere");
+                self.reach_out_for_what_is_owed(cx);
+            }
+        }
+    }
+
+    fn refused_in_part(&mut self, reached: Answer, cx: &mut Context<Self>) {
+        self.outreach.reaching_out = None;
+        self.outreach.owed = None;
+        self.show_answer(reached, Shown::Refused, cx);
     }
 
     fn reach_out_for_what_is_owed(&mut self, cx: &mut Context<Self>) {
@@ -386,7 +451,11 @@ impl LibraryModel {
             let (found, artists, albums) = cx
                 .background_executor()
                 .spawn(async move {
-                    let artists = library.unheld_artists_among(&answered.songs, &asked);
+                    let artists = library.unheld_artists_among(
+                        &answered.artists,
+                        &answered.songs,
+                        &asked,
+                    );
                     let albums = library.unheld_albums_among(&answered.albums, &asked);
                     (
                         library.unheld_among(answered.songs.to_vec(), songs_asked(&asked).as_ref()),
@@ -399,12 +468,12 @@ impl LibraryModel {
                 if this.outreach.asking.as_deref() != Some(text.as_str()) {
                     return;
                 }
-                if shown == Shown::Whole {
+                if shown != Shown::InPart {
                     this.outreach.asking = None;
                 }
-                this.unheld.found_in_part = shown == Shown::InPart;
+                this.unheld.found_in_part = shown != Shown::Whole;
                 this.unheld.narrowed = Arc::default();
-                this.outreach.unreached_for = None;
+                this.outreach.unreached_for = (shown == Shown::Refused).then(|| text.clone());
                 this.unheld.artists_found = match artists {
                     Ok(artists) => artists.into(),
                     Err(error) => {

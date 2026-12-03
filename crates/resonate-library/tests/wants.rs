@@ -11,8 +11,8 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::{MediaLocation, ReleaseTrackId, SourceId};
 use resonate_library::{
-    AlbumMatch, AlbumQuery, ArtistFound, Credit, Error, Isrc, Library, Link, PollOptions,
-    PollProgress, RETRY_WAITS, RecordingMatch, ReleaseTrack, Result, Service,
+    AlbumMatch, AlbumQuery, ArtistFound, ArtistMatch, Credit, Error, Isrc, Library, Link,
+    PollOptions, PollProgress, RETRY_WAITS, RecordingMatch, ReleaseTrack, Result, Service,
     TRIES_BEFORE_GIVING_UP,
 };
 use resonate_providers::{Identity, Obtained, Provider, Providers, Result as ProvidedResult};
@@ -454,7 +454,7 @@ fn an_artist_named_by_what_was_typed_is_offered_when_unheld_and_landed_with_its_
         recording_match(ANOTHER_RECORDING, "Ada"),
     ];
 
-    let offered = library.unheld_artists_among(&matches, "ada")?;
+    let offered = library.unheld_artists_among(&[], &matches, "ada")?;
 
     assert_eq!(
         offered,
@@ -466,12 +466,12 @@ fn an_artist_named_by_what_was_typed_is_offered_when_unheld_and_landed_with_its_
     );
     assert!(
         library
-            .unheld_artists_among(&matches, "ada lantern")?
+            .unheld_artists_among(&[], &matches, "ada lantern")?
             .is_empty()
     );
     assert!(
         library
-            .unheld_artists_among(&matches, "year:1971")?
+            .unheld_artists_among(&[], &matches, "year:1971")?
             .is_empty()
     );
 
@@ -485,7 +485,9 @@ fn an_artist_named_by_what_was_typed_is_offered_when_unheld_and_landed_with_its_
     }];
 
     assert!(
-        library.unheld_artists_among(&held, "orbiters")?.is_empty(),
+        library
+            .unheld_artists_among(&[], &held, "orbiters")?
+            .is_empty(),
         "an artist the catalog holds is not offered"
     );
 
@@ -510,11 +512,54 @@ fn an_artist_named_by_what_was_typed_is_offered_when_unheld_and_landed_with_its_
         "an artist found elsewhere outlives a sweep"
     );
     assert_eq!(
-        library.unheld_artists_among(&matches, "ada")?,
+        library.unheld_artists_among(&[], &matches, "ada")?,
         offered,
         "and is offered again until something of its own is held"
     );
 
+    Ok(())
+}
+
+fn artist_match(id: &str, name: &str) -> ArtistMatch {
+    ArtistMatch {
+        mbid: mbid(id),
+        name: name.to_owned(),
+        score: 100,
+        kind: None,
+        disambiguation: None,
+        aliases: Vec::new(),
+    }
+}
+
+#[test]
+fn an_artist_found_by_name_is_offered_once_beside_the_credits_and_never_when_held() -> Result<()> {
+    let (_tree, library) = scanned_orbits()?;
+    let named = vec![
+        artist_match(ORBITERS, "The Orbiters"),
+        artist_match(RELEASE_GROUP, "THE ORBITERS"),
+        artist_match(ADA, "Ada"),
+    ];
+    let credited = vec![credited_to_ada(RECORDING, "Lantern")];
+
+    let offered = library.unheld_artists_among(&named, &[], "orbiters ada")?;
+    let named_alone = library.unheld_artists_among(&named, &[], "ada")?;
+    let credited_too = library.unheld_artists_among(&named, &credited, "ada")?;
+    let held = library.unheld_artists_among(&named, &credited, "orbiters")?;
+
+    assert!(offered.is_empty(), "no name answers both words");
+    assert_eq!(
+        named_alone,
+        vec![ArtistFound {
+            mbid: mbid(ADA),
+            name: "Ada".to_owned(),
+        }],
+        "found by name though no song credits it"
+    );
+    assert_eq!(credited_too, named_alone, "named and credited, listed once");
+    assert!(
+        held.is_empty(),
+        "an artist the catalog holds is not offered by its id or its name"
+    );
     Ok(())
 }
 

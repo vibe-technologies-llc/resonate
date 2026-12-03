@@ -1,10 +1,10 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use gpui::TestAppContext;
-use resonate_library::Library;
+use resonate_library::{ArtistFound, Library};
 use resonate_providers::Providers;
 
-use super::fixtures::MusicBrainz;
+use super::fixtures::{MARLOW_FENN, MusicBrainz, another_band_by_name, marlow_fenn, mbid};
 use crate::{
     Beyond, Supplying,
     driven::{Driven, Folder, Reaching},
@@ -129,7 +129,11 @@ fn songs_found_stand_where_musicbrainz_refused_the_albums_which_are_asked_for_ag
 
     let refused = driven.read(|root, cx| {
         let library = root.library.read(cx);
-        (library.found().len(), library.albums_found().len())
+        (
+            library.found().len(),
+            library.albums_found().len(),
+            library.elsewhere(),
+        )
     });
 
     musicbrainz.refusing_albums.store(false, Ordering::Relaxed);
@@ -138,7 +142,7 @@ fn songs_found_stand_where_musicbrainz_refused_the_albums_which_are_asked_for_ag
     typed(&mut driven, "lantern tonight");
     answered(&mut driven);
 
-    assert_eq!(refused, (1, 0));
+    assert_eq!(refused, (1, 0, Some(Beyond::Unreached(1))));
     assert_eq!(
         driven.read(|root, cx| root.library.read(cx).albums_found().len()),
         1
@@ -150,7 +154,7 @@ fn songs_found_stand_where_musicbrainz_refused_the_albums_which_are_asked_for_ag
 }
 
 #[gpui::test]
-fn a_search_typed_past_does_not_ask_musicbrainz_for_its_albums(cx: &mut TestAppContext) {
+fn a_search_typed_past_does_not_ask_musicbrainz_for_its_albums_or_artists(cx: &mut TestAppContext) {
     let musicbrainz = MusicBrainz::new();
     let mut driven = searching(&musicbrainz, cx);
 
@@ -166,6 +170,10 @@ fn a_search_typed_past_does_not_ask_musicbrainz_for_its_albums(cx: &mut TestAppC
     );
     assert_eq!(
         musicbrainz.albums_searched.lock().clone(),
+        ["another band lantern"]
+    );
+    assert_eq!(
+        musicbrainz.artists_searched.lock().clone(),
         ["another band lantern"]
     );
 }
@@ -363,4 +371,110 @@ fn a_search_inside_an_artist_asks_musicbrainz_nothing(cx: &mut TestAppContext) {
     driven.settle();
 
     assert!(musicbrainz.searched.lock().is_empty());
+    assert!(musicbrainz.artists_searched.lock().is_empty());
+}
+
+fn typed_in_the_box(driven: &mut Driven, query: &str) {
+    let search = driven.read(|root, _| root.typed.search.clone());
+
+    driven.cx.update(|_, cx| {
+        search.update(cx, |search, cx| search.set_text(query.to_owned(), cx));
+    });
+}
+
+fn artists_found(driven: &mut Driven) -> Vec<ArtistFound> {
+    driven.read(|root, cx| root.library.read(cx).artists_found().to_vec())
+}
+
+#[gpui::test]
+fn an_artist_no_song_credits_is_found_by_name_at_the_top_and_opens_on_their_releases_not_held(
+    cx: &mut TestAppContext,
+) {
+    let musicbrainz = MusicBrainz::new().knowing(vec![marlow_fenn()]);
+    let mut driven = searching(&musicbrainz, cx);
+    let cell: &'static str = Box::leak(format!("artist-found-{MARLOW_FENN}").into_boxed_str());
+
+    typed_in_the_box(&mut driven, "marlow fenn");
+    answered(&mut driven);
+
+    let top = driven.read(|root, cx| TopRun::of(root.library.read(cx)));
+
+    assert_eq!(
+        artists_found(&mut driven),
+        [ArtistFound {
+            mbid: mbid(MARLOW_FENN),
+            name: "Marlow Fenn".to_owned(),
+        }]
+    );
+    assert_eq!(
+        top.at(top.row_of(TopEntry::ArtistFound(0))),
+        Some(TopEntry::ArtistFound(0))
+    );
+    assert_eq!(musicbrainz.artists_searched.lock().clone(), ["marlow fenn"]);
+
+    driven.click(cell);
+    driven.until(|root, cx| {
+        matches!(root.library.read(cx).selection(), Selection::Artist(_))
+            && !root.library.read(cx).albums_not_held().is_empty()
+    });
+
+    let not_held = driven.read(|root, cx| {
+        root.library
+            .read(cx)
+            .albums_not_held()
+            .iter()
+            .map(|album| album.release.title.clone())
+            .collect::<Vec<_>>()
+    });
+
+    assert_eq!(not_held, ["Quiet Pier"]);
+}
+
+#[gpui::test]
+fn an_artist_found_by_name_and_credited_on_the_songs_found_is_listed_once(cx: &mut TestAppContext) {
+    let musicbrainz = MusicBrainz::new().knowing(vec![another_band_by_name()]);
+    let mut driven = searching(&musicbrainz, cx);
+
+    typed(&mut driven, "another band");
+    answered(&mut driven);
+
+    assert_eq!(
+        artists_found(&mut driven)
+            .iter()
+            .map(|found| found.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Another Band"]
+    );
+}
+
+#[gpui::test]
+fn artists_musicbrainz_refused_say_so_beside_what_was_found_and_are_asked_for_again(
+    cx: &mut TestAppContext,
+) {
+    let musicbrainz = MusicBrainz::new().knowing(vec![marlow_fenn()]);
+
+    musicbrainz.refusing_artists.store(true, Ordering::Relaxed);
+
+    let mut driven = searching(&musicbrainz, cx);
+
+    typed_in_the_box(&mut driven, "marlow fenn");
+    driven.until(|root, cx| {
+        matches!(
+            root.library.read(cx).elsewhere(),
+            Some(Beyond::Unreached(_))
+        )
+    });
+
+    let refused = artists_found(&mut driven);
+
+    musicbrainz.refusing_artists.store(false, Ordering::Relaxed);
+    driven.click("ask-elsewhere-again");
+    answered(&mut driven);
+
+    assert!(refused.is_empty());
+    assert_eq!(artists_found(&mut driven).len(), 1);
+    assert_eq!(
+        musicbrainz.artists_searched.lock().clone(),
+        ["marlow fenn", "marlow fenn"]
+    );
 }

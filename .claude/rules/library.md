@@ -2814,12 +2814,20 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   folded title under an artist of the same key. Opening or wanting one is `open_album_uncovered` and
   `want_album`. **What the lookup kept answers first, offline**: `Library::albums_kept_for` reads
   albums and EPs of library artists' discographies held by no album, and the window lists them ahead
-  of MusicBrainz's answer. `elsewhere::artists_named_by` reads credits of the `find_songs` matches:
-  a credit with a MusicBrainz id whose folded name has a word begun by every word typed, once per
-  id, heaviest first by the releases of the distinct recordings credited to it, a namesake of a
-  heavier one left out, since a found artist shows its name alone and two alike cannot be told apart
-  (`the_artists_a_search_names_lead_by_the_releases_their_songs_are_on_and_a_namesake_is_left_out`);
-  `Library::unheld_artists_among` drops those held, up to `ARTISTS_FOUND_ELSEWHERE_AT_MOST` (4);
+  of MusicBrainz's answer. **An artist is found by name first, then by the songs' credits**:
+  `elsewhere::artists_named_by` takes the `find_artist` matches of the typed words (asked as the
+  third half, after the albums, `ui.md`) whose folded name or one alias has a word begun by every
+  word typed, highest score first, so a band no song title names is still found; then the credits
+  of the `find_songs` matches: a credit with a MusicBrainz id answering the words alike, heaviest
+  first by the releases of the distinct recordings credited to it
+  (`the_artists_a_search_names_lead_by_the_releases_their_songs_are_on_and_a_namesake_is_left_out`).
+  Each artist is listed once by id and once by folded name, so one named and credited, or a
+  namesake of one before it, is left out, since a found artist shows its name alone and two alike
+  cannot be told apart
+  (`the_artists_found_by_name_lead_those_the_songs_credit_and_none_is_named_twice`);
+  `Library::unheld_artists_among` drops those held by id or key, up to
+  `ARTISTS_FOUND_ELSEWHERE_AT_MOST` (4)
+  (`an_artist_found_by_name_is_offered_once_beside_the_credits_and_never_when_held`);
   `Library::open_artist_found` bills it through `store::artist_named` under the id, stamps
   `artists.found_elsewhere` where it holds no track, album or credit, lands the profile
   (`land_artist`) and release groups (`land_artist_releases`). **`ORPHANS` spares an artist stamped
