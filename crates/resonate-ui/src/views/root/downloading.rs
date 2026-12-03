@@ -1,7 +1,8 @@
 use std::{slice, time::Instant};
 
 use gpui::{
-    AnimationElement, Context, Div, Role, SharedString, Stateful, div, prelude::*, px, rgb,
+    AnimationElement, Context, Div, Role, ScrollHandle, SharedString, Stateful, div, prelude::*,
+    px, rgb,
 };
 use resonate_core::{TrackId, ZoneId};
 
@@ -23,9 +24,46 @@ use crate::{
     words,
 };
 
+#[derive(Default)]
+pub(crate) struct DownloadsPanel {
+    open: bool,
+    pressed_off: Option<Instant>,
+    scroll: ScrollHandle,
+}
+
+impl DownloadsPanel {
+    pub(crate) const fn is_open(&self) -> bool {
+        self.open
+    }
+
+    fn opened(&mut self) {
+        self.open = true;
+    }
+
+    fn closed(&mut self) {
+        self.open = false;
+    }
+
+    fn pressed_off(&mut self) {
+        self.pressed_off = Some(Instant::now());
+        self.open = false;
+    }
+
+    fn its_row_pressed(&mut self) {
+        let closed_by_this_press = self
+            .pressed_off
+            .take()
+            .is_some_and(|pressed| pressed.elapsed() < DOWNLOADS_TOGGLE_PRESS);
+
+        if !closed_by_this_press {
+            self.open = !self.open;
+        }
+    }
+}
+
 impl RootView {
     pub(crate) fn open_the_downloads(&mut self, cx: &mut Context<Self>) {
-        self.downloads_open = true;
+        self.downloads_panel.update(cx, |panel, _| panel.opened());
         cx.notify();
     }
 
@@ -48,7 +86,7 @@ impl RootView {
             || downloads::summed_up(&fetching, arriving),
             downloads::keeping_said,
         );
-        let open = self.downloads_open;
+        let open = self.downloads_panel.read(cx).is_open();
         let hint = if open {
             words::root::hide_downloads_hint()
         } else {
@@ -99,15 +137,8 @@ impl RootView {
             "downloads",
             row,
             |this, _, cx| {
-                let closed_by_this_press = this
-                    .downloads_pressed_off
-                    .take()
-                    .is_some_and(|pressed| pressed.elapsed() < DOWNLOADS_TOGGLE_PRESS);
-
-                if closed_by_this_press {
-                    return;
-                }
-                this.downloads_open = !this.downloads_open;
+                this.downloads_panel
+                    .update(cx, |panel, _| panel.its_row_pressed());
                 cx.notify();
             },
             cx,
@@ -118,10 +149,17 @@ impl RootView {
         &self,
         cx: &mut Context<Self>,
     ) -> Option<AnimationElement<Stateful<Div>>> {
+        let panel = self.downloads_panel.read(cx);
+        let scroll = panel.scroll.clone();
+
+        if !panel.is_open() {
+            return None;
+        }
+
         let library = self.library.read(cx);
         let keeping = library.keeps_left();
 
-        if !self.downloads_open || (library.downloads().is_empty() && keeping.is_none()) {
+        if library.downloads().is_empty() && keeping.is_none() {
             return None;
         }
 
@@ -139,7 +177,7 @@ impl RootView {
             .gap_0p5()
             .max_h(px(theme::downloads_height()))
             .overflow_y_scroll()
-            .track_scroll(&self.window_scrolls.downloads)
+            .track_scroll(&scroll)
             .when_some(keeping, |list, left| list.child(self.keep_row(left, cx)));
 
         for (at, (download, fetching)) in rows.into_iter().enumerate() {
@@ -167,8 +205,9 @@ impl RootView {
                 .casting(kit::Cast::Short)
                 .occlude()
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                    this.downloads_pressed_off = Some(Instant::now());
-                    this.close_the_downloads(cx);
+                    this.downloads_panel
+                        .update(cx, |panel, _| panel.pressed_off());
+                    cx.notify();
                 }))
                 .child(
                     div()
@@ -214,10 +253,10 @@ impl RootView {
                         ),
                 )
                 .child(
-                    div().relative().child(list).child(
-                        Scrollbars::of(cx)
-                            .vertical("downloads-scrollbar", self.window_scrolls.downloads.clone()),
-                    ),
+                    div()
+                        .relative()
+                        .child(list)
+                        .child(Scrollbars::of(cx).vertical("downloads-scrollbar", scroll)),
                 ),
             "downloads-arrives",
             resting,
@@ -225,7 +264,7 @@ impl RootView {
     }
 
     pub(super) fn close_the_downloads(&mut self, cx: &mut Context<Self>) {
-        self.downloads_open = false;
+        self.downloads_panel.update(cx, |panel, _| panel.closed());
         cx.notify();
     }
 

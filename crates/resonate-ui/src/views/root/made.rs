@@ -12,8 +12,8 @@ use resonate_engine::{Command, Watched};
 use resonate_library::{Direction, RowOrder, SortOrder, is_a_followed_link};
 
 use super::{
-    Arrangement, Dropped, Pane, Rails, Remembered, Rooms, RootView, Shows, Social, Typed,
-    TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
+    Arrangement, DownloadsPanel, Dropped, Pane, Rails, Remembered, Rooms, RootView, Shows, Social,
+    Typed, TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, ResonateApp, Setting, SettingChange, WindowSize,
@@ -349,8 +349,7 @@ impl RootView {
             browsing,
             command_palette,
             listening_open: false,
-            downloads_open: false,
-            downloads_pressed_off: None,
+            downloads_panel: cx.new(|_| DownloadsPanel::default()),
             deleting: None,
             replacing: None,
             matching,
@@ -399,7 +398,6 @@ impl RootView {
             parts: Parts::of(&cx.entity(), cx),
             window_scrolls: WindowScrolls {
                 sidebar: ScrollHandle::new(),
-                downloads: ScrollHandle::new(),
                 heard_earlier: ScrollHandle::new(),
                 replacing: ScrollHandle::new(),
                 picker_rows: UniformListScrollHandle::default(),

@@ -44,6 +44,7 @@ use resonate_library::{
     TrackQuery,
 };
 
+use self::downloading::DownloadsPanel;
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
     WindowSize,
@@ -523,7 +524,6 @@ impl Pane {
 
 pub(crate) struct WindowScrolls {
     pub(crate) sidebar: ScrollHandle,
-    pub(crate) downloads: ScrollHandle,
     pub(crate) heard_earlier: ScrollHandle,
     pub(crate) replacing: ScrollHandle,
     pub(crate) picker_rows: UniformListScrollHandle,
@@ -623,8 +623,7 @@ pub struct RootView {
     pub(crate) browsing: Entity<BrowsePanes>,
     pub(crate) command_palette: Entity<CommandPalette>,
     pub(crate) listening_open: bool,
-    downloads_open: bool,
-    downloads_pressed_off: Option<Instant>,
+    pub(crate) downloads_panel: Entity<DownloadsPanel>,
     pub(crate) deleting: Option<Deleting>,
     pub(crate) replacing: Option<ReplacingSheet>,
     pub(crate) matching: Entity<MatchSheet>,

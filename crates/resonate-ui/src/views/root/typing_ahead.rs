@@ -189,7 +189,7 @@ impl RootView {
         if self.close_what_stands_over_the_pane(window, cx) {
             return;
         }
-        if self.downloads_open {
+        if self.downloads_panel.read(cx).is_open() {
             self.close_the_downloads(cx);
         } else if Self::noticed(cx) {
             toast::dismiss(cx);
