@@ -29,9 +29,9 @@ are in [ROADMAP.md](ROADMAP.md).
   workers keep the same throughput as eight at three quarters of the memory (442 MB against 582 MB
   on sixteen songs), but a worker also waits on recognition, which was not measured (retried on a machine
   at a load of 35, where a throughput comparison between four and eight workers means nothing)
-- [M] `Bank`'s forward pass, and `Metered` with it, are what a pass's wall time waits for. The reading of the
-  settled rows is parted across the crew now (`analysis.md`), which took a bank's stage from about 330 to
-  220 ms of 60 s of stereo at 44.1 kHz and `band_figures` from 0.31 to 0.24 s; what stands beside it is the
+- [M] `Bank`'s forward pass, and `Metered` with it, are what a pass's wall time waits for. A chunk settles a
+  segment at a time with the reading beside it, the chunks of a call across the crew (`analysis.md`,
+  `settle_body`), so `band_figures` takes about 0.26 s of 60 s of stereo at 44.1 kHz; what stands beside it is the
   forward pass (143 ms of one thread, which cannot be parted in time), `Metered` (160 ms) and the two
   `Coinciding` stages (100 ms each), and a lossless study waits for its grids instead (the weighing stages, 430
   to 830 ms, are its longest lanes). Left: the forward pass across edge groups, the 28 edges being independent
