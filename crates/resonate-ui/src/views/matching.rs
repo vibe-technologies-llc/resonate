@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
 use gpui::{
-    Context, Div, Entity, FontWeight, MouseButton, SharedString, Stateful, Window, div, prelude::*,
-    px, rgb,
+    Context, Div, Entity, FocusHandle, FontWeight, MouseButton, ScrollHandle, SharedString,
+    Stateful, Window, div, prelude::*, px, rgb,
 };
 use resonate_core::{Isrc, TrackId};
 use resonate_library::{Recording, in_the_order_worth_offering};
 
 use crate::{
-    Notice, format,
+    LibraryModel, Notice, format,
     icons::Icon,
     motion,
     serial::Serial,
-    theme,
+    theme, toast,
     views::{
         field::{Field, Submitted},
         kit,
@@ -66,25 +66,154 @@ impl Matching {
     }
 }
 
-pub(crate) fn matching_fields(
-    window: &mut Window,
-    cx: &mut Context<RootView>,
-) -> (Entity<Field>, Entity<Field>) {
-    let words = cx.new(|cx| Field::new(words::matching::words_placeholder, window, cx));
+pub(crate) struct MatchSheet {
+    opened: Option<Matching>,
+    asked: Serial,
+    pub(crate) words: Entity<Field>,
+    pub(crate) isrc: Entity<Field>,
+    scroll: ScrollHandle,
+    library: Entity<LibraryModel>,
+    window_focus: FocusHandle,
+}
 
-    cx.subscribe_in(&words, window, |this, _, _: &Submitted, _, cx| {
-        this.look_for_likely_recordings(cx);
-    })
-    .detach();
+impl MatchSheet {
+    pub(crate) fn new(
+        library: Entity<LibraryModel>,
+        window_focus: FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let words = cx.new(|cx| Field::new(words::matching::words_placeholder, window, cx));
 
-    let isrc = cx.new(|cx| Field::new(words::matching::isrc_placeholder, window, cx));
+        cx.subscribe_in(&words, window, |this, _, _: &Submitted, _, cx| {
+            this.look_for_likely_recordings(cx);
+        })
+        .detach();
 
-    cx.subscribe_in(&isrc, window, |this, _, _: &Submitted, window, cx| {
-        this.isrc_given(window, cx);
-    })
-    .detach();
+        let isrc = cx.new(|cx| Field::new(words::matching::isrc_placeholder, window, cx));
 
-    (words, isrc)
+        cx.subscribe_in(&isrc, window, |this, _, _: &Submitted, window, cx| {
+            this.isrc_given(window, cx);
+        })
+        .detach();
+
+        Self {
+            opened: None,
+            asked: Serial::default(),
+            words,
+            isrc,
+            scroll: ScrollHandle::new(),
+            library,
+            window_focus,
+        }
+    }
+
+    pub(crate) const fn is_open(&self) -> bool {
+        self.opened.is_some()
+    }
+
+    fn open_on(
+        &mut self,
+        track: TrackId,
+        title: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.opened = Some(Matching::opened_on(track));
+        self.isrc.update(cx, |typed, cx| typed.clear(cx));
+        self.words.update(cx, |typed, cx| {
+            typed.open_with(title.to_string(), cx);
+            typed.take_focus(window, cx);
+        });
+        self.look_for_likely_recordings(cx);
+    }
+
+    fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.opened = None;
+        self.isrc.update(cx, |typed, cx| typed.clear(cx));
+        self.words.update(cx, |typed, cx| typed.clear(cx));
+        window.focus(&self.window_focus, cx);
+        cx.notify();
+    }
+
+    fn look_for_likely_recordings(&mut self, cx: &mut Context<Self>) {
+        let asked = self.asked.moved();
+        let Some(matching) = self.opened.as_mut() else {
+            return;
+        };
+
+        matching.asking(asked);
+
+        let track = matching.track;
+        let words = self.words.read(cx).text().trim().to_owned();
+
+        let asking = self
+            .library
+            .update(cx, |library, cx| library.recordings_like(track, words, cx));
+        let Some(asking) = asking else {
+            if let Some(matching) = self.opened.as_mut() {
+                matching.answered(track, asked, Likely::Offline);
+            }
+            cx.notify();
+            return;
+        };
+
+        cx.notify();
+
+        cx.spawn(async move |this, cx| {
+            let answer = asking.await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(matching) = this.opened.as_mut() else {
+                    return;
+                };
+                let likely = match answer {
+                    Ok(found) => Likely::Found(found.into_iter().map(Arc::new).collect()),
+                    Err(error) => {
+                        tracing::warn!(%error, "MusicBrainz was not asked for recordings like the song");
+                        Likely::Unreached
+                    }
+                };
+                if matching.answered(track, asked, likely) {
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn take_the_likely(
+        &mut self,
+        recording: Arc<Recording>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(track) = self.opened.as_ref().map(|matching| matching.track) else {
+            return;
+        };
+
+        self.library.update(cx, |library, cx| {
+            library.take_recording(track, recording, cx)
+        });
+        self.leave(window, cx);
+    }
+
+    fn isrc_given(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(track) = self.opened.as_ref().map(|matching| matching.track) else {
+            return;
+        };
+        let typed = self.isrc.read(cx).text().trim().to_owned();
+        let Ok(isrc) = Isrc::new(&typed) else {
+            toast::tell(
+                Notice::Trouble(words::matching::not_an_isrc().to_owned()),
+                cx,
+            );
+            return;
+        };
+
+        self.library
+            .update(cx, |library, cx| library.give_an_isrc(track, isrc, cx));
+        self.leave(window, cx);
+    }
 }
 
 fn credit_of(recording: &Recording) -> String {
@@ -126,100 +255,14 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         self.close_the_menu(cx);
-        self.matching = Some(Matching::opened_on(track));
-        self.typed.isrc.update(cx, |typed, cx| typed.clear(cx));
-        self.typed.words.update(cx, |typed, cx| {
-            typed.open_with(title.to_string(), cx);
-            typed.take_focus(window, cx);
+        self.matching.update(cx, |sheet, cx| {
+            sheet.open_on(track, title, window, cx);
         });
-        self.look_for_likely_recordings(cx);
     }
 
     pub(crate) fn leave_the_matching(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.matching = None;
-        self.typed.isrc.update(cx, |typed, cx| typed.clear(cx));
-        self.typed.words.update(cx, |typed, cx| typed.clear(cx));
-        window.focus(&self.focus, cx);
-        cx.notify();
-    }
-
-    fn look_for_likely_recordings(&mut self, cx: &mut Context<Self>) {
-        let asked = self.likely_asked.moved();
-        let Some(matching) = self.matching.as_mut() else {
-            return;
-        };
-
-        matching.asking(asked);
-
-        let track = matching.track;
-        let words = self.typed.words.read(cx).text().trim().to_owned();
-
-        let asking = self
-            .library
-            .update(cx, |library, cx| library.recordings_like(track, words, cx));
-        let Some(asking) = asking else {
-            if let Some(matching) = self.matching.as_mut() {
-                matching.answered(track, asked, Likely::Offline);
-            }
-            cx.notify();
-            return;
-        };
-
-        cx.notify();
-
-        cx.spawn(async move |this, cx| {
-            let answer = asking.await;
-            let _ = this.update(cx, |this, cx| {
-                let Some(matching) = this.matching.as_mut() else {
-                    return;
-                };
-                let likely = match answer {
-                    Ok(found) => Likely::Found(found.into_iter().map(Arc::new).collect()),
-                    Err(error) => {
-                        tracing::warn!(%error, "MusicBrainz was not asked for recordings like the song");
-                        Likely::Unreached
-                    }
-                };
-                if matching.answered(track, asked, likely) {
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
-    fn take_the_likely(
-        &mut self,
-        recording: Arc<Recording>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(track) = self.matching.as_ref().map(|matching| matching.track) else {
-            return;
-        };
-
-        self.library.update(cx, |library, cx| {
-            library.take_recording(track, recording, cx)
-        });
-        self.leave_the_matching(window, cx);
-    }
-
-    fn isrc_given(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(track) = self.matching.as_ref().map(|matching| matching.track) else {
-            return;
-        };
-        let typed = self.typed.isrc.read(cx).text().trim().to_owned();
-        let Ok(isrc) = Isrc::new(&typed) else {
-            self.report(
-                Notice::Trouble(words::matching::not_an_isrc().to_owned()),
-                cx,
-            );
-            return;
-        };
-
-        self.library
-            .update(cx, |library, cx| library.give_an_isrc(track, isrc, cx));
-        self.leave_the_matching(window, cx);
+        self.matching
+            .update(cx, |sheet, cx| sheet.leave(window, cx));
     }
 
     fn likely_rows(&self, likely: &Likely, cx: &mut Context<Self>) -> Div {
@@ -257,7 +300,11 @@ impl RootView {
                         .w_full()
                         .justify_start(),
                         move |this, window, cx| {
-                            this.take_the_likely(Arc::clone(&taken), window, cx)
+                            let taken = Arc::clone(&taken);
+
+                            this.matching.update(cx, |sheet, cx| {
+                                sheet.take_the_likely(taken, window, cx);
+                            });
                         },
                         cx,
                     )
@@ -275,11 +322,15 @@ impl RootView {
     }
 
     pub(crate) fn matching_sheet(&self, cx: &mut Context<Self>) -> Div {
-        let likely = self
-            .matching
+        let sheet = self.matching.read(cx);
+        let likely = sheet
+            .opened
             .as_ref()
             .map(|matching| matching.likely.clone())
             .unwrap_or_default();
+        let words = sheet.words.clone();
+        let isrc = sheet.isrc.clone();
+        let scroll = sheet.scroll.clone();
 
         let heading = kit::sheet_heading(
             "matching-sheet-asking",
@@ -297,7 +348,7 @@ impl RootView {
             .flex()
             .items_center()
             .gap_2()
-            .child(Self::typed_into(&self.typed.words, "matching-words"))
+            .child(Self::typed_into(&words, "matching-words"))
             .child(self.in_the_pane_ring(
                 kit::button(
                     "search-for-likely-recordings",
@@ -306,18 +357,22 @@ impl RootView {
                     words::matching::search_hint(),
                     kit::Tone::Outlined,
                 ),
-                |this, _, cx| this.look_for_likely_recordings(cx),
+                |this, _, cx| {
+                    this.matching
+                        .update(cx, |sheet, cx| sheet.look_for_likely_recordings(cx));
+                },
                 cx,
             ));
         let found = div()
             .id("likely-recordings")
             .max_h(px(LIKELY_LIST_AT_MOST))
             .overflow_y_scroll()
-            .track_scroll(&self.window_scrolls.likely)
+            .track_scroll(&scroll)
             .child(self.likely_rows(&likely, cx));
-        let found = div().relative().child(found).child(
-            Scrollbars::of(cx).vertical("likely-scrollbar", self.window_scrolls.likely.clone()),
-        );
+        let found = div()
+            .relative()
+            .child(found)
+            .child(Scrollbars::of(cx).vertical("likely-scrollbar", scroll));
         let isrc_heading = div()
             .id("matching-isrc-heading")
             .headed(3, words::matching::isrc_heading())
@@ -330,7 +385,7 @@ impl RootView {
             .flex()
             .items_center()
             .gap_2()
-            .child(Self::typed_into(&self.typed.isrc, "isrc-field"))
+            .child(Self::typed_into(&isrc, "isrc-field"))
             .child(self.in_the_pane_ring(
                 kit::button(
                     "give-the-isrc",
@@ -339,7 +394,10 @@ impl RootView {
                     words::matching::give_the_isrc_hint(),
                     kit::Tone::Outlined,
                 ),
-                |this, window, cx| this.isrc_given(window, cx),
+                |this, window, cx| {
+                    this.matching
+                        .update(cx, |sheet, cx| sheet.isrc_given(window, cx));
+                },
                 cx,
             ));
         let leaving = kit::sheet_actions().child(self.in_the_pane_ring(

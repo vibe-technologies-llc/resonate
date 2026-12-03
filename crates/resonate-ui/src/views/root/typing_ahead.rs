@@ -207,7 +207,7 @@ impl RootView {
             self.keep_the_track(cx);
         } else if self.replacing.is_some() {
             self.keep_the_lossy_songs(cx);
-        } else if self.matching.is_some() {
+        } else if self.matching.read(cx).is_open() {
             self.leave_the_matching(window, cx);
         } else if self.social.party_offered.is_some() {
             self.not_joining_the_party(cx);
@@ -252,7 +252,7 @@ impl RootView {
             || self.listening_open
             || self.deleting.is_some()
             || self.replacing.is_some()
-            || self.matching.is_some()
+            || self.matching.read(cx).is_open()
             || self.social.party_offered.is_some()
             || self.social.list_offered.is_some()
     }
@@ -334,8 +334,8 @@ impl RootView {
             &self.typed.search,
             &self.typed.zone_name,
             &self.typed.name,
-            &self.typed.words,
-            &self.typed.isrc,
+            &self.matching.read(cx).words,
+            &self.matching.read(cx).isrc,
         ]
         .into_iter()
         .chain(self.settings_fields.read(cx).each())

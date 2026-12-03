@@ -36,7 +36,7 @@ use crate::{
         focus::Controls,
         inspector::InspectorPane,
         listing::{self},
-        matching::{self},
+        matching::MatchSheet,
         missing::MissingPane,
         part::Parts,
         party::PartyPane,
@@ -284,8 +284,6 @@ impl RootView {
         })
         .detach();
 
-        let (typed_words, typed_isrc) = matching::matching_fields(window, cx);
-
         let server = cx.new(ServerModel::new);
 
         cx.observe(&server, |_, _, cx| cx.notify()).detach();
@@ -326,6 +324,10 @@ impl RootView {
         })
         .detach();
 
+        let matching = cx.new(|cx| MatchSheet::new(library.clone(), focus.clone(), window, cx));
+
+        cx.observe(&matching, |_, _, cx| cx.notify()).detach();
+
         let command_palette = command_palette::make_command_palette(window, cx);
 
         let view = Self {
@@ -351,8 +353,7 @@ impl RootView {
             downloads_pressed_off: None,
             deleting: None,
             replacing: None,
-            matching: None,
-            likely_asked: Serial::default(),
+            matching,
             attention: Serial::default(),
             settings_written: SettingsWriter::over(settings),
             pane,
@@ -400,7 +401,6 @@ impl RootView {
                 sidebar: ScrollHandle::new(),
                 downloads: ScrollHandle::new(),
                 heard_earlier: ScrollHandle::new(),
-                likely: ScrollHandle::new(),
                 replacing: ScrollHandle::new(),
                 picker_rows: UniformListScrollHandle::default(),
             },
@@ -443,8 +443,6 @@ impl RootView {
                 _taking_in: Task::ready(()),
             },
             typed: Typed {
-                words: typed_words,
-                isrc: typed_isrc,
                 name,
                 zone_name,
                 search,

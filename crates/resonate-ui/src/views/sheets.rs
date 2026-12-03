@@ -178,7 +178,7 @@ impl RootView {
             Some(Sheet::Listening)
         } else if self.magnified.is_some() {
             Some(Sheet::Magnifying)
-        } else if self.matching.is_some() {
+        } else if self.matching.read(cx).is_open() {
             Some(Sheet::Typing)
         } else if self.adding.is_some() {
             Some(Sheet::Naming)

@@ -253,7 +253,7 @@ impl RootView {
             self.leave_looking(window, cx);
             return;
         }
-        if self.matching.is_some() {
+        if self.matching.read(cx).is_open() {
             self.leave_the_matching(window, cx);
             return;
         }

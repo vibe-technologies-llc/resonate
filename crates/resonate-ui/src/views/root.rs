@@ -82,7 +82,7 @@ use crate::{
         inspector::InspectorPane,
         kit::{self},
         listing::{self},
-        matching::Matching,
+        matching::MatchSheet,
         menu::{self, Menu},
         missing::MissingPane,
         part::Parts,
@@ -525,7 +525,6 @@ pub(crate) struct WindowScrolls {
     pub(crate) sidebar: ScrollHandle,
     pub(crate) downloads: ScrollHandle,
     pub(crate) heard_earlier: ScrollHandle,
-    pub(crate) likely: ScrollHandle,
     pub(crate) replacing: ScrollHandle,
     pub(crate) picker_rows: UniformListScrollHandle,
 }
@@ -573,8 +572,6 @@ pub(crate) struct Dropped {
 }
 
 pub(crate) struct Typed {
-    pub(crate) words: Entity<Field>,
-    pub(crate) isrc: Entity<Field>,
     pub(crate) name: Entity<Field>,
     pub(crate) zone_name: Entity<Field>,
     pub(crate) search: Entity<Field>,
@@ -630,8 +627,7 @@ pub struct RootView {
     downloads_pressed_off: Option<Instant>,
     pub(crate) deleting: Option<Deleting>,
     pub(crate) replacing: Option<ReplacingSheet>,
-    pub(crate) matching: Option<Matching>,
-    pub(crate) likely_asked: Serial,
+    pub(crate) matching: Entity<MatchSheet>,
     pub(crate) attention: Serial,
     pub(crate) settings_written: SettingsWriter,
     pub(crate) pane: Pane,
@@ -1078,7 +1074,7 @@ impl Render for RootView {
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.matching.is_some(), |app| {
+            .when(self.matching.read(cx).is_open(), |app| {
                 app.child(motion::faded_in(
                     self.matching_sheet(cx),
                     "matching-scrim",
