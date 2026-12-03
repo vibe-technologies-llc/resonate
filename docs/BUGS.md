@@ -18,6 +18,11 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   (`Shifting::readers_can_be_asked` is false), so the copy is written back over the same inode as
   before rather than refusing every such write; Linux and Android wait for the readers under a lease
 
+## Search
+- [M · 0.19.1] Searching for an artist the library does not hold yet finds nothing: the search
+  should reach the artist and their releases on the services set up, as it reaches an unheld song or
+  album, but answers with no artist at all
+
 ## Sync
 
 ## Equaliser
