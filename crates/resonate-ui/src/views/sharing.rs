@@ -88,16 +88,12 @@ fn person_said(person: &SharedPerson) -> SharedString {
 impl RootView {
     pub(crate) fn open_sharing(&mut self, playlist: PlaylistId, cx: &mut Context<Self>) {
         let together = together_of(cx);
+        let seen = match together {
+            Some(_) => Seen::Unread,
+            None => Seen::Unshared,
+        };
 
-        self.social.sharing = Some(Sharing {
-            playlist,
-            armed: Armed::Nothing,
-            seen: match together {
-                Some(_) => Seen::Unread,
-                None => Seen::Unshared,
-            },
-        });
-        self.social.reading_the_shares = together.map(|together| {
+        let reading = together.map(|together| {
             cx.spawn(async move |this, cx| {
                 let watching = Arc::clone(&together);
 
@@ -121,12 +117,23 @@ impl RootView {
                 }
             })
         });
+
+        self.social.update(cx, |social, _| {
+            social.sharing = Some(Sharing {
+                playlist,
+                armed: Armed::Nothing,
+                seen,
+            });
+            social.reading_the_shares = reading;
+        });
         cx.notify();
     }
 
     pub(crate) fn close_sharing(&mut self, cx: &mut Context<Self>) {
-        self.social.sharing = None;
-        self.social.reading_the_shares = None;
+        self.social.update(cx, |social, _| {
+            social.sharing = None;
+            social.reading_the_shares = None;
+        });
         if let Some(together) = together_of(cx) {
             together.watch(None);
         }
@@ -137,7 +144,12 @@ impl RootView {
         let Some(together) = together_of(cx) else {
             return;
         };
-        let sharing = self.social.sharing.as_ref().map(|sharing| sharing.playlist);
+        let sharing = self
+            .social
+            .read(cx)
+            .sharing
+            .as_ref()
+            .map(|sharing| sharing.playlist);
 
         cx.spawn(async move |this, cx| {
             let read = cx
@@ -149,23 +161,27 @@ impl RootView {
     }
 
     fn land_the_shares(&mut self, read: SharesRead, cx: &mut Context<Self>) {
-        let mut moved = self.social.shared_lists != read.lists;
+        let moved = self.social.update(cx, |social, _| {
+            let mut moved = social.shared_lists != read.lists;
 
-        self.social.shared_lists = read.lists;
-        if let (Some(sharing), Some((playlist, seen))) = (self.social.sharing.as_mut(), read.seen)
-            && sharing.playlist == playlist
-            && sharing.seen != seen
-        {
-            sharing.seen = seen;
-            moved = true;
-        }
+            social.shared_lists = read.lists;
+            if let (Some(sharing), Some((playlist, seen))) = (social.sharing.as_mut(), read.seen)
+                && sharing.playlist == playlist
+                && sharing.seen != seen
+            {
+                sharing.seen = seen;
+                moved = true;
+            }
+            moved
+        });
+
         if moved {
             cx.notify();
         }
     }
 
     pub(crate) fn sharing_sheet(&self, cx: &mut Context<Self>) -> Div {
-        let Some(sharing) = self.social.sharing.as_ref() else {
+        let Some(sharing) = self.social.read(cx).sharing.clone() else {
             return div();
         };
         let can_share = together_of(cx).is_some();
@@ -180,8 +196,8 @@ impl RootView {
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_sharing(cx)));
 
         card = match &sharing.seen {
-            Seen::Shared(seen) => card.child(self.shared_body(sharing, seen, cx)),
-            Seen::Unshared => card.child(self.unshared_body(sharing, can_share, cx)),
+            Seen::Shared(seen) => card.child(self.shared_body(&sharing, seen, cx)),
+            Seen::Unshared => card.child(self.unshared_body(&sharing, can_share, cx)),
             Seen::Unread => card.child(heading(words::sharing::share_label())),
         };
 
@@ -490,19 +506,21 @@ impl RootView {
     }
 
     fn arming(&mut self, wanted: Armed, cx: &mut Context<Self>) -> bool {
-        let Some(sharing) = self.social.sharing.as_mut() else {
-            return false;
-        };
+        let disarmed = self.social.update(cx, |social, _| {
+            let sharing = social.sharing.as_mut()?;
 
-        if sharing.armed == wanted {
-            sharing.armed = Armed::Nothing;
-            return true;
+            if sharing.armed == wanted {
+                sharing.armed = Armed::Nothing;
+                return Some(true);
+            }
+            sharing.armed = wanted;
+            Some(false)
+        });
+
+        if disarmed == Some(false) {
+            cx.notify();
         }
-
-        sharing.armed = wanted;
-        cx.notify();
-
-        false
+        disarmed == Some(true)
     }
 
     pub(crate) fn accept_an_invitation(&mut self, link: &str, cx: &mut Context<Self>) {

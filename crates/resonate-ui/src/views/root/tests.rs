@@ -1092,7 +1092,7 @@ mod driven {
 
         offering_a_party(&mut driven);
 
-        assert!(driven.read(|root, _| root.social.party_offered.is_some()));
+        assert!(driven.read(|root, cx| root.social.read(cx).party_offered.is_some()));
         assert!(focused_is(&mut driven, "not-joining-the-party"));
         assert!(!focused_is(&mut driven, "join-the-party"));
         assert!(joining.joined.lock().is_empty(), "nothing joins unasked");
@@ -1100,7 +1100,7 @@ mod driven {
         driven.cx.simulate_keystrokes("enter");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.party_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).party_offered.is_none()));
         assert!(
             joining.joined.lock().is_empty(),
             "no key confirms a join, enter included"
@@ -1123,7 +1123,7 @@ mod driven {
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.party_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).party_offered.is_none()));
         assert!(joining.joined.lock().is_empty());
     }
 
@@ -1144,7 +1144,7 @@ mod driven {
         driven.settle();
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.party_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).party_offered.is_none()));
         assert_eq!(
             *joining.joined.lock(),
             vec![(A_PARTY_LINK.to_owned(), zone)]
@@ -1185,7 +1185,7 @@ mod driven {
 
         offering_a_list(&mut driven);
 
-        assert!(driven.read(|root, _| root.social.list_offered.is_some()));
+        assert!(driven.read(|root, cx| root.social.read(cx).list_offered.is_some()));
         assert!(focused_is(&mut driven, "not-joining-the-list"));
         assert!(!focused_is(&mut driven, "join-the-list"));
         assert!(joining.accepted.lock().is_empty(), "nothing joins unasked");
@@ -1193,7 +1193,7 @@ mod driven {
         driven.cx.simulate_keystrokes("enter");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.list_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).list_offered.is_none()));
         assert!(
             joining.accepted.lock().is_empty(),
             "no key confirms a join, enter included"
@@ -1218,7 +1218,7 @@ mod driven {
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.list_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).list_offered.is_none()));
         assert!(joining.accepted.lock().is_empty());
     }
 
@@ -1235,7 +1235,7 @@ mod driven {
         driven.settle();
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.list_offered.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).list_offered.is_none()));
         assert_eq!(*joining.accepted.lock(), vec![A_LIST_LINK.to_owned()]);
     }
 
@@ -1533,8 +1533,9 @@ mod driven {
         driven.cx.run_until_parked();
 
         let on_opening = asked();
-        let seen_on_opening = driven.read(|root, _| {
+        let seen_on_opening = driven.read(|root, cx| {
             root.social
+                .read(cx)
                 .sharing
                 .as_ref()
                 .map(|sharing| sharing.seen.clone())
@@ -1556,7 +1557,7 @@ mod driven {
         assert_eq!(seen_on_opening, Some(Seen::Shared(shared)));
         assert_eq!(while_drawn, 1);
         assert_eq!(a_second_on, 2);
-        assert!(driven.read(|root, _| root.social.reading_the_shares.is_some()));
+        assert!(driven.read(|root, cx| root.social.read(cx).reading_the_shares.is_some()));
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| root.close_sharing(cx));
@@ -1565,7 +1566,7 @@ mod driven {
         driven.cx.run_until_parked();
 
         assert_eq!(asked(), 2);
-        assert!(driven.read(|root, _| root.social.reading_the_shares.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).reading_the_shares.is_none()));
     }
 
     #[gpui::test]

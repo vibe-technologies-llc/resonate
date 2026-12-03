@@ -1751,12 +1751,7 @@ impl RootView {
         let name = SharedString::from(playlist.name.clone());
         let pinned = playlist.pinned.is_some();
         let kind = kind_of(playlist);
-        let shared_as = self
-            .social
-            .shared_lists
-            .iter()
-            .find(|(shared, _)| *shared == playlist.id)
-            .map(|(_, editable)| *editable);
+        let shared_as = self.social.read(cx).shared_as(playlist.id);
         let albums = self.library.read(cx).pictured(id);
         let art = self.playlist_art(
             &playlist.name,
@@ -1950,16 +1945,11 @@ impl RootView {
         let art = self.playlist_art(&playlist.name, searched, &albums, side, cx);
         let cell_id = ElementId::from(("playlist-cell", id.get() as usize));
         let pointed = pointed::is_pointed_at(&cell_id);
-        let about = match self
-            .social
-            .shared_lists
-            .iter()
-            .find(|(shared, _)| *shared == playlist.id)
-        {
-            Some((_, true)) => SharedString::from(words::playlists::shared_about(
+        let about = match self.social.read(cx).shared_as(playlist.id) {
+            Some(true) => SharedString::from(words::playlists::shared_about(
                 about_a_cell(playlist, now).as_ref(),
             )),
-            Some((_, false)) => SharedString::from(words::playlists::followed_about(
+            Some(false) => SharedString::from(words::playlists::followed_about(
                 about_a_cell(playlist, now).as_ref(),
             )),
             None => about_a_cell(playlist, now),

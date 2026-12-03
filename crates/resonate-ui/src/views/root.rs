@@ -67,7 +67,7 @@ use crate::{
     motion,
     serial::Serial,
     serving::ServerModel,
-    settings::{ListOffered, SettingsWriter},
+    settings::SettingsWriter,
     theme,
     toast::{self},
     views::{
@@ -95,16 +95,15 @@ use crate::{
         search::SearchShows,
         served::ServicesPane,
         settings::{HeldBand, Plotted, SettingsFields, SettingsPane},
-        sharing,
         sheets::{self},
         slider::{Grab, Rail},
+        social::Social,
         spoken::{self},
         statistics::StatisticsPane,
         suggestions::SuggestionsPane,
         transport::{Handovers, Resolved, ShownCover},
         typing::TypeAhead,
         visualiser::Visualiser,
-        wrapped,
         zones::{Switcher, ZoneShown},
     },
     words,
@@ -577,16 +576,6 @@ pub(crate) struct Typed {
     pub(crate) search: Entity<Field>,
 }
 
-pub(crate) struct Social {
-    pub(crate) wrapped: Option<wrapped::Deck>,
-    pub(crate) reading_wrapped: Option<Task<()>>,
-    pub(crate) sharing: Option<sharing::Sharing>,
-    pub(crate) shared_lists: Vec<(PlaylistId, bool)>,
-    pub(crate) reading_the_shares: Option<Task<()>>,
-    pub(crate) party_offered: Option<String>,
-    pub(crate) list_offered: Option<ListOffered>,
-}
-
 pub(crate) struct Shows {
     pub(crate) artist: ArtistShows,
     pub(crate) search: SearchShows,
@@ -676,7 +665,7 @@ pub struct RootView {
     pub(crate) remembered: Remembered,
     pub(crate) dropped: Dropped,
     pub(crate) typed: Typed,
-    pub(crate) social: Social,
+    pub(crate) social: Entity<Social>,
     pub(crate) synced_read: Option<(PlaylistId, PlaylistSynced)>,
     pub(crate) shows: Shows,
     pub(crate) typing: TypedAhead,
@@ -1035,14 +1024,14 @@ impl Render for RootView {
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.social.sharing.is_some(), |app| {
+            .when(self.social.read(cx).sharing.is_some(), |app| {
                 app.child(motion::faded_in(
                     self.sharing_sheet(cx),
                     "sharing-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.social.wrapped.is_some(), |app| {
+            .when(self.social.read(cx).wrapped.is_some(), |app| {
                 app.child(motion::faded_in(
                     self.wrapped_sheet(cx),
                     "wrapped-scrim",
@@ -1059,14 +1048,14 @@ impl Render for RootView {
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.social.party_offered.is_some(), |app| {
+            .when(self.social.read(cx).party_offered.is_some(), |app| {
                 app.child(motion::faded_in(
                     self.party_offer_sheet(cx),
                     "party-offer-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.social.list_offered.is_some(), |app| {
+            .when(self.social.read(cx).list_offered.is_some(), |app| {
                 app.child(motion::faded_in(
                     self.list_offer_sheet(cx),
                     "list-offer-scrim",

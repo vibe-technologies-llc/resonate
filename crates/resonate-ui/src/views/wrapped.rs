@@ -118,21 +118,23 @@ impl RootView {
     }
 
     pub(crate) fn close_wrapped(&mut self, cx: &mut Context<Self>) {
-        self.social.wrapped = None;
-        self.social.reading_wrapped = None;
+        self.social.update(cx, |social, _| {
+            social.wrapped = None;
+            social.reading_wrapped = None;
+        });
         cx.notify();
     }
 
     pub(crate) fn turn_the_slide(&mut self, slides: isize, cx: &mut Context<Self>) -> bool {
-        let Some(deck) = self.social.wrapped.as_mut() else {
-            return false;
-        };
+        let turned = self.social.update(cx, |social, _| {
+            social.wrapped.as_mut().map(|deck| deck.turned_by(slides))
+        });
 
-        if deck.turned_by(slides) {
+        if turned == Some(true) {
             cx.notify();
         }
 
-        true
+        turned.is_some()
     }
 
     fn read_wrapped(&mut self, year: Option<i64>, cx: &mut Context<Self>) {
@@ -141,11 +143,13 @@ impl RootView {
 
         let read = cx.background_spawn(async move { reviewed(&library, year, history) });
 
-        self.social.reading_wrapped = Some(cx.spawn(async move |this, cx| {
+        let reading = cx.spawn(async move |this, cx| {
             let answer = read.await;
             let taken = this.update(cx, |this, cx| {
                 match answer {
-                    Ok(Some(deck)) => this.social.wrapped = Some(deck),
+                    Ok(Some(deck)) => this
+                        .social
+                        .update(cx, |social, _| social.wrapped = Some(deck)),
                     Ok(None) => toast::tell(
                         Notice::Noted(words::wrapped::nothing_played().to_owned()),
                         cx,
@@ -161,23 +165,37 @@ impl RootView {
                 cx.notify();
             });
             let _ = taken;
-        }));
+        });
+
+        self.social
+            .update(cx, |social, _| social.reading_wrapped = Some(reading));
     }
 
     fn copy_the_year(&self, cx: &mut Context<Self>) {
-        let Some(deck) = self.social.wrapped.as_ref() else {
+        let Some(summary) = self
+            .social
+            .read(cx)
+            .wrapped
+            .as_ref()
+            .map(|deck| deck.review.summary())
+        else {
             return;
         };
 
-        clipboard::copy(deck.review.summary(), cx);
+        clipboard::copy(summary, cx);
         toast::tell(Notice::Done(words::wrapped::copied().to_owned()), cx);
     }
 
     fn save_the_card(&self, cx: &mut Context<Self>) {
-        let Some(deck) = self.social.wrapped.as_ref() else {
+        let Some(review) = self
+            .social
+            .read(cx)
+            .wrapped
+            .as_ref()
+            .map(|deck| Arc::clone(&deck.review))
+        else {
             return;
         };
-        let review = Arc::clone(&deck.review);
         let colours = CardColours {
             ground: theme::background(),
             raised: theme::raised(),
@@ -241,7 +259,7 @@ impl RootView {
     }
 
     pub(crate) fn wrapped_sheet(&self, cx: &mut Context<Self>) -> Div {
-        let Some(deck) = self.social.wrapped.as_ref() else {
+        let Some(deck) = self.social.read(cx).wrapped.clone() else {
             return div();
         };
         let slide = deck.slides.get(deck.at).cloned();
@@ -268,10 +286,10 @@ impl RootView {
             .relative()
             .w(px(theme::wrapped_width()))
             .max_h(relative(DECK_HEIGHT_AT_MOST))
-            .child(self.wrapped_head(deck, cx))
+            .child(self.wrapped_head(&deck, cx))
             .child(stage)
             .child(kit::rule())
-            .child(self.wrapped_foot(deck, cx));
+            .child(self.wrapped_foot(&deck, cx));
 
         kit::over_a_scrim(motion::lifted_in(card, "wrapped-sheet-arrives"))
     }
@@ -696,7 +714,8 @@ mod tests {
 
         driven.cx.update(|window, cx| {
             root.update(cx, |root, cx| {
-                root.social.wrapped = Some(a_deck());
+                root.social
+                    .update(cx, |social, _| social.wrapped = Some(a_deck()));
                 window.focus(&root.focus, cx);
                 cx.notify();
             });
@@ -709,7 +728,7 @@ mod tests {
         driven.settle();
 
         assert_eq!(
-            driven.read(|root, _| root.social.wrapped.as_ref().map(|deck| deck.at)),
+            driven.read(|root, cx| root.social.read(cx).wrapped.as_ref().map(|deck| deck.at)),
             Some(1)
         );
 
@@ -717,21 +736,21 @@ mod tests {
         driven.settle();
 
         assert_eq!(
-            driven.read(|root, _| root.social.wrapped.as_ref().map(|deck| deck.at)),
+            driven.read(|root, cx| root.social.read(cx).wrapped.as_ref().map(|deck| deck.at)),
             Some(0)
         );
 
         driven.click("wrapped-next");
 
         assert_eq!(
-            driven.read(|root, _| root.social.wrapped.as_ref().map(|deck| deck.at)),
+            driven.read(|root, cx| root.social.read(cx).wrapped.as_ref().map(|deck| deck.at)),
             Some(1)
         );
 
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.social.wrapped.is_none()));
+        assert!(driven.read(|root, cx| root.social.read(cx).wrapped.is_none()));
         assert_eq!(driven.read(|root, _| root.pane), pane);
     }
 

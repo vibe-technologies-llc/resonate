@@ -42,6 +42,7 @@ pub(crate) mod settings;
 mod sharing;
 mod sheets;
 pub(crate) mod slider;
+mod social;
 pub(crate) mod sorting;
 pub(crate) mod spoken;
 pub(crate) mod statistics;

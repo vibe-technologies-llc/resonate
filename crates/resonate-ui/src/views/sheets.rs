@@ -170,9 +170,9 @@ impl RootView {
             Some(Sheet::Deleting)
         } else if self.replacing.is_some() {
             Some(Sheet::Replacing)
-        } else if self.social.party_offered.is_some() {
+        } else if self.social.read(cx).party_offered.is_some() {
             Some(Sheet::Offering)
-        } else if self.social.list_offered.is_some() {
+        } else if self.social.read(cx).list_offered.is_some() {
             Some(Sheet::OfferingAList)
         } else if self.listening_open {
             Some(Sheet::Listening)
@@ -184,9 +184,9 @@ impl RootView {
             Some(Sheet::Naming)
         } else if self.record.is_some() {
             Some(Sheet::Recording)
-        } else if self.social.wrapped.is_some() {
+        } else if self.social.read(cx).wrapped.is_some() {
             Some(Sheet::Wrapped)
-        } else if self.social.sharing.is_some() {
+        } else if self.social.read(cx).sharing.is_some() {
             Some(Sheet::Sharing)
         } else if self.command_palette.read(cx).is_open() {
             Some(Sheet::CommandPalette)

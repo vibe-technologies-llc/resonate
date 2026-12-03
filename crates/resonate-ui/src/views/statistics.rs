@@ -1713,8 +1713,10 @@ mod tests {
         );
 
         driven.cx.simulate_keystrokes("enter");
-        driven.until(|root, _| {
-            root.social.wrapped.is_some() || root.social.reading_wrapped.is_some()
+        driven.until(|root, cx| {
+            let social = root.social.read(cx);
+
+            social.wrapped.is_some() || social.reading_wrapped.is_some()
         });
     }
 

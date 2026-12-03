@@ -12,8 +12,8 @@ use resonate_engine::{Command, Watched};
 use resonate_library::{Direction, RowOrder, SortOrder, is_a_followed_link};
 
 use super::{
-    Arrangement, DownloadsPanel, Dropped, Pane, Rails, Remembered, Rooms, RootView, Shows, Social,
-    Typed, TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
+    Arrangement, DownloadsPanel, Dropped, Pane, Rails, Remembered, Rooms, RootView, Shows, Typed,
+    TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, ResonateApp, Setting, SettingChange, WindowSize,
@@ -48,6 +48,7 @@ use crate::{
         settings::{Category, Entered, Left, SettingsFields, SettingsPane},
         sheets::{self},
         slider::Rail,
+        social::Social,
         statistics::StatisticsPane,
         suggestions::SuggestionsPane,
         typing::TypeAhead,
@@ -446,15 +447,7 @@ impl RootView {
                 search,
             },
             synced_read: None,
-            social: Social {
-                wrapped: None,
-                reading_wrapped: None,
-                sharing: None,
-                shared_lists: Vec::new(),
-                reading_the_shares: None,
-                party_offered: None,
-                list_offered: None,
-            },
+            social: cx.new(|_| Social::default()),
             shows: Shows {
                 artist: ArtistShows::default(),
                 search: SearchShows::default(),

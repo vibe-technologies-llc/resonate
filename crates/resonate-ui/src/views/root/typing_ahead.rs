@@ -209,9 +209,9 @@ impl RootView {
             self.keep_the_lossy_songs(cx);
         } else if self.matching.read(cx).is_open() {
             self.leave_the_matching(window, cx);
-        } else if self.social.party_offered.is_some() {
+        } else if self.social.read(cx).party_offered.is_some() {
             self.not_joining_the_party(cx);
-        } else if self.social.list_offered.is_some() {
+        } else if self.social.read(cx).list_offered.is_some() {
             self.not_joining_the_list(cx);
         } else if self.listening_open {
             self.close_the_listener(cx);
@@ -222,9 +222,9 @@ impl RootView {
         } else if self.record.is_some() {
             self.record = None;
             cx.notify();
-        } else if self.social.wrapped.is_some() {
+        } else if self.social.read(cx).wrapped.is_some() {
             self.close_wrapped(cx);
-        } else if self.social.sharing.is_some() {
+        } else if self.social.read(cx).sharing.is_some() {
             self.close_sharing(cx);
         } else if self.command_palette.read(cx).is_open() {
             self.escape_command_palette(window, cx);
@@ -245,16 +245,16 @@ impl RootView {
             || self.adding.is_some()
             || self.magnified.is_some()
             || self.record.is_some()
-            || self.social.wrapped.is_some()
-            || self.social.sharing.is_some()
+            || self.social.read(cx).wrapped.is_some()
+            || self.social.read(cx).sharing.is_some()
             || self.orders(cx).ordering.is_some()
             || self.command_palette.read(cx).is_open()
             || self.listening_open
             || self.deleting.is_some()
             || self.replacing.is_some()
             || self.matching.read(cx).is_open()
-            || self.social.party_offered.is_some()
-            || self.social.list_offered.is_some()
+            || self.social.read(cx).party_offered.is_some()
+            || self.social.read(cx).list_offered.is_some()
     }
 
     pub(super) fn reach_by_hand(&mut self, cx: &mut Context<Self>) {
