@@ -510,3 +510,68 @@ fn an_album_link_pasted_into_the_search_wants_every_song_of_the_album_it_names(
     assert_eq!(wants.len(), 1);
     assert_eq!(wants[0].album_title, "Lantern Tonight");
 }
+
+fn the_downloads_are_drawn(driven: &mut Driven) -> bool {
+    driven.settle();
+    driven.cx.debug_bounds("download-0").is_some()
+}
+
+#[gpui::test]
+fn the_downloads_panel_opens_by_its_row_and_closes_by_its_row_its_close_escape_or_a_press_beside_it(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let open = Arc::new(AtomicBool::new(true));
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    library
+        .want_found(&MusicBrainz::new(), &lantern_tonight_found())
+        .expect("the song is wanted");
+
+    let mut driven = Driven::reaching(cx, library, &folder, shop_reaching(&asked, &open));
+
+    driven.until(|root, cx| !root.library.read(cx).downloads().is_empty());
+
+    let closed_at_first = !the_downloads_are_drawn(&mut driven);
+
+    driven.click("downloads");
+
+    let opened_by_its_row = the_downloads_are_drawn(&mut driven);
+
+    driven.click("downloads");
+
+    let closed_by_its_row = !the_downloads_are_drawn(&mut driven);
+
+    driven.click("downloads");
+    driven.click("close-downloads");
+
+    let closed_by_its_close = !the_downloads_are_drawn(&mut driven);
+
+    driven.click("downloads");
+    driven.cx.simulate_keystrokes("escape");
+
+    let closed_by_escape = !the_downloads_are_drawn(&mut driven);
+
+    driven.click("downloads");
+
+    let opened_again = the_downloads_are_drawn(&mut driven);
+
+    driven.click("tab-visualiser");
+
+    let closed_by_a_press_beside_it = !the_downloads_are_drawn(&mut driven);
+
+    assert!(closed_at_first, "the panel stood before it was asked for");
+    assert!(opened_by_its_row, "the row did not open the panel");
+    assert!(
+        closed_by_its_row,
+        "a press on the row closed the panel and opened it again"
+    );
+    assert!(closed_by_its_close, "the close button left the panel open");
+    assert!(closed_by_escape, "escape left the panel open");
+    assert!(opened_again, "the row did not open the panel again");
+    assert!(
+        closed_by_a_press_beside_it,
+        "a press beside the panel left it open"
+    );
+}

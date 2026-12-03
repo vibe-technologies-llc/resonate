@@ -15,7 +15,7 @@ use crate::{
     downloads::Fetching,
     driven::{Driven, Folder, Reaching},
     models::Selection,
-    toast,
+    toast, words,
 };
 
 #[gpui::test]
@@ -233,17 +233,17 @@ fn a_song_matched_to_a_recording_its_name_only_nearly_spells_takes_that_recordin
             root.ask_to_match(track, LANTERN_MISSPELT.into(), window, cx);
         });
     });
+    driven.settle();
 
     assert!(
-        driven.read(|root, _| root.matching.is_some()),
+        driven.cx.debug_bounds("matching-words").is_some(),
         "the matching sheet did not open"
     );
 
-    driven.settle();
     driven.click("likely-recording-0");
 
     assert!(
-        driven.read(|root, _| root.matching.is_none()),
+        driven.cx.debug_bounds("matching-words").is_none(),
         "the sheet stayed open once a recording was chosen"
     );
 
@@ -480,4 +480,92 @@ fn pressing_the_artist_of_a_song_found_on_musicbrainz_opens_the_artist_and_wants
         library.wants().expect("the wants read").is_empty(),
         "pressing the artist wanted the song"
     );
+}
+
+fn asked_to_match(driven: &mut Driven, track: &Track, title: &str) {
+    let root = driven.root.clone();
+    let title = gpui::SharedString::from(title.to_owned());
+
+    driven.cx.update(|window, cx| {
+        root.update(cx, |root, cx| {
+            root.ask_to_match(track.id, title, window, cx);
+        });
+    });
+    driven.settle();
+}
+
+fn isrc_of(library: &Library, track: &Track) -> Option<Isrc> {
+    library
+        .track_to_ask(track.id)
+        .expect("the track read")
+        .and_then(|asked| asked.isrc)
+}
+
+#[gpui::test]
+fn the_match_sheet_asks_again_for_the_words_typed_and_takes_a_code_only_once_it_reads(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+    let (mut driven, library, track) = a_song_held_alone(cx, &folder, "Something Else");
+
+    asked_to_match(&mut driven, &track, "Something Else");
+
+    let opened = driven.cx.debug_bounds("matching-words").is_some();
+
+    driven.cx.simulate_keystrokes("secondary-a");
+    driven.cx.simulate_input(LANTERN_MISSPELT);
+    driven.cx.simulate_keystrokes("enter");
+    driven.until_drawn("likely-recording-0");
+
+    driven.click("isrc-field");
+    driven.cx.simulate_input("not a code");
+    driven.cx.simulate_keystrokes("enter");
+    driven.until_said(|said| said == words::matching::not_an_isrc());
+
+    let refused_and_still_open = driven.cx.debug_bounds("matching-words").is_some();
+    let nothing_given = isrc_of(&library, &track).is_none();
+
+    driven.cx.simulate_keystrokes("secondary-a");
+    driven.cx.simulate_input(LANTERN_TONIGHT_ISRC);
+    driven.cx.simulate_keystrokes("enter");
+    driven.until(|_, _| isrc_of(&library, &track).is_some());
+
+    assert!(opened, "the matching sheet did not open");
+    assert!(
+        refused_and_still_open,
+        "a code that is no ISRC closed the sheet"
+    );
+    assert!(nothing_given, "a code that is no ISRC was given");
+    assert_eq!(
+        isrc_of(&library, &track).map(|isrc| isrc.as_str().to_owned()),
+        Some(LANTERN_TONIGHT_ISRC.to_owned())
+    );
+    assert!(driven.cx.debug_bounds("matching-words").is_none());
+}
+
+#[gpui::test]
+fn the_match_sheet_left_forgets_what_was_typed_and_opens_afresh_on_the_next_song(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+    let (mut driven, library, track) = a_song_held_alone(cx, &folder, "Something Else");
+
+    asked_to_match(&mut driven, &track, "Something Else");
+    driven.click("isrc-field");
+    driven.cx.simulate_input(LANTERN_TONIGHT_ISRC);
+    driven.click("leave-the-matching");
+
+    let left = driven.cx.debug_bounds("matching-words").is_none();
+
+    asked_to_match(&mut driven, &track, LANTERN_MISSPELT);
+    driven.until_drawn("likely-recording-0");
+    driven.click("give-the-isrc");
+    driven.until_said(|said| said == words::matching::not_an_isrc());
+
+    assert!(left, "the sheet stood after it was left");
+    assert!(
+        isrc_of(&library, &track).is_none(),
+        "a code typed into a sheet that was left was given when it opened again"
+    );
+    assert!(driven.cx.debug_bounds("matching-words").is_some());
 }
