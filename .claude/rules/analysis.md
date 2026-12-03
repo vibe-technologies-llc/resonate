@@ -39,7 +39,8 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   `a_stream_noted_in_pieces_has_the_figures_it_has_noted_whole` or
   `a_stream_noted_in_pieces_has_the_peaks_it_has_noted_whole` test and the meter) take it whole. Memory is held by
   `BYTES_QUEUED_AT_MOST` (8 MiB of samples no stage has finished with); past it the decoder waits for
-  the slowest stage. **A grid's search and confirmation run across the crew too**
+  the slowest stage. A bank's own store is bounded apart, by `PLANES_KEPT_AT_MOST` (*each band's own
+  peak*, below). **A grid's search and confirmation run across the crew too**
   (`Readers::read_each`), each run on a clone of the grid, cleared and dropped after, since a run is
   a pure function of the samples and every grid's own state is a memo by position or a chain
   `forget` ends; a grid whose residues share polyphase vectors keeps a class of them on one thread
@@ -88,7 +89,9 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   as a library pass runs them, from 33 s to 17 s on eight cores' worth of threads. The decode alone is 2 to
   7% of a pass's CPU; most of what is left is the bank's biquads (below), left unfused so the figures
   stay what they were. A process running one pass peaks at about 150 to 280 MB (45 to 130 MB on one
-  thread), a bank holding about a second more of its forward pass.
+  thread); a minute of 16/44.1 stereo at about 170 to 190 MB (75 to 86 MB on one thread), and 6 s of
+  24/192 5.1 with 9 s of 24/96 stereo, studied, analysed and measured in one process, at 325 MB, the
+  bank holding no more than `PLANES_KEPT_AT_MOST` planes a channel (below).
   `cargo bench -p resonate-analysis --bench study` times a synthetic minute,
   `RESONATE_BENCH_SONGS=<folder>` each song by itself (`decode alone`, `study`, `analyse`, `band
   figures`), `RESONATE_BENCH_STUDIES=<folder>` keeps each answer's `Debug` to compare with `cmp`,
@@ -101,24 +104,23 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   starts); `Reading` turns a bank's rows into columns a run at most a tile long, so a node's peak is
   a vertical `max`, and a `max` of no NaN does not care for order; `Tiles` are per stage and merged,
   a tile's place depending only on its frame and the final width. A chunk's backward pass starts
-  from silence, so chunks settle apart, the margin read before any chunk is written
-  (`settle_chunks`) and alongside the next forward pass (`together`). **On a crew of more than one
-  thread the reading of what was settled is parted as well** (`read_settled_across`,
-  `read_in_ranges`): ranges of `TILES_A_READING_RANGE` (4) tiles (`reading_ranges`, tile-aligned
-  where it can be, the first at least `HISTORY` frames), the first read as before and each of the
-  rest by a `Reading` primed from the three settled frames before it (`Reading::primed`) into a
-  `Ranged` of its own, merged into the stage's `Tiles` by `max` by absolute frame, so a tile that
-  has doubled meanwhile still takes the tiles of the old width whole; the stage's `Reading` is then
-  primed from the last three frames for the next call. A range's reads depend on the three frames
-  before it and nothing else, and a `max` of no NaN does not care for order, so the answers are
-  the single thread's (`a_reading_parted_across_ranges_is_the_reading_made_whole`,
+  from silence, so chunks settle apart: every chunk's margin is settled first (`margin_before`), then
+  each chunk's body, the chunks of a call across the crew (`each`), all beside the next forward pass
+  (`together`). **A chunk settles a segment at a time, last first** (`settle_body`): while one
+  segment is settled backward, the segment before it is brought in (its kept planes, or its forward
+  pass again) and the one after it is read (`all_three`), each read by a `Reading` primed from the
+  three settled frames before it (`History`, `Reading::after`) into the chunk's `Ranged`, and a
+  chunk's first segment once the chunk before it has given its last three frames; the `Ranged` are
+  merged into the stage's `Tiles` by `max` by absolute frame, so a tile that has doubled meanwhile
+  still takes the tiles of the old width whole. A segment's reads depend on the three frames before
+  it and nothing else, and a `max` of no NaN does not care for order, so the answers are the single
+  thread's (`a_reading_parted_into_primed_pieces_is_the_reading_made_whole`,
   `tiles_that_doubled_while_a_reading_was_parted_are_the_tiles_that_doubled_whole`,
-  `a_stream_noted_on_a_wide_pool_has_the_peaks_it_has_noted_alone`). It moves a bank's stage, which
-  was the longest of a `band_figures` pass, from about 330 ms to 220 ms of 60 s of stereo at
-  44.1 kHz (the lane of each bank, `Crew::fanned`'s busy time; `band_figures` 0.31 to 0.24 s, best of
-  12 on a machine at a load of 20, CPU 1.6 to 1.7 s). A bank's forward pass and `Metered` stay
-  serial, and a study of a lossless file waits for its grids, so only a pass whose stages are
-  mostly the bank and the meter (`band_figures`, a lossy file) is shorter. `Mp2::a_step_holds` weighs
+  `a_stream_noted_on_a_wide_pool_has_the_peaks_it_has_noted_alone`). The reading runs beside the
+  settling, so `band_figures` takes about 0.26 s of 60 s of stereo at 44.1 kHz on the whole machine
+  (CPU 1.6 to 1.8 s) and about 1 s on one core. A bank's forward pass and `Metered` stay
+  serial, and a study of a lossless file waits for its grids, so the settling paces only a pass
+  whose stages are mostly the bank and the meter (`band_figures`, a lossy file). `Mp2::a_step_holds` weighs
   the peak first, which every step must hold anyway, and `round_ties_even` for the distance to a
   step, which only a tie could tell from `round` and a tie is too far to pass. `Hearing` adds its
   table by column (`loudest_sum`), where `f32::max` frame by frame was most of its cost.
@@ -187,7 +189,27 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   it settles (the lowest edge's slowest pole has fallen to under a thousandth by then), and the
   first and last fifths are the stream mirrored (a zero extension would put a step in the lowest
   bands; an odd mirror a bias in them); a stream noted in pieces gives the peaks it gives whole
-  (`a_stream_noted_in_pieces_has_the_peaks_it_has_noted_whole`). **The band tree**
+  (`a_stream_noted_in_pieces_has_the_peaks_it_has_noted_whole`). **What a bank holds does not grow
+  with the rate.** The forward pass writes 224 bytes a frame (28 edges), and the settling needs a
+  chunk and its margin of them, which is a time, so holding them all held 42 MB a channel at
+  44.1 kHz and 180 MB at 192 kHz. Instead each chunk is cut into segments of about
+  `FRAMES_A_SEGMENT` (2 048) frames (`Grid`, every segment of a chunk within a frame of the others),
+  and the forward pass keeps, for each, the state it starts from (`Segment::before`) beside the
+  samples heard since the oldest unsettled chunk. A segment's planes are kept only in one of the
+  bank's own buffers, at most `PLANES_KEPT_AT_MOST` (65 536) frames of them (14.7 MB), made once a
+  segment long and used again once read (`Keeping`); any other segment is passed forward again from
+  its state when the settling reaches it (`passed_again`), the same steps over the same samples from
+  the same state, so the planes and every figure are the ones kept planes give, bit for bit
+  (`a_bank_keeping_no_planes_settles_the_bits_one_keeping_every_plane_does`). A bank holds about
+  16 MB at 44.1 kHz and 22 MB at 192 kHz in slabs of a second, 10 and 16 MB in a quarter
+  (`a_bank_holds_under_its_bound_at_any_rate`, `BYTES_A_BANK_HOLDS_AT_MOST` being 24 MiB), and the
+  settling has up to four segments of each chunk in flight beside it. At 44.1 and 48 kHz in the
+  background crew's quarter-second slabs every segment is kept and nothing is passed twice; in the
+  whole machine's second about half the frames are passed again at 44.1 kHz and all of them at
+  192 kHz, across the crew, which still left 5.1 at 192 kHz faster than holding every plane (its
+  `band_figures` 0.43 to 0.36 s, CPU 3.5 to 2.6 s). The buffers are the bank's because buffers made
+  and freed a segment at a time across the crew's threads left the allocator's arenas holding more
+  than the bank did (a minute of 44.1 kHz stereo peaked about 40 MB higher). **The band tree**
   (`peaks::TREE`): 57 nodes, the whole signal first, then each node's bands halved down to each
   band alone, every node a contiguous run of bands, so its signal is the difference of two edge
   filters. **Tiles**: every twentieth of a second (doubling, pairs merged, past 16 384 tiles) keeps

@@ -48,9 +48,6 @@ are in [ROADMAP.md](ROADMAP.md).
 - [S] `excerpt` walks on one thread: its decode is the 14 to 20 ms of it (20 s of 16/44.1 stereo FLAC) and
   the mono mix is two multiply-adds a frame, so handing slabs to another thread, as `peak_through` and `print`
   do now (`analysis.md`), could hide only the mix; not built
-- [S] The band splitter's buffers sit outside the queue's 8 MiB bound: about 224 bytes a frame for
-  1.7 s of each channel (`crates/resonate-analysis/src/split.rs:424-496`), about 440 MB for a 5.1
-  file at 192 kHz
 
 ## Later: DSP
 - [M] The resampler's Very high is level with SoXR VHQ at 2:1, not ahead (`docs/RESAMPLING.md`: 0.039 % of a

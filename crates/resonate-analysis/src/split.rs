@@ -1,15 +1,11 @@
 use std::{
+    borrow::Cow,
     f64::consts::{PI, TAU},
     num::NonZeroUsize,
     ops::Range,
 };
 
-use rayon::{
-    iter::{
-        IndexedParallelIterator, IntoParallelIterator, IntoParallelRefIterator, ParallelIterator,
-    },
-    slice::ParallelSliceMut,
-};
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use resonate_core::{
     SampleRate,
     eq::{Band, BandGain, BandKind, Biquad, Frequency, Q},
@@ -35,6 +31,10 @@ const CHUNKS_A_SECOND: usize = 2;
 
 const MARGINS_A_SECOND: usize = 5;
 
+const FRAMES_A_SEGMENT: usize = 1 << 11;
+
+const PLANES_KEPT_AT_MOST: usize = 1 << 16;
+
 pub(crate) const TILES_A_SECOND: usize = 20;
 
 const TILES_AT_MOST: usize = 1 << 14;
@@ -50,8 +50,6 @@ const LAST_MIDPOINT_FRAMES: usize = 2;
 const HISTORY: usize = 3;
 
 const FRAMES_READ_AT_ONCE: usize = 64;
-
-const TILES_A_READING_RANGE: usize = 4;
 
 const READ_LANES: usize = 8;
 
@@ -291,35 +289,49 @@ const fn larger(one: f64, other: f64) -> f64 {
     if one > other { one } else { other }
 }
 
+#[derive(Clone, Copy)]
+struct History {
+    planes: [Plane; HISTORY],
+    heard: [f64; HISTORY],
+}
+
+impl History {
+    const SILENT: Self = Self {
+        planes: [[0.0; EDGES]; HISTORY],
+        heard: [0.0; HISTORY],
+    };
+
+    fn after(self, planes: &[Plane], heard: &[f64]) -> Self {
+        let taken = planes.len().min(HISTORY);
+        let mut next = self;
+
+        next.planes.rotate_left(taken);
+        next.planes[HISTORY - taken..].copy_from_slice(&planes[planes.len() - taken..]);
+        next.heard.rotate_left(taken);
+        next.heard[HISTORY - taken..].copy_from_slice(&heard[heard.len() - taken..]);
+        next
+    }
+}
+
 struct Reading {
     levels: Box<[[f64; HISTORY + FRAMES_READ_AT_ONCE]; LEVELS]>,
     midway: Box<[[f64; FRAMES_READ_AT_ONCE]; LEVELS]>,
 }
 
 impl Reading {
-    fn silent() -> Self {
-        Self {
+    fn after(history: &History) -> Self {
+        let mut reading = Self {
             levels: Box::new([[0.0; HISTORY + FRAMES_READ_AT_ONCE]; LEVELS]),
             midway: Box::new([[0.0; FRAMES_READ_AT_ONCE]; LEVELS]),
-        }
-    }
+        };
 
-    fn primed(settled: &[Plane], heard: &[f64], at: usize) -> Self {
-        let mut reading = Self::silent();
-
-        reading.remember(settled, heard, at);
-        reading
-    }
-
-    fn remember(&mut self, settled: &[Plane], heard: &[f64], at: usize) {
-        let before = at - HISTORY..at;
-
-        for (back, plane) in settled[before.clone()].iter().enumerate() {
-            for (column, lane) in self.levels[1..BANDS].iter_mut().zip(plane) {
+        for (back, plane) in history.planes.iter().enumerate() {
+            for (column, lane) in reading.levels[1..BANDS].iter_mut().zip(plane) {
                 column[back] = *lane;
             }
         }
-        self.levels[BANDS][..HISTORY].copy_from_slice(&heard[before]);
+        reading.levels[BANDS][..HISTORY].copy_from_slice(&history.heard);
+        reading
     }
 
     fn take_in(&mut self, passed: &[Plane], heard: &[f64]) {
@@ -367,18 +379,363 @@ impl Reading {
     }
 }
 
+struct Segment {
+    start: usize,
+    end: usize,
+    before: Cascades,
+    kept: Option<Vec<Plane>>,
+}
+
+struct Grid {
+    chunk: usize,
+    ends: Vec<usize>,
+    longest: usize,
+}
+
+impl Grid {
+    fn of(chunk: usize) -> Self {
+        let segments = chunk.div_ceil(FRAMES_A_SEGMENT);
+        Self {
+            chunk,
+            ends: (1..=segments).map(|nth| nth * chunk / segments).collect(),
+            longest: chunk.div_ceil(segments),
+        }
+    }
+
+    fn segment_ending(&self, start: usize) -> usize {
+        let chunk_start = start / self.chunk * self.chunk;
+        let into = start - chunk_start;
+
+        chunk_start + self.ends[self.ends.partition_point(|end| *end <= into)]
+    }
+}
+
+#[derive(Default)]
+struct Keeping {
+    spare: Vec<Vec<Plane>>,
+    buffers: usize,
+}
+
+struct Piece {
+    from: usize,
+    planes: Vec<Plane>,
+    kept: bool,
+}
+
+impl Piece {
+    fn spent(self) -> Option<Vec<Plane>> {
+        let mut planes = self.planes;
+
+        planes.clear();
+        self.kept.then_some(planes)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Settling {
+    from: usize,
+    to: usize,
+    ahead: usize,
+}
+
+struct Settled {
+    ranged: Ranged,
+    first: Option<Piece>,
+    history: Option<History>,
+    spent: Vec<Vec<Plane>>,
+}
+
+struct Passing {
+    coefficients: Coefficients,
+    grid: Grid,
+    buffers_at_most: usize,
+    heard: Vec<f64>,
+    base: usize,
+}
+
+impl Passing {
+    fn noted(&self) -> usize {
+        self.base + self.heard.len()
+    }
+
+    fn heard_over(&self, from: usize, frames: usize) -> &[f64] {
+        &self.heard[from - self.base..from - self.base + frames]
+    }
+
+    fn pass(
+        &self,
+        forward: &mut Cascades,
+        frames: Range<usize>,
+        open: Option<&mut Segment>,
+        fresh: &mut Vec<Segment>,
+        keeping: &mut Keeping,
+    ) {
+        let mut at = frames.start;
+
+        if let Some(segment) = open {
+            let end = segment.end.min(frames.end);
+
+            self.forward_into(forward, segment, at..end);
+            at = end;
+        }
+        while at < frames.end {
+            let kept = keeping.spare.pop().or_else(|| {
+                (keeping.buffers < self.buffers_at_most).then(|| {
+                    keeping.buffers += 1;
+                    Vec::with_capacity(self.grid.longest)
+                })
+            });
+            let mut segment = Segment {
+                start: at,
+                end: self.grid.segment_ending(at),
+                before: *forward,
+                kept,
+            };
+
+            let end = segment.end.min(frames.end);
+
+            self.forward_into(forward, &mut segment, at..end);
+            fresh.push(segment);
+            at = end;
+        }
+    }
+
+    fn forward_into(&self, forward: &mut Cascades, segment: &mut Segment, frames: Range<usize>) {
+        let heard = self.heard_over(frames.start, frames.len());
+
+        match &mut segment.kept {
+            Some(kept) => kept.extend(heard.iter().map(|sample| {
+                let mut lanes = [*sample; EDGES];
+
+                forward.step(&self.coefficients, &mut lanes);
+                lanes
+            })),
+            None => {
+                for sample in heard {
+                    let mut lanes = [*sample; EDGES];
+
+                    forward.step(&self.coefficients, &mut lanes);
+                }
+            }
+        }
+    }
+
+    fn passed_again(&self, segment: &Segment, end: usize) -> Vec<Plane> {
+        let mut forward = segment.before;
+
+        self.heard_over(segment.start, end - segment.start)
+            .iter()
+            .map(|sample| {
+                let mut lanes = [*sample; EDGES];
+
+                forward.step(&self.coefficients, &mut lanes);
+                lanes
+            })
+            .collect()
+    }
+
+    fn passed_over<'segment>(
+        &self,
+        segment: &'segment Segment,
+        until: usize,
+    ) -> Cow<'segment, [Plane]> {
+        let end = segment.end.min(until);
+
+        match &segment.kept {
+            Some(kept) => Cow::Borrowed(&kept[..end - segment.start]),
+            None => Cow::Owned(self.passed_again(segment, end)),
+        }
+    }
+
+    fn piece_of(&self, segment: &mut Segment, until: usize) -> Piece {
+        let end = segment.end.min(until);
+        let (planes, kept) = match segment.kept.take() {
+            Some(mut kept) => {
+                kept.truncate(end - segment.start);
+                (kept, true)
+            }
+            None => (self.passed_again(segment, end), false),
+        };
+        Piece {
+            from: segment.start,
+            planes,
+            kept,
+        }
+    }
+
+    fn heard_beside(&self, piece: &Piece) -> &[f64] {
+        self.heard_over(piece.from, piece.planes.len())
+    }
+
+    fn settle(
+        &self,
+        segments: &mut [Segment],
+        jobs: &[Settling],
+        history: &mut History,
+        tiles: &mut Tiles<NODES>,
+    ) -> Vec<Vec<Plane>> {
+        let held: &[Segment] = segments;
+        let margins = each(jobs.to_vec(), |job| self.margin_before(held, job));
+
+        let mut bodies = Vec::with_capacity(jobs.len());
+        let mut rest = segments;
+
+        for job in jobs {
+            let count = rest
+                .iter()
+                .take_while(|segment| segment.start < job.to)
+                .count();
+            let (body, after) = std::mem::take(&mut rest).split_at_mut(count);
+
+            bodies.push(body);
+            rest = after;
+        }
+
+        let tile_frames = tiles.frames;
+        let settled = each(
+            bodies
+                .into_iter()
+                .zip(jobs.iter().copied())
+                .zip(margins)
+                .collect(),
+            |((body, job), margin)| self.settle_body(body, job, margin, tile_frames),
+        );
+
+        let mut firsts = Vec::with_capacity(settled.len());
+
+        for job in settled {
+            let primed = *history;
+
+            *history = match (job.history, &job.first) {
+                (Some(after), _) => after,
+                (None, Some(first)) => history.after(&first.planes, self.heard_beside(first)),
+                (None, None) => primed,
+            };
+            firsts.push((job, primed));
+        }
+
+        let read = each(firsts, |(mut job, primed)| {
+            if let Some(first) = job.first.take() {
+                self.read_piece(&mut job.ranged, &first, &primed);
+                job.spent.extend(first.spent());
+            }
+            job
+        });
+
+        let mut spent = Vec::new();
+
+        for job in read {
+            job.ranged.merge_into(tiles);
+            spent.extend(job.spent);
+        }
+        spent
+    }
+
+    fn margin_before(&self, segments: &[Segment], job: Settling) -> Cascades {
+        let mut backward = Cascades::SILENT;
+
+        for segment in segments
+            .iter()
+            .rev()
+            .filter(|segment| segment.start < job.ahead && segment.end > job.to)
+        {
+            let from = segment.start.max(job.to);
+            let passed = self.passed_over(segment, job.ahead);
+
+            for lanes in passed[from - segment.start..].iter().rev() {
+                let mut lanes = *lanes;
+
+                backward.step(&self.coefficients, &mut lanes);
+            }
+        }
+        backward
+    }
+
+    fn settle_body(
+        &self,
+        body: &mut [Segment],
+        job: Settling,
+        mut backward: Cascades,
+        tile_frames: usize,
+    ) -> Settled {
+        let last = body.len() - 1;
+        let last_from = body[last].start;
+        let mut ranged = Ranged::from_frame(tile_frames, job.from);
+        let mut history = None;
+        let mut spent = Vec::new();
+        let mut upcoming = Some(self.piece_of(&mut body[last], job.to));
+        let mut waiting: Option<Piece> = None;
+        let mut to_read: Option<(Piece, History)> = None;
+
+        for nth in (0..=last).rev() {
+            let Some(mut current) = upcoming.take() else {
+                break;
+            };
+            let earlier = &mut body[..nth];
+            let reading = to_read.take();
+            let mut read = None;
+
+            all_three(
+                || finish_backward(&self.coefficients, &mut current.planes, &mut backward),
+                || {
+                    upcoming = earlier
+                        .last_mut()
+                        .map(|segment| self.piece_of(segment, job.to));
+                },
+                || {
+                    read = reading.map(|(piece, primed)| {
+                        self.read_piece(&mut ranged, &piece, &primed);
+                        piece
+                    });
+                },
+            );
+            spent.extend(read.and_then(Piece::spent));
+
+            let primed = History::SILENT.after(&current.planes, self.heard_beside(&current));
+
+            if let Some(later) = waiting.take() {
+                if later.from == last_from {
+                    history = Some(primed.after(&later.planes, self.heard_beside(&later)));
+                }
+                to_read = Some((later, primed));
+            }
+            waiting = Some(current);
+        }
+
+        if let Some((piece, primed)) = to_read {
+            self.read_piece(&mut ranged, &piece, &primed);
+            spent.extend(piece.spent());
+        }
+        Settled {
+            ranged,
+            first: waiting,
+            history,
+            spent,
+        }
+    }
+
+    fn read_piece(&self, ranged: &mut Ranged, piece: &Piece, primed: &History) {
+        read_settled(
+            &mut Reading::after(primed),
+            ranged,
+            &piece.planes,
+            self.heard_beside(piece),
+            piece.from,
+        );
+    }
+}
+
 struct Bank {
     index: usize,
     width: usize,
-    chunk: usize,
     margin: usize,
-    coefficients: Coefficients,
+    passing: Passing,
     forward: Cascades,
-    heard: Vec<f64>,
-    passed: Vec<Plane>,
+    segments: Vec<Segment>,
+    keeping: Keeping,
     begun: bool,
-    base: usize,
-    reading: Reading,
+    forwarded: usize,
+    history: History,
     tiles: Tiles<NODES>,
 }
 
@@ -404,27 +761,52 @@ impl Noting for Metered {
 
 impl Bank {
     fn new(index: usize, width: usize, rate: SampleRate) -> Self {
+        Self::keeping(index, width, rate, PLANES_KEPT_AT_MOST)
+    }
+
+    fn keeping(index: usize, width: usize, rate: SampleRate, kept_at_most: usize) -> Self {
         let hz = rate.hz() as usize;
+        let grid = Grid::of((hz / CHUNKS_A_SECOND).max(1));
         Self {
             index,
             width,
-            chunk: (hz / CHUNKS_A_SECOND).max(1),
             margin: (hz / MARGINS_A_SECOND).max(1),
-            coefficients: Coefficients::at(rate),
+            passing: Passing {
+                coefficients: Coefficients::at(rate),
+                buffers_at_most: kept_at_most / grid.longest,
+                grid,
+                heard: Vec::new(),
+                base: 0,
+            },
             forward: Cascades::SILENT,
-            heard: Vec::new(),
-            passed: Vec::new(),
+            segments: Vec::new(),
+            keeping: Keeping::default(),
             begun: false,
-            base: 0,
-            reading: Reading::silent(),
+            forwarded: 0,
+            history: History::SILENT,
             tiles: Tiles::each(tile_frames_at(hz)),
         }
+    }
+
+    #[cfg(test)]
+    fn held_bytes(&self) -> usize {
+        let kept = self
+            .segments
+            .iter()
+            .filter_map(|segment| segment.kept.as_ref())
+            .chain(&self.keeping.spare)
+            .map(|kept| kept.capacity() * size_of::<Plane>())
+            .sum::<usize>();
+
+        self.passing.heard.capacity() * size_of::<f64>()
+            + self.segments.capacity() * size_of::<Segment>()
+            + kept
     }
 
     fn note(&mut self, interleaved: &[f32]) {
         let width = self.width;
 
-        self.heard.extend(
+        self.passing.heard.extend(
             interleaved
                 .iter()
                 .skip(self.index)
@@ -433,7 +815,7 @@ impl Bank {
         );
 
         if !self.begun {
-            if self.heard.len() <= self.margin {
+            if self.passing.heard.len() <= self.margin {
                 return;
             }
             self.begin();
@@ -442,94 +824,145 @@ impl Bank {
     }
 
     fn begin(&mut self) {
-        let before = self.margin.min(self.heard.len().saturating_sub(1));
+        let heard = &self.passing.heard;
+        let before = self.margin.min(heard.len().saturating_sub(1));
 
         for back in (1..=before).rev() {
-            let mut lanes = [self.heard[back]; EDGES];
+            let mut lanes = [heard[back]; EDGES];
 
-            self.forward.step(&self.coefficients, &mut lanes);
+            self.forward.step(&self.passing.coefficients, &mut lanes);
         }
         self.begun = true;
     }
 
+    fn ready(&self, reached: usize) -> Vec<Settling> {
+        let chunk = self.passing.grid.chunk;
+
+        (0..)
+            .map(|nth| self.passing.base + nth * chunk)
+            .map(|from| Settling {
+                from,
+                to: from + chunk,
+                ahead: from + chunk + self.margin,
+            })
+            .take_while(|job| job.ahead <= reached)
+            .collect()
+    }
+
+    fn complete_segments(&self) -> usize {
+        let open = self
+            .segments
+            .last()
+            .is_some_and(|segment| segment.end > self.forwarded);
+
+        self.segments.len() - usize::from(open)
+    }
+
     fn pass_and_settle(&mut self) {
-        let passed = self.passed.len();
-        let chunks = passed.saturating_sub(self.margin) / self.chunk;
+        let complete = self.complete_segments();
+        let reached = self
+            .segments
+            .get(complete)
+            .map_or(self.forwarded, |segment| segment.start);
+        let jobs = self.ready(reached);
+        let frames = self.forwarded..self.passing.noted();
 
-        self.passed.resize(self.heard.len(), [0.0; EDGES]);
-
-        let (settling, fresh) = self.passed.split_at_mut(passed);
-
-        let Self {
-            coefficients,
-            forward,
-            heard,
-            reading,
-            tiles,
-            chunk,
-            margin,
-            base,
-            ..
-        } = self;
+        let passing = &self.passing;
+        let (done, open) = self.segments.split_at_mut(complete);
+        let (forward, keeping) = (&mut self.forward, &mut self.keeping);
+        let (history, tiles) = (&mut self.history, &mut self.tiles);
+        let mut fresh = Vec::new();
+        let mut spent = Vec::new();
 
         together(
             || {
-                for (lanes, sample) in fresh.iter_mut().zip(&heard[passed..]) {
-                    *lanes = [*sample; EDGES];
-                    forward.step(coefficients, lanes);
-                }
+                passing.pass(
+                    forward,
+                    frames.clone(),
+                    open.first_mut(),
+                    &mut fresh,
+                    keeping,
+                )
             },
-            || {
-                settle_chunks(coefficients, settling, chunks, *chunk, *margin);
-
-                let frames = chunks * *chunk;
-
-                read_settled_across(reading, tiles, &settling[..frames], &heard[..frames], *base);
-            },
+            || spent = passing.settle(done, &jobs, history, tiles),
         );
 
-        let frames = chunks * self.chunk;
+        self.segments.append(&mut fresh);
+        self.keeping.spare.append(&mut spent);
+        self.forwarded = frames.end;
+        if let Some(job) = jobs.last() {
+            self.let_go_before(job.to);
+        }
+    }
 
-        self.heard.drain(..frames);
-        self.passed.drain(..frames);
-        self.base += frames;
+    fn forward_to(&mut self, end: usize) {
+        let complete = self.complete_segments();
+        let mut fresh = Vec::new();
+
+        self.passing.pass(
+            &mut self.forward,
+            self.forwarded..end,
+            self.segments[complete..].first_mut(),
+            &mut fresh,
+            &mut self.keeping,
+        );
+        self.segments.append(&mut fresh);
+        self.forwarded = end;
+    }
+
+    fn let_go_before(&mut self, frame: usize) {
+        let settled = self
+            .segments
+            .iter()
+            .take_while(|segment| segment.start < frame)
+            .count();
+
+        self.segments.drain(..settled);
+        self.passing.heard.drain(..frame - self.passing.base);
+        self.passing.base = frame;
     }
 
     fn finished(mut self) -> Tiles<NODES> {
         if !self.begun {
             self.begin();
         }
-        self.pass_and_settle();
-        self.pass_and_settle();
 
-        let held = self.heard.len();
+        let total = self.passing.noted();
+
+        self.forward_to(total);
+
+        let mut jobs = self.ready(total);
+
+        let tail_from = jobs.last().map_or(self.passing.base, |job| job.to);
+        let held = total - tail_from;
         let after = self.margin.min(held.saturating_sub(1));
+        let mirrored: Vec<f64> = (1..=after)
+            .map(|ahead| self.passing.heard[total - 1 - ahead - self.passing.base])
+            .collect();
 
-        self.passed.reserve(after);
-        for ahead in 1..=after {
-            let mut lanes = [self.heard[held - 1 - ahead]; EDGES];
-
-            self.forward.step(&self.coefficients, &mut lanes);
-            self.passed.push(lanes);
-        }
+        self.passing.heard.extend(mirrored);
+        self.forward_to(total + after);
         if held > 0 {
-            let (settled, ahead) = self.passed.split_at_mut(held);
-
-            backward_over(&self.coefficients, settled, ahead);
-            read_settled(
-                &mut self.reading,
-                &mut self.tiles,
-                settled,
-                &self.heard,
-                self.base,
-            );
+            jobs.push(Settling {
+                from: tail_from,
+                to: total,
+                ahead: total + after,
+            });
         }
+        self.passing.settle(
+            &mut self.segments,
+            &jobs,
+            &mut self.history,
+            &mut self.tiles,
+        );
 
-        let last = (self.base + held).saturating_sub(1);
+        let mut reading = Reading::after(&self.history);
 
-        self.reading.take_in_silence(LAST_MIDPOINT_FRAMES);
-        self.reading
-            .read_into(LAST_MIDPOINT_FRAMES, self.tiles.holding(last));
+        reading.take_in_silence(LAST_MIDPOINT_FRAMES);
+        reading.read_into(
+            LAST_MIDPOINT_FRAMES,
+            self.tiles.holding(total.saturating_sub(1)),
+        );
         self.tiles
     }
 }
@@ -547,132 +980,22 @@ fn together(one: impl FnOnce() + Send, other: impl FnOnce() + Send) {
     }
 }
 
-fn state_before(coefficients: &Coefficients, ahead: &[Plane]) -> Cascades {
-    let mut backward = Cascades::SILENT;
+fn all_three(one: impl FnOnce() + Send, two: impl FnOnce() + Send, three: impl FnOnce() + Send) {
+    together(one, || together(two, three));
+}
 
-    for lanes in ahead.iter().rev() {
-        let mut lanes = *lanes;
-
-        backward.step(coefficients, &mut lanes);
+fn each<T: Send, U: Send>(items: Vec<T>, work: impl Fn(T) -> U + Send + Sync) -> Vec<U> {
+    if items.len() > 1 && on_the_crew() {
+        items.into_par_iter().map(work).collect()
+    } else {
+        items.into_iter().map(work).collect()
     }
-    backward
 }
 
-fn backward_over(coefficients: &Coefficients, settled: &mut [Plane], ahead: &[Plane]) {
-    let backward = state_before(coefficients, ahead);
-
-    finish_backward(coefficients, settled, backward);
-}
-
-fn finish_backward(coefficients: &Coefficients, settled: &mut [Plane], mut backward: Cascades) {
+fn finish_backward(coefficients: &Coefficients, settled: &mut [Plane], backward: &mut Cascades) {
     for lanes in settled.iter_mut().rev() {
         backward.step(coefficients, lanes);
     }
-}
-
-fn settle_chunks(
-    coefficients: &Coefficients,
-    passed: &mut [Plane],
-    chunks: usize,
-    chunk: usize,
-    margin: usize,
-) {
-    if chunks == 0 {
-        return;
-    }
-    if chunks > 1 && on_the_crew() {
-        let held: &[Plane] = passed;
-        let states: Vec<Cascades> = (1..=chunks)
-            .into_par_iter()
-            .map(|nth| state_before(coefficients, &held[nth * chunk..nth * chunk + margin]))
-            .collect();
-
-        passed[..chunks * chunk]
-            .par_chunks_mut(chunk)
-            .zip(states)
-            .for_each(|(settled, state)| finish_backward(coefficients, settled, state));
-    } else {
-        for nth in 0..chunks {
-            let (settled, ahead) = passed[nth * chunk..].split_at_mut(chunk);
-
-            backward_over(coefficients, settled, &ahead[..margin]);
-        }
-    }
-}
-
-fn reading_ranges(tile_frames: usize, base: usize, frames: usize) -> Vec<Range<usize>> {
-    let each = TILES_A_READING_RANGE * tile_frames;
-    let mut ranges = Vec::new();
-    let mut at = 0;
-
-    while at < frames {
-        let boundary = ((base + at) / each + 1) * each - base;
-        let end = boundary.max(at + HISTORY).min(frames);
-
-        ranges.push(at..end);
-        at = end;
-    }
-    ranges
-}
-
-fn read_settled_across(
-    reading: &mut Reading,
-    tiles: &mut Tiles<NODES>,
-    settled: &[Plane],
-    heard: &[f64],
-    base: usize,
-) {
-    if !on_the_crew() || rayon::current_num_threads() < 2 || settled.len() < HISTORY {
-        return read_settled(reading, tiles, settled, heard, base);
-    }
-    read_in_ranges(reading, tiles, settled, heard, base);
-}
-
-fn read_in_ranges(
-    reading: &mut Reading,
-    tiles: &mut Tiles<NODES>,
-    settled: &[Plane],
-    heard: &[f64],
-    base: usize,
-) {
-    let ranges = reading_ranges(tiles.frames, base, settled.len());
-    let Some((first, rest)) = ranges.split_first() else {
-        return;
-    };
-    let frames_a_tile = tiles.frames;
-
-    let (_, apart) = rayon::join(
-        || {
-            read_settled(
-                reading,
-                tiles,
-                &settled[first.clone()],
-                &heard[first.clone()],
-                base,
-            );
-        },
-        || {
-            rest.par_iter()
-                .map(|range| {
-                    let mut tiles = Ranged::from_frame(frames_a_tile, base + range.start);
-
-                    read_settled(
-                        &mut Reading::primed(settled, heard, range.start),
-                        &mut tiles,
-                        &settled[range.clone()],
-                        &heard[range.clone()],
-                        base + range.start,
-                    );
-                    tiles
-                })
-                .collect::<Vec<_>>()
-        },
-    );
-
-    for ranged in apart {
-        ranged.merge_into(tiles);
-    }
-    reading.remember(settled, heard, settled.len());
 }
 
 fn read_settled(
@@ -1000,25 +1323,61 @@ mod tests {
             .collect()
     }
 
+    fn read_whole(tiles: &mut Tiles<NODES>, planes: &[Plane], heard: &[f64]) -> Reading {
+        let mut reading = Reading::after(&History::SILENT);
+
+        read_settled(&mut reading, tiles, planes, heard, 0);
+        reading
+    }
+
+    fn read_in_pieces_backwards(
+        tiles: &mut Tiles<NODES>,
+        planes: &[Plane],
+        heard: &[f64],
+        cuts: &[usize],
+    ) -> Reading {
+        let edges: Vec<usize> = std::iter::once(0)
+            .chain(cuts.iter().copied())
+            .chain(std::iter::once(planes.len()))
+            .collect();
+        let tile_frames = tiles.frames;
+
+        let pieces: Vec<Ranged> = edges
+            .windows(2)
+            .rev()
+            .map(|edge| {
+                let (from, to) = (edge[0], edge[1]);
+                let primed = History::SILENT.after(&planes[..from], &heard[..from]);
+                let mut ranged = Ranged::from_frame(tile_frames, from);
+
+                read_settled(
+                    &mut Reading::after(&primed),
+                    &mut ranged,
+                    &planes[from..to],
+                    &heard[from..to],
+                    from,
+                );
+                ranged
+            })
+            .collect();
+
+        for ranged in pieces {
+            ranged.merge_into(tiles);
+        }
+        Reading::after(&History::SILENT.after(planes, heard))
+    }
+
     #[test]
-    fn a_reading_parted_across_ranges_is_the_reading_made_whole() {
+    fn a_reading_parted_into_primed_pieces_is_the_reading_made_whole() {
         let (planes, heard) = noisy_planes(40_000);
-        let pool = pool_of(4);
 
         for tile_frames in [1, 97, 2_205] {
-            let mut whole_reading = Reading::silent();
             let mut whole = Tiles::each(tile_frames);
-            let mut parted_reading = Reading::silent();
             let mut parted = Tiles::each(tile_frames);
 
-            for (from, to) in [(0, 17_001), (17_001, 17_003), (17_003, 40_000)] {
-                let (planes, heard) = (&planes[from..to], &heard[from..to]);
-
-                read_settled(&mut whole_reading, &mut whole, planes, heard, from);
-                pool.install(|| {
-                    read_settled_across(&mut parted_reading, &mut parted, planes, heard, from);
-                });
-            }
+            let whole_reading = read_whole(&mut whole, &planes, &heard);
+            let parted_reading =
+                read_in_pieces_backwards(&mut parted, &planes, &heard, &[2, 17_001, 17_004]);
 
             assert_eq!(whole.frames, parted.frames, "{tile_frames}");
             assert_eq!(bits_of(&whole), bits_of(&parted), "{tile_frames}");
@@ -1036,10 +1395,8 @@ mod tests {
         let mut whole = Tiles::each(1);
         let mut parted = Tiles::each(1);
 
-        read_settled(&mut Reading::silent(), &mut whole, &planes, &heard, 0);
-        pool_of(4).install(|| {
-            read_settled_across(&mut Reading::silent(), &mut parted, &planes, &heard, 0);
-        });
+        read_whole(&mut whole, &planes, &heard);
+        read_in_pieces_backwards(&mut parted, &planes, &heard, &[4_096, TILES_AT_MOST - 3]);
 
         assert!(whole.frames > 1);
         assert_eq!(whole.frames, parted.frames);
@@ -1057,6 +1414,87 @@ mod tests {
 
             assert_eq!(alone, wide, "{channels} channels");
             assert_eq!(alone, wide_in_odd_pieces, "{channels} channels");
+        }
+    }
+
+    fn tiles_of_banks(
+        signal: &[f32],
+        channels: usize,
+        piece: usize,
+        kept: usize,
+    ) -> Vec<Vec<Vec<u64>>> {
+        let mut banks: Vec<Bank> = (0..channels)
+            .map(|index| Bank::keeping(index, channels, RATE, kept))
+            .collect();
+
+        for part in signal.chunks(piece * channels) {
+            for bank in &mut banks {
+                bank.note(part);
+            }
+        }
+        banks
+            .into_iter()
+            .map(|bank| bits_of(&bank.finished()))
+            .collect()
+    }
+
+    #[test]
+    fn a_bank_keeping_no_planes_settles_the_bits_one_keeping_every_plane_does() {
+        let signal = loud_and_bright(2);
+        let pool = pool_of(4);
+
+        for piece in [1_000, 7_919, RATE.hz() as usize] {
+            let every = tiles_of_banks(&signal, 2, piece, usize::MAX);
+
+            for kept in [0, 3 * FRAMES_A_SEGMENT, PLANES_KEPT_AT_MOST] {
+                let alone = tiles_of_banks(&signal, 2, piece, kept);
+                let on_a_pool = pool.install(|| tiles_of_banks(&signal, 2, piece, kept));
+
+                assert!(alone == every, "{kept} planes kept, pieces of {piece}");
+                assert!(
+                    on_a_pool == every,
+                    "{kept} planes kept on a pool, pieces of {piece}"
+                );
+            }
+        }
+    }
+
+    fn most_held_by_a_bank(rate: SampleRate, seconds: usize, slab: usize) -> usize {
+        let mut bank = Bank::new(0, 1, rate);
+        let hz = rate.hz() as usize;
+        let slab: Vec<f32> = (0..slab)
+            .map(|frame| (TAU * 40.0 * frame as f64 / hz as f64).sin() as f32 * 0.5)
+            .collect();
+        let mut most = 0;
+
+        for _ in 0..seconds * hz / slab.len() {
+            bank.note(&slab);
+            most = most.max(bank.held_bytes());
+
+            assert!(bank.keeping.buffers * bank.passing.grid.longest <= PLANES_KEPT_AT_MOST);
+        }
+        most
+    }
+
+    #[test]
+    fn a_bank_holds_under_its_bound_at_any_rate() {
+        const BYTES_A_BANK_HOLDS_AT_MOST: usize = 24 << 20;
+
+        for rate in [
+            SampleRate::HZ_44100,
+            SampleRate::HZ_96000,
+            SampleRate::HZ_192000,
+        ] {
+            let hz = rate.hz() as usize;
+
+            for slab in [hz / 4, hz + 1_000] {
+                let most = most_held_by_a_bank(rate, 20, slab);
+
+                assert!(
+                    most <= BYTES_A_BANK_HOLDS_AT_MOST,
+                    "{most} bytes at {hz} Hz in slabs of {slab}"
+                );
+            }
         }
     }
 
