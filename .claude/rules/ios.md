@@ -1513,7 +1513,10 @@ A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 1
   since `search_library` answers all three at once, and Playlists folds the names (below) and keeps no search; the *Top*
   view of all three is the Search tab's. Nothing found is said for the shelf's own kind; the grammar's `reads` as chips;
   no completions are offered (the answer's `completions` go unread: a row of glass capsules heading
-  the results looked cluttered and was removed); a glass card under
+  the results looked cluttered and was removed). **The results reach their `List` as rows, never
+  under `.equatable()`**: its wrapper makes one view of what it wraps, so every result stood in
+  one cell and a swipe on one song slid them all; `SearchResults` and `LibraryFindings` stay
+  `Equatable`, which SwiftUI compares on its own. A glass card under
   the focused field offers only, on an empty field, the latest of the last ten searches (`UserDefaults` suite `library-features`,
   key `recent-searches`, shared with the Search tab: a search kept merges into what is stored, and
   each tab re-reads it on appearing), kept when a search is submitted or one of its results opened.
@@ -1789,6 +1792,13 @@ in; it never opens on another colour first.
   advances only while it flows: Now Playing's cover, an inactive scene and the background freeze it
   where it stands (`AmbientMotion.frozen`), so it neither jumps to another frame when Now Playing
   opens nor when it closes; *Moving background* off, or Reduce Motion, draws the still moment.
+  **A frame the field owes is drawn however it rests**: nothing is drawn in the background (iOS
+  turns the appearance over to snapshot the App Switcher there, and a command buffer fails), a
+  draw skipped or failed is owed, a draw that lands is followed by the one owed meanwhile
+  (`drawOwedAtRest`, frozen or not), and becoming active draws the field again (`cameForward`, the
+  flow unmoved, so it is the same frame where nothing changed). A tone recorded while its draw
+  failed, or one changed while another draw was in flight, used to leave the other appearance's
+  picture, near white, until something else drew.
   `ThemedPage` on each stack's root and every `DestinationView` hides the scroll content background
   and sets that background. It stays frozen too (no display link, no render) while a page that draws its own backdrop is the top of the tab's stack (`Navigation.coversAmbient`: an album, artist, playlist, lyrics or visualizer page, as well as Now Playing and the whole Search tab, so nothing changes, redraws or re-evaluates in the first frames of the search field's widening); `AppBackdrop` reads it itself, so Now Playing opening or closing re-evaluates the backgrounds alone, not every page's `ThemedPage` and its container background in the zoom's first frame; it reads the strength and *Moving background* itself too, so `ThemedPage` reads only whether the background is on and dragging the strength re-evaluates the backgrounds alone. The strength and the intensity are written to the defaults 400 ms after they last move, not at every value a slider passes. `AppearanceState` keeps four settings in the `appearance` defaults,
   edited in Settings › Appearance › Background (`BackgroundView`, `Destination.background`, a page of

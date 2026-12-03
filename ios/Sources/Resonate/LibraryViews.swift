@@ -465,7 +465,7 @@ struct LibraryFound: View {
     var body: some View {
         let search = library.librarySearch
         List {
-            SearchResults(search: search, scope: .constant(scope)) { Keyboard.stow() }.equatable().themedRows()
+            SearchResults(search: search, scope: .constant(scope)) { Keyboard.stow() }.themedRows()
         }
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)

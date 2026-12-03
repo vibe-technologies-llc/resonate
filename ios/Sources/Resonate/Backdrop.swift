@@ -361,7 +361,10 @@ enum FieldPicture {
             encoded.commands.addCompletedHandler(resuming(continuation))
             encoded.commands.commit()
         }
-        guard encoded.commands.status == .completed else { return nil }
+        guard encoded.commands.status == .completed else {
+            FieldBuffers.shared.takeBack(encoded.lent)
+            return nil
+        }
         return image(of: encoded.lent)
     }
 
@@ -369,7 +372,10 @@ enum FieldPicture {
         guard let encoded = encoded(by: gpu, uniforms, size: size) else { return nil }
         encoded.commands.commit()
         encoded.commands.waitUntilCompleted()
-        guard encoded.commands.status == .completed else { return nil }
+        guard encoded.commands.status == .completed else {
+            FieldBuffers.shared.takeBack(encoded.lent)
+            return nil
+        }
         return image(of: encoded.lent)
     }
 
@@ -675,8 +681,9 @@ final class AmbientField: NSObject {
         link = nil
         lastStep = nil
         drawing = false
-        if motion != .frozen { owed = true }
+        owed = true
         schedule()
+        drawOwedAtRest()
     }
 
     func wear(_ look: AmbientLook, gpu: BackdropGPU) {
@@ -763,7 +770,15 @@ final class AmbientField: NSObject {
         )
     }
 
+    private var mayDraw: Bool {
+        UIApplication.shared.applicationState != .background
+    }
+
     private func drawNow() {
+        guard mayDraw else {
+            owed = true
+            return
+        }
         guard let gpu, let size = wanted, let uniforms = uniforms(at: CACurrentMediaTime(), size: size),
             let image = FieldPicture.renderedNow(by: gpu, uniforms, size: size)
         else { return }
@@ -771,7 +786,7 @@ final class AmbientField: NSObject {
     }
 
     private func draw(at now: CFTimeInterval) {
-        guard !drawing else {
+        guard mayDraw, !drawing else {
             owed = true
             return
         }
@@ -782,9 +797,20 @@ final class AmbientField: NSObject {
         Task {
             let image = await FieldPicture.rendered(by: gpu, uniforms, size: size)
             drawing = false
-            if let image { present(image, size: size) }
+            guard let image else {
+                owed = true
+                schedule()
+                return
+            }
+            present(image, size: size)
             schedule()
+            drawOwedAtRest()
         }
+    }
+
+    private func drawOwedAtRest() {
+        guard owed, link == nil else { return }
+        draw(at: CACurrentMediaTime())
     }
 
     private func present(_ image: CGImage, size: FieldSize) {
