@@ -53,6 +53,7 @@ save-the-lyrics = Enregistrer les paroles
 lyrics-beside-the-file = A côté du fichier
 lyrics-over-the-sheet-there = Sur un drap déjà là-bas
 lyrics-into-the-tags = Dans les balises du fichier
+tempo-and-key-into-the-tags = Écrire le tempo et la tonalité dans les balises
 versions = Versions
 the-songs-own-version = { $kind }, la propre copie de la chanson
 the-version-in = { $kind } en { $place }

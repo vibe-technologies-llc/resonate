@@ -22,7 +22,9 @@ use crate::{
     enrich, import,
     organise::{self},
     retag::{self, Followed, TrackToTag},
-    scan, sheeted, store, supply, undo,
+    scan, sheeted, store,
+    studies::{self, FEEL_COLUMNS},
+    supply, undo,
 };
 
 impl Library {
@@ -276,6 +278,36 @@ impl Library {
                             cut: row.get(1)?,
                             vaulted: row.get(2)?,
                             kept: row.get(3)?,
+                        })
+                    },
+                )
+                .optional()
+                .map_err(|source| Error::store(StoreOp::Query, source))
+        })
+    }
+
+    pub(crate) fn feel_to_tag(&self, track: TrackId) -> Result<Option<retag::FeelToTag>> {
+        self.inner.read(|connection| {
+            connection
+                .query_row(
+                    &format!(
+                        "SELECT t.path,
+                                t.span_frames IS NOT NULL OR t.span_start <> 0
+                                    OR EXISTS (SELECT 1 FROM tracks o
+                                                WHERE o.path = t.path AND o.id <> t.id),
+                                t.vault_key IS NOT NULL,
+                                {FEEL_COLUMNS}
+                           FROM tracks t
+                           LEFT JOIN track_studies s ON s.track_id = t.id
+                          WHERE t.id = ?1"
+                    ),
+                    params![track.get() as i64],
+                    |row| {
+                        Ok(retag::FeelToTag {
+                            path: store::path_of(&row.get::<_, String>(0)?),
+                            cut: row.get(1)?,
+                            vaulted: row.get(2)?,
+                            feel: studies::feel_from(row, 3)?,
                         })
                     },
                 )

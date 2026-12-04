@@ -38,6 +38,7 @@ const PLAUSIBLE_REFERENCE_DB: std::ops::RangeInclusive<f32> = 60.0..=120.0;
 const PLAUSIBLE_GAIN_DB: std::ops::RangeInclusive<f32> = -64.0..=64.0;
 const MUSICBRAINZ_OWNER: &str = "http://musicbrainz.org";
 const R128_TRACK_GAIN: &str = "R128_TRACK_GAIN";
+const KEY_NAMES: [&str; 3] = ["INITIALKEY", "INITIAL_KEY", "KEY"];
 const R128_ALBUM_GAIN: &str = "R128_ALBUM_GAIN";
 const R128_STEPS_PER_DB: f32 = 256.0;
 const R128_BELOW_REPLAY_GAIN_DB: f32 = 5.0;
@@ -210,6 +211,7 @@ pub struct TagSet {
     pub label: Option<String>,
     pub isrc: Option<String>,
     pub beats_per_minute: Option<u32>,
+    pub initial_key: Option<String>,
     pub copyright: Option<String>,
     pub encoder: Option<String>,
     pub comment: Option<String>,
@@ -650,6 +652,7 @@ impl Builder {
                 .standard(tag)
                 .or_else(|| musicbrainz_identifier(tag))
                 .or_else(|| loudness_gain(tag))
+                .or_else(|| initial_key(tag))
             {
                 self.absorb_one(&std);
             }
@@ -707,6 +710,7 @@ impl Builder {
             T::Producer(value) => self.listed(Listed::Producer, value),
 
             T::Bpm(value) => parsed(&mut self.tags.beats_per_minute, count(*value)),
+            T::InitialKey(value) => given(&mut self.tags.initial_key, value),
             T::TrackNumber(value) => parsed(&mut self.tags.track_number, count(*value)),
             T::TrackTotal(value) => parsed(&mut self.tags.track_total, count(*value)),
             T::DiscNumber(value) => parsed(&mut self.tags.disc_number, count(*value)),
@@ -940,6 +944,18 @@ fn synchronised_lyrics(tag: &Tag, mpeg: Option<FrameClock>) -> Option<String> {
         return None;
     };
     sylt::as_lrc(frame, mpeg)
+}
+
+fn initial_key(tag: &Tag) -> Option<StandardTag> {
+    let (None, RawValue::String(value)) = (&tag.std, &tag.raw.value) else {
+        return None;
+    };
+    let name = scoped_name(tag.raw.key.as_str());
+
+    KEY_NAMES
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(name))
+        .then(|| StandardTag::InitialKey(value.clone()))
 }
 
 fn loudness_gain(tag: &Tag) -> Option<StandardTag> {
@@ -2352,6 +2368,19 @@ mod tests {
             set.comment.as_deref(),
             Some("ripped from the 1994 remaster")
         );
+    }
+
+    #[test]
+    fn a_key_is_read_under_each_name_a_tagger_writes_it_by() {
+        let vorbis = absorb(&[keyed("TRACKNUMBER", "2"), keyed("INITIALKEY", "Am")]);
+        let virtual_dj = absorb(&[keyed("KEY", "8A")]);
+        let ape = absorb(&[keyed("Key", " F#m ")]);
+        let framed = absorb(&[tag(StandardTag::InitialKey(Arc::new("Ebm".to_owned())))]);
+
+        assert_eq!(vorbis.initial_key.as_deref(), Some("Am"));
+        assert_eq!(virtual_dj.initial_key.as_deref(), Some("8A"));
+        assert_eq!(ape.initial_key.as_deref(), Some("F#m"));
+        assert_eq!(framed.initial_key.as_deref(), Some("Ebm"));
     }
 
     #[test]

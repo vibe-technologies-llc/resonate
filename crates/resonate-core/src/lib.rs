@@ -11,6 +11,7 @@ mod date;
 pub mod elapsed;
 pub mod eq;
 mod error;
+mod feel;
 pub mod file_facts;
 mod fold;
 mod format;
@@ -75,6 +76,7 @@ pub use crate::{
     date::{CivilDate, SECONDS_PER_DAY, seconds_since_the_epoch},
     eq::{HeadYaw, SpeakerAngle, SpeakerElevation, Speakers},
     error::{Error, Result},
+    feel::{Camelot, Energy, Feel, Mode, MusicalKey, OpenKey, Tempo, Tonality},
     fold::{folded_letters, is_lettered, words_of_a_name},
     format::{BitDepth, RateFamily, Ratio, SampleFormat, SampleRate, StreamSpec},
     hints::{MeasuredGain, TrackHints},

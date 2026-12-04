@@ -11,7 +11,9 @@ use std::{
 
 use resonate_analysis::{Coding, Finding, Loudness, Study, Tell, Verdict, Watch, loudness, study};
 use resonate_codec::Sources;
-use resonate_core::MediaLocation;
+use resonate_core::{MediaLocation, MusicalKey};
+
+use crate::feel::{SONG_BPM, SONG_KEY, SONG_RATE, song};
 
 const REQUIRED_BY: &str = "RESONATE_ANALYSIS_REFERENCES_TESTS";
 const STEREO: u32 = 0b11;
@@ -1166,4 +1168,59 @@ fn loud_noise_and_dense_music_at_every_cd_rate_land_on_no_codecs_steps() {
     }
 
     expected.hold();
+}
+
+#[test]
+fn a_song_encoded_or_resampled_by_ffmpeg_keeps_its_tempo_and_its_key() {
+    let tree = Tree::new();
+    let stereo: Vec<f32> = song(SONG_RATE)
+        .into_iter()
+        .flat_map(|sample| [sample, sample])
+        .collect();
+
+    let wave = tree.wave("song.wav", SONG_RATE, STEREO, &stereo);
+    let encoded = tree.root.join("song.m4a");
+    let resampled = tree.root.join("song-96k.flac");
+
+    if ffmpeg(&[
+        "-i".as_ref(),
+        wave.as_os_str(),
+        "-c:a".as_ref(),
+        "aac".as_ref(),
+        "-b:a".as_ref(),
+        "192k".as_ref(),
+        encoded.as_os_str(),
+    ])
+    .is_none()
+    {
+        passed_over!("no ffmpeg to encode AAC with");
+        return;
+    }
+    ffmpeg(&[
+        "-i".as_ref(),
+        wave.as_os_str(),
+        "-af".as_ref(),
+        "aresample=96000".as_ref(),
+        "-c:a".as_ref(),
+        "flac".as_ref(),
+        resampled.as_os_str(),
+    ])
+    .expect("a resampled FLAC");
+
+    for path in [encoded, resampled] {
+        let feel = studied(&path).feel;
+        let tempo = feel.tempo.expect("a tempo");
+
+        assert!(
+            (f64::from(tempo.bpm()) - SONG_BPM).abs() <= 1.0,
+            "{}: {tempo:?}",
+            path.display()
+        );
+        assert_eq!(
+            feel.key.map(|heard| heard.key),
+            MusicalKey::parse(SONG_KEY),
+            "{}",
+            path.display()
+        );
+    }
 }

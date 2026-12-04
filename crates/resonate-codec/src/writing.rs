@@ -80,6 +80,7 @@ pub enum TagField {
     Producer,
     Comment,
     BeatsPerMinute,
+    InitialKey,
     Compilation,
     Grouping,
     Copyright,
@@ -101,9 +102,10 @@ const MUSICIAN_CREDITS: &str = "TMCL";
 const TIMED_LYRICS: &str = "SYLT";
 const LISTED_APART: &str = "; ";
 const APE_BEATS: &str = "BPM";
+const APE_KEY: &str = "Key";
 
 impl TagField {
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::Title,
         Self::Artist,
         Self::Album,
@@ -133,6 +135,7 @@ impl TagField {
         Self::Producer,
         Self::Comment,
         Self::BeatsPerMinute,
+        Self::InitialKey,
         Self::Compilation,
         Self::Grouping,
         Self::Copyright,
@@ -178,6 +181,7 @@ impl TagField {
             Self::Producer => "producer",
             Self::Comment => "comment",
             Self::BeatsPerMinute => "bpm",
+            Self::InitialKey => "initial key",
             Self::Compilation => "compilation",
             Self::Grouping => "grouping",
             Self::Copyright => "copyright",
@@ -228,6 +232,7 @@ impl TagField {
             Self::Producer => tags.credits.producer.clone(),
             Self::Comment => tags.comment.clone(),
             Self::BeatsPerMinute => tags.beats_per_minute.map(|beats| beats.to_string()),
+            Self::InitialKey => tags.initial_key.clone(),
             Self::Compilation => tags.compilation.then(|| COMPILED.to_owned()),
             Self::Grouping => tags.grouping.clone(),
             Self::Copyright => tags.copyright.clone(),
@@ -276,6 +281,7 @@ impl TagField {
             Self::Producer => tags.credits.producer = text,
             Self::Comment => tags.comment = text,
             Self::BeatsPerMinute => tags.beats_per_minute = number,
+            Self::InitialKey => tags.initial_key = text,
             Self::Compilation => tags.compilation = value == COMPILED,
             Self::Grouping => tags.grouping = text,
             Self::Copyright => tags.copyright = text,
@@ -294,7 +300,7 @@ impl TagField {
     fn key_in(self, kind: TagType) -> Option<ItemKey> {
         match (self, kind) {
             (Self::BeatsPerMinute, TagType::VorbisComments) => Some(ItemKey::Bpm),
-            (Self::BeatsPerMinute, TagType::Ape)
+            (Self::BeatsPerMinute | Self::InitialKey, TagType::Ape)
             | (Self::Performer, TagType::Id3v2)
             | (Self::Lyrics, TagType::Id3v2) => None,
             (field, _) => Some(field.key()),
@@ -304,7 +310,7 @@ impl TagField {
     const fn unkeyed_in(self, kind: TagType) -> bool {
         matches!(
             (self, kind),
-            (Self::BeatsPerMinute, TagType::Ape)
+            (Self::BeatsPerMinute | Self::InitialKey, TagType::Ape)
                 | (Self::Performer, TagType::Id3v2)
                 | (Self::Lyrics, TagType::Id3v2)
         )
@@ -341,6 +347,7 @@ impl TagField {
             Self::Producer => ItemKey::Producer,
             Self::Comment => ItemKey::Comment,
             Self::BeatsPerMinute => ItemKey::IntegerBpm,
+            Self::InitialKey => ItemKey::InitialKey,
             Self::Compilation => ItemKey::FlagCompilation,
             Self::Grouping => ItemKey::ContentGroup,
             Self::Copyright => ItemKey::CopyrightMessage,
@@ -1058,7 +1065,8 @@ fn concrete(
         match (field, &mut counted) {
             (TagField::Performer, Counted::Framed(frames)) => credit_performers(frames, *value),
             (TagField::Lyrics, Counted::Framed(frames)) => sung_into(frames, *value),
-            (TagField::BeatsPerMinute, Counted::Ape(items)) => beat(items, *value),
+            (TagField::BeatsPerMinute, Counted::Ape(items)) => ape_text(items, APE_BEATS, *value),
+            (TagField::InitialKey, Counted::Ape(items)) => ape_text(items, APE_KEY, *value),
             _ => {}
         }
     }
@@ -1160,15 +1168,15 @@ fn sung_into(frames: &mut Id3v2Tag, lyrics: Option<&str>) {
     )));
 }
 
-fn beat(items: &mut ApeTag, beats: Option<&str>) {
-    items.remove(APE_BEATS);
+fn ape_text(items: &mut ApeTag, name: &str, value: Option<&str>) {
+    items.remove(name);
 
-    let Some(beats) = beats else {
+    let Some(value) = value else {
         return;
     };
-    match ApeItem::new(APE_BEATS.to_owned(), ItemValue::Text(beats.to_owned())) {
+    match ApeItem::new(name.to_owned(), ItemValue::Text(value.to_owned())) {
         Ok(item) => items.insert(item),
-        Err(error) => tracing::debug!(%error, "a tempo could not be an APE item"),
+        Err(error) => tracing::debug!(%error, name, "a value could not be an APE item"),
     }
 }
 
@@ -2875,6 +2883,7 @@ mod tests {
             edited(TagField::Producer, "Example Band"),
             edited(TagField::Comment, "Side two, whole"),
             edited(TagField::BeatsPerMinute, "68"),
+            edited(TagField::InitialKey, "F#m"),
             edited(TagField::Compilation, "1"),
             edited(TagField::Grouping, "Low Tide sessions"),
             edited(TagField::Copyright, "1971 Example Band Music Ltd"),

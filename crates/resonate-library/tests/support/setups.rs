@@ -573,6 +573,7 @@ pub(crate) fn retagged(library: &Library, apply: bool) -> Result<RetagSummary> {
                 apply,
                 undo: false,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
         )?
         .join()?;

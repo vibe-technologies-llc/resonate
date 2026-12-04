@@ -5,6 +5,7 @@ use std::{
 };
 
 use resonate_codec::{CoverArt, Popularity, TagEdit, TagField};
+use resonate_core::TrackId;
 use resonate_library::{FileTags, Library, PassKind, RetagOptions, RetagSummary, SheetScope};
 use resonate_lyrics::{Beside, KeptSheet, Standing, plan_beside, write_beside};
 
@@ -27,11 +28,48 @@ pub(crate) fn tag(library: &Library, roots: &[PathBuf], apply: bool, undo: bool)
             apply,
             undo,
             lyrics: Vec::new(),
+            tempo_and_key: Vec::new(),
         },
     )
 }
 
 pub(crate) fn lyrics_into_tags(library: &Library, files: &[PathBuf], apply: bool) -> Result<()> {
+    let tracks = cataloged(library, files)?;
+
+    if tracks.is_empty() {
+        return Ok(());
+    }
+    retagged(
+        library,
+        RetagOptions {
+            apply,
+            lyrics: tracks,
+            ..RetagOptions::default()
+        },
+    )
+}
+
+pub(crate) fn tempo_and_key_into_tags(
+    library: &Library,
+    files: &[PathBuf],
+    apply: bool,
+) -> Result<()> {
+    let tracks = cataloged(library, files)?;
+
+    if tracks.is_empty() {
+        return Ok(());
+    }
+    retagged(
+        library,
+        RetagOptions {
+            apply,
+            tempo_and_key: tracks,
+            ..RetagOptions::default()
+        },
+    )
+}
+
+fn cataloged(library: &Library, files: &[PathBuf]) -> Result<Vec<TrackId>> {
     let mut tracks = Vec::new();
 
     for file in files {
@@ -44,18 +82,7 @@ pub(crate) fn lyrics_into_tags(library: &Library, files: &[PathBuf], apply: bool
             ),
         }
     }
-    if tracks.is_empty() {
-        return Ok(());
-    }
-
-    retagged(
-        library,
-        RetagOptions {
-            apply,
-            lyrics: tracks,
-            ..RetagOptions::default()
-        },
-    )
+    Ok(tracks)
 }
 
 fn retagged(library: &Library, options: RetagOptions) -> Result<()> {
@@ -557,6 +584,65 @@ mod tests {
         assert_eq!(written.as_deref(), Some(KEPT.trim_end()));
         assert!(!track.with_extension("lrc").exists());
         assert!(library.retag_walks_back().expect("the record"));
+    }
+
+    #[test]
+    fn the_tempo_and_key_are_written_for_the_files_named_and_never_beside_lyrics_or_a_root() {
+        let cli = parsed(&[
+            "resonate",
+            "tag",
+            "--tempo-and-key",
+            "a.flac",
+            "b.flac",
+            "--apply",
+        ]);
+        let with_lyrics = Cli::try_parse_from([
+            "resonate",
+            "tag",
+            "--tempo-and-key",
+            "a.flac",
+            "--lyrics",
+            "b.flac",
+        ]);
+        let with_a_root = Cli::try_parse_from([
+            "resonate",
+            "tag",
+            "--tempo-and-key",
+            "a.flac",
+            "--root",
+            "/m",
+        ]);
+
+        let Some(Sub::Tag {
+            tempo_and_key,
+            apply,
+            ..
+        }) = cli.command
+        else {
+            panic!("tag was not parsed");
+        };
+
+        assert_eq!(
+            tempo_and_key,
+            [PathBuf::from("a.flac"), PathBuf::from("b.flac")]
+        );
+        assert!(apply);
+        assert!(with_lyrics.is_err());
+        assert!(with_a_root.is_err());
+    }
+
+    #[test]
+    fn a_file_with_no_tempo_or_key_measured_is_passed_over_and_its_tags_left_alone() {
+        let (library, track) = kept_beside("tempo-unmeasured");
+
+        tempo_and_key_into_tags(&library, slice::from_ref(&track), true).expect("nothing failed");
+
+        let held = FileTags::default()
+            .read(&MediaLocation::local(&track), Picturing::Whether)
+            .expect("its tags")
+            .tags;
+
+        assert_eq!((held.beats_per_minute, held.initial_key), (None, None));
     }
 
     #[test]

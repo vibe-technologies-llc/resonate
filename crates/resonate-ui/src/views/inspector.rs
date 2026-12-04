@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, Bounds, Canvas, Context, Div, FontWeight, Pixels, Point, ScrollHandle,
     SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rgb,
 };
-use resonate_core::{AppliedGain, Decibels, Frames, SampleRate};
+use resonate_core::{AppliedGain, Decibels, Feel, Frames, SampleRate};
 use resonate_engine::{
     BitRate, BoxLayout, Codec, Container, Faststart, MediaInfo, OutputMode, OutputStatus,
     PacketSpan, Packing, PlayerState, ReplayGain, ReplayGainMode, StreamDigest, TagSet,
@@ -121,7 +121,12 @@ impl RootView {
         let scroll = self.inspector.read(cx).scroll.clone();
         let state = model.state().clone();
 
-        let heard = self.playing(&state, Some(&digest), cx).heard;
+        let playing = self.playing(&state, Some(&digest), cx);
+        let heard = playing.heard;
+        let felt = playing.track.map(|track| {
+            self.library
+                .update(cx, |library, cx| library.feel_of(track, cx))
+        });
         let heading = self.inspected(&state, &digest, cx);
 
         let mut column = div()
@@ -149,7 +154,8 @@ impl RootView {
                 digest.replay_gain,
                 &digest.info.tags.heard_gain(),
             ))
-            .child(heard_card(heard.as_ref()));
+            .child(heard_card(heard.as_ref()))
+            .children(felt.map(feel_card));
         if let Some(layout) = digest.layout.as_ref() {
             column = column.child(container(layout));
         }
@@ -370,6 +376,43 @@ fn heard_card(heard: Option<&Heard>) -> Div {
             (
                 words::inspector::added(),
                 Some(format::since(heard.added, now)),
+            ),
+        ],
+    )
+}
+
+fn feel_card(felt: Option<Feel>) -> Div {
+    let Some(feel) = felt else {
+        return fields(
+            summary(words::inspector::feel()),
+            vec![(
+                words::inspector::tempo(),
+                Some(words::inspector::not_measured_yet()),
+            )],
+        );
+    };
+
+    fields(
+        summary(words::inspector::feel()),
+        vec![
+            (
+                words::inspector::tempo(),
+                feel.tempo.map(|tempo| tempo.said()),
+            ),
+            (
+                words::inspector::musical_key(),
+                feel.key.map(|heard| {
+                    words::inspector::KeyHeard {
+                        camelot: heard.key.camelot().to_string(),
+                        key: heard.key.said(),
+                        sure: heard.confidence_said(),
+                    }
+                    .said()
+                }),
+            ),
+            (
+                words::inspector::energy(),
+                feel.energy.map(|energy| energy.said()),
             ),
         ],
     )
@@ -735,6 +778,7 @@ fn tags<'a>(set: &'a TagSet, carried: Option<usize>) -> Div {
             set.beats_per_minute
                 .map(|beats| Cow::Owned(said::beats_per_minute(beats))),
         ),
+        (said::musical_key(), borrowed(&set.initial_key)),
         (said::copyright(), borrowed(&set.copyright)),
         (said::encoder(), borrowed(&set.encoder)),
         (said::comment(), borrowed(&set.comment)),

@@ -5,6 +5,7 @@ mod detail;
 mod downloading;
 mod enriching;
 mod favours;
+mod feeling;
 mod filing;
 mod found;
 mod heard;
@@ -116,6 +117,7 @@ const COVERS_HELD: NonZeroUsize = held(512);
 const COVERS_WARMED: usize = 256;
 const NAMES_HELD: NonZeroUsize = held(4_096);
 const ALBUMS_HELD: NonZeroUsize = held(256);
+const FEELS_HELD: NonZeroUsize = held(64);
 const PORTRAITS_HELD: NonZeroUsize = held(256);
 const DECODES_KEPT_FOR_WHAT_IS_SHOWN: usize = 1;
 const RELEASED_COVERS_HELD: NonZeroUsize = held(512);
@@ -1154,6 +1156,7 @@ pub struct LibraryModel {
     wishes: Wishes,
     delivered: Delivered,
     naming: Naming,
+    feeling: feeling::Feeling,
     versions: Versions,
     browse: Browse,
     choices: Choices,
@@ -1446,6 +1449,7 @@ impl LibraryModel {
                 read_albums: Recent::new(ALBUMS_HELD),
                 read_albums_at: None,
             },
+            feeling: feeling::Feeling::new(),
             browse: Browse {
                 albums: Rows::default(),
                 artists: Rows::default(),

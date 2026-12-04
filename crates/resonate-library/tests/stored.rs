@@ -1542,6 +1542,54 @@ fn a_study_kept_without_its_bands_is_measured_alone_and_keeps_everything_else_it
 }
 
 #[test]
+fn a_study_keeps_its_feel_over_a_reopen_and_one_kept_without_it_is_felt_alone() -> Result<()> {
+    let tree = Tree::new();
+    let file = tree.write("1.wav", &Wav::new().frames(4 * RATE as usize).build());
+    let database = tree.path().join("library.db");
+    let location = MediaLocation::local(&file);
+
+    let studied = {
+        let library = Library::open(&database)?;
+
+        scan(&library, &options(&tree))?;
+        enrich(&library, &Arc::new(Fake::new(Canned::default())), false)?;
+        library
+            .study_of(&location, None)?
+            .expect("the enrichment studied the file")
+    };
+    let library = Library::open(&database)?;
+
+    assert!(studied.1.feel.is_some(), "{studied:?}");
+    assert_eq!(library.study_of(&location, None)?, Some(studied.clone()));
+    assert_eq!(library.feel_of(studied.0)?, studied.1.feel);
+
+    beside(&database)
+        .execute(
+            "UPDATE track_studies
+                SET felt_under = NULL, tempo = NULL, musical_key = NULL, key_confidence = NULL,
+                    energy = NULL",
+            [],
+        )
+        .expect("the study reads as one kept before its feel was measured");
+
+    assert_eq!(
+        library
+            .study_of(&location, None)?
+            .map(|(_, unfelt)| unfelt.feel),
+        Some(None)
+    );
+
+    enrich(&library, &Arc::new(Fake::new(Canned::default())), false)?;
+
+    assert_eq!(
+        library.study_of(&location, None)?,
+        Some(studied),
+        "the feel measured alone differs from the study's"
+    );
+    Ok(())
+}
+
+#[test]
 fn bands_that_cannot_be_measured_are_kept_as_failed_and_not_decoded_again_on_every_pass()
 -> Result<()> {
     let tree = Tree::new();

@@ -61,6 +61,9 @@ pub fn print(library: &Library, filter: StudyFilter) -> Result<()> {
         words::studies::bits(),
         words::studies::loudness(),
         words::studies::range(),
+        words::studies::bpm(),
+        words::studies::musical_key(),
+        words::studies::energy(),
         words::studies::heard_as(),
         words::studies::artist(),
         words::studies::title(),
@@ -100,6 +103,10 @@ pub fn take(library: &Library, location: &MediaLocation, span: Option<FrameSpan>
     Ok(())
 }
 
+fn felt<T>(measured: Option<T>, shown: impl FnOnce(T) -> String) -> String {
+    measured.map_or_else(|| NOTHING.to_owned(), shown)
+}
+
 fn row(track: &StudiedTrack) -> Vec<String> {
     let studied = &track.studied;
     let heard = match (&studied.heard_as, studied.agreement) {
@@ -133,6 +140,15 @@ fn row(track: &StudiedTrack) -> Vec<String> {
             || NOTHING.to_owned(),
             |lu| words::studies::lu(format!("{lu:.1}")),
         ),
+        felt(studied.feel.and_then(|feel| feel.tempo), |tempo| {
+            tempo.whole_beats().to_string()
+        }),
+        felt(studied.feel.and_then(|feel| feel.key), |heard| {
+            format!("{} {}", heard.key.spelled(), heard.key.camelot())
+        }),
+        felt(studied.feel.and_then(|feel| feel.energy), |energy| {
+            energy.on_a_scale_of_ten().to_string()
+        }),
         heard,
         track.artist.clone().unwrap_or_else(|| NOTHING.to_owned()),
         track.title.clone(),

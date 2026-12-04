@@ -44,6 +44,7 @@ impl LibraryModel {
         self.pictures.covers.forget_where(Option::is_none);
         self.pictures.portraits.forget_where(Option::is_none);
         self.naming.read_albums.forget_where(|_| true);
+        self.feeling.forget();
     }
 
     fn name_what_is_held_again(&mut self, cx: &mut Context<Self>) {

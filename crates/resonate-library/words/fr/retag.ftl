@@ -6,3 +6,4 @@ refused = ses étiquettes ne pouvaient pas être écrites
 unconfirmed = ce qui a été écrit n’a pas été lu
 sheet-changed = sa feuille de repère a changé depuis que le scan l’a lu
 no-lyrics-kept = pas de paroles récupérées sont gardées pour elle
+nothing-measured = aucun tempo ni aucune tonalité n’a encore été mesuré pour lui

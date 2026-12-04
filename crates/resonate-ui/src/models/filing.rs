@@ -54,6 +54,7 @@ impl LibraryModel {
                 apply: pass.applies(),
                 undo: false,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
             pass,
             cx,
@@ -72,6 +73,18 @@ impl LibraryModel {
         );
     }
 
+    pub fn tag_the_tempo_and_key(&mut self, tracks: Vec<TrackId>, cx: &mut Context<Self>) {
+        self.tag(
+            RetagOptions {
+                apply: true,
+                tempo_and_key: tracks,
+                ..RetagOptions::default()
+            },
+            Pass::Apply,
+            cx,
+        );
+    }
+
     pub fn walk_the_tags_back(&mut self, cx: &mut Context<Self>) {
         self.tag(
             RetagOptions {
@@ -79,6 +92,7 @@ impl LibraryModel {
                 apply: true,
                 undo: true,
                 lyrics: Vec::new(),
+                tempo_and_key: Vec::new(),
             },
             Pass::Apply,
             cx,

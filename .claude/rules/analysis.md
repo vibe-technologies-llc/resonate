@@ -238,7 +238,7 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   `track_studies.band_peaks`. A row of any other length reads as unmeasured, except the 472 bytes of
   a build before that figure (`BAND_PEAKS_BYTES_BEFORE_TOGETHER`), which `BandPeaks::from_kept` reads
   and a fit still weighs while the pass measures it again; `from_bytes`, which a landed answer goes
-  through, takes only the whole shape. `Study::band_peaks` and the kept analysis (`WRITTEN_AS` 7) carry it, so a
+  through, takes only the whole shape. `Study::band_peaks` and the kept analysis (`WRITTEN_AS` 8) carry it, so a
   study from a recalled analysis keeps its peaks. `BandPeaks::at_once` makes the peaks of bands
   heard as one moment (each node the sum of its bands), for a caller that has only band peaks. The
   bank, the tree and the moments, with what came together (below), the meter, the spectrum and the
@@ -320,6 +320,59 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
   at most `SIGNED_SECONDS_AT_MOST` from the middle, as a `data:audio/vnd.shazam.sig;base64,` URI.
   `Signature::is_worth_asking` holds it to `FEWEST_PEAKS_A_SECOND`: `Shazam::signed` asks nothing
   about a steady tone or lone click, for Listen and `ByEar` alike.
+
+## Tempo, key and energy
+
+**The study's one decode also measures a tempo, a key and an energy, kept as `Study::feel`.** The
+figures are core's (`Feel`: `Tempo`, a `Tonality` of a `MusicalKey` and a confidence, `Energy`),
+since the library, the codec's tag writer, the binary and the window all read them and none may
+see the others. Pure Rust, no model file; written to be read by a later search grammar and its
+neighbours (`MusicalKey::code`, 0 to 23, majors first; `camelot`, `open_key`, `neighbours`, `parse`).
+
+- **Tempo: `pulse::Pulsing`, one more stage of the crew, whole slabs in order.** A mono mix of the
+  heard channels (the LFE left out) is cut into Hann frames of `points_for` (1 024 points to 48 kHz,
+  doubling per doubling of the rate, so a frame is about 21 ms at any rate) hopping by half. Each
+  frame's magnitudes are summed into quarter-octave bands from 30 Hz to 16 kHz (`flux_bands`), each
+  band held at least 60 dB under the frame's loudest (`HEARD_BELOW_THE_LOUDEST`, so a pure tone's
+  window leakage is no rhythm), log-compressed (`ln(1 + 1000·m)`) and its rise over the last frame,
+  less `RISE_HEARD_FROM`, summed: the onset strength. The novelty is that strength less its mean over
+  half a second, rectified and smoothed. Its autocorrelation, centred, is read as a *pulse* at each
+  candidate tempo: the mean of the correlation at one to four beats (`MULTIPLES_WEIGHED`), so a
+  tempo whose every beat lands wins over its half, whose odd beats find nothing. The candidates run
+  60 to 200 BPM, coarse at 0.05 BPM weighed by a log-normal liking centred on 120 BPM an octave
+  wide (`likeliness`), so the octave a listener taps wins a near tie; then refined unweighed to
+  0.005 BPM within 3%, and doubled while twice the tempo pulses at least 90% as strongly. Fewer than
+  8 s heard, a novelty that never rises, or a pulse under 0.1 answer no tempo (silence, a held tone,
+  steady noise). Clicks at 60 to 199 BPM read within ±1 at 44.1 to 192 kHz with no half or double
+  (`a_click_track_is_heard_at_its_own_tempo_and_never_half_or_double_it`), and a stage fed in pieces
+  hears what it hears whole.
+- **Key: the study's own `Spectrum`, no further transform** (`tonality::key_of`). Each bin from 200 Hz
+  to 5 kHz adds its amplitude to its nearest pitch class, weighed by `cos²` of how far off the
+  semitone it lies; the twelve classes are correlated (Pearson) against Temperley's major and minor
+  profiles rotated to each tonic, and the best of the 24 is the key, its correlation (at least 0)
+  the confidence. Temperley's profiles, not Krumhansl–Kessler's: on a mean spectrum the dominant's
+  harmonics lift the fifth and its leading tone, and Krumhansl–Kessler's flatter profile reads an A
+  minor progression over a kick and a hat as E major, where Temperley's reads it A minor.
+  A mean spectrum holds no time, so a song that modulates reads as the key it spends longest in.
+- **Energy: one figure from the same mono mix** (`Pulse::energy`): half its loudness (RMS from
+  −35 dBFS, 0, to −9 dBFS, 1), a quarter its onset density (peaks of the novelty more than a
+  standard deviation over its mean, at least 0.1 s apart, eight a second reading 1) and a quarter its mean onset strength, each
+  clamped to 0 to 1; silence answers none. Shown as `Energy::on_a_scale_of_ten`, kept as the fraction.
+- **`feel` measures them alone** (the spectrum's transform and the pulse, no bank, meter or verdict)
+  for a study kept before they were, and reads the same figures the whole study reads
+  (`the_feel_measured_alone_is_the_feel_a_whole_study_keeps`). `FELT_UNDER` names the method beside
+  `JUDGED_UNDER`, starting at 1; a change that moves the figures raises it, and every study kept
+  under another is measured alone again.
+- **Cost: lost in the noise of a whole study.** `cargo bench -p resonate-analysis --bench study` on
+  its synthetic minute of 44.1 kHz stereo read 0.97 s wall and 6.1 s CPU for a study (1.01 s and
+  6.1 s to analyse) before, and 0.99 s and 5.9 s (1.05 s and 5.7 s) after on a run as quiet, runs on a
+  busy machine spreading 5.7 to 7.6 s CPU with nothing changed; the pulse stage fed that minute by
+  itself takes 19 ms and its tempo and energy 1 ms, and the key reads a spectrum already made.
+- **Tested on synthetic and encoded songs**: a 30 s A minor progression at 126 BPM, a kick and a
+  hat on every beat, is heard at 126 ± 1 BPM in A minor (`a_song_studied_is_heard_at_its_tempo_in_its_key_and_with_an_energy`),
+  and so is its AAC encoding and a 96 kHz FLAC of it resampled by ffmpeg
+  (`a_song_encoded_or_resampled_by_ffmpeg_keeps_its_tempo_and_its_key`, under
+  `RESONATE_ANALYSIS_REFERENCES_TESTS`).
 
 ## What the window drew is kept
 
@@ -628,7 +681,7 @@ could change (stored studies and kept analyses are weighed against it).
   offset, which the control refuses, and a lattice among few coefficients is chance, which the
   significance refuses (a genuine track read 0.019 on 21 000 effective coefficients, a significance
   of 2.8; a real MP3 rip reads 0.023 on 300 000, 12.6). Every grid's `Steps` is kept in the study
-  and the kept analysis (`WRITTEN_AS` 7, each `Steps`' `Tell` named after its coding; 6: the peaks without what came together; 5: the peaks over moments after the print; 4: one moment; 3: a count, then coding name,
+  and the kept analysis (`WRITTEN_AS` 8, the feel after the peaks; 7: each `Steps`' `Tell` named after its coding; 6: the peaks without what came together; 5: the peaks over moments after the print; 4: one moment; 3: a count, then coding name,
   rate, lattice, control and coefficients each, the last now the effective count); `track_studies`
   stores only the verdict (no basis column), so the change moved `JUDGED_UNDER` to 4 and every
   study is weighed again; MP2, Opus and the low rates brought back moved it to 5, the post-filter undone and the band norms to 6, the intensity-stereo coupling to 7, its clipped samples taken out, its spreads and its 1 000 frames to 8, and a lone wall answered `Suspect` and padding judged only where enough was heard to 9 (`a_lone_wall_kept_as_fake_under_the_last_heuristic_is_studied_again_and_reads_as_suspect`). Cost: about 3 s of one core a 44.1 kHz FLAC (a study less `band_figures`, pinned to one core), fixed
@@ -705,7 +758,7 @@ could change (stored studies and kept analyses are weighed against it).
 ## Studies in the catalog
 
 - **`track_studies`: one row per track, trigger-forgotten on a changed file.** Holds verdict +
-  basis, levels, loudness, `band_levels` and `band_peaks` (above), print, recognition (`recognised`, `heard_as`, score, title, artist,
+  basis, levels, loudness, `band_levels` and `band_peaks` (above), the feel (*Tempo, key and energy*), print, recognition (`recognised`, `heard_as`, score, title, artist,
   `Agreement`). `track_studies_forget_a_changed_file` deletes the row when an update moves size,
   mtime or span (a trigger, not an upsert clause: covers every writer). Tag runs are the one writer
   known not to touch audio: `files_retagged` holds a written file's `track_studies` and `unstudied`
@@ -720,7 +773,12 @@ could change (stored studies and kept analyses are weighed against it).
   sharing `Crew::Background` for the rest of a study. `to_study` = no study, older
   `JUDGED_UNDER`, or unrecognised print (only where something can recognise; `refresh` re-asks from
   the kept print, no second decode), or a current study with no `band_levels` or no `band_peaks`,
-  which is measured alone (`ToStudy::unmeasured`) and never studied again for it. The list says only *whether* a print is kept
+  which is measured alone (`ToStudy::unmeasured`) and never studied again for it, or one whose
+  tempo, key and energy were measured under no `FELT_UNDER` or another, which `felt_now` measures
+  alone through `feel` (`ToStudy::unfelt`, `a_study_keeps_its_feel_over_a_reopen_and_one_kept_without_it_is_felt_alone`;
+  a study landed by sync, which carries no bands' peaks and no feel, takes both decodes once).
+  `felt_under`, `tempo`, `musical_key`, `key_confidence` and `energy` hold them, a NULL `felt_under`
+  meaning never measured and a NULL figure measured and not heard (no steady pulse, no key, silence). The list says only *whether* a print is kept
   (`ToStudy::print_held`); the worker reads it on taking the row (`Library::print_held`), so prints
   are never all in memory. `EnrichOptions::studies` (`study` key) leaves the pool unstarted; the
   fingerprint route still studies the one track it recognises.
@@ -777,6 +835,11 @@ could change (stored studies and kept analyses are weighed against it).
   `Player::analyse` on the background executor; `ANALYSES_KEPT` rows held per run. Condensed once on
   landing (`WAVEFORM_COLUMNS`, `SPECTRUM_COLUMNS`); spectrogram painted once per row and ramp in the
   background (a frame computes nothing).
+- **The feel is shown where a study is.** `resonate analyse` prints a *FEEL* section (tempo, the key
+  said with its Camelot and Open Key codes and its confidence, energy out of ten), `resonate
+  studies` a BPM, KEY and ENERGY column from the catalog, the pane a *Feel* card from its own
+  analysis, and the inspector a *Feel* card for the playing row from the catalog
+  (`LibraryModel::feel_of`, read in the background and held per track until the catalog reloads).
 - **What the pane learns goes to the catalog.** `settled` writes the study where the catalog holds
   the row and none is kept, never over one (it would drop a landed recognition), recognising via
   `Library::recognise`. A row no scan has seen is recognised through the registry directly, no

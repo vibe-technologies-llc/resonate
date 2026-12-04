@@ -534,6 +534,7 @@ impl RootView {
             .shares(track.id)
             .offers_the_file(&track.location, names)
             .saves_the_lyrics(lyric_sheet_of(track).into_iter().collect())
+            .tags_the_tempo_and_key(lyric_sheet_of(track).into_iter().collect())
             .when_some(recompressible, |menu, (track, title)| {
                 menu.does(
                     Icon::Compress,

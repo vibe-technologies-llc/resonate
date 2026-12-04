@@ -11,11 +11,13 @@ use ahash::AHashSet;
 use parking_lot::{Condvar, Mutex};
 use resonate_analysis::{
     BAND_PEAKS_BYTES, BAND_PEAKS_BYTES_BEFORE_TOGETHER, BANDS, BandFigures, BandGains, BandLevels,
-    BandPeaks, Cut, Cutoff, JUDGED_UNDER, LossyGuess, Loudest, Study, Verdict, Watching,
+    BandPeaks, Cut, Cutoff, FELT_UNDER, JUDGED_UNDER, LossyGuess, Loudest, Study, Verdict,
+    Watching,
 };
 use resonate_codec::Sources;
 use resonate_core::{
-    Chromaprint, FrameSpan, MediaLocation, SharedHeard, SharedPrint, SharedRecognition, TrackId,
+    Chromaprint, Energy, Feel, FrameSpan, MediaLocation, MusicalKey, SharedHeard, SharedPrint,
+    SharedRecognition, Tempo, Tonality, TrackId,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
@@ -177,6 +179,7 @@ pub struct Studied {
     pub recognised: Option<SystemTime>,
     pub heard_as: Option<HeardAs>,
     pub agreement: Option<Agreement>,
+    pub feel: Option<Feel>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -214,6 +217,7 @@ pub(crate) struct ToStudy {
     pub(crate) span: Option<FrameSpan>,
     pub(crate) print_held: bool,
     pub(crate) unmeasured: bool,
+    pub(crate) unfelt: bool,
     pub(crate) recognition_owed: bool,
 }
 
@@ -221,7 +225,7 @@ const STUDIED_COLUMNS: &str = "s.studied, s.verdict, s.cutoff_hz, s.cutoff_drop,
      s.upsampled_from, s.bits_in_use, s.declared_bits, s.peak, s.rms, s.loudness,
      s.dynamic_range, s.clipped, s.mono_as_stereo, s.print, s.print_length, s.recognised,
      s.heard_as, s.heard_score, s.heard_title, s.heard_artist, s.agreement, s.true_peak,
-     s.loudness_range";
+     s.loudness_range, s.felt_under, s.tempo, s.musical_key, s.key_confidence, s.energy";
 
 fn studied_from(row: &Row<'_>, from: usize) -> rusqlite::Result<Studied> {
     let at = |nth: usize| from + nth;
@@ -274,7 +278,52 @@ fn studied_from(row: &Row<'_>, from: usize) -> rusqlite::Result<Studied> {
                 artist: heard_artist,
             }),
         agreement: agreement.as_deref().and_then(Agreement::named),
+        feel: feel_from(row, at(24))?,
     })
+}
+
+pub(crate) const FEEL_COLUMNS: &str =
+    "s.felt_under, s.tempo, s.musical_key, s.key_confidence, s.energy";
+
+pub(crate) fn feel_from(row: &Row<'_>, from: usize) -> rusqlite::Result<Option<Feel>> {
+    let at = |nth: usize| from + nth;
+
+    if row.get::<_, Option<i64>>(at(0))?.is_none() {
+        return Ok(None);
+    }
+
+    let key = match (
+        row.get::<_, Option<i64>>(at(2))?,
+        row.get::<_, Option<f64>>(at(3))?,
+    ) {
+        (Some(code), Some(confidence)) => u8::try_from(code)
+            .ok()
+            .and_then(MusicalKey::from_code)
+            .map(|key| Tonality {
+                key,
+                confidence: confidence as f32,
+            }),
+        _ => None,
+    };
+
+    Ok(Some(Feel {
+        tempo: row
+            .get::<_, Option<f64>>(at(1))?
+            .and_then(|bpm| Tempo::from_bpm(bpm as f32)),
+        key,
+        energy: row
+            .get::<_, Option<f64>>(at(4))?
+            .and_then(|fraction| Energy::from_fraction(fraction as f32)),
+    }))
+}
+
+fn feel_columns(feel: &Feel) -> (Option<f64>, Option<i64>, Option<f64>, Option<f64>) {
+    (
+        feel.tempo.map(|tempo| f64::from(tempo.bpm())),
+        feel.key.map(|heard| i64::from(heard.key.code())),
+        feel.key.map(|heard| f64::from(heard.confidence)),
+        feel.energy.map(|energy| f64::from(energy.fraction())),
+    )
 }
 
 fn small(value: i64) -> u8 {
@@ -288,16 +337,17 @@ pub(crate) fn write_study(
     now: SystemTime,
 ) -> Result<()> {
     let judgement = &study.judgement;
+    let (tempo, musical_key, key_confidence, energy) = feel_columns(&study.feel);
 
     tx.execute(
         "INSERT OR REPLACE INTO track_studies (
              track_id, studied, studied_under, verdict, cutoff_hz, cutoff_drop, lossy_guess,
              upsampled_from, bits_in_use, declared_bits, peak, rms, loudness, dynamic_range,
              clipped, mono_as_stereo, print, print_length, true_peak, loudness_range, band_levels,
-             band_peaks
+             band_peaks, felt_under, tempo, musical_key, key_confidence, energy
          ) VALUES (
              ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19,
-             ?20, ?21, ?22
+             ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27
          )",
         params![
             track.get() as i64,
@@ -325,6 +375,11 @@ pub(crate) fn write_study(
             study.loudness.range.map(f64::from),
             BandLevels::of(&study.spectrum).as_bytes(),
             study.band_peaks.to_bytes().as_slice(),
+            i64::from(FELT_UNDER),
+            tempo,
+            musical_key,
+            key_confidence,
+            energy,
         ],
     )
     .map_err(|source| Error::store(StoreOp::Insert, source))?;
@@ -346,6 +401,28 @@ pub(crate) fn write_band_figures(
             params![
                 figures.levels.as_bytes(),
                 figures.peaks.to_bytes().as_slice(),
+                track.get() as i64,
+                i64::from(JUDGED_UNDER)
+            ],
+        )
+        .map_err(|source| Error::store(StoreOp::Update, source))?;
+    Ok(changed > 0)
+}
+
+pub(crate) fn write_feel(tx: &Transaction<'_>, track: TrackId, feel: &Feel) -> Result<bool> {
+    let (tempo, musical_key, key_confidence, energy) = feel_columns(feel);
+
+    let changed = tx
+        .execute(
+            "UPDATE track_studies
+                SET felt_under = ?1, tempo = ?2, musical_key = ?3, key_confidence = ?4, energy = ?5
+              WHERE track_id = ?6 AND studied_under = ?7",
+            params![
+                i64::from(FELT_UNDER),
+                tempo,
+                musical_key,
+                key_confidence,
+                energy,
                 track.get() as i64,
                 i64::from(JUDGED_UNDER)
             ],
@@ -512,6 +589,18 @@ pub(crate) fn study_of(
         .transpose()
 }
 
+pub(crate) fn feel_of(connection: &Connection, track: TrackId) -> Result<Option<Feel>> {
+    connection
+        .query_row(
+            &format!("SELECT {FEEL_COLUMNS} FROM track_studies s WHERE s.track_id = ?1"),
+            params![track.get() as i64],
+            |row| feel_from(row, 0),
+        )
+        .optional()
+        .map(Option::flatten)
+        .map_err(|source| Error::store(StoreOp::Query, source))
+}
+
 pub(crate) fn album_loudness(connection: &Connection, track: TrackId) -> Result<Option<f64>> {
     let mut statement = connection
         .prepare_cached(
@@ -640,12 +729,15 @@ pub(crate) fn to_study(connection: &Connection, again: bool) -> Result<Vec<ToStu
                         AND (coalesce(length(s.band_levels), 0) != ?3
                              OR coalesce(length(s.band_peaks), 0) != ?4),
                     s.track_id IS NOT NULL AND s.studied_under = ?1
-                        AND s.print IS NOT NULL AND (s.recognised IS NULL OR ?2)
+                        AND s.print IS NOT NULL AND (s.recognised IS NULL OR ?2),
+                    s.track_id IS NOT NULL AND s.studied_under = ?1
+                        AND coalesce(s.felt_under, -1) != ?5
                FROM tracks t LEFT JOIN track_studies s ON s.track_id = t.id
               WHERE (s.track_id IS NULL
                      OR s.studied_under != ?1
                      OR coalesce(length(s.band_levels), 0) != ?3
                      OR coalesce(length(s.band_peaks), 0) != ?4
+                     OR coalesce(s.felt_under, -1) != ?5
                      OR (s.print IS NOT NULL AND (s.recognised IS NULL OR ?2)))
                 AND (?2 OR NOT EXISTS (SELECT 1 FROM unstudied u
                                         WHERE u.track_id = t.id AND u.under = ?1))
@@ -659,7 +751,8 @@ pub(crate) fn to_study(connection: &Connection, again: bool) -> Result<Vec<ToStu
                 i64::from(JUDGED_UNDER),
                 again,
                 BANDS as i64,
-                BAND_PEAKS_BYTES as i64
+                BAND_PEAKS_BYTES as i64,
+                i64::from(FELT_UNDER)
             ],
             |row| {
                 Ok((
@@ -670,6 +763,7 @@ pub(crate) fn to_study(connection: &Connection, again: bool) -> Result<Vec<ToStu
                     row.get::<_, bool>(4)?,
                     row.get::<_, bool>(5)?,
                     row.get::<_, bool>(6)?,
+                    row.get::<_, bool>(7)?,
                 ))
             },
         )
@@ -678,13 +772,23 @@ pub(crate) fn to_study(connection: &Connection, again: bool) -> Result<Vec<ToStu
 
     rows.into_iter()
         .map(
-            |(id, path, span_start, span_frames, print_held, unmeasured, recognition_owed)| {
+            |(
+                id,
+                path,
+                span_start,
+                span_frames,
+                print_held,
+                unmeasured,
+                recognition_owed,
+                unfelt,
+            )| {
                 Ok(ToStudy {
                     id: TrackId::new(id as u64)?,
                     location: MediaLocation::local(store::path_of(&path)),
                     span: store::span(span_start, span_frames),
                     print_held,
                     unmeasured,
+                    unfelt,
                     recognition_owed,
                 })
             },
@@ -780,7 +884,7 @@ impl Studies {
         let recognising = fingerprinters.has_a_source();
         let asked: Arc<[ToStudy]> = asked
             .into_iter()
-            .filter(|asked| !asked.print_held || recognising || asked.unmeasured)
+            .filter(|asked| !asked.print_held || recognising || asked.unmeasured || asked.unfelt)
             .collect();
         let next = Arc::new(AtomicUsize::new(0));
         let workers = (0..workers_for(asked.len(), progress.is_hurried()))
@@ -844,9 +948,14 @@ fn study_one(
 ) {
     if asked.unmeasured {
         measured_now(library, sources, progress, asked);
-        if !asked.recognition_owed || !fingerprinters.has_a_source() {
-            return;
-        }
+    }
+    if asked.unfelt {
+        felt_now(library, sources, progress, asked);
+    }
+    if (asked.unmeasured || asked.unfelt)
+        && (!asked.recognition_owed || !fingerprinters.has_a_source())
+    {
+        return;
     }
 
     let held = if asked.print_held {
@@ -896,6 +1005,25 @@ fn measured_now(library: &Library, sources: &Sources, progress: &EnrichProgress,
     };
     if let Err(error) = library.note_band_figures(asked.id, &figures) {
         tracing::warn!(%error, track = %asked.id, "a study's bands were not kept");
+    }
+}
+
+fn felt_now(library: &Library, sources: &Sources, progress: &EnrichProgress, asked: &ToStudy) {
+    let feel = match resonate_analysis::feel(sources, &asked.location, asked.span, progress) {
+        Ok(feel) => feel,
+        Err(resonate_analysis::Error::Stopped) => return,
+        Err(error) if error.is_out_of_reach() => {
+            tracing::debug!(%error, location = %asked.location, "a track's file was out of reach, so its tempo and key are measured another time");
+            return;
+        }
+        Err(error) => {
+            tracing::debug!(%error, location = %asked.location, "a study's tempo and key could not be measured");
+            unstudied(library, asked.id);
+            return;
+        }
+    };
+    if let Err(error) = library.note_feel(asked.id, &feel) {
+        tracing::warn!(%error, track = %asked.id, "a study's tempo and key were not kept");
     }
 }
 
@@ -1034,7 +1162,7 @@ mod tests {
         assert_eq!(Agreement::named("perhaps"), None);
     }
 
-    const STUDIED_COLUMN_COUNT: usize = 24;
+    const STUDIED_COLUMN_COUNT: usize = 29;
 
     #[test]
     fn the_columns_read_are_the_columns_named() {

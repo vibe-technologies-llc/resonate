@@ -862,7 +862,7 @@ fn shares_at(hertz: f64, rate: SampleRate) -> Heights {
     })
 }
 
-struct Transformed<'a>(&'a mut Transforming);
+pub(crate) struct Transformed<'a>(pub(crate) &'a mut Transforming);
 
 impl Noting for Transformed<'_> {
     fn note(&mut self, interleaved: &[f32]) {

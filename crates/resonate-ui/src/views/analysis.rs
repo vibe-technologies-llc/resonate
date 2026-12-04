@@ -257,6 +257,7 @@ impl RootView {
             .child(beside(vec![
                 levels_card(analysis).into_any_element(),
                 source_card(analysis).into_any_element(),
+                feel_card(analysis).into_any_element(),
             ]))
             .children(trailing);
 
@@ -982,6 +983,34 @@ fn source_card(analysis: &Analysis) -> Div {
         ),
     ];
     fields(card(words::analysis::source()), rows)
+}
+
+fn feel_card(analysis: &Analysis) -> Div {
+    let feel = &analysis.study.feel;
+
+    let rows: Vec<(&'static str, Option<String>)> = vec![
+        (
+            words::analysis::tempo(),
+            feel.tempo.map(|tempo| tempo.said()),
+        ),
+        (
+            words::analysis::musical_key(),
+            feel.key.map(|heard| {
+                words::analysis::KeyHeard {
+                    camelot: heard.key.camelot().to_string(),
+                    key: heard.key.said(),
+                    open: heard.key.open_key().to_string(),
+                    sure: heard.confidence_said(),
+                }
+                .said()
+            }),
+        ),
+        (
+            words::analysis::energy(),
+            feel.energy.map(|energy| energy.said()),
+        ),
+    ];
+    fields(card(words::analysis::feel()), rows)
 }
 
 fn heard_card(hearing: &Hearing, recognises: bool) -> Div {

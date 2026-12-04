@@ -137,6 +137,7 @@ const fn spelling(field: TagField) -> Spelling {
         F::Producer => spelled(Album, "PRODUCER", &[]),
         F::Comment => spelled(Album, "COMMENT", &[]),
         F::BeatsPerMinute => spelled(Album, "BPM", &[]),
+        F::InitialKey => spelled(Album, "INITIAL_KEY", &[]),
         F::Compilation => spelled(Album, "COMPILATION", &[]),
         F::Grouping => spelled(Album, "CONTENTGROUP", &["GROUPING"]),
         F::Copyright => spelled(Album, "COPYRIGHT", &[]),

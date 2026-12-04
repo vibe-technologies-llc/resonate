@@ -9,7 +9,8 @@ use std::{
 
 use resonate_codec::Codec;
 use resonate_core::{
-    Chromaprint, FrameSpan, MediaLocation, SampleFormat, SampleRate,
+    Chromaprint, Energy, Feel, FrameSpan, MediaLocation, MusicalKey, SampleFormat, SampleRate,
+    Tempo, Tonality,
     writer::{self, Held, Writer as Holding},
 };
 
@@ -23,7 +24,7 @@ use crate::{
 
 const MAGIC: &[u8; 4] = b"RSAN";
 
-const WRITTEN_AS: u8 = 7;
+const WRITTEN_AS: u8 = 8;
 
 const KEPT_AS: &str = "analysis";
 
@@ -370,6 +371,15 @@ fn written(analysis: &Analysis) -> Vec<u8> {
     });
     writer.bytes(&study.band_peaks.to_bytes());
 
+    let feel = &study.feel;
+
+    writer.maybe(feel.tempo, |writer, tempo| writer.f32(tempo.bpm()));
+    writer.maybe(feel.key, |writer, heard| {
+        writer.u8(heard.key.code());
+        writer.f32(heard.confidence);
+    });
+    writer.maybe(feel.energy, |writer, energy| writer.f32(energy.fraction()));
+
     let envelope = &analysis.envelope;
 
     writer.u8(u8::try_from(envelope.lanes).unwrap_or(u8::MAX));
@@ -476,6 +486,16 @@ pub(crate) fn read(bytes: &[u8]) -> Option<Analysis> {
         Chromaprint::new(&encoded, reader.duration()?).ok()
     })?;
     let band_peaks = BandPeaks::from_bytes(reader.bytes()?)?;
+    let feel = Feel {
+        tempo: reader.maybe(|reader| Tempo::from_bpm(reader.f32()?))?,
+        key: reader.maybe(|reader| {
+            Some(Tonality {
+                key: MusicalKey::from_code(reader.u8()?)?,
+                confidence: reader.f32()?,
+            })
+        })?,
+        energy: reader.maybe(|reader| Energy::from_fraction(reader.f32()?))?,
+    };
 
     let lanes = usize::from(reader.u8()?);
     let frames_per_column = reader.u64()?;
@@ -555,6 +575,7 @@ pub(crate) fn read(bytes: &[u8]) -> Option<Analysis> {
             judgement,
             print,
             band_peaks,
+            feel,
         },
         envelope,
         spectrogram,
@@ -671,6 +692,14 @@ mod tests {
                 steps,
                 print: Chromaprint::new("AQAA", Duration::from_secs(12)).ok(),
                 band_peaks: BandPeaks::at_once((0..29).map(|band| f64::from(band + 1) / 40.0)),
+                feel: Feel {
+                    tempo: Tempo::from_bpm(127.5),
+                    key: MusicalKey::parse("F#m").map(|key| Tonality {
+                        key,
+                        confidence: 0.81,
+                    }),
+                    energy: Energy::from_fraction(0.66),
+                },
             },
             envelope: Envelope {
                 lanes: 2,

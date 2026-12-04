@@ -15,7 +15,7 @@ use resonate_codec::{
     CoverArt, ImageFormat, Pictured, Picturing, Popularity, Rated, Standing, TagEdit, TagField,
     TagSet, TagSink, Writing,
 };
-use resonate_core::{AlbumId, MediaLocation, TrackId};
+use resonate_core::{AlbumId, Feel, MediaLocation, MusicalKey, Tempo, TrackId};
 use rusqlite::{OptionalExtension as _, Transaction, params};
 
 use crate::{
@@ -38,6 +38,7 @@ pub enum Unwritten {
     Unconfirmed,
     SheetChanged,
     NoLyricsKept,
+    NothingMeasured,
 }
 
 impl Unwritten {
@@ -55,6 +56,7 @@ impl Unwritten {
             Self::Unconfirmed => words::retag::unconfirmed(),
             Self::SheetChanged => words::retag::sheet_changed(),
             Self::NoLyricsKept => words::retag::no_lyrics_kept(),
+            Self::NothingMeasured => words::retag::nothing_measured(),
         }
     }
 }
@@ -132,6 +134,7 @@ pub struct RetagOptions {
     pub apply: bool,
     pub undo: bool,
     pub lyrics: Vec<TrackId>,
+    pub tempo_and_key: Vec<TrackId>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -278,8 +281,12 @@ fn run(
         });
     }
 
-    if !options.lyrics.is_empty() {
+    if !options.lyrics.is_empty() || !options.tempo_and_key.is_empty() {
         let mut retagging = lyrics_planned(library, &options.lyrics, tags, progress)?;
+        let felt = felt_planned(library, &options.tempo_and_key, tags, progress)?;
+
+        retagging.writes.extend(felt.writes);
+        retagging.passed_over.extend(felt.passed_over);
 
         if options.apply {
             apply(library, tags, &mut retagging, progress, &mut noted)?;
@@ -570,6 +577,113 @@ fn lyrics_planned(
     }
 
     Ok(retagging)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct FeelToTag {
+    pub path: PathBuf,
+    pub cut: bool,
+    pub vaulted: bool,
+    pub feel: Option<Feel>,
+}
+
+const MEASURED_FIELDS: [TagField; 2] = [TagField::BeatsPerMinute, TagField::InitialKey];
+
+fn felt_planned(
+    library: &Library,
+    tracks: &[TrackId],
+    tags: &dyn TagSink,
+    progress: &RetagProgress,
+) -> Result<Retagging> {
+    let mut retagging = Retagging::default();
+
+    for &track in tracks {
+        if progress.is_cancelled() {
+            break;
+        }
+
+        let Some(row) = library.feel_to_tag(track)? else {
+            continue;
+        };
+
+        RetagProgress::step(&progress.walked);
+
+        let measured = row
+            .feel
+            .filter(|feel| feel.tempo.is_some() || feel.key.is_some());
+        let why = match (measured, row.cut, row.vaulted) {
+            (_, true, _) => Some(Unwritten::Cut),
+            (_, _, true) => Some(Unwritten::Vaulted),
+            (None, ..) => Some(Unwritten::NothingMeasured),
+            (Some(_), false, false) => None,
+        };
+        let location = MediaLocation::local(&row.path);
+
+        let why = why.or_else(|| (!tags.writes(&location)).then_some(Unwritten::Unsupported));
+
+        if let Some(why) = why {
+            retagging.pass_over(&row.path, why, progress);
+            continue;
+        }
+
+        let Some(feel) = measured else {
+            continue;
+        };
+
+        let held = match tags.read(&location, Picturing::Whether) {
+            Ok(held) => held.tags,
+            Err(source) => {
+                tracing::debug!(
+                    path = %row.path.display(),
+                    %source,
+                    "a file's own tags could not be read, so no tempo or key is written to it"
+                );
+                retagging.pass_over(&row.path, Unwritten::Unreadable, progress);
+                continue;
+            }
+        };
+
+        let edits = measured_edits(&feel, &held);
+
+        if edits.is_empty() {
+            RetagProgress::step(&progress.unchanged);
+            continue;
+        }
+
+        retagging.writes.push(Written {
+            track,
+            path: row.path,
+            edits,
+            taken: Vec::new(),
+            picture: None,
+            unpictured: false,
+            popularity: None,
+            was: Held::of(&held, MEASURED_FIELDS, None),
+        });
+    }
+
+    Ok(retagging)
+}
+
+fn measured_edits(feel: &Feel, held: &TagSet) -> Vec<TagEdit> {
+    let tempo = feel
+        .tempo
+        .map(Tempo::whole_beats)
+        .filter(|beats| held.beats_per_minute != Some(*beats))
+        .map(|beats| TagEdit {
+            field: TagField::BeatsPerMinute,
+            value: beats.to_string(),
+        });
+    let key = feel
+        .key
+        .map(|heard| heard.key)
+        .filter(|key| held.initial_key.as_deref().and_then(MusicalKey::parse) != Some(*key))
+        .map(|key| TagEdit {
+            field: TagField::InitialKey,
+            value: key.spelled(),
+        });
+
+    tempo.into_iter().chain(key).collect()
 }
 
 fn sheet_planned(retagging: &mut Retagging, rows: &[TrackToTag], progress: &RetagProgress) {

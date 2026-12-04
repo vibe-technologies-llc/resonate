@@ -174,10 +174,12 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 ## Listening history
 
 ## Identification
-- [L · 0.20.0] A study measures no tempo, key or energy: the one decode pass could add BPM, the
-  musical key and an energy figure per track, kept with the study, written to the BPM and key tags
-  only where the listener asks, and read by the search grammar and smart playlists (`bpm:120..130`,
-  `key:Am`) and by suggestions that order by harmonic neighbour or keep to a calmer or livelier mood
+- [M · 0.20.0] The tempo, key and energy a study measures are read by nothing: the search grammar
+  and smart playlists could take them (`bpm:120..130`, `key:Am`, a key's Camelot neighbours) and
+  suggestions could order by harmonic neighbour or keep to a calmer or livelier mood
+- [M · 0.20.0] The tempo, key and energy stay on the device that measured them: a study landed by
+  sync carries none (`SharedStudy` has no field for them) and is measured again alone where it lands,
+  and the phones' catalog keeps no column for them, so the phones neither measure, show nor write them
 - [M · blocked: encoders] The quantiser steps are weighed only on the encoders this machine has
   (ffmpeg's AAC and MP2, faac, LAME, libvorbis, ffmpeg's Vorbis, twolame and libopus; fdk AAC on an
   earlier one): no Apple or FhG AAC, no FhG or other MP3 encoder and no aoTuV Vorbis; fdk AAC at 320

@@ -164,7 +164,7 @@ use crate::{
     scanning::{enrich, scan},
     served::Served,
     sinks::{Learning, learn_what_it_plays, list_sinks},
-    tagging::{dedupe, lyrics_beside, lyrics_into_tags, tag},
+    tagging::{dedupe, lyrics_beside, lyrics_into_tags, tag, tempo_and_key_into_tags},
     vocabulary::Meaning,
 };
 
@@ -482,6 +482,13 @@ fn run() -> Result<()> {
             })
         }
         Some(Sub::Forget { roots }) => forget(&open_library(&cli, &config)?, roots),
+        Some(Sub::Tag {
+            tempo_and_key,
+            apply,
+            ..
+        }) if !tempo_and_key.is_empty() => {
+            tempo_and_key_into_tags(&open_library(&cli, &config)?, tempo_and_key, *apply)
+        }
         Some(Sub::Tag {
             lyrics,
             apply,

@@ -1193,6 +1193,22 @@ impl Menu {
         })
     }
 
+    pub(crate) fn tags_the_tempo_and_key(self, tracks: Vec<TrackId>) -> Self {
+        if tracks.is_empty() {
+            return self;
+        }
+
+        self.does(
+            Icon::Rename,
+            words::menu::tempo_and_key_into_the_tags(),
+            move |this, _, cx| {
+                this.library.update(cx, |library, cx| {
+                    library.tag_the_tempo_and_key(tracks.clone(), cx);
+                });
+            },
+        )
+    }
+
     pub(crate) fn offers_the_other_copies(self, (own, copies): (Track, Vec<Track>)) -> Self {
         let labels = copy_labels(&own, &copies);
 

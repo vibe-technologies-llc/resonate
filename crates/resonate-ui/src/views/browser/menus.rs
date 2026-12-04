@@ -624,7 +624,8 @@ pub(super) fn chosen_tracks_menu(
         .apart()
         .shares_each(sharing)
         .offers_the_files(paths)
-        .saves_the_lyrics(sheeted)
+        .saves_the_lyrics(sheeted.clone())
+        .tags_the_tempo_and_key(sheeted)
         .apart()
         .nests(Icon::Delete, words::menu::remove(), move |menu| {
             menu.does(

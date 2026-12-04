@@ -36,12 +36,12 @@ const UNKNOWN_LENGTH: [u8; 4] = u32::MAX.to_le_bytes();
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
-struct Tree {
+pub(crate) struct Tree {
     root: PathBuf,
 }
 
 impl Tree {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let root = env::temp_dir().join(format!(
             "resonate-analysis-{}-{}",
             process::id(),
@@ -52,7 +52,7 @@ impl Tree {
         Self { root }
     }
 
-    fn wave(&self, name: &str, rate: u32, bits: u16, samples: &[i32]) -> MediaLocation {
+    pub(crate) fn wave(&self, name: &str, rate: u32, bits: u16, samples: &[i32]) -> MediaLocation {
         let path = self.root.join(name);
 
         fs::write(&path, wave(rate, bits, samples)).expect("a written fixture");

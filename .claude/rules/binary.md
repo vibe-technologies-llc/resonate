@@ -63,6 +63,10 @@ paths:
   `RetagOptions::lyrics`, `library.md`), its plan printed as the rest of `tag` prints one with a
   lyric field shown as its count of lines (`shown`), and `--undo` puts it back like any run; it
   conflicts with `--replace`.
+- **`tag --tempo-and-key FILE…` writes the tempo and key a study measured into each file's tags**
+  (`tagging::tempo_and_key_into_tags`, a retag run over `RetagOptions::tempo_and_key`, `library.md`),
+  each file found as `--lyrics` finds it; printed until `--apply`, put back by `--undo`. It
+  conflicts with `--root`, `--undo` and `--lyrics`.
 - **`scan` is incremental and off links unless told** (`--full`, `--follow-links`). With
   `organise-new-songs` on it then organises the songs it brought (`organise_what_arrived`, over
   `ScanSummary::arrived`, `library.md`'s *Organising*), printing the moves as `organise --apply`

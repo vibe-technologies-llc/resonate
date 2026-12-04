@@ -132,11 +132,20 @@ const MIGRATIONS: &[&str] = &[
     FILES_ARE_LISTED_LARGEST_FIRST_OFF_AN_INDEX,
     A_PEAK_MEASURED_IN_PLAYING_IS_KEPT,
     A_ZONE_KEEPS_ITS_SPEED,
+    A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC,
 ];
 
 const A_ZONE_KEEPS_ITS_SPEED: &str = "
 ALTER TABLE zones ADD COLUMN speed INTEGER CHECK (speed BETWEEN 50 AND 200);
 ALTER TABLE zones ADD COLUMN pitch INTEGER CHECK (pitch IN (0, 1));
+";
+
+const A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC: &str = "
+ALTER TABLE track_studies ADD COLUMN felt_under INTEGER;
+ALTER TABLE track_studies ADD COLUMN tempo REAL;
+ALTER TABLE track_studies ADD COLUMN musical_key INTEGER CHECK (musical_key BETWEEN 0 AND 23);
+ALTER TABLE track_studies ADD COLUMN key_confidence REAL;
+ALTER TABLE track_studies ADD COLUMN energy REAL CHECK (energy BETWEEN 0 AND 1);
 ";
 
 const A_PEAK_MEASURED_IN_PLAYING_IS_KEPT: &str = "
@@ -2695,6 +2704,57 @@ mod tests {
 
             assert!(plan.contains(index), "{sql} was planned as {plan}");
         }
+    }
+
+    #[test]
+    fn a_study_kept_before_the_feel_was_measured_keeps_its_figures_and_reads_as_unfelt() {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC)
+            .expect("the step that keeps the feel");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection
+            .execute_batch(V1)
+            .expect("the first release's schema");
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+        connection
+            .execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
+                                            true_peak, loudness, clipped, mono_as_stereo,
+                                            band_levels, band_peaks)
+                 VALUES (1, 1, 9, 'genuine', 0.5, 0.1, 0.5, -9.5, 0, 0, zeroblob(29),
+                         zeroblob(554));
+                 PRAGMA foreign_keys = ON;",
+            )
+            .expect("a study kept earlier");
+
+        lay_out(&connection).expect("the catalog is carried forward");
+
+        let (loudness, peaks, felt, tempo): (f64, i64, Option<i64>, Option<f64>) = connection
+            .query_row(
+                "SELECT loudness, length(band_peaks), felt_under, tempo FROM track_studies",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .expect("the study carried forward");
+        let refused = connection.execute(
+            "UPDATE track_studies SET felt_under = 1, musical_key = 24, energy = 0.5",
+            [],
+        );
+
+        assert_eq!(loudness, -9.5);
+        assert_eq!(peaks, 554);
+        assert_eq!(felt, None);
+        assert_eq!(tempo, None);
+        assert!(refused.is_err(), "a key no wheel holds was kept");
     }
 
     #[test]

@@ -9,25 +9,31 @@ use std::{
 
 use resonate_codec::{Codec, Decoder, MediaInfo, Sources};
 use resonate_core::{
-    Chromaprint, FrameSpan, Frames, MediaLocation, SampleData, SampleFormat, SampleRate, StreamSpec,
+    Chromaprint, Feel, FrameSpan, Frames, MediaLocation, SampleData, SampleFormat, SampleRate,
+    StreamSpec,
 };
 
 use crate::{
     AnalysisOp, BandFigures, BandLevels, BandPeaks, Envelope, Error, Judgement, Levels, Loudness,
     Result, Spectrogram, Spectrum, Steps, Watching,
+    bands::Transformed,
     conform::Walking,
     crew::{Crew, Noting},
     envelope::Enveloping,
     levels::Leveling,
     loudness::Metering,
     print::Printing,
+    pulse::{Pulse, Pulsing},
     relay::{joined, relay},
     spectrogram::Spectrographing,
     spectrum::{Transforming, heard_channels},
     split::Splitting,
+    tonality::key_of,
     verdict::{Weighed, judged},
     weighing::Weighing,
 };
+
+pub const FELT_UNDER: u32 = 1;
 
 const SIXTEEN_BIT_CEILING: u8 = 16;
 
@@ -53,6 +59,7 @@ pub struct Study {
     pub judgement: Judgement,
     pub print: Option<Chromaprint>,
     pub band_peaks: BandPeaks,
+    pub feel: Feel,
 }
 
 impl Study {
@@ -105,6 +112,55 @@ pub fn loudness(
         |_, _| Unseen,
     )
     .map(|(study, Unseen)| study.loudness)
+}
+
+pub fn feel(
+    sources: &Sources,
+    location: &MediaLocation,
+    span: Option<FrameSpan>,
+    watch: &dyn Watching,
+) -> Result<Feel> {
+    let (mut decoder, info) = opened(sources, location, span)?;
+    let codec = Codec::from_id(info.codec);
+
+    let format = native_format(&info, codec);
+
+    decoder.set_output_format(format);
+    decoder.follow_format_changes();
+
+    let rate = info.spec.rate;
+    let channels = usize::from(info.spec.channels.count().get());
+    let placements = info.speakers.placements(info.spec.channels.count().get());
+
+    let mut transforming = Transforming::new(rate.hz(), &placements);
+    let mut pulsing = Pulsing::new(rate.hz(), &placements);
+    let mut walking = Walking::new(StreamSpec::new(rate, info.spec.channels, format));
+    let mut transformed = Transformed(&mut transforming);
+
+    let stages: Vec<&mut dyn Noting> = vec![&mut transformed, &mut pulsing];
+
+    Crew::for_watch(watch).fanned(
+        rate.hz() as usize * channels,
+        stages,
+        &|| watch.stopped(),
+        |feed| -> Result<()> {
+            loop {
+                if watch.stopped() {
+                    return Err(Error::Stopped);
+                }
+
+                let Some(heard) = walking.step(&mut decoder)? else {
+                    return Ok(());
+                };
+
+                if feed(heard.samples).is_break() {
+                    return Ok(());
+                }
+            }
+        },
+    )??;
+
+    Ok(felt(Some(pulsing.finished()), &transforming.finished()))
 }
 
 pub fn analyse(
@@ -370,6 +426,8 @@ fn walked<D: Drawing>(
     let mut leveling = Leveling::new(channels, format);
     let mut metering = Metering::new(&placements, rate);
     let mut printing = Printing::new(rate.hz(), channels);
+    let mut pulsing =
+        (weighs == Weighs::TheLosslessClaim).then(|| Pulsing::new(rate.hz(), &placements));
     let mut weighing =
         if weighs == Weighs::TheLosslessClaim && codec.is_lossless() && codec != Codec::Dsd {
             Weighing::new(rate.hz(), channels)
@@ -388,6 +446,7 @@ fn walked<D: Drawing>(
         .into_iter()
         .chain(weighing.stages())
         .chain(splitting.stages())
+        .chain(pulsing.iter_mut().map(|pulsing| pulsing as &mut dyn Noting))
         .collect();
 
     crew.fanned(
@@ -422,6 +481,7 @@ fn walked<D: Drawing>(
     let levels = leveling.finished();
     let steps = weighing.finished();
     let split = splitting.finished();
+    let feel = felt(pulsing.map(Pulsing::finished), &spectrum);
 
     let judgement = judged(Weighed {
         codec,
@@ -443,9 +503,22 @@ fn walked<D: Drawing>(
             judgement,
             print: printing.finished(examined.length),
             band_peaks: split.peaks,
+            feel,
         },
         drawn,
     ))
+}
+
+fn felt(pulse: Option<Pulse>, spectrum: &Spectrum) -> Feel {
+    let Some(pulse) = pulse else {
+        return Feel::default();
+    };
+
+    Feel {
+        tempo: pulse.tempo(),
+        key: key_of(spectrum),
+        energy: pulse.energy(),
+    }
 }
 
 pub(crate) fn normalise(native: &SampleData, into: &mut Vec<f32>) {

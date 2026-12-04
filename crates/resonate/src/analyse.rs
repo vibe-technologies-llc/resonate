@@ -1,7 +1,7 @@
 use std::{ffi::OsStr, path::Path};
 
 use resonate_codec::{Sources, probe, read_cue_media, the_file_a_cue_names};
-use resonate_core::{FrameSpan, Frames, MediaLocation};
+use resonate_core::{Feel, FrameSpan, Frames, MediaLocation};
 use resonate_engine::{Analysis, Envelope, Spectrum, Watch, analyse};
 use resonate_library::{Fingerprinters, HeardAs, Sounded};
 
@@ -102,6 +102,9 @@ pub fn print(
 
     heading(words::analyse::levels());
     levels(&analysis);
+
+    heading(words::analyse::feel());
+    felt(&analysis.study.feel);
 
     heading(words::analyse::spectrum());
     spectrum(
@@ -261,6 +264,40 @@ fn levels(analysis: &Analysis) {
                     }
                     (false, None) => words::analyse::silent().to_owned(),
                 },
+            ),
+        ),
+    ]);
+}
+
+fn felt(feel: &Feel) {
+    pairs(vec![
+        (
+            words::analyse::tempo(),
+            feel.tempo.map_or_else(
+                || words::analyse::no_pulse().to_owned(),
+                |tempo| tempo.said(),
+            ),
+        ),
+        (
+            words::analyse::musical_key(),
+            feel.key.map_or_else(
+                || words::analyse::no_key().to_owned(),
+                |heard| {
+                    words::analyse::KeyHeard {
+                        camelot: heard.key.camelot().to_string(),
+                        key: heard.key.said(),
+                        open: heard.key.open_key().to_string(),
+                        sure: heard.confidence_said(),
+                    }
+                    .said()
+                },
+            ),
+        ),
+        (
+            words::analyse::energy(),
+            feel.energy.map_or_else(
+                || words::analyse::no_energy().to_owned(),
+                |energy| energy.said(),
             ),
         ),
     ]);

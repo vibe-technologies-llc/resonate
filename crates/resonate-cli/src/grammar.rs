@@ -1577,6 +1577,15 @@ pub enum Sub {
             help = words::grammar::sub_tag_into_tags()
         )]
         into_tags: bool,
+
+        #[arg(
+            long,
+            value_name = "FILE",
+            num_args = 1..,
+            conflicts_with_all = ["root", "undo", "lyrics"],
+            help = words::grammar::sub_tag_tempo_and_key()
+        )]
+        tempo_and_key: Vec<PathBuf>,
     },
 
     #[command(
