@@ -210,6 +210,7 @@ impl RootView {
             .gap_8()
             .p(px(SHELF_PADDING))
             .overflow_y_scroll()
+            .restrict_scroll_to_axis()
             .track_scroll(&scroll);
         let shelved = in_shelf_order(&offered);
         let mut explore_placed = false;

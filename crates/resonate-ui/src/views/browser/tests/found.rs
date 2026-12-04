@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{Point, TestAppContext, px};
+use gpui::{Point, TestAppContext, px, size};
 use parking_lot::Mutex;
 use resonate_core::{ArtistsDrawn, MediaLocation, SourceId, ZoneId};
 use resonate_library::{ArtistProfile, Genre, Library, LifeSpan, Link};
@@ -1028,5 +1028,65 @@ fn an_unheld_artist_opened_from_search_hides_play_and_shuffle_controls(cx: &mut 
     assert!(
         driven.cx.debug_bounds("shuffle-listed").is_none(),
         "an unheld artist with zero held tracks should not show Shuffle"
+    );
+}
+
+#[gpui::test]
+fn a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_strip(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    for index in 0..12 {
+        folder.tagged(
+            &format!("record-{index}.wav"),
+            1,
+            &[
+                (b"IART", "Ida Fenn"),
+                (b"INAM", "Opening"),
+                (b"IPRD", &format!("Record {index}")),
+            ],
+        );
+    }
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let ida = library
+        .artists(&resonate_library::ArtistQuery::default())
+        .expect("artists read")
+        .iter()
+        .find(|artist| artist.name == "Ida Fenn")
+        .expect("Ida Fenn scanned")
+        .id;
+    let mut driven = Driven::open(cx, library);
+
+    driven.cx.simulate_resize(size(px(900.0), px(900.0)));
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.opened(Selection::Artist(ida), cx);
+    });
+    driven.until(|root, cx| root.around_the_rows(cx).records.len() == 12);
+    driven.settle();
+
+    driven.scroll("artist-overview-discography", 120.0);
+
+    let strip = driven.read(|root, cx| {
+        root.browsing
+            .read(cx)
+            .shelf("artist-overview-discography")
+            .offset()
+    });
+    let page = driven.read(|root, cx| root.scrolls(cx).artist_overview.offset());
+
+    assert_eq!(
+        strip.x,
+        px(0.0),
+        "a wheel turned over the discography moved the strip sideways"
+    );
+    assert!(
+        page.y < px(0.0),
+        "a wheel turned over the discography left the artist page where it stood: {:?}",
+        page.y
     );
 }

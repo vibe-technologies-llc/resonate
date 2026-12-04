@@ -116,6 +116,7 @@ pub(super) fn shelf(
         .px(px(SHELF_INSET))
         .pb_3()
         .overflow_x_scroll()
+        .restrict_scroll_to_axis()
         .track_scroll(&scroll)
         .children(cells);
 

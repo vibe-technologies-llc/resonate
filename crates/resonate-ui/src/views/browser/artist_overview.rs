@@ -234,6 +234,7 @@ impl RootView {
             .flex_1()
             .min_h(px(0.0))
             .overflow_y_scroll()
+            .restrict_scroll_to_axis()
             .track_scroll(&self.scrolls(cx).artist_overview);
 
         let mut column = div().flex().flex_col().gap_6().pt_4().pb_8();
@@ -310,7 +311,7 @@ impl RootView {
             )
         });
 
-        let mut list = div().flex().flex_col().px_2().gap_1();
+        let mut list = div().flex().flex_col().px_2().gap_0p5();
 
         for (index, item) in shown.iter().enumerate() {
             let track = &item.track;
@@ -337,8 +338,7 @@ impl RootView {
                     .items_center()
                     .gap(px(listing::COLUMN_GAP))
                     .px_4()
-                    .py_2p5()
-                    .min_h(px(theme::tall_row_height() + 8.0))
+                    .h(px(theme::tall_row_height()))
                     .rounded_md()
                     .text_size(px(theme::text_sm()))
                     .when(is_playing, |row| row.bg(kit::chosen_wash()))
@@ -676,12 +676,14 @@ impl RootView {
                     .child(
                         div()
                             .id("artist-overview-discography")
+                            .debug_selector(|| "artist-overview-discography".to_owned())
                             .flex()
                             .items_start()
                             .gap_4()
                             .px(px(SHELF_INSET))
                             .pb_3()
                             .overflow_x_scroll()
+                            .restrict_scroll_to_axis()
                             .track_scroll(&scroll)
                             .children(cells),
                     )
@@ -744,6 +746,7 @@ impl RootView {
                             .px(px(SHELF_INSET))
                             .pb_3()
                             .overflow_x_scroll()
+                            .restrict_scroll_to_axis()
                             .track_scroll(&scroll)
                             .children(cells),
                     )

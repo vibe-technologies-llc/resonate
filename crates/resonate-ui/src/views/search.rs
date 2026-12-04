@@ -1640,6 +1640,7 @@ impl RootView {
             .min_h(px(0.0))
             .pb_6()
             .overflow_y_scroll()
+            .restrict_scroll_to_axis()
             .track_scroll(&self.scrolls(cx).search);
 
         let songs_section = (!tracks.is_empty()).then(|| {
@@ -2136,6 +2137,7 @@ impl RootView {
                     .px(px(SHELF_INSET))
                     .pb_3()
                     .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
                     .track_scroll(&scroll)
                     .children(cells),
             )

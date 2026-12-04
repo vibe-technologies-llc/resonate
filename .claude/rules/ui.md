@@ -1015,6 +1015,13 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   truncates, wraps, measures as one string). Runs are `Search::lit` for that cell's `Column`
   (`library.md`), so a fold-reached name lights the spelling drawn. Only browse panes call it. A run
   is the accent at `FontWeight::MEDIUM`.
+- **A strip that scrolls sideways takes only a sideways gesture, and the page holding it only an
+  upright one.** gpui turns an upright wheel over an `overflow_x_scroll` element into a sideways
+  scroll and still hands it on, so the strip and the page moved together; every strip (an artist's
+  discography and similar artists, a search's strip, `shelf.rs`'s shelves) and every page holding
+  one (the artist overview, the top results, the suggestion shelves) is `restrict_scroll_to_axis`,
+  so a wheel moves the page and shift with the wheel, or a sideways swipe, moves the strip
+  (`a_wheel_turned_over_the_discography_scrolls_the_artist_page_and_leaves_the_strip`).
 - **The albums pane is a grid whose column count follows the window in the frame it moves, and
   whose cells fill its width.** A `uniform_list` row is `columns` cells of `RootView::grid_side()`:
   as many `theme::grid_cover()` cells as fit (`browser::columns_across`), each then grown to share
