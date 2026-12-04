@@ -2331,7 +2331,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     `ListedRow::Found` row per song once the whole held listing is loaded (`beyond_the_listing`); enter
     on a found row = `want_found` (`found_at`). *Albums*/*Artists* keep their grid or list and end in a
     `flex_none` strip, *Albums not in your library* (`album_found_cell`, `AlbumFound`) and *Artists not
-    in your library* (`artist_found_cell`); with nothing at all matched the pane says *Asking
+    in your library* (`artist_found_cell`). **The strip stands right under what is held**: with a strip
+    below, the grid or list stops growing (`held_to_its_rows`: no grow, its basis the height of its
+    rows) and still shrinks and scrolls where it holds more than the pane has room for, so a few held
+    albums or artists leave no gap the height of the pane above the strip
+    (`the_albums_not_held_stand_right_under_the_albums_held_rather_than_at_the_foot_of_the_pane`,
+    `the_artists_not_held_stand_right_under_the_artists_held_rather_than_at_the_foot_of_the_pane`);
+    with nothing at all matched the pane says *Asking
     MusicBrainz…* or *MusicBrainz could not be reached* (`nothing_beyond`). A found album's cell = an
     artist page's release-not-held cell (`unheld_album_cell`), press `land_album_not_held`. **An artist
     the search names that the catalog does not hold is a cell of its own**: `artists_found` =
@@ -2347,7 +2353,11 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     `unheld_row` draws a `Found`'s artist via `performed_by` (`Performer::Held` opens that artist;
     `Performer::Elsewhere` → `open_artist_found`; none keeps a plain name); the press stops at the name
     and never wants the song
-    (`pressing_the_artist_of_a_song_found_on_musicbrainz_opens_the_artist_and_wants_nothing`).
+    (`pressing_the_artist_of_a_song_found_on_musicbrainz_opens_the_artist_and_wants_nothing`). **So
+    does the album it is on**: the release title beside it is a link (`released_on`) opening that
+    release as an album page (`open_release_not_held`, `land_release_not_held`,
+    `Library::open_release_uncovered`, the album already held where its release is), the press
+    stopping at the title (`the_album_a_found_song_is_on_opens_from_its_title_beside_the_song`).
   - A search always begins on *Top results*, read where the box goes from empty to words
     (`RootView::open_the_search`): from Albums, Artists or Tracks the pane stays; from any other pane
     the window goes to Tracks showing everything

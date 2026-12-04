@@ -66,6 +66,7 @@ impl RootView {
         let counted = library.albums_counted() as usize;
         let listed = library.albums_listed();
         let beyond = self.albums_found_beyond(cx);
+        let held_to_its_rows = beyond.is_some();
 
         let found_nothing = (nothing && beyond.is_none()).then(|| {
             self.nothing_beyond(cx).unwrap_or_else(|| {
@@ -131,7 +132,11 @@ impl RootView {
                         .flex()
                         .flex_1()
                         .min_h(px(0.0))
-                        .pt_5()
+                        .mt_5()
+                        .when(held_to_its_rows, |body| {
+                            body.flex_grow_0()
+                                .flex_basis(px(rows as f32 * self.grid_row()))
+                        })
                         .child(kit::measures_the_grid(measured))
                         .when(laid_out, |body| {
                             body.child(

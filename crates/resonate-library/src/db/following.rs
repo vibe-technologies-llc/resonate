@@ -369,6 +369,14 @@ impl Library {
         self.land_release_of(reference, &release)
     }
 
+    pub fn open_release_uncovered(
+        &self,
+        reference: &dyn Reference,
+        release: &Mbid,
+    ) -> Result<Uncovered<AlbumId>> {
+        self.land_release_of(reference, release)
+    }
+
     fn songs_read_for(&self, reference: &dyn Reference, group: &Mbid) -> Result<Vec<Found>> {
         let songs = self.songs_of_group(group)?;
 

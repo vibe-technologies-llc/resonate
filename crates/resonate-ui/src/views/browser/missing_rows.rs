@@ -174,14 +174,11 @@ impl RootView {
                     )),
                     Beside::ARun => None,
                     Beside::ASearch {
-                        on, fetching: None, ..
+                        pictured,
+                        on,
+                        fetching: None,
                     } => Some(
-                        listing::format_cell(None).child(
-                            kit::figure(on)
-                                .text_color(rgb(theme::faint()))
-                                .truncate()
-                                .ends_in_an_ellipsis(),
-                        ),
+                        listing::format_cell(None).child(self.released_on(index, on, pictured, cx)),
                     ),
                     Beside::ASearch {
                         fetching: Some(fetching),
@@ -269,6 +266,32 @@ impl RootView {
             ),
             None => self.opens(id, label, words::browser::open_artist_hint(), None, cx),
         }
+    }
+
+    fn released_on(
+        &self,
+        index: usize,
+        on: SharedString,
+        pictured: Sleeve,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let press = match pictured {
+            Sleeve::Released(release) => Some(move |this: &mut Self, cx: &mut Context<Self>| {
+                this.open_release_not_held(release.clone(), cx);
+            }),
+            Sleeve::Unknown => None,
+        };
+
+        self.pressed_to(
+            ("found-release", index),
+            listing::matched(on, Lit::new()),
+            words::browser::open_album_not_held_hint(),
+            press,
+            cx,
+        )
+        .debug_selector(move || format!("found-release-{index}"))
+        .text_size(px(theme::text_xs()))
+        .text_color(rgb(theme::faint()))
     }
 
     pub(crate) fn found_row(

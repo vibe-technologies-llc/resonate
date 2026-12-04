@@ -5,7 +5,7 @@ use std::{
 
 use gpui::{Context, SharedString, Task};
 use resonate_core::{AlbumId, ArtistId, ZoneId};
-use resonate_library::{ArtistFound, Found, Mbid, PollOptions};
+use resonate_library::{ArtistFound, Found, Library, Mbid, PollOptions, Reference, Uncovered};
 use resonate_providers::Providers;
 
 use super::{LibraryModel, Wanted, told::cover_what_was_wanted};
@@ -13,6 +13,9 @@ use crate::{
     downloads::{self, Download, Fetcher, Fetching},
     toast, words,
 };
+
+type OpensAnAlbum =
+    fn(&Library, &dyn Reference, &Mbid) -> resonate_library::Result<Uncovered<AlbumId>>;
 
 impl LibraryModel {
     pub fn want_found(&mut self, found: Found, cx: &mut Context<Self>) {
@@ -208,29 +211,46 @@ impl LibraryModel {
         group: Mbid,
         cx: &mut Context<Self>,
     ) -> Task<Option<AlbumId>> {
+        self.land_opened(group, Library::open_album_uncovered, cx)
+    }
+
+    pub fn land_release_not_held(
+        &mut self,
+        release: Mbid,
+        cx: &mut Context<Self>,
+    ) -> Task<Option<AlbumId>> {
+        self.land_opened(release, Library::open_release_uncovered, cx)
+    }
+
+    fn land_opened(
+        &mut self,
+        named: Mbid,
+        open: OpensAnAlbum,
+        cx: &mut Context<Self>,
+    ) -> Task<Option<AlbumId>> {
         let Some(reference) = self.reference.clone() else {
             return Task::ready(None);
         };
 
-        if !self.unheld.albums_opening.insert(group.clone()) {
+        if !self.unheld.albums_opening.insert(named.clone()) {
             return Task::ready(None);
         }
         cx.notify();
 
         let library = Arc::clone(&self.library);
-        let asked = group.clone();
+        let asked = named.clone();
 
         cx.spawn(async move |this, cx| {
             let covered_by = Arc::clone(&library);
             let covering_with = Arc::clone(&reference);
             let landed = cx
                 .background_executor()
-                .spawn(async move { library.open_album_uncovered(reference.as_ref(), &asked) })
+                .spawn(async move { open(&library, reference.as_ref(), &asked) })
                 .await;
 
             let opened = this
                 .update(cx, |this, cx| {
-                    this.unheld.albums_opening.remove(&group);
+                    this.unheld.albums_opening.remove(&named);
                     match landed {
                         Ok(landed) => {
                             this.read(Wanted::Everything, cx);

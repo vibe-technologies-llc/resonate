@@ -1,13 +1,16 @@
 use std::sync::Arc;
 
-use gpui::{Point, TestAppContext};
+use gpui::{Point, TestAppContext, px};
 use parking_lot::Mutex;
 use resonate_core::{SourceId, ZoneId};
 use resonate_library::Library;
 use resonate_providers::Providers;
 
 use super::{
-    fixtures::{Delivers, LANTERN_TONIGHT, LANTERN_TONIGHT_GROUP, LIGHTS_GROUP, MusicBrainz, mbid},
+    fixtures::{
+        Delivers, LANTERN_TONIGHT, LANTERN_TONIGHT_GROUP, LANTERN_TONIGHT_RELEASE, LIGHTS_GROUP,
+        MARLOW_FENN, MusicBrainz, marlow_fenn, mbid,
+    },
     searching::typed,
 };
 use crate::{
@@ -533,5 +536,126 @@ fn an_album_found_elsewhere_stands_under_the_albums_held_and_in_the_top_results(
         driven.read(|root, cx| root.library.read(cx).albums().len()),
         1,
         "the album held is still the grid"
+    );
+}
+
+#[gpui::test]
+fn the_album_a_found_song_is_on_opens_from_its_title_beside_the_song(cx: &mut TestAppContext) {
+    let mut driven = a_reach_for_an_album_not_held(cx);
+
+    driven.until(|root, cx| !root.library.read(cx).found().is_empty());
+    driven.until_drawn("found-release-0");
+
+    let found = driven.read(|root, cx| root.library.read(cx).found()[0].clone());
+
+    driven.click("found-release-0");
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Album(_)));
+
+    let opened = driven.read(|root, cx| {
+        let library = root.library.read(cx);
+        (
+            root.pane,
+            library
+                .release_tracks()
+                .iter()
+                .map(|row| row.title.clone())
+                .collect::<Vec<_>>(),
+            library.fetching_found(&found).is_some(),
+        )
+    });
+
+    assert_eq!(
+        opened,
+        (Pane::Tracks, vec!["Lantern Tonight".to_owned()], false),
+        "the album title beside a found song did not open {LANTERN_TONIGHT_RELEASE} alone"
+    );
+}
+
+#[gpui::test]
+fn the_albums_not_held_stand_right_under_the_albums_held_rather_than_at_the_foot_of_the_pane(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "lantern.wav",
+        1,
+        &[
+            (b"IART", "Another Band"),
+            (b"INAM", "Lantern Again"),
+            (b"IPRD", "Lantern"),
+        ],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new()),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let found: &'static str =
+        Box::leak(format!("album-found-{LANTERN_TONIGHT_GROUP}").into_boxed_str());
+
+    typed(&mut driven, "lantern");
+    driven.until(|root, cx| !root.library.read(cx).albums_found().is_empty());
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.show_in_the_search(SearchShows::Albums, cx);
+    });
+
+    let held = driven.read(|root, cx| root.library.read(cx).albums()[0].id);
+    let held: &'static str = Box::leak(format!("album-{}", held.get()).into_boxed_str());
+    let row = driven.read(|root, _| root.grid_row());
+
+    let gap = driven.bounds_of(found).top() - driven.bounds_of(held).bottom();
+
+    assert!(
+        gap < px(row),
+        "the albums not held stood {gap:?} under the albums held"
+    );
+}
+
+#[gpui::test]
+fn the_artists_not_held_stand_right_under_the_artists_held_rather_than_at_the_foot_of_the_pane(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "marlow.wav",
+        1,
+        &[(b"IART", "Marlow Quay"), (b"INAM", "Harbour")],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new().knowing(vec![marlow_fenn()])),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let found: &'static str = Box::leak(format!("artist-found-{MARLOW_FENN}").into_boxed_str());
+
+    typed(&mut driven, "marlow");
+    driven.until(|root, cx| {
+        !root.library.read(cx).artists_found().is_empty()
+            && !root.library.read(cx).artists().is_empty()
+    });
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.show_in_the_search(SearchShows::Artists, cx);
+    });
+
+    let held = driven.read(|root, cx| root.library.read(cx).artists()[0].id);
+    let held: &'static str = Box::leak(format!("artist-{}", held.get()).into_boxed_str());
+
+    let gap = driven.bounds_of(found).top() - driven.bounds_of(held).bottom();
+
+    assert!(
+        gap < px(crate::theme::grid_row()),
+        "the artists not held stood {gap:?} under the artists held"
     );
 }

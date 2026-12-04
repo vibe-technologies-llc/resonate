@@ -65,6 +65,7 @@ impl RootView {
         }
 
         let beyond = self.artists_found_beyond(cx);
+        let held_to_its_rows = beyond.is_some();
         let found_nothing = (nothing && beyond.is_none()).then(|| {
             self.nothing_beyond(cx).unwrap_or_else(|| {
                 self.nothing_matched(
@@ -109,8 +110,8 @@ impl RootView {
                     ),
             )
         });
-        let grid =
-            (!nothing && drawn == ArtistsDrawn::Grid).then(|| self.artist_grid(&artists, cx));
+        let grid = (!nothing && drawn == ArtistsDrawn::Grid)
+            .then(|| self.artist_grid(&artists, held_to_its_rows, cx));
 
         kit::pane()
             .child(heading)
@@ -118,116 +119,127 @@ impl RootView {
             .when_some(grid, Div::child)
             .when(!nothing && drawn == ArtistsDrawn::List, |pane| {
                 pane.child(
-                    Scrollbars::of(cx).around(
-                        "artist-scrollbar",
-                        self.scrolls(cx).artist_rows.clone(),
-                        uniform_list(
-                            "artists",
-                            listed,
-                            cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
-                                this.reach_further(range.end, held, cx);
+                    Scrollbars::of(cx)
+                        .around(
+                            "artist-scrollbar",
+                            self.scrolls(cx).artist_rows.clone(),
+                            uniform_list(
+                                "artists",
+                                listed,
+                                cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+                                    this.reach_further(range.end, held, cx);
 
-                                let mut rows = Vec::new();
+                                    let mut rows = Vec::new();
 
-                                for index in range {
-                                    let Some(artist) = artists.get(index) else {
-                                        rows.push(tall_row(false).id(("unread-artist", index)));
-                                        continue;
-                                    };
-                                    let id = artist.id;
-                                    let chosen = selected == Selection::Artist(id);
+                                    for index in range {
+                                        let Some(artist) = artists.get(index) else {
+                                            rows.push(tall_row(false).id(("unread-artist", index)));
+                                            continue;
+                                        };
+                                        let id = artist.id;
+                                        let chosen = selected == Selection::Artist(id);
 
-                                    let favourite = this
-                                        .library
-                                        .read(cx)
-                                        .favours(Favoured::Artist(id), artist.favourite.is_some());
-                                    let shift = Shift::Listing(Listed::Artists);
+                                        let favourite = this.library.read(cx).favours(
+                                            Favoured::Artist(id),
+                                            artist.favourite.is_some(),
+                                        );
+                                        let shift = Shift::Listing(Listed::Artists);
 
-                                    let listed = this.marked_where_reached(
-                                        shift,
-                                        index,
-                                        tall_row(chosen)
-                                            .id(("artist", id.get()))
-                                            .debug_selector(move || format!("artist-{}", id.get()))
-                                            .listed_as(|| {
-                                                spoken::artist(
-                                                    &artist.name,
-                                                    artist.album_count as usize,
-                                                    artist.track_count as usize,
+                                        let listed = this.marked_where_reached(
+                                            shift,
+                                            index,
+                                            tall_row(chosen)
+                                                .id(("artist", id.get()))
+                                                .debug_selector(move || {
+                                                    format!("artist-{}", id.get())
+                                                })
+                                                .listed_as(|| {
+                                                    spoken::artist(
+                                                        &artist.name,
+                                                        artist.album_count as usize,
+                                                        artist.track_count as usize,
+                                                    )
+                                                })
+                                                .group(ROW_GROUP)
+                                                .cursor_pointer()
+                                                .hover(|entry| entry.bg(rgb(theme::hover())))
+                                                .names(words::browser::open_artist_hint())
+                                                .child(this.artist_mark(artist, chosen, cx))
+                                                .child(
+                                                    div()
+                                                        .flex_1()
+                                                        .min_w(px(0.0))
+                                                        .truncate()
+                                                        .ends_in_an_ellipsis()
+                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .child(listing::matched(
+                                                            artist.name.clone().into(),
+                                                            this.library
+                                                                .read(cx)
+                                                                .search()
+                                                                .lit(&artist.name, Column::Artist),
+                                                        )),
                                                 )
-                                            })
-                                            .group(ROW_GROUP)
-                                            .cursor_pointer()
-                                            .hover(|entry| entry.bg(rgb(theme::hover())))
-                                            .names(words::browser::open_artist_hint())
-                                            .child(this.artist_mark(artist, chosen, cx))
-                                            .child(
-                                                div()
-                                                    .flex_1()
-                                                    .min_w(px(0.0))
-                                                    .truncate()
-                                                    .ends_in_an_ellipsis()
-                                                    .font_weight(FontWeight::MEDIUM)
-                                                    .child(listing::matched(
-                                                        artist.name.clone().into(),
-                                                        this.library
-                                                            .read(cx)
-                                                            .search()
-                                                            .lit(&artist.name, Column::Artist),
-                                                    )),
-                                            )
-                                            .child(kit::figure(format!(
-                                                "{} · {}",
-                                                words::browser::albums_counted(artist.album_count),
-                                                words::browser::tracks_counted(artist.track_count)
-                                            )))
-                                            .child(this.favour_mark_under(
-                                                ("artist-favourite", index),
-                                                Favoured::Artist(id),
-                                                favourite,
-                                                ROW_GROUP,
-                                                cx,
-                                            ))
-                                            .on_click(cx.listener(
-                                                move |this, event: &ClickEvent, _, cx| {
-                                                    if this.reach_by_click(
-                                                        shift,
-                                                        index,
-                                                        event.modifiers(),
-                                                        cx,
-                                                    ) {
-                                                        return;
-                                                    }
-                                                    this.opened(Selection::Artist(id), cx);
-                                                },
-                                            )),
-                                        cx,
-                                    );
-                                    let reach = this.at_the_reach(shift, index, cx);
+                                                .child(kit::figure(format!(
+                                                    "{} · {}",
+                                                    words::browser::albums_counted(
+                                                        artist.album_count
+                                                    ),
+                                                    words::browser::tracks_counted(
+                                                        artist.track_count
+                                                    )
+                                                )))
+                                                .child(this.favour_mark_under(
+                                                    ("artist-favourite", index),
+                                                    Favoured::Artist(id),
+                                                    favourite,
+                                                    ROW_GROUP,
+                                                    cx,
+                                                ))
+                                                .on_click(cx.listener(
+                                                    move |this, event: &ClickEvent, _, cx| {
+                                                        if this.reach_by_click(
+                                                            shift,
+                                                            index,
+                                                            event.modifiers(),
+                                                            cx,
+                                                        ) {
+                                                            return;
+                                                        }
+                                                        this.opened(Selection::Artist(id), cx);
+                                                    },
+                                                )),
+                                            cx,
+                                        );
+                                        let reach = this.at_the_reach(shift, index, cx);
 
-                                    rows.push(menu::opens_a_reachable_menu(
-                                        listed,
-                                        reach,
-                                        move |this, at, cx| {
-                                            artist_menu_among(
-                                                at,
-                                                id,
-                                                favourite,
-                                                Chooses::among(Listed::Artists, index),
-                                                this,
-                                                cx,
-                                            )
-                                        },
-                                        cx,
-                                    ));
-                                }
-                                rows
-                            }),
+                                        rows.push(menu::opens_a_reachable_menu(
+                                            listed,
+                                            reach,
+                                            move |this, at, cx| {
+                                                artist_menu_among(
+                                                    at,
+                                                    id,
+                                                    favourite,
+                                                    Chooses::among(Listed::Artists, index),
+                                                    this,
+                                                    cx,
+                                                )
+                                            },
+                                            cx,
+                                        ));
+                                    }
+                                    rows
+                                }),
+                            )
+                            .track_scroll(&self.scrolls(cx).artist_rows)
+                            .h_full()
+                            .w_full(),
                         )
-                        .track_scroll(&self.scrolls(cx).artist_rows)
-                        .h_full()
-                        .w_full(),
-                    ),
+                        .when(held_to_its_rows, |list| {
+                            list.flex_grow_0()
+                                .flex_basis(px(listed as f32 * theme::tall_row_height()))
+                        }),
                 )
             })
             .when_some(beyond, Div::child)
@@ -251,7 +263,12 @@ impl RootView {
             .child(choice(ArtistsDrawn::Grid, words::browser::grid(), cx))
     }
 
-    fn artist_grid(&mut self, artists: &Rows<Artist>, cx: &mut Context<Self>) -> Div {
+    fn artist_grid(
+        &mut self,
+        artists: &Rows<Artist>,
+        held_to_its_rows: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let artists = artists.clone();
         let held = artists.len();
         let columns = self.grid_columns();
@@ -274,7 +291,11 @@ impl RootView {
             .flex()
             .flex_1()
             .min_h(px(0.0))
-            .pt_5()
+            .mt_5()
+            .when(held_to_its_rows, |body| {
+                body.flex_grow_0()
+                    .flex_basis(px(rows as f32 * self.grid_row()))
+            })
             .child(kit::measures_the_grid(measured))
             .when(laid_out, |body| {
                 body.child(

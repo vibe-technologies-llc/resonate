@@ -19,7 +19,7 @@ use super::enriching::LANTERN_MISSPELT;
 
 pub(super) const LANTERN_TONIGHT: &str = "1a7d3b23-842a-4e57-8a8b-0f8b96a25f20";
 
-const LANTERN_TONIGHT_RELEASE: &str = "d96b3b34-e52b-4f6a-bfa2-c52daddd64a1";
+pub(super) const LANTERN_TONIGHT_RELEASE: &str = "d96b3b34-e52b-4f6a-bfa2-c52daddd64a1";
 
 pub(super) const LANTERN_TONIGHT_ISRC: &str = "GB2LD0902006";
 

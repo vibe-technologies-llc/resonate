@@ -1,4 +1,5 @@
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px, rgb};
+use gpui::{Context, Div, FontWeight, SharedString, Stateful, Task, div, prelude::*, px, rgb};
+use resonate_core::AlbumId;
 use resonate_library::{AlbumFound, AlbumNotHeld, Mbid};
 
 use super::{
@@ -6,7 +7,9 @@ use super::{
     missing_rows::{UNHELD_COVER, fetching_colour, unheld_cover},
 };
 use crate::{
-    Drawn, Selection, theme,
+    Drawn, Selection,
+    serial::Serial,
+    theme,
     views::{
         hint::Names,
         kit,
@@ -161,6 +164,24 @@ impl RootView {
             .library
             .update(cx, |library, cx| library.land_album_not_held(group, cx));
 
+        self.open_once_landed(pressed, landed, cx);
+    }
+
+    pub(crate) fn open_release_not_held(&mut self, release: Mbid, cx: &mut Context<Self>) {
+        let pressed = self.press_a_lookup();
+        let landed = self
+            .library
+            .update(cx, |library, cx| library.land_release_not_held(release, cx));
+
+        self.open_once_landed(pressed, landed, cx);
+    }
+
+    fn open_once_landed(
+        &mut self,
+        pressed: Serial,
+        landed: Task<Option<AlbumId>>,
+        cx: &mut Context<Self>,
+    ) {
         cx.spawn(async move |this, cx| {
             let Some(album) = landed.await else {
                 return;
