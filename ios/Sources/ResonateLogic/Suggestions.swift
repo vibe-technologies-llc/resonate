@@ -33,6 +33,9 @@ public enum Suggestions {
         case .longPlayers, .slowBurners, .shortAndSharp: "timer"
         case .surround: "hifispeaker.2.fill"
         case .mono: "speaker.fill"
+        case .inTune: "pianokeys"
+        case .calm: "leaf.fill"
+        case .lively: "bolt.fill"
         }
     }
 }

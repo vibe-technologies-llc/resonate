@@ -1,8 +1,10 @@
-use resonate_analysis::{BAND_PEAKS_BYTES, BANDS, BandPeaks, JUDGED_UNDER, LossyGuess, Verdict};
+use resonate_analysis::{
+    BAND_PEAKS_BYTES, BANDS, BandPeaks, FELT_UNDER, JUDGED_UNDER, LossyGuess, Verdict,
+};
 use resonate_codec::{Sources, probe_scanned};
 use resonate_core::{
-    Answer, AnswerKind, AnswersMark, Figure, Recording, SharedBandPeaks, SharedLyrics, SharedPrint,
-    SharedRecognition, SharedStudy, SourceId, WholeFile,
+    Answer, AnswerKind, AnswersMark, Figure, Recording, SharedBandPeaks, SharedFeel, SharedKey,
+    SharedLyrics, SharedPrint, SharedRecognition, SharedStudy, SourceId, WholeFile,
 };
 use resonate_library::{KeptPrint, LyricText, weighed_again};
 use resonate_lyrics::read_lyrics;
@@ -235,6 +237,84 @@ impl DocumentCatalog {
             self.catalog
                 .land_band_peaks(copy, &shared.peaks)
                 .map_err(failed)?;
+        }
+        Ok(same_file)
+    }
+
+    pub(super) fn feel_to_share(&self, mark: AnswersMark, most: usize) -> Answered<Vec<Learnt>> {
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let connection = self.catalog.0.lock();
+        let mut query = connection
+            .prepare_cached(&format!(
+                "SELECT s.studied, d.packets, d.frames, d.rate, s.tempo, s.musical_key,
+                        s.key_confidence, s.energy, {RECORDING_COLUMNS}, s.track AS {ANSWER_ROW}
+                   FROM studies s JOIN documents d ON d.id = s.track
+                  WHERE s.studied >= ?1 AND s.studied_under = ?3 AND s.felt_under = ?4
+                    AND (s.studied > ?1 OR ?5 IS NULL OR s.track > ?5)
+                    AND d.missing = 0 AND d.packets IS NOT NULL AND d.frames IS NOT NULL
+                  ORDER BY s.studied, s.track LIMIT ?2"
+            ))
+            .map_err(unavailable)?;
+        query
+            .query_map(
+                params![
+                    mark.at,
+                    most,
+                    i64::from(JUDGED_UNDER),
+                    i64::from(FELT_UNDER),
+                    mark.rows_after(AnswerKind::Feel)
+                ],
+                |row| {
+                    let at: i64 = row.get(0)?;
+                    let figure = |at: usize| -> rusqlite::Result<Option<Figure>> {
+                        Ok(row
+                            .get::<_, Option<f64>>(at)?
+                            .map(|value| Figure::of(value as f32)))
+                    };
+                    let key = match (row.get::<_, Option<i64>>(5)?, figure(6)?) {
+                        (Some(code), Some(confidence)) => u8::try_from(code)
+                            .ok()
+                            .map(|code| SharedKey { code, confidence }),
+                        _ => None,
+                    };
+
+                    let feel = SharedFeel {
+                        file: WholeFile {
+                            packets: row.get::<_, i64>(1)?.cast_unsigned(),
+                            frames: row.get::<_, i64>(2)?.max(0).cast_unsigned(),
+                            rate: row.get(3)?,
+                        },
+                        felt_under: FELT_UNDER,
+                        tempo: figure(4)?,
+                        key,
+                        energy: figure(7)?,
+                    };
+                    Ok(Learnt {
+                        recording: recording_at(row, 8)?,
+                        at,
+                        id: AnswerKind::Feel.id_of_row(row.get(ANSWER_ROW)?),
+                        answer: Answer::Feel(feel),
+                    })
+                },
+            )
+            .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
+            .map_err(unavailable)
+    }
+
+    pub(super) fn take_feel(&self, shared: &SharedFeel) -> Answered<bool> {
+        if shared.felt_under != FELT_UNDER {
+            return Ok(true);
+        }
+
+        let Some(feel) = shared.feel() else {
+            return Ok(true);
+        };
+
+        let mut same_file = false;
+
+        for copy in the_same_file(&self.catalog, &self.sources, shared.file)? {
+            same_file = true;
+            self.catalog.land_feel(copy, &feel).map_err(failed)?;
         }
         Ok(same_file)
     }
@@ -779,7 +859,7 @@ mod tests {
                     lyrics.synced,
                     learnt.recording.mbid.is_some(),
                 ),
-                Answer::Study(_) | Answer::Release(_) | Answer::BandPeaks(_) => {
+                Answer::Study(_) | Answer::Release(_) | Answer::BandPeaks(_) | Answer::Feel(_) => {
                     panic!("not words among the words")
                 }
             })
@@ -1100,6 +1180,163 @@ mod tests {
         assert_eq!(told.peaks, study.band_peaks.to_bytes().to_vec());
     }
 
+    type FeltRow = (
+        Option<i64>,
+        Option<f64>,
+        Option<i64>,
+        Option<f64>,
+        Option<f64>,
+    );
+
+    fn felt_held(harness: &Harness, id: u64) -> Option<FeltRow> {
+        harness
+            .player
+            .catalog
+            .0
+            .lock()
+            .query_row(
+                "SELECT felt_under, tempo, musical_key, key_confidence, energy
+                   FROM studies WHERE track = ?1",
+                [id as i64],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .optional()
+            .expect("a read")
+    }
+
+    fn felt_as(bpm: f32, code: u8, energy: f32) -> FeltRow {
+        (
+            Some(i64::from(FELT_UNDER)),
+            Some(f64::from(bpm)),
+            Some(i64::from(code)),
+            Some(f64::from(0.5_f32)),
+            Some(f64::from(energy)),
+        )
+    }
+
+    fn feel_of(file: WholeFile, bpm: f32, code: u8, energy: f32) -> SharedFeel {
+        SharedFeel {
+            file,
+            felt_under: FELT_UNDER,
+            tempo: Some(Figure::of(bpm)),
+            key: Some(SharedKey {
+                code,
+                confidence: Figure::of(0.5),
+            }),
+            energy: Some(Figure::of(energy)),
+        }
+    }
+
+    #[test]
+    fn the_feel_of_a_study_lands_on_every_studied_copy_of_the_same_file_and_never_over_a_feel_held()
+    {
+        let harness = Harness::new();
+        let documents = documents_over(&harness);
+        let file = whole_file_of(&harness, "a.wav");
+        let [a, b, c] = [0, 1, 2].map(|nth| harness.songs[nth].id);
+
+        study_row(&harness, a, "genuine", Some(JUDGED_UNDER));
+        study_row(&harness, b, "genuine", Some(JUDGED_UNDER));
+
+        let landed = documents.take_feel(&feel_of(file, 126.0, 21, 0.75));
+        let again = documents.take_feel(&feel_of(file, 90.0, 3, 0.25));
+
+        assert_eq!((landed, again), (Ok(true), Ok(true)));
+        assert_eq!(felt_held(&harness, a), Some(felt_as(126.0, 21, 0.75)));
+        assert_eq!(felt_held(&harness, b), Some(felt_as(126.0, 21, 0.75)));
+        assert_eq!(felt_held(&harness, c), None);
+
+        change(
+            &harness,
+            "UPDATE documents SET size = 99, modified = 99 WHERE id = ?1",
+            a,
+        );
+
+        assert_eq!(felt_held(&harness, a), Some((None, None, None, None, None)));
+    }
+
+    #[test]
+    fn a_feel_of_another_encode_another_method_or_a_figure_out_of_range_is_written_nowhere() {
+        let harness = Harness::new();
+        let documents = documents_over(&harness);
+        let file = whole_file_of(&harness, "a.wav");
+        let a = harness.songs[0].id;
+
+        study_row(&harness, a, "genuine", Some(JUDGED_UNDER));
+
+        let other_digest = WholeFile {
+            packets: file.packets ^ 1,
+            ..file
+        };
+        let other_method = SharedFeel {
+            felt_under: FELT_UNDER + 1,
+            ..feel_of(file, 126.0, 21, 0.75)
+        };
+        let no_such_key = feel_of(file, 126.0, 24, 0.75);
+
+        assert_eq!(
+            documents.take_feel(&feel_of(other_digest, 126.0, 21, 0.75)),
+            Ok(false)
+        );
+        assert_eq!(documents.take_feel(&other_method), Ok(true));
+        assert_eq!(documents.take_feel(&no_such_key), Ok(true));
+        assert_eq!(felt_held(&harness, a), Some((None, None, None, None, None)));
+    }
+
+    #[test]
+    fn the_feel_a_phone_measured_is_listed_beside_its_study_with_the_file_it_measured() {
+        let harness = Harness::new();
+        let documents = documents_over(&harness);
+        let tone = with_a_tone(&harness);
+        let at = location(&format!("{FOLDER}e.wav")).expect("a document");
+
+        let study = resonate_analysis::study(&harness.player.sources, &at, None, &Watch::default())
+            .expect("a study");
+        let scanned = probe_scanned(&harness.player.sources, &at).expect("a scan");
+
+        harness
+            .player
+            .catalog
+            .keep_studied(tone, &study)
+            .expect("kept");
+        harness
+            .player
+            .catalog
+            .keep_identity(tone, &scanned)
+            .expect("identified");
+
+        let listed = documents
+            .feel_to_share(AnswersMark::default(), 10)
+            .expect("listed");
+        let kinds: Vec<_> = documents
+            .answers_after(AnswersMark::default(), 10)
+            .expect("listed")
+            .into_iter()
+            .map(|learnt| std::mem::discriminant(&learnt.answer))
+            .collect();
+
+        assert_eq!(listed.len(), 1);
+
+        let Answer::Feel(told) = &listed[0].answer else {
+            panic!("a feel");
+        };
+
+        assert_eq!(told.file, whole_file_of(&harness, "e.wav"));
+        assert_eq!(told.feel(), Some(study.feel));
+        assert_eq!(
+            kinds.last(),
+            Some(&std::mem::discriminant(&listed[0].answer))
+        );
+    }
+
     #[test]
     fn a_study_of_another_encode_another_length_or_another_rate_is_never_written() {
         let harness = Harness::new();
@@ -1266,7 +1503,9 @@ mod tests {
             .iter()
             .filter_map(|learnt| match &learnt.answer {
                 Answer::Study(study) => Some(study.clone()),
-                Answer::Lyrics(_) | Answer::Release(_) | Answer::BandPeaks(_) => None,
+                Answer::Lyrics(_) | Answer::Release(_) | Answer::BandPeaks(_) | Answer::Feel(_) => {
+                    None
+                }
             })
             .collect();
         let words = listed

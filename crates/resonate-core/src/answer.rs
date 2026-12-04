@@ -1,4 +1,4 @@
-use crate::{Chromaprint, Link, Mbid, Recording};
+use crate::{Chromaprint, Energy, Feel, Link, Mbid, MusicalKey, Recording, Tempo, Tonality};
 
 pub const LONGEST_SHARED_LYRICS: usize = 32 * 1024;
 pub const LARGEST_SHARED_LYRICSFILE: usize = 1024 * 1024;
@@ -111,6 +111,63 @@ pub struct SharedBandPeaks {
     pub file: WholeFile,
     pub judged_under: u32,
     pub peaks: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SharedKey {
+    pub code: u8,
+    pub confidence: Figure,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SharedFeel {
+    pub file: WholeFile,
+    pub felt_under: u32,
+    pub tempo: Option<Figure>,
+    pub key: Option<SharedKey>,
+    pub energy: Option<Figure>,
+}
+
+impl SharedFeel {
+    pub fn of(file: WholeFile, felt_under: u32, feel: &Feel) -> Self {
+        Self {
+            file,
+            felt_under,
+            tempo: feel.tempo.map(|tempo| Figure::of(tempo.bpm())),
+            key: feel.key.map(|heard| SharedKey {
+                code: heard.key.code(),
+                confidence: Figure::of(heard.confidence),
+            }),
+            energy: feel.energy.map(|energy| Figure::of(energy.fraction())),
+        }
+    }
+
+    pub fn feel(&self) -> Option<Feel> {
+        let tempo = match self.tempo {
+            Some(bpm) => Some(Tempo::from_bpm(bpm.value())?),
+            None => None,
+        };
+        let key = match self.key {
+            Some(heard) => {
+                let confidence = heard.confidence.value();
+
+                if !(0.0..=1.0).contains(&confidence) {
+                    return None;
+                }
+                Some(Tonality {
+                    key: MusicalKey::from_code(heard.code)?,
+                    confidence,
+                })
+            }
+            None => None,
+        };
+        let energy = match self.energy {
+            Some(fraction) => Some(Energy::from_fraction(fraction.value())?),
+            None => None,
+        };
+
+        Some(Feel { tempo, key, energy })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -231,6 +288,7 @@ pub enum Answer {
     Study(SharedStudy),
     Release(Box<SharedRelease>),
     BandPeaks(SharedBandPeaks),
+    Feel(SharedFeel),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -247,9 +305,10 @@ pub enum AnswerKind {
     Study,
     BandPeaks,
     Release,
+    Feel,
 }
 
-const ANSWER_KINDS: i64 = 4;
+const ANSWER_KINDS: i64 = 5;
 
 impl AnswerKind {
     const fn tag(self) -> i64 {
@@ -258,6 +317,7 @@ impl AnswerKind {
             Self::Study => 1,
             Self::BandPeaks => 2,
             Self::Release => 3,
+            Self::Feel => 4,
         }
     }
 
@@ -305,6 +365,7 @@ impl Answer {
             Self::Lyrics(_) | Self::Release(_) => None,
             Self::Study(study) => Some(study.file),
             Self::BandPeaks(peaks) => Some(peaks.file),
+            Self::Feel(feel) => Some(feel.file),
         }
     }
 
@@ -313,7 +374,7 @@ impl Answer {
             Self::Lyrics(lyrics) => {
                 !lyrics.text.trim().is_empty() && lyrics.text.len() <= LONGEST_SHARED_LYRICS
             }
-            Self::Study(_) | Self::BandPeaks(_) => true,
+            Self::Study(_) | Self::BandPeaks(_) | Self::Feel(_) => true,
             Self::Release(release) => release.travels(),
         }
     }
@@ -339,6 +400,7 @@ mod tests {
             AnswerKind::Study,
             AnswerKind::BandPeaks,
             AnswerKind::Release,
+            AnswerKind::Feel,
         ];
         let answered = |id: i64| Answered {
             recording: Recording {
@@ -387,6 +449,113 @@ mod tests {
         assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
         assert!(!AnswersMark::past(&answered(5)).lists(&answered(5)));
         assert!(AnswersMark::from_the_instant_of(&answered(5)).lists(&answered(5)));
+    }
+
+    #[test]
+    fn a_mark_kept_while_four_kinds_shared_the_ids_still_lists_every_row_it_had_not_reached() {
+        const KINDS_BEFORE_THE_FEEL: i64 = 4;
+
+        let kinds_before = [
+            AnswerKind::Lyrics,
+            AnswerKind::Study,
+            AnswerKind::BandPeaks,
+            AnswerKind::Release,
+        ];
+        let id_before = |kind: AnswerKind, row: i64| row * KINDS_BEFORE_THE_FEEL + kind.tag();
+        let answered = |id: i64| Answered {
+            recording: Recording {
+                mbid: None,
+                title: "Luna".into(),
+                artist: "Sölvi".into(),
+                album: String::new(),
+                length: None,
+            },
+            at: 7,
+            id,
+            answer: Answer::Lyrics(SharedLyrics {
+                text: "A line".into(),
+                synced: false,
+            }),
+        };
+
+        for kept_kind in kinds_before {
+            for kept_row in 1..12 {
+                let mark = AnswersMark {
+                    at: 7,
+                    after: Some(id_before(kept_kind, kept_row)),
+                };
+
+                for kind in kinds_before {
+                    for row in 1..14 {
+                        if id_before(kind, row) <= id_before(kept_kind, kept_row) {
+                            continue;
+                        }
+
+                        let bound = mark.rows_after(kind).expect("a bound");
+
+                        assert!(
+                            mark.lists(&answered(kind.id_of_row(row))) && row > bound,
+                            "{kind:?} row {row} past {kept_kind:?} row {kept_row}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    fn felt() -> Feel {
+        Feel {
+            tempo: Tempo::from_bpm(123.6),
+            key: MusicalKey::parse("Am").map(|key| Tonality {
+                key,
+                confidence: 0.71,
+            }),
+            energy: Energy::from_fraction(0.62),
+        }
+    }
+
+    #[test]
+    fn a_shared_feel_reads_back_as_the_feel_it_was_made_from_and_a_figure_out_of_range_reads_as_none()
+     {
+        let file = WholeFile {
+            packets: 7,
+            frames: 44_100,
+            rate: 44_100,
+        };
+        let shared = SharedFeel::of(file, 1, &felt());
+        let unheard = SharedFeel::of(file, 1, &Feel::default());
+
+        assert_eq!(shared.feel(), Some(felt()));
+        assert_eq!(unheard.feel(), Some(Feel::default()));
+        assert_eq!(Answer::Feel(shared).file(), Some(file));
+        assert!(Answer::Feel(unheard).travels());
+        assert_eq!(
+            SharedFeel {
+                tempo: Some(Figure::of(0.0)),
+                ..shared
+            }
+            .feel(),
+            None
+        );
+        assert_eq!(
+            SharedFeel {
+                key: Some(SharedKey {
+                    code: MusicalKey::COUNT,
+                    confidence: Figure::of(0.5),
+                }),
+                ..shared
+            }
+            .feel(),
+            None
+        );
+        assert_eq!(
+            SharedFeel {
+                energy: Some(Figure::of(f32::NAN)),
+                ..shared
+            }
+            .feel(),
+            None
+        );
     }
 
     #[test]

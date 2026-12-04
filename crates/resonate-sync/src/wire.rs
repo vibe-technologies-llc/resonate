@@ -6,8 +6,9 @@ use std::{
 use resonate_core::{
     Answer, CODES_SHARED_AT_MOST, Chromaprint, Figure, LARGEST_SHARED_LYRICSFILE,
     LINKS_SHARED_AT_MOST, LONGEST_SHARED_LYRICS, LONGEST_SHARED_PRINT, Link, Mbid, Recording,
-    SharedBandPeaks, SharedCredit, SharedHeard, SharedLyrics, SharedLyricsfile, SharedMedium,
-    SharedPrint, SharedRecognition, SharedRelease, SharedStudy, SharedTrack, WholeFile, ZoneId,
+    SharedBandPeaks, SharedCredit, SharedFeel, SharedHeard, SharedKey, SharedLyrics,
+    SharedLyricsfile, SharedMedium, SharedPrint, SharedRecognition, SharedRelease, SharedStudy,
+    SharedTrack, WholeFile, ZoneId,
 };
 
 use crate::{
@@ -47,11 +48,13 @@ pub(crate) const ANSWER_LYRICS: u8 = 0;
 pub(crate) const ANSWER_STUDY: u8 = 1;
 pub(crate) const ANSWER_RELEASE: u8 = 2;
 const ANSWER_BAND_PEAKS: u8 = 3;
+const ANSWER_FEEL: u8 = 4;
 const ANSWER_KINDS: &[u8] = &[
     ANSWER_LYRICS,
     ANSWER_STUDY,
     ANSWER_RELEASE,
     ANSWER_BAND_PEAKS,
+    ANSWER_FEEL,
 ];
 const MEDIUM_AT_LEAST: usize = 4;
 const TRACK_AT_LEAST: usize = 9;
@@ -638,6 +641,21 @@ impl Writer {
 
                 self.bytes(&shared.peaks[..end]);
             }
+            Answer::Feel(shared) => {
+                self.byte(ANSWER_FEEL);
+                self.whole_file(shared.file);
+                self.number(u64::from(shared.felt_under));
+                self.optional_figure(shared.tempo);
+                match shared.key {
+                    Some(key) => {
+                        self.flag(true);
+                        self.byte(key.code);
+                        self.figure(key.confidence);
+                    }
+                    None => self.flag(false),
+                }
+                self.optional_figure(shared.energy);
+            }
         }
     }
 
@@ -1038,8 +1056,28 @@ impl<'a> Reader<'a> {
                     peaks: self.bytes(BAND_PEAKS_AT_MOST)?.to_vec(),
                 })))
             }
+            ANSWER_FEEL => {
+                let file = self.whole_file()?;
+                Ok(Some(Answer::Feel(SharedFeel {
+                    file,
+                    felt_under: self.small()?,
+                    tempo: self.optional_figure()?,
+                    key: self.shared_key()?,
+                    energy: self.optional_figure()?,
+                })))
+            }
             _ => Ok(None),
         }
+    }
+
+    fn shared_key(&mut self) -> Result<Option<SharedKey>> {
+        if !self.flag()? {
+            return Ok(None);
+        }
+        Ok(Some(SharedKey {
+            code: self.byte()?,
+            confidence: self.figure()?,
+        }))
     }
 
     fn mbid(&mut self) -> Result<Mbid> {
@@ -3824,6 +3862,79 @@ mod tests {
             decoded_bundle_knowing(&bundle, &[ANSWER_LYRICS, ANSWER_STUDY]).expect("decoded"),
             vec![study]
         );
+    }
+
+    fn felt(tempo: Option<f32>) -> Answer {
+        Answer::Feel(SharedFeel {
+            file: WholeFile {
+                packets: u64::MAX,
+                frames: 61_871_400,
+                rate: 44_100,
+            },
+            felt_under: 1,
+            tempo: tempo.map(Figure::of),
+            key: Some(SharedKey {
+                code: 21,
+                confidence: Figure::of(0.68),
+            }),
+            energy: Some(Figure::of(0.43)),
+        })
+    }
+
+    #[test]
+    fn the_feel_of_a_study_reads_back_beside_it_and_a_build_knowing_no_feel_takes_the_study_alone()
+    {
+        let study = Change::Answer(AnswerNote {
+            recording: song("Slow Water"),
+            stamp: stamp(),
+            answer: studied(),
+        });
+        let feel = Change::Answer(AnswerNote {
+            recording: song("Slow Water"),
+            stamp: stamp(),
+            answer: felt(Some(123.6)),
+        });
+        let unheard = Change::Answer(AnswerNote {
+            recording: song("Paper Boats"),
+            stamp: stamp(),
+            answer: Answer::Feel(SharedFeel {
+                tempo: None,
+                key: None,
+                energy: None,
+                ..match felt(None) {
+                    Answer::Feel(feel) => feel,
+                    _ => unreachable!("a feel"),
+                }
+            }),
+        });
+        let before_the_feel = [
+            ANSWER_LYRICS,
+            ANSWER_STUDY,
+            ANSWER_RELEASE,
+            ANSWER_BAND_PEAKS,
+        ];
+
+        let bundle = encoded_bundle(&[study.clone(), feel.clone(), unheard.clone()]);
+        let read_before = read_bundle_knowing(&bundle, &before_the_feel).expect("read");
+        let alone = encoded_bundle(std::slice::from_ref(&study));
+
+        assert_eq!(
+            decoded_bundle(&bundle).expect("decoded"),
+            vec![study.clone(), feel, unheard]
+        );
+        assert_eq!(
+            decoded_bundle_knowing(&bundle, &before_the_feel).expect("decoded"),
+            vec![study.clone()]
+        );
+        assert_eq!(read_before.changes, vec![study.clone()]);
+        assert_eq!(read_before.unread.len(), 2);
+        assert!(
+            read_before
+                .unread
+                .iter()
+                .all(|unread| matches!(unread, Unread::Later(_)))
+        );
+        assert_eq!(decoded_bundle(&alone).expect("decoded"), vec![study]);
     }
 
     fn peaked() -> Answer {

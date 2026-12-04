@@ -2336,7 +2336,7 @@ fn answers_kept_in_one_instant_are_listed_past_a_page_by_their_row_and_kind() ->
         .map(|answered| answered.id)
         .collect::<BTreeSet<_>>();
 
-    assert_eq!(every.len(), 5);
+    assert_eq!(every.len(), 6);
     assert!(every.iter().all(|answered| answered.at == every[0].at));
     assert_eq!(paged, every);
     assert_eq!(ids.len(), every.len());
@@ -2381,8 +2381,8 @@ fn a_study_and_kept_words_land_on_a_catalog_holding_the_same_file_and_read_back_
         .collect::<Result<Vec<_>>>()?;
     let read_back = there.answers_to_share(AnswersMark::default(), 10)?;
 
-    assert_eq!(shared.len(), 3);
-    assert_eq!(taken, [true, true, true]);
+    assert_eq!(shared.len(), 4);
+    assert_eq!(taken, [true; 4]);
     assert_eq!(answers_of(&read_back), answers_of(&shared));
     assert!(there.study_of(&location, None)?.is_some());
     assert_eq!(
@@ -2522,7 +2522,7 @@ fn a_study_of_another_encode_or_words_for_another_take_are_never_written() -> Re
         synced: false,
     });
 
-    assert_eq!(shared.len(), 2);
+    assert_eq!(shared.len(), 3);
 
     for answered in &shared {
         assert!(!there.take_shared_answer(&answered.recording, &answered.answer)?);

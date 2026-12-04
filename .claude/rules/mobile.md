@@ -769,6 +769,24 @@ weigh; the ledger still passes it on in its snapshot.
   measures them (`the_peaks_of_a_study_land_on_every_studied_copy_of_the_same_file_and_never_over_peaks_held`,
   `peaks_of_another_encode_judgement_or_layout_are_written_nowhere`,
   `the_peaks_a_phone_kept_are_listed_beside_its_study_with_the_file_it_measured`).
+  **The tempo, key and energy travel as an answer of their own too** (`SharedFeel`, `sync.md`): step
+  46 (`STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC`) gave `studies` the desktop's `felt_under`, `tempo`,
+  `musical_key` (0 to 23, held by a `CHECK`), `key_confidence` and `energy` (0 to 1), all cleared by
+  the `documents_forget_how_they_felt` trigger when a document's `size` or `modified` moves, a study
+  kept before it reading as never felt
+  (`a_catalog_of_before_the_feel_keeps_its_studies_unfelt_and_takes_only_a_key_the_wheel_holds`).
+  `keep_studied` writes the feel its study measured under `FELT_UNDER`, so the pass's study and the
+  analysis pane's both keep it; `land_study` clears it where it replaces a study of another
+  judgement. `feel_to_share` lists a row judged under this build and felt under this `FELT_UNDER` on
+  a document with a kept identity, after its study and peaks, and `take_feel` writes it on every
+  visible copy of that file studied under this judgement whose feel is not already this
+  `FELT_UNDER`'s (`land_feel`), never over one; another method, a key no wheel holds or a figure out
+  of range is settled and written nowhere, and a copy not yet studied takes nothing
+  (`the_feel_of_a_study_lands_on_every_studied_copy_of_the_same_file_and_never_over_a_feel_held`,
+  `a_feel_of_another_encode_another_method_or_a_figure_out_of_range_is_written_nowhere`,
+  `the_feel_a_phone_measured_is_listed_beside_its_study_with_the_file_it_measured`). A phone does not
+  measure the feel alone for a study it kept before the step (`FEATURES.md`): such a study takes one
+  a device tells, or the one the analysis pane measures when it is opened on the song.
   (`a_study_lands_on_every_copy_that_is_the_same_file_and_on_no_other_encode`,
   `a_study_of_another_encode_another_length_or_another_rate_is_never_written`,
   `a_study_never_lands_over_one_at_this_judgement_but_replaces_one_of_another`,
@@ -1222,13 +1240,17 @@ step would move them.
 `search_parity.rs` (test-only) scans a table of songs into a real `resonate-library` catalog, shapes their
 rows by SQL, builds the same songs in the document catalog and asks both every kind of term the grammar
 reads (`added`, `plays` with and without a window, `played`, `year`, `length`, `rate`, `depth`, every
-`Codec`, every `Shape`, each under all five comparisons, ranges, denials and mixes), requiring the same
-songs back from the desktop's SQL and the phones' `term_holds` and `shaped`
-(`the_desktops_sql_and_the_phones_memory_answer_every_term_of_the_grammar_alike`); a `Term` added to one and
-not the other fails there, and the table must ask every kind
-(`the_table_asks_every_kind_of_term_the_grammar_has`) but the feel's `bpm`, `key` and `energy`: the
-phones' catalog keeps no tempo, key or energy, so their `term_holds` answers no song for them, and the
-table leaves them out until it does (`FEATURES.md`). The two reads of a year differ by design (the album's
+`Codec`, every `Shape`, the feel's `bpm`, `key` and `energy` with their `~` forms (a table of songs
+felt, one felt and heard nothing, a few never studied), each under all five comparisons, ranges,
+denials and mixes), requiring the same songs back from the desktop's SQL and the phones' `term_holds`
+and `shaped` (`the_desktops_sql_and_the_phones_memory_answer_every_term_of_the_grammar_alike`); a `Term`
+added to one and not the other fails there, and the table must ask every kind
+(`the_table_asks_every_kind_of_term_the_grammar_has`). The phones read the feel from `Studied`, the
+studies the search keeps in memory under a stamp of their verdicts, agreements and figures, and
+weigh a tempo or an energy against the bounds the desktop binds (`Tempo::read_as`, `Tempo::beside`,
+`Energy::read_as`, compared as the column's `f64`), so a song at a bound falls on the same side
+(`songs_are_found_by_the_tempo_key_and_energy_their_study_heard_and_a_new_feel_is_seen_at_once`).
+The two reads of a year differ by design (the album's
 and the song's own `date`), so the table gives an album one song.
 `every_word_the_phones_show_is_said_through_the_catalog` refuses a prose literal anywhere in the
 crate's sources (`language.md`'s *The checks*). The queue edit tests drive a real engine over
@@ -1537,10 +1559,15 @@ desktop's: the artists are the index's groups (an album artist's songs count for
 `artist:` reads them), not the desktop's `artists` rows; a year is the song's own `date` (its first
 four digits), not the album's release year; and the ranked genres and the genres each artist is filed
 under are the songs' own `genre` tags alone, since the phones keep no enriched `artist_genres`, so a
-genre only an artist's profile names is neither offered nor a kinship; and with no feel kept, no song is
-handed over as a `FeltSong` and the grammar's `bpm:`, `key:` and `energy:` hold none, so *In tune with*,
-*Calm* and *Lively* are never offered (the boundary would name them `KindredArtists` and `SlowBurners`,
-its nearest marks, until it has its own). **A list opened is kept as a
+genre only an artist's profile names is neither offered nor a kinship. The songs felt lately are
+`Searching::felt_lately`: the songs with a key heard most within `OF_LATE` by counted listens, at most
+`SONGS_FELT_OF_LATE_AT_MOST`, each made a `FeltSong` by `FeltSong::kept` as the desktop makes its own,
+so *In tune with*, *Calm* and *Lively* are offered as on the desktop, each with a `SuggestionReason` of
+its own (`InTune`, `Calm`, `Lively`), which Android draws as a piano, a spa and a bolt and iOS as
+`pianokeys`, `leaf.fill` and `bolt.fill`. A study's figures move no index, so the offer is kept under
+the `Studied` it was weighed with too, and a feel landing or measured offers again
+(`songs_heard_lately_with_a_key_are_mixed_from_and_the_calm_and_lively_are_offered_each_with_its_own_reason`).
+**A list opened is kept as a
 playlist that fills itself** by `keep_search_as_playlist(name, search)`: it answers the playlist
 already filling itself from that same search (`playlist_filling_from`, so keeping twice makes one),
 else makes the saved search under the first free `Name`, `Name (2)`, ... (`KeptSearch`: its id and the

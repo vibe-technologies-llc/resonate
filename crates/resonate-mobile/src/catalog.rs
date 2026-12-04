@@ -424,7 +424,17 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     A_RECEIVED_FILE_IS_FORGOTTEN_ONLY_ONCE_REMOVED,
     RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES,
     PEAKS_MEASURED_IN_PLAYING_ARE_KEPT,
+    STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC,
 ];
+
+pub(crate) const STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC: &str = "
+ALTER TABLE studies ADD COLUMN felt_under INTEGER;
+ALTER TABLE studies ADD COLUMN tempo REAL;
+ALTER TABLE studies ADD COLUMN musical_key INTEGER CHECK (musical_key BETWEEN 0 AND 23);
+ALTER TABLE studies ADD COLUMN key_confidence REAL;
+ALTER TABLE studies ADD COLUMN energy REAL CHECK (energy BETWEEN 0 AND 1);
+CREATE TRIGGER documents_forget_how_they_felt AFTER UPDATE OF size, modified ON documents WHEN old.size IS NOT new.size OR old.modified IS NOT new.modified BEGIN UPDATE studies SET felt_under = NULL, tempo = NULL, musical_key = NULL, key_confidence = NULL, energy = NULL WHERE track = new.id; END;
+";
 
 pub(crate) const PEAKS_MEASURED_IN_PLAYING_ARE_KEPT: &str = "
 CREATE TABLE measured_peaks (
@@ -2188,6 +2198,90 @@ mod tests {
 
         assert_eq!(peaks("one.flac"), None);
         assert_eq!(peaks("many.flac"), Some(472));
+
+        drop(held);
+        drop(opened);
+
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_catalog_of_before_the_feel_keeps_its_studies_unfelt_and_takes_only_a_key_the_wheel_holds()
+    {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!("resonate-mobile-felt-{unique}.sqlite"));
+        let connection = Connection::open(&path).expect("a database");
+
+        connection
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("the fold");
+        refolding_on(&connection).expect("the refold");
+
+        let before = laid_before(STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC);
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier version");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
+                 VALUES ('content://music/one.flac', 'one.flac', 'One', 'A', 'B', 1000, 44100, 'flac', 10, 1700000000123);
+                 INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, studied, studied_under)
+                 SELECT id, 'genuine', 0.5, 0.1, 0.5, 0, 1, 1 FROM documents",
+            )
+            .expect("a study of before");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                u32::try_from(before).expect("a count"),
+            )
+            .expect("its stamp");
+        drop(connection);
+
+        let opened = Catalog::open(&path).expect("migrated");
+        let held = opened.0.lock();
+
+        let kept: (
+            String,
+            f64,
+            Option<i64>,
+            Option<f64>,
+            Option<i64>,
+            Option<f64>,
+        ) = held
+            .query_row(
+                "SELECT verdict, peak, felt_under, tempo, musical_key, energy FROM studies",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                    ))
+                },
+            )
+            .expect("the study of before");
+        let no_such_key = held.execute("UPDATE studies SET musical_key = 24", []);
+        let felt = held.execute(
+            "UPDATE studies SET felt_under = 1, tempo = 126.0, musical_key = 21, key_confidence = 0.7, energy = 0.5",
+            [],
+        );
+
+        assert_eq!(kept, ("genuine".to_owned(), 0.5, None, None, None, None));
+        assert!(no_such_key.is_err());
+        assert_eq!(felt.ok(), Some(1));
 
         drop(held);
         drop(opened);

@@ -431,6 +431,28 @@ pub(crate) fn write_feel(tx: &Transaction<'_>, track: TrackId, feel: &Feel) -> R
     Ok(changed > 0)
 }
 
+pub(crate) fn land_feel(tx: &Transaction<'_>, track: TrackId, feel: &Feel) -> Result<bool> {
+    let (tempo, musical_key, key_confidence, energy) = feel_columns(feel);
+
+    let changed = tx
+        .execute(
+            "UPDATE track_studies
+                SET felt_under = ?1, tempo = ?2, musical_key = ?3, key_confidence = ?4, energy = ?5
+              WHERE track_id = ?6 AND studied_under = ?7 AND coalesce(felt_under, -1) != ?1",
+            params![
+                i64::from(FELT_UNDER),
+                tempo,
+                musical_key,
+                key_confidence,
+                energy,
+                track.get().cast_signed(),
+                i64::from(JUDGED_UNDER)
+            ],
+        )
+        .map_err(|source| Error::store(StoreOp::Update, source))?;
+    Ok(changed > 0)
+}
+
 pub(crate) fn loudest_kept(connection: &Connection, gains: &BandGains) -> Result<Loudest> {
     let mut statement = connection
         .prepare_cached("SELECT band_peaks FROM track_studies WHERE length(band_peaks) IN (?1, ?2)")

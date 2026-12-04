@@ -778,7 +778,9 @@ could change (stored studies and kept analyses are weighed against it).
   which is measured alone (`ToStudy::unmeasured`) and never studied again for it, or one whose
   tempo, key and energy were measured under no `FELT_UNDER` or another, which `felt_now` measures
   alone through `feel` (`ToStudy::unfelt`, `a_study_keeps_its_feel_over_a_reopen_and_one_kept_without_it_is_felt_alone`;
-  a study landed by sync, which carries no bands' peaks and no feel, takes both decodes once).
+  a study landed by sync is followed by its peaks and its feel as answers of their own, `sync.md`,
+  so it takes neither decode; one from a build that sends neither takes both decodes once:
+  `a_study_landed_with_its_feel_is_not_felt_again_and_one_landed_without_it_is_felt_alone`).
   `felt_under`, `tempo`, `musical_key`, `key_confidence` and `energy` hold them, a NULL `felt_under`
   meaning never measured and a NULL figure measured and not heard (no steady pulse, no key, silence). The list says only *whether* a print is kept
   (`ToStudy::print_held`); the worker reads it on taking the row (`Library::print_held`), so prints

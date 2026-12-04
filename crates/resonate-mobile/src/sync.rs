@@ -1779,6 +1779,7 @@ impl Catalog for DocumentCatalog {
 
         learnt.extend(self.studies_to_share(mark, most)?);
         learnt.extend(self.band_peaks_to_share(mark, most)?);
+        learnt.extend(self.feel_to_share(mark, most)?);
         learnt.sort_by_key(|learnt| (learnt.at, learnt.id));
         learnt.truncate(most);
         Ok(learnt)
@@ -1794,6 +1795,7 @@ impl Catalog for DocumentCatalog {
             Answer::Lyrics(lyrics) => self.take_lyrics(recording, lyrics),
             Answer::Study(study) => self.take_study(study),
             Answer::BandPeaks(peaks) => self.take_band_peaks(peaks),
+            Answer::Feel(feel) => self.take_feel(feel),
             Answer::Release(_) => Ok(true),
         }
     }

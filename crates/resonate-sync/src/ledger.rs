@@ -56,6 +56,7 @@ const ANSWER_OF_LYRICS: i64 = 0;
 const ANSWER_OF_A_STUDY: i64 = 1;
 const ANSWER_OF_A_RELEASE: i64 = 2;
 const ANSWER_OF_BAND_PEAKS: i64 = 3;
+const ANSWER_OF_A_FEEL: i64 = 4;
 
 const V1: &str = "
 CREATE TABLE state (
@@ -364,6 +365,7 @@ impl AnswerSlot {
             Answer::Release(_) => (ANSWER_OF_A_RELEASE, Vec::new()),
             Answer::Study(study) => (ANSWER_OF_A_STUDY, Self::slot_of(study.file)),
             Answer::BandPeaks(peaks) => (ANSWER_OF_BAND_PEAKS, Self::slot_of(peaks.file)),
+            Answer::Feel(feel) => (ANSWER_OF_A_FEEL, Self::slot_of(feel.file)),
         };
         Self {
             key: recording.key(),

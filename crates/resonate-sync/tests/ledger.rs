@@ -7,8 +7,8 @@ use std::{
 };
 
 use resonate_core::{
-    Answer, Figure, Link, Mbid, Recording, SharedBandPeaks, SharedCredit, SharedLyrics,
-    SharedMedium, SharedRelease, SharedStudy, SharedTrack, WholeFile,
+    Answer, Figure, Link, Mbid, Recording, SharedBandPeaks, SharedCredit, SharedFeel, SharedKey,
+    SharedLyrics, SharedMedium, SharedRelease, SharedStudy, SharedTrack, WholeFile,
 };
 use resonate_sync::{
     Catalog, Change, Follow, Handoff, Ledger, LocalListen, LocalPlaylistId, Me, Platform, Resumed,
@@ -1765,6 +1765,23 @@ fn peaked(packets: u64) -> Answer {
     })
 }
 
+fn felt(packets: u64) -> Answer {
+    Answer::Feel(SharedFeel {
+        file: WholeFile {
+            packets,
+            frames: 7_938_000,
+            rate: 44_100,
+        },
+        felt_under: 1,
+        tempo: Some(Figure::of(126.2)),
+        key: Some(SharedKey {
+            code: 21,
+            confidence: Figure::of(0.7),
+        }),
+        energy: Some(Figure::of(0.55)),
+    })
+}
+
 fn answers_in(changes: &[Change]) -> usize {
     changes
         .iter()
@@ -2155,6 +2172,29 @@ fn the_peaks_of_a_study_travel_as_an_answer_of_their_own_beside_it_and_are_not_s
 
     assert_eq!(answers_in(&told), 2);
     assert_eq!(phone.shelf.answers_of("A"), [studied(42), peaked(42)]);
+    assert_eq!(answers_in(&phone.send()), 0);
+    assert_eq!(answers_in(&desk.send()), 0);
+}
+
+#[test]
+fn the_feel_of_a_study_travels_as_an_answer_of_its_own_beside_it_and_is_not_sent_back() {
+    let mut desk = Device::new("Desk", &["A"]);
+    let mut phone = Device::new("Phone", &["A"]);
+
+    desk.shelf.answer_here("A", studied(42));
+    desk.shelf.answer_here("A", peaked(42));
+    desk.shelf.answer_here("A", felt(42));
+    desk.shelf.answer_here("A", felt(43));
+
+    let told = desk.send();
+
+    phone.receive(&told);
+
+    assert_eq!(answers_in(&told), 4);
+    assert_eq!(
+        phone.shelf.answers_of("A"),
+        [studied(42), peaked(42), felt(42), felt(43)]
+    );
     assert_eq!(answers_in(&phone.send()), 0);
     assert_eq!(answers_in(&desk.send()), 0);
 }

@@ -268,7 +268,8 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
     generic over how a query is weighed) are public and take plain readings, not a connection: a
     `Filing` (`Filing::of`, from the albums' years with their song counts, the genres with theirs,
     the genres of each year and a `Kinship`: artists filed with their genres), the `FeltSong`s
-    (none from the phones, whose catalog keeps no feel, so they offer no list by it), `ArtistHeard`s
+    (the phones read theirs from their own studies, `FeltSong::kept` making one of a title, a key
+    code and a tempo on both sides), `ArtistHeard`s
     (`artists_as_heard` sorts them), the artists heard lately (`artists_heard_lately`) and the genres
     played most (`genres_ranked_by`). The desktop fills them from SQL (`Filing::read`,
     `what_you_play`); the phones' document catalog fills them from its search index
@@ -2757,7 +2758,8 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   enrichment studies every song, and taking a tagger's figure where no study stood would make one
   term answer two methods that disagree (a tag's key may be any spelling, a tag's tempo the half a
   listener tapped); reading them would also mean a new column and every file probed again. The phones'
-  catalog keeps no feel, so their `term_holds` answers no song for these (`FEATURES.md`)
+  `term_holds` answers them from the same columns of their own studies, with the same bounds
+  (`mobile.md`'s *Checks*)
   (`a_tempo_is_searched_in_whole_beats_by_bound_range_or_neighbour`,
   `a_key_is_searched_by_its_name_its_place_on_a_wheel_or_with_its_neighbours`,
   `an_energy_is_searched_out_of_ten_as_a_study_shows_it`,

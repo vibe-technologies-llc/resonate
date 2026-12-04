@@ -1,6 +1,9 @@
 use std::{fs, path::Path, sync::Arc, time::Duration};
 
-use resonate_core::{FrameSpan, Frames, MediaLocation, SourceId};
+use resonate_core::{
+    Answer, AnswersMark, Energy, Feel, FrameSpan, Frames, MediaLocation, MusicalKey, SharedFeel,
+    SourceId, Tempo, Tonality,
+};
 use resonate_library::{
     AlbumQuery, BETTERED_AFTER, ChosenVersion, CoverArt, CoverSource, Cut, EnrichOptions, Error,
     Fingerprinters, ImageFormat, Library, Link, LookupOp, LyricText, LyricsAhead, Played,
@@ -1586,6 +1589,89 @@ fn a_study_keeps_its_feel_over_a_reopen_and_one_kept_without_it_is_felt_alone() 
         Some(studied),
         "the feel measured alone differs from the study's"
     );
+    Ok(())
+}
+
+#[test]
+fn a_study_landed_with_its_feel_is_not_felt_again_and_one_landed_without_it_is_felt_alone()
+-> Result<()> {
+    let tree = Tree::new();
+    let file = tree.write("1.wav", &Wav::new().frames(4 * RATE as usize).build());
+    let location = MediaLocation::local(&file);
+    let here = Library::open(&tree.path().join("here.db"))?;
+    let there = Library::open(&tree.path().join("there.db"))?;
+    let elsewhere = Library::open(&tree.path().join("elsewhere.db"))?;
+    let told_otherwise = Feel {
+        tempo: Tempo::from_bpm(99.0),
+        key: MusicalKey::parse("F#").map(|key| Tonality {
+            key,
+            confidence: 0.5,
+        }),
+        energy: Energy::from_fraction(0.25),
+    };
+
+    scan(&here, &options(&tree))?;
+    scan(&there, &options(&tree))?;
+    scan(&elsewhere, &options(&tree))?;
+    enrich(&here, &Arc::new(Fake::new(Canned::default())), false)?;
+
+    let measured = here
+        .study_of(&location, None)?
+        .and_then(|(_, studied)| studied.feel)
+        .expect("the feel the study measured");
+    let shared: Vec<Answer> = here
+        .answers_to_share(AnswersMark::default(), 10)?
+        .into_iter()
+        .map(|answered| match answered.answer {
+            Answer::Feel(feel) => {
+                Answer::Feel(SharedFeel::of(feel.file, feel.felt_under, &told_otherwise))
+            }
+            answer => answer,
+        })
+        .collect();
+    let recording = here
+        .answers_to_share(AnswersMark::default(), 10)?
+        .first()
+        .map(|answered| answered.recording.clone())
+        .expect("an answer");
+
+    for answer in &shared {
+        assert!(there.take_shared_answer(&recording, answer)?);
+    }
+    for answer in shared
+        .iter()
+        .filter(|answer| !matches!(answer, Answer::Feel(_)))
+    {
+        assert!(elsewhere.take_shared_answer(&recording, answer)?);
+    }
+
+    let felt_on_landing = |library: &Library| -> Result<Option<Feel>> {
+        Ok(library
+            .study_of(&location, None)?
+            .and_then(|(_, studied)| studied.feel))
+    };
+    let landed_with = felt_on_landing(&there)?;
+    let landed_without = felt_on_landing(&elsewhere)?;
+
+    enrich(&there, &Arc::new(Fake::new(Canned::default())), false)?;
+    enrich(&elsewhere, &Arc::new(Fake::new(Canned::default())), false)?;
+
+    assert_ne!(measured, told_otherwise);
+    assert_eq!(
+        shared
+            .iter()
+            .filter(|answer| matches!(answer, Answer::Feel(_)))
+            .count(),
+        1
+    );
+    assert_eq!(landed_with, Some(told_otherwise));
+    assert_eq!(landed_without, None);
+    assert_eq!(
+        felt_on_landing(&there)?,
+        Some(told_otherwise),
+        "a feel landed by sync was measured again"
+    );
+    assert_eq!(felt_on_landing(&elsewhere)?, Some(measured));
     Ok(())
 }
 

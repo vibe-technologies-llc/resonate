@@ -5,10 +5,10 @@ use std::{
 
 use resonate_analysis::{
     BAND_PEAKS_BYTES, BAND_PEAKS_BYTES_BEFORE_TOGETHER, BANDS, BandFigures, BandGains, BandPeaks,
-    Cut, JUDGED_UNDER, LossyGuess, Loudest, Study,
+    Cut, FELT_UNDER, JUDGED_UNDER, LossyGuess, Loudest, Study,
 };
 use resonate_codec::{MediaInfo, Scanned};
-use resonate_core::{Calendar, Chromaprint};
+use resonate_core::{Calendar, Chromaprint, Feel};
 use resonate_library::{Agreement, HeardAs, LyricsAhead};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
@@ -37,6 +37,7 @@ struct Figures<'a> {
     band_peaks: [u8; BAND_PEAKS_BYTES],
     print: Option<&'a Chromaprint>,
     measured: Measured,
+    feel: &'a Feel,
 }
 
 struct Measured {
@@ -47,6 +48,24 @@ struct Measured {
     declared_bits: Option<u8>,
     loudness_range: Option<f32>,
     mono_as_stereo: bool,
+}
+
+struct FeltColumns {
+    tempo: Option<f64>,
+    musical_key: Option<i64>,
+    key_confidence: Option<f64>,
+    energy: Option<f64>,
+}
+
+impl FeltColumns {
+    fn of(feel: &Feel) -> Self {
+        Self {
+            tempo: feel.tempo.map(|tempo| f64::from(tempo.bpm())),
+            musical_key: feel.key.map(|heard| i64::from(heard.key.code())),
+            key_confidence: feel.key.map(|heard| f64::from(heard.confidence)),
+            energy: feel.energy.map(|energy| f64::from(energy.fraction())),
+        }
+    }
 }
 
 pub(crate) struct LandedStudy<'a> {
@@ -68,13 +87,13 @@ pub(crate) struct LandedStudy<'a> {
     pub(crate) mono_as_stereo: bool,
 }
 
-const STUDY_UPSERT: &str = "INSERT INTO studies (track, verdict, peak, rms, true_peak, loudness, dynamic_range, clipped, bits, band_levels, studied, studied_under, cutoff_hz, cutoff_drop, lossy_guess, upsampled_from, declared_bits, loudness_range, mono_as_stereo, print, print_length, band_peaks)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
-     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, print = coalesce(studies.print, excluded.print), print_length = coalesce(studies.print_length, excluded.print_length), band_peaks = excluded.band_peaks";
+const STUDY_UPSERT: &str = "INSERT INTO studies (track, verdict, peak, rms, true_peak, loudness, dynamic_range, clipped, bits, band_levels, studied, studied_under, cutoff_hz, cutoff_drop, lossy_guess, upsampled_from, declared_bits, loudness_range, mono_as_stereo, print, print_length, band_peaks, felt_under, tempo, musical_key, key_confidence, energy)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)
+     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, print = coalesce(studies.print, excluded.print), print_length = coalesce(studies.print_length, excluded.print_length), band_peaks = excluded.band_peaks, felt_under = excluded.felt_under, tempo = excluded.tempo, musical_key = excluded.musical_key, key_confidence = excluded.key_confidence, energy = excluded.energy";
 
 const LANDED_STUDY: &str = "INSERT INTO studies (track, verdict, peak, rms, true_peak, loudness, dynamic_range, clipped, bits, band_levels, studied, studied_under, cutoff_hz, cutoff_drop, lossy_guess, upsampled_from, declared_bits, loudness_range, mono_as_stereo)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
-     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, agreement = NULL, print = NULL, print_length = NULL, recognised = NULL, heard_as = NULL, heard_score = NULL, heard_title = NULL, heard_artist = NULL
+     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, agreement = NULL, print = NULL, print_length = NULL, recognised = NULL, heard_as = NULL, heard_score = NULL, heard_title = NULL, heard_artist = NULL, felt_under = NULL, tempo = NULL, musical_key = NULL, key_confidence = NULL, energy = NULL
      WHERE studies.studied_under IS NOT NULL AND studies.studied_under <> excluded.studied_under";
 
 type StoredLyrics = (Option<String>, Option<String>, String);
@@ -498,12 +517,14 @@ impl Catalog {
                     loudness_range: study.loudness.range,
                     mono_as_stereo: study.levels.stereo.is_some_and(|stereo| stereo.identical),
                 },
+                feel: &study.feel,
             },
         )
     }
 
     fn keep_figures(&self, id: u64, figures: Figures<'_>) -> Result<()> {
         let measured = &figures.measured;
+        let felt = FeltColumns::of(figures.feel);
         let connection = self.0.lock();
 
         connection
@@ -532,6 +553,11 @@ impl Catalog {
                     figures.print.map(Chromaprint::encoded),
                     figures.print.map(print_seconds),
                     figures.band_peaks.as_slice(),
+                    i64::from(FELT_UNDER),
+                    felt.tempo,
+                    felt.musical_key,
+                    felt.key_confidence,
+                    felt.energy,
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -654,6 +680,31 @@ impl Catalog {
                     peaks,
                     i64::from(JUDGED_UNDER),
                     BAND_PEAKS_BYTES as i64
+                ],
+            )
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+        Ok(landed > 0)
+    }
+
+    pub(crate) fn land_feel(&self, id: u64, feel: &Feel) -> Result<bool> {
+        let felt = FeltColumns::of(feel);
+
+        let landed = self
+            .0
+            .lock()
+            .execute(
+                "UPDATE studies
+                    SET felt_under = ?2, tempo = ?3, musical_key = ?4, key_confidence = ?5,
+                        energy = ?6
+                  WHERE track = ?1 AND studied_under = ?7 AND coalesce(felt_under, -1) != ?2",
+                params![
+                    id as i64,
+                    i64::from(FELT_UNDER),
+                    felt.tempo,
+                    felt.musical_key,
+                    felt.key_confidence,
+                    felt.energy,
+                    i64::from(JUDGED_UNDER)
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;

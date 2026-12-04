@@ -33,7 +33,7 @@ const ARTISTS_TO_GO_BACK_TO_IN_TURN: usize = 2;
 const UNHEARD_GENRES: usize = 2;
 const KINDRED_ARTISTS_AT_MOST: usize = 6;
 const IN_TUNE_IN_TURN: usize = 2;
-const SONGS_FELT_OF_LATE_AT_MOST: i64 = 6;
+pub const SONGS_FELT_OF_LATE_AT_MOST: i64 = 6;
 const CALM_AT_MOST: u8 = 4;
 const LIVELY_AT_LEAST: u8 = 7;
 
@@ -530,6 +530,16 @@ pub struct FeltSong {
     pub tempo: Option<Tempo>,
 }
 
+impl FeltSong {
+    pub fn kept(title: &str, key_code: i64, bpm: Option<f64>) -> Option<Self> {
+        Some(Self {
+            title: title.trim().to_owned(),
+            key: MusicalKey::from_code(u8::try_from(key_code).ok()?)?,
+            tempo: bpm.and_then(|bpm| Tempo::from_bpm(bpm as f32)),
+        })
+    }
+}
+
 pub(crate) fn songs_felt_lately(inner: &Inner, now: SystemTime) -> Result<Vec<FeltSong>> {
     let of_late = store::to_nanos(now.checked_sub(OF_LATE).unwrap_or(UNIX_EPOCH));
 
@@ -551,13 +561,7 @@ pub(crate) fn songs_felt_lately(inner: &Inner, now: SystemTime) -> Result<Vec<Fe
 
         Ok(felt
             .into_iter()
-            .filter_map(|(title, code, tempo)| {
-                Some(FeltSong {
-                    title: title.trim().to_owned(),
-                    key: MusicalKey::from_code(u8::try_from(code).ok()?)?,
-                    tempo: tempo.and_then(|bpm| Tempo::from_bpm(bpm as f32)),
-                })
-            })
+            .filter_map(|(title, code, tempo)| FeltSong::kept(&title, code, tempo))
             .collect())
     })
 }

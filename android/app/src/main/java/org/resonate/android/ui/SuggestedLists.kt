@@ -3,6 +3,7 @@ package org.resonate.android.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.PlayDisabled
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Category
@@ -13,9 +14,11 @@ import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Piano
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Timer
@@ -95,6 +98,9 @@ val SuggestionReason.icon: ImageVector
             SuggestionReason.SHORT_AND_SHARP -> Icons.Rounded.Timer
             SuggestionReason.SURROUND,
             SuggestionReason.MONO -> Icons.Rounded.SurroundSound
+            SuggestionReason.IN_TUNE -> Icons.Rounded.Piano
+            SuggestionReason.CALM -> Icons.Rounded.Spa
+            SuggestionReason.LIVELY -> Icons.Rounded.Bolt
         }
 
 private const val MILLIS_PER_SECOND = 1_000

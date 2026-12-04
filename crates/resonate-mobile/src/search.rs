@@ -1,6 +1,7 @@
 use std::{
     cmp::{Ordering, Reverse},
     collections::{HashMap, HashSet},
+    ops::Range,
     sync::{Arc, OnceLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -8,10 +9,11 @@ use std::{
 use parking_lot::Mutex;
 use resonate_analysis::Verdict;
 use resonate_codec::Codec;
-use resonate_core::{folded_letters, is_lettered};
+use resonate_core::{Energy, MusicalKey, Tempo, folded_letters, is_lettered};
 use resonate_library::{
-    Agreement, ArtistHeard, Column, Compare, Condition, Direction, Grain, Reach, SavedQuery,
-    Search, Shape, SortOrder, Spellings, Term, disc_in_folder,
+    Agreement, ArtistHeard, Column, Compare, Condition, Direction, FeltSong, Grain, Reach,
+    SONGS_FELT_OF_LATE_AT_MOST, SavedQuery, Search, Shape, SortOrder, Spellings, Term,
+    disc_in_folder,
 };
 use rusqlite::{Connection, params};
 
@@ -485,6 +487,40 @@ impl Searching {
             .map_err(read_error)
     }
 
+    pub(crate) fn felt_lately(&self, catalog: &Catalog, since: i64) -> Result<Vec<FeltSong>> {
+        let connection = catalog.0.lock();
+        let mut felt = connection
+            .prepare_cached(
+                "SELECT d.title, s.musical_key, s.tempo, sum(l.heard_ms) AS heard
+                   FROM listens l
+                   JOIN documents d ON d.id = l.track
+                   JOIN studies s ON s.track = d.id
+                  WHERE l.counted = 1 AND l.began >= ?1 AND d.missing = 0
+                    AND s.musical_key IS NOT NULL AND trim(d.title) <> ''
+                  GROUP BY d.id
+                  ORDER BY heard DESC, d.id
+                  LIMIT ?2",
+            )
+            .map_err(read_error)?;
+
+        let rows = felt
+            .query_map(params![since, SONGS_FELT_OF_LATE_AT_MOST], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<f64>>(2)?,
+                ))
+            })
+            .map_err(read_error)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(read_error)?;
+
+        Ok(rows
+            .into_iter()
+            .filter_map(|(title, code, bpm)| FeltSong::kept(&title, code, bpm))
+            .collect())
+    }
+
     pub(crate) fn saved_page(
         &self,
         catalog: &Catalog,
@@ -795,7 +831,7 @@ impl Searching {
         Ok(asking)
     }
 
-    fn studied_by(&self, catalog: &Catalog) -> Result<Arc<Studied>> {
+    pub(crate) fn studied_by(&self, catalog: &Catalog) -> Result<Arc<Studied>> {
         let connection = catalog.0.lock();
         let stamp =
             Studied::stamp_of(&connection).map_err(|source| Error::store(StoreOp::Read, source))?;
@@ -1238,6 +1274,11 @@ fn is_studied(term: Term) -> bool {
     matches!(
         term,
         Term::Shape(Shape::Fake | Shape::Suspect | Shape::Misnamed)
+            | Term::Tempo { .. }
+            | Term::TempoBeside { .. }
+            | Term::Key { .. }
+            | Term::KeyBeside { .. }
+            | Term::Energy { .. }
     )
 }
 
@@ -1276,11 +1317,49 @@ fn term_holds(term: Term, row: &Row, now: i64, studied: Option<&Studied>) -> boo
             .is_some_and(|held| compared(compare, held, u32::from(bits))),
         Term::Codec(codec) => row.codec == codec,
         Term::Shape(shape) => shaped(shape, row, studied),
-        Term::Tempo { .. }
-        | Term::TempoBeside { .. }
-        | Term::Key { .. }
-        | Term::KeyBeside { .. }
-        | Term::Energy { .. } => false,
+        Term::Tempo { compare, bpm } => felt(studied, row, |felt| {
+            felt.tempo
+                .is_some_and(|tempo| within_bounds(tempo, compare, Tempo::read_as(u32::from(bpm))))
+        }),
+        Term::TempoBeside { bpm } => felt(studied, row, |felt| {
+            felt.tempo.is_some_and(|tempo| {
+                Tempo::beside(u32::from(bpm))
+                    .into_iter()
+                    .any(|near| tempo >= f64::from(near.start) && tempo < f64::from(near.end))
+            })
+        }),
+        Term::Key { key, .. } => felt(studied, row, |felt| felt.key == Some(key.code())),
+        Term::KeyBeside { key, .. } => felt(studied, row, |felt| {
+            felt.key.is_some_and(|held| {
+                [key]
+                    .into_iter()
+                    .chain(key.neighbours())
+                    .map(MusicalKey::code)
+                    .any(|code| code == held)
+            })
+        }),
+        Term::Energy { compare, level } => felt(studied, row, |felt| {
+            felt.energy
+                .is_some_and(|energy| within_bounds(energy, compare, Energy::read_as(level)))
+        }),
+    }
+}
+
+fn felt(studied: Option<&Studied>, row: &Row, holds: impl Fn(&Felt) -> bool) -> bool {
+    studied
+        .and_then(|studied| studied.felt.get(&row.track.id))
+        .is_some_and(holds)
+}
+
+fn within_bounds(held: f64, compare: Compare, read_as: Range<f32>) -> bool {
+    let (from, past) = (f64::from(read_as.start), f64::from(read_as.end));
+
+    match compare {
+        Compare::Below => held < from,
+        Compare::AtMost => held < past,
+        Compare::Exactly => held >= from && held < past,
+        Compare::AtLeast => held >= from,
+        Compare::Above => held >= past,
     }
 }
 
@@ -1879,26 +1958,63 @@ struct Stored {
     added: Option<i64>,
 }
 
-struct Studied {
+pub(crate) struct Studied {
     stamp: StudiedStamp,
     fake: HashSet<u64>,
     suspect: HashSet<u64>,
     misnamed: HashSet<u64>,
+    felt: HashMap<u64, Felt>,
 }
 
-type StudiedStamp = (i64, i64, i64, i64);
+struct Felt {
+    tempo: Option<f64>,
+    key: Option<u8>,
+    energy: Option<f64>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct StudiedStamp {
+    judged: (i64, i64, i64, i64),
+    felt: (f64, f64, f64),
+}
 
 impl Studied {
     fn stamp_of(connection: &Connection) -> rusqlite::Result<StudiedStamp> {
         connection.query_row(
-            "SELECT count(*), coalesce(sum(CASE verdict WHEN ?1 THEN track ELSE 0 END), 0), coalesce(sum(CASE verdict WHEN ?2 THEN track ELSE 0 END), 0), coalesce(sum(CASE agreement WHEN ?3 THEN track ELSE 0 END), 0) FROM studies",
+            "SELECT count(*), coalesce(sum(CASE verdict WHEN ?1 THEN track ELSE 0 END), 0), coalesce(sum(CASE verdict WHEN ?2 THEN track ELSE 0 END), 0), coalesce(sum(CASE agreement WHEN ?3 THEN track ELSE 0 END), 0), total(track * tempo), total(track * (musical_key + 1)), total(track * energy) FROM studies",
             params![
                 Verdict::Fake.as_str(),
                 Verdict::Suspect.as_str(),
                 Agreement::Disagrees.as_str()
             ],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| {
+                Ok(StudiedStamp {
+                    judged: (row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?),
+                    felt: (row.get(4)?, row.get(5)?, row.get(6)?),
+                })
+            },
         )
+    }
+
+    fn felt_of(connection: &Connection) -> rusqlite::Result<HashMap<u64, Felt>> {
+        connection
+            .prepare(
+                "SELECT track, tempo, musical_key, energy FROM studies
+                  WHERE tempo IS NOT NULL OR musical_key IS NOT NULL OR energy IS NOT NULL",
+            )?
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)? as u64,
+                    Felt {
+                        tempo: row.get(1)?,
+                        key: row
+                            .get::<_, Option<i64>>(2)?
+                            .and_then(|code| u8::try_from(code).ok()),
+                        energy: row.get(3)?,
+                    },
+                ))
+            })?
+            .collect()
     }
 
     fn read(connection: &Connection, stamp: StudiedStamp) -> rusqlite::Result<Self> {
@@ -1930,6 +2046,7 @@ impl Studied {
             fake: held(Verdict::Fake),
             suspect: held(Verdict::Suspect),
             misnamed,
+            felt: Self::felt_of(connection)?,
         })
     }
 }
@@ -2768,6 +2885,67 @@ mod tests {
         assert_eq!(titles(&suspect.tracks), vec!["Money"]);
         assert_eq!(not_fake.track_count, 8);
         assert_eq!(titles(&fake_again.tracks), vec!["Lúna"]);
+    }
+
+    #[test]
+    fn songs_are_found_by_the_tempo_key_and_energy_their_study_heard_and_a_new_feel_is_seen_at_once()
+     {
+        let catalog = library();
+        let feeling = |title: &str, bpm: Option<f64>, key: Option<&str>, energy: Option<f64>| {
+            catalog
+                .0
+                .lock()
+                .execute(
+                    "INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, felt_under, tempo, musical_key, key_confidence, energy)
+                     SELECT id, 'genuine', 0.5, 0.1, 0.5, 0, 1, ?2, ?3, 0.5, ?4 FROM documents WHERE title = ?1
+                     ON CONFLICT(track) DO UPDATE SET tempo = excluded.tempo, musical_key = excluded.musical_key, energy = excluded.energy",
+                    params![
+                        title,
+                        bpm,
+                        key.and_then(MusicalKey::parse).map(MusicalKey::code),
+                        energy
+                    ],
+                )
+                .expect("a feel");
+        };
+        let searching = Searching::default();
+
+        let searched = |text: &str| {
+            let mut found: Vec<String> = searching
+                .search(&catalog, text, 100)
+                .expect("a search")
+                .tracks
+                .into_iter()
+                .map(|track| track.title)
+                .collect();
+
+            found.sort_unstable();
+            found
+        };
+
+        feeling("Time", Some(124.4), Some("Am"), Some(0.85));
+        feeling("Money", Some(61.8), Some("C"), Some(0.2));
+        feeling("Lúna", None, None, None);
+
+        let at_124 = searched("bpm:124");
+        let beside_124 = searched("bpm:~124");
+        let a_minor = searched("key:Am");
+        let beside_a_minor = searched("key:~8A");
+        let lively = searched("energy:>=7");
+        let calm = searched("energy:<=4");
+        let not_at_124 = searched("-bpm:124").len();
+
+        feeling("Lúna", Some(128.0), Some("Em"), Some(0.95));
+
+        assert_eq!(at_124, vec!["Time"]);
+        assert_eq!(beside_124, vec!["Money", "Time"]);
+        assert_eq!(a_minor, vec!["Time"]);
+        assert_eq!(beside_a_minor, vec!["Money", "Time"]);
+        assert_eq!(lively, vec!["Time"]);
+        assert_eq!(calm, vec!["Money"]);
+        assert_eq!(not_at_124, 8);
+        assert_eq!(searched("energy:>=7"), vec!["Lúna", "Time"]);
+        assert_eq!(searched("key:~8A bpm:~124"), vec!["Lúna", "Money", "Time"]);
     }
 
     #[test]

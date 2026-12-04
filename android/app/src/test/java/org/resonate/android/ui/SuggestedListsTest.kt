@@ -60,6 +60,21 @@ class SuggestedListsTest {
     }
 
     @Test
+    fun theListsByFeelEachDrawAMarkOfTheirOwn() {
+        val marks =
+            listOf(
+                    SuggestionReason.IN_TUNE,
+                    SuggestionReason.CALM,
+                    SuggestionReason.LIVELY,
+                    SuggestionReason.KINDRED_ARTISTS,
+                    SuggestionReason.SLOW_BURNERS,
+                )
+                .map { it.icon }
+
+        assertEquals(marks.size, marks.toSet().size)
+    }
+
+    @Test
     fun homeShowsAtMostTwelveLists() {
         val lists = (0 until 30).map { list("List $it", SuggestionShelf.FOR_YOU) }
 

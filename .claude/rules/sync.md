@@ -445,7 +445,26 @@ platforms; the catalog seam stays thin.
   `the_peaks_of_two_encodes_of_a_song_are_two_answers`). The catalog lists the peaks right after
   the study they belong to and lands them only on a copy of the same file already holding a study
   at this `JUDGED_UNDER`, never over peaks it holds; peaks measured alone later keep the study's
-  `studied` stamp, so only a device pairing afresh is told them. A kind a later build adds skips
+  `studied` stamp, so only a device pairing afresh is told them. **The tempo, key and energy travel
+  the same way**, as `SharedFeel` (kind 4: the same `WholeFile`, the `FELT_UNDER` they were measured
+  under, then an optional tempo `Figure` in beats a minute, an optional key, its code from 0 to 23
+  as `MusicalKey::code` numbers it and its confidence, and an optional energy, the fraction a study
+  keeps), so a build without kind 4 takes the study and skips its feel, carrying it unread
+  (`the_feel_of_a_study_reads_back_beside_it_and_a_build_knowing_no_feel_takes_the_study_alone`),
+  and the ledger keeps it as a row of its own, kind 4 and the file
+  (`the_feel_of_a_study_travels_as_an_answer_of_its_own_beside_it_and_is_not_sent_back`). A feel
+  measured and not heard travels too, every figure none, since it still spares a decode.
+  `SharedFeel::of` and `SharedFeel::feel` are core's, so both catalogs read it alike: a feel under
+  another `FELT_UNDER`, a key no wheel holds or a figure out of range is settled and written nowhere
+  (`a_shared_feel_reads_back_as_the_feel_it_was_made_from_and_a_figure_out_of_range_reads_as_none`).
+  It lands as the peaks do, on a copy of the same file holding a study at this `JUDGED_UNDER` and
+  never over a feel measured under this `FELT_UNDER`, so a study landed with its feel is not felt
+  again alone (`library.md`, `analysis.md`), and one from a build that sends none is felt alone as
+  before. A feel measured alone later keeps the study's `studied` stamp, as peaks do. The fifth
+  kind made `AnswerKind::id_of_row` count five kinds where it counted four; a mark kept under four
+  may list again rows of its instant it had listed, but never skips one it had not reached
+  (`a_mark_kept_while_four_kinds_shared_the_ids_still_lists_every_row_it_had_not_reached`), and
+  what is read again is not owed, its encoding unchanged. A kind a later build adds skips
   the change, as an unknown tag does, and the change is kept unread to carry forward
   (`an_answer_of_a_kind_a_later_build_adds_is_skipped_and_the_rest_read`), so a build reading only
   lyrics and studies skips a release whole
@@ -724,7 +743,7 @@ Failures are a `Refused` the implementation logs (errors.md: no boxed error). **
 (`takes_answers`, `answers_after`, `take_answer`) are the library's `answers.rs`
 (`Library::answers_to_share`, `take_shared_answer`): kept lyrics with text, studies at this
 build's `JUDGED_UNDER` with whole band levels of a whole-file row with a packets digest, their
-peaks, and releases, in `(at, id)` order, each read off an index in that order
+peaks, their feel where it was measured under this `FELT_UNDER`, and releases, in `(at, id)` order, each read off an index in that order
 (`lyrics_kept_by_taken`, partial on a kept text, `track_studies_by_studied` on `(studied_under,
 studied)` and `albums_by_answered`, partial on a release that may travel), the row a tie is broken
 by being the one each index ends on (`lyrics_kept`'s rowid, `track_studies.track_id`, `albums.id`),
@@ -798,7 +817,7 @@ artist the catalog holds by its folded name, unidentified, takes the credit's MB
 then answered and its tracks paired, so the pass asks neither again
 (`a_release_landed_on_one_catalog_lands_on_another_holding_the_album_and_is_not_asked_again`,
 `a_release_the_album_held_there_does_not_strictly_match_is_never_written`). **The phones take and
-send kept lyrics and studies under the same rules, never a release, and ask and answer a print and
+send kept lyrics, studies, their peaks and their feel under the same rules, never a release, and ask and answer a print and
 its recognition as the desktop does** (`resonate-mobile`'s `sync/answers.rs`, `mobile.md`'s *Answers
 from other devices*): the shared halves are `resonate-library`'s `KeptPrint::shared` (the kept
 columns read as a `SharedPrint`) and `weighed_again` (a shared recognition as a `HeardAs` and the

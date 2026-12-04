@@ -46,6 +46,7 @@ import Testing
             .freshArrivals, .backCatalogue, .onRepeat, .kindredArtists, .deepCuts, .artistToDiscover,
             .unheardGenre, .forgottenFavourites, .oldFlames, .secondChances, .starredUnheard,
             .artistLeftBehind, .hiRes, .longPlayers, .slowBurners, .shortAndSharp, .surround, .mono,
+            .inTune, .calm, .lively,
         ]
 
         for reason in reasons {

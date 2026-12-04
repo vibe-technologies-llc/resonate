@@ -172,12 +172,15 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 ## Listening history
 
 ## Identification
-- [M · 0.20.0] The tempo, key and energy stay on the device that measured them: a study landed by
-  sync carries none (`SharedStudy` has no field for them) and is measured again alone where it lands,
-  and the phones' catalog keeps no column for them, so the phones neither measure, show nor write them,
-  their search answers no song for `bpm:`, `key:` or `energy:` (so the search parity table leaves them
-  out), they offer no *In tune with*, *Calm* or *Lively* list, and the boundary's `SuggestionReason`
-  has no variant of its own for those three
+- [M · 0.20.0] The phones never show the tempo, key and energy they keep: their search, smart
+  playlists and suggestions read them, but no song's details nor the analysis pane says them, as the
+  desktop's *FEEL* section and inspector do
+- [S · 0.20.0] A phone measures no feel alone: a study it kept before its catalog kept the feel stays
+  unfelt until another device tells it one or the analysis pane is opened on the song, where the
+  desktop measures it alone in the background (`felt_now`)
+- [S · 0.21.0] A feel or band peaks measured alone after their study keep the study's `studied`
+  stamp, so a device paired before is never told them and measures its own; only a device pairing
+  afresh is told
 - [M · 0.21.0] A list in tune with a song narrows to the keys and tempos beside it but cannot put the
   nearest first: a saved query's order is one of the `SortOrder` codes the phones and the sync wire
   share, and none is seeded by a key or a tempo, so the same key does not lead the keys a step round

@@ -9,6 +9,7 @@ use std::{
 
 use resonate_analysis::Verdict;
 use resonate_codec::Codec;
+use resonate_core::MusicalKey;
 use resonate_library::{Agreement, Library, ScanOptions, Search, Shape, TrackQuery};
 use rusqlite::{Connection, params};
 
@@ -47,9 +48,94 @@ const CODEC_WORDS: [(Codec, &str); 13] = [
 
 const MIXED: &str = "mixed";
 
-const TERM_KEYS: [&str; 9] = [
-    "added", "plays", "played", "year", "length", "rate", "depth", "codec", "is",
+const TERM_KEYS: [&str; 12] = [
+    "added", "plays", "played", "year", "length", "rate", "depth", "codec", "is", "bpm", "key",
+    "energy",
 ];
+
+struct Felt {
+    title: &'static str,
+    bpm: Option<f64>,
+    key: Option<&'static str>,
+    energy: Option<f64>,
+}
+
+const FELT: [Felt; 11] = [
+    Felt {
+        title: "A1",
+        bpm: Some(124.4),
+        key: Some("Am"),
+        energy: Some(0.85),
+    },
+    Felt {
+        title: "A2",
+        bpm: Some(61.8),
+        key: Some("C"),
+        energy: Some(0.2),
+    },
+    Felt {
+        title: "A3",
+        bpm: Some(128.0),
+        key: Some("Em"),
+        energy: Some(0.95),
+    },
+    Felt {
+        title: "A4",
+        bpm: Some(90.2),
+        key: Some("F#m"),
+        energy: Some(0.5),
+    },
+    Felt {
+        title: "A5",
+        bpm: Some(119.6),
+        key: Some("G"),
+        energy: None,
+    },
+    Felt {
+        title: "A7",
+        bpm: None,
+        key: Some("Dm"),
+        energy: Some(0.33),
+    },
+    Felt {
+        title: "A9",
+        bpm: Some(248.0),
+        key: Some("Am"),
+        energy: Some(0.62),
+    },
+    Felt {
+        title: "B2",
+        bpm: Some(170.0),
+        key: None,
+        energy: Some(0.72),
+    },
+    Felt {
+        title: "B4",
+        bpm: Some(100.0),
+        key: Some("Bb"),
+        energy: Some(0.05),
+    },
+    Felt {
+        title: "B7",
+        bpm: Some(140.5),
+        key: Some("C#m"),
+        energy: Some(0.44),
+    },
+    Felt {
+        title: "B9",
+        bpm: None,
+        key: None,
+        energy: None,
+    },
+];
+
+impl Felt {
+    fn key_code(&self) -> Option<u8> {
+        self.key
+            .map(|spelled| MusicalKey::parse(spelled).expect("a key the reader knows"))
+            .map(MusicalKey::code)
+    }
+}
 
 struct Song {
     title: &'static str,
@@ -523,6 +609,16 @@ fn shaped_as_desktop_rows(folder: &Folder, now: u64) {
                 .expect("a study");
         }
     }
+    for felt in &FELT {
+        connection
+            .execute(
+                "INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms, true_peak, clipped, mono_as_stereo, felt_under, tempo, musical_key, key_confidence, energy)
+                 SELECT id, 1, 0, 'genuine', 0.5, 0.1, 0.5, 0, 0, 1, ?2, ?3, 0.5, ?4 FROM tracks WHERE title = ?1
+                 ON CONFLICT (track_id) DO UPDATE SET felt_under = 1, tempo = excluded.tempo, musical_key = excluded.musical_key, key_confidence = 0.5, energy = excluded.energy",
+                params![felt.title, felt.bpm, felt.key_code(), felt.energy],
+            )
+            .expect("a feel");
+    }
 }
 
 fn the_phone_holding_the_same_songs(now: u64) -> Catalog {
@@ -579,6 +675,18 @@ fn the_phone_holding_the_same_songs(now: u64) -> Catalog {
                 .keep_agreement(track.id, Agreement::Disagrees)
                 .expect("an agreement");
         }
+    }
+    for felt in &FELT {
+        catalog
+            .0
+            .lock()
+            .execute(
+                "INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, felt_under, tempo, musical_key, key_confidence, energy)
+                 SELECT id, 'genuine', 0.5, 0.1, 0.5, 0, 1, ?2, ?3, 0.5, ?4 FROM documents WHERE title = ?1
+                 ON CONFLICT (track) DO UPDATE SET felt_under = 1, tempo = excluded.tempo, musical_key = excluded.musical_key, key_confidence = 0.5, energy = excluded.energy",
+                params![felt.title, felt.bpm, felt.key_code(), felt.energy],
+            )
+            .expect("a feel");
     }
 
     catalog
@@ -677,6 +785,42 @@ fn queries() -> Vec<(&'static str, String)> {
             .collect(),
     );
     ask(
+        "bpm",
+        comparisons("bpm", &["124", "62", "90", "120", "170", "248"])
+            .into_iter()
+            .chain([
+                "bpm:120..130".into(),
+                "bpm:..100".into(),
+                "bpm:140..".into(),
+                "bpm:~124".into(),
+                "bpm:~90".into(),
+                "bpm:~85".into(),
+                "-bpm:~124".into(),
+                "tempo:>=119".into(),
+            ])
+            .collect(),
+    );
+    ask(
+        "key",
+        [
+            "key:Am", "key:8A", "key:1m", "key:C", "key:F#m", "key:Bb", "key:~8A", "key:~Dm",
+            "key:~C#m", "-key:Am", "-key:~8A",
+        ]
+        .map(String::from)
+        .to_vec(),
+    );
+    ask(
+        "energy",
+        comparisons("energy", &["1", "3", "5", "7", "10"])
+            .into_iter()
+            .chain([
+                "energy:3..7".into(),
+                "energy:8..".into(),
+                "-energy:<=4".into(),
+            ])
+            .collect(),
+    );
+    ask(
         MIXED,
         [
             "is:lossless rate:>44.1k",
@@ -689,6 +833,9 @@ fn queries() -> Vec<(&'static str, String)> {
             "is:multichannel rate:>=96k",
             "played:<7d plays:>=2@1y",
             "-codec:flac -codec:wav -is:lossless",
+            "key:~8A bpm:~124",
+            "energy:>=7 or is:fake",
+            "-bpm:~124 key:~8A",
         ]
         .map(String::from)
         .to_vec(),
