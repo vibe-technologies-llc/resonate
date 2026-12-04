@@ -641,8 +641,15 @@ cut from a cue sheet is the one exception (*A cut served as WAVE*).
   receive error on one datagram does not end the loop** (`Heard`, `heard_after`: Windows's
   `WSAEMSGSIZE` for a datagram past the buffer is one): the first of a run is logged and the loop
   tries again after `HEARING_RETRIED_AFTER`, only a socket that is `NotConnected` or `InvalidInput`
-  ending it (`a_datagram_that_failed_is_gone_past_and_only_a_dead_socket_ends_the_hearing`). A test
-  points `heard_on` and `told` at loopback sockets, so nothing reaches the network.
+  ending it (`a_datagram_that_failed_is_gone_past_and_only_a_dead_socket_ends_the_hearing`). **A
+  readiness is read until `WouldBlock`, and nothing else ends it** (`read_until_drained`): `mio` on
+  Windows arms the socket again only when a read answers `WouldBlock`, so a read stopping at any
+  other error leaves the announcer deaf for good. Windows reports an ICMP port unreachable to an
+  unconnected UDP socket as `WSAECONNRESET` on its next receive, which an `ssdp:alive` to a port
+  nobody holds or an answer to a searcher already gone leaves behind; it is passed over and the
+  search queued behind it read
+  (`a_reset_left_by_an_answer_that_bounced_is_read_past_to_the_search_behind_it_until_drained`). A
+  test points `heard_on` and `told` at loopback sockets, so nothing reaches the network.
 - **The UDN is the device's, kept across runs**: `Udn::minted` makes a version-4 UUID and the
   binary keeps it in the private data folder as `media-server-udn` (`kept_udn`), minting another
   where it is missing or does not read (`Udn::read`).

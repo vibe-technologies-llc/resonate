@@ -229,20 +229,67 @@ impl Answering {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Heard {
-    Nothing,
+    Drained,
+    PassedOver,
     Failed,
     SocketGone,
 }
 
 fn heard_after(error: &io::Error) -> Heard {
     match error.kind() {
-        io::ErrorKind::WouldBlock
-        | io::ErrorKind::TimedOut
+        io::ErrorKind::WouldBlock => Heard::Drained,
+        io::ErrorKind::TimedOut
         | io::ErrorKind::Interrupted
         | io::ErrorKind::ConnectionRefused
-        | io::ErrorKind::ConnectionReset => Heard::Nothing,
+        | io::ErrorKind::ConnectionReset => Heard::PassedOver,
         io::ErrorKind::NotConnected | io::ErrorKind::InvalidInput => Heard::SocketGone,
         _ => Heard::Failed,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reading {
+    Drained,
+    Stopped,
+    SocketGone,
+}
+
+fn read_until_drained(
+    mut received: impl FnMut(&mut [u8]) -> io::Result<(usize, SocketAddr)>,
+    buffer: &mut [u8],
+    stop: &AtomicBool,
+    failing: &mut bool,
+    mut heard: impl FnMut(&[u8], SocketAddr),
+) -> Reading {
+    loop {
+        let (read, sender) = match received(buffer) {
+            Ok(arrived) => {
+                *failing = false;
+                arrived
+            }
+            Err(error) => match heard_after(&error) {
+                Heard::Drained => return Reading::Drained,
+                Heard::PassedOver => continue,
+                Heard::Failed => {
+                    if !*failing {
+                        tracing::warn!(%error, "the media server could not hear a search, so it tries again");
+                    }
+                    *failing = true;
+                    thread::sleep(HEARING_RETRIED_AFTER);
+                    if stop.load(Ordering::Acquire) {
+                        return Reading::Stopped;
+                    }
+                    continue;
+                }
+                Heard::SocketGone => {
+                    tracing::warn!(%error, "the media server stopped hearing searches");
+                    return Reading::SocketGone;
+                }
+            },
+        };
+        if let Some(datagram) = buffer.get(..read) {
+            heard(datagram, sender);
+        }
     }
 }
 
@@ -285,61 +332,58 @@ fn announce(
         if stop.load(Ordering::Acquire) {
             break;
         }
-        loop {
-            let (read, sender) = match socket.recv_from(&mut buffer) {
-                Ok(heard) => {
-                    failing = false;
-                    heard
-                }
-                Err(error) => match heard_after(&error) {
-                    Heard::Nothing => break,
-                    Heard::Failed => {
-                        if !failing {
-                            tracing::warn!(%error, "the media server could not hear a search, so it tries again");
-                        }
-                        failing = true;
-                        thread::sleep(HEARING_RETRIED_AFTER);
-                        break;
-                    }
-                    Heard::SocketGone => {
-                        tracing::warn!(%error, "the media server stopped hearing searches");
-                        tell(sending, announcing, Nts::ByeBye);
-                        return;
-                    }
-                },
-            };
 
-            if !neighbours::is_a_neighbour(sender.ip()) {
-                continue;
-            }
+        let reading = read_until_drained(
+            |buffer| socket.recv_from(buffer),
+            &mut buffer,
+            stop,
+            &mut failing,
+            |datagram, sender| answer(sending, announcing, &mut answering, datagram, sender),
+        );
 
-            let Some(asked) = buffer.get(..read).and_then(searched_for) else {
-                continue;
-            };
-            let answers = answers_to(&asked, &announcing.udn);
-
-            if answers.is_empty() || !answering.room_for(sender.ip(), answers.len() as u32) {
-                continue;
-            }
-
-            let Ok(host) = host_toward(announcing.serving_on, sender) else {
-                continue;
-            };
-            for (st, usn) in answers {
-                let answer = format!(
-                    "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age={}\r\nEXT:\r\nLOCATION: \
-                     http://{host}:{}{DESCRIBED_AT}\r\nSERVER: {SERVED_AS}\r\nST: {st}\r\nUSN: \
-                     {usn}\r\nContent-Length: 0\r\n\r\n",
-                    ALIVE_FOR.as_secs(),
-                    announcing.port,
-                );
-                if let Err(error) = sending.send_to(answer.as_bytes(), sender) {
-                    tracing::debug!(%error, %sender, "a search could not be answered");
-                }
-            }
+        match reading {
+            Reading::Drained => {}
+            Reading::Stopped | Reading::SocketGone => break,
         }
     }
     tell(sending, announcing, Nts::ByeBye);
+}
+
+fn answer(
+    sending: &UdpSocket,
+    announcing: &Announcing,
+    answering: &mut Answering,
+    datagram: &[u8],
+    sender: SocketAddr,
+) {
+    if !neighbours::is_a_neighbour(sender.ip()) {
+        return;
+    }
+
+    let Some(asked) = searched_for(datagram) else {
+        return;
+    };
+    let answers = answers_to(&asked, &announcing.udn);
+
+    if answers.is_empty() || !answering.room_for(sender.ip(), answers.len() as u32) {
+        return;
+    }
+
+    let Ok(host) = host_toward(announcing.serving_on, sender) else {
+        return;
+    };
+    for (st, usn) in answers {
+        let answer = format!(
+            "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age={}\r\nEXT:\r\nLOCATION: \
+             http://{host}:{}{DESCRIBED_AT}\r\nSERVER: {SERVED_AS}\r\nST: {st}\r\nUSN: \
+             {usn}\r\nContent-Length: 0\r\n\r\n",
+            ALIVE_FOR.as_secs(),
+            announcing.port,
+        );
+        if let Err(error) = sending.send_to(answer.as_bytes(), sender) {
+            tracing::debug!(%error, %sender, "a search could not be answered");
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -454,8 +498,9 @@ mod tests {
     fn a_datagram_that_failed_is_gone_past_and_only_a_dead_socket_ends_the_hearing() {
         let heard = |kind| heard_after(&io::Error::from(kind));
 
-        assert_eq!(heard(io::ErrorKind::WouldBlock), Heard::Nothing);
-        assert_eq!(heard(io::ErrorKind::ConnectionReset), Heard::Nothing);
+        assert_eq!(heard(io::ErrorKind::WouldBlock), Heard::Drained);
+        assert_eq!(heard(io::ErrorKind::ConnectionReset), Heard::PassedOver);
+        assert_eq!(heard(io::ErrorKind::ConnectionRefused), Heard::PassedOver);
         assert_eq!(heard(io::ErrorKind::Other), Heard::Failed);
         assert_eq!(heard(io::ErrorKind::OutOfMemory), Heard::Failed);
         assert_eq!(
@@ -464,6 +509,67 @@ mod tests {
         );
         assert_eq!(heard(io::ErrorKind::NotConnected), Heard::SocketGone);
         assert_eq!(heard(io::ErrorKind::InvalidInput), Heard::SocketGone);
+    }
+
+    fn searcher(last: u8) -> SocketAddr {
+        SocketAddr::new(sender(last), 1900)
+    }
+
+    fn read_from(
+        script: Vec<io::Result<(&'static [u8], SocketAddr)>>,
+    ) -> (Reading, Vec<SocketAddr>, usize) {
+        let mut script = script.into_iter();
+        let mut heard_from = Vec::new();
+        let mut failing = false;
+        let mut buffer = vec![0; SEARCH_BYTES_AT_MOST];
+
+        let reading = read_until_drained(
+            |buffer| {
+                let arrived = script.next().expect("nothing is read past the script")?;
+                let (datagram, sender) = arrived;
+
+                buffer[..datagram.len()].copy_from_slice(datagram);
+                Ok((datagram.len(), sender))
+            },
+            &mut buffer,
+            &AtomicBool::new(false),
+            &mut failing,
+            |_, sender| heard_from.push(sender),
+        );
+
+        (reading, heard_from, script.count())
+    }
+
+    #[test]
+    fn a_reset_left_by_an_answer_that_bounced_is_read_past_to_the_search_behind_it_until_drained() {
+        let search: &'static [u8] = b"M-SEARCH * HTTP/1.1\r\n\r\n";
+
+        let (reading, heard_from, left_unread) = read_from(vec![
+            Err(io::ErrorKind::ConnectionReset.into()),
+            Ok((search, searcher(1))),
+            Err(io::ErrorKind::ConnectionRefused.into()),
+            Err(io::ErrorKind::Interrupted.into()),
+            Ok((search, searcher(2))),
+            Err(io::ErrorKind::WouldBlock.into()),
+            Ok((search, searcher(3))),
+        ]);
+
+        assert_eq!(reading, Reading::Drained);
+        assert_eq!(heard_from, vec![searcher(1), searcher(2)]);
+        assert_eq!(left_unread, 1);
+    }
+
+    #[test]
+    fn a_socket_gone_ends_the_reading_and_says_so() {
+        let (reading, heard_from, left_unread) = read_from(vec![
+            Err(io::ErrorKind::ConnectionReset.into()),
+            Err(io::ErrorKind::NotConnected.into()),
+            Err(io::ErrorKind::WouldBlock.into()),
+        ]);
+
+        assert_eq!(reading, Reading::SocketGone);
+        assert!(heard_from.is_empty());
+        assert_eq!(left_unread, 1);
     }
 
     #[test]
