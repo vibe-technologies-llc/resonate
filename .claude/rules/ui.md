@@ -883,10 +883,16 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     whole listing, else `with_everything_listed`;
     `a_row_played_from_a_listing_read_in_part_queues_the_whole_listing_from_that_row`).
     **With shuffle on, a row pressed in a search of the whole library (nothing scoped) plays the whole library from that song** (`with_the_whole_library`), shuffle left on, so a search picks where the shuffle starts and does not narrow it; a row on an album or artist page the box still narrows plays that page's listing, and a pressed song the library read does not hold (`is:hidden`) falls to the listing drawn (`play_from_the_listing_read_whole`). `RootView::play` clears the playing-playlist mark that only `play_playlist` sets.
-  - An album adds the info mark (and the download mark, *Get the rest* on its hint, where tracks are missing); an artist adds one where
-    it has genres, and the Albums/Tracks choice at the row's right. Play next, Add to queue, Add to
-    playlist are not on the page. The row does not wrap (taffy sizes a wrapping flex item at
-    min-content width).
+  - An album hero shows its release kind eyebrow (`Release::kind`, falling back to *ALBUM*),
+    optional disambiguation note, a release facts line (date, country, label, catalog number),
+    compact service links, a primary *Download album* action when no tracks are held yet (or
+    *Download missing* with count when partial), and the info mark; right-pressing the cover opens
+    `album_menu_of`. An artist hero shows its artist kind eyebrow, inline top genres, total time
+    listened in its subtitle (or *Not in your library* with Play/Shuffle hidden when 0 tracks are
+    held), the info mark where genres are held, and the three-tab *Overview*/*Discography*/*Tracks*
+    choice at the row's right; right-pressing the portrait opens `artist_menu_of`. Play next, Add
+    to queue, Add to playlist are not on the page. The row does not wrap (taffy sizes a wrapping
+    flex item at min-content width).
   - The opened playlist uses the same hero, cover = `views/mosaic.rs` art, beside it a faint line of
     when it was made and last played; Play and Shuffle; *Add songs*, *Sort*, *Tidy* for a list; the
     pin; `Icon::More` opening the index card's right-press menu. The title opens the shared rename
@@ -2017,14 +2023,27 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `portrait_frame`s read at `Portrayed::InAGrid` (`kit::avatar_at` where none is held). Persisted:
   `RootView::draw_the_artists_as` writes `Setting::ArtistsDrawn` (`artists-drawn`) and
   `ResonateApp::artists_drawn`. Reach keys serve both.
-- **An artist's page is its albums or its tracks, one at a time, from two tabs.** `artist_tabs` =
-  `kit::segmented` *Albums*/*Tracks* with counts; `Shows::artist` (`ArtistShows`) is kept for
-  the run and reset to `Records` whenever `RootView::opened` opens an artist. *Albums* =
-  `artist_records`: every album the artist owns or plays on, a wrapping grid of `album_cell_captioned`
-  (`Caption::Beside`: year and track count, owner only where somebody else's), scrolling under an id
-  keyed by the artist. *Tracks* = the ordinary listing, the only tab with the sort icon.
-  `ArtistShows::within` answers *Tracks* for an artist with no album. *Play*, *Add to queue*, *Play
-  next*, *Add to playlist* read the whole listing either way.
+- **An artist's page has three tabs — *Overview*, *Discography*, and *Tracks* — defaulting to *Overview*.**
+  `artist_tabs` = `kit::segmented` *Overview*/*Discography*/*Tracks* with counts; `Shows::artist`
+  (`ArtistShows`) is kept for the run and reset to `Overview` whenever `RootView::opened` opens an
+  artist (clearing `artist_top_expanded` and resetting `Shows::discography` to `DiscographyFilter::All`);
+  typing a page filter switches away to *Tracks*. *Overview* (`artist_overview`,
+  `views/browser/artist_overview.rs`) draws: *Most listened* (top 5 held tracks from
+  `Library::artist_top_tracks` with proportional play bars, album links, hover queue controls and
+  full track context menus, expandable to 10 via `artist-top-toggle`; falls back to unheld songs
+  when 0 tracks are held), a filterable *Discography* preview shelf (`discography_filter_bar`) with
+  *See all*, a *Similar in your library* portrait shelf (`Library::similar_artists`), and a
+  two-column *About* + *Your listening* section (cached Wikipedia summary from
+  `LibraryModel::artist_biography`, origin/active/genres/links, and held plays/time/favourites).
+  *Discography* (`artist_records`) draws `discography_filter_bar` (`DiscographyFilter`: *All*,
+  *Albums*, *Singles & EPs*, *Compilations*, *Appears on*, *Not in library*) and groups held
+  releases into *Albums*, *Singles & EPs*, *Compilations*, and *Appears on* grids of
+  `album_cell_captioned` (with floating hover `kit::play_on_the_art`), followed by unheld releases.
+  *Tracks* = the ordinary listing, the only tab with the sort icon. `ArtistShows::within` answers
+  *Overview* (or *Tracks* when a page filter narrows the rows). *Play*, *Shuffle*, *Add to queue*,
+  *Play next*, *Add to playlist* read the whole listing either way
+  (`an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_discography_filters`,
+  `an_unheld_artist_opened_from_search_hides_play_and_shuffle_controls`).
 - **What an artist's discography holds that the library does not is on the artist's page, greyed.**
   Rides in the load (`Library::albums_not_held_by`, `songs_not_held_by`; `library.md`). Selecting the
   artist also starts `LibraryModel::learn_the_songs_of` where Online is on, reading songs of unheld
@@ -2322,16 +2341,30 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   library's and what was found beyond it together** (*…* while MusicBrainz (MB) is asked). *Songs*,
   *Albums*, *Artists* are the three panes themselves (they take `search_heading`); choosing one is
   `show_in_the_search`, keeping its reach, sort and scroll; a sidebar press on one while searching is
-  that tab (`SearchShows::in_place_of`). *Top results* (`top_results`) = one scrolling page: matching
-  artists as a strip of portraits at `ARTIST_AT_THE_TOP` (72 px), first `SONGS_AT_THE_TOP` (5) songs,
-  first `FOUND_AT_THE_TOP` (6) songs not in the library, albums as a strip, then *Albums not in your
-  library*; each section headed by its name and, where more matched than shown, *See all N*.
+  that tab (`SearchShows::in_place_of`). Under *Artists*, `search_heading` keeps `artists_drawn_as`
+  so the listener can toggle Grid/List inside search as well. *Top results* (`top_results`) = one
+  scrolling page led by a two-column hero pairing a *Top result* spotlight card (`top_result_card`,
+  scored by `best_match` across held and unheld matches with quick-play hover and full context menu)
+  beside the top `SONGS_AT_THE_TOP` (5) songs, followed by `FOUND_AT_THE_TOP` (6) songs not in the
+  library, matching artists as a strip of portraits at `ARTIST_AT_THE_TOP` (96 px), held albums as
+  a strip, then *Albums not in your library*; each section headed by its name and, where more
+  matched than shown, *See all N*
+  (`top_results_draws_a_top_result_card_with_a_context_menu_and_opens_the_match`).
   - **A tab lists what was found beyond the library under what the library holds, never in a tab of its
     own.** *Songs*: `LibraryModel::rows` holds held rows, a `ListedRow::NotHeld` heading and a
     `ListedRow::Found` row per song once the whole held listing is loaded (`beyond_the_listing`); enter
-    on a found row = `want_found` (`found_at`). *Albums*/*Artists* keep their grid or list and end in a
-    `flex_none` strip, *Albums not in your library* (`album_found_cell`, `AlbumFound`) and *Artists not
-    in your library* (`artist_found_cell`). **The strip stands right under what is held**: with a strip
+    on a found row = `want_found` (`found_at`). *Albums* keeps its grid and follows it with a wrapping
+    grid (`albums_found_grid`) of `album_found_cell` (`AlbumFound`, with hover Download button and
+    `unheld_album_menu`); *Artists* keeps its Grid or List mode and follows it with
+    `artists_found_beyond_section` (`artist_found_cell` in Grid, `artist_found_row` in List, both
+    with `artist_found_menu`: *Show this artist* and *Copy ›*,
+    `searching_artists_toggles_between_grid_and_list_with_unheld_artists_and_menus_in_both`).
+    **Context menus are consistent across held and unheld results**: `album_menu_of` and
+    `artist_menu_of` (plus multi-select `chosen_albums_menu`/`chosen_artists_menu`) include
+    *Shuffle*, *Add to playlist…*, *Download missing tracks* (when partial), and *Copy ›*;
+    `unheld_album_menu` offers *Show this album*, *Download album*, and *Copy ›*
+    (`a_found_album_menu_opens_its_unheld_album_page_with_a_download_album_action`); `found_menu`
+    adds *Go to › Artist/Album* and *Copy ›* and stays reachable while downloading. **The strip stands right under what is held**: with a strip
     below, the grid or list stops growing (`held_to_its_rows`: no grow, its basis the height of its
     rows) and still shrinks and scrolls where it holds more than the pane has room for, so a few held
     albums or artists leave no gap the height of the pane above the strip

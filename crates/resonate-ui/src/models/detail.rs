@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use gpui::SharedString;
-use resonate_core::{AlbumId, ReleaseTrackId, WantId};
-use resonate_library::{Album, Found, HeldReleaseTrack, Mbid, ReleaseDetail};
+use gpui::{Context, SharedString};
+use resonate_core::{AlbumId, ArtistId, ReleaseTrackId, WantId};
+use resonate_library::{Album, Found, HeldReleaseTrack, Link, Mbid, ReleaseDetail, wikipedia_urls};
 
 use super::{AroundTheRows, LibraryModel, ListedRow, ShortOf};
 use crate::downloads::{self, Fetched, Fetching};
@@ -75,5 +75,55 @@ impl LibraryModel {
 
     pub(crate) const fn take_what_goes_around_the_rows(&mut self) -> Option<AroundTheRows> {
         self.landed.around.take()
+    }
+
+    pub fn artist_biography(
+        &mut self,
+        artist: ArtistId,
+        links: &[Link],
+        cx: &mut Context<Self>,
+    ) -> Option<SharedString> {
+        if let Some(cached) = self.detail.biographies.get(&artist) {
+            return cached.clone();
+        }
+        if !self.choices.online
+            || wikipedia_urls(links).next().is_none()
+            || !self.detail.asking_biographies.may_ask(&artist)
+        {
+            return None;
+        }
+
+        let reference = self.reference.clone()?;
+        let links: Vec<Link> = links.to_vec();
+        let asked = self.detail.asking_biographies.begin(artist);
+
+        cx.spawn(async move |this, cx| {
+            let read = cx
+                .background_executor()
+                .spawn(async move { reference.artist_biography(&links) })
+                .await;
+
+            let _ = this.update(cx, |this, cx| match read {
+                Ok(summary) => {
+                    if this.detail.asking_biographies.answered(&artist, asked) {
+                        this.detail
+                            .biographies
+                            .insert(artist, summary.map(SharedString::from));
+                        cx.notify();
+                    }
+                }
+                Err(error) => {
+                    this.detail.asking_biographies.failed(artist, asked);
+                    tracing::debug!(%error, "an artist biography could not be read");
+                }
+            });
+        })
+        .detach();
+        None
+    }
+
+    #[cfg(test)]
+    pub fn cached_biography(&self, artist: ArtistId) -> Option<SharedString> {
+        self.detail.biographies.peek(&artist).cloned().flatten()
     }
 }

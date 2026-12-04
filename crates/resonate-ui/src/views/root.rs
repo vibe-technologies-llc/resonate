@@ -72,7 +72,7 @@ use crate::{
     toast::{self},
     views::{
         announcing,
-        browser::{ArtistShows, OpenedRecord},
+        browser::{ArtistShows, DiscographyFilter, OpenedRecord},
         browsing::BrowsePanes,
         chrome,
         command_palette::CommandPalette,
@@ -578,6 +578,8 @@ pub(crate) struct Typed {
 
 pub(crate) struct Shows {
     pub(crate) artist: ArtistShows,
+    pub(crate) discography: DiscographyFilter,
+    pub(crate) artist_top_expanded: bool,
     pub(crate) search: SearchShows,
     pub(crate) artists: ArtistsDrawn,
     pub(crate) playlists: PlaylistsDrawn,

@@ -13,6 +13,7 @@ releases-of-group = les pressures d’un relâchement
 releases-of-artist = les pressages d’un artiste
 cover = une couverture
 portrait = un portrait
+biography = une biographie d’artiste
 lyrics = paroles
 devices = les dispositifs mesurés
 correction = a correction mesurée

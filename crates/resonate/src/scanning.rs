@@ -188,6 +188,7 @@ pub(crate) fn asked_for(op: LookupOp) -> &'static str {
         LookupOp::ReleasesOfArtist => words::main::asked_releases_of_artist(),
         LookupOp::Cover => words::main::asked_cover(),
         LookupOp::Portrait => words::main::asked_portrait(),
+        LookupOp::Biography => words::main::asked_biography(),
         LookupOp::Lyrics => words::main::asked_lyrics(),
         LookupOp::Devices => words::main::asked_devices(),
         LookupOp::Correction => words::main::asked_correction(),

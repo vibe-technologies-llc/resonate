@@ -35,6 +35,7 @@ asked-releases-of-group = les pressures d’un relâchement
 asked-releases-of-artist = les pressages d’un artiste
 asked-cover = une couverture
 asked-portrait = un portrait
+asked-biography = une biographie d’artiste
 asked-lyrics = paroles
 asked-devices = les dispositifs mesurés
 asked-correction = a correction mesurée

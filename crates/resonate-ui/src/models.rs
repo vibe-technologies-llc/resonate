@@ -48,20 +48,20 @@ use std::{
 use ahash::{AHashMap, AHashSet};
 use crossbeam_channel::{Receiver, bounded};
 use futures_channel::mpsc::UnboundedSender;
-use gpui::{App, Context, Task};
+use gpui::{App, Context, SharedString, Task};
 use resonate_core::{
     AlbumId, ArtistId, Gate, MediaLocation, PlaylistId, ReleaseTrackId, TrackId, WantId,
 };
 use resonate_library::{
     Album, AlbumFound, AlbumMatch, AlbumNotHeld, AlbumOrder, Artist, ArtistDetail, ArtistFound,
-    ArtistMatch, ArtistOrder, ArtistTotals, CatalogStamp, Day, DeliveryFolder, Direction,
-    EnrichProgress, EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease, Habits,
-    HeldReleaseTrack, HiddenTracks, ImportProgress, ImportSummary, KeepStopped, KeepSummary,
-    KeptList, Layout, Learning, Library, Listen, Mbid, Meant, Measured, Missing, MissingTrack,
-    MostListened, NamedPlaylist, OrganiseProgress, OrganiseSummary, Playlist, PlaylistEntry,
-    PlaylistOrder, PollOptions, PollProgress, PollStats, RecordingMatch, Reference, ReleaseDetail,
-    RetagProgress, RetagSummary, SavedQuery, ScanProgress, Search, SongsAsked, SortOrder, Sought,
-    Statistics, Suggestion, Sung, Track, UnheldRelease, Window,
+    ArtistMatch, ArtistOrder, ArtistTopTrack, ArtistTotals, CatalogStamp, Day, DeliveryFolder,
+    Direction, EnrichProgress, EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease,
+    Habits, HeldReleaseTrack, HiddenTracks, ImportProgress, ImportSummary, KeepStopped,
+    KeepSummary, KeptList, Layout, Learning, Library, Listen, Mbid, Meant, Measured, Missing,
+    MissingTrack, MostListened, NamedPlaylist, OrganiseProgress, OrganiseSummary, Playlist,
+    PlaylistEntry, PlaylistOrder, PollOptions, PollProgress, PollStats, RecordingMatch, Reference,
+    ReleaseDetail, RetagProgress, RetagSummary, SavedQuery, ScanProgress, Search, SongsAsked,
+    SortOrder, Sought, Statistics, Suggestion, Sung, Track, UnheldRelease, Window,
 };
 use resonate_providers::WhyAway;
 
@@ -100,6 +100,9 @@ const PAGE: usize = 2_000;
 const FIRST_READ_THREAD: &str = "resonate-first-read";
 
 const ARTIST_ALBUMS: usize = 500;
+const ARTIST_TOP_TRACKS: usize = 10;
+const SIMILAR_ARTISTS: usize = 8;
+const BIOGRAPHIES_HELD: NonZeroUsize = held(64);
 const LOOK_AHEAD: usize = 200;
 const _: () = assert!(
     LOOK_AHEAD < PAGE,
@@ -202,6 +205,8 @@ struct Browsed {
     release: Option<ReleaseDetail>,
     artist: Option<ArtistDetail>,
     artist_albums: Vec<Album>,
+    artist_top_tracks: Vec<ArtistTopTrack>,
+    similar_artists: Vec<Artist>,
     artist_totals: ArtistTotals,
     album: Option<Album>,
     gone: Option<Selection>,
@@ -911,6 +916,8 @@ struct Landed {
 pub(crate) struct AroundTheRows {
     pub(crate) artist: Option<ArtistDetail>,
     pub(crate) records: Arc<[Album]>,
+    pub(crate) top_tracks: Arc<[ArtistTopTrack]>,
+    pub(crate) similar: Arc<[Artist]>,
     pub(crate) totals: ArtistTotals,
     pub(crate) sung: Option<Sung>,
     pub(crate) instead: Option<String>,
@@ -1017,6 +1024,8 @@ struct Detail {
     release_tracks: Arc<[HeldReleaseTrack]>,
     release: Option<ReleaseDetail>,
     album: Option<Album>,
+    biographies: Recent<ArtistId, Option<SharedString>>,
+    asking_biographies: Underway<ArtistId>,
 }
 
 struct Wishes {
@@ -1409,6 +1418,8 @@ impl LibraryModel {
                 release_tracks: Arc::default(),
                 release: None,
                 album: None,
+                biographies: Recent::new(BIOGRAPHIES_HELD),
+                asking_biographies: Underway::fetching(),
             },
             wishes: Wishes {
                 wanting: AHashMap::new(),

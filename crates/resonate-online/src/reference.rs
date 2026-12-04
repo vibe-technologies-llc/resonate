@@ -263,6 +263,18 @@ impl Reference for Online {
 
         Ok(walk.ended()?)
     }
+
+    fn artist_biography(&self, links: &[Link]) -> resonate_library::Result<Option<String>> {
+        let mut walk = Walk::default();
+
+        for url in resonate_library::wikipedia_urls(links) {
+            if let Some(held) = walk.tried(wikipedia::summary(&self.client, url))? {
+                return Ok(Some(held));
+            }
+        }
+
+        Ok(walk.ended()?)
+    }
 }
 
 #[derive(Default)]

@@ -16,11 +16,12 @@ use resonate_library::{
 };
 
 use super::{
-    ARTIST_ALBUMS, Asked, Browsed, FAVOURITES_AT_MOST, GONE_QUIET_FOR, Grew, Grown,
-    HIDDEN_LISTED_AT_MOST, Heard, LOOK_AHEAD, LibraryModel, Loaded, MISSING_AT_MOST, MOST_LISTENED,
-    PAGE, PICTURED_AT_MOST, PINNED_IN_THE_SIDEBAR, Paged, Prompted, ROOTS_LOOKED_AT_EVERY_UNSEEN,
-    ROOTS_QUIET_FOR, ROOTS_READ_EVERY, Reached, Reading, Selection, Shelves, Standing,
-    UNCOVERED_ROOTS_TRIED_AGAIN_AFTER, Wanted, WantsRead,
+    ARTIST_ALBUMS, ARTIST_TOP_TRACKS, Asked, Browsed, FAVOURITES_AT_MOST, GONE_QUIET_FOR, Grew,
+    Grown, HIDDEN_LISTED_AT_MOST, Heard, LOOK_AHEAD, LibraryModel, Loaded, MISSING_AT_MOST,
+    MOST_LISTENED, PAGE, PICTURED_AT_MOST, PINNED_IN_THE_SIDEBAR, Paged, Prompted,
+    ROOTS_LOOKED_AT_EVERY_UNSEEN, ROOTS_QUIET_FOR, ROOTS_READ_EVERY, Reached, Reading,
+    SIMILAR_ARTISTS, Selection, Shelves, Standing, UNCOVERED_ROOTS_TRIED_AGAIN_AFTER, Wanted,
+    WantsRead,
     pictures::{Picture, drawn_square, drawn_within, magnified_of},
     put_it_back, unnamed_playlist,
 };
@@ -712,6 +713,14 @@ pub(super) fn browsed(
                 limit: Some(ARTIST_ALBUMS),
                 offset: 0,
             })?,
+            None => Vec::new(),
+        },
+        artist_top_tracks: match artist {
+            Some(artist) => library.artist_top_tracks(artist, ARTIST_TOP_TRACKS)?,
+            None => Vec::new(),
+        },
+        similar_artists: match artist {
+            Some(artist) => library.similar_artists(artist, SIMILAR_ARTISTS)?,
             None => Vec::new(),
         },
         artist_totals: match artist {

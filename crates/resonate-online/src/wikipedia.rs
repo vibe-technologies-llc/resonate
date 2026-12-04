@@ -1,13 +1,20 @@
 use resonate_library::LookupOp;
+use serde::Deserialize;
 
 use crate::{
     Client, Host, Result,
-    query::Params,
+    query::{Params, escape_query},
     shared::on_host,
     wikidata::{self, EntityDoc},
 };
 
 const ENTITIES: &str = "/w/api.php";
+
+const SUMMARY: &str = "/api/rest_v1/page/summary/";
+
+const ENGLISH_WIKIPEDIA: &str = "enwiki";
+
+const DISAMBIGUATION: &str = "disambiguation";
 
 const WIKIPEDIA: &str = "wikipedia.org";
 
@@ -37,6 +44,35 @@ pub(crate) fn pictured(client: &Client, url: &str) -> Result<Option<String>> {
     };
 
     Ok(wikidata::pictured_among(&held))
+}
+
+#[derive(Deserialize)]
+struct SummaryDoc {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    extract: Option<String>,
+}
+
+pub(crate) fn summary(client: &Client, url: &str) -> Result<Option<String>> {
+    let Some(page) = page(url).filter(|page| page.site == ENGLISH_WIKIPEDIA) else {
+        return Ok(None);
+    };
+    let path = format!("{SUMMARY}{}", escape_query(&page.title.replace(' ', "_")));
+    let Some(doc) = client.json::<SummaryDoc>(Host::Wikipedia, LookupOp::Biography, &path)? else {
+        return Ok(None);
+    };
+    Ok(read_summary(&doc))
+}
+
+fn read_summary(doc: &SummaryDoc) -> Option<String> {
+    if doc.kind.as_deref() == Some(DISAMBIGUATION) {
+        return None;
+    }
+    doc.extract
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -148,5 +184,25 @@ mod tests {
             wikidata::pictured_among(&held),
             crate::commons::scaled("Pink Floyd, 1971 (HQ).jpg")
         );
+    }
+
+    #[test]
+    fn a_wikipedia_summary_reads_its_extract_and_skips_disambiguation_pages() {
+        let article: SummaryDoc = serde_json::from_str(
+            r#"{"type":"standard","extract":"  Example Band are a synth-pop duo formed in 2018.  "}"#,
+        )
+        .expect("a summary document");
+        let disambiguation: SummaryDoc =
+            serde_json::from_str(r#"{"type":"disambiguation","extract":"Example may refer to:"}"#)
+                .expect("a disambiguation document");
+        let blank: SummaryDoc =
+            serde_json::from_str(r#"{"type":"standard","extract":"   "}"#).expect("a blank doc");
+
+        assert_eq!(
+            read_summary(&article).as_deref(),
+            Some("Example Band are a synth-pop duo formed in 2018.")
+        );
+        assert_eq!(read_summary(&disambiguation), None);
+        assert_eq!(read_summary(&blank), None);
     }
 }

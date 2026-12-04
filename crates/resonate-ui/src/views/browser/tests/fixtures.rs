@@ -75,6 +75,7 @@ pub(super) struct MusicBrainz {
     pub(super) artists_searched: Arc<Mutex<Vec<String>>>,
     pub(super) refusing_artists: Arc<AtomicBool>,
     pub(super) artists: Arc<Mutex<Vec<ArtistMatch>>>,
+    pub(super) biography: Arc<Mutex<Option<String>>>,
 }
 
 impl MusicBrainz {
@@ -88,6 +89,7 @@ impl MusicBrainz {
             artists_searched: Arc::default(),
             refusing_artists: Arc::default(),
             artists: Arc::default(),
+            biography: Arc::default(),
         }
     }
 
@@ -101,11 +103,17 @@ impl MusicBrainz {
             artists_searched: Arc::clone(&self.artists_searched),
             refusing_artists: Arc::clone(&self.refusing_artists),
             artists: Arc::clone(&self.artists),
+            biography: Arc::clone(&self.biography),
         }
     }
 
     pub(super) fn knowing(self, artists: Vec<ArtistMatch>) -> Self {
         *self.artists.lock() = artists;
+        self
+    }
+
+    pub(super) fn with_biography(self, summary: impl Into<String>) -> Self {
+        *self.biography.lock() = Some(summary.into());
         self
     }
 }
@@ -311,6 +319,10 @@ impl Reference for MusicBrainz {
 
     fn artist_at(&self, _: &str) -> Result<Option<Mbid>> {
         Ok(None)
+    }
+
+    fn artist_biography(&self, _: &[Link]) -> Result<Option<String>> {
+        Ok(self.biography.lock().clone())
     }
 }
 

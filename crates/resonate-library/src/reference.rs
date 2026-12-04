@@ -448,6 +448,7 @@ pub enum LookupOp {
     ReleasesOfArtist,
     Cover,
     Portrait,
+    Biography,
     Lyrics,
     Devices,
     Correction,
@@ -481,6 +482,7 @@ impl LookupOp {
             Self::ReleasesOfArtist => words::reference::releases_of_artist(),
             Self::Cover => words::reference::cover(),
             Self::Portrait => words::reference::portrait(),
+            Self::Biography => words::reference::biography(),
             Self::Lyrics => words::reference::lyrics(),
             Self::Devices => words::reference::devices(),
             Self::Correction => words::reference::correction(),
@@ -539,6 +541,10 @@ pub trait Reference: Send + Sync {
     fn cover(&self, release: &Mbid, group: Option<&Mbid>) -> Result<Option<CoverArt>>;
 
     fn portrait(&self, links: &[Link]) -> Result<Option<CoverArt>>;
+
+    fn artist_biography(&self, _links: &[Link]) -> Result<Option<String>> {
+        Ok(None)
+    }
 
     fn streamed_at(&self, asked: &StreamAsked) -> Result<Option<Link>>;
 

@@ -1141,7 +1141,16 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   else `NotAnIsrc`), both in `resonate-core`. `reference.rs` carries the vocabulary (`Release`,
   `Medium`, `ReleaseTrack`, `Credit`, `Wording` (`Phrase`/`Words`), the `*Asked`/`*Match` pairs,
   `Recording`, `ReleaseGroup`, `ArtistProfile`, `Discography`, `StreamAsked`, `LyricsAsked`,
-  `LyricText`) and `LookupOp`, every thing a service can be asked. `Reference` answers `Option`s and
+  `LyricText`) and `LookupOp`, every thing a service can be asked (including `LookupOp::Biography`
+  for `Reference::artist_biography`, defaulted to `Ok(None)` so local/offline implementations need
+  not fetch summaries). `Album` also reads `albums.kind` so release types (*Album*, *EP*, *Single*,
+  *Compilation*) filter and group an artist's discography; `Library::artist_totals` reports total
+  `listened` time (`listens.heard`) and `favourites` count alongside track/album counts,
+  `Library::artist_top_tracks` ranks an artist's held tracks by plays (then favourites, recency,
+  title) with their album title (`ArtistTopTrack`), and `Library::similar_artists` ranks other
+  library artists by shared `artist_genres`
+  (`an_artists_top_tracks_and_totals_reflect_listens_and_favourites`,
+  `similar_artists_rank_by_shared_genres_and_exclude_the_artist`). `Reference` answers `Option`s and
   `Vec`s, nothing about how reached; `resonate-online`'s `Online` is the one implementation and only
   the binary reaches it behind `online`. `enrich.rs` is the pass: a `resonate-enrich` thread behind
   an `EnrichHandle`; `EnrichProgress` counts outcome by outcome and answers `is_cancelled` between

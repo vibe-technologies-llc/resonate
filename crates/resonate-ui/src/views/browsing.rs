@@ -21,6 +21,7 @@ use crate::{
 };
 
 pub(crate) struct Scrolls {
+    pub(crate) artist_overview: ScrollHandle,
     pub(crate) artist_records: ScrollHandle,
     pub(crate) ordering: ScrollHandle,
     pub(crate) search: ScrollHandle,
@@ -86,6 +87,7 @@ impl BrowsePanes {
     pub(crate) fn new(library: &Entity<LibraryModel>, cx: &mut Context<Self>) -> Self {
         let mut panes = Self {
             scrolls: Scrolls {
+                artist_overview: ScrollHandle::new(),
                 artist_records: ScrollHandle::new(),
                 ordering: ScrollHandle::new(),
                 search: ScrollHandle::new(),
@@ -133,8 +135,21 @@ impl BrowsePanes {
             true => mem::take(&mut self.around.records),
             false => landed.records,
         };
+        let top_tracks = match *self.around.top_tracks == *landed.top_tracks {
+            true => mem::take(&mut self.around.top_tracks),
+            false => landed.top_tracks,
+        };
+        let similar = match *self.around.similar == *landed.similar {
+            true => mem::take(&mut self.around.similar),
+            false => landed.similar,
+        };
 
-        self.around = AroundTheRows { records, ..landed };
+        self.around = AroundTheRows {
+            records,
+            top_tracks,
+            similar,
+            ..landed
+        };
         cx.notify();
     }
 

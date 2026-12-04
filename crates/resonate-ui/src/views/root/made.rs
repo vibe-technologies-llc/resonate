@@ -29,7 +29,7 @@ use crate::{
     together::is_an_invitation,
     views::{
         announcing,
-        browser::ArtistShows,
+        browser::{ArtistShows, DiscographyFilter},
         browsing::BrowsePanes,
         command_palette,
         field::{Caught, Field, Submitted},
@@ -450,6 +450,8 @@ impl RootView {
             social: cx.new(|_| Social::default()),
             shows: Shows {
                 artist: ArtistShows::default(),
+                discography: DiscographyFilter::default(),
+                artist_top_expanded: false,
                 search: SearchShows::default(),
                 artists: cx.global::<ResonateApp>().artists_drawn,
                 playlists: PlaylistsDrawn::default(),

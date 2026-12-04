@@ -186,11 +186,12 @@ pub use crate::{
     listen_lines::{ListenFault, heard_in_lines, line_of},
     meant::{ByArtist, Meant},
     model::{
-        Album, AlbumToAsk, Artist, ArtistDetail, ArtistToAsk, ArtistTotals, AsDrawn, Compacted,
-        Counted, CoverSource, Cut, Exported, Favoured, HeldMedium, HeldReleaseTrack, Imported,
-        KeptCorrection, KeptIndex, KeptLyrics, Listen, Measured, Missing, MissingTrack,
-        NamedPlaylist, Playing, Playlist, PlaylistEntry, PlaylistFormat, PortraitWanted, Pruned,
-        ReleaseDetail, Released, Track, TrackToAsk, Unfinished, UnheldRelease, VaultObject, Want,
+        Album, AlbumToAsk, Artist, ArtistDetail, ArtistToAsk, ArtistTopTrack, ArtistTotals,
+        AsDrawn, Compacted, Counted, CoverSource, Cut, Exported, Favoured, HeldMedium,
+        HeldReleaseTrack, Imported, KeptCorrection, KeptIndex, KeptLyrics, Listen, Measured,
+        Missing, MissingTrack, NamedPlaylist, Playing, Playlist, PlaylistEntry, PlaylistFormat,
+        PortraitWanted, Pruned, ReleaseDetail, Released, Track, TrackToAsk, Unfinished,
+        UnheldRelease, VaultObject, Want,
     },
     organise::{
         Companion, DEFAULT_LAYOUT, Field, Layout, Move, Named, Naming, OrganiseOptions,

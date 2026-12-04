@@ -1,8 +1,11 @@
 open-beneath = Ouvre un menu
 play = Lire
+shuffle = Lecture aléatoire
 play-next = Lire ensuite
 download-and-play = Télécharger et jouer
 download = Télécharger
+download-album = Télécharger l’album
+download-missing = Télécharger les pistes manquantes
 download-from-a-release = Télécharger depuis une version
 stop-wanting = Arrête de vouloir cette piste.
 add-to-queue = Ajouter à la file d’attente

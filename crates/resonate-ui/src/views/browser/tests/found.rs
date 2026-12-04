@@ -1,9 +1,9 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use gpui::{Point, TestAppContext, px};
 use parking_lot::Mutex;
-use resonate_core::{SourceId, ZoneId};
-use resonate_library::Library;
+use resonate_core::{ArtistsDrawn, MediaLocation, SourceId, ZoneId};
+use resonate_library::{ArtistProfile, Genre, Library, LifeSpan, Link};
 use resonate_providers::Providers;
 
 use super::{
@@ -18,7 +18,13 @@ use crate::{
     driven::{Driven, Folder, Reaching},
     icons::Icon,
     models::Selection,
-    views::{menu::Menu, root::Pane, search::SearchShows},
+    views::{
+        browser::{ArtistShows, DiscographyFilter},
+        menu::Menu,
+        root::Pane,
+        search::SearchShows,
+    },
+    words,
 };
 
 fn a_reach_for_an_album_not_held(cx: &mut TestAppContext) -> Driven {
@@ -657,5 +663,344 @@ fn the_artists_not_held_stand_right_under_the_artists_held_rather_than_at_the_fo
     assert!(
         gap < px(crate::theme::grid_row()),
         "the artists not held stood {gap:?} under the artists held"
+    );
+}
+
+#[gpui::test]
+fn top_results_draws_a_top_result_card_with_a_context_menu_and_opens_the_match(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "ida.wav",
+        1,
+        &[
+            (b"IART", "Ida Fenn"),
+            (b"INAM", "Quiet Water"),
+            (b"IPRD", "Harbour"),
+        ],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let mut driven = Driven::opened_in(cx, library, &folder);
+
+    typed(&mut driven, "Ida Fenn");
+    driven.until(|root, cx| !root.library.read(cx).artists().is_empty());
+
+    assert!(
+        driven.cx.debug_bounds("top-result-card").is_some(),
+        "top results did not draw the top result spotlight card"
+    );
+
+    driven.right_click("top-result-card");
+
+    let labels = driven
+        .read(|root, _| root.menu.as_ref().map(Menu::labels))
+        .expect("right-clicking the top result card opened no menu");
+
+    assert!(labels.contains(&words::menu::play().to_owned()));
+    assert!(labels.contains(&words::menu::shuffle().to_owned()));
+    assert!(labels.contains(&words::menu::add_to_playlist().to_owned()));
+    assert!(labels.contains(&words::menu::copy_artist().to_owned()));
+
+    driven.cx.simulate_keystrokes("escape");
+    driven.settle();
+
+    driven.click("top-result-card");
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Artist(_)));
+}
+
+#[gpui::test]
+fn searching_artists_toggles_between_grid_and_list_with_unheld_artists_and_menus_in_both(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "marlow.wav",
+        1,
+        &[(b"IART", "Marlow Quay"), (b"INAM", "Harbour")],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new().knowing(vec![marlow_fenn()])),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let found: &'static str = Box::leak(format!("artist-found-{MARLOW_FENN}").into_boxed_str());
+
+    typed(&mut driven, "marlow");
+    driven.until(|root, cx| {
+        !root.library.read(cx).artists_found().is_empty()
+            && !root.library.read(cx).artists().is_empty()
+    });
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.show_in_the_search(SearchShows::Artists, cx);
+    });
+    driven.settle();
+
+    assert!(
+        driven.cx.debug_bounds(found).is_some(),
+        "found artist missing in Grid mode"
+    );
+
+    driven.right_click(found);
+
+    let labels = driven
+        .read(|root, _| root.menu.as_ref().map(Menu::labels))
+        .expect("found artist right click opened no menu");
+
+    assert!(labels.contains(&words::menu::open_artist().to_owned()));
+    assert!(labels.contains(&words::menu::copy_artist().to_owned()));
+
+    driven.cx.simulate_keystrokes("escape");
+    driven.settle();
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.draw_the_artists_as(ArtistsDrawn::List, cx);
+    });
+    driven.settle();
+
+    assert_eq!(
+        driven.read(|root, _| root.shows.artists),
+        ArtistsDrawn::List
+    );
+    assert!(
+        driven.cx.debug_bounds(found).is_some(),
+        "found artist missing after switching Artists search to List mode"
+    );
+}
+
+#[gpui::test]
+fn a_found_album_menu_opens_its_unheld_album_page_with_a_download_album_action(
+    cx: &mut TestAppContext,
+) {
+    let mut driven = a_reach_for_an_album_not_held(cx);
+    let found: &'static str =
+        Box::leak(format!("album-found-{LANTERN_TONIGHT_GROUP}").into_boxed_str());
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.show_in_the_search(SearchShows::Albums, cx);
+    });
+    driven.settle();
+
+    driven.right_click(found);
+
+    let labels = driven
+        .read(|root, _| root.menu.as_ref().map(Menu::labels))
+        .expect("found album right click opened no menu");
+
+    assert!(labels.contains(&words::menu::open_album().to_owned()));
+    assert!(labels.contains(&words::menu::download_album().to_owned()));
+    assert!(labels.contains(&words::menu::copy_album().to_owned()));
+
+    driven.click("menu-entry-0");
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Album(_)));
+    driven.until(|root, cx| {
+        let Selection::Album(id) = root.library.read(cx).selection() else {
+            return false;
+        };
+        root.library
+            .read(cx)
+            .album_of(id)
+            .is_some_and(|album| album.missing > 0)
+    });
+
+    assert!(
+        driven.cx.debug_bounds("download-album-missing").is_some(),
+        "an unheld album page did not render its primary Download album CTA"
+    );
+}
+
+#[gpui::test]
+fn an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_discography_filters(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    for (index, title) in ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"]
+        .into_iter()
+        .enumerate()
+    {
+        folder.tagged(
+            &format!("ida-{index}.wav"),
+            1,
+            &[
+                (b"IART", "Ida Fenn"),
+                (b"INAM", title),
+                (b"IPRD", "Harbour"),
+            ],
+        );
+    }
+    folder.tagged(
+        "omar.wav",
+        1,
+        &[
+            (b"IART", "Omar Pike"),
+            (b"INAM", "Estuary"),
+            (b"IPRD", "Tides"),
+        ],
+    );
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let artists = library
+        .artists(&resonate_library::ArtistQuery::default())
+        .expect("artists read");
+    let ida = artists
+        .iter()
+        .find(|artist| artist.name == "Ida Fenn")
+        .expect("Ida Fenn scanned")
+        .id;
+    let omar = artists
+        .iter()
+        .find(|artist| artist.name == "Omar Pike")
+        .expect("Omar Pike scanned")
+        .id;
+
+    let third = MediaLocation::local(folder.path().join("ida-2.wav"));
+
+    library
+        .track_played(&third, None, Duration::from_secs(120))
+        .expect("play recorded");
+    library
+        .track_played(&third, None, Duration::from_secs(120))
+        .expect("play recorded");
+
+    let profile = |id_hex: &str, name: &str, links: Vec<Link>| ArtistProfile {
+        mbid: mbid(id_hex),
+        name: name.to_owned(),
+        sort_name: Some(name.to_owned()),
+        kind: Some("Person".to_owned()),
+        gender: None,
+        country: None,
+        area: Some("Bristol".to_owned()),
+        began_in: None,
+        span: LifeSpan::default(),
+        disambiguation: None,
+        aliases: Vec::new(),
+        genres: vec![Genre {
+            name: "ambient".to_owned(),
+            weight: 5,
+        }],
+        links,
+    };
+
+    library
+        .land_artist(
+            ida,
+            &profile(
+                "11111111-1111-4111-8111-111111111111",
+                "Ida Fenn",
+                vec![Link::new(
+                    "wikipedia",
+                    "https://en.wikipedia.org/wiki/Ida_Fenn".to_owned(),
+                )],
+            ),
+        )
+        .expect("Ida profile landed");
+    library
+        .land_artist(
+            omar,
+            &profile("22222222-2222-4222-8222-222222222222", "Omar Pike", vec![]),
+        )
+        .expect("Omar profile landed");
+
+    let reaching = Reaching {
+        reference: Arc::new(
+            MusicBrainz::new().with_biography("Ida Fenn is an ambient composer from Bristol."),
+        ),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.opened(Selection::Artist(ida), cx);
+    });
+    driven.until(|root, cx| {
+        let around = root.around_the_rows(cx);
+        !around.top_tracks.is_empty() && !around.similar.is_empty()
+    });
+    driven.settle();
+
+    assert_eq!(
+        driven.read(|root, _| root.shows.artist),
+        ArtistShows::Overview
+    );
+    assert_eq!(
+        driven.read(|root, cx| root.around_the_rows(cx).top_tracks[0].track.title.clone()),
+        "Third"
+    );
+    assert!(driven.cx.debug_bounds("artist-top-track-0").is_some());
+    assert!(driven.cx.debug_bounds("artist-top-track-4").is_some());
+    assert!(driven.cx.debug_bounds("artist-top-track-5").is_none());
+
+    driven.click("artist-top-toggle");
+    driven.settle();
+
+    assert!(driven.cx.debug_bounds("artist-top-track-5").is_some());
+
+    driven.until(|root, cx| root.library.read(cx).cached_biography(ida).is_some());
+
+    assert_eq!(
+        driven
+            .read(|root, cx| root.library.read(cx).cached_biography(ida))
+            .as_deref(),
+        Some("Ida Fenn is an ambient composer from Bristol.")
+    );
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.shows.artist = ArtistShows::Records;
+        root.shows.discography = DiscographyFilter::Albums;
+        cx.notify();
+    });
+    driven.settle();
+
+    assert_eq!(
+        driven.read(|root, _| root.shows.artist),
+        ArtistShows::Records
+    );
+    assert_eq!(
+        driven.read(|root, _| root.shows.discography),
+        DiscographyFilter::Albums
+    );
+}
+
+#[gpui::test]
+fn an_unheld_artist_opened_from_search_hides_play_and_shuffle_controls(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new().knowing(vec![marlow_fenn()])),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let found: &'static str = Box::leak(format!("artist-found-{MARLOW_FENN}").into_boxed_str());
+
+    typed(&mut driven, "Marlow Fenn");
+    driven.until(|root, cx| !root.library.read(cx).artists_found().is_empty());
+
+    driven.click(found);
+    driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Artist(_)));
+    driven.settle();
+
+    assert!(
+        driven.cx.debug_bounds("play-listed").is_none(),
+        "an unheld artist with zero held tracks should not show Play"
+    );
+    assert!(
+        driven.cx.debug_bounds("shuffle-listed").is_none(),
+        "an unheld artist with zero held tracks should not show Shuffle"
     );
 }

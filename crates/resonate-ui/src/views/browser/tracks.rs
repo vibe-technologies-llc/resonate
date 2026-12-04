@@ -104,28 +104,42 @@ impl RootView {
 
         self.land_where_it_was_left(listed, cx);
 
-        let records = match self.library.read(cx).selection() {
+        let artist_view = match self.library.read(cx).selection() {
             Selection::Artist(artist) => {
                 let library = self.library.read(cx);
                 let held = self.around_the_rows(cx).records.len() + library.albums_not_held().len();
-                (self.shows.artist.within(held) == ArtistShows::Records)
-                    .then(|| self.artist_records(artist, cx))
+                let has_held_tracks = self.around_the_rows(cx).totals.tracks > 0;
+                match self.shows.artist.within(held, has_held_tracks) {
+                    ArtistShows::Overview => Some(
+                        Scrollbars::of(cx)
+                            .around(
+                                "artist-overview-scrollbar",
+                                self.scrolls(cx).artist_overview.clone(),
+                                self.artist_overview(artist, cx),
+                            )
+                            .into_any_element(),
+                    ),
+                    ArtistShows::Records => Some(
+                        Scrollbars::of(cx)
+                            .around(
+                                "artist-records-scrollbar",
+                                self.scrolls(cx).artist_records.clone(),
+                                self.artist_records(artist, cx),
+                            )
+                            .into_any_element(),
+                    ),
+                    ArtistShows::Tracks => None,
+                }
             }
             Selection::Everything | Selection::Album(_) => None,
         };
-        let listing_shown = records.is_none();
+        let listing_shown = artist_view.is_none();
         let nothing = nothing && listing_shown;
         let found_nothing = found_nothing.filter(|_| listing_shown);
 
         kit::pane()
             .child(heading.flex_none())
-            .when_some(records, |pane, records| {
-                pane.child(Scrollbars::of(cx).around(
-                    "artist-records-scrollbar",
-                    self.scrolls(cx).artist_records.clone(),
-                    records,
-                ))
-            })
+            .when_some(artist_view, Div::child)
             .when(!nothing && listing_shown, |pane| {
                 pane.child(listing::columns(
                     "#",
@@ -219,9 +233,15 @@ impl RootView {
                                             let Some(row) = found.get(at) else {
                                                 continue;
                                             };
+                                            let reach = this.at_the_reach(
+                                                Shift::Listing(Listed::Tracks),
+                                                index,
+                                                cx,
+                                            );
 
                                             drawn.push(
-                                                this.found_row(at, row, cx).into_any_element(),
+                                                this.found_row(at, row, reach, cx)
+                                                    .into_any_element(),
                                             );
                                         }
                                         None => {}
@@ -275,7 +295,6 @@ impl RootView {
         let in_an_album = plays == Plays::AsTheListingIsDrawn { in_an_album: true };
         let played = tracks.clone();
         let menued = tracks.clone();
-        let pressed = tracks.clone();
         let adding_to = self.adding_songs_to;
         let id = track.id;
         let menued_row = menu::lit_by_its_menu(("track", id.get()), cx);
@@ -425,182 +444,190 @@ impl RootView {
         menu::opens_a_reachable_menu(
             row,
             reach,
-            move |this, at, cx| {
-                if let Some(Chooses { shift, row }) = chooses {
-                    let chosen = this.choosable(shift, this.acting_on_chosen(shift, row, cx), cx);
-                    if chosen.count() > 1 {
-                        let tracks = this.tracks_chosen(shift, &chosen, cx);
-
-                        return chosen_tracks_menu(at, tracks, this, cx);
-                    }
-                }
-
-                let Some(track) = menued.get(index) else {
-                    return Menu::at(at);
-                };
-                let track_id = track.id;
-                let hidden = track.hidden;
-                let (icon, hiding) = if hidden {
-                    (Icon::Undo, words::menu::show_each())
-                } else {
-                    (Icon::Discard, words::menu::hide_each())
-                };
-                let favourite = this
-                    .library
-                    .read(cx)
-                    .favours(Favoured::Track(track.id), track.favourite.is_some());
-                let queued = listed(slice::from_ref(track));
-                let held = Cut::of(track);
-                let delivered = track.delivered.then(|| track.clone());
-                let names = Called {
-                    title: SharedString::from(track.title.clone()),
-                    artist: SharedString::from(track.artist.clone().unwrap_or_default()),
-                    album: this.album_named(track.album_id, &track.location, track.span, cx),
-                };
-                let others = match (track.alternatives > 0)
-                    .then(|| this.library.read(cx).copies_held(track.id))
-                {
-                    None => None,
-                    Some(Some(copies)) => Some((track.clone(), copies.to_vec())),
-                    Some(None) => return Menu::at(at).awaiting_the_copies_of(track.id),
-                };
-
-                let variants = match this.library.read(cx).has_variants(track.id) {
-                    false => None,
-                    true => match this.library.read(cx).variants_held(track.id) {
-                        Some(variants) => variants,
-                        None => return Menu::at(at).awaiting_the_variants_of(track.id),
-                    },
-                };
-                let placeable = this.library.read(cx).can_enrich().then_some(track_id);
-                let matched = SharedString::from(track.title.clone());
-                let looked_up = track.title.clone();
-                let refreshed = track.title.clone();
-                let deleting = Deleting::of(track);
-                let everywhere =
-                    syncs_with_other_devices(cx).then(|| deleting.clone().on_every_device());
-                let recompressible = recompressible(track);
-                let in_the_queue = (this.pane != Pane::Tracks
-                    && this.is_in_the_queue(&track.location, track.span, cx))
-                .then(|| (track.location.clone(), track.span));
-
-                let pressed = pressed.clone();
-
-                Menu::at(at)
-                    .queues(
-                        move || Arc::clone(&queued),
-                        move |this, window, cx| {
-                            this.play_the_row(plays, &pressed, index, window, cx);
-                        },
-                    )
-                    .apart()
-                    .holds(move || Held::of(Arc::from([held.clone()])))
-                    .favours(Favoured::Track(track.id), favourite)
-                    .reaches(Some(track.id), track.album_id, track.artist_id)
-                    .when_some(others, Menu::offers_the_other_copies)
-                    .when_some(variants, Menu::offers_the_variants)
-                    .looks_for_versions(track.clone(), at)
-                    .apart()
-                    .shares(track.id)
-                    .offers_the_file(&track.location, names)
-                    .saves_the_lyrics(lyric_sheet_of(track).into_iter().collect())
-                    .when_some(recompressible, |menu, (track, title)| {
-                        menu.does(
-                            Icon::Compress,
-                            words::menu::recompress(),
-                            move |this, _, cx| {
-                                this.recompress_the_song(track, title.clone(), cx);
-                            },
-                        )
-                    })
-                    .when_some(placeable, |menu, track| {
-                        menu.apart()
-                            .nests(Icon::Globe, words::menu::identify(), move |menu| {
-                                menu.does(
-                                    Icon::Globe,
-                                    words::browser::look_it_up(),
-                                    move |this, _, cx| {
-                                        let title = looked_up.clone();
-
-                                        this.library.update(cx, |library, cx| {
-                                            library.look_up_the_song(track, title, cx);
-                                        });
-                                    },
-                                )
-                                .does(
-                                    Icon::Undo,
-                                    words::browser::refresh_what_was_fetched(),
-                                    move |this, _, cx| {
-                                        let title = refreshed.clone();
-
-                                        this.library.update(cx, |library, cx| {
-                                            library.refresh_the_song(track, title, cx);
-                                        });
-                                    },
-                                )
-                                .does(
-                                    Icon::Rename,
-                                    words::matching::match_the_song(),
-                                    move |this, window, cx| {
-                                        this.ask_to_match(track, matched.clone(), window, cx);
-                                    },
-                                )
-                                .does(
-                                    Icon::Disc,
-                                    words::browser::place_on(),
-                                    move |this, _, cx| {
-                                        this.offer_releases_to_place_on(track, at, cx);
-                                    },
-                                )
-                            })
-                    })
-                    .apart()
-                    .when_some(in_the_queue, |menu, (location, span)| {
-                        menu.does(
-                            Icon::Discard,
-                            words::menu::take_out(),
-                            move |this, _, cx| {
-                                this.take_out_of_the_queue(&location, span, cx);
-                            },
-                        )
-                    })
-                    .nests(Icon::Delete, words::menu::remove(), move |menu| {
-                        menu.does(icon, hiding, move |this, _, cx| {
-                            this.library.update(cx, |library, cx| {
-                                library.hide_track(track_id, !hidden, cx);
-                            });
-                        })
-                        .when_some(delivered, |menu, delivered| {
-                            menu.does(
-                                Icon::Close,
-                                words::menu::forget_delivery(),
-                                move |this, _, cx| {
-                                    this.library.update(cx, |library, cx| {
-                                        library.forget_delivered(&delivered, cx);
-                                    });
-                                },
-                            )
-                        })
-                        .does(
-                            Icon::Delete,
-                            words::menu::delete_from_disk(),
-                            move |this, _, cx| {
-                                this.ask_to_delete(deleting.clone(), cx);
-                            },
-                        )
-                        .when_some(everywhere, |menu, everywhere| {
-                            menu.does(
-                                Icon::Delete,
-                                words::menu::delete_from_every_device(),
-                                move |this, _, cx| {
-                                    this.ask_to_delete(everywhere.clone(), cx);
-                                },
-                            )
-                        })
-                    })
-            },
+            move |this, at, cx| this.track_row_menu(at, &menued, index, plays, chooses, cx),
             cx,
         )
+    }
+
+    pub(crate) fn track_row_menu(
+        &self,
+        at: gpui::Point<gpui::Pixels>,
+        menued: &Rows<Track>,
+        index: usize,
+        plays: Plays,
+        chooses: Option<Chooses>,
+        cx: &gpui::App,
+    ) -> Menu {
+        if let Some(Chooses { shift, row }) = chooses {
+            let chosen = self.choosable(shift, self.acting_on_chosen(shift, row, cx), cx);
+            if chosen.count() > 1 {
+                let tracks = self.tracks_chosen(shift, &chosen, cx);
+
+                return chosen_tracks_menu(at, tracks, self, cx);
+            }
+        }
+
+        let Some(track) = menued.get(index) else {
+            return Menu::at(at);
+        };
+        let track_id = track.id;
+        let hidden = track.hidden;
+        let (icon, hiding) = if hidden {
+            (Icon::Undo, words::menu::show_each())
+        } else {
+            (Icon::Discard, words::menu::hide_each())
+        };
+        let favourite = self
+            .library
+            .read(cx)
+            .favours(Favoured::Track(track.id), track.favourite.is_some());
+        let queued = listed(slice::from_ref(track));
+        let held = Cut::of(track);
+        let delivered = track.delivered.then(|| track.clone());
+        let names = Called {
+            title: SharedString::from(track.title.clone()),
+            artist: SharedString::from(track.artist.clone().unwrap_or_default()),
+            album: self.album_named(track.album_id, &track.location, track.span, cx),
+        };
+        let others =
+            match (track.alternatives > 0).then(|| self.library.read(cx).copies_held(track.id)) {
+                None => None,
+                Some(Some(copies)) => Some((track.clone(), copies.to_vec())),
+                Some(None) => return Menu::at(at).awaiting_the_copies_of(track.id),
+            };
+
+        let variants = match self.library.read(cx).has_variants(track.id) {
+            false => None,
+            true => match self.library.read(cx).variants_held(track.id) {
+                Some(variants) => variants,
+                None => return Menu::at(at).awaiting_the_variants_of(track.id),
+            },
+        };
+        let placeable = self.library.read(cx).can_enrich().then_some(track_id);
+        let matched = SharedString::from(track.title.clone());
+        let looked_up = track.title.clone();
+        let refreshed = track.title.clone();
+        let deleting = Deleting::of(track);
+        let everywhere = syncs_with_other_devices(cx).then(|| deleting.clone().on_every_device());
+        let recompressible = recompressible(track);
+        let in_the_queue = (self.pane != Pane::Tracks
+            && self.is_in_the_queue(&track.location, track.span, cx))
+        .then(|| (track.location.clone(), track.span));
+
+        let pressed = menued.clone();
+
+        Menu::at(at)
+            .queues(
+                move || Arc::clone(&queued),
+                move |this, window, cx| {
+                    this.play_the_row(plays, &pressed, index, window, cx);
+                },
+            )
+            .apart()
+            .holds(move || Held::of(Arc::from([held.clone()])))
+            .favours(Favoured::Track(track.id), favourite)
+            .reaches(Some(track.id), track.album_id, track.artist_id)
+            .when_some(others, Menu::offers_the_other_copies)
+            .when_some(variants, Menu::offers_the_variants)
+            .looks_for_versions(track.clone(), at)
+            .apart()
+            .shares(track.id)
+            .offers_the_file(&track.location, names)
+            .saves_the_lyrics(lyric_sheet_of(track).into_iter().collect())
+            .when_some(recompressible, |menu, (track, title)| {
+                menu.does(
+                    Icon::Compress,
+                    words::menu::recompress(),
+                    move |this, _, cx| {
+                        this.recompress_the_song(track, title.clone(), cx);
+                    },
+                )
+            })
+            .when_some(placeable, |menu, track| {
+                menu.apart()
+                    .nests(Icon::Globe, words::menu::identify(), move |menu| {
+                        menu.does(
+                            Icon::Globe,
+                            words::browser::look_it_up(),
+                            move |this, _, cx| {
+                                let title = looked_up.clone();
+
+                                this.library.update(cx, |library, cx| {
+                                    library.look_up_the_song(track, title, cx);
+                                });
+                            },
+                        )
+                        .does(
+                            Icon::Undo,
+                            words::browser::refresh_what_was_fetched(),
+                            move |this, _, cx| {
+                                let title = refreshed.clone();
+
+                                this.library.update(cx, |library, cx| {
+                                    library.refresh_the_song(track, title, cx);
+                                });
+                            },
+                        )
+                        .does(
+                            Icon::Rename,
+                            words::matching::match_the_song(),
+                            move |this, window, cx| {
+                                this.ask_to_match(track, matched.clone(), window, cx);
+                            },
+                        )
+                        .does(
+                            Icon::Disc,
+                            words::browser::place_on(),
+                            move |this, _, cx| {
+                                this.offer_releases_to_place_on(track, at, cx);
+                            },
+                        )
+                    })
+            })
+            .apart()
+            .when_some(in_the_queue, |menu, (location, span)| {
+                menu.does(
+                    Icon::Discard,
+                    words::menu::take_out(),
+                    move |this, _, cx| {
+                        this.take_out_of_the_queue(&location, span, cx);
+                    },
+                )
+            })
+            .nests(Icon::Delete, words::menu::remove(), move |menu| {
+                menu.does(icon, hiding, move |this, _, cx| {
+                    this.library.update(cx, |library, cx| {
+                        library.hide_track(track_id, !hidden, cx);
+                    });
+                })
+                .when_some(delivered, |menu, delivered| {
+                    menu.does(
+                        Icon::Close,
+                        words::menu::forget_delivery(),
+                        move |this, _, cx| {
+                            this.library.update(cx, |library, cx| {
+                                library.forget_delivered(&delivered, cx);
+                            });
+                        },
+                    )
+                })
+                .does(
+                    Icon::Delete,
+                    words::menu::delete_from_disk(),
+                    move |this, _, cx| {
+                        this.ask_to_delete(deleting.clone(), cx);
+                    },
+                )
+                .when_some(everywhere, |menu, everywhere| {
+                    menu.does(
+                        Icon::Delete,
+                        words::menu::delete_from_every_device(),
+                        move |this, _, cx| {
+                            this.ask_to_delete(everywhere.clone(), cx);
+                        },
+                    )
+                })
+            })
     }
 }
 

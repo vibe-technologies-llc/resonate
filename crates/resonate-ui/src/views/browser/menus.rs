@@ -3,16 +3,17 @@ use std::{
     sync::Arc,
 };
 
-use gpui::{App, Context, Pixels, Point, Window};
+use gpui::{App, Context, Pixels, Point, SharedString, Window};
 use resonate_core::{AlbumId, ArtistId, ReleaseTrackId, TrackId, WantId};
 use resonate_engine::Placement;
 use resonate_library::{
-    Cut, Favoured, Found, Mbid, Recording, RecordingRelease, Track, in_the_order_worth_offering,
+    ArtistFound, Cut, Favoured, Found, Mbid, Performer, Recording, RecordingRelease, Track,
+    in_the_order_worth_offering,
 };
 
 use super::Chooses;
 use crate::{
-    ResonateApp, Selection,
+    ResonateApp, Selection, clipboard,
     held::Rows,
     icons::Icon,
     models::Notice,
@@ -28,22 +29,71 @@ use crate::{
 
 const RELEASES_OFFERED: usize = 10;
 
-pub(super) fn album_menu(at: Point<Pixels>, album: AlbumId) -> Menu {
-    Menu::at(at)
-        .does(Icon::Play, words::menu::play(), move |this, window, cx| {
-            this.plays_everything_in(Selection::Album(album), Placement::Queued, true, window, cx);
+#[derive(Clone)]
+pub(crate) struct AlbumMenu {
+    pub(crate) id: AlbumId,
+    pub(crate) title: SharedString,
+    pub(crate) artist: Option<SharedString>,
+    pub(crate) owner: Option<ArtistId>,
+    pub(crate) favourite: bool,
+    pub(crate) missing: u32,
+    pub(crate) has_cover_art: bool,
+    pub(crate) on_its_page: bool,
+}
+
+#[derive(Clone)]
+pub(crate) struct ArtistMenu {
+    pub(crate) id: ArtistId,
+    pub(crate) name: SharedString,
+    pub(crate) favourite: bool,
+    pub(crate) on_its_page: bool,
+}
+
+fn copy_names(menu: Menu, names: Vec<(&'static str, SharedString)>) -> Menu {
+    let entries: Vec<(&'static str, SharedString)> = names
+        .into_iter()
+        .filter(|(_, text)| !text.trim().is_empty())
+        .collect();
+
+    if entries.is_empty() {
+        return menu;
+    }
+
+    menu.apart()
+        .nests(Icon::Export, words::menu::copy(), move |menu| {
+            entries.into_iter().fold(menu, |menu, (label, text)| {
+                menu.does(Icon::Export, label, move |_, _, cx| {
+                    clipboard::copy(text.to_string(), cx);
+                })
+            })
         })
+}
+
+pub(crate) fn album_menu_of(at: Point<Pixels>, album: &AlbumMenu) -> Menu {
+    let id = album.id;
+    let owner = album.owner;
+    let mut copy = vec![(words::menu::copy_album(), album.title.clone())];
+
+    if let Some(artist) = album.artist.clone() {
+        copy.push((words::menu::copy_artist(), artist));
+    }
+
+    let menu = Menu::at(at)
+        .does(Icon::Play, words::menu::play(), move |this, window, cx| {
+            this.plays_everything_in(Selection::Album(id), Placement::Queued, true, window, cx);
+        })
+        .does(
+            Icon::Shuffle,
+            words::menu::shuffle(),
+            move |this, window, cx| {
+                this.shuffle_everything_in(Selection::Album(id), window, cx);
+            },
+        )
         .does(
             Icon::QueueNext,
             words::menu::play_next(),
             move |this, window, cx| {
-                this.plays_everything_in(
-                    Selection::Album(album),
-                    Placement::Next,
-                    false,
-                    window,
-                    cx,
-                );
+                this.plays_everything_in(Selection::Album(id), Placement::Next, false, window, cx);
             },
         )
         .does(
@@ -51,7 +101,7 @@ pub(super) fn album_menu(at: Point<Pixels>, album: AlbumId) -> Menu {
             words::menu::add_to_queue(),
             move |this, window, cx| {
                 this.plays_everything_in(
-                    Selection::Album(album),
+                    Selection::Album(id),
                     Placement::Queued,
                     false,
                     window,
@@ -59,17 +109,35 @@ pub(super) fn album_menu(at: Point<Pixels>, album: AlbumId) -> Menu {
                 );
             },
         )
-}
-
-pub(super) fn album_menu_ending(menu: Menu, album: AlbumId, owner: Option<ArtistId>) -> Menu {
-    menu.apart()
+        .apart()
         .does(
-            Icon::Albums,
-            words::menu::open_album(),
-            move |this, _, cx| {
-                this.opened(Selection::Album(album), cx);
+            Icon::Plus,
+            words::menu::add_to_playlist(),
+            move |this, window, cx| {
+                this.hold_scopes_for_a_playlist(vec![Selection::Album(id)], window, cx);
             },
         )
+        .favours(Favoured::Album(id), album.favourite)
+        .when_some((album.missing > 0).then_some(id), |menu, album_id| {
+            menu.does(
+                Icon::Download,
+                words::menu::download_missing(),
+                move |this, _, cx| {
+                    this.library
+                        .update(cx, |library, cx| library.want_missing_tracks(album_id, cx));
+                },
+            )
+        })
+        .apart()
+        .when_some((!album.on_its_page).then_some(id), |menu, album_id| {
+            menu.does(
+                Icon::Albums,
+                words::menu::open_album(),
+                move |this, _, cx| {
+                    this.opened(Selection::Album(album_id), cx);
+                },
+            )
+        })
         .when_some(owner, |menu, owner| {
             menu.does(
                 Icon::Artists,
@@ -79,12 +147,18 @@ pub(super) fn album_menu_ending(menu: Menu, album: AlbumId, owner: Option<Artist
                 },
             )
         })
+        .when_some(album.has_cover_art.then_some(id), |menu, album_id| {
+            menu.does(Icon::Albums, words::menu::magnify(), move |this, _, cx| {
+                this.magnify(crate::views::root::Magnified::Album(album_id), cx);
+            })
+        });
+
+    copy_names(menu, copy)
 }
 
-pub(super) fn artist_menu_among(
+pub(crate) fn artist_menu_among(
     at: Point<Pixels>,
-    artist: ArtistId,
-    favourite: bool,
+    artist: &ArtistMenu,
     chooses: Chooses,
     this: &RootView,
     cx: &App,
@@ -97,31 +171,28 @@ pub(super) fn artist_menu_among(
         return chosen_artists_menu(at, chooses.shift, artists, this, cx);
     }
 
-    artist_menu_favoured(at, artist, favourite)
+    artist_menu_of(at, artist)
 }
 
-fn artist_menu(at: Point<Pixels>, artist: ArtistId) -> Menu {
-    Menu::at(at)
+pub(crate) fn artist_menu_of(at: Point<Pixels>, artist: &ArtistMenu) -> Menu {
+    let id = artist.id;
+
+    let menu = Menu::at(at)
         .does(Icon::Play, words::menu::play(), move |this, window, cx| {
-            this.plays_everything_in(
-                Selection::Artist(artist),
-                Placement::Queued,
-                true,
-                window,
-                cx,
-            );
+            this.plays_everything_in(Selection::Artist(id), Placement::Queued, true, window, cx);
         })
+        .does(
+            Icon::Shuffle,
+            words::menu::shuffle(),
+            move |this, window, cx| {
+                this.shuffle_everything_in(Selection::Artist(id), window, cx);
+            },
+        )
         .does(
             Icon::QueueNext,
             words::menu::play_next(),
             move |this, window, cx| {
-                this.plays_everything_in(
-                    Selection::Artist(artist),
-                    Placement::Next,
-                    false,
-                    window,
-                    cx,
-                );
+                this.plays_everything_in(Selection::Artist(id), Placement::Next, false, window, cx);
             },
         )
         .does(
@@ -129,7 +200,7 @@ fn artist_menu(at: Point<Pixels>, artist: ArtistId) -> Menu {
             words::menu::add_to_queue(),
             move |this, window, cx| {
                 this.plays_everything_in(
-                    Selection::Artist(artist),
+                    Selection::Artist(id),
                     Placement::Queued,
                     false,
                     window,
@@ -137,24 +208,28 @@ fn artist_menu(at: Point<Pixels>, artist: ArtistId) -> Menu {
                 );
             },
         )
-}
+        .apart()
+        .does(
+            Icon::Plus,
+            words::menu::add_to_playlist(),
+            move |this, window, cx| {
+                this.hold_scopes_for_a_playlist(vec![Selection::Artist(id)], window, cx);
+            },
+        )
+        .favours(Favoured::Artist(id), artist.favourite)
+        .when_some((!artist.on_its_page).then_some(id), |menu, artist_id| {
+            menu.apart().does(
+                Icon::Artists,
+                words::menu::open_artist(),
+                move |this, _, cx| {
+                    this.opened(Selection::Artist(artist_id), cx);
+                },
+            )
+        });
 
-fn artist_menu_ending(menu: Menu, artist: ArtistId) -> Menu {
-    menu.apart().does(
-        Icon::Artists,
-        words::menu::open_artist(),
-        move |this, _, cx| {
-            this.opened(Selection::Artist(artist), cx);
-        },
-    )
-}
-
-pub(super) fn artist_menu_favoured(at: Point<Pixels>, artist: ArtistId, favourite: bool) -> Menu {
-    artist_menu_ending(
-        artist_menu(at, artist)
-            .apart()
-            .favours(Favoured::Artist(artist), favourite),
-        artist,
+    copy_names(
+        menu,
+        vec![(words::menu::copy_artist(), artist.name.clone())],
     )
 }
 
@@ -163,6 +238,8 @@ pub(super) struct MissingOnAnAlbum {
     pub(super) release_track: ReleaseTrackId,
     pub(super) want: Option<WantId>,
     pub(super) recording: Option<Mbid>,
+    pub(super) title: SharedString,
+    pub(super) artist: SharedString,
 }
 
 impl MissingOnAnAlbum {
@@ -173,7 +250,7 @@ impl MissingOnAnAlbum {
                 .update(cx, |library, cx| library.want(release_track, cx));
         };
 
-        match (self.want, &self.recording) {
+        let menu = match (self.want, &self.recording) {
             (Some(want), _) => Menu::at(at).does(
                 Icon::Wanted,
                 words::menu::stop_wanting(),
@@ -197,40 +274,174 @@ impl MissingOnAnAlbum {
                 .apart()
                 .does(Icon::Download, words::menu::download(), download),
             (None, None) => Menu::at(at).does(Icon::Download, words::menu::download(), download),
-        }
+        };
+
+        copy_names(
+            menu,
+            vec![
+                (words::menu::copy_title(), self.title.clone()),
+                (words::menu::copy_artist(), self.artist.clone()),
+            ],
+        )
     }
 }
 
-pub(super) fn found_menu(at: Point<Pixels>, found: &Found) -> Menu {
-    let played = found.clone();
-    let downloaded = found.clone();
+pub(crate) fn found_menu(at: Point<Pixels>, found: &Found, downloading: bool) -> Menu {
+    let mut menu = Menu::at(at);
 
-    Menu::at(at)
-        .does(
-            Icon::Play,
-            words::menu::download_and_play(),
+    if !downloading {
+        let played = found.clone();
+        let downloaded = found.clone();
+
+        menu = menu
+            .does(
+                Icon::Play,
+                words::menu::download_and_play(),
+                move |this, _, cx| {
+                    let wanted = played.clone();
+                    let zone = this.zone_acted_on();
+
+                    this.library
+                        .update(cx, |library, cx| library.fetch_and_play(wanted, zone, cx));
+                },
+            )
+            .apart()
+            .does(
+                Icon::Download,
+                words::menu::download(),
+                move |this, _, cx| {
+                    let wanted = downloaded.clone();
+
+                    this.library
+                        .update(cx, |library, cx| library.want_found(wanted, cx));
+                },
+            )
+            .nests(Icon::Disc, words::menu::download_from_a_release(), |menu| {
+                releases_offered(menu, found)
+            });
+    }
+
+    let performer = found.performer.clone();
+    let release = found.release.as_ref().map(|release| release.id.clone());
+
+    if performer.is_some() || release.is_some() {
+        menu = menu
+            .apart()
+            .nests(Icon::Next, words::menu::go_to(), move |mut menu| {
+                if let Some(performer) = performer {
+                    menu = menu.does(
+                        Icon::Artists,
+                        words::menu::go_to_artist(),
+                        move |this, _, cx| match &performer {
+                            Performer::Held(artist) => this.opened(Selection::Artist(*artist), cx),
+                            Performer::Elsewhere(artist) => {
+                                this.open_artist_found(artist.clone(), cx);
+                            }
+                        },
+                    );
+                }
+                if let Some(release) = release {
+                    menu = menu.does(
+                        Icon::Albums,
+                        words::menu::go_to_album(),
+                        move |this, _, cx| {
+                            this.open_release_not_held(release.clone(), cx);
+                        },
+                    );
+                }
+                menu
+            });
+    }
+
+    let mut copy = vec![
+        (
+            words::menu::copy_title(),
+            SharedString::from(found.title.clone()),
+        ),
+        (
+            words::menu::copy_artist(),
+            SharedString::from(found.artist.clone()),
+        ),
+    ];
+
+    if let Some(release) = &found.release {
+        copy.push((
+            words::menu::copy_album(),
+            SharedString::from(release.title.clone()),
+        ));
+    }
+
+    copy_names(menu, copy)
+}
+
+pub(crate) fn unheld_album_menu(
+    at: Point<Pixels>,
+    group: Mbid,
+    pressing: Option<Mbid>,
+    title: SharedString,
+    artist: Option<SharedString>,
+    fetching: bool,
+    can_ask: bool,
+) -> Menu {
+    let mut menu = Menu::at(at);
+
+    if can_ask {
+        let opening = group.clone();
+
+        menu = menu.does(
+            Icon::Albums,
+            words::menu::open_album(),
             move |this, _, cx| {
-                let wanted = played.clone();
-                let zone = this.zone_acted_on();
-
-                this.library
-                    .update(cx, |library, cx| library.fetch_and_play(wanted, zone, cx));
+                this.open_album_not_held(opening.clone(), cx);
             },
-        )
-        .apart()
-        .does(
-            Icon::Download,
-            words::menu::download(),
+        );
+        if !fetching {
+            let wanted = group;
+            let chosen_pressing = pressing;
+
+            menu = menu.does(
+                Icon::Download,
+                words::menu::download_album(),
+                move |this, _, cx| {
+                    this.library.update(cx, |library, cx| {
+                        library.want_album(wanted.clone(), chosen_pressing.clone(), cx);
+                    });
+                },
+            );
+        }
+    }
+
+    let mut copy = vec![(words::menu::copy_album(), title)];
+
+    if let Some(artist) = artist {
+        copy.push((words::menu::copy_artist(), artist));
+    }
+
+    copy_names(menu, copy)
+}
+
+pub(crate) fn artist_found_menu(at: Point<Pixels>, found: &ArtistFound, can_ask: bool) -> Menu {
+    let mut menu = Menu::at(at);
+
+    if can_ask {
+        let opening = found.clone();
+
+        menu = menu.does(
+            Icon::Artists,
+            words::menu::open_artist(),
             move |this, _, cx| {
-                let wanted = downloaded.clone();
-
-                this.library
-                    .update(cx, |library, cx| library.want_found(wanted, cx));
+                this.open_artist_found(opening.clone(), cx);
             },
-        )
-        .nests(Icon::Disc, words::menu::download_from_a_release(), |menu| {
-            releases_offered(menu, found)
-        })
+        );
+    }
+
+    copy_names(
+        menu,
+        vec![(
+            words::menu::copy_artist(),
+            SharedString::from(found.name.clone()),
+        )],
+    )
 }
 
 pub(super) fn releases_to_want(at: Point<Pixels>, found: &Found) -> Menu {
@@ -496,12 +707,25 @@ fn chosen_artists_menu(
 ) -> Menu {
     let favoured = artists_are_favoured(this, shift, &artists, cx);
     let scopes: Vec<Selection> = artists.iter().copied().map(Selection::Artist).collect();
-    let (play, next, last) = (scopes.clone(), scopes.clone(), scopes);
+    let (play, shuffle, next, last, playlist) = (
+        scopes.clone(),
+        scopes.clone(),
+        scopes.clone(),
+        scopes.clone(),
+        scopes,
+    );
 
     Menu::at(at)
         .does(Icon::Play, words::menu::play(), move |this, window, cx| {
             this.plays_everything_in_each(play.clone(), Placement::Queued, true, window, cx);
         })
+        .does(
+            Icon::Shuffle,
+            words::menu::shuffle(),
+            move |this, window, cx| {
+                this.shuffle_everything_in_each(shuffle.clone(), window, cx);
+            },
+        )
         .does(
             Icon::QueueNext,
             words::menu::play_next(),
@@ -517,6 +741,13 @@ fn chosen_artists_menu(
             },
         )
         .apart()
+        .does(
+            Icon::Plus,
+            words::menu::add_to_playlist(),
+            move |this, window, cx| {
+                this.hold_scopes_for_a_playlist(playlist.clone(), window, cx);
+            },
+        )
         .does(
             if favoured {
                 Icon::Favourited
@@ -547,12 +778,25 @@ pub(super) fn chosen_albums_menu(
 ) -> Menu {
     let favoured = albums_are_favoured(this, shift, &albums, cx);
     let scopes: Vec<Selection> = albums.iter().copied().map(Selection::Album).collect();
-    let (play, next, last) = (scopes.clone(), scopes.clone(), scopes);
+    let (play, shuffle, next, last, playlist) = (
+        scopes.clone(),
+        scopes.clone(),
+        scopes.clone(),
+        scopes.clone(),
+        scopes,
+    );
 
     Menu::at(at)
         .does(Icon::Play, words::menu::play(), move |this, window, cx| {
             this.plays_everything_in_each(play.clone(), Placement::Queued, true, window, cx);
         })
+        .does(
+            Icon::Shuffle,
+            words::menu::shuffle(),
+            move |this, window, cx| {
+                this.shuffle_everything_in_each(shuffle.clone(), window, cx);
+            },
+        )
         .does(
             Icon::QueueNext,
             words::menu::play_next(),
@@ -568,6 +812,13 @@ pub(super) fn chosen_albums_menu(
             },
         )
         .apart()
+        .does(
+            Icon::Plus,
+            words::menu::add_to_playlist(),
+            move |this, window, cx| {
+                this.hold_scopes_for_a_playlist(playlist.clone(), window, cx);
+            },
+        )
         .does(
             if favoured {
                 Icon::Favourited

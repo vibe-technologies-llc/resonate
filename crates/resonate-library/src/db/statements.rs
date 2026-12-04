@@ -161,7 +161,7 @@ pub(super) fn album_columns(filters: MusicFilters) -> String {
      (SELECT count(DISTINCT t.artist_id) FROM tracks t WHERE t.album_id = a.id),
      (a.cover_art IS NOT NULL OR a.cover_path IS NOT NULL), a.mbid,
      (SELECT count(*) FROM release_tracks rt WHERE rt.album_id = a.id AND rt.track_id IS NULL), {owner},
-     a.favourite",
+     a.favourite, a.kind",
         title = album_title!(),
         shown = a_shown_copy(filters),
         counted = shown_tracks!(),
@@ -201,10 +201,58 @@ pub(super) const LINKS_OF_UNPICTURED_ARTISTS: &str =
       ORDER BY l.artist_id, l.url";
 
 pub(super) const WHAT_AN_ARTIST_HOLDS: &str = "SELECT count(DISTINCT album_id), count(*),
-            sum(duration * 1.0 / sample_rate), sum(plays), max(played)
+            sum(duration * 1.0 / sample_rate), sum(plays), max(played),
+            sum(CASE WHEN favourite IS NOT NULL THEN 1 ELSE 0 END),
+            (SELECT coalesce(sum(l.heard), 0) FROM listens l
+               JOIN tracks t ON t.id = l.track_id
+              WHERE t.artist_id = ?1
+                 OR t.id IN (SELECT track_id FROM track_credits WHERE artist_id = ?1))
        FROM tracks
       WHERE (artist_id = ?1 OR id IN (SELECT track_id FROM track_credits WHERE artist_id = ?1))
         AND alternative_of IS NULL AND hidden = 0";
+
+pub(super) fn artist_top_tracks_sql(filters: MusicFilters) -> String {
+    let mut sql = format!(
+        "SELECT {TRACK_COLUMNS}, {title}
+           FROM tracks
+           LEFT JOIN albums a ON a.id = tracks.album_id
+          WHERE (tracks.artist_id = ?1
+                 OR tracks.id IN (SELECT track_id FROM track_credits WHERE artist_id = ?1))
+            AND tracks.alternative_of IS NULL AND tracks.hidden = 0",
+        title = album_title!(),
+    );
+
+    if let Some(predicate) = filters.predicate("tracks") {
+        sql.push_str(" AND ");
+        sql.push_str(&predicate);
+    }
+    sql.push_str(
+        " ORDER BY tracks.plays DESC, tracks.played DESC, (tracks.favourite IS NOT NULL) DESC,
+                   tracks.album_id, tracks.disc_number, tracks.track_number, tracks.id
+          LIMIT ?2",
+    );
+    sql
+}
+
+pub(super) fn similar_artists_sql(filters: MusicFilters) -> String {
+    format!(
+        "SELECT {columns}
+           FROM artists r
+           JOIN artist_genres g ON g.artist_id = r.id
+           JOIN artist_genres target
+             ON target.artist_id = ?1 AND lower(g.name) = lower(target.name)
+          WHERE r.id != ?1
+            AND r.found_elsewhere IS NULL
+            AND {tracks} > 0
+          GROUP BY r.id
+          ORDER BY sum(min(g.weight, target.weight)) DESC, count(*) DESC,
+                   {shown_tracks} DESC, r.name COLLATE NOCASE
+          LIMIT ?2",
+        columns = artist_columns(filters),
+        tracks = artist_tracks(filters),
+        shown_tracks = shown_tracks!(),
+    )
+}
 
 pub(super) const RELEASE_TRACK_COLUMNS: &str =
     "id, disc, position, number, title, artist, recording_mbid,

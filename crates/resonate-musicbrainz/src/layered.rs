@@ -362,6 +362,13 @@ impl Reference for Layered {
         }
     }
 
+    fn artist_biography(&self, links: &[Link]) -> Looked<Option<String>> {
+        match &self.fallback {
+            Some(fallback) => fallback.artist_biography(links),
+            None => Ok(None),
+        }
+    }
+
     fn streamed_at(&self, asked: &StreamAsked) -> Looked<Option<Link>> {
         match &self.fallback {
             Some(fallback) => fallback.streamed_at(asked),

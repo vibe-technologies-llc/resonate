@@ -246,7 +246,10 @@ before a source joined is asked again by `look_again_for_portraits`.
   answered file name goes through `query::escape_query` into a path.
 - **A Wikipedia article leads to its entity** by `wbgetentities` on `Host::Wikidata` with the
   sitelink; `wikipedia::page` reads the language off the host (mobile `m.` passed over, `zh-yue`
-  written `zh_yue`) and the title off `/wiki/`.
+  written `zh_yue`) and the title off `/wiki/`. **An English Wikipedia article also supplies a short
+  artist summary**: `Reference::artist_biography` (`wikipedia::summary` on `Host::Wikipedia` under
+  `LookupOp::Biography`, `/api/rest_v1/page/summary/<title>`) reads `SummaryDoc::extract` and passes
+  over disambiguation pages (`a_wikipedia_summary_reads_its_extract_and_skips_disambiguation_pages`).
 - **Apple Music: the artist's own picture off the page MusicBrainz links**, `og:image` read by
   `shared.rs`; `squared` asks mzstatic for a centred square crop. **A sleeve is no portrait**:
   `squared` takes only a picture in an `AMCArtistImages…` or `Features…` bucket or named

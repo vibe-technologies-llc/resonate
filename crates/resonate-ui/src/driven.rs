@@ -4860,9 +4860,11 @@ mod tests {
             menu_labels(&mut driven),
             [
                 words::menu::play(),
+                words::menu::shuffle(),
                 words::menu::play_next(),
                 words::menu::add_to_queue(),
                 "",
+                words::menu::add_to_playlist(),
                 words::menu::favour()
             ]
         );
@@ -4973,9 +4975,11 @@ mod tests {
             menu_labels(&mut driven),
             [
                 words::menu::play(),
+                words::menu::shuffle(),
                 words::menu::play_next(),
                 words::menu::add_to_queue(),
                 "",
+                words::menu::add_to_playlist(),
                 words::menu::unfavour()
             ]
         );
@@ -5238,9 +5242,10 @@ mod tests {
         driven.settle();
 
         assert_eq!(
-            menu_labels(&mut driven)[..3],
+            menu_labels(&mut driven)[..4],
             [
                 words::menu::play(),
+                words::menu::shuffle(),
                 words::menu::play_next(),
                 words::menu::add_to_queue()
             ]

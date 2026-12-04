@@ -1,20 +1,27 @@
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, Task, div, prelude::*, px, rgb};
+use gpui::{
+    ClickEvent, Context, Div, FontWeight, SharedString, Stateful, Task, div, prelude::*, px, rgb,
+};
 use resonate_core::AlbumId;
-use resonate_library::{AlbumFound, AlbumNotHeld, Mbid};
+use resonate_library::{AlbumFound, AlbumNotHeld, Column, Lit, Mbid};
 
 use super::{
     grid::CELL_GROUP,
+    menus::unheld_album_menu,
     missing_rows::{UNHELD_COVER, fetching_colour, unheld_cover},
 };
 use crate::{
     Drawn, Selection,
+    icons::Icon,
     serial::Serial,
     theme,
     views::{
         hint::Names,
         kit,
         kit::{Casts as _, EndsInAnEllipsis},
-        listing,
+        listing, menu,
+        menu::AtTheReach,
+        pointed,
+        pointed::LitUnderThePointer,
         root::{RootView, framed_cover},
         spoken,
         spoken::Spoken,
@@ -34,9 +41,12 @@ impl RootView {
                 group: &album.release.mbid,
                 pressing: album.pressing.as_ref(),
                 title: &album.release.title,
+                artist: None,
                 caption: described(&album.release.kind, album.release.first_released.as_deref()),
+                highlight: false,
             },
             side,
+            None,
             cx,
         )
     }
@@ -45,6 +55,7 @@ impl RootView {
         &self,
         album: &AlbumFound,
         side: f32,
+        reach: Option<AtTheReach>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let by = SharedString::from(album.artist.clone());
@@ -62,9 +73,12 @@ impl RootView {
                 group: &album.group,
                 pressing: None,
                 title: &album.title,
+                artist: Some(album.artist.as_str()),
                 caption,
+                highlight: true,
             },
             side,
+            reach,
             cx,
         )
         .debug_selector(move || selector.clone())
@@ -74,13 +88,23 @@ impl RootView {
         &self,
         album: UnheldAlbum<'_>,
         side: f32,
+        reach: Option<AtTheReach>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let group = album.group.clone();
+        let pressing = album.pressing.cloned();
         let fetching = self.library.read(cx).fetching_album(&group);
         let told = self.library.read(cx).told_album(&group);
         let opening = self.library.read(cx).is_opening_album(&group);
         let can_ask = self.library.read(cx).can_enrich();
+        let lit_title = match album.highlight {
+            true => self
+                .library
+                .read(cx)
+                .search()
+                .lit(album.title, Column::Album),
+            false => Lit::new(),
+        };
         let art = self.library.update(cx, |library, cx| {
             library.released_cover_with_group(
                 album.pressing.unwrap_or(&group),
@@ -106,10 +130,36 @@ impl RootView {
                 .child(SharedString::from(album.caption)),
         };
         let pressable = can_ask;
+        let cell_id = listing::keyed_by("album-not-held", &group);
+        let pointed = pointed::is_pointed_at(&cell_id);
+        let quick_download = (pressable && fetching.is_none()).then(|| {
+            let group = group.clone();
+            let pressing = pressing.clone();
+
+            kit::icon_button(
+                listing::keyed_by("want-album", &group),
+                Icon::Download,
+                words::browser::download_album_hint(),
+            )
+            .absolute()
+            .bottom_1()
+            .right_1()
+            .rounded_md()
+            .bg(kit::cover_veil())
+            .opacity(0.0)
+            .group_hover(CELL_GROUP, |mark| mark.opacity(1.0))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                cx.stop_propagation();
+                this.library.update(cx, |library, cx| {
+                    library.want_album(group.clone(), pressing.clone(), cx);
+                });
+            }))
+        });
 
         let cell = div()
-            .id(listing::keyed_by("album-not-held", &group))
+            .id(cell_id.clone())
             .listed_as(|| spoken::song(album.title, Some(words::browser::not_in_the_library())))
+            .follows_the_pointer(cell_id)
             .group(CELL_GROUP)
             .flex()
             .flex_none()
@@ -123,7 +173,8 @@ impl RootView {
                     .when(pressable, |frame| {
                         frame.group_hover(CELL_GROUP, |frame| frame.casting(kit::Cast::Short))
                     })
-                    .child(cover),
+                    .child(cover)
+                    .children(quick_download),
             )
             .child(
                 div()
@@ -134,10 +185,17 @@ impl RootView {
                         div()
                             .text_size(px(theme::text_sm()))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgb(theme::faint()))
+                            .text_color(rgb(if pointed && pressable {
+                                theme::accent()
+                            } else {
+                                theme::muted()
+                            }))
                             .truncate()
                             .ends_in_an_ellipsis()
-                            .child(SharedString::from(album.title.to_owned())),
+                            .child(listing::matched(
+                                SharedString::from(album.title.to_owned()),
+                                lit_title,
+                            )),
                     )
                     .child(
                         under
@@ -147,15 +205,38 @@ impl RootView {
                     ),
             );
 
-        if !pressable {
-            return cell;
-        }
+        let menu_group = group.clone();
+        let menu_pressing = pressing;
+        let menu_title = SharedString::from(album.title.to_owned());
+        let menu_artist = album.artist.map(|name| SharedString::from(name.to_owned()));
+        let is_fetching = fetching.is_some();
 
-        cell.cursor_pointer()
-            .names(words::browser::open_album_not_held_hint())
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.open_album_not_held(group.clone(), cx);
-            }))
+        let cell = if pressable {
+            cell.cursor_pointer()
+                .names(words::browser::open_album_not_held_hint())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.open_album_not_held(group.clone(), cx);
+                }))
+        } else {
+            cell
+        };
+
+        menu::opens_a_reachable_menu(
+            cell,
+            reach,
+            move |_, at, _| {
+                unheld_album_menu(
+                    at,
+                    menu_group.clone(),
+                    menu_pressing.clone(),
+                    menu_title.clone(),
+                    menu_artist.clone(),
+                    is_fetching,
+                    can_ask,
+                )
+            },
+            cx,
+        )
     }
 
     pub(crate) fn open_album_not_held(&mut self, group: Mbid, cx: &mut Context<Self>) {
@@ -212,7 +293,9 @@ struct UnheldAlbum<'a> {
     group: &'a Mbid,
     pressing: Option<&'a Mbid>,
     title: &'a str,
+    artist: Option<&'a str>,
     caption: String,
+    highlight: bool,
 }
 
 fn described(kind: &Option<String>, first_released: Option<&str>) -> String {

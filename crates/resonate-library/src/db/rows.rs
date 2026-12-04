@@ -569,6 +569,7 @@ pub(super) struct RawAlbum {
     pub(super) missing: u32,
     pub(super) artist: Option<String>,
     pub(super) favourite: Option<i64>,
+    pub(super) kind: Option<String>,
 }
 
 impl RawAlbum {
@@ -585,6 +586,7 @@ impl RawAlbum {
             missing: row.get(8)?,
             artist: row.get(9)?,
             favourite: row.get(10)?,
+            kind: row.get(11)?,
         })
     }
 
@@ -604,6 +606,7 @@ impl RawAlbum {
             mbid: mbid_of(self.mbid)?,
             missing: self.missing,
             favourite: self.favourite.map(store::from_nanos),
+            kind: self.kind,
         })
     }
 }

@@ -186,7 +186,10 @@ fn a_right_press_on_a_missing_song_of_an_album_downloads_it_without_waiting_to_p
         Some(vec![
             "Download and play".to_owned(),
             String::new(),
-            "Download".to_owned()
+            "Download".to_owned(),
+            String::new(),
+            "Title".to_owned(),
+            "Artist name".to_owned(),
         ])
     );
 
@@ -257,8 +260,13 @@ fn a_right_press_on_a_missing_song_already_wanted_offers_to_stop_wanting_it(
 
     assert_eq!(
         driven.read(|root, _| root.menu.as_ref().map(Menu::labels)),
-        Some(vec!["Stop wanting this track".to_owned()]),
-        "a want already asked for offered more than to stop it"
+        Some(vec![
+            "Stop wanting this track".to_owned(),
+            String::new(),
+            "Title".to_owned(),
+            "Artist name".to_owned(),
+        ]),
+        "a want already asked for offered more than to stop it and copy its names"
     );
 
     driven.click("menu-entry-0");

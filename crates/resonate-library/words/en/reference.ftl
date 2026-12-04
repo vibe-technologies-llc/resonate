@@ -13,6 +13,7 @@ releases-of-group = the pressings of a release
 releases-of-artist = the pressings of an artist
 cover = a cover
 portrait = a portrait
+biography = an artist biography
 lyrics = lyrics
 devices = the measured devices
 correction = a measured correction

@@ -3,13 +3,14 @@ use std::sync::Arc;
 use gpui::{Context, Window};
 use resonate_core::{Span, TrackId};
 use resonate_engine::{Command, Placement};
-use resonate_library::{SavedQuery, Track};
+use resonate_library::{Cut, SavedQuery, Track};
 
 use super::{RootView, listed, read_each};
 use crate::{
     Selection,
     toast::{self},
     views::{
+        playlists::Held,
         queue::took_out,
         reorder::{Chosen, Listed, Reach, Shift, Step},
     },
@@ -481,6 +482,76 @@ impl RootView {
                     true => this.play(&listing, 0, cx),
                     false => this.queue(&listed(&listing), at, cx),
                 }),
+                Err(error) => {
+                    tracing::error!(%error, "a scoped listing could not be read");
+                    toast::tell(
+                        toast::could_not(words::root::read_those_tracks(), &error),
+                        cx,
+                    );
+                }
+            });
+            let _ = outcome;
+        });
+    }
+
+    pub(crate) fn shuffle_everything_in(
+        &mut self,
+        scoped: Selection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.shuffle_everything_in_each(vec![scoped], window, cx);
+    }
+
+    pub(crate) fn shuffle_everything_in_each(
+        &mut self,
+        scopes: Vec<Selection>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let library = self.library.read(cx).catalog();
+        let zone = self.zone_acted_on();
+
+        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+            let read = cx
+                .background_executor()
+                .spawn(async move { read_each(&library, scopes) })
+                .await;
+
+            let outcome = this.update(cx, |this, cx| match read {
+                Ok(listing) => this.act_on_the_zone(zone, |this| this.play_shuffled(&listing, cx)),
+                Err(error) => {
+                    tracing::error!(%error, "a scoped listing could not be read");
+                    toast::tell(
+                        toast::could_not(words::root::read_those_tracks(), &error),
+                        cx,
+                    );
+                }
+            });
+            let _ = outcome;
+        });
+    }
+
+    pub(crate) fn hold_scopes_for_a_playlist(
+        &mut self,
+        scopes: Vec<Selection>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let library = self.library.read(cx).catalog();
+
+        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+            let read = cx
+                .background_executor()
+                .spawn(async move { read_each(&library, scopes) })
+                .await;
+
+            let outcome = this.update_in(cx, |this, window, cx| match read {
+                Ok(listing) => {
+                    let cuts: Arc<[Cut]> = listing.iter().map(Cut::of).collect();
+
+                    this.hold_for_a_playlist(Held::of(cuts), window, cx);
+                }
                 Err(error) => {
                     tracing::error!(%error, "a scoped listing could not be read");
                     toast::tell(

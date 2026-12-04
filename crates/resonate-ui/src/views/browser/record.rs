@@ -384,7 +384,7 @@ pub(super) fn heard_on(
     Some(line)
 }
 
-fn fact_row(fact: &Fact) -> Div {
+pub(super) fn fact_row(fact: &Fact) -> Div {
     div()
         .flex()
         .items_baseline()
@@ -441,7 +441,7 @@ fn record_services(root: &RootView, services: &[HeardOn], cx: &mut Context<RootV
         .child(links)
 }
 
-fn service_link(
+pub(super) fn service_link(
     root: &RootView,
     id: ElementId,
     heard: HeardOn,

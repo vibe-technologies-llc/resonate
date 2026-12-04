@@ -403,6 +403,8 @@ impl LibraryModel {
         self.landed.around = Some(AroundTheRows {
             artist: browsed.artist,
             records: browsed.artist_albums.into(),
+            top_tracks: browsed.artist_top_tracks.into(),
+            similar: browsed.similar_artists.into(),
             totals: browsed.artist_totals,
             sung: browsed.sung,
             instead: browsed.instead,

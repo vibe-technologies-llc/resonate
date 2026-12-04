@@ -186,6 +186,7 @@ impl Host {
             | Self::Tidal
             | Self::Commons
             | Self::Wikidata
+            | Self::Wikipedia
             | Self::Lrclib
             | Self::AutoEq
             | Self::GitHub => OTHERS_INTERVAL,

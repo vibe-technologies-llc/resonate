@@ -1,8 +1,11 @@
 open-beneath = Opens a menu
 play = Play
+shuffle = Shuffle
 play-next = Play next
 download-and-play = Download and play
 download = Download
+download-album = Download album
+download-missing = Download missing tracks
 download-from-a-release = Download from a release
 stop-wanting = Stop wanting this track
 add-to-queue = Add to queue

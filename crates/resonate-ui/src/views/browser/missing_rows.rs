@@ -21,6 +21,7 @@ use crate::{
         kit,
         kit::{EndsInAnEllipsis, Press},
         listing, menu,
+        menu::AtTheReach,
         playlists::ROW_GROUP,
         root::{RootView, cover_rounding, framed_cover, row},
         spoken,
@@ -101,6 +102,8 @@ impl RootView {
                     release_track: *release_track,
                     want: library.wanted(*release_track),
                     recording: library.recording_of(*release_track),
+                    title: title.clone(),
+                    artist: artist.clone(),
                 })
             }
             _ => None,
@@ -121,8 +124,25 @@ impl RootView {
         let said = spoken::listening().then(|| unheld_said(&title, &artist));
         let artist = listing::matched(artist, lit_artist);
 
+        let is_found = matches!(beside, Beside::ASearch { .. });
         let row = row(false)
-            .child(listing::number_cell(number))
+            .group(ROW_GROUP)
+            .child(match is_found {
+                true => div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .w(px(theme::row_number()))
+                    .opacity(0.0)
+                    .group_hover(ROW_GROUP, |cell| cell.opacity(1.0))
+                    .child(icons::icon(
+                        Icon::Download,
+                        theme::row_control_icon(),
+                        theme::faint(),
+                    )),
+                false => listing::number_cell(number),
+            })
             .when_some(beside.pictured(), |row, sleeve| {
                 let cover = match sleeve {
                     Sleeve::Released(release) => {
@@ -146,7 +166,12 @@ impl RootView {
             .child(
                 listing::title_cell(title, lit_title, false)
                     .debug_selector(move || format!("unheld-title-{index}"))
-                    .text_color(rgb(theme::faint())),
+                    .text_color(rgb(if is_found {
+                        theme::muted()
+                    } else {
+                        theme::faint()
+                    }))
+                    .group_hover(ROW_GROUP, |cell| cell.text_color(rgb(theme::text()))),
             )
             .child(
                 listing::artist_cell(
@@ -275,6 +300,7 @@ impl RootView {
         pictured: Sleeve,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let lit_release = self.library.read(cx).search().lit(&on, Column::Album);
         let press = match pictured {
             Sleeve::Released(release) => Some(move |this: &mut Self, cx: &mut Context<Self>| {
                 this.open_release_not_held(release.clone(), cx);
@@ -284,7 +310,7 @@ impl RootView {
 
         self.pressed_to(
             ("found-release", index),
-            listing::matched(on, Lit::new()),
+            listing::matched(on, lit_release),
             words::browser::open_album_not_held_hint(),
             press,
             cx,
@@ -298,12 +324,22 @@ impl RootView {
         &self,
         index: usize,
         found: &Found,
+        reach: Option<AtTheReach>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let fetching = self.library.read(cx).fetching_found(found);
+        let downloading = fetching.is_some_and(|fetching| !fetching.can_be_asked_again());
         let row = self
             .unheld_row(index, Unheld::found(found, fetching), cx)
             .debug_selector(move || format!("found-{index}"));
+        let offered = found.clone();
+
+        let row = menu::opens_a_reachable_menu(
+            row,
+            reach,
+            move |_, at, _| found_menu(at, &offered, downloading),
+            cx,
+        );
         let hint = match fetching {
             None => words::browser::fetch_found_hint(),
             Some(fetching) if fetching.can_be_asked_again() => {
@@ -313,8 +349,6 @@ impl RootView {
         };
 
         let fetched = found.clone();
-        let offered = found.clone();
-        let row = menu::opens_a_menu(row, move |_, at, _| found_menu(at, &offered), cx);
 
         row.cursor_pointer()
             .hover(|row| row.bg(rgb(theme::hover())))

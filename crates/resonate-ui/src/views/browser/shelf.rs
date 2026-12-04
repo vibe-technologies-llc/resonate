@@ -56,6 +56,7 @@ impl RootView {
                 album,
                 theme::shelf_cover(),
                 Some(Chooses::among(listed, at)),
+                None,
                 cx,
             );
 
@@ -81,6 +82,7 @@ impl RootView {
                 artist,
                 theme::shelf_cover(),
                 Some(Chooses::among(listed, at)),
+                None,
                 cx,
             );
 

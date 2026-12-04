@@ -13,7 +13,7 @@ use crate::{
     serial::Serial,
     theme,
     views::{
-        browser::ArtistShows,
+        browser::{ArtistShows, DiscographyFilter},
         field::Composing,
         hint::Names,
         kit::EndsInAnEllipsis,
@@ -266,6 +266,8 @@ impl RootView {
 
         if matches!(selection, Selection::Artist(_)) {
             self.shows.artist = ArtistShows::default();
+            self.shows.discography = DiscographyFilter::default();
+            self.shows.artist_top_expanded = false;
             self.change_the_orders(cx, |orders| orders.ordering = None);
         }
         self.library
