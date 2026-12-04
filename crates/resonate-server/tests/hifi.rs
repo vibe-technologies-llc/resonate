@@ -11,7 +11,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use parking_lot::Mutex;
 use resonate_server::{Cache, Crowd, Digest, Gateway, Keeping, Keys, Presented, gateway_tls};
 use resonate_tidal::{HifiApi, MediaHosts};
-use rustls::{ClientConfig, RootCertStore, crypto::ring::default_provider, version::TLS13};
+use rustls::{ClientConfig, RootCertStore, version::TLS13};
 use rustls_pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -127,7 +127,7 @@ async fn kept_through(
 
     roots.add(certificate.der().clone()).expect("a root");
 
-    let mut client = ClientConfig::builder_with_provider(Arc::new(default_provider()))
+    let mut client = ClientConfig::builder_with_provider(Arc::new(crate::ring_provider()))
         .with_protocol_versions(&[&TLS13])
         .expect("versions")
         .with_root_certificates(roots)

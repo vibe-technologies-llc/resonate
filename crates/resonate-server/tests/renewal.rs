@@ -13,7 +13,7 @@ use resonate_server::{
     serving,
 };
 use resonate_sync::wire::SERVER_ALPN;
-use rustls::{RootCertStore, client::Resumption, crypto::ring::default_provider, version::TLS13};
+use rustls::{RootCertStore, client::Resumption, version::TLS13};
 use rustls_pki_types::{CertificateDer, ServerName};
 use tokio::{net::TcpStream, time::timeout};
 use tokio_rustls::TlsConnector;
@@ -87,7 +87,7 @@ fn roots(trusted: &[&Pair]) -> RootCertStore {
 }
 
 fn client(trusted: &[&Pair], alpn: &[u8]) -> rustls::ClientConfig {
-    let mut tls = rustls::ClientConfig::builder_with_provider(Arc::new(default_provider()))
+    let mut tls = rustls::ClientConfig::builder_with_provider(Arc::new(crate::ring_provider()))
         .with_protocol_versions(&[&TLS13])
         .expect("a version")
         .with_root_certificates(roots(trusted))

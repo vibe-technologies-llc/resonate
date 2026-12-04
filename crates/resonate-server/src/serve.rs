@@ -17,7 +17,7 @@ use resonate_sync::{
     },
 };
 use ring::rand::{SecureRandom, SystemRandom};
-use rustls::{crypto::ring::default_provider, version::TLS13};
+use rustls::version::TLS13;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -163,11 +163,12 @@ impl Default for Limits {
 }
 
 pub fn serving(presented: Arc<Presented>) -> Result<ServerConfig> {
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(default_provider()))
-        .with_protocol_versions(&[&TLS13])
-        .map_err(|source| Error::Tls(Box::new(source)))?
-        .with_no_client_auth()
-        .with_cert_resolver(presented);
+    let mut tls =
+        rustls::ServerConfig::builder_with_provider(Arc::new(crate::credentials::ring_provider()))
+            .with_protocol_versions(&[&TLS13])
+            .map_err(|source| Error::Tls(Box::new(source)))?
+            .with_no_client_auth()
+            .with_cert_resolver(presented);
 
     tls.alpn_protocols = vec![SERVER_ALPN.to_vec()];
 

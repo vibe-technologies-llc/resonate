@@ -7,7 +7,7 @@ use std::{
 
 use resonate_providers::{Delivery, Opened};
 use resonate_tidal::HifiApi;
-use rustls::{crypto::ring::default_provider, version::TLS13};
+use rustls::version::TLS13;
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -129,11 +129,12 @@ pub struct Gateway {
 }
 
 pub fn gateway_tls(presented: Arc<Presented>) -> Result<TlsAcceptor> {
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(default_provider()))
-        .with_protocol_versions(&[&TLS13])
-        .map_err(|source| Error::Tls(Box::new(source)))?
-        .with_no_client_auth()
-        .with_cert_resolver(presented);
+    let mut tls =
+        rustls::ServerConfig::builder_with_provider(Arc::new(crate::credentials::ring_provider()))
+            .with_protocol_versions(&[&TLS13])
+            .map_err(|source| Error::Tls(Box::new(source)))?
+            .with_no_client_auth()
+            .with_cert_resolver(presented);
 
     tls.alpn_protocols = vec![HTTP_ALPN.to_vec()];
     Ok(TlsAcceptor::from(Arc::new(tls)))

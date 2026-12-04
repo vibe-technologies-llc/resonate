@@ -6,6 +6,8 @@ use std::time::Duration;
 use quinn::{IdleTimeout, RecvStream, SendStream, TransportConfig, VarInt};
 
 #[cfg(feature = "device")]
+pub(crate) use self::device::ring_provider;
+#[cfg(feature = "device")]
 pub use self::device::{
     FrameReader, KEEP_THE_SERVER_EVERY, PEER_NAME, PeerIdentity, check_trusted_certificate,
     to_the_server, trusted_roots,

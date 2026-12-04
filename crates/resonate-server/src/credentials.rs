@@ -5,7 +5,7 @@ use std::{
 
 use parking_lot::RwLock;
 use rustls::{
-    crypto::ring::default_provider,
+    crypto::CryptoProvider,
     server::{ClientHello, ResolvesServerCert},
     sign::CertifiedKey,
 };
@@ -84,7 +84,7 @@ fn certified(
     chain: Vec<CertificateDer<'static>>,
     key: PrivateKeyDer<'static>,
 ) -> std::result::Result<CertifiedKey, rustls::Error> {
-    CertifiedKey::from_der(chain, key, &default_provider())
+    CertifiedKey::from_der(chain, key, &ring_provider())
 }
 
 fn pem(
@@ -111,4 +111,9 @@ fn pem(
         source,
     })?;
     Ok((chain, key))
+}
+
+#[expect(deprecated)]
+pub(crate) fn ring_provider() -> CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }

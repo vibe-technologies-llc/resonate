@@ -88,7 +88,7 @@ mod tests {
             .and_then(|params| params.signed_by(&leaf_key, &issuer))
             .expect("a leaf");
 
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(ring_provider());
         let server = Arc::new(
             ServerConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()
@@ -201,5 +201,10 @@ mod tests {
         assert!(!certificate_refused(&ureq::Error::Rustls(
             rustls::Error::HandshakeNotComplete
         )));
+    }
+
+    #[expect(deprecated)]
+    fn ring_provider() -> rustls::crypto::CryptoProvider {
+        rustls::crypto::ring::default_provider()
     }
 }

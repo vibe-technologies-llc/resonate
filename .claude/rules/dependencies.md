@@ -12,6 +12,11 @@ paths:
   in `crates/<name>/`, listed in `workspace.members`.
 - **Edition 2024, resolver 3** in the workspace; members inherit `edition.workspace`,
   `version.workspace`.
+- **rustls stays on `ring`, though 0.23.48 deprecates its provider** for lacking post-quantum key
+  exchange: the only provider that has it is `aws-lc-rs`, a C library, and a provider's pieces are
+  private, so it cannot be rebuilt by hand. Each crate reaching rustls (`resonate-fetch`,
+  `resonate-sync`, `resonate-server`, `resonate-cast`) takes it through one `ring_provider` under
+  `#[expect(deprecated)]`, so the deprecation is allowed in one place a crate and nowhere else.
 - **Every member: `[lints] workspace = true`**, else `unsafe_code = "forbid"` and
   `result_large_err = "deny"` do not apply. `forbid` is never downgraded locally; a binding needing
   `unsafe` is raised (it ruled out `pipewire::thread_loop`, whose constructors are `unsafe fn`).

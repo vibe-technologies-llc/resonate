@@ -9,7 +9,7 @@ use rustls::{
     CertificateError, DigitallySignedStruct, DistinguishedName, PeerMisbehaved, RootCertStore,
     SignatureScheme,
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
-    crypto::{CryptoProvider, ring::default_provider},
+    crypto::CryptoProvider,
     server::danger::{ClientCertVerified, ClientCertVerifier},
     version::TLS13,
 };
@@ -42,7 +42,12 @@ struct SpaceVerifier {
 }
 
 fn provider() -> Arc<CryptoProvider> {
-    Arc::new(default_provider())
+    Arc::new(ring_provider())
+}
+
+#[expect(deprecated)]
+pub(crate) fn ring_provider() -> CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }
 
 pub fn trusted_roots(extra: Option<&Path>) -> Result<RootCertStore> {

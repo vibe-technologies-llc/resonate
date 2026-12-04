@@ -30,7 +30,6 @@ use resonate_engine::{Command, EngineConfig, Event, NodeName, Player, QueueItem}
 use resonate_upnp::{Beside, FirstSearch, Neighbours, Network, Searching as UpnpSearching};
 use rustls::{
     ServerConfig, ServerConnection, StreamOwned,
-    crypto::ring,
     pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
 };
 use serde_json::{Value, json};
@@ -279,7 +278,7 @@ fn tls_config() -> Arc<ServerConfig> {
         certified.signing_key.serialize_der(),
     ));
     Arc::new(
-        ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        ServerConfig::builder_with_provider(Arc::new(ring_provider()))
             .with_safe_default_protocol_versions()
             .expect("TLS versions")
             .with_no_client_auth()
@@ -2062,4 +2061,9 @@ fn a_receiver_a_stream_holds_is_not_tried_and_teaching_what_was_learnt_offers_it
 
     assert_eq!(changes.try_recv(), Ok(SinkChange::Reformatted(sink.id)));
     assert!(!the_receiver(&casting).supports(surround(ChannelLayout::Surround51)));
+}
+
+#[expect(deprecated)]
+fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
 }

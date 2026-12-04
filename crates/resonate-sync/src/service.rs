@@ -4340,7 +4340,7 @@ mod tests {
 
     use quinn::{ServerConfig, crypto::rustls::QuicServerConfig};
     use resonate_core::Mbid;
-    use rustls::{RootCertStore, crypto::ring::default_provider, version::TLS13};
+    use rustls::{RootCertStore, version::TLS13};
     use rustls_pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 
     use super::*;
@@ -4848,12 +4848,13 @@ mod tests {
 
         roots.add(certificate.der().clone()).expect("trusted");
 
-        let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(default_provider()))
-            .with_protocol_versions(&[&TLS13])
-            .expect("TLS 1.3")
-            .with_no_client_auth()
-            .with_single_cert(vec![certificate.der().clone()], key)
-            .expect("a server configuration");
+        let mut tls =
+            rustls::ServerConfig::builder_with_provider(Arc::new(crate::quic::ring_provider()))
+                .with_protocol_versions(&[&TLS13])
+                .expect("TLS 1.3")
+                .with_no_client_auth()
+                .with_single_cert(vec![certificate.der().clone()], key)
+                .expect("a server configuration");
 
         tls.alpn_protocols = vec![SERVER_ALPN.to_vec()];
 

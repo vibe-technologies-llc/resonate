@@ -1,6 +1,6 @@
 use std::{net::SocketAddr, sync::Arc};
 
-use rustls::{ClientConfig, RootCertStore, crypto::ring::default_provider, version::TLS13};
+use rustls::{ClientConfig, RootCertStore, version::TLS13};
 use rustls_pki_types::ServerName;
 use tokio::net::{TcpStream, lookup_host};
 use tokio_rustls::TlsConnector;
@@ -60,7 +60,7 @@ pub(super) async fn on_this_machine(address: &WebAddress) -> Result<Vec<SocketAd
 }
 
 pub fn to_the_web(roots: RootCertStore) -> Result<Arc<ClientConfig>> {
-    let mut tls = ClientConfig::builder_with_provider(Arc::new(default_provider()))
+    let mut tls = ClientConfig::builder_with_provider(Arc::new(crate::quic::ring_provider()))
         .with_protocol_versions(&[&TLS13])
         .map_err(|source| Error::tls(TlsOp::Client, source))?
         .with_root_certificates(roots)

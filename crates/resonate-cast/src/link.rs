@@ -596,7 +596,6 @@ mod tests {
 
     use rustls::{
         ServerConfig, ServerConnection, StreamOwned,
-        crypto::ring,
         pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
     };
 
@@ -642,7 +641,7 @@ mod tests {
         ));
 
         Arc::new(
-            ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+            ServerConfig::builder_with_provider(Arc::new(crate::tls::ring_provider()))
                 .with_safe_default_protocol_versions()
                 .expect("TLS versions")
                 .with_no_client_auth()
