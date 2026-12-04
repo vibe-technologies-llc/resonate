@@ -2,7 +2,9 @@ use std::{cmp::Reverse, ops::Range, time::Duration};
 
 use gpui::{Context, SharedString};
 use resonate_core::{Accent, AlbumId, ArtistId, PlaylistId, Speed, Theme, ZoneId};
-use resonate_engine::{NodeName, PlaybackState, RepeatMode, SpeedState, Until};
+use resonate_engine::{
+    LoopEdit, LoopEnd, NodeName, Nudged, PlaybackState, RepeatMode, SpeedState, TrackState, Until,
+};
 use resonate_eq::{Binding, ProfileName};
 use resonate_library::{Album, Artist, Track};
 
@@ -142,6 +144,10 @@ pub(crate) enum CommandKey {
     SeekBack,
     SeekFurtherForward,
     SeekFurtherBack,
+    LoopFromNow,
+    LoopToNow,
+    EditTheLoop(LoopEdit),
+    BookmarkNow,
     ClearQueue,
     ToggleFavouritePlaying,
     GoToPlayingAlbum,
@@ -194,6 +200,10 @@ pub(crate) enum PaletteAction {
     VolumeStep(f32),
     Pace(Pace),
     SeekBy(i64),
+    LoopFromNow,
+    LoopToNow,
+    EditTheLoop(LoopEdit),
+    BookmarkNow,
     ClearQueue,
     ToggleFavouritePlaying,
     GoToPlayingAlbum(AlbumId),
@@ -609,6 +619,25 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         mru_key: Some(CommandKey::SeekFurtherBack),
         show_when_empty: false,
     });
+
+    if let Some(current) = state.current {
+        list.extend(loop_candidates(&current));
+    }
+
+    if playing_now.track.is_some() {
+        list.push(Candidate {
+            section: SectionKind::Playback,
+            leading: Leading::Icon(Icon::Pin),
+            title: SharedString::new_static(words::looping::bookmark_this_moment()),
+            subtitle: None,
+            keywords: words::command_palette::kw_bookmark().to_owned(),
+            status: None,
+            shortcut: None,
+            action: PaletteAction::BookmarkNow,
+            mru_key: Some(CommandKey::BookmarkNow),
+            show_when_empty: false,
+        });
+    }
 
     if queue_len > 0 {
         list.push(Candidate {
@@ -1452,6 +1481,89 @@ fn equaliser_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidat
         });
     }
 
+    list
+}
+
+fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
+    let looped = current.looped;
+    let closed = looped.is_some_and(|looped| looped.b.is_some());
+    let candidate = |icon, title: &'static str, action, key| Candidate {
+        section: SectionKind::Playback,
+        leading: Leading::Icon(icon),
+        title: SharedString::new_static(title),
+        subtitle: None,
+        keywords: words::command_palette::kw_loop().to_owned(),
+        status: None,
+        shortcut: None,
+        action,
+        mru_key: Some(key),
+        show_when_empty: false,
+    };
+    let nudged = |icon, title, end, nudged| {
+        let edit = LoopEdit::Nudge(end, nudged);
+
+        candidate(
+            icon,
+            title,
+            PaletteAction::EditTheLoop(edit),
+            CommandKey::EditTheLoop(edit),
+        )
+    };
+
+    let mut list = vec![
+        candidate(
+            Icon::Repeat,
+            words::command_palette::cmd_loop_from_now(),
+            PaletteAction::LoopFromNow,
+            CommandKey::LoopFromNow,
+        ),
+        candidate(
+            Icon::Repeat,
+            words::command_palette::cmd_loop_to_now(),
+            PaletteAction::LoopToNow,
+            CommandKey::LoopToNow,
+        ),
+    ];
+
+    if looped.is_none() {
+        return list;
+    }
+    list.extend([
+        nudged(
+            Icon::Previous,
+            words::command_palette::cmd_loop_start_earlier(),
+            LoopEnd::A,
+            Nudged::Earlier,
+        ),
+        nudged(
+            Icon::Next,
+            words::command_palette::cmd_loop_start_later(),
+            LoopEnd::A,
+            Nudged::Later,
+        ),
+    ]);
+    if closed {
+        list.extend([
+            nudged(
+                Icon::Previous,
+                words::command_palette::cmd_loop_end_earlier(),
+                LoopEnd::B,
+                Nudged::Earlier,
+            ),
+            nudged(
+                Icon::Next,
+                words::command_palette::cmd_loop_end_later(),
+                LoopEnd::B,
+                Nudged::Later,
+            ),
+        ]);
+    }
+    list.push(candidate(
+        Icon::Discard,
+        words::looping::clear_the_loop(),
+        PaletteAction::EditTheLoop(LoopEdit::Clear),
+        CommandKey::EditTheLoop(LoopEdit::Clear),
+    ));
     list
 }
 

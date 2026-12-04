@@ -134,7 +134,19 @@ const MIGRATIONS: &[&str] = &[
     A_ZONE_KEEPS_ITS_SPEED,
     A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC,
     NEW_RELEASES_ARE_LOOKED_FOR,
+    A_PLACE_IN_A_SONG_IS_KEPT,
 ];
+
+const A_PLACE_IN_A_SONG_IS_KEPT: &str = "
+CREATE TABLE bookmarks (
+    id       INTEGER PRIMARY KEY,
+    track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+    at       INTEGER NOT NULL CHECK (at >= 0),
+    name     TEXT,
+    made     INTEGER NOT NULL
+) STRICT;
+CREATE INDEX bookmarks_by_track ON bookmarks(track_id, at);
+";
 
 const NEW_RELEASES_ARE_LOOKED_FOR: &str = "
 CREATE TABLE new_releases_asked (
@@ -1984,6 +1996,68 @@ mod tests {
             )
         );
         assert!(refused.is_err());
+    }
+
+    #[test]
+    fn a_catalog_from_before_places_were_kept_keeps_its_rows_and_gains_bookmarks_that_go_with_them()
+    {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_PLACE_IN_A_SONG_IS_KEPT)
+            .expect("the bookmarks migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO tracks (id, path, title, artist, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
+                      VALUES (7, '/music/long.flac', 'Long', 'Ada', 44100, 2, 16, 1, 100, 1, 1, 1);",
+            )
+            .expect("a catalog holding a song");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the bookmarks migration");
+
+        let title: String = connection
+            .query_row("SELECT title FROM tracks WHERE id = 7", [], |row| {
+                row.get(0)
+            })
+            .expect("the song kept");
+
+        connection
+            .execute_batch(
+                "INSERT INTO bookmarks (track_id, at, name, made) VALUES (7, 90000000000, 'Solo', 1);
+                 DELETE FROM tracks WHERE id = 7;",
+            )
+            .expect("a place kept in the song, then the song forgotten");
+
+        let left: i64 = connection
+            .query_row("SELECT count(*) FROM bookmarks", [], |row| row.get(0))
+            .expect("the bookmarks counted");
+        let refused = connection.execute(
+            "INSERT INTO bookmarks (track_id, at, name, made) VALUES (8, -1, NULL, 1)",
+            [],
+        );
+
+        assert_eq!(title, "Long");
+        assert_eq!(left, 0);
+        assert!(refused.is_err());
+        assert_eq!(
+            connection
+                .pragma_query_value(None, "user_version", |row| row.get::<_, i32>(0))
+                .expect("the stamp"),
+            as_signed(SCHEMA_FINGERPRINT.0)
+        );
     }
 
     #[test]

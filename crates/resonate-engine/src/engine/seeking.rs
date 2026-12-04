@@ -13,6 +13,7 @@ enum Judgement {
 
 impl Engine {
     pub(super) fn seek(&mut self, to: Frames) -> Result<()> {
+        self.leave_a_loop_sought_past(to);
         if self.opening.is_none() && self.judge_the_seek(to)? == Judgement::StaysWhereItIs {
             return Ok(());
         }
@@ -156,6 +157,7 @@ impl Engine {
         }
 
         if let Some(output) = self.output.as_mut() {
+            output.seams.clear();
             output.chain.reset();
             output.recall.forget();
             output.start_the_arms_over();

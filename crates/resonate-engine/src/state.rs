@@ -14,7 +14,7 @@ use resonate_core::{
 
 use crate::{
     Asleep, BluetoothWake, CommandKind, Crossfeed, DitherKind, EngineConfig, Equalisation, Error,
-    FilterPhase, HeardClock, Levelling, NoiseShaping, OutputMode, PreviousRestarts, Quality,
+    FilterPhase, HeardClock, Levelling, Loop, NoiseShaping, OutputMode, PreviousRestarts, Quality,
     Queued, RepeatMode, ReplayGainMode, Restoration, SkipUnderRepeat, SmartShuffle, Stepping,
     Tapped,
 };
@@ -46,6 +46,7 @@ pub struct TrackState {
     pub source: StreamSpec,
     pub position: Frames,
     pub duration: Option<Frames>,
+    pub looped: Option<Loop>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]

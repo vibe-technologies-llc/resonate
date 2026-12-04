@@ -293,6 +293,7 @@ impl Engine {
                 }
                 self.seek(to)
             }
+            Command::Loop(edit) => self.edit_the_loop(edit),
             Command::Next => self.next(),
             Command::Previous => {
                 self.take_the_boundary_back();

@@ -1038,6 +1038,7 @@ fn snapshot(
     let described = Described {
         track: current.map(|track| TrackState {
             position: Frames::ZERO,
+            looped: None,
             ..track
         }),
         info: playing_digest(&state, digest.as_ref()).map(|playing| Arc::clone(&playing.info)),

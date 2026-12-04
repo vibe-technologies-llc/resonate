@@ -28,15 +28,15 @@ use resonate_engine::{
     AudioSource, Audition, Backend, Band, BandGain, BandKind, Caught, Cause, Command, Contest,
     DeviceTime, DitherKind, Dithering, EngineConfig, Equalisation, Error as EngineError, Event,
     FADED_OVER, FilterPhase, Frequency, GraphTime, HardwareVolume, HeardAt, HeardClock, Held,
-    Hinting, Impulse, Kin, KinSource, Kinship, LoudnessMeter, Lowered, Media, MediaProvider,
-    MediaStream, Moment, NodeName, NoiseShaping, Opener, Opening, Opens, OutputMode, Placement,
-    PlaybackState, Player, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem,
-    QueueRows, Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration,
-    Result, Resumable, Resumption, Seat, SinkChange, SinkError, SinkFormats, SinkId, SinkInfo,
-    SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding, SourceId, Sources,
-    SpeedPitch, Stepping, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState,
-    StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId,
-    ZoneName, Zones, stamp_of,
+    Hinting, Impulse, Kin, KinSource, Kinship, LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop,
+    LoopEdit, LoopEnd, LoudnessMeter, Lowered, Media, MediaProvider, MediaStream, Moment, NodeName,
+    NoiseShaping, Opener, Opening, Opens, OutputMode, Placement, PlaybackState, Player, Plugged,
+    Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows, Reading, RepeatMode,
+    ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result, Resumable, Resumption,
+    Seat, Seeks, SinkChange, SinkError, SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult,
+    SinkStream, SkipUnderRepeat, SmartShuffle, Sounding, SourceId, Sources, SpeedPitch, Stepping,
+    StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor,
+    TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -15586,5 +15586,304 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
 
     assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
     assert_eq!(player.state().speed.heard, Speed::NORMAL);
+    Ok(())
+}
+
+const LOOPED_FROM: u64 = 10_000;
+const LOOPED_TO: u64 = 30_000;
+const LOOP_FRAMES: usize = (LOOPED_TO - LOOPED_FROM) as usize;
+const PASSES_HEARD: usize = 4;
+const SEAMS_MEASURED: usize = 3;
+const RAMP_RISES_A_FRAME: i32 = 16;
+const RAMP_CENTRED_ON: i32 = LONGER as i32 / 2;
+
+fn quiet_ramp(frames: usize) -> Vec<u8> {
+    let mut data = Vec::with_capacity(frames * usize::from(CHANNELS) * 3);
+
+    for frame in 0..frames as i32 {
+        let level = (frame - RAMP_CENTRED_ON) * RAMP_RISES_A_FRAME;
+
+        for _ in 0..CHANNELS {
+            data.extend_from_slice(&level.to_le_bytes()[..3]);
+        }
+    }
+    wave(24, CHANNELS, &data)
+}
+
+fn looping_player() -> Result<(Player, Arc<Mutex<Graph>>)> {
+    player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S24])])
+}
+
+fn loop_from_to(player: &Player, a: u64, b: u64) -> Result<()> {
+    player
+        .request(Command::Loop(LoopEdit::StartAt(Frames(a))))?
+        .wait_for(PATIENCE)?;
+    player
+        .request(Command::Loop(LoopEdit::EndAt(Frames(b))))?
+        .wait_for(PATIENCE)
+}
+
+fn looped(player: &Player) -> Option<Loop> {
+    player.state().current.and_then(|track| track.looped)
+}
+
+fn opened(player: &Player) -> bool {
+    player.state().current.is_some()
+}
+
+fn media_frame_in(played: &[u8], frame: usize) -> Option<f64> {
+    let at = frame * S24_STRIDE;
+    let left = i32::from_le_bytes(played.get(at..at + 4)?.try_into().ok()?);
+    Some(f64::from(left) / f64::from(RAMP_RISES_A_FRAME) + f64::from(RAMP_CENTRED_ON))
+}
+
+fn seams_crossed(played: &[u8], frames: usize) -> Vec<f64> {
+    let middle = (LOOPED_FROM + LOOPED_TO) as f64 / 2.0;
+    let mut crossed = Vec::new();
+
+    for frame in 1..frames {
+        let (Some(before), Some(after)) = (
+            media_frame_in(played, frame - 1),
+            media_frame_in(played, frame),
+        ) else {
+            break;
+        };
+        if before >= middle && after < middle {
+            crossed.push(frame as f64 - 1.0 + (before - middle) / (before - after));
+        }
+    }
+    crossed
+}
+
+#[test]
+fn a_loop_plays_its_passage_again_and_again_with_not_a_frame_lost_or_doubled_at_the_seam()
+-> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(24, LONGER);
+    let blended =
+        Frames::from_duration(LOOP_SEAM_BLENDED_OVER, SampleRate::HZ_44100).get() as usize;
+    let heard = LOOPED_TO as usize + PASSES_HEARD * LOOP_FRAMES;
+
+    let path = tree.write("track.wav", &source.file);
+    let (player, graph) = looping_player()?;
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, opened, "the song to open");
+    loop_from_to(&player, LOOPED_FROM, LOOPED_TO)?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * S24_STRIDE,
+        |_, graph| graph.played.len() >= heard * S24_STRIDE,
+        "four passes of the loop to reach the graph",
+    );
+
+    let played = graph.lock().played.clone();
+    let straight: Vec<usize> = (0..LOOPED_TO as usize)
+        .filter(|frame| track_frame_in(&played, *frame) != Some(*frame as i64))
+        .collect();
+    let looped_wrong: Vec<(usize, Option<i64>)> = (LOOPED_TO as usize..heard)
+        .filter_map(|frame| {
+            let into = (frame - LOOPED_TO as usize) % LOOP_FRAMES;
+            let wanted = LOOPED_FROM as i64 + into as i64;
+            let found = track_frame_in(&played, frame);
+
+            (into >= blended && found != Some(wanted)).then_some((frame, found))
+        })
+        .collect();
+    let blended_wrong: Vec<(usize, Option<i64>)> = (0..blended)
+        .filter_map(|into| {
+            let weight = (into + 1) as f64 / (blended + 1) as f64;
+            let wanted = (LOOPED_TO as f64 + into as f64) * (1.0 - weight)
+                + (LOOPED_FROM as f64 + into as f64) * weight;
+            let found = track_frame_in(&played, LOOPED_TO as usize + into);
+
+            found
+                .is_none_or(|found| (found as f64 - wanted).abs() > 1.0)
+                .then_some((into, found))
+        })
+        .collect();
+
+    assert!(
+        straight.is_empty(),
+        "the song before the loop strayed at {straight:?}"
+    );
+    assert!(
+        looped_wrong.is_empty(),
+        "a pass of the loop lost or doubled frames: {:?}",
+        &looped_wrong[..looped_wrong.len().min(8)]
+    );
+    assert!(
+        blended_wrong.is_empty(),
+        "the seam did not fade from where the passage ended into its start: {:?}",
+        &blended_wrong[..blended_wrong.len().min(8)]
+    );
+
+    wait_for(
+        &player,
+        |player| {
+            player.state().current.is_some_and(|track| {
+                track.position >= Frames(LOOPED_FROM) && track.position <= Frames(LOOPED_TO)
+            })
+        },
+        "the position published to stay inside the loop",
+    );
+
+    let state = player.state();
+
+    assert_ne!(state.seeks, Seeks::default(), "no seam was told as a seek");
+    assert_eq!(
+        looped(&player),
+        Some(Loop {
+            a: Frames(LOOPED_FROM),
+            b: Some(Frames(LOOPED_TO)),
+        })
+    );
+    Ok(())
+}
+
+#[test]
+fn a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam()
+-> Result<()> {
+    let tree = Tree::new();
+    let half = Speed::from_hundredths(50).expect("a speed in range");
+    let each_pass = LOOP_FRAMES as f64 / half.rate();
+
+    let heard =
+        (LOOPED_TO as f64 / half.rate()) as usize + (SEAMS_MEASURED + 1) * each_pass as usize;
+
+    let path = tree.write("track.wav", &quiet_ramp(LONGER));
+    let (player, graph) = looping_player()?;
+
+    player
+        .request(Command::SetSpeed(half))?
+        .wait_for(PATIENCE)?;
+    player
+        .request(Command::SetSpeedPitch(SpeedPitch::Tape))?
+        .wait_for(PATIENCE)?;
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, opened, "the song to open");
+    loop_from_to(&player, LOOPED_FROM, LOOPED_TO)?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * S24_STRIDE,
+        |_, graph| graph.played.len() >= heard * S24_STRIDE,
+        "four passes of the loop at half the speed to reach the graph",
+    );
+
+    let played = graph.lock().played.clone();
+    let crossed = seams_crossed(&played, heard);
+    let apart: Vec<f64> = crossed.windows(2).map(|pair| pair[1] - pair[0]).collect();
+
+    assert!(
+        crossed.len() >= SEAMS_MEASURED,
+        "only {} seams were heard: {crossed:?}",
+        crossed.len()
+    );
+    assert!(
+        apart.iter().all(|frames| (frames - each_pass).abs() <= 1.0),
+        "a pass at half the speed lasted {apart:?} frames, not {each_pass}"
+    );
+
+    wait_for(
+        &player,
+        |player| {
+            player.state().current.is_some_and(|track| {
+                track.position >= Frames(LOOPED_FROM) && track.position <= Frames(LOOPED_TO)
+            })
+        },
+        "the position published at half the speed to stay inside the loop",
+    );
+    Ok(())
+}
+
+#[test]
+fn a_loop_is_nudged_cleared_and_left_behind_when_the_song_changes() -> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(24, LONGER);
+    let step = Frames::from_duration(LOOP_NUDGED_BY, SampleRate::HZ_44100);
+    let heard = LOOPED_TO as usize + LOOP_FRAMES;
+
+    let first = tree.write("first.wav", &source.file);
+    let second = tree.write("second.wav", &source.file);
+    let (player, graph) = looping_player()?;
+
+    player.send(Command::Load {
+        items: vec![track(&first, 1), track(&second, 2)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, opened, "the song to open");
+    loop_from_to(&player, LOOPED_FROM, LOOPED_TO)?;
+    player
+        .request(Command::Loop(LoopEdit::Nudge(
+            LoopEnd::B,
+            resonate_engine::Nudged::Later,
+        )))?
+        .wait_for(PATIENCE)?;
+    player
+        .request(Command::Loop(LoopEdit::Nudge(
+            LoopEnd::A,
+            resonate_engine::Nudged::Earlier,
+        )))?
+        .wait_for(PATIENCE)?;
+
+    let nudged = looped(&player);
+    let too_short = player
+        .request(Command::Loop(LoopEdit::EndAt(Frames(LOOPED_FROM))))?
+        .wait_for(PATIENCE);
+
+    player
+        .request(Command::Loop(LoopEdit::Clear))?
+        .wait_for(PATIENCE)?;
+
+    let cleared = looped(&player);
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * S24_STRIDE,
+        |_, graph| graph.played.len() >= heard * S24_STRIDE,
+        "the song to play on past where the loop ended",
+    );
+
+    let played = graph.lock().played.clone();
+    let strayed = (0..heard).find(|frame| track_frame_in(&played, *frame) != Some(*frame as i64));
+
+    loop_from_to(&player, LOOPED_TO * 2, LOOPED_TO * 3)?;
+
+    let set_again = looped(&player);
+
+    player.request(Command::Next)?.wait_for(PATIENCE)?;
+    wait_for(
+        &player,
+        |player| plays(player, 2),
+        "the second song to play",
+    );
+
+    assert_eq!(
+        nudged,
+        Some(Loop {
+            a: Frames(LOOPED_FROM - step.get()),
+            b: Some(Frames(LOOPED_TO + step.get())),
+        })
+    );
+    assert!(matches!(too_short, Err(EngineError::LoopTooShort { .. })));
+    assert_eq!(cleared, None);
+    assert_eq!(
+        strayed, None,
+        "the song cleared of its loop did not play on straight"
+    );
+    assert!(set_again.is_some());
+    assert_eq!(looped(&player), None, "the loop outlived its song");
     Ok(())
 }

@@ -10,8 +10,8 @@ use resonate_dsp::{
 };
 
 use crate::{
-    Audition, BluetoothWake, Equalisation, Error, HeardClock, Levelling, Placement, QueueItem,
-    Result, SmartShuffle, Until, Within,
+    Audition, BluetoothWake, Equalisation, Error, HeardClock, Levelling, LoopEdit, Placement,
+    QueueItem, Result, SmartShuffle, Until, Within,
 };
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -88,6 +88,7 @@ pub enum Command {
     Seek(Frames),
     SeekToMoment(Duration),
     SeekBy(i64),
+    Loop(LoopEdit),
     Next,
     Previous,
     JumpTo(usize),
@@ -143,6 +144,7 @@ pub enum CommandKind {
     Stop,
     Seek,
     SeekBy,
+    Loop,
     Next,
     Previous,
     JumpTo,
@@ -198,6 +200,7 @@ impl CommandKind {
             Self::TogglePlayPause => "play/pause",
             Self::Stop => "stop",
             Self::Seek | Self::SeekBy => "the seek",
+            Self::Loop => "the loop",
             Self::Next => "next",
             Self::Previous => "previous",
             Self::JumpTo => "the jump",
@@ -256,6 +259,7 @@ impl CommandKind {
             | Self::Stop
             | Self::Seek
             | Self::SeekBy
+            | Self::Loop
             | Self::Next
             | Self::Previous
             | Self::JumpTo
@@ -320,6 +324,7 @@ impl Command {
             Self::Stop => CommandKind::Stop,
             Self::Seek(_) | Self::SeekToMoment(_) => CommandKind::Seek,
             Self::SeekBy(_) => CommandKind::SeekBy,
+            Self::Loop(_) => CommandKind::Loop,
             Self::Next => CommandKind::Next,
             Self::Previous => CommandKind::Previous,
             Self::JumpTo(_) => CommandKind::JumpTo,

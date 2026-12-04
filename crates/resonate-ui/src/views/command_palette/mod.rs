@@ -479,6 +479,10 @@ impl RootView {
             PaletteAction::VolumeStep(delta) => self.volume_by(delta, cx),
             PaletteAction::Pace(pace) => self.pace(pace, cx),
             PaletteAction::SeekBy(seconds) => self.seek_by(seconds, cx),
+            PaletteAction::LoopFromNow => self.loop_from_now(cx),
+            PaletteAction::LoopToNow => self.loop_to_now(cx),
+            PaletteAction::EditTheLoop(edit) => self.edit_the_loop(edit, cx),
+            PaletteAction::BookmarkNow => self.bookmark_now(cx),
             PaletteAction::ClearQueue => {
                 let len = self.player.read(cx).queue().len();
                 if let Some(last) = len.checked_sub(1) {

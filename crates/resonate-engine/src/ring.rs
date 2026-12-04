@@ -571,6 +571,10 @@ impl RingProducer {
     }
 
     pub fn write_from(&mut self, buffer: &AudioBuffer, start: usize) -> usize {
+        self.write_from_at_most(buffer, start, usize::MAX)
+    }
+
+    pub fn write_from_at_most(&mut self, buffer: &AudioBuffer, start: usize, most: usize) -> usize {
         self.hand_over_what_is_owed();
         if self.is_discarding() {
             return 0;
@@ -581,7 +585,7 @@ impl RingProducer {
             return 0;
         };
 
-        let frames = (tail.len() / stride).min(self.free_frames());
+        let frames = (tail.len() / stride).min(self.free_frames()).min(most);
         self.push(tail, frames)
     }
 

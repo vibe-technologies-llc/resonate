@@ -1,0 +1,17 @@
+loop-from-here = Boucler à partir d’ici
+loop-to-here = Boucler jusqu’ici
+move-the-loop = Déplacer la boucle
+start-earlier = Commencer un peu plus tôt
+start-later = Commencer un peu plus tard
+end-earlier = Finir un peu plus tôt
+end-later = Finir un peu plus tard
+clear-the-loop = Retirer la boucle
+bookmark-here = Marquer cet endroit
+bookmark-this-moment = Marquer ce moment
+bookmarks-and-chapters = Signets et chapitres
+forget-a-bookmark = Oublier un signet
+bookmarked-at = Signet posé à { $at }
+bookmark-forgotten = Signet de { $at } oublié
+keep-that-bookmark = garder ce signet
+forget-that-bookmark = oublier ce signet
+place-named = { $at } · { $name }

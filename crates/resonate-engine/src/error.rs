@@ -61,6 +61,16 @@ pub enum Error {
     },
 
     #[error(
+        "a loop from {a} to {b} on track {track} is shorter than the shortest the engine plays"
+    )]
+    LoopTooShort {
+        track: TrackId,
+        a: Frames,
+        b: Frames,
+    },
+    #[error("track {track} has no loop to move")]
+    NoLoop { track: TrackId },
+    #[error(
         "the graph would not settle on a format for track {track}; it answered {negotiated} to a request for {requested} after {attempts} rebuilds"
     )]
     Renegotiation {
@@ -133,6 +143,8 @@ pub enum Cause {
     ZoneRefused,
     NotHandedOver,
     NothingToCompare,
+    LoopTooShort,
+    NoLoop,
 }
 
 impl Cause {
@@ -154,6 +166,8 @@ impl Error {
             }
             Self::QueueEmpty | Self::InvalidTransition { .. } => Cause::NothingPlaying,
             Self::SeekOutOfRange { .. } => Cause::CannotSeek,
+            Self::LoopTooShort { .. } => Cause::LoopTooShort,
+            Self::NoLoop { .. } => Cause::NoLoop,
             Self::CommandPending { .. } | Self::EngineStopped => Cause::PlayerStopped,
             Self::OpenerStopped { .. } | Self::DecoderStopped { .. } => Cause::Unreadable,
             Self::DeviceHeld { .. } => Cause::HeldByAnotherZone,
@@ -179,6 +193,8 @@ impl Error {
             | Self::QueueEmpty
             | Self::InvalidTransition { .. }
             | Self::SeekOutOfRange { .. }
+            | Self::LoopTooShort { .. }
+            | Self::NoLoop { .. }
             | Self::Renegotiation { .. }
             | Self::CommandPending { .. }
             | Self::EngineStopped
@@ -213,6 +229,8 @@ impl Error {
             | Self::QueueChanged { .. }
             | Self::QueueEmpty
             | Self::InvalidTransition { .. }
+            | Self::LoopTooShort { .. }
+            | Self::NoLoop { .. }
             | Self::CommandPending { .. }
             | Self::EngineStopped
             | Self::DeviceHeld { .. }

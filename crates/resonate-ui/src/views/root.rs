@@ -87,6 +87,7 @@ use crate::{
         kit::{self},
         listening_view::ListeningView,
         listing::{self},
+        looping::Marks,
         matching::MatchSheet,
         menu::{self, Menu},
         missing::MissingPane,
@@ -675,6 +676,7 @@ pub struct RootView {
     pub(crate) typed: Typed,
     pub(crate) social: Entity<Social>,
     pub(crate) synced_read: Option<(PlaylistId, PlaylistSynced)>,
+    pub(crate) marks_read: Option<(TrackId, Arc<Marks>)>,
     pub(crate) shows: Shows,
     pub(crate) typing: TypedAhead,
 }

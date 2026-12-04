@@ -49,6 +49,11 @@ impl Engine {
         if output.producer.is_discarding() {
             return decoded;
         }
+        if let Some((seam, behind)) = output.seam_unheard() {
+            let on_the_clock = output.plan.media_frames_of(behind, track.clock());
+
+            return seam.ended_at.saturating_sub(on_the_clock);
+        }
 
         let downstream = (output.buffered() as u64)
             .saturating_add(output.latency().get())
@@ -91,6 +96,7 @@ impl Engine {
             source: track.info.spec,
             position,
             duration: track.info.duration,
+            looped: track.looped,
         });
 
         self.published.heard.tell(self.heard_at());

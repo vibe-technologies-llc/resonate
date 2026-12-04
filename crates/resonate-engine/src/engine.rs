@@ -15,11 +15,14 @@ use resonate_core::{
 use resonate_dsp::Chain;
 use smallvec::SmallVec;
 
-use self::output::{Kept, Output, Retiring};
+use self::{
+    looping::Blending,
+    output::{Kept, Output, Retiring},
+};
 use crate::{
-    Backend, CommandKind, EngineConfig, Error, Event, HeardClock, Opener, OutputPlan, Published,
-    ReplayGainMode, Reply, Request, Result, Seeks, Sleeping, Stepping, StreamDigest, Surveyor,
-    TransportState, Watched,
+    Backend, CommandKind, EngineConfig, Error, Event, HeardClock, Loop, Opener, OutputPlan,
+    Published, ReplayGainMode, Reply, Request, Result, Seeks, Sleeping, Stepping, StreamDigest,
+    Surveyor, TransportState, Watched,
     audition::{Audition, Contested},
     lending::{Block, Decoding, Lost, Returned},
     measure::{Measured, Measuring},
@@ -42,6 +45,7 @@ mod filling;
 mod graph;
 mod in_step;
 mod levels;
+mod looping;
 mod moving;
 mod opening;
 mod output;
@@ -139,6 +143,8 @@ struct Track {
     sampled: Option<Frames>,
     published: Option<usize>,
     ended: bool,
+    looped: Option<Loop>,
+    blending: Option<Blending>,
 }
 
 enum Peak {
@@ -391,6 +397,8 @@ impl Track {
             sampled: None,
             published: None,
             ended: false,
+            looped: None,
+            blending: None,
         };
 
         track.measure_where_wanted(sources, config);
@@ -470,6 +478,7 @@ impl Track {
     fn rewind_carry(&mut self) {
         self.decoded.set_frames(0);
         self.decoded_at = 0;
+        self.blending = None;
     }
 
     fn seek(&mut self, to: Frames) -> Result<Frames> {
@@ -845,6 +854,7 @@ impl Engine {
                 self.watch_discard();
                 self.take_what_was_decoded();
                 self.reach_the_boundary();
+                self.reach_the_seams();
                 self.fail_what_waited_for_the_boundary();
                 self.pump();
                 self.open_ahead();

@@ -207,6 +207,7 @@ mod tests {
                 source: StreamSpec::new(RATE, ChannelLayout::Stereo, SampleFormat::S16),
                 position,
                 duration: None,
+                looped: None,
             }),
             volume: Volume::MAX,
             speed: crate::SpeedState::default(),

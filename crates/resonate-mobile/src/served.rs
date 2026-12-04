@@ -1670,6 +1670,7 @@ mod tests {
                     source: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::S16),
                     position: frames(position),
                     duration: Some(frames(seconds)),
+                    looped: None,
                 }),
                 queue_position: Some(0),
                 ..PlayerState::default()

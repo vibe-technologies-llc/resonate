@@ -19,6 +19,7 @@ mod list_offer;
 mod listen;
 pub(crate) mod listening_view;
 mod listing;
+mod looping;
 mod lyrics;
 mod matching;
 pub(crate) mod menu;

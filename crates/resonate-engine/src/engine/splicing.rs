@@ -157,6 +157,7 @@ impl Output {
 
         self.write_blended(&back, &rendered, &blend, blend.from..published_after);
         self.producer.splice(blend.at, stale_to);
+        self.follow_the_seams_past_a_splice(blend.at, stale_to);
         self.write_blended(&back, &rendered, &blend, published_after..u64::MAX);
 
         let front = self.chain.take_what_comes_before_the_back();

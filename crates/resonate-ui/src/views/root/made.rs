@@ -450,6 +450,7 @@ impl RootView {
                 search,
             },
             synced_read: None,
+            marks_read: None,
             social: cx.new(|_| Social::default()),
             shows: Shows {
                 artist: ArtistShows::default(),

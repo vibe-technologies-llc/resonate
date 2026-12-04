@@ -11,6 +11,7 @@ mod listed;
 mod listening;
 mod looking_for_new;
 mod lyrics;
+mod marks;
 mod passes;
 mod pictures;
 mod playlists;
@@ -54,6 +55,11 @@ use rusqlite::{
     params, types::Value,
 };
 
+pub use self::{
+    marks::{Bookmark, BookmarkId},
+    sized::{SizedAfter, SizedFile},
+    turns::{ReaderShare, Turn},
+};
 pub(crate) use self::{
     rows::{RawTrack, TrackToVault},
     searched::{
@@ -66,10 +72,6 @@ pub(crate) use self::{
 use self::{
     rows::{held_cover, rows},
     statements::{FILED_IN_ORDER, NOTE_WHERE_AN_OBJECT_WAS_DELIVERED_FROM},
-};
-pub use self::{
-    sized::{SizedAfter, SizedFile},
-    turns::{ReaderShare, Turn},
 };
 use crate::{
     Cancelling, CoverArt, Error, ListeningService, Measured, MusicFilters, PassKind, Playing,

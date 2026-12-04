@@ -240,6 +240,7 @@ mod tests {
                 source: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::S16),
                 position: Frames::from_duration(Duration::from_secs(at_seconds), rate),
                 duration: Some(Frames::from_duration(Duration::from_secs(of_seconds), rate)),
+                looped: None,
             }),
             volume: Volume::new(0.8).expect("a volume"),
             ..PlayerState::default()

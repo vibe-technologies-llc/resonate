@@ -1,0 +1,17 @@
+loop-from-here = Loop from here
+loop-to-here = Loop to here
+move-the-loop = Move the loop
+start-earlier = Start a little earlier
+start-later = Start a little later
+end-earlier = End a little earlier
+end-later = End a little later
+clear-the-loop = Clear the loop
+bookmark-here = Bookmark this place
+bookmark-this-moment = Bookmark this moment
+bookmarks-and-chapters = Bookmarks and chapters
+forget-a-bookmark = Forget a bookmark
+bookmarked-at = Bookmarked at { $at }
+bookmark-forgotten = Forgot the bookmark at { $at }
+keep-that-bookmark = keep that bookmark
+forget-that-bookmark = forget that bookmark
+place-named = { $at } · { $name }

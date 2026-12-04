@@ -1,4 +1,5 @@
 use std::{
+    collections::VecDeque,
     sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
@@ -12,8 +13,8 @@ use resonate_dsp::{Chain, Recall};
 
 use super::{
     CHAIN_BLOCK, PULLED_WITHIN, QUIET_WITHIN_AT_LEAST, QUIET_WITHIN_AT_MOST,
-    RESHAPED_FORMAT_SETTLED_WITHIN, Tail, Track, arms::Arms, carried_samples, ring_capacity,
-    splicing::recall_for,
+    RESHAPED_FORMAT_SETTLED_WITHIN, Tail, Track, arms::Arms, carried_samples, looping::Seam,
+    ring_capacity, splicing::recall_for,
 };
 use crate::{
     EngineConfig, Error, OutputPlan, OutputStatus, Result, Tapped,
@@ -66,6 +67,7 @@ pub(super) struct Output {
     pub(super) switch_owed: bool,
     pub(super) switch_waits_for_room: bool,
     pub(super) recall_spoiled: bool,
+    pub(super) seams: VecDeque<Seam>,
 }
 
 pub(super) struct Retiring {
@@ -227,6 +229,7 @@ impl Output {
             switch_owed: false,
             switch_waits_for_room: false,
             recall_spoiled: false,
+            seams: VecDeque::new(),
         })
     }
 

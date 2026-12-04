@@ -58,3 +58,5 @@ held-by-another-zone = Une autre zone joue ce périphérique bit-perfect
 zone-refused = Cette zone n’est plus là.
 not-handed-over = L’autre zone n’a pas repris la lecture.
 nothing-to-compare = On ne peut pas distinguer les deux côtés de l’examen d’écoute.
+loop-too-short = Une boucle doit durer au moins un dixième de seconde.
+no-loop = Il n’y a pas de boucle à déplacer.

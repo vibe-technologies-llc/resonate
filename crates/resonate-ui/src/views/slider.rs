@@ -1,9 +1,9 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    AccessibleAction, AnyElement, Bounds, Context, Div, KeyContext, Length, Modifiers, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, canvas, div,
-    prelude::*, px, relative, rgb,
+    AccessibleAction, AnyElement, Bounds, Context, Div, ElementId, KeyContext, Length, Modifiers,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, canvas,
+    div, prelude::*, px, relative, rgb,
 };
 use resonate_core::TrackId;
 
@@ -12,7 +12,10 @@ use crate::{
     app::{CONTROL_CONTEXT, RAIL_CONTEXT, RailBack, RailOn, seek_step},
     theme,
     views::{
-        focus, kit,
+        focus,
+        kit::{self, Found as _},
+        looping::LoopDrawn,
+        menu,
         root::VOLUME_STEP,
         spoken::{self, Reading, Spoken},
     },
@@ -20,6 +23,8 @@ use crate::{
 };
 
 const RAIL_GROUP: &str = "rail";
+
+const LOOP_BAND_SEEN_THROUGH: f32 = 0.35;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Handle {
@@ -268,6 +273,7 @@ impl RootView {
         handle: Handle,
         filled: f32,
         pointed: Option<Pointed>,
+        looped: Option<LoopDrawn>,
         reading: Option<Reading>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -277,6 +283,7 @@ impl RootView {
 
         div()
             .id(handle.id())
+            .found_as(&ElementId::from(handle.id()))
             .track_focus(&focus)
             .key_context(
                 KeyContext::parse(&format!("{CONTROL_CONTEXT} {RAIL_CONTEXT}")).unwrap_or_default(),
@@ -340,6 +347,9 @@ impl RootView {
                     this.grab(handle, event.position, event.modifiers.shift, cx);
                 }),
             )
+            .when(handle == Handle::Seek, |rail| {
+                menu::opens_a_menu(rail, |this, at, cx| this.seek_rail_menu(at, cx), cx)
+            })
             .when(handle == Handle::Volume, |rail| {
                 rail.on_mouse_down(
                     MouseButton::Right,
@@ -357,6 +367,7 @@ impl RootView {
                     .w(handle.track_width())
                     .rounded_full()
                     .bg(rgb(theme::soft_edge()))
+                    .children(looped.map(loop_band))
                     .child(
                         div()
                             .h_full()
@@ -375,6 +386,41 @@ impl RootView {
             )
             .into_any_element()
     }
+}
+
+fn loop_edge(at: f32) -> Div {
+    div()
+        .absolute()
+        .left(relative(at))
+        .ml(theme::width(-theme::RAIL_LOOP_EDGE / 2.0))
+        .top(theme::width((theme::RAIL_TRACK - theme::RAIL_THUMB) / 2.0))
+        .w(theme::width(theme::RAIL_LOOP_EDGE))
+        .h(theme::width(theme::RAIL_THUMB))
+        .rounded_full()
+        .bg(rgb(theme::accent()))
+}
+
+fn loop_band(looped: LoopDrawn) -> Div {
+    let band = looped.to.map(|to| {
+        div()
+            .absolute()
+            .left(relative(looped.from))
+            .w(relative((to - looped.from).max(0.0)))
+            .top(theme::width(
+                (theme::RAIL_TRACK - theme::RAIL_LOOP_BAND) / 2.0,
+            ))
+            .h(theme::width(theme::RAIL_LOOP_BAND))
+            .rounded_sm()
+            .bg(rgb(theme::accent()))
+            .opacity(LOOP_BAND_SEEN_THROUGH)
+    });
+
+    div()
+        .absolute()
+        .inset_0()
+        .children(band)
+        .child(loop_edge(looped.from))
+        .children(looped.to.map(loop_edge))
 }
 
 fn bubble(pointed: &Pointed) -> Div {

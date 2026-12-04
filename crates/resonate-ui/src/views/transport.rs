@@ -32,8 +32,9 @@ use crate::{
         Pane,
         gives_way::{SignalWidths, StatusWidths, signal_kept, status_kept},
         hint::Names,
-        kit::{self, KeepsItsWidth, Press},
+        kit::{self, Found as _, KeepsItsWidth, Press},
         listing::Pictured,
+        looping::LoopDrawn,
         menu::{self, Called, Menu},
         reorder::{self, LiftedTo},
         root::{Magnified, cover_rounding},
@@ -313,6 +314,7 @@ impl RootView {
             ),
             None => (Frames::ZERO, None, SampleRate::HZ_44100),
         };
+        let looped = state.current.as_ref().and_then(LoopDrawn::of);
         let position = match (self.grabbed_fraction(Handle::Seek), duration) {
             (Some(fraction), Some(duration)) => along(duration, fraction),
             _ => played,
@@ -352,7 +354,7 @@ impl RootView {
                             .gap_1()
                             .pt(px(RAIL_ROOM_UNDER_THE_TRACK))
                             .child(self.controls(playing, cx))
-                            .child(self.seek_bar(position, duration, rate, cx)),
+                            .child(self.seek_bar(position, duration, rate, looped, cx)),
                     )
                     .child(self.status(&state, cx)),
             )
@@ -743,7 +745,8 @@ impl RootView {
                         words::browser::open_album_hint(),
                         playing.cover.album.map(Selection::Album),
                         cx,
-                    ),
+                    )
+                    .found_as(&ElementId::from("playing-title")),
                     cx,
                 )
                 .keeps_its_width(),
@@ -1379,6 +1382,7 @@ impl RootView {
                     Handle::Volume,
                     level,
                     None,
+                    None,
                     spoken::listening().then(|| Reading {
                         share: level,
                         said: volume_reading(level, muted),
@@ -1415,6 +1419,7 @@ impl RootView {
         position: Frames,
         duration: Option<Frames>,
         rate: SampleRate,
+        looped: Option<LoopDrawn>,
         cx: &mut Context<Self>,
     ) -> Div {
         let elapsed = format::clock(position, rate);
@@ -1442,6 +1447,7 @@ impl RootView {
                 Handle::Seek,
                 format::progress(position, duration),
                 self.pointed_on_the_seek_rail(duration, rate),
+                looped,
                 reading,
                 cx,
             ))
@@ -1863,7 +1869,7 @@ fn signal_quality(quality: String) -> Div {
         })
 }
 
-fn along(duration: Frames, fraction: f32) -> Frames {
+pub(crate) fn along(duration: Frames, fraction: f32) -> Frames {
     let reached = (duration.get() as f64 * f64::from(fraction.clamp(0.0, 1.0))) as u64;
     Frames(reached.min(duration.get()))
 }
@@ -1904,6 +1910,14 @@ fn what_plays_menu(
         favourite,
     } = root.playing_now(cx);
     let file = root.playing_file(cx);
+    let row = root.player.read(cx).state().current;
+    let marks = match track {
+        None => None,
+        Some(track) => match root.marks_held(track) {
+            Some(marks) => Some((track, marks)),
+            None => return Menu::at(at).awaiting_the_marks_of(track),
+        },
+    };
 
     let explored = track
         .is_none()
@@ -1934,6 +1948,9 @@ fn what_plays_menu(
         .apart()
         .when_some(track, |menu, track| {
             menu.favours(Favoured::Track(track), favourite)
+        })
+        .when_some(marks.zip(row), |menu, ((track, marks), row)| {
+            menu.apart().marks(track, &marks, &row)
         })
         .reaches(track, album, artist)
         .apart()

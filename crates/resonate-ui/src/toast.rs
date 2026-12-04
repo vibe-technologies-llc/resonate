@@ -436,7 +436,7 @@ pub(crate) fn would_not_do(command: CommandKind, cause: Cause) -> String {
         }
         Cause::CannotSeek => words::toast::cannot_seek().to_owned(),
         Cause::NothingPlaying => match command {
-            CommandKind::Pause | CommandKind::Seek | CommandKind::SeekBy => {
+            CommandKind::Pause | CommandKind::Seek | CommandKind::SeekBy | CommandKind::Loop => {
                 words::toast::nothing_playing().to_owned()
             }
             _ => words::toast::nothing_queued().to_owned(),
@@ -462,6 +462,8 @@ fn plainly(cause: Cause) -> &'static str {
         Cause::ZoneRefused => words::toast::zone_refused(),
         Cause::NotHandedOver => words::toast::not_handed_over(),
         Cause::NothingToCompare => words::toast::nothing_to_compare(),
+        Cause::LoopTooShort => words::toast::loop_too_short(),
+        Cause::NoLoop => words::toast::no_loop(),
     }
 }
 
@@ -719,6 +721,8 @@ mod tests {
             Cause::ZoneRefused,
             Cause::NotHandedOver,
             Cause::NothingToCompare,
+            Cause::LoopTooShort,
+            Cause::NoLoop,
         ] {
             let said = would_not_do(CommandKind::Play, cause);
 

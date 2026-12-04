@@ -8,6 +8,7 @@ mod impulse;
 mod kept;
 mod lending;
 mod lockstep;
+mod looping;
 mod measure;
 mod pipeline;
 mod player;
@@ -71,6 +72,9 @@ pub use crate::{
     impulse::{LONGEST_IMPULSE, PairedReadError, binaural_wave, read_binaural_pair, read_impulse},
     kept::{KEPT_EVERY, Keep, Keeping, resumption_of},
     lockstep::{HeardAt, HeardClock, Stepping},
+    looping::{
+        LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop, LoopEdit, LoopEnd, Nudged, SHORTEST_LOOP,
+    },
     pipeline::{
         BluetoothWake, Decoded, EngineConfig, Equalisation, Levelling, OutputMode, OutputPlan,
         Paced, plan_for, plan_output, resolve_replay_gain,

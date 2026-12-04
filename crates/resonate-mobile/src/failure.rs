@@ -333,6 +333,8 @@ fn plainly(cause: Cause) -> &'static str {
         Cause::ZoneRefused => said::zone_refused(),
         Cause::NotHandedOver => said::not_handed_over(),
         Cause::NothingToCompare => said::nothing_to_compare(),
+        Cause::LoopTooShort => said::loop_too_short(),
+        Cause::NoLoop => said::no_loop(),
     }
 }
 

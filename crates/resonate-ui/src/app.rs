@@ -1956,6 +1956,7 @@ mod tests {
                 source: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::S16),
                 position: Frames::from_duration(Duration::from_secs_f64(seconds), rate),
                 duration: Some(Frames::from_duration(Duration::from_secs(200), rate)),
+                looped: None,
             }),
             ..PlayerState::default()
         }

@@ -650,6 +650,34 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   that waits 300 ms for a further change (`downstream_restart_due`, `retune_heard_past_the_buffer`,
   `restart_what_a_renderer_holds`), since the splice reaches the ear only after the seconds the
   device holds; a volume change is the device's and owes none (`upnp.md`).
+- **An A-B loop is the zone's, held on the playing row in media frames, and wraps inside the fill
+  without touching the ring or the chain.** `Command::Loop(LoopEdit)` (`Within::TheZone`) sets A
+  (`StartAt`), B (`EndAt`, from the song's head where no A is held), nudges either end by
+  `LOOP_NUDGED_BY` (20 ms) or clears it; `Loop::edited` is the whole arithmetic, held to the song's
+  length and never shorter than `SHORTEST_LOOP` (100 ms; `Error::LoopTooShort`, `Cause::LoopTooShort`),
+  a start set past B dropping B, a nudge with nothing to nudge refused (`Error::NoLoop`,
+  `Cause::NoLoop`), a closed loop on a row that cannot seek refused as `NotSeekable`. A and B are frames
+  of the source's clock, so the loop holds at any speed: the time-stretch and the tape's resampler
+  see one unbroken stream. **The seam is the gapless handover's arithmetic applied to one row**:
+  the fill writes no frame past B (`frames_before_the_seam`, the ring's `write_from_at_most`), and once
+  the read point reaches B (`passes_the_seam`) `wrap_the_loop` seeks the same decoder back to A
+  (sample-accurate, the codec's `discard_to`), keeps the ring, chain, plan and stream, and notes a
+  `Seam` at the ring frame the next sample lands on and the media frame it left at; the published
+  position counts back from that frame while it is unheard, as from a `Boundary`, and
+  `reach_the_seams` steps `PlayerState::seeks` once it is heard, so a pass is a seek to `Listening`
+  (no new play, no visit ended), and `heard_at_least` is let go. A splice moves the seams after it
+  (`follow_the_seams_past_a_splice`), an in-place seek drops them. **The seam is crossfaded over
+  `LOOP_SEAM_BLENDED_OVER` (5 ms) because the jump is a step in the waveform**: B's next samples
+  (`tail_past_the_seam`, decoded before the seek) fade linearly into A's first (`blend_the_seam`), so
+  no click; every frame outside those 5 ms is bit for bit the file's, and the passage loses or
+  doubles none (`a_loop_plays_its_passage_again_and_again_with_not_a_frame_lost_or_doubled_at_the_seam`,
+  `a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam`). DoP is
+  never blended (a mixed marker byte is noise): the marker parity is carried over the seam
+  (`marker_due`, `mark_next_with`) and the cut lands on a DSD byte. **A loop ends with its row**: it is
+  held on the row's `Track`, so the next row opens with none; a seek at or past B clears it
+  (`leave_a_loop_sought_past`); a B at the song's end wraps on the decoder's end; a closed loop opens no row ahead (`open_ahead`), and a B set behind the read point jumps at once (to
+  where the listener is if that is before B, else to A); `TrackState::looped` publishes it
+  (`a_loop_is_nudged_cleared_and_left_behind_when_the_song_changes`).
 - **A rebind on the same device reshapes the stream it holds instead of reopening it, where the
   backend can.** `rebind` retires the output `Retire::HandingOnItsStream`: the old ring fades out
   as ever, but once quiet its stream (active, not deaf; drained or asked to drain included, which

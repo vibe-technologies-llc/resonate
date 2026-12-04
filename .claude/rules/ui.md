@@ -1584,6 +1584,21 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   sides `overflow_hidden`. **The seek rail names the time under the pointer** in a bubble
   (`slider::Pointed`, `Rails::seek_pointed`; drawn, not a `hint::Names` tooltip; nothing where
   length is unknown).
+  **The seek rail draws the zone's A-B loop and sets it where it is pressed**: `LoopDrawn::of` reads
+  `TrackState::looped` as shares of the length, and the rail lays an accent band from A to B
+  (`RAIL_LOOP_BAND` tall, `LOOP_BAND_SEEN_THROUGH` opaque) under what is filled, with an accent edge
+  (`RAIL_LOOP_EDGE`) at each end set. A right press on the rail opens `seek_rail_menu` at the time
+  under the pointer: loop from here, loop to here, *Move the loop* (each end a little earlier or
+  later, B's only once set) and *Clear the loop* while one is held, and *Bookmark this place*
+  for a catalog row. The palette offers the same at the time heard (`loop_candidates`,
+  `PaletteAction::BookmarkNow`). Every edit is one `Command::Loop`; a refusal speaks through
+  `Cause::LoopTooShort` or `Cause::NoLoop` (`the_seek_rail_sets_a_loop_where_it_is_pressed_moves_it_and_clears_it`).
+  **What plays lists its bookmarks beside its chapters**: the now-playing menu reads them on a
+  background thread first (`Awaited::Marks`, kept in `RootView::marks_read` as the other copies are),
+  then offers *Bookmark this moment*, *Bookmarks and chapters* (the file's other cuts and the row's
+  bookmarks in the order they fall in the file; a chapter plays its row, by `Command::JumpTo` where
+  queued, else inserted next and skipped to; a bookmark seeks to its place) and *Forget a bookmark*
+  (`a_bookmark_kept_from_what_plays_is_listed_beside_it_and_forgotten_from_there`).
   - **What does not fit is left out whole, never clipped.** `views/gives_way.rs` = arithmetic over theme
     measures, no gpui. Status cluster measured into `Rooms::status` a frame behind;
     `status_kept` drops volume reading, speed control, sleep control, repeat, shuffle, then volume rail, until the

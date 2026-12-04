@@ -188,6 +188,15 @@ impl Engine {
         }
 
         let track = self.track.as_ref()?;
+
+        if let Some(seam) = output.seam_past(ring_frame) {
+            let on_the_clock = output
+                .plan
+                .media_frames_of(seam.at - ring_frame, track.clock());
+
+            return Some((track, seam.ended_at.saturating_sub(on_the_clock)));
+        }
+
         let decoded = track
             .decoding
             .position()

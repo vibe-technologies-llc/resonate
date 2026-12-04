@@ -12,6 +12,10 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   MusicBrainz now and then (`look_for_new_releases`) and shelves what it finds under Suggestions,
   but the boundary passes neither the look nor the release found, so Android and iOS show no *New
   releases* shelf and raise no notice
+- [M · 0.20.0] The phones have no A-B loop and no bookmarks: the engine loops a passage
+  (`Command::Loop`) and the catalog keeps a place in a song (`Library::add_bookmark`), and the
+  desktop offers both on the seek bar and what plays, but the Android boundary passes neither and
+  the Compose player draws no loop on its seek bar nor any list of bookmarks
 - [M · blocked: hardware] Android offers no DoP: a marked stream needs the USB bit-perfect mixer at a
   32-bit word (Oboe-rs has no packed 24-bit one) and a DAC that decodes it to prove the markers
   arrive untouched
@@ -25,6 +29,9 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   MusicBrainz now and then (`look_for_new_releases`) and shelves what it finds under Suggestions,
   but the boundary passes neither the look nor the release found, so Android and iOS show no *New
   releases* shelf and raise no notice
+- [M · 0.20.0] The phones have no A-B loop and no bookmarks: the engine and the catalog hold both
+  and the desktop offers them, but the iOS boundary passes neither and the SwiftUI player draws no
+  loop on its seek bar nor any list of bookmarks
 - [L · blocked: xtool] The iOS icon has no appearance variants of its own: Dark, Clear and Tinted
   come from a compiled `Assets.car` (an `AppIcon` set with dark and tinted renditions, or an Icon
   Composer `.icon`, whichever `actool` compiles, which only Xcode has), and xtool 1.24 turns
@@ -110,9 +117,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   `MACOS_NOTARY_ISSUER` are set
 
 ## Playback and output
-- [M · 0.20.0] A passage cannot be looped and a place in a long song cannot be kept: an A-B loop on
-  the seek bar (set, nudged, cleared, gapless at the seam) and bookmarks on a track or an audiobook
-  chapter, kept in the catalog and listed beside its chapters
 - [M · blocked: pipewire-rs] A rebind or turn inside a row that moves the rate while
   `force-graph-rate` pins it (on by default), or switches the pin, still reopens the PipeWire stream:
   the pin is the node's `node.rate` property, which only `pw_stream_update_properties` moves, and
@@ -129,11 +133,18 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   the settings pane listing each action's keys and taking a chord pressed, a collision said by name
   as a notice, written back under `[keys]` and bound in the running window at once
   (`keymap::bind`, then `app_menu::say_the_menus`)
+- [S · 0.20.0] A bookmark cannot be named from the window: the catalog keeps an optional name
+  (`Library::rename_bookmark`) and the window lists a named one by it, but keeps every new one
+  unnamed and offers no field to name it
 - [S · 0.20.0] A command of the palette with no gpui action of its own (clear the queue, a pane, the
-  equaliser, the theme, the sleep timer, scan) cannot be bound to a key, nor seek forward and back,
+  equaliser, the theme, the sleep timer, scan, either end of the A-B loop and its nudges, a
+  bookmark) cannot be bound to a key, nor seek forward and back,
   whose arrows also step through menus and strips: an action each, then a line of `key_actions!`
 
 ## Sync and together
+- [M · 0.21.0] A bookmark stays on the device that kept it: the ledger has no record kind for a
+  place in a song, and one would be keyed by the recording (as a favourite is) while the place is a
+  time in one file, so a bookmark set on one copy could land on another encoding's different start
 
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:

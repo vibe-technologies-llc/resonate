@@ -6,7 +6,7 @@ use super::{
     Ahead, CHAIN_BLOCK, Engine, FILLED_IN_ONE_GO, Filled, OPENED_AHEAD_BY, Track, output::Output,
 };
 use crate::{
-    Error, OutputMode, OutputPlan, Result, SinkResult, TransportState,
+    Error, Loop, OutputMode, OutputPlan, Result, SinkResult, TransportState,
     lending::Block,
     streaming::{Asked, Came, Streaming, close_unwanted},
 };
@@ -23,6 +23,11 @@ impl Engine {
         let (Some(track), Some(_)) = (self.track.as_ref(), self.output.as_ref()) else {
             return;
         };
+
+        if track.looped.and_then(Loop::closed).is_some() {
+            return;
+        }
+
         let near = track.ended
             || track.info.duration.is_some_and(|duration| {
                 duration
@@ -107,6 +112,10 @@ impl Engine {
             if began.elapsed() >= FILLED_IN_ONE_GO {
                 return Ok(Filled::ForNow);
             }
+            if track.passes_the_seam() {
+                Self::wrap_the_loop(track, output)?;
+                continue;
+            }
             if track.undecoded() == 0 {
                 if track.ended {
                     return Ok(Filled::AtTheEnd);
@@ -116,6 +125,9 @@ impl Engine {
                     Block::Decoded => {}
                     Block::Ended => {
                         track.ended = true;
+                        if track.passes_the_seam() {
+                            continue;
+                        }
                         return Ok(Filled::AtTheEnd);
                     }
                     Block::Reformatted(spec) => {
@@ -125,13 +137,18 @@ impl Engine {
                     Block::Awaited => return Ok(Filled::WhenTheSourceAnswers),
                 }
                 track.sample_packet();
+                track.blend_the_seam();
                 if track.decoded.frames() == 0 {
                     continue;
                 }
             }
 
             if output.plan.is_transparent() && output.arms.is_none() {
-                let written = output.producer.write_from(&track.decoded, track.decoded_at);
+                let written = output.producer.write_from_at_most(
+                    &track.decoded,
+                    track.decoded_at,
+                    track.frames_before_the_seam(),
+                );
 
                 if written == 0 {
                     return Ok(Filled::AsFarAsItGoes);
@@ -164,7 +181,7 @@ impl Engine {
 
     fn convert(track: &mut Track, output: &mut Output) -> bool {
         let channels = track.source().channel_count().get() as usize;
-        let frames_in = track.undecoded().min(CHAIN_BLOCK);
+        let frames_in = track.frames_before_the_seam().min(CHAIN_BLOCK);
         let start = track.decoded_at.saturating_mul(channels);
 
         let samples = frames_in.saturating_mul(channels);

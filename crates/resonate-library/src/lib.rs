@@ -135,8 +135,8 @@ pub use crate::{
     chosen::{Chosen, ChosenVersion, Played, Variants},
     copies::{Copies, IdenticalCopy},
     db::{
-        CatalogStamp, HiddenTracks, Library, ReaderShare, SizedAfter, SizedFile, Turn,
-        WrittenElsewhere,
+        Bookmark, BookmarkId, CatalogStamp, HiddenTracks, Library, ReaderShare, SizedAfter,
+        SizedFile, Turn, WrittenElsewhere,
     },
     deleted::{Deleted, Removal, Trashes},
     elsewhere::{

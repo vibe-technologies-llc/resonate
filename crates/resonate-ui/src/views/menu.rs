@@ -25,6 +25,7 @@ use crate::{
     views::{
         better,
         kit::{self, EndsInAnEllipsis as _},
+        looping::Marks,
         playlists::{Held, PlaylistSynced},
         reorder::Shift,
         root::RootView,
@@ -83,12 +84,14 @@ pub(crate) enum Awaited {
     Copies(TrackId),
     Versions(TrackId),
     Synced(PlaylistId),
+    Marks(TrackId),
 }
 
 pub(crate) enum MenuRead {
     Copies(TrackId, Vec<Track>),
     Variants(TrackId, Option<Box<Variants>>),
     Synced(PlaylistId, PlaylistSynced),
+    Marks(TrackId, Arc<Marks>),
 }
 
 impl Awaited {
@@ -114,6 +117,7 @@ impl Awaited {
                     PlaylistSynced::read(syncing, playlist)
                 }),
             ),
+            Self::Marks(track) => MenuRead::Marks(track, Arc::new(Marks::read(library, track))),
         }
     }
 }
@@ -206,6 +210,20 @@ impl Menu {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn offering_under(&self, nest: &str, label: &str) -> Option<Offered> {
+        self.entries
+            .iter()
+            .enumerate()
+            .find_map(|(at, entry)| match &entry.takes {
+                Takes::Opens { entries, .. } if entry.label == nest => entries
+                    .iter()
+                    .position(|under| under.label == label)
+                    .map(|under| Offered::Beneath(at, under)),
+                _ => None,
+            })
+    }
+
     pub(crate) fn at(at: Point<Pixels>) -> Self {
         Self {
             at,
@@ -224,6 +242,11 @@ impl Menu {
 
     pub(crate) const fn awaiting_the_copies_of(mut self, track: TrackId) -> Self {
         self.awaiting = Some(Awaited::Copies(track));
+        self
+    }
+
+    pub(crate) const fn awaiting_the_marks_of(mut self, track: TrackId) -> Self {
+        self.awaiting = Some(Awaited::Marks(track));
         self
     }
 
@@ -959,6 +982,7 @@ impl RootView {
         self.library
             .update(cx, |library, _| library.forget_the_copies());
         self.synced_read = None;
+        self.marks_read = None;
     }
 
     fn keep_what_a_menu_read(&mut self, read: MenuRead, cx: &mut Context<Self>) {
@@ -970,6 +994,7 @@ impl RootView {
                 library.keep_the_variants(track, variants.map(|variants| *variants));
             }),
             MenuRead::Synced(playlist, synced) => self.synced_read = Some((playlist, synced)),
+            MenuRead::Marks(track, marks) => self.marks_read = Some((track, marks)),
         }
     }
 

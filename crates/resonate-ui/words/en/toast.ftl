@@ -58,3 +58,5 @@ held-by-another-zone = Another zone plays that device bit-perfect
 zone-refused = That zone is no longer there
 not-handed-over = The other zone didn't take the playback over
 nothing-to-compare = The two sides of the listening test can't be told apart here
+loop-too-short = A loop must last a tenth of a second at least
+no-loop = There's no loop to move
