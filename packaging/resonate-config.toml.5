@@ -105,6 +105,13 @@ DoP) and a listening party play at 1 whatever this says. Default: 1.
 String: kept or tape. At another speed, kept holds the pitch and stretches the time; tape lets the
 pitch move with the speed. Default: kept.
 .TP
+.B sing-along
+Boolean. Whether the first zone sings along: the centre of a stereo song, where the voice usually
+sits, is cancelled above 150 Hz and the bass under it is kept; another zone keeps its own with its
+device and volume. A mono or surround song, an output that is not stereo and a stream that must
+reach the device untouched (DSD over DoP) play as they are. Switched from the lyrics pane.
+Default: false.
+.TP
 .B buffer-ms
 Integer of milliseconds. How much audio is kept buffered ahead of the device. Default: 500.
 .TP

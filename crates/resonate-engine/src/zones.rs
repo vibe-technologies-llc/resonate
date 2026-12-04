@@ -39,6 +39,7 @@ pub struct Opening {
     pub sink: Option<NodeName>,
     pub volume: Volume,
     pub speed: PlaybackSpeed,
+    pub sing_along: bool,
 }
 
 impl Opening {
@@ -49,6 +50,7 @@ impl Opening {
             sink: None,
             volume: Volume::MAX,
             speed: PlaybackSpeed::NORMAL,
+            sing_along: false,
         }
     }
 }

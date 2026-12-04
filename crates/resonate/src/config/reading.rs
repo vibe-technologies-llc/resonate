@@ -293,6 +293,7 @@ impl Config {
             Valued::SpeedPitch => {
                 config.speed_pitch = Some(at.one_of(value, SpeedPitch::parse)?);
             }
+            Valued::SingAlong => config.sing_along = Some(at.boolean(value)?),
             Valued::Theme => config.theme = Some(at.one_of(value, Theme::parse)?),
             Valued::Accent => config.accent = Some(at.one_of(value, Accent::parse)?),
             Valued::TextSize => {

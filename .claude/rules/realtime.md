@@ -181,7 +181,9 @@ stage holds plus the frames its output lags its input by, the lag being found by
 each channel with the input, over a long run, one cut short by a reset, and tracks shorter than a hop.
 A time-stretch's output is not its input delayed, so `Stage::follows` keeps it out of the
 cross-correlation and `the_time_stretch_holds_what_it_claims` holds the count and that a click is
-heard where its place over the speed puts it, within a hop.
+heard where its place over the speed puts it, within a hop. The sing-along's output is not its
+input delayed either (the centre is gone), so it too is out of the cross-correlation, and
+`the_sing_along_holds_what_it_claims` holds that it holds nothing.
 A convolver's latency is all lag (its output is its input delayed, nothing held); `Restore`'s is all
 held (its output is aligned with its input, handed on a hop late), which is why the lab's claimed and
 measured latency rows differ for it. Both files share `tests/stages/mod.rs`.

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" role="img" aria-label="What sings along, 48 kHz"><style>
+.surface { fill: #fcfcfb; }
+text { fill: #52514e; font: 12px system-ui, sans-serif; }
+.title { fill: #0b0b0b; font-size: 15px; font-weight: 600; }
+.grid { stroke: #e4e3de; stroke-width: 1; }
+.marker { stroke: #52514e; stroke-width: 1; stroke-dasharray: 4 4; }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.one { stroke: #2a78d6; fill: #2a78d6; }
+.two { stroke: #eb6834; fill: #eb6834; }
+.three { stroke: #1baf7a; fill: #1baf7a; }
+.four { stroke: #eda100; fill: #eda100; }
+.line.one, .line.two, .line.three, .line.four { fill: none; }
+@media (prefers-color-scheme: dark) {
+  .surface { fill: #1a1a19; }
+  text { fill: #c3c2b7; }
+  .title { fill: #f0efec; }
+  .grid { stroke: #34332f; }
+  .marker { stroke: #c3c2b7; }
+  .one { stroke: #3987e5; fill: #3987e5; }
+  .two { stroke: #d95926; fill: #d95926; }
+  .three { stroke: #199e70; fill: #199e70; }
+  .four { stroke: #c98500; fill: #c98500; }
+  .line.one, .line.two, .line.three, .line.four { fill: none; }
+}
+</style><rect class="surface" width="960" height="460" rx="8"/><text class="title" x="64" y="24">What sings along, 48 kHz</text><rect class="one" x="64" y="38" width="14" height="4" rx="2"/><text x="84" y="44">A centred source</text><rect class="two" x="206" y="38" width="14" height="4" rx="2"/><text x="226" y="44">A hard-panned source, the other channel</text><line class="grid" x1="64" x2="940" y1="408.0" y2="408.0"/><text x="56" y="412.0" text-anchor="end">-80</text><line class="grid" x1="64" x2="940" y1="368.0" y2="368.0"/><text x="56" y="372.0" text-anchor="end">-70</text><line class="grid" x1="64" x2="940" y1="328.0" y2="328.0"/><text x="56" y="332.0" text-anchor="end">-60</text><line class="grid" x1="64" x2="940" y1="288.0" y2="288.0"/><text x="56" y="292.0" text-anchor="end">-50</text><line class="grid" x1="64" x2="940" y1="248.0" y2="248.0"/><text x="56" y="252.0" text-anchor="end">-40</text><line class="grid" x1="64" x2="940" y1="208.0" y2="208.0"/><text x="56" y="212.0" text-anchor="end">-30</text><line class="grid" x1="64" x2="940" y1="168.0" y2="168.0"/><text x="56" y="172.0" text-anchor="end">-20</text><line class="grid" x1="64" x2="940" y1="128.0" y2="128.0"/><text x="56" y="132.0" text-anchor="end">-10</text><line class="grid" x1="64" x2="940" y1="88.0" y2="88.0"/><text x="56" y="92.0" text-anchor="end">0</text><line class="grid" x1="64.0" x2="64.0" y1="64" y2="408"/><text x="64.0" y="426" text-anchor="middle">20</text><line class="grid" x1="180.2" x2="180.2" y1="64" y2="408"/><text x="180.2" y="426" text-anchor="middle">50</text><line class="grid" x1="268.1" x2="268.1" y1="64" y2="408"/><text x="268.1" y="426" text-anchor="middle">100</text><line class="grid" x1="356.0" x2="356.0" y1="64" y2="408"/><text x="356.0" y="426" text-anchor="middle">200</text><line class="grid" x1="472.2" x2="472.2" y1="64" y2="408"/><text x="472.2" y="426" text-anchor="middle">500</text><line class="grid" x1="560.1" x2="560.1" y1="64" y2="408"/><text x="560.1" y="426" text-anchor="middle">1k</text><line class="grid" x1="648.0" x2="648.0" y1="64" y2="408"/><text x="648.0" y="426" text-anchor="middle">2k</text><line class="grid" x1="764.2" x2="764.2" y1="64" y2="408"/><text x="764.2" y="426" text-anchor="middle">5k</text><line class="grid" x1="852.1" x2="852.1" y1="64" y2="408"/><text x="852.1" y="426" text-anchor="middle">10k</text><line class="grid" x1="940.0" x2="940.0" y1="64" y2="408"/><text x="940.0" y="426" text-anchor="middle">20k</text><text x="502" y="450" text-anchor="middle">frequency (Hz)</text><text x="16" y="236" transform="rotate(-90 16 236)" text-anchor="middle">level (dB)</text><polyline class="line one" points="84.1,88.0 102.5,88.0 118.6,88.1 138.1,88.1 157.3,88.2 175.9,88.4 193.8,88.7 212.4,89.2 232.4,90.2 250.7,91.8 269.5,94.5 287.4,98.8 306.6,105.7 325.1,115.3 343.8,127.9 362.3,142.9 380.8,159.8 399.6,178.4 418.2,197.7 436.7,217.3 455.4,237.4 474.1,257.7 492.6,277.9 511.3,298.3 529.9,318.7 548.6,339.2 567.2,359.7 585.9,380.2 604.5,400.7 623.2,408.0 641.8,408.0 660.4,408.0 679.1,408.0 697.7,408.0 716.3,408.0 735.0,408.0 753.6,408.0 772.2,408.0 790.9,408.0 809.5,408.0 828.2,408.0 846.8,408.0 865.4,408.0 884.1,408.0 902.7,408.0 921.4,408.0"/><polyline class="line two" points="84.1,346.0 102.5,325.8 118.6,308.3 138.1,286.9 157.3,266.0 175.9,245.7 193.8,226.4 212.4,206.6 232.4,185.7 250.7,167.2 269.5,149.4 287.4,133.9 306.6,119.9 325.1,109.2 343.8,101.3 362.3,96.0 380.8,92.7 399.6,90.7 418.2,89.5 436.7,88.9 455.4,88.5 474.1,88.3 492.6,88.1 511.3,88.1 529.9,88.0 548.6,88.0 567.2,88.0 585.9,88.0 604.5,88.0 623.2,88.0 641.8,88.0 660.4,88.0 679.1,88.0 697.7,88.0 716.3,88.0 735.0,88.0 753.6,88.0 772.2,88.0 790.9,88.0 809.5,88.0 828.2,88.0 846.8,88.0 865.4,88.0 884.1,88.0 902.7,88.0 921.4,88.0"/></svg>

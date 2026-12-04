@@ -326,6 +326,10 @@ impl Engine {
                 self.held_by_a_party = held;
                 self.hold_the_speed()
             }
+            Command::SetSingAlong(on) => {
+                self.config.sing_along = on;
+                self.rebind_where_the_plan_moves(ReadBy::PlanAlone)
+            }
             Command::SetRepeat(repeat) => {
                 self.queue.set_repeat(repeat);
                 Ok(())

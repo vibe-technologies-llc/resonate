@@ -1286,6 +1286,7 @@ fn every_zone_keeps_its_own_name_device_volume_and_queue_and_comes_back_as_it_wa
             speed: Speed::from_hundredths(150).expect("in range"),
             pitch: SpeedPitch::Tape,
         }),
+        sing_along: Some(true),
     };
     let kitchen = KeptZone {
         id: ZoneId::FIRST,
@@ -1293,6 +1294,7 @@ fn every_zone_keeps_its_own_name_device_volume_and_queue_and_comes_back_as_it_wa
         device: None,
         volume: None,
         speed: None,
+        sing_along: None,
     };
 
     library.keep_zone(&kitchen)?;

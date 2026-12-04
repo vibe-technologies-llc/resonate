@@ -96,6 +96,7 @@ pub enum Command {
     SetSpeed(Speed),
     SetSpeedPitch(SpeedPitch),
     HoldTheSpeed(bool),
+    SetSingAlong(bool),
     SetRepeat(RepeatMode),
     SetSkipUnderRepeat(SkipUnderRepeat),
     SetPreviousRestarts(PreviousRestarts),
@@ -152,6 +153,7 @@ pub enum CommandKind {
     SetSpeed,
     SetSpeedPitch,
     HoldTheSpeed,
+    SetSingAlong,
     SetRepeat,
     SetSkipUnderRepeat,
     SetPreviousRestarts,
@@ -208,6 +210,7 @@ impl CommandKind {
             Self::SetSpeed => "the speed",
             Self::SetSpeedPitch => "the pitch at another speed",
             Self::HoldTheSpeed => "holding the speed",
+            Self::SetSingAlong => "sing-along",
             Self::SetRepeat => "repeat",
             Self::SetSkipUnderRepeat => "what a skip does to repeat",
             Self::SetPreviousRestarts => "what previous does past the opening",
@@ -267,6 +270,7 @@ impl CommandKind {
             | Self::SetSpeed
             | Self::SetSpeedPitch
             | Self::HoldTheSpeed
+            | Self::SetSingAlong
             | Self::SetRepeat
             | Self::SetShuffle
             | Self::SetSink
@@ -332,6 +336,7 @@ impl Command {
             Self::SetSpeed(_) => CommandKind::SetSpeed,
             Self::SetSpeedPitch(_) => CommandKind::SetSpeedPitch,
             Self::HoldTheSpeed(_) => CommandKind::HoldTheSpeed,
+            Self::SetSingAlong(_) => CommandKind::SetSingAlong,
             Self::SetRepeat(_) => CommandKind::SetRepeat,
             Self::SetSkipUnderRepeat(_) => CommandKind::SetSkipUnderRepeat,
             Self::SetPreviousRestarts(_) => CommandKind::SetPreviousRestarts,

@@ -173,6 +173,7 @@ explain-room = room:     { $taps } taps a channel over { $channels } channels, m
 found-as-it-plays = found as it plays
 studied-at = studied at { $kilohertz } kHz
 explain-restore = restore: { $restoration }, encoded as { $tuning }, its wall { $wall }
+explain-sing-along = sing-along: the centre cancelled above { $hertz } Hz, the bass under it kept
 explain-crossfeed = crossfeed: { $crossfeed }
 explain-guard = guard:   true peaks held under -0.1 dBTP
 explain-dither = dither:  to { $depth } [{ $shaping }]

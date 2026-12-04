@@ -251,9 +251,9 @@ paths:
   first zone. The window's zones are made in `zoning.rs`: `Opener` fills the engine's `Opens` seam
   (a player over the same `Sources`, its bus service through `mpris::start_zone`), `restore` opens
   every kept zone and resumes its queue; the signal farewell silences every zone. The settings file
-  keeps no zone key: the first zone's device, volume and speed are `sink`, `volume`, `speed` and
-  `speed-pitch`, the rest live with the zones in the catalog (`library.md`), and `Opener` opens a
-  kept zone at its own speed (`opening_of`).
+  keeps no zone key: the first zone's device, volume, speed and sing-along are `sink`, `volume`, `speed`,
+  `speed-pitch` and `sing-along`, the rest live with the zones in the catalog (`library.md`), and `Opener` opens a
+  kept zone at its own speed and sing-along (`opening_of`).
 
 ## Reading a file argument
 
@@ -560,6 +560,10 @@ subject.
   as `ConfigValue`; `speed-pitch`: `kept` or `tape`. The first zone's (`settings::is_the_zones_own`),
   written by the window's speed control only while it steers the first zone; a party or a DoP
   stream plays at 1× whatever they say (`audio.md`).
+- `sing-along`: a boolean, false by default, valued rather than a switch since no settings group
+  shows it: the first zone's, written by the lyrics pane's switch only while it steers the first
+  zone (`audio.md`'s *A zone sings along*). `explain` names the stage and its crossover where the
+  plan holds it.
 - `bluetooth-lead-ms`, `bluetooth-awake-s`: held to `BLUETOOTH_LEAD_MS`, `BLUETOOTH_AWAKE_S` via
   `At::within` (a slipped digit is refused at startup, else hours of silence or headphones awake
   for days).

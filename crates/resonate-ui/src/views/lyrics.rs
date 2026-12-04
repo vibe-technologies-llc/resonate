@@ -6,7 +6,7 @@ use gpui::{
     ScrollEvent, SharedString, StyledText, canvas, div, fill, linear_color_stop, linear_gradient,
     point, prelude::*, px, rgb, size,
 };
-use resonate_engine::{PlayerState, StreamDigest};
+use resonate_engine::{PlayerState, SingAlongRefused, SingAlongState, StreamDigest};
 use resonate_library::LyricsAhead;
 use resonate_lyrics::{Credits, Detail, Sweep, Voice, Wanted};
 
@@ -18,7 +18,7 @@ use crate::{
     views::{
         focus::by_the_pointer,
         hint::{self, Names},
-        kit::{self, Tone},
+        kit::{self, Found as _, Tone},
         menu::{self, Menu},
         root::RootView,
         scrollbar::Scrollbars,
@@ -302,12 +302,14 @@ impl RootView {
     ) -> Div {
         let chosen = self.lyrics.read(cx).reading();
         let ahead = self.lyrics.read(cx).ahead();
+        let sung = self.player.read(cx).state().sing_along;
 
         kit::heading().child(
             kit::heading_row()
                 .child(self.playing_heading("lyrics-title", "lyrics-artist", playing, cx))
                 .child(
                     kit::actions()
+                        .child(self.sing_along_switch(sung, cx))
                         .when(synced && !following, |actions| {
                             actions.child(self.in_the_pane_ring(
                                 kit::button(
@@ -372,6 +374,70 @@ impl RootView {
                         }),
                 ),
         )
+    }
+
+    fn sing_along_switch(&self, sung: SingAlongState, cx: &mut Context<Self>) -> AnyElement {
+        let on = sung.chosen;
+        let refusal = sung.refused.map(refused_because);
+
+        let hint = match (refusal, on) {
+            (Some(why), _) => why,
+            (None, true) => words::lyrics_pane::sing_along_on_hint(),
+            (None, false) => words::lyrics_pane::sing_along_off_hint(),
+        };
+
+        let id = ElementId::from("sing-along");
+
+        let control = div()
+            .id(id.clone())
+            .found_as(&id)
+            .named_as(Role::Switch, words::lyrics_pane::sing_along(), hint)
+            .thrown(on)
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .h(px(theme::button_height()))
+            .px_2()
+            .rounded_md()
+            .text_size(px(theme::text_sm()))
+            .font_weight(FontWeight::MEDIUM)
+            .whitespace_nowrap()
+            .text_color(rgb(theme::muted()))
+            .child(words::lyrics_pane::sing_along())
+            .child(kit::switch("sing-along-track", on))
+            .names(hint);
+
+        match refusal {
+            Some(why) => div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_2()
+                .child(
+                    control
+                        .opacity(kit::GREYED)
+                        .cursor_default()
+                        .greyed_for_a_reader(),
+                )
+                .child(
+                    kit::figure(why)
+                        .id("sing-along-refused")
+                        .found_as(&ElementId::from("sing-along-refused")),
+                )
+                .into_any_element(),
+            None => self
+                .in_the_pane_ring(
+                    control.cursor_pointer().hover(|control| {
+                        control
+                            .bg(rgb(theme::hover()))
+                            .text_color(rgb(theme::text()))
+                    }),
+                    move |this, _, cx| this.set_sing_along(!on, cx),
+                    cx,
+                )
+                .into_any_element(),
+        }
     }
 
     fn lyric_timing(&self, ahead: LyricsAhead, cx: &mut Context<Self>) -> Div {
@@ -1124,6 +1190,15 @@ fn quietly(moving: bool) -> AnyElement {
 }
 
 const MILLIS_PER_SECOND: f64 = 1_000.0;
+
+fn refused_because(refused: SingAlongRefused) -> &'static str {
+    match refused {
+        SingAlongRefused::MonoSource => words::lyrics_pane::sing_along_mono(),
+        SingAlongRefused::SurroundSource => words::lyrics_pane::sing_along_surround(),
+        SingAlongRefused::OutputNotStereo => words::lyrics_pane::sing_along_not_stereo(),
+        SingAlongRefused::ReachesTheDeviceUntouched => words::lyrics_pane::sing_along_untouched(),
+    }
+}
 
 fn said_ahead(ahead: LyricsAhead) -> String {
     let seconds = f64::from(ahead.millis()) / MILLIS_PER_SECOND;

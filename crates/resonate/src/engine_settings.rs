@@ -94,6 +94,7 @@ pub(crate) fn engine_config(cli: &Cli, config: &Config) -> EngineConfig {
             speed: config.speed.unwrap_or(defaults.speed.speed),
             pitch: config.speed_pitch.unwrap_or(defaults.speed.pitch),
         },
+        sing_along: config.sing_along.unwrap_or(defaults.sing_along),
         buffer: config.buffer.unwrap_or(defaults.buffer),
         equaliser: Arc::new(equaliser::resolved(config)),
         convolution: config

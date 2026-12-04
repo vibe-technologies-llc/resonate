@@ -135,7 +135,12 @@ const MIGRATIONS: &[&str] = &[
     A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC,
     NEW_RELEASES_ARE_LOOKED_FOR,
     A_PLACE_IN_A_SONG_IS_KEPT,
+    A_ZONE_KEEPS_ITS_SING_ALONG,
 ];
+
+const A_ZONE_KEEPS_ITS_SING_ALONG: &str = "
+ALTER TABLE zones ADD COLUMN sing_along INTEGER CHECK (sing_along IN (0, 1));
+";
 
 const A_PLACE_IN_A_SONG_IS_KEPT: &str = "
 CREATE TABLE bookmarks (
@@ -1931,6 +1936,59 @@ mod tests {
                 "{statement} reads every row: {plan:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_catalog_from_before_zones_kept_their_sing_along_keeps_its_zones_singing_as_they_were() {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_ZONE_KEEPS_ITS_SING_ALONG)
+            .expect("the zone sing-along migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO zones (id, name, device, volume, speed, pitch)
+                      VALUES (2, 'Study', 'alsa_output.usb', 0.5, 125, 1);",
+            )
+            .expect("a catalog keeping a zone");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the zone sing-along migration");
+
+        let kept: (String, Option<f64>, Option<i64>, Option<i64>, Option<bool>) = connection
+            .query_row(
+                "SELECT name, volume, speed, pitch, sing_along FROM zones WHERE id = 2",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .expect("the zone kept");
+        let refused = connection.execute("UPDATE zones SET sing_along = 2 WHERE id = 2", []);
+
+        assert_eq!(
+            kept,
+            ("Study".to_owned(), Some(0.5), Some(125), Some(1), None)
+        );
+        assert!(refused.is_err());
     }
 
     #[test]

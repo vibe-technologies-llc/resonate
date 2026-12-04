@@ -14,7 +14,7 @@ use resonate_core::{
 use resonate_dsp::{
     Chain, Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser, FilterPhase,
     GainConfig, GainStage, Impulse, NoiseShaping, Processor, Quality, Remix, Resampler,
-    ResamplerConfig, Restoration, Restore, RestoreConfig, Stretch, TruePeak, Tuning,
+    ResamplerConfig, Restoration, Restore, RestoreConfig, SingAlong, Stretch, TruePeak, Tuning,
 };
 
 const BLOCK: usize = 1_024;
@@ -543,6 +543,14 @@ fn main() {
             &format!("crossfeed at {}", kilohertz(at)),
             stereo(at),
             || Box::new(Crossfeeder::new(Crossfeed::Moderate)),
+        );
+    }
+
+    for at in [rate, SampleRate::HZ_192000] {
+        bench.stage(
+            &format!("sing-along at {}", kilohertz(at)),
+            stereo(at),
+            || Box::new(SingAlong::new()),
         );
     }
 

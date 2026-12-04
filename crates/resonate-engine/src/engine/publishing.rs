@@ -7,8 +7,8 @@ use resonate_core::Frames;
 
 use super::{Engine, digest_is_due, output::Output};
 use crate::{
-    Event, OutputSettings, Packing, PlaybackState, PlayerState, Sleeping, SpeedState, Tapped,
-    TrackState, TransportState,
+    Event, OutputSettings, Packing, PlaybackState, PlayerState, SingAlongState, Sleeping,
+    SpeedState, Tapped, TrackState, TransportState, pipeline::sing_along_refused_for,
 };
 
 impl Engine {
@@ -61,6 +61,22 @@ impl Engine {
         let on_the_clock = output.plan.media_frames_of(downstream, track.clock());
 
         decoded.saturating_sub(on_the_clock)
+    }
+
+    fn sing_along_state(&self) -> SingAlongState {
+        let (heard, refused) = match (self.track.as_ref(), self.output.as_ref()) {
+            (Some(track), Some(output)) => (
+                output.plan.sing_along,
+                sing_along_refused_for(track.decoded().spec, &output.plan),
+            ),
+            _ => (false, None),
+        };
+
+        SingAlongState {
+            chosen: self.config.sing_along,
+            heard,
+            refused,
+        }
     }
 
     fn speed_state(&self) -> SpeedState {
@@ -116,6 +132,7 @@ impl Engine {
                 current,
                 volume: self.heard_volume(),
                 speed: self.speed_state(),
+                sing_along: self.sing_along_state(),
                 repeat: self.queue.repeat(),
                 skip_under_repeat: self.config.skip_under_repeat,
                 previous_restarts: self.config.previous_restarts,

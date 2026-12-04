@@ -33,10 +33,11 @@ use resonate_engine::{
     NoiseShaping, Opener, Opening, Opens, OutputMode, Placement, PlaybackState, Player, Plugged,
     Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows, Reading, RepeatMode,
     ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result, Resumable, Resumption,
-    Seat, Seeks, SinkChange, SinkError, SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult,
-    SinkStream, SkipUnderRepeat, SmartShuffle, Sounding, SourceId, Sources, SpeedPitch, Stepping,
-    StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor,
-    TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
+    Seat, Seeks, SingAlongRefused, SinkChange, SinkError, SinkFormats, SinkId, SinkInfo, SinkPort,
+    SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding, SourceId, Sources, SpeedPitch,
+    Stepping, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume,
+    Surveyor, TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones,
+    stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -15586,6 +15587,78 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
 
     assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
     assert_eq!(player.state().speed.heard, Speed::NORMAL);
+    Ok(())
+}
+
+#[test]
+fn sing_along_converts_a_stereo_song_and_tells_why_a_mono_one_is_left_as_it_is() -> Result<()> {
+    let tree = Tree::new();
+    let stereo = pcm(16, FRAMES * 20);
+    let mono = pcm_of(16, 1, FRAMES * 20);
+
+    let stereo_path = tree.write("stereo.wav", &stereo.file);
+    let mono_path = tree.write("mono.wav", &mono.file);
+
+    let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+    let mode = |player: &Player| player.state().output.map(|output| output.mode);
+
+    player.send(Command::Load {
+        items: vec![track(&stereo_path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |player, _| playing(player),
+        "the stream to open",
+    );
+
+    assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
+    assert!(!player.state().sing_along.chosen);
+
+    player
+        .request(Command::SetSingAlong(true))?
+        .wait_for(PATIENCE)?;
+
+    let sung = player.state().sing_along;
+
+    assert_eq!(mode(&player), Some(OutputMode::Converted));
+    assert!(sung.chosen && sung.heard);
+    assert_eq!(sung.refused, None);
+
+    player
+        .request(Command::Load {
+            items: vec![track(&mono_path, 2)],
+            start_at: 0,
+            autoplay: true,
+        })?
+        .wait_for(PATIENCE)?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |player, _| {
+            player
+                .state()
+                .current
+                .is_some_and(|current| current.source.channel_count().get() == 1)
+                && playing(player)
+        },
+        "the mono song to play",
+    );
+
+    let refused = player.state().sing_along;
+
+    assert!(refused.chosen && !refused.heard);
+    assert_eq!(refused.refused, Some(SingAlongRefused::MonoSource));
+
+    player
+        .request(Command::SetSingAlong(false))?
+        .wait_for(PATIENCE)?;
+
+    assert!(!player.state().sing_along.chosen);
     Ok(())
 }
 

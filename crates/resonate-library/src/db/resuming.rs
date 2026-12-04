@@ -185,7 +185,7 @@ impl Library {
     pub fn zones(&self) -> Result<Vec<KeptZone>> {
         self.inner.read(|connection| {
             let mut statement = connection
-                .prepare("SELECT id, name, device, volume, speed, pitch FROM zones ORDER BY id")
+                .prepare("SELECT id, name, device, volume, speed, pitch, sing_along FROM zones ORDER BY id")
                 .map_err(|source| Error::store(StoreOp::Prepare, source))?;
 
             let rows = statement
@@ -197,6 +197,7 @@ impl Library {
                         read.get::<_, Option<f64>>(3)?,
                         read.get::<_, Option<i64>>(4)?,
                         read.get::<_, Option<i64>>(5)?,
+                        read.get::<_, Option<bool>>(6)?,
                     ))
                 })
                 .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
@@ -204,7 +205,7 @@ impl Library {
 
             Ok(rows
                 .into_iter()
-                .filter_map(|(id, name, device, volume, speed, pitch)| {
+                .filter_map(|(id, name, device, volume, speed, pitch, sing_along)| {
                     let id = ZoneId::new(u32::try_from(id).ok()?)?;
                     Some(KeptZone {
                         id,
@@ -213,6 +214,7 @@ impl Library {
                         device: device.map(String::into_boxed_str),
                         volume: volume.and_then(|volume| Volume::new(volume as f32).ok()),
                         speed: speed_kept(speed, pitch),
+                        sing_along,
                     })
                 })
                 .collect())
@@ -223,21 +225,23 @@ impl Library {
         self.inner.write(|transaction| {
             transaction
                 .execute(
-                    "INSERT INTO zones (id, name, device, volume, speed, pitch)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                    "INSERT INTO zones (id, name, device, volume, speed, pitch, sing_along)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                      ON CONFLICT(id) DO UPDATE SET
-                         name   = excluded.name,
-                         device = excluded.device,
-                         volume = excluded.volume,
-                         speed  = excluded.speed,
-                         pitch  = excluded.pitch",
+                         name       = excluded.name,
+                         device     = excluded.device,
+                         volume     = excluded.volume,
+                         speed      = excluded.speed,
+                         pitch      = excluded.pitch,
+                         sing_along = excluded.sing_along",
                     params![
                         i64::from(zone.id.get()),
                         zone.name.as_str(),
                         zone.device.as_deref(),
                         zone.volume.map(|volume| f64::from(volume.get())),
                         zone.speed.map(|kept| i64::from(kept.speed.hundredths())),
-                        zone.speed.map(|kept| pitch_kept_as(kept.pitch))
+                        zone.speed.map(|kept| pitch_kept_as(kept.pitch)),
+                        zone.sing_along
                     ],
                 )
                 .map(drop)

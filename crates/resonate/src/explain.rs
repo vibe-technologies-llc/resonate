@@ -2,6 +2,7 @@ use std::path::Path;
 
 use resonate_codec::Packing;
 use resonate_core::{MediaLocation, StreamSpec};
+use resonate_dsp::CROSSOVER_HZ;
 use resonate_engine::{
     Decoded, EngineConfig, FilterPhase, NoiseShaping, OutputPlan, Quality, SinkInfo, Tuning, Words,
     plan_output, resolve_replay_gain,
@@ -138,6 +139,11 @@ fn lines(
             }
             .said(),
         );
+    }
+    if plan.sing_along {
+        lines.push(words::main::explain_sing_along(format!(
+            "{CROSSOVER_HZ:.0}"
+        )));
     }
     if let Some(crossfeed) = plan.crossfeed {
         lines.push(words::main::explain_crossfeed(crossfeed.as_str()));

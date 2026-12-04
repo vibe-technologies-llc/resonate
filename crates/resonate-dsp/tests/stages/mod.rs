@@ -7,7 +7,7 @@ use resonate_core::{
 use resonate_dsp::{
     Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser, FilterPhase, GainConfig,
     GainStage, Impulse, NoiseShaping, Overs, Processor, Quality, Remix, Resampler, ResamplerConfig,
-    Restoration, Restore, RestoreConfig, Stretch, TruePeak, Tuning,
+    Restoration, Restore, RestoreConfig, SingAlong, Stretch, TruePeak, Tuning,
 };
 use rustfft::{FftPlanner, num_complex::Complex};
 
@@ -208,6 +208,10 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
                 move || boxed(Crossfeeder::new(crossfeed)),
             ));
         }
+        stages.push(Stage {
+            follows: false,
+            ..stage("sing-along", rate, layout, || boxed(SingAlong::new()))
+        });
         stages.push(stage("remix to mono", rate, layout, || {
             boxed(Remix::new(ChannelLayout::Stereo, ChannelLayout::Mono))
         }));

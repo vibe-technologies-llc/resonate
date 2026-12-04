@@ -109,6 +109,13 @@ Par défaut: 1.
 Chaîne: kept ou tape. À une autre vitesse, kept garde la hauteur et étire le temps; tape laisse la
 hauteur suivre la vitesse. Par défaut: kept.
 .TP
+.B sing-along
+Booléen. Si la première zone joue en karaoké: le centre d’un morceau stéréo, où se tient d’ordinaire
+la voix, est retiré au-dessus de 150 Hz et les graves en dessous sont gardés; une autre zone garde le
+sien avec son appareil et son volume. Un morceau mono ou surround, une sortie qui n’est pas stéréo et
+un flux qui doit atteindre l’appareil intact (le DSD en DoP) jouent tels quels. Se règle depuis le
+panneau des paroles. Par défaut: false.
+.TP
 .B buffer-ms
 Entier de millisecondes. Combien d’audio est gardé tamponné devant l’appareil. Par défaut : 500.
 .TP

@@ -107,6 +107,7 @@ keys! {
     Volume = "volume";
     Speed = "speed";
     SpeedPitch = "speed-pitch";
+    SingAlong = "sing-along";
     BufferMs = "buffer-ms";
     Theme = "theme";
     Accent = "accent";

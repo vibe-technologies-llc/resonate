@@ -173,6 +173,7 @@ explain-room = chambre: { $taps } touche un canal sur { $channels } canaux, mesu
 found-as-it-plays = trouvé comme il joue
 studied-at = étudié à { $kilohertz } kHz
 explain-restore = restaurer: { $restoration } une source { $tuning }, son mur { $wall }
+explain-sing-along = karaoké: le centre retiré au-dessus de { $hertz } Hz, les graves en dessous gardés
 explain-crossfeed = aliments croisés: { $crossfeed }
 explain-guard = garde: véritables pics maintenus sous -0.1 dBTP
 explain-dither = Dither: à { $depth } [{ $shaping }]

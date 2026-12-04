@@ -176,6 +176,7 @@ impl Switcher {
         device: Option<&NodeName>,
         volume: Volume,
         speed: PlaybackSpeed,
+        sing_along: bool,
     ) -> Option<KeptZone> {
         let name = self.name_of(id)?.clone();
         Some(match id.is_first() {
@@ -185,6 +186,7 @@ impl Switcher {
                 device: None,
                 volume: None,
                 speed: None,
+                sing_along: None,
             },
             false => KeptZone {
                 id,
@@ -192,6 +194,7 @@ impl Switcher {
                 device: device.map(|device| device.as_str().into()),
                 volume: Some(volume),
                 speed: Some(speed),
+                sing_along: Some(sing_along),
             },
         })
     }
@@ -288,6 +291,7 @@ impl RootView {
                 model.output_settings().sink.as_ref(),
                 model.state().volume,
                 model.state().speed.chosen,
+                model.state().sing_along.chosen,
             )
         };
         let Some(shown) = self.zones.iter_mut().find(|zone| zone.id == id) else {
@@ -722,7 +726,7 @@ mod tests {
     }
 
     #[test]
-    fn the_first_zone_keeps_only_its_name_and_another_its_device_volume_and_speed_too() {
+    fn the_first_zone_keeps_only_its_name_and_another_its_device_volume_speed_and_sing_along_too() {
         let switcher = three();
         let dac = NodeName::new("alsa_output.usb");
         let half = Volume::new(0.5).expect("half way");
@@ -732,26 +736,28 @@ mod tests {
         };
 
         assert_eq!(
-            switcher.kept(ZoneId::FIRST, Some(&dac), half, slower),
+            switcher.kept(ZoneId::FIRST, Some(&dac), half, slower, true),
             Some(KeptZone {
                 id: ZoneId::FIRST,
                 name: named("Zone 1"),
                 device: None,
                 volume: None,
                 speed: None,
+                sing_along: None,
             })
         );
         assert_eq!(
-            switcher.kept(zone(3), Some(&dac), half, slower),
+            switcher.kept(zone(3), Some(&dac), half, slower, true),
             Some(KeptZone {
                 id: zone(3),
                 name: named("Study"),
                 device: Some("alsa_output.usb".into()),
                 volume: Some(half),
                 speed: Some(slower),
+                sing_along: Some(true),
             })
         );
-        assert_eq!(switcher.kept(zone(9), None, half, slower), None);
+        assert_eq!(switcher.kept(zone(9), None, half, slower, false), None);
     }
 
     #[test]

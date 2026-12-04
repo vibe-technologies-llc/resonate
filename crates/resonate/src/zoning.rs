@@ -47,6 +47,7 @@ impl Opens for Opener {
             sink: opening.sink.clone(),
             volume: opening.volume,
             speed: opening.speed,
+            sing_along: opening.sing_along,
             ..alongside.output_settings().applied_to(self.base.clone())
         };
 
@@ -96,6 +97,7 @@ pub(crate) fn opening_of(kept: &KeptZone) -> Opening {
         sink: kept.device.as_deref().map(NodeName::new),
         volume: kept.volume.unwrap_or(Volume::MAX),
         speed: kept.speed.unwrap_or_default(),
+        sing_along: kept.sing_along.unwrap_or_default(),
     }
 }
 
@@ -130,7 +132,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_zone_kept_is_opened_on_its_own_device_at_its_own_volume_and_speed_and_the_first_keeps_its_name()
+    fn a_zone_kept_is_opened_on_its_own_device_volume_speed_and_sing_along_and_the_first_keeps_its_name()
      {
         let second = ZoneId::new(2).expect("a second zone");
         let half = Volume::new(0.5).expect("half way");
@@ -146,6 +148,7 @@ mod tests {
                 device: None,
                 volume: None,
                 speed: None,
+                sing_along: None,
             },
             KeptZone {
                 id: second,
@@ -153,6 +156,7 @@ mod tests {
                 device: Some("alsa_output.usb".into()),
                 volume: Some(half),
                 speed: Some(quicker),
+                sing_along: Some(true),
             },
         ];
 
@@ -166,6 +170,7 @@ mod tests {
                 sink: Some(NodeName::new("alsa_output.usb")),
                 volume: half,
                 speed: quicker,
+                sing_along: true,
             }
         );
 
@@ -173,10 +178,12 @@ mod tests {
             volume: None,
             device: None,
             speed: None,
+            sing_along: None,
             ..kept[1].clone()
         });
 
         assert_eq!(unkept.volume, Volume::MAX);
         assert_eq!(unkept.speed, PlaybackSpeed::NORMAL);
+        assert!(!unkept.sing_along);
     }
 }

@@ -77,7 +77,7 @@ pub use crate::{
     },
     pipeline::{
         BluetoothWake, Decoded, EngineConfig, Equalisation, Levelling, OutputMode, OutputPlan,
-        Paced, plan_for, plan_output, resolve_replay_gain,
+        Paced, SingAlongRefused, plan_for, plan_output, resolve_replay_gain,
     },
     player::{Player, cuts_to_fit},
     queue::{Placement, QueueItem, QueueRows, Queued, Unclaimed, stamp_of, unclaimed_id},
@@ -87,7 +87,7 @@ pub use crate::{
     sleep::{Asleep, Until},
     state::{
         Event, FirstSurvey, MovesTold, OutputSettings, OutputStatus, PlaybackState, PlayerState,
-        Published, Seeks, SpeedState, StreamDigest, TrackState, TransportState,
+        Published, Seeks, SingAlongState, SpeedState, StreamDigest, TrackState, TransportState,
     },
     tap::{Caught, Tap, Tapped},
     watched::Watched,

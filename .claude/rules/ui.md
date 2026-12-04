@@ -1705,6 +1705,17 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `SharedString`s once, when it lands. `attribution` ends the heading: a `SYNCED`/`UNSYNCED`/
   `WORD-SYNCED` badge, the provider's name as a `kit::figure`, and one figure for the most particular
   credit (`[by:]`, else `[au:]`, else the editor) whose hint carries the rest.
+- **Sing along is switched beside the lit lines.** The heading's actions open on *Sing along*, a
+  `Role::Switch` with a `kit::switch` (`sing_along_switch`), drawn whenever a song plays: it reads
+  `PlayerState::sing_along`, so it is the zone shown's. A press goes to `RootView::set_sing_along`,
+  which sends `Command::SetSingAlong` to the zone acted on and, for the first zone, stores
+  `Setting::SingAlong` (the zone's own, `settings::is_the_zones_own`); another zone's is kept with it
+  by `keep_the_zone` (`library.md`). Where `SingAlongState::refused` names a reason (a mono or a
+  surround song, an output that is not a pair, a stream reaching the device untouched) the switch is
+  drawn faint, presses nothing, says the reason as its hint and beside it as a `kit::figure`
+  (`refused_because`)
+  (`the_lyrics_pane_switches_sing_along_on_and_keeps_it_as_the_first_zones`,
+  `sing_along_switched_in_a_second_zone_is_never_kept_as_the_first_zones`).
 - **The pane always draws and scrolls the whole sheet; a reading is only how far the light reaches.**
   `Falloff::Around` looks only forward (`Reading::InPlay`); `Falloff::Across` steps down gently both ways
   (tail 0.16) for `Reading::Whole`. Drawing every line either way is what lets lines slide, not swap.

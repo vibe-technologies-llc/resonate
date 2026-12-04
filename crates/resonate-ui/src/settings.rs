@@ -197,6 +197,7 @@ pub enum Setting {
     Volume(Volume),
     Speed(Speed),
     SpeedPitch(SpeedPitch),
+    SingAlong(bool),
     Theme(Theme),
     Accent(Option<Accent>),
     TextSize(TextSize),
@@ -304,7 +305,11 @@ pub enum Setting {
 pub const fn is_the_zones_own(key: ConfigKey) -> bool {
     matches!(
         key,
-        ConfigKey::Sink | ConfigKey::Volume | ConfigKey::Speed | ConfigKey::SpeedPitch
+        ConfigKey::Sink
+            | ConfigKey::Volume
+            | ConfigKey::Speed
+            | ConfigKey::SpeedPitch
+            | ConfigKey::SingAlong
     )
 }
 
@@ -335,6 +340,7 @@ impl Setting {
             Self::Volume(_) => ConfigKey::Volume,
             Self::Speed(_) => ConfigKey::Speed,
             Self::SpeedPitch(_) => ConfigKey::SpeedPitch,
+            Self::SingAlong(_) => ConfigKey::SingAlong,
             Self::Theme(_) => ConfigKey::Theme,
             Self::Accent(_) => ConfigKey::Accent,
             Self::TextSize(_) => ConfigKey::TextSize,

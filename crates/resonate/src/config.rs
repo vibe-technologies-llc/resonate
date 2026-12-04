@@ -78,6 +78,7 @@ pub struct Config {
     pub volume: Option<Volume>,
     pub speed: Option<Speed>,
     pub speed_pitch: Option<SpeedPitch>,
+    pub sing_along: Option<bool>,
     pub buffer: Option<Duration>,
     pub theme: Option<Theme>,
     pub accent: Option<Accent>,
@@ -222,6 +223,7 @@ impl fmt::Debug for Config {
             volume,
             speed,
             speed_pitch,
+            sing_along,
             buffer,
             theme,
             accent,
@@ -345,6 +347,7 @@ impl fmt::Debug for Config {
             .field("volume", volume)
             .field("speed", speed)
             .field("speed_pitch", speed_pitch)
+            .field("sing_along", sing_along)
             .field("buffer", buffer)
             .field("theme", theme)
             .field("accent", accent)

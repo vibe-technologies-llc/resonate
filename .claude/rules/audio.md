@@ -757,7 +757,7 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `retune` builds the wanted plan against the open stream. `OutputPlan::same_shape_as`: retune the
   chain. Else `OutputPlan::becomes_on_the_same_stream` (same `stream`, `packing`, `remix`,
   `resample`, convolution by `Arc<Impulse>` pointer, and under a resampler or convolver the same
-  `restoration`): `build_chain` on the engine thread, swapped in under ring, stream and consumer, so
+  `restoration` and sing-along): `build_chain` on the engine thread, swapped in under ring, stream and consumer, so
   nothing reaches the realtime thread. The new chain renders at its own gain from its first frame
   and announces it; dropping the equaliser first eases it out (`finish_reshaping`; `eq.md`).
   **Resampler and convolver are carried across, not rebuilt** (a fresh resampler steps a steady
@@ -1291,12 +1291,45 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
 
 ## DSP
 
-- **Chain: remix, time-stretch, lossy restoration, resample, convolver, crossfeed, equaliser, gain, true-peak guard, dither**
+- **Chain: remix, time-stretch, lossy restoration, sing-along, resample, convolver, crossfeed, equaliser, gain, true-peak guard, dither**
   (crossfeed and the two-by-two convolver: `eq.md`; equaliser: `eq.md`). The equaliser is after the resampler (a biquad's shape warps with its design
   rate) and before gain (volume is the last word, should attenuate a boost); the convolver is before
   it (both linear). An equaliser in force makes the plan `Converted`; a DoP-packed stream refuses it.
   The time-stretch is first after the remix so it works on the fewest channels at the source's own
-  rate, and before restoration and the resampler, which then see audio at its own pitch.
+  rate, and before restoration and the resampler, which then see audio at its own pitch. The
+  sing-along follows restoration, which repairs the codec's own signal before anything mixes its
+  channels, and comes before the resampler (fewer frames at the source's rate) and before the
+  convolver and crossfeed, which would put one channel into the other or correct each ear apart, so
+  it cancels the centre of the pair the song was mixed as.
+- **A zone sings along: the centre of a stereo song cancelled above a crossover, its bass kept.**
+  `SingAlong` (`resonate-dsp`) is a fourth-order Linkwitz-Riley crossover at `CROSSOVER_HZ` (150 Hz,
+  two cascaded Butterworth sections a band, f64, latency 0): each channel's low band is kept and
+  the side's high band, `L − R`, is added to the left and taken from the right, so a source centred
+  above the crossover cancels exactly (more than 60 dB in the lab), a centred source under it passes
+  within 0.5 dB up to about 74 Hz, and the two bands sum to an allpass, so a hard-panned source keeps
+  its level in its own channel and is heard, inverted and above the crossover, in the other: a wide
+  or anti-phase mix can rise by up to 6 dB, which the true-peak guard takes
+  (`a_centred_voice_above_the_crossover_is_cancelled_by_more_than_forty_decibels`,
+  `a_hard_panned_tone_keeps_its_level_in_its_own_channel`,
+  `a_centred_bass_tone_under_the_crossover_keeps_its_level_within_half_a_decibel`,
+  `the_two_bands_of_the_crossover_sum_flat`). `prepare` refuses any layout but two channels
+  (`ChannelMismatch`). `EngineConfig::sing_along` is what the zone asked; `Command::SetSingAlong` is
+  `Within::TheZone` and rebinds through `rebind_where_the_plan_moves(ReadBy::PlanAlone)` as crossfeed
+  does. `plan_for` pushes it only where the source and the stream are both a pair, so it never
+  remixes and never lands on a DoP stream (`untouched` plans none), and `OutputPlan::sing_along` makes
+  the plan `Converted` and is weighed by `is_transparent`, `same_shape_as`, `renders_alike` and, beside
+  restoration, `becomes_on_the_same_stream`. **The `bit-perfect` key is not a hold**: it is on for
+  every zone by default and only says not to convert what needs no converting, so a sing-along asked
+  takes a stereo song off the bit-perfect path, as an equaliser does; a stream that must reach the
+  device untouched holds it off. `sing_along_refused_for` says why it is not heard
+  (`SingAlongRefused::{MonoSource, SurroundSource, OutputNotStereo, ReachesTheDeviceUntouched}`), and
+  `PlayerState::sing_along` publishes `SingAlongState { chosen, heard, refused }`, read by the lyrics
+  pane (`ui.md`). Unlike speed it is not held in an audition or a party: it moves no clock
+  (`sing_along_takes_a_stereo_plan_off_the_bit_perfect_path_and_refuses_mono_and_surround`,
+  `a_stream_that_must_reach_the_device_untouched_holds_the_sing_along_off`,
+  `a_planned_sing_along_cancels_a_centred_voice_and_keeps_a_centred_bass_through_the_whole_chain`,
+  `sing_along_converts_a_stereo_song_and_tells_why_a_mono_one_is_left_as_it_is`). A zone's choice is
+  kept as its speed is (`library.md`'s *Transport state*, `binary.md`'s `sing-along` key).
 - **A zone plays at a speed, 0.5× to 2×, its pitch kept or moved as a tape's.** `Speed` (core) is
   hundredths held to `SLOWEST`..=`FASTEST` with the window's `STEPS` and `faster`/`slower` walking
   them; `SpeedPitch` is `Kept` (the default) or `Tape`; `PlaybackSpeed` is the pair, `EngineConfig::speed`.

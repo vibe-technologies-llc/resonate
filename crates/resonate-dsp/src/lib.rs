@@ -14,6 +14,7 @@ mod recall;
 mod remix;
 mod resample;
 mod restore;
+mod sing_along;
 mod spectral;
 mod stretch;
 mod sweep;
@@ -33,6 +34,7 @@ pub use crate::{
     remix::Remix,
     resample::{Quality, Resampler, ResamplerConfig, SincParams},
     restore::{Restoration, Restore, RestoreConfig, Tuning},
+    sing_along::{CROSSOVER_HZ, SingAlong},
     stretch::Stretch,
     sweep::{
         FRAMES_HEARD_AT_MOST, HEARD_AFTER_THE_SWEEP, Heard, LONGEST_SWEEP, Level, MEASURED_FOR,

@@ -312,6 +312,7 @@ fn every_setting_reads_back_as_its_domain_type() {
         volume = 0.25
         speed = 1.25
         speed-pitch = "tape"
+        sing-along = true
         buffer-ms = 750
         theme = "catppuccin-mocha"
         accent = "teal"
@@ -335,6 +336,7 @@ fn every_setting_reads_back_as_its_domain_type() {
     assert_eq!(config.volume, Volume::new(0.25).ok());
     assert_eq!(config.speed, Speed::from_hundredths(125));
     assert_eq!(config.speed_pitch, Some(SpeedPitch::Tape));
+    assert_eq!(config.sing_along, Some(true));
     assert_eq!(config.buffer, Some(Duration::from_millis(750)));
     assert_eq!(config.theme, Some(Theme::CatppuccinMocha));
     assert_eq!(config.accent, Some(Accent::Teal));

@@ -2765,6 +2765,71 @@ mod tests {
         assert_eq!(speeds_stored(&recorded), Vec::new());
     }
 
+    fn sing_alongs_stored(
+        recorded: &parking_lot::Mutex<Vec<crate::settings::SettingChange>>,
+    ) -> Vec<bool> {
+        recorded
+            .lock()
+            .iter()
+            .filter_map(|change| match change {
+                crate::settings::SettingChange::Store(crate::settings::Setting::SingAlong(on)) => {
+                    Some(*on)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn lyrics_shown(driven: &mut Driven) {
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.set_pane(Pane::Lyrics, cx);
+        });
+    }
+
+    #[gpui::test]
+    fn the_lyrics_pane_switches_sing_along_on_and_keeps_it_as_the_first_zones(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let files = [folder.tone("one.wav", 5)];
+        let mut driven = Driven::opened_in(cx, catalog(), &folder);
+
+        let recorded = recording_what_is_stored(&mut driven);
+
+        driven.play(&files);
+        lyrics_shown(&mut driven);
+        driven.until_drawn("sing-along");
+        driven.click("sing-along");
+        driven.until(|root, cx| root.player.read(cx).state().sing_along.chosen);
+        stored_through_the_writer(&mut driven, &recorded);
+
+        assert_eq!(sing_alongs_stored(&recorded), vec![true]);
+        assert!(driven.cx.debug_bounds("sing-along-refused").is_none());
+
+        driven.click("sing-along");
+        driven.until(|root, cx| !root.player.read(cx).state().sing_along.chosen);
+    }
+
+    #[gpui::test]
+    fn sing_along_switched_in_a_second_zone_is_never_kept_as_the_first_zones(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(cx, catalog());
+
+        let recorded = recording_what_is_stored(&mut driven);
+        let second = with_a_second_zone(&mut driven);
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| root.set_sing_along(true, cx));
+        });
+        driven.until(|root, cx| root.player.read(cx).state().sing_along.chosen);
+        stored_through_the_writer(&mut driven, &recorded);
+
+        assert_eq!(driven.read(|root, _| root.switcher.selected()), second);
+        assert!(sing_alongs_stored(&recorded).is_empty());
+    }
+
     #[gpui::test]
     fn tab_reaches_a_lyric_line_and_enter_opens_a_menu_to_copy_it_or_play_from_it(
         cx: &mut TestAppContext,

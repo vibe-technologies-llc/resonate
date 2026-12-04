@@ -16,6 +16,7 @@ mod pointer;
 mod reaching;
 mod regions;
 mod searching;
+mod singing;
 mod started;
 #[cfg(test)]
 mod tests;

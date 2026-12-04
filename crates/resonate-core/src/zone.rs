@@ -77,6 +77,7 @@ pub struct KeptZone {
     pub device: Option<Box<str>>,
     pub volume: Option<Volume>,
     pub speed: Option<PlaybackSpeed>,
+    pub sing_along: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]

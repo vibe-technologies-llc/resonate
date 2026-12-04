@@ -170,6 +170,11 @@ fn the_crossfeed_allocates_nothing() {
 }
 
 #[test]
+fn the_sing_along_allocates_nothing() {
+    allocates_nothing_in("sing-along");
+}
+
+#[test]
 fn remix_allocates_nothing() {
     allocates_nothing_in("remix");
 }

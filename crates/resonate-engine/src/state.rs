@@ -15,8 +15,8 @@ use resonate_core::{
 use crate::{
     Asleep, BluetoothWake, CommandKind, Crossfeed, DitherKind, EngineConfig, Equalisation, Error,
     FilterPhase, HeardClock, Levelling, Loop, NoiseShaping, OutputMode, PreviousRestarts, Quality,
-    Queued, RepeatMode, ReplayGainMode, Restoration, SkipUnderRepeat, SmartShuffle, Stepping,
-    Tapped,
+    Queued, RepeatMode, ReplayGainMode, Restoration, SingAlongRefused, SkipUnderRepeat,
+    SmartShuffle, Stepping, Tapped,
 };
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -100,12 +100,20 @@ pub struct SpeedState {
     pub held: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub struct SingAlongState {
+    pub chosen: bool,
+    pub heard: bool,
+    pub refused: Option<SingAlongRefused>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlayerState {
     pub playback: PlaybackState,
     pub current: Option<TrackState>,
     pub volume: Volume,
     pub speed: SpeedState,
+    pub sing_along: SingAlongState,
     pub repeat: RepeatMode,
     pub skip_under_repeat: SkipUnderRepeat,
     pub previous_restarts: PreviousRestarts,
@@ -127,6 +135,7 @@ impl Default for PlayerState {
             current: None,
             volume: Volume::MAX,
             speed: SpeedState::default(),
+            sing_along: SingAlongState::default(),
             repeat: RepeatMode::Off,
             skip_under_repeat: SkipUnderRepeat::default(),
             previous_restarts: PreviousRestarts::default(),
