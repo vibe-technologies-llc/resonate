@@ -94,7 +94,10 @@ Linux, a Windows or Mac host) it is left out.
   which builds what it needs, and library crates set `doctest = false` since none holds a doctest, the DSP
   bench under its ceilings (`benches/ceilings.tsv`: with `RESONATE_BENCH_CEILINGS` set the bench fails
 a measured name with no ceiling and, run whole rather than filtered by words, a listed ceiling it
-never measured), the layering refusals, the fuzz build, the sync server's package
+never measured; a stage whose fastest of `RUNS` is over its ceiling is run again, up to
+`RUNS_AGAIN_OVER_A_CEILING_AT_MOST` (30) more times, keeping the fastest, before it is called over,
+since a hosted runner busy for a whole stage read one resampler at nearly twice its usual cost while a
+stage that has grown dearer stays over every time), the layering refusals, the fuzz build, the sync server's package
   (`server-package`), on Windows (`windows-latest`) the `windows` job (clippy with `--all-targets` of the workspace but the phones'
   boundary, its binding tool and PipeWire, then the same headless and per-feature clippy lines as
   Linux) beside `windows-tests` (the tests of every crate but the window, then the
