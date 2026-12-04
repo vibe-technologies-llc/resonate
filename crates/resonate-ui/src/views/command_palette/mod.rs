@@ -477,6 +477,7 @@ impl RootView {
             }
             PaletteAction::ToggleMute => self.toggle_mute(cx),
             PaletteAction::VolumeStep(delta) => self.volume_by(delta, cx),
+            PaletteAction::Pace(pace) => self.pace(pace, cx),
             PaletteAction::SeekBy(seconds) => self.seek_by(seconds, cx),
             PaletteAction::ClearQueue => {
                 let len = self.player.read(cx).queue().len();

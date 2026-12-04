@@ -132,3 +132,7 @@ scope-music = Musique
 scope-playlists = Listes
 scope-hint = Filtrer par { $scope }
 results-label = Résultats de la palette de commandes
+cmd-faster = Lire plus vite
+cmd-slower = Lire plus lentement
+cmd-normal-speed = Lire à vitesse normale
+kw-speed = vitesse rapide lent lente tempo cadence normale

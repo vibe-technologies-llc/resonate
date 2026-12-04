@@ -2,7 +2,7 @@ use std::{collections::HashMap, mem, sync::Arc, time::Duration};
 
 use ahash::AHashSet;
 use parking_lot::Mutex;
-use resonate_core::{FrameSpan, Frames, MediaLocation, Span, TrackId, Volume, ZoneId};
+use resonate_core::{FrameSpan, Frames, MediaLocation, Span, Speed, TrackId, Volume, ZoneId};
 use resonate_engine::{
     ArtRead, Command, Placement, Player, PlayerState, QueueItem, QueueRows, StreamDigest,
     TrackState, unclaimed_id,
@@ -22,8 +22,6 @@ use crate::{
 };
 
 pub(crate) const OWN_INTERFACE: &str = "org.resonate.Player1";
-const RATE: f64 = 1.0;
-
 const STANDS_STILL: f64 = 0.0;
 const FILE_SCHEME: &str = "file";
 const SETTLE: Duration = Duration::from_millis(500);
@@ -307,21 +305,22 @@ impl PlayerInterface {
     }
 
     #[zbus(property)]
-    const fn rate(&self) -> f64 {
-        RATE
+    fn rate(&self) -> f64 {
+        self.shared.player.state().speed.heard.rate()
     }
 
     #[zbus(property)]
     fn set_rate(&self, rate: f64) -> fdo::Result<()> {
-        if (rate - RATE).abs() < f64::EPSILON {
-            return Ok(());
-        }
         if (rate - STANDS_STILL).abs() < f64::EPSILON {
             return self.shared.settle(Command::Pause);
         }
-        Err(fdo::Error::NotSupported(
-            "resonate plays at the source rate only".to_owned(),
-        ))
+
+        let Some(speed) = Speed::from_rate(rate) else {
+            return Err(fdo::Error::InvalidArgs(
+                "Rate is 0 or between MinimumRate and MaximumRate".to_owned(),
+            ));
+        };
+        self.shared.settle(Command::SetSpeed(speed))
     }
 
     #[zbus(property)]
@@ -369,13 +368,13 @@ impl PlayerInterface {
     }
 
     #[zbus(property)]
-    const fn minimum_rate(&self) -> f64 {
-        RATE
+    fn minimum_rate(&self) -> f64 {
+        Speed::SLOWEST.rate()
     }
 
     #[zbus(property)]
-    const fn maximum_rate(&self) -> f64 {
-        RATE
+    fn maximum_rate(&self) -> f64 {
+        Speed::FASTEST.rate()
     }
 
     #[zbus(property)]

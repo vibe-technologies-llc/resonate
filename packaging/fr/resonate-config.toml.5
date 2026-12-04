@@ -99,6 +99,16 @@ entendu qu’après ce que le rendeur détient. Par défaut: false.
 .B volume
 Nombre de 0 à 1. La lecture du volume commence à. Par défaut: 1.
 .TP
+.B speed
+Nombre de 0,5 à 2. La vitesse à laquelle joue la première zone, rapportée à celle du morceau; une
+autre zone garde sa propre vitesse avec son appareil et son volume. Un flux qui doit atteindre
+l’appareil intact (le DSD en DoP) et une soirée d’écoute jouent à 1 quoi que dise ce réglage.
+Par défaut: 1.
+.TP
+.B speed-pitch
+Chaîne: kept ou tape. À une autre vitesse, kept garde la hauteur et étire le temps; tape laisse la
+hauteur suivre la vitesse. Par défaut: kept.
+.TP
 .B buffer-ms
 Entier de millisecondes. Combien d’audio est gardé tamponné devant l’appareil. Par défaut : 500.
 .TP

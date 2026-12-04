@@ -283,6 +283,8 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         }
         Setting::Switched(_, on) => Some((*on).into()),
         Setting::Volume(volume) => Some(as_typed(volume.get()).into()),
+        Setting::Speed(speed) => Some(speed.rate().into()),
+        Setting::SpeedPitch(pitch) => Some(pitch.as_str().into()),
         Setting::Theme(theme) => Some(theme.as_str().into()),
         Setting::Accent(accent) => accent.map(|accent| accent.as_str().into()),
         Setting::TextSize(size) => Some(size.as_str().into()),

@@ -108,7 +108,11 @@ demand and never announced. Ids:
   queue is forgotten.
 - **A method does what the spec says, including nothing.** `SetPosition` before start, past end or
   for another track: ignored. `Seek`/`SetPosition` where `CanSeek` is false: ignored. `Seek` past
-  end = `Next`. Offsets via `unsigned_abs`. `SetRate(0.0)` pauses. `Next`/`Previous` do nothing
+  end = `Next`. Offsets via `unsigned_abs`. Setting `Rate` to 0 pauses; any other rate is the zone's
+  speed (`Speed::from_rate`, to the hundredth, `Command::SetSpeed`), refused as `InvalidArgs` outside
+  `MinimumRate` 0.5 and `MaximumRate` 2.0. `Rate` reads `SpeedState::heard`, 1 while a party or a DoP
+  stream holds the speed, and is announced when it moves, so a client extrapolating the media-time
+  `Position` at `Rate` stays right (`the_rate_is_the_zones_speed_read_and_set_between_half_and_twice`). `Next`/`Previous` do nothing
   where `CanGoNext`/`CanGoPrevious` say false (`service::can_go_next`, `can_go_previous`: one
   arithmetic for property and method) (`next_and_previous_do_nothing_where_the_bus_was_told_they_could_not`).
 - **`Seeked` is the engine's seek count, not a jump read from the position.** `PlayerState::seeks`

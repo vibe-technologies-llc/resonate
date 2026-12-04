@@ -3,15 +3,15 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use resonate_audio::{NodeName, SinkInfo};
 use resonate_codec::{Codec, Delivery, DsdRate, MediaInfo, Packing, ReplayGain};
 use resonate_core::{
-    AppliedGain, BitDepth, ChannelLayout, Decibels, Gain, SampleFormat, SampleRate, Silence,
-    StreamSpec, Trim, Volume,
+    AppliedGain, BitDepth, ChannelLayout, Decibels, Frames, Gain, PlaybackSpeed, SampleFormat,
+    SampleRate, Silence, Speed, SpeedPitch, StreamSpec, Trim, Volume,
     eq::{Frequency, Profile},
 };
 use resonate_dsp::{
     Back, Chain, ChainBuilder, Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser,
     FilterPhase, Front, GainConfig, GainStage, Impulse, NoiseShaping, Overs, Quality, Remix,
     ReplayGainMode, Resampler, ResamplerConfig, Restoration, Restore, RestoreConfig, Result,
-    TruePeak, Tuning,
+    Stretch, TruePeak, Tuning,
 };
 
 use crate::{KinSource, PreviousRestarts, SkipUnderRepeat, SmartShuffle, seed};
@@ -80,6 +80,18 @@ pub struct EngineConfig {
     pub previous_restarts: PreviousRestarts,
     pub smart_shuffle: SmartShuffle,
     pub kinship: KinSource,
+    pub speed: PlaybackSpeed,
+    pub speed_held: bool,
+}
+
+impl EngineConfig {
+    pub const fn speed_in_force(&self) -> PlaybackSpeed {
+        if self.speed_held {
+            PlaybackSpeed::NORMAL
+        } else {
+            self.speed
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -168,6 +180,8 @@ impl Default for EngineConfig {
             previous_restarts: PreviousRestarts::default(),
             smart_shuffle: SmartShuffle::default(),
             kinship: KinSource::default(),
+            speed: PlaybackSpeed::NORMAL,
+            speed_held: false,
         }
     }
 }
@@ -226,9 +240,39 @@ pub const fn tuning_of(codec: Codec) -> Option<Tuning> {
     }
 }
 
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub struct Paced {
+    pub speed: Speed,
+    pub pitch: SpeedPitch,
+    pub from: SampleRate,
+    pub fed: SampleRate,
+}
+
+impl Paced {
+    fn of(speed: PlaybackSpeed, source: SampleRate) -> Option<Self> {
+        if speed.is_normal() {
+            return None;
+        }
+        speed.speed.applied_to(source).map(|fed| Self {
+            speed: speed.speed,
+            pitch: speed.pitch,
+            from: source,
+            fed,
+        })
+    }
+
+    const fn resampled_from(self) -> SampleRate {
+        match self.pitch {
+            SpeedPitch::Kept => self.from,
+            SpeedPitch::Tape => self.fed,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutputPlan {
     pub stream: StreamSpec,
+    pub speed: Option<Paced>,
     pub mode: OutputMode,
     pub packing: Packing,
     pub remix: Option<(ChannelLayout, ChannelLayout)>,
@@ -247,7 +291,8 @@ pub struct OutputPlan {
 
 impl OutputPlan {
     pub fn is_transparent(&self) -> bool {
-        self.remix.is_none()
+        self.speed.is_none()
+            && self.remix.is_none()
             && self.restoration.is_none()
             && self.resample.is_none()
             && self.equalisation.is_none()
@@ -281,7 +326,8 @@ impl OutputPlan {
     }
 
     pub fn becomes_on_the_same_stream(&self, wanted: &Self) -> bool {
-        self.resample == wanted.resample
+        self.speed == wanted.speed
+            && self.resample == wanted.resample
             && self.stream == wanted.stream
             && self.packing == wanted.packing
             && self.remix == wanted.remix
@@ -298,7 +344,8 @@ impl OutputPlan {
     }
 
     pub fn same_shape_as(&self, other: &Self) -> bool {
-        self.stream == other.stream
+        self.speed == other.speed
+            && self.stream == other.stream
             && self.mode == other.mode
             && self.packing == other.packing
             && self.remix == other.remix
@@ -316,7 +363,8 @@ impl OutputPlan {
     }
 
     pub fn renders_alike(&self, other: &Self) -> bool {
-        self.stream == other.stream
+        self.speed == other.speed
+            && self.stream == other.stream
             && self.mode == other.mode
             && self.packing == other.packing
             && self.remix == other.remix
@@ -342,15 +390,43 @@ impl OutputPlan {
     }
 
     pub fn frames_a_block_becomes(&self, block: usize) -> usize {
-        let source_rate = self.resample.map_or(self.stream.rate, |(from, _)| from);
+        let (source_rate, paced) = match self.speed {
+            Some(paced) if paced.pitch == SpeedPitch::Kept => (
+                paced.from,
+                Stretch::frames_out_at_most(paced.fed, paced.from, block),
+            ),
+            Some(paced) => (paced.fed, block),
+            None => (
+                self.resample.map_or(self.stream.rate, |(from, _)| from),
+                block,
+            ),
+        };
+
         let restored = match self.restoration {
-            Some(_) => Restore::frames_out_at_most(source_rate, block),
-            None => block,
+            Some(_) => Restore::frames_out_at_most(source_rate, paced),
+            None => paced,
         };
         match self.resample {
             Some((from, to)) => Resampler::frames_out_at_most(from, to, restored),
             None => restored,
         }
+    }
+
+    pub fn fed_rate(&self, source: SampleRate) -> SampleRate {
+        self.speed.map_or(source, |paced| paced.fed)
+    }
+
+    pub fn media_frames_of(&self, frames: u64, clock: SampleRate) -> Frames {
+        let on_the_clock = Frames(frames).rescaled(self.stream.rate, clock);
+
+        match self.speed {
+            Some(paced) => on_the_clock.rescaled(paced.from, paced.fed),
+            None => on_the_clock,
+        }
+    }
+
+    pub fn speed_heard(&self) -> Speed {
+        self.speed.map_or(Speed::NORMAL, |paced| paced.speed)
     }
 
     pub fn build_chain(
@@ -359,7 +435,11 @@ impl OutputPlan {
         config: &EngineConfig,
         block: usize,
     ) -> Result<Chain> {
-        let carrier = StreamSpec::new(source.rate, source.channels, SampleFormat::F32);
+        let carrier = StreamSpec::new(
+            self.fed_rate(source.rate),
+            source.channels,
+            SampleFormat::F32,
+        );
         let builder = self.fronted(Chain::builder(carrier).max_frames_in(block), config, block)?;
         self.backed(builder.then_the_back(), config).build()
     }
@@ -391,7 +471,8 @@ impl OutputPlan {
     }
 
     pub fn fronts_alike(&self, other: &Self) -> bool {
-        self.stream == other.stream
+        self.speed == other.speed
+            && self.stream == other.stream
             && self.packing == other.packing
             && self.remix == other.remix
             && self.restoration == other.restoration
@@ -407,6 +488,9 @@ impl OutputPlan {
     ) -> Result<ChainBuilder> {
         if let Some((from, to)) = self.remix {
             builder = builder.push(Box::new(Remix::new(from, to)));
+        }
+        if let Some(paced) = self.speed.filter(|paced| paced.pitch == SpeedPitch::Kept) {
+            builder = builder.push(Box::new(Stretch::new(paced.from)));
         }
         if let Some(restoring) = self.restoration {
             builder = builder.push(Box::new(Restore::new(restoring)));
@@ -521,6 +605,7 @@ fn dop_survives(
 fn untouched(stream: StreamSpec, rate: DsdRate) -> OutputPlan {
     OutputPlan {
         stream,
+        speed: None,
         mode: OutputMode::BitPerfect,
         packing: Packing::DopMarked(rate),
         remix: None,
@@ -558,15 +643,19 @@ pub fn plan_for(
         });
     let source = source.spec;
     let stream = target;
+    let speed = Paced::of(config.speed_in_force(), source.rate);
 
-    let resample = (stream.rate != source.rate).then_some((source.rate, stream.rate));
+    let resampled_from = speed.map_or(source.rate, Paced::resampled_from);
+
+    let resample = (stream.rate != resampled_from).then_some((resampled_from, stream.rate));
     let remix = (stream.channel_count() != source.channel_count())
         .then_some((source.channels, stream.channels));
     let equalisation = eq_config(config, sink, stream.rate);
     let convolution = config.convolution.clone();
     let crossfeed = crossfeed_config(config, stream);
 
-    let converts = resample.is_some()
+    let converts = speed.is_some()
+        || resample.is_some()
         || remix.is_some()
         || equalisation.is_some()
         || convolution.is_some()
@@ -603,6 +692,7 @@ pub fn plan_for(
 
     OutputPlan {
         stream,
+        speed,
         mode,
         packing: Packing::Samples,
         remix,
@@ -1897,6 +1987,87 @@ mod tests {
                 .expect("a transparent chain always builds")
                 .is_transparent()
         );
+    }
+
+    fn at_one_and_a_half(pitch: SpeedPitch) -> EngineConfig {
+        EngineConfig {
+            speed: PlaybackSpeed {
+                speed: Speed::from_hundredths(150).expect("a speed in range"),
+                pitch,
+            },
+            ..EngineConfig::default()
+        }
+    }
+
+    #[test]
+    fn a_speed_stretches_before_any_resampler_or_moves_the_rate_it_resamples_from_and_the_normal_speed_does_neither()
+     {
+        let sink = sink(&[SampleRate::HZ_44100], &[SampleFormat::S16]);
+        let source = spec(SampleRate::HZ_44100, SampleFormat::S16);
+        let fed = SampleRate::new(66_150).expect("a rate");
+
+        let normal = plan(source, &sink, &EngineConfig::default());
+        let kept = plan(source, &sink, &at_one_and_a_half(SpeedPitch::Kept));
+        let tape = plan(source, &sink, &at_one_and_a_half(SpeedPitch::Tape));
+
+        assert_eq!(normal.mode, OutputMode::BitPerfect);
+        assert_eq!(normal.speed, None);
+        assert_eq!(normal.speed_heard(), Speed::NORMAL);
+        assert_eq!(kept.mode, OutputMode::Converted);
+        assert_eq!(kept.resample, None);
+        assert_eq!(kept.fed_rate(SampleRate::HZ_44100), fed);
+        assert_eq!(
+            kept.speed.map(|paced| paced.resampled_from()),
+            Some(SampleRate::HZ_44100)
+        );
+        assert_eq!(tape.mode, OutputMode::Converted);
+        assert_eq!(tape.resample, Some((fed, SampleRate::HZ_44100)));
+        assert_eq!(
+            tape.media_frames_of(1_000, SampleRate::HZ_44100),
+            Frames(1_500)
+        );
+
+        for (planned, config) in [
+            (kept, at_one_and_a_half(SpeedPitch::Kept)),
+            (tape, at_one_and_a_half(SpeedPitch::Tape)),
+        ] {
+            let chain = planned
+                .build_chain(source, &config, BLOCK)
+                .expect("the planned chain builds");
+
+            assert_eq!(
+                planned.frames_a_block_becomes(BLOCK),
+                chain.max_process_frames()
+            );
+        }
+    }
+
+    #[test]
+    fn a_held_speed_or_a_stream_that_must_reach_the_device_untouched_plays_at_its_own_speed() {
+        let held = EngineConfig {
+            speed_held: true,
+            ..at_one_and_a_half(SpeedPitch::Kept)
+        };
+        let marked = EngineConfig {
+            dop: true,
+            ..at_one_and_a_half(SpeedPitch::Tape)
+        };
+        let sink_44 = sink(&[SampleRate::HZ_44100], &[SampleFormat::S16]);
+        let sink_176 = sink(&[SampleRate::HZ_176400], &[SampleFormat::S24]);
+        let dop = spec(SampleRate::HZ_176400, SampleFormat::S24);
+
+        let held = plan(
+            spec(SampleRate::HZ_44100, SampleFormat::S16),
+            &sink_44,
+            &held,
+        );
+        let untouched = plan_output(packed(dop), &sink_176, &marked, AppliedGain::default());
+
+        assert_eq!(held.mode, OutputMode::BitPerfect);
+        assert_eq!(held.speed, None);
+        assert_eq!(untouched.mode, OutputMode::BitPerfect);
+        assert_eq!(untouched.speed, None);
+        assert_eq!(untouched.packing, Packing::DopMarked(dsd64()));
     }
 
     #[test]

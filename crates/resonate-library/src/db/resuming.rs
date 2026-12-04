@@ -1,6 +1,6 @@
 use resonate_core::{
-    Frames, KeptZone, MediaLocation, Reordered, Resumable, Resumption, TrackId, Volume, ZoneId,
-    ZoneName,
+    Frames, KeptZone, MediaLocation, PlaybackSpeed, Reordered, Resumable, Resumption, Speed,
+    SpeedPitch, TrackId, Volume, ZoneId, ZoneName,
 };
 use rusqlite::{OptionalExtension as _, params};
 
@@ -185,7 +185,7 @@ impl Library {
     pub fn zones(&self) -> Result<Vec<KeptZone>> {
         self.inner.read(|connection| {
             let mut statement = connection
-                .prepare("SELECT id, name, device, volume FROM zones ORDER BY id")
+                .prepare("SELECT id, name, device, volume, speed, pitch FROM zones ORDER BY id")
                 .map_err(|source| Error::store(StoreOp::Prepare, source))?;
 
             let rows = statement
@@ -195,6 +195,8 @@ impl Library {
                         read.get::<_, String>(1)?,
                         read.get::<_, Option<String>>(2)?,
                         read.get::<_, Option<f64>>(3)?,
+                        read.get::<_, Option<i64>>(4)?,
+                        read.get::<_, Option<i64>>(5)?,
                     ))
                 })
                 .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
@@ -202,7 +204,7 @@ impl Library {
 
             Ok(rows
                 .into_iter()
-                .filter_map(|(id, name, device, volume)| {
+                .filter_map(|(id, name, device, volume, speed, pitch)| {
                     let id = ZoneId::new(u32::try_from(id).ok()?)?;
                     Some(KeptZone {
                         id,
@@ -210,6 +212,7 @@ impl Library {
                             .unwrap_or_else(|| ZoneName::first_given_to(id)),
                         device: device.map(String::into_boxed_str),
                         volume: volume.and_then(|volume| Volume::new(volume as f32).ok()),
+                        speed: speed_kept(speed, pitch),
                     })
                 })
                 .collect())
@@ -220,16 +223,21 @@ impl Library {
         self.inner.write(|transaction| {
             transaction
                 .execute(
-                    "INSERT INTO zones (id, name, device, volume) VALUES (?1, ?2, ?3, ?4)
+                    "INSERT INTO zones (id, name, device, volume, speed, pitch)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
                      ON CONFLICT(id) DO UPDATE SET
                          name   = excluded.name,
                          device = excluded.device,
-                         volume = excluded.volume",
+                         volume = excluded.volume,
+                         speed  = excluded.speed,
+                         pitch  = excluded.pitch",
                     params![
                         i64::from(zone.id.get()),
                         zone.name.as_str(),
                         zone.device.as_deref(),
-                        zone.volume.map(|volume| f64::from(volume.get()))
+                        zone.volume.map(|volume| f64::from(volume.get())),
+                        zone.speed.map(|kept| i64::from(kept.speed.hundredths())),
+                        zone.speed.map(|kept| pitch_kept_as(kept.pitch))
                     ],
                 )
                 .map(drop)
@@ -252,5 +260,25 @@ impl Library {
                 .map(drop)
                 .map_err(|source| Error::store(StoreOp::Delete, source))
         })
+    }
+}
+
+fn speed_kept(speed: Option<i64>, pitch: Option<i64>) -> Option<PlaybackSpeed> {
+    let speed = Speed::from_hundredths(u16::try_from(speed?).ok()?)?;
+    let pitch = match pitch {
+        Some(PITCH_KEPT_AS_TAPE) => SpeedPitch::Tape,
+        _ => SpeedPitch::Kept,
+    };
+
+    Some(PlaybackSpeed { speed, pitch })
+}
+
+const PITCH_KEPT_AS_KEPT: i64 = 0;
+const PITCH_KEPT_AS_TAPE: i64 = 1;
+
+const fn pitch_kept_as(pitch: SpeedPitch) -> i64 {
+    match pitch {
+        SpeedPitch::Kept => PITCH_KEPT_AS_KEPT,
+        SpeedPitch::Tape => PITCH_KEPT_AS_TAPE,
     }
 }

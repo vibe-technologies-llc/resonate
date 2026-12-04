@@ -105,6 +105,8 @@ keys! {
     BluetoothLeadMs = "bluetooth-lead-ms";
     BluetoothAwakeS = "bluetooth-awake-s";
     Volume = "volume";
+    Speed = "speed";
+    SpeedPitch = "speed-pitch";
     BufferMs = "buffer-ms";
     Theme = "theme";
     Accent = "accent";

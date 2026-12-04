@@ -8,6 +8,7 @@ mod landing;
 mod loudness;
 mod made;
 mod magnifying;
+mod pacing;
 mod panes;
 mod playlist_actions;
 mod pointer;
@@ -45,6 +46,7 @@ use resonate_library::{
 };
 
 use self::downloading::DownloadsPanel;
+pub(crate) use self::pacing::Pace;
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
     WindowSize,

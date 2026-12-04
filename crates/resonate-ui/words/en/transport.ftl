@@ -55,4 +55,8 @@ download-playing-hint = Download this suggested song to your library
 downloaded-playing-hint = Queued for download
 download-to-library = Download to library
 suggested-from = Suggested · { $service }
-
+speed-normal = Playback speed: normal
+speed-at = Playback speed: { $speed }
+speed-held = Playback speed is held at normal here
+pitch-kept = Keep the pitch
+pitch-tape = Pitch follows the speed

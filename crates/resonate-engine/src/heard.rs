@@ -206,6 +206,7 @@ mod tests {
                 duration: whole,
             }),
             volume: Volume::MAX,
+            speed: crate::SpeedState::default(),
             repeat: RepeatMode::Off,
             skip_under_repeat: crate::SkipUnderRepeat::default(),
             previous_restarts: crate::PreviousRestarts::default(),

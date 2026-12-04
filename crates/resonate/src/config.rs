@@ -9,7 +9,7 @@ use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, Presence, RemoteTrust, ScrollbarMode,
     Shown, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands, SpectrumFalls, SpectrumFloor,
-    SpectrumTilt, Switch, Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
+    SpectrumTilt, Speed, SpeedPitch, Switch, Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
 use resonate_core::{Appearance, Following};
@@ -76,6 +76,8 @@ pub struct Config {
     pub bluetooth_lead: Option<Duration>,
     pub bluetooth_awake: Option<Duration>,
     pub volume: Option<Volume>,
+    pub speed: Option<Speed>,
+    pub speed_pitch: Option<SpeedPitch>,
     pub buffer: Option<Duration>,
     pub theme: Option<Theme>,
     pub accent: Option<Accent>,
@@ -210,6 +212,8 @@ impl fmt::Debug for Config {
             bluetooth_lead,
             bluetooth_awake,
             volume,
+            speed,
+            speed_pitch,
             buffer,
             theme,
             accent,
@@ -330,6 +334,8 @@ impl fmt::Debug for Config {
             .field("bluetooth_lead", bluetooth_lead)
             .field("bluetooth_awake", bluetooth_awake)
             .field("volume", volume)
+            .field("speed", speed)
+            .field("speed_pitch", speed_pitch)
             .field("buffer", buffer)
             .field("theme", theme)
             .field("accent", accent)

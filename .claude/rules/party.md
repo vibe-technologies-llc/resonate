@@ -148,6 +148,11 @@ under the round trip, iOS's `PartyRoundTrip` (kept apart from `party` as the rou
   `added_here` as songs added here and sent back to the host as requests
   (`a_seat_taking_up_rows_whose_first_will_not_start_says_they_stand_in_the_queue`,
   `a_song_that_cannot_start_mid_way_leaves_the_hosts_songs_it_queued_where_they_stand`).
+- **A party plays at 1× on every seat.** `Seat::on` holds its zone's speed (`Command::HoldTheSpeed`)
+  and its `Drop` lets go, so host and guest alike keep the speed they chose for after the party but
+  play the song's own time while it lasts: the clock is song time against wall time, and one seat
+  at 1.5× would be nudged for ever. A seat's `HeardAt` says `Speed::NORMAL` (`audio.md`'s *A speed
+  is held at 1×*).
 - **The row is a `QueueStamp`**, the one a `HeardAt` already names; the seat maps its own stamps to the
   host's rows, which it only compares. A guest a moment past or behind the host at a song's end is
   handing on and is left alone for `HANDED_ON_WITHIN`, 2 s, rather than reloaded.

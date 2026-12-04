@@ -1,7 +1,7 @@
 use std::{path::Path, sync::Arc};
 
 use resonate_codec::Sources;
-use resonate_core::{MediaLocation, Speakers};
+use resonate_core::{MediaLocation, PlaybackSpeed, Speakers};
 use resonate_engine::{BluetoothWake, EngineConfig, Impulse, Levelling, read_impulse};
 
 use crate::{
@@ -90,6 +90,10 @@ pub(crate) fn engine_config(cli: &Cli, config: &Config) -> EngineConfig {
                 .unwrap_or(defaults.bluetooth.awake_for),
         },
         volume: config.volume.unwrap_or(defaults.volume),
+        speed: PlaybackSpeed {
+            speed: config.speed.unwrap_or(defaults.speed.speed),
+            pitch: config.speed_pitch.unwrap_or(defaults.speed.pitch),
+        },
         buffer: config.buffer.unwrap_or(defaults.buffer),
         equaliser: Arc::new(equaliser::resolved(config)),
         convolution: config

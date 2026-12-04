@@ -1,8 +1,8 @@
 use std::{cmp::Reverse, ops::Range, time::Duration};
 
 use gpui::{Context, SharedString};
-use resonate_core::{Accent, AlbumId, ArtistId, PlaylistId, Theme, ZoneId};
-use resonate_engine::{NodeName, PlaybackState, RepeatMode, Until};
+use resonate_core::{Accent, AlbumId, ArtistId, PlaylistId, Speed, Theme, ZoneId};
+use resonate_engine::{NodeName, PlaybackState, RepeatMode, SpeedState, Until};
 use resonate_eq::{Binding, ProfileName};
 use resonate_library::{Album, Artist, Track};
 
@@ -12,7 +12,7 @@ use crate::{
     icons::Icon,
     theme,
     views::{
-        root::{Pane, RootView},
+        root::{Pace, Pane, RootView},
         settings::{Category, Group, Page},
     },
     words,
@@ -134,6 +134,9 @@ pub(crate) enum CommandKey {
     ToggleMute,
     VolumeUp,
     VolumeDown,
+    Faster,
+    Slower,
+    NormalSpeed,
     SeekForward,
     SeekBack,
     SeekFurtherForward,
@@ -187,6 +190,7 @@ pub(crate) enum PaletteAction {
     CycleRepeat,
     ToggleMute,
     VolumeStep(f32),
+    Pace(Pace),
     SeekBy(i64),
     ClearQueue,
     ToggleFavouritePlaying,
@@ -548,6 +552,8 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         mru_key: Some(CommandKey::VolumeDown),
         show_when_empty: false,
     });
+
+    list.extend(speed_candidates(state.speed));
 
     list.push(Candidate {
         section: SectionKind::Playback,
@@ -1425,6 +1431,48 @@ fn equaliser_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidat
     }
 
     list
+}
+
+fn speed_candidates(speed: SpeedState) -> impl Iterator<Item = Candidate> {
+    let held = speed.held;
+    let chosen = speed.chosen.speed;
+    let reading = SharedString::from(format::speed(chosen));
+    let paces = [
+        (
+            Pace::Faster,
+            words::command_palette::cmd_faster(),
+            CommandKey::Faster,
+            chosen != Speed::FASTEST,
+        ),
+        (
+            Pace::Slower,
+            words::command_palette::cmd_slower(),
+            CommandKey::Slower,
+            chosen != Speed::SLOWEST,
+        ),
+        (
+            Pace::Normal,
+            words::command_palette::cmd_normal_speed(),
+            CommandKey::NormalSpeed,
+            !chosen.is_normal(),
+        ),
+    ];
+
+    paces
+        .into_iter()
+        .filter(move |(_, _, _, moves)| *moves && !held)
+        .map(move |(pace, title, key, _)| Candidate {
+            section: SectionKind::Playback,
+            leading: Leading::Icon(Icon::Speed),
+            title: SharedString::new_static(title),
+            subtitle: None,
+            keywords: words::command_palette::kw_speed().to_owned(),
+            status: Some(StatusBadge::State(reading.clone())),
+            shortcut: None,
+            action: PaletteAction::Pace(pace),
+            mru_key: Some(key),
+            show_when_empty: false,
+        })
 }
 
 fn sleep_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidate> {

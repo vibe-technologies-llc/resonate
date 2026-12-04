@@ -41,7 +41,10 @@ paths:
   before it).
 - **`play` and `playlist <name>` set the transport** via `cli::TransportArgs` (under `playlist` it
   conflicts with every editing flag). Volume is a whole percent. Shuffle and repeat are sent before
-  the `Load`.
+  the `Load`. `--speed` is a whole percent of the song's own, 50 to 200 as `--volume` is a percent,
+  and `--pitch kept|tape` (`cli::PitchArg`); both go into the player's `EngineConfig` for the run
+  (`paced_as_asked`) over the `speed` and `speed-pitch` keys, and like `--volume` are not kept
+  (`play_takes_a_speed_and_its_pitch_for_the_run_over_the_setting`).
 - **`abx FILE [--trials N] [--of equaliser|restoration|resampler|dither] [--against-…]` is the
   listening test at the terminal** (`abx.rs`, `eq.md`'s *The listening test*): the equaliser
   against its bypass by default, else the setting `--of` names as set against the `--against-…`
@@ -238,8 +241,9 @@ paths:
   first zone. The window's zones are made in `zoning.rs`: `Opener` fills the engine's `Opens` seam
   (a player over the same `Sources`, its bus service through `mpris::start_zone`), `restore` opens
   every kept zone and resumes its queue; the signal farewell silences every zone. The settings file
-  keeps no zone key: the first zone's device and volume are `sink` and `volume`, the rest live with
-  the zones in the catalog (`library.md`).
+  keeps no zone key: the first zone's device, volume and speed are `sink`, `volume`, `speed` and
+  `speed-pitch`, the rest live with the zones in the catalog (`library.md`), and `Opener` opens a
+  kept zone at its own speed (`opening_of`).
 
 ## Reading a file argument
 
@@ -528,6 +532,10 @@ subject.
 - `listen-for`: held to `cli::LISTENS_FOR_SECONDS`, shared with `--seconds`' parser (unbounded
   aborts `Recording::holding`). `listen-from`: `desktop`, `microphone` or a node name; the flags
   outrank both for one run.
+- `speed`: a number from 0.5 to 2, read to the hundredth (`Speed::from_rate`), anything past refused
+  as `ConfigValue`; `speed-pitch`: `kept` or `tape`. The first zone's (`settings::is_the_zones_own`),
+  written by the window's speed control only while it steers the first zone; a party or a DoP
+  stream plays at 1× whatever they say (`audio.md`).
 - `bluetooth-lead-ms`, `bluetooth-awake-s`: held to `BLUETOOTH_LEAD_MS`, `BLUETOOTH_AWAKE_S` via
   `At::within` (a slipped digit is refused at startup, else hours of silence or headphones awake
   for days).

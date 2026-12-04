@@ -7,7 +7,7 @@ use resonate_core::{
 use resonate_dsp::{
     Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser, FilterPhase, GainConfig,
     GainStage, Impulse, NoiseShaping, Overs, Processor, Quality, Remix, Resampler, ResamplerConfig,
-    Restoration, Restore, RestoreConfig, TruePeak, Tuning,
+    Restoration, Restore, RestoreConfig, Stretch, TruePeak, Tuning,
 };
 use rustfft::{FftPlanner, num_complex::Complex};
 
@@ -37,6 +37,7 @@ const RESAMPLED_TO: [SampleRate; 4] = [
     SampleRate::HZ_192000,
 ];
 const RESAMPLER_QUALITIES: [Quality; 2] = [Quality::LowLatency, Quality::Balanced];
+const STRETCHED_BY: [(u32, u32); 3] = [(1, 2), (5, 4), (2, 1)];
 const NOISE_LEVEL: f64 = 0.25;
 const CONVOLVED_WITH: [f64; 3] = [1.0, 0.0, 0.1];
 const DITHERED_TO: BitDepth = BitDepth::Bits16;
@@ -46,6 +47,7 @@ pub struct Stage {
     pub name: String,
     pub input: StreamSpec,
     pub rings: bool,
+    pub follows: bool,
     pub build: Box<dyn Fn() -> Box<dyn Processor>>,
 }
 
@@ -75,6 +77,7 @@ where
         name: format!("{name} {} Hz {layout:?}", rate.hz()),
         input: StreamSpec::new(rate, layout, SampleFormat::F32),
         rings: false,
+        follows: true,
         build: Box::new(build),
     }
 }
@@ -182,6 +185,19 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
                 move || resampled(rate, to, layout, quality),
             ));
         }
+    }
+    for (times, over) in STRETCHED_BY {
+        let Ok(fed) = SampleRate::new(rate.hz() * times / over) else {
+            continue;
+        };
+
+        stages.push(Stage {
+            name: format!("stretch {times}/{over} {} Hz {layout:?}", rate.hz()),
+            input: StreamSpec::new(fed, layout, SampleFormat::F32),
+            rings: false,
+            follows: false,
+            build: Box::new(move || boxed(Stretch::new(rate))),
+        });
     }
     if layout == ChannelLayout::Stereo {
         for crossfeed in [Crossfeed::Light, Crossfeed::Strong] {

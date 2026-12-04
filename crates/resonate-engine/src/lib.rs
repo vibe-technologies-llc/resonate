@@ -46,7 +46,8 @@ pub use resonate_codec::{
     StreamProfile, TagSet, TopLevelBox, Variability, WINDOW,
 };
 pub use resonate_core::{
-    KeptZone, Locator, MediaLocation, Resumable, Resumption, SourceId, Span, ZoneId, ZoneName,
+    KeptZone, Locator, MediaLocation, PlaybackSpeed, Resumable, Resumption, SourceId, Span, Speed,
+    SpeedPitch, ZoneId, ZoneName,
     eq::{
         Band, BandGain, BandKind, Biquad, Frequency, MAX_BANDS, Preamp, Profile, Q,
         RESPONSE_POINTS, sweep,
@@ -72,7 +73,7 @@ pub use crate::{
     lockstep::{HeardAt, HeardClock, Stepping},
     pipeline::{
         BluetoothWake, Decoded, EngineConfig, Equalisation, Levelling, OutputMode, OutputPlan,
-        plan_for, plan_output, resolve_replay_gain,
+        Paced, plan_for, plan_output, resolve_replay_gain,
     },
     player::{Player, cuts_to_fit},
     queue::{Placement, QueueItem, QueueRows, Queued, Unclaimed, stamp_of, unclaimed_id},
@@ -82,7 +83,7 @@ pub use crate::{
     sleep::{Asleep, Until},
     state::{
         Event, FirstSurvey, MovesTold, OutputSettings, OutputStatus, PlaybackState, PlayerState,
-        Published, Seeks, StreamDigest, TrackState, TransportState,
+        Published, Seeks, SpeedState, StreamDigest, TrackState, TransportState,
     },
     tap::{Caught, Tap, Tapped},
     watched::Watched,

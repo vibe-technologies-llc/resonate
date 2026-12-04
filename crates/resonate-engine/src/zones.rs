@@ -9,7 +9,7 @@ use std::{
 
 use parking_lot::{Mutex, MutexGuard, RwLock};
 use resonate_audio::{Moment, NodeName, SinkId};
-use resonate_core::{Frames, Resumption, Span, Volume, ZoneId, ZoneName};
+use resonate_core::{Frames, PlaybackSpeed, Resumption, Span, Volume, ZoneId, ZoneName};
 
 use crate::{
     Command, Error, FADED_OVER, Outcome, OutputMode, OutputSettings, OutputStatus, PlaybackState,
@@ -38,6 +38,7 @@ pub struct Opening {
     pub name: ZoneName,
     pub sink: Option<NodeName>,
     pub volume: Volume,
+    pub speed: PlaybackSpeed,
 }
 
 impl Opening {
@@ -47,6 +48,7 @@ impl Opening {
             name: ZoneName::first_given_to(id),
             sink: None,
             volume: Volume::MAX,
+            speed: PlaybackSpeed::NORMAL,
         }
     }
 }

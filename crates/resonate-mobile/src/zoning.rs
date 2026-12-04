@@ -718,10 +718,9 @@ impl MobilePlayer {
         self.playing.bind_on_opening(kept.id, device, kept);
 
         let zone = zones.open(&Opening {
-            id: kept.id,
-            name,
-            sink: None,
             volume: kept.volume,
+            name,
+            ..Opening::anew(kept.id)
         })?;
 
         if let Some(impulse) = self.room.applied() {

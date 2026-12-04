@@ -1,6 +1,6 @@
 use std::{fmt, num::NonZeroU32};
 
-use crate::{Volume, words};
+use crate::{PlaybackSpeed, Volume, words};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ZoneId(NonZeroU32);
@@ -76,6 +76,7 @@ pub struct KeptZone {
     pub name: ZoneName,
     pub device: Option<Box<str>>,
     pub volume: Option<Volume>,
+    pub speed: Option<PlaybackSpeed>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]

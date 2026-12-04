@@ -16,7 +16,8 @@ use gpui::{Pixels, Size, px, size};
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ConfigKey, Frames, HeadYaw, Icon, Pictured, PlaylistId, Presence,
     RemoteTrust, ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation, Spectral, SpectrumBands,
-    SpectrumFalls, SpectrumFloor, SpectrumTilt, Switch, SyncedSongs, TextSize, Theme, Trim, Volume,
+    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize,
+    Theme, Trim, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learning, Learnt, NodeName, NoiseShaping, Plays,
@@ -194,6 +195,8 @@ pub enum Setting {
     BluetoothAwake(Duration),
     Buffer(Duration),
     Volume(Volume),
+    Speed(Speed),
+    SpeedPitch(SpeedPitch),
     Theme(Theme),
     Accent(Option<Accent>),
     TextSize(TextSize),
@@ -295,7 +298,10 @@ pub enum Setting {
 }
 
 pub const fn is_the_zones_own(key: ConfigKey) -> bool {
-    matches!(key, ConfigKey::Sink | ConfigKey::Volume)
+    matches!(
+        key,
+        ConfigKey::Sink | ConfigKey::Volume | ConfigKey::Speed | ConfigKey::SpeedPitch
+    )
 }
 
 impl Setting {
@@ -323,6 +329,8 @@ impl Setting {
             Self::BluetoothAwake(_) => ConfigKey::BluetoothAwakeS,
             Self::Buffer(_) => ConfigKey::BufferMs,
             Self::Volume(_) => ConfigKey::Volume,
+            Self::Speed(_) => ConfigKey::Speed,
+            Self::SpeedPitch(_) => ConfigKey::SpeedPitch,
             Self::Theme(_) => ConfigKey::Theme,
             Self::Accent(_) => ConfigKey::Accent,
             Self::TextSize(_) => ConfigKey::TextSize,

@@ -21,6 +21,9 @@ pub enum Error {
         limits: RatioLimits,
     },
 
+    #[error("stretching {from} into {to} is past what a time-stretch keeps its pitch over")]
+    StretchOutOfRange { from: SampleRate, to: SampleRate },
+
     #[error("stage was built for {expected} channels and was given {actual}")]
     ChannelMismatch {
         expected: ChannelCount,

@@ -36,6 +36,7 @@ mod resume;
 mod rt;
 mod share_hosts;
 mod span;
+mod speed;
 mod stamp;
 mod synced;
 pub mod text;
@@ -93,6 +94,7 @@ pub use crate::{
     rt::{RtFault, Silence},
     share_hosts::ShareHosts,
     span::Span,
+    speed::{PlaybackSpeed, Speed, SpeedPitch},
     stamp::{QueueStamp, RowStamp},
     synced::SyncedSongs,
     text::{LegacyEncoding, TextEncoding},

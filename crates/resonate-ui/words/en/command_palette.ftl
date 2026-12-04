@@ -132,3 +132,7 @@ scope-music = Music
 scope-playlists = Playlists
 scope-hint = Filter by { $scope }
 results-label = Command palette results
+cmd-faster = Play faster
+cmd-slower = Play slower
+cmd-normal-speed = Play at normal speed
+kw-speed = speed faster slower tempo rate pace normal

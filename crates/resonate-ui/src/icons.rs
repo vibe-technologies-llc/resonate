@@ -72,6 +72,7 @@ icons! {
     Repeat => "repeat",
     RepeatTrack => "repeat-track",
     Sleep => "sleep",
+    Speed => "speed",
     Equaliser => "equaliser",
     Albums => "albums",
     Artists => "artists",

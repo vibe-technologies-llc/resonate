@@ -131,7 +131,13 @@ const MIGRATIONS: &[&str] = &[
     RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES,
     FILES_ARE_LISTED_LARGEST_FIRST_OFF_AN_INDEX,
     A_PEAK_MEASURED_IN_PLAYING_IS_KEPT,
+    A_ZONE_KEEPS_ITS_SPEED,
 ];
+
+const A_ZONE_KEEPS_ITS_SPEED: &str = "
+ALTER TABLE zones ADD COLUMN speed INTEGER CHECK (speed BETWEEN 50 AND 200);
+ALTER TABLE zones ADD COLUMN pitch INTEGER CHECK (pitch IN (0, 1));
+";
 
 const A_PEAK_MEASURED_IN_PLAYING_IS_KEPT: &str = "
 CREATE TABLE measured_peaks (
@@ -1884,6 +1890,71 @@ mod tests {
                 "{statement} reads every row: {plan:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_catalog_from_before_zones_kept_their_speed_keeps_its_zones_at_their_own_speed() {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_ZONE_KEEPS_ITS_SPEED)
+            .expect("the zone speed migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO zones (id, name, device, volume)
+                      VALUES (2, 'Study', 'alsa_output.usb', 0.5);",
+            )
+            .expect("a catalog keeping a zone");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the zone speed migration");
+
+        let kept: (
+            String,
+            Option<String>,
+            Option<f64>,
+            Option<i64>,
+            Option<i64>,
+        ) = connection
+            .query_row(
+                "SELECT name, device, volume, speed, pitch FROM zones WHERE id = 2",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .expect("the zone kept");
+        let refused = connection.execute("UPDATE zones SET speed = 300 WHERE id = 2", []);
+
+        assert_eq!(
+            kept,
+            (
+                "Study".to_owned(),
+                Some("alsa_output.usb".to_owned()),
+                Some(0.5),
+                None,
+                None
+            )
+        );
+        assert!(refused.is_err());
     }
 
     #[test]

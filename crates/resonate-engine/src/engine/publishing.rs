@@ -7,7 +7,8 @@ use resonate_core::Frames;
 
 use super::{Engine, digest_is_due, output::Output};
 use crate::{
-    Event, OutputSettings, PlaybackState, PlayerState, Sleeping, Tapped, TrackState, TransportState,
+    Event, OutputSettings, Packing, PlaybackState, PlayerState, Sleeping, SpeedState, Tapped,
+    TrackState, TransportState,
 };
 
 impl Engine {
@@ -28,7 +29,7 @@ impl Engine {
                 .saturating_sub(output.producer.read())
                 .saturating_add(output.latency().get());
 
-            let on_the_clock = Frames(behind).rescaled(output.plan.stream.rate, leaving.clock());
+            let on_the_clock = output.plan.media_frames_of(behind, leaving.clock());
 
             return leaving.decoding.position().saturating_sub(on_the_clock);
         }
@@ -52,9 +53,27 @@ impl Engine {
         let downstream = (output.buffered() as u64)
             .saturating_add(output.latency().get())
             .saturating_add(output.chain.frames_it_holds() as u64);
-        let on_the_clock = Frames(downstream).rescaled(output.plan.stream.rate, track.clock());
+        let on_the_clock = output.plan.media_frames_of(downstream, track.clock());
 
         decoded.saturating_sub(on_the_clock)
+    }
+
+    fn speed_state(&self) -> SpeedState {
+        let chosen = self.config.speed;
+        let heard = self.output.as_ref().map_or_else(
+            || self.config.speed_in_force().speed,
+            |output| output.plan.speed_heard(),
+        );
+        let refused_by_the_stream = self.output.as_ref().is_some_and(|output| {
+            matches!(output.plan.packing, Packing::DopMarked(_))
+                || (!chosen.is_normal() && output.plan.speed.is_none() && !self.rebind_owed)
+        });
+
+        SpeedState {
+            chosen,
+            heard,
+            held: self.config.speed_held || refused_by_the_stream,
+        }
     }
 
     pub(super) fn publish(&mut self) {
@@ -90,6 +109,7 @@ impl Engine {
                 playback,
                 current,
                 volume: self.heard_volume(),
+                speed: self.speed_state(),
                 repeat: self.queue.repeat(),
                 skip_under_repeat: self.config.skip_under_repeat,
                 previous_restarts: self.config.previous_restarts,

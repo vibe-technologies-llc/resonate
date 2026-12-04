@@ -7,8 +7,8 @@ use std::{
 };
 
 use resonate_core::{
-    FrameSpan, Frames, KeptZone, MediaLocation, Reordered, Resumable, Resumption, SourceId, Span,
-    TrackId, Volume, ZoneId, ZoneName,
+    FrameSpan, Frames, KeptZone, MediaLocation, PlaybackSpeed, Reordered, Resumable, Resumption,
+    SourceId, Span, Speed, SpeedPitch, TrackId, Volume, ZoneId, ZoneName,
 };
 use resonate_library::{
     Aged, AlbumQuery, ArtistQuery, Error, Favoured, HistoryKept, Isrc, Library, Listen,
@@ -1282,12 +1282,17 @@ fn every_zone_keeps_its_own_name_device_volume_and_queue_and_comes_back_as_it_wa
         name: ZoneName::given("Study").expect("a name"),
         device: Some("alsa_output.usb".into()),
         volume: Some(Volume::new(0.5).expect("half way")),
+        speed: Some(PlaybackSpeed {
+            speed: Speed::from_hundredths(150).expect("in range"),
+            pitch: SpeedPitch::Tape,
+        }),
     };
     let kitchen = KeptZone {
         id: ZoneId::FIRST,
         name: ZoneName::given("Kitchen").expect("a name"),
         device: None,
         volume: None,
+        speed: None,
     };
 
     library.keep_zone(&kitchen)?;

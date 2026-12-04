@@ -10,11 +10,12 @@ use gpui::{
     SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rgb,
 };
 use resonate_core::{
-    AlbumId, ArtistId, Frames, MediaLocation, QueueStamp, SampleRate, StreamSpec, TrackId,
+    AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, QueueStamp, SampleRate, Speed,
+    SpeedPitch, StreamSpec, TrackId,
 };
 use resonate_engine::{
     Asleep, Command, Placement, PlaybackState, PlayerState, QueueItem, RepeatMode, ShuffleStyle,
-    SmartShuffle, StreamDigest, Until,
+    SmartShuffle, SpeedState, StreamDigest, Until,
 };
 use resonate_library::{Codec, Favoured};
 
@@ -394,6 +395,7 @@ impl RootView {
                 toggle: theme::toggle_control(),
                 icon: theme::toggle_icon(),
                 sleep_reading: state.sleeping.map(|_| theme::sleep_reading()),
+                speed_reading: (!state.speed.chosen.is_normal()).then(theme::speed_reading),
                 rail: theme::volume_width() + theme::RAIL_THUMB,
                 reading: theme::volume_reading(),
             },
@@ -430,6 +432,9 @@ impl RootView {
             })
             .when(kept.sleep, |cluster| {
                 cluster.child(self.sleep_button(state.sleeping, cx))
+            })
+            .when(kept.speed, |cluster| {
+                cluster.child(self.speed_button(state.speed, cx))
             })
             .child(self.volume_bar(state.volume.get(), kept.rail, kept.reading, cx))
     }
@@ -508,6 +513,56 @@ impl RootView {
         );
 
         menu::opens_a_menu(control, move |_, at, _| sleep_menu(at, sleeping), cx)
+    }
+
+    fn speed_button(&self, speed: SpeedState, cx: &mut Context<Self>) -> Stateful<Div> {
+        let chosen = speed.chosen;
+        let paced = !chosen.speed.is_normal();
+        let colour = match (speed.held, paced) {
+            (true, _) => theme::faint(),
+            (false, true) => theme::accent(),
+            (false, false) => theme::muted(),
+        };
+        let says = speed_says(speed);
+
+        let control = div()
+            .id("speed")
+            .group(CONTROL_GROUP)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .gap_1p5()
+            .h(px(theme::toggle_control()))
+            .min_w(px(theme::toggle_control()))
+            .px_2()
+            .rounded_md()
+            .child(lit(Icon::Speed, colour, paced && !speed.held))
+            .when(paced, |button| {
+                button.child(
+                    kit::figure(format::speed(chosen.speed))
+                        .w(px(theme::speed_reading()))
+                        .text_center()
+                        .text_color(rgb(colour)),
+                )
+            })
+            .said_as(Role::Button, &says)
+            .names(says);
+
+        if speed.held {
+            return control;
+        }
+
+        let control = self.in_the_standing_ring_at(
+            "speed",
+            control
+                .cursor_pointer()
+                .hover(|button| button.bg(rgb(theme::hover()))),
+            move |this, at, cx| this.open_a_menu(speed_menu(at, chosen), cx),
+            cx,
+        );
+
+        menu::opens_a_menu(control, move |_, at, _| speed_menu(at, chosen), cx)
     }
 
     pub(crate) fn queued_row(
@@ -1684,6 +1739,45 @@ fn sleep_menu(at: Point<Pixels>, sleeping: Option<Asleep>) -> Menu {
         .does(Icon::Close, words::transport::sleep_off(), |this, _, cx| {
             this.send(Command::SleepUntil(None), cx);
         })
+}
+
+fn speed_menu(at: Point<Pixels>, chosen: PlaybackSpeed) -> Menu {
+    let mut menu = Menu::at(at);
+
+    for step in Speed::STEPS {
+        menu = menu.chooses(
+            format::speed(step),
+            chosen.speed == step,
+            move |this, _, cx| this.set_speed(step, cx),
+        );
+    }
+
+    menu = menu.apart();
+    for pitch in SpeedPitch::ALL {
+        menu = menu.chooses(pitched(pitch), chosen.pitch == pitch, move |this, _, cx| {
+            this.set_speed_pitch(pitch, cx);
+        });
+    }
+    menu
+}
+
+fn pitched(pitch: SpeedPitch) -> &'static str {
+    match pitch {
+        SpeedPitch::Kept => words::transport::pitch_kept(),
+        SpeedPitch::Tape => words::transport::pitch_tape(),
+    }
+}
+
+fn speed_says(speed: SpeedState) -> SharedString {
+    if speed.held {
+        return SharedString::new_static(words::transport::speed_held());
+    }
+    if speed.chosen.speed.is_normal() {
+        return SharedString::new_static(words::transport::speed_normal());
+    }
+    SharedString::from(words::transport::speed_at(format::speed(
+        speed.chosen.speed,
+    )))
 }
 
 fn sleep_reading(asleep: Asleep) -> SharedString {

@@ -188,3 +188,8 @@ fn the_low_latency_resampler_allocates_nothing() {
 fn the_balanced_resampler_allocates_nothing() {
     allocates_nothing_in("resampler Balanced");
 }
+
+#[test]
+fn the_time_stretch_allocates_nothing() {
+    allocates_nothing_in("stretch");
+}

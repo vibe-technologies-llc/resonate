@@ -217,6 +217,13 @@ pub enum RepeatArg {
     Queue,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum PitchArg {
+    #[default]
+    Kept,
+    Tape,
+}
+
 #[derive(Debug, Default, Args)]
 pub struct TransportArgs {
     #[arg(
@@ -240,6 +247,22 @@ pub struct TransportArgs {
         help = words::grammar::transport_args_volume()
     )]
     pub volume: Option<u8>,
+
+    #[arg(
+        long,
+        value_name = "PERCENT",
+        value_parser = clap::value_parser!(u16).range(50..=200),
+        help = words::grammar::transport_args_speed()
+    )]
+    pub speed: Option<u16>,
+
+    #[arg(
+        long,
+        value_enum,
+        value_name = "PITCH",
+        help = words::grammar::transport_args_pitch()
+    )]
+    pub pitch: Option<PitchArg>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -595,7 +618,7 @@ pub enum PlaylistOrderArg {
 #[command(group(ArgGroup::new("ordered").args(["order", "query"]).multiple(true)))]
 #[command(group(
     ArgGroup::new("transport")
-        .args(["shuffle", "repeat", "volume"])
+        .args(["shuffle", "repeat", "volume", "speed", "pitch"])
         .multiple(true)
         .conflicts_with_all([
             "add", "export", "tidy", "fold", "drop", "into", "order", "by_hand", "query",

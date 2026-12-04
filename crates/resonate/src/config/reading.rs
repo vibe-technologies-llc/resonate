@@ -12,7 +12,7 @@ use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode, Shown,
     Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls, SpectrumFloor,
-    SpectrumTilt, Switch, SyncedSongs, TextSize, Theme, Trim, Valued, Volume,
+    SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize, Theme, Trim, Valued, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, Plays, Quality,
@@ -288,6 +288,10 @@ impl Config {
                 let volume = Volume::new(position as f32).map_err(|_| at.rejected())?;
 
                 config.volume = Some(volume);
+            }
+            Valued::Speed => config.speed = Some(at.speed(value)?),
+            Valued::SpeedPitch => {
+                config.speed_pitch = Some(at.one_of(value, SpeedPitch::parse)?);
             }
             Valued::Theme => config.theme = Some(at.one_of(value, Theme::parse)?),
             Valued::Accent => config.accent = Some(at.one_of(value, Accent::parse)?),
@@ -570,6 +574,10 @@ impl At<'_> {
             .as_float()
             .or_else(|| value.as_integer().map(|whole| whole as f64))
             .ok_or_else(|| self.mistyped(ValueKind::Number))
+    }
+
+    fn speed(self, value: &Item) -> Result<Speed> {
+        Speed::from_rate(self.float(value)?).ok_or_else(|| self.rejected())
     }
 
     fn trim(self, value: &Item) -> Result<Trim> {

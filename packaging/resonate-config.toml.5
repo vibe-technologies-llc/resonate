@@ -96,6 +96,15 @@ the renderer holds. Default: false.
 .B volume
 Number from 0 to 1. The volume playback starts at. Default: 1.
 .TP
+.B speed
+Number from 0.5 to 2. The speed the first zone plays at, against the song's own; another zone keeps
+its own speed with its device and volume. A stream that must reach the device untouched (DSD over
+DoP) and a listening party play at 1 whatever this says. Default: 1.
+.TP
+.B speed-pitch
+String: kept or tape. At another speed, kept holds the pitch and stretches the time; tape lets the
+pitch move with the speed. Default: kept.
+.TP
 .B buffer-ms
 Integer of milliseconds. How much audio is kept buffered ahead of the device. Default: 500.
 .TP

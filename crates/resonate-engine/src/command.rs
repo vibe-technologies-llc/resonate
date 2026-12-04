@@ -2,7 +2,9 @@ use std::{fmt, sync::Arc, time::Duration};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, bounded};
 use resonate_audio::NodeName;
-use resonate_core::{Frames, MediaLocation, Resumption, SampleRate, Span, Volume};
+use resonate_core::{
+    Frames, MediaLocation, Resumption, SampleRate, Span, Speed, SpeedPitch, Volume,
+};
 use resonate_dsp::{
     Crossfeed, DitherKind, FilterPhase, Impulse, NoiseShaping, Quality, ReplayGainMode, Restoration,
 };
@@ -90,6 +92,9 @@ pub enum Command {
     Previous,
     JumpTo(usize),
     SetVolume(Volume),
+    SetSpeed(Speed),
+    SetSpeedPitch(SpeedPitch),
+    HoldTheSpeed(bool),
     SetRepeat(RepeatMode),
     SetSkipUnderRepeat(SkipUnderRepeat),
     SetPreviousRestarts(PreviousRestarts),
@@ -142,6 +147,9 @@ pub enum CommandKind {
     Previous,
     JumpTo,
     SetVolume,
+    SetSpeed,
+    SetSpeedPitch,
+    HoldTheSpeed,
     SetRepeat,
     SetSkipUnderRepeat,
     SetPreviousRestarts,
@@ -194,6 +202,9 @@ impl CommandKind {
             Self::Previous => "previous",
             Self::JumpTo => "the jump",
             Self::SetVolume => "the volume",
+            Self::SetSpeed => "the speed",
+            Self::SetSpeedPitch => "the pitch at another speed",
+            Self::HoldTheSpeed => "holding the speed",
             Self::SetRepeat => "repeat",
             Self::SetSkipUnderRepeat => "what a skip does to repeat",
             Self::SetPreviousRestarts => "what previous does past the opening",
@@ -249,6 +260,9 @@ impl CommandKind {
             | Self::Previous
             | Self::JumpTo
             | Self::SetVolume
+            | Self::SetSpeed
+            | Self::SetSpeedPitch
+            | Self::HoldTheSpeed
             | Self::SetRepeat
             | Self::SetShuffle
             | Self::SetSink
@@ -310,6 +324,9 @@ impl Command {
             Self::Previous => CommandKind::Previous,
             Self::JumpTo(_) => CommandKind::JumpTo,
             Self::SetVolume(_) => CommandKind::SetVolume,
+            Self::SetSpeed(_) => CommandKind::SetSpeed,
+            Self::SetSpeedPitch(_) => CommandKind::SetSpeedPitch,
+            Self::HoldTheSpeed(_) => CommandKind::HoldTheSpeed,
             Self::SetRepeat(_) => CommandKind::SetRepeat,
             Self::SetSkipUnderRepeat(_) => CommandKind::SetSkipUnderRepeat,
             Self::SetPreviousRestarts(_) => CommandKind::SetPreviousRestarts,

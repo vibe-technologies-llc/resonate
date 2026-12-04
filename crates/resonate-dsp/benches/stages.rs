@@ -14,7 +14,7 @@ use resonate_core::{
 use resonate_dsp::{
     Chain, Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser, FilterPhase,
     GainConfig, GainStage, Impulse, NoiseShaping, Processor, Quality, Remix, Resampler,
-    ResamplerConfig, Restoration, Restore, RestoreConfig, TruePeak, Tuning,
+    ResamplerConfig, Restoration, Restore, RestoreConfig, Stretch, TruePeak, Tuning,
 };
 
 const BLOCK: usize = 1_024;
@@ -44,6 +44,13 @@ const RATE_PAIRS: [(SampleRate, SampleRate); 6] = [
     (SampleRate::HZ_192000, SampleRate::HZ_48000),
     (SampleRate::HZ_176400, SampleRate::HZ_48000),
     (SampleRate::HZ_44100, SampleRate::HZ_96000),
+];
+
+const STRETCHES: [(SampleRate, u32, &str); 4] = [
+    (SampleRate::HZ_44100, 50, "half speed"),
+    (SampleRate::HZ_44100, 200, "twice the speed"),
+    (SampleRate::HZ_48000, 125, "a quarter faster"),
+    (SampleRate::HZ_192000, 200, "twice the speed"),
 ];
 
 const HELD_TO_THE_CEILINGS: &str = "RESONATE_BENCH_CEILINGS";
@@ -593,6 +600,16 @@ fn main() {
             }))
         },
     );
+
+    for (at, hundredths, named) in STRETCHES {
+        let fed = SampleRate::new(at.hz() * hundredths / 100).expect("a stretched rate");
+
+        bench.stage(
+            &format!("stretch {} at {named}", kilohertz(at)),
+            stereo(fed),
+            || Box::new(Stretch::new(at)),
+        );
+    }
 
     bench.stage("dither flat to 16 bits", stereo(rate), || {
         dither(NoiseShaping::None)

@@ -2692,6 +2692,76 @@ mod tests {
         assert!(driven.read(|root, _| root.menu.is_none()));
     }
 
+    fn speeds_stored(
+        recorded: &parking_lot::Mutex<Vec<crate::settings::SettingChange>>,
+    ) -> Vec<resonate_core::Speed> {
+        recorded
+            .lock()
+            .iter()
+            .filter_map(|change| match change {
+                crate::settings::SettingChange::Store(crate::settings::Setting::Speed(speed)) => {
+                    Some(*speed)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[gpui::test]
+    fn tab_reaches_the_speed_control_and_a_speed_chosen_plays_and_is_kept_as_the_first_zones(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let files = [folder.tone("one.wav", 5)];
+        let mut driven = Driven::opened_in(cx, catalog(), &folder);
+
+        let recorded = recording_what_is_stored(&mut driven);
+
+        driven.play(&files);
+
+        assert!(
+            tabbed_onto(&mut driven, "speed"),
+            "tab never reached the speed control"
+        );
+
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+
+        assert!(
+            driven.read(|root, _| root.menu.is_some()),
+            "enter opened no menu on the speed control"
+        );
+
+        driven.cx.simulate_keystrokes("down enter");
+        driven.until(|root, cx| !root.player.read(cx).state().speed.chosen.is_normal());
+        stored_through_the_writer(&mut driven, &recorded);
+
+        let chosen = driven.read(|root, cx| root.player.read(cx).state().speed.chosen.speed);
+
+        assert!(driven.read(|root, _| root.menu.is_none()));
+        assert_eq!(speeds_stored(&recorded), vec![chosen]);
+    }
+
+    #[gpui::test]
+    fn a_speed_chosen_in_a_second_zone_is_never_kept_as_the_first_zones(cx: &mut TestAppContext) {
+        let mut driven = Driven::open(cx, catalog());
+
+        let recorded = recording_what_is_stored(&mut driven);
+        let second = with_a_second_zone(&mut driven);
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                root.set_speed(resonate_core::Speed::FASTEST, cx)
+            });
+        });
+        driven.until(|root, cx| !root.player.read(cx).state().speed.chosen.is_normal());
+        stored_through_the_writer(&mut driven, &recorded);
+
+        assert_eq!(driven.read(|root, _| root.switcher.selected()), second);
+        assert_eq!(speeds_stored(&recorded), Vec::new());
+    }
+
     #[gpui::test]
     fn tab_reaches_a_lyric_line_and_enter_opens_a_menu_to_copy_it_or_play_from_it(
         cx: &mut TestAppContext,

@@ -179,6 +179,9 @@ every block `frames_in - frames_out` is `frames_held`, and the chain's formula (
 `latency_frames`, plus `frames_past_its_latency`, less `frames_short_of_its_latency`) equals what the
 stage holds plus the frames its output lags its input by, the lag being found by cross-correlating
 each channel with the input, over a long run, one cut short by a reset, and tracks shorter than a hop.
+A time-stretch's output is not its input delayed, so `Stage::follows` keeps it out of the
+cross-correlation and `the_time_stretch_holds_what_it_claims` holds the count and that a click is
+heard where its place over the speed puts it, within a hop.
 A convolver's latency is all lag (its output is its input delayed, nothing held); `Restore`'s is all
 held (its output is aligned with its input, handed on a hop late), which is why the lab's claimed and
 measured latency rows differ for it. Both files share `tests/stages/mod.rs`.

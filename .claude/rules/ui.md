@@ -577,7 +577,9 @@ so `editing` sees it.
   `settings::find::{Category, Page, Group}` and `open_the_place` for settings deep-jumps
   (`arrows_and_paging_in_the_command_palette_outrank_the_field_and_window`,
   `command_palette_opens_on_ctrl_k_navigates_to_pane_and_closes`,
-  `command_palette_drills_into_theme_mode_and_switches_theme`).
+  `command_palette_drills_into_theme_mode_and_switches_theme`). *Play faster*, *Play slower* and
+  *Play at normal speed* (`PaletteAction::Pace`, `Pace`, `speed_candidates`) carry no shortcut and
+  are offered only where they move the speed and the zone does not hold it.
 - **A slider is grabbed on the press and followed from a window-wide surface, not the rail.**
   `views/slider.rs`: the press starts a `Grab`; `drag_surface` (an absolutely positioned *child* of the
   app, occluding while held) carries move/release listeners. It must be a child: `chrome::frame` adds
@@ -1486,7 +1488,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   length is unknown).
   - **What does not fit is left out whole, never clipped.** `views/gives_way.rs` = arithmetic over theme
     measures, no gpui. Status cluster measured into `Rooms::status` a frame behind;
-    `status_kept` drops volume reading, sleep control, repeat, shuffle, then volume rail, until the
+    `status_kept` drops volume reading, speed control, sleep control, repeat, shuffle, then volume rail, until the
     rest fits; never the queue button or the speaker. `signal_kept` likewise against `Rooms::playing`
     (`kit::width_of`): depth and rate give way; the codec badge stays.
   - **The bar is `theme::transport_height()` (88) on `surface` under a `soft_edge` rule, inset on each side by what the cover leaves above and below it (`bar_inset`, 16), and the centre column is padded at its top by the rail's room under the track (`RAIL_ROOM_UNDER_THE_TRACK`), so the play disc and the drawn track sit as far from the bar's top as from its bottom.** The play
@@ -1810,6 +1812,16 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`RootView::pinned_rows`); the index still lists every pinned playlist first.
 - **An empty opened playlist says why and offers the way out** (*Add songs* for a list, *Edit search*
   for a saved query matching nothing; a narrowed playlist says the search matched nothing in it).
+- **The speed control sits beside the sleep control and opens a `Menu`** (`speed_button`,
+  `speed_menu`): the nine `Speed::STEPS` as checked choices, then *Keep the pitch* and *Pitch
+  follows the speed*. At 1× it is a muted glyph (`Icon::Speed`); at another speed the glyph and its
+  reading (`format::speed`: *1.5×*, *0.75×*, the region's decimal mark, `theme::speed_reading`
+  wide, weighed by `StatusWidths::speed_reading`) in the accent. Where `SpeedState::held` says a
+  speed would not be heard (a party, an audition, a DoP stream) it is drawn faint, opens nothing
+  and says so. A choice goes to the zone acted on (`RootView::set_speed`, `set_speed_pitch`) and,
+  for the first zone, into the `speed` and `speed-pitch` keys (`Setting::Speed`,
+  `Setting::SpeedPitch`, the zone's own like `volume`); another zone's speed is kept with it by
+  `keep_the_zone` (`library.md`).
 - **The sleep control draws no clock of its own.** It opens a `Menu` rather than cycling: seven
   choices (`SLEEP_MINUTES`' five lengths, end of track, end of queue), eight while a timer runs. Accent
   wash and countdown sit in one `when_some` on `PlayerState::sleeping`; a part second rounds up.

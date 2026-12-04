@@ -310,6 +310,8 @@ fn every_setting_reads_back_as_its_domain_type() {
         bit-perfect = false
         force-graph-rate = false
         volume = 0.25
+        speed = 1.25
+        speed-pitch = "tape"
         buffer-ms = 750
         theme = "catppuccin-mocha"
         accent = "teal"
@@ -331,6 +333,8 @@ fn every_setting_reads_back_as_its_domain_type() {
     assert_eq!(config.bit_perfect, Some(false));
     assert_eq!(config.force_graph_rate, Some(false));
     assert_eq!(config.volume, Volume::new(0.25).ok());
+    assert_eq!(config.speed, Speed::from_hundredths(125));
+    assert_eq!(config.speed_pitch, Some(SpeedPitch::Tape));
     assert_eq!(config.buffer, Some(Duration::from_millis(750)));
     assert_eq!(config.theme, Some(Theme::CatppuccinMocha));
     assert_eq!(config.accent, Some(Accent::Teal));
@@ -780,6 +784,9 @@ fn a_setting_outside_its_domain_names_the_key() {
     for text in [
         "quality = \"perfect\"",
         "volume = 1.5",
+        "speed = 2.5",
+        "speed = 0.25",
+        "speed-pitch = \"chipmunk\"",
         "buffer-ms = -1",
         "bluetooth-lead-ms = 750000",
         "bluetooth-lead-ms = -1",

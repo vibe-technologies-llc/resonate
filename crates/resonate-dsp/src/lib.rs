@@ -15,6 +15,7 @@ mod remix;
 mod resample;
 mod restore;
 mod spectral;
+mod stretch;
 mod sweep;
 
 pub use crate::{
@@ -32,6 +33,7 @@ pub use crate::{
     remix::Remix,
     resample::{Quality, Resampler, ResamplerConfig, SincParams},
     restore::{Restoration, Restore, RestoreConfig, Tuning},
+    stretch::Stretch,
     sweep::{
         FRAMES_HEARD_AT_MOST, HEARD_AFTER_THE_SWEEP, Heard, LONGEST_SWEEP, Level, MEASURED_FOR,
         MEASURED_FROM_HZ, MEASURED_TO_HZ, PEAK_OVER_NOISE_AT_LEAST_DB, POINTS_PER_OCTAVE,

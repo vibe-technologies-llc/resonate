@@ -4,11 +4,19 @@ Gaps: what is not built, a limit by design, an unsupported format or a behaviour
 reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Android parity
+- [M · 0.20.0] The phones have no playback speed: the engine plays a zone at 0.5× to 2× with the
+  pitch kept or moved (`Command::SetSpeed`, `Command::SetSpeedPitch`), and the desktop offers it on
+  the transport, but the Android boundary passes neither, the Compose player draws no control and
+  `MediaSession` answers no `setPlaybackSpeed`
 - [M · blocked: hardware] Android offers no DoP: a marked stream needs the USB bit-perfect mixer at a
   32-bit word (Oboe-rs has no packed 24-bit one) and a DAC that decodes it to prove the markers
   arrive untouched
 
 ## iOS parity
+- [M · 0.20.0] The phones have no playback speed: the engine plays a zone at 0.5× to 2× with the
+  pitch kept or moved, and the desktop offers it on the transport, but the iOS boundary passes
+  neither, the SwiftUI player draws no control and `MPRemoteCommandCenter`'s
+  `changePlaybackRateCommand` is left off
 - [L · blocked: xtool] The iOS icon has no appearance variants of its own: Dark, Clear and Tinted
   come from a compiled `Assets.car` (an `AppIcon` set with dark and tinted renditions, or an Icon
   Composer `.icon`, whichever `actool` compiles, which only Xcode has), and xtool 1.24 turns
@@ -94,10 +102,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   `MACOS_NOTARY_ISSUER` are set
 
 ## Playback and output
-- [M · 0.20.0] A song plays only at its own speed: a playback speed per zone (0.5× to 2×), the
-  pitch kept by a time-stretch stage in `resonate-dsp` or moved with it as a tape would (the
-  resampler at another ratio), held off in a bit-perfect zone, remembered per audiobook, and
-  answered on MPRIS's `Rate` in place of the one rate it offers
 - [M · 0.20.0] A passage cannot be looped and a place in a long song cannot be kept: an A-B loop on
   the seek bar (set, nudged, cleared, gapless at the seam) and bookmarks on a track or an audiobook
   chapter, kept in the catalog and listed beside its chapters

@@ -1249,11 +1249,6 @@ fn the_writable_properties_are_pushed_back_into_the_engine() {
         "the volume to reach the engine",
     );
 
-    assert!(
-        player.set_property("Rate", 2.0_f64).is_err(),
-        "a rate other than 1.0 was accepted"
-    );
-
     player
         .set_property("Rate", 0.0_f64)
         .expect("a rate of nothing is a pause, not a refusal");
@@ -1263,6 +1258,69 @@ fn the_writable_properties_are_pushed_back_into_the_engine() {
     );
 
     assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.0);
+}
+
+#[test]
+fn the_rate_is_the_zones_speed_read_and_set_between_half_and_twice() {
+    let Some(harness) = Harness::start() else {
+        return;
+    };
+    let tree = Tree::new();
+
+    harness.load(&tree.wav("slow water.wav"));
+    harness.wait_for(Harness::sounding, "playback to start");
+
+    let player = harness.proxy(PLAYER);
+    let announced = harness.changed("Rate");
+
+    assert_eq!(
+        player
+            .get_property::<f64>("MinimumRate")
+            .expect("MinimumRate"),
+        0.5
+    );
+    assert_eq!(
+        player
+            .get_property::<f64>("MaximumRate")
+            .expect("MaximumRate"),
+        2.0
+    );
+    assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.0);
+
+    player
+        .set_property("Rate", 1.5_f64)
+        .expect("a rate within the range is a speed");
+    harness.wait_for(
+        |harness| harness.player.state().speed.heard.hundredths() == 150,
+        "the speed to reach the engine",
+    );
+
+    let told = announced
+        .recv_timeout(PATIENCE)
+        .expect("a Rate change reaches the bus");
+
+    assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.5);
+    assert_eq!(f64::try_from(told).expect("Rate is a double"), 1.5);
+
+    assert!(
+        player.set_property("Rate", 2.5_f64).is_err(),
+        "a rate past the maximum was accepted"
+    );
+    assert!(
+        player.set_property("Rate", 0.25_f64).is_err(),
+        "a rate under the minimum was accepted"
+    );
+    assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.5);
+
+    player
+        .set_property("Rate", 0.0_f64)
+        .expect("a rate of nothing is a pause");
+    harness.wait_for(
+        |harness| harness.status() == "Paused",
+        "a rate of nothing to pause the transport",
+    );
+
+    assert_eq!(player.get_property::<f64>("Rate").expect("Rate"), 1.5);
 }
 
 #[test]

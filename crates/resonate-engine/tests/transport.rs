@@ -20,8 +20,9 @@ use parking_lot::Mutex;
 use resonate_audio::Downstream;
 use resonate_codec::{Error as CodecError, Placement as SpeakerPlacement, Result as CodecResult};
 use resonate_core::{
-    ChannelLayout, Decibels, FrameSpan, Frames, Gain, MeasuredGain, MediaLocation, Ratio,
-    SampleFormat, SampleRate, Span, StreamSpec, TrackHints, TrackId, Volume, abx::Arm,
+    ChannelLayout, Decibels, FrameSpan, Frames, Gain, MeasuredGain, MediaLocation, PlaybackSpeed,
+    Ratio, SampleFormat, SampleRate, Span, Speed, StreamSpec, TrackHints, TrackId, Volume,
+    abx::Arm,
 };
 use resonate_engine::{
     AudioSource, Audition, Backend, Band, BandGain, BandKind, Caught, Cause, Command, Contest,
@@ -33,9 +34,9 @@ use resonate_engine::{
     QueueRows, Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration,
     Result, Resumable, Resumption, Seat, SinkChange, SinkError, SinkFormats, SinkId, SinkInfo,
     SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding, SourceId, Sources,
-    Stepping, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume,
-    Surveyor, TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones,
-    stamp_of,
+    SpeedPitch, Stepping, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState,
+    StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId,
+    ZoneName, Zones, stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -2742,6 +2743,7 @@ fn a_seat_takes_up_a_song_part_way_through_in_step_with_the_clock_and_puts_the_q
         frame: Frames(2 * u64::from(RATE)),
         at: Moment::now(),
         rate: SampleRate::HZ_44100,
+        speed: Speed::NORMAL,
     };
 
     clocked.run_until(
@@ -8365,6 +8367,21 @@ fn a_rebind_mid_track_never_publishes_a_position_behind_one_already_published() 
 #[test]
 fn a_lyric_line_lights_when_its_words_are_heard_past_the_chain_and_the_device_not_when_rendered()
 -> Result<()> {
+    lit_as_its_words_are_heard(PlaybackSpeed::NORMAL)
+}
+
+#[test]
+fn a_lyric_line_lights_when_its_words_are_heard_at_twice_the_speed_in_either_pitch() -> Result<()> {
+    for pitch in SpeedPitch::ALL {
+        lit_as_its_words_are_heard(PlaybackSpeed {
+            speed: Speed::FASTEST,
+            pitch,
+        })?;
+    }
+    Ok(())
+}
+
+fn lit_as_its_words_are_heard(speed: PlaybackSpeed) -> Result<()> {
     const DEVICE_HZ: usize = 48_000;
     const SILENT_FOR: usize = RATE as usize / 2;
     const SUNG_FOR: usize = RATE as usize;
@@ -8399,6 +8416,7 @@ fn a_lyric_line_lights_when_its_words_are_heard_past_the_chain_and_the_device_no
     let player = once_surveyed(Player::with_backend(
         EngineConfig {
             quality: Quality::VeryHigh,
+            speed,
             ..config()
         },
         move |_| Ok(Box::new(backend)),
@@ -8441,11 +8459,11 @@ fn a_lyric_line_lights_when_its_words_are_heard_past_the_chain_and_the_device_no
 
     assert!(
         reached_the_device_at <= heard_through + LIT_EARLY_BY_AT_MOST,
-        "the line lit at frame {heard_through} heard, before its words at {reached_the_device_at} were"
+        "{speed:?}: the line lit at frame {heard_through} heard, before its words at {reached_the_device_at} were"
     );
     assert!(
         heard_through.saturating_sub(reached_the_device_at) <= LIT_LATE_BY_AT_MOST,
-        "the line lit {} frames after its words were heard",
+        "{speed:?}: the line lit {} frames after its words were heard",
         heard_through.saturating_sub(reached_the_device_at)
     );
     Ok(())
@@ -15413,5 +15431,160 @@ fn a_survey_worker_that_ends_leaves_the_engine_answering_the_transport() -> Resu
         "{}",
         transport(&player)
     );
+    Ok(())
+}
+
+const LONGER: usize = FRAMES * 8;
+
+fn stopped(player: &Player) -> bool {
+    player.state().playback == PlaybackState::Stopped
+}
+
+#[test]
+fn a_zone_at_twice_or_half_the_speed_plays_a_song_in_half_or_twice_its_time_in_either_pitch()
+-> Result<()> {
+    let stride = frame_bytes(SampleFormat::S16);
+
+    for (hundredths, pitch) in [
+        (200, SpeedPitch::Kept),
+        (50, SpeedPitch::Kept),
+        (200, SpeedPitch::Tape),
+        (50, SpeedPitch::Tape),
+    ] {
+        let tree = Tree::new();
+        let source = pcm(16, LONGER);
+        let speed = Speed::from_hundredths(hundredths).expect("a speed in range");
+
+        let path = tree.write("track.wav", &source.file);
+
+        let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+        player
+            .request(Command::SetSpeed(speed))?
+            .wait_for(PATIENCE)?;
+        player
+            .request(Command::SetSpeedPitch(pitch))?
+            .wait_for(PATIENCE)?;
+        player.send(Command::Load {
+            items: vec![track(&path, 1)],
+            start_at: 0,
+            autoplay: true,
+        })?;
+
+        let lasts = (LONGER as f64 / speed.rate()).round() as usize;
+
+        play_until(
+            &player,
+            &graph,
+            BLOCK_FRAMES * stride,
+            |player, graph| {
+                graph.played.len() >= lasts / 4 * stride
+                    && player
+                        .state()
+                        .current
+                        .is_some_and(|track| track.position > Frames::ZERO)
+            },
+            "a quarter of the song at its speed to reach the graph",
+        );
+
+        let heard = graph.lock().played.len() / stride;
+        let media = heard as f64 * speed.rate();
+        let published_near = |player: &Player| {
+            player
+                .state()
+                .current
+                .is_some_and(|track| (track.position.get() as f64 - media).abs() <= 64.0)
+        };
+
+        wait_for(
+            &player,
+            published_near,
+            "the position published to be the song's own time heard",
+        );
+
+        let state = player.state();
+
+        assert_eq!(state.speed.heard, speed);
+        assert!(!state.speed.held);
+        assert_eq!(
+            state.output.map(|output| output.mode),
+            Some(OutputMode::Converted)
+        );
+
+        play_until(
+            &player,
+            &graph,
+            BLOCK_FRAMES * stride,
+            |player, _| stopped(player),
+            "the song to end",
+        );
+
+        let played = graph.lock().played.len() / stride;
+
+        assert!(
+            played.abs_diff(lasts) <= 2,
+            "{hundredths} {pitch:?}: {played} frames played, {lasts} wanted"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_back() -> Result<()>
+{
+    let tree = Tree::new();
+    let source = pcm(16, FRAMES * 20);
+    let faster = Speed::from_hundredths(150).expect("a speed in range");
+
+    let path = tree.write("track.wav", &source.file);
+
+    let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+    let mode = |player: &Player| player.state().output.map(|output| output.mode);
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |player, _| playing(player),
+        "the stream to open",
+    );
+
+    assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
+
+    player
+        .request(Command::SetSpeed(faster))?
+        .wait_for(PATIENCE)?;
+
+    assert_eq!(mode(&player), Some(OutputMode::Converted));
+    assert_eq!(player.state().speed.heard, faster);
+
+    player
+        .request(Command::HoldTheSpeed(true))?
+        .wait_for(PATIENCE)?;
+
+    let held = player.state().speed;
+
+    assert!(held.held);
+    assert_eq!(held.heard, Speed::NORMAL);
+    assert_eq!(held.chosen.speed, faster);
+    assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
+
+    player
+        .request(Command::HoldTheSpeed(false))?
+        .wait_for(PATIENCE)?;
+
+    assert_eq!(player.state().speed.heard, faster);
+
+    player
+        .request(Command::SetSpeed(Speed::NORMAL))?
+        .wait_for(PATIENCE)?;
+
+    assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
+    assert_eq!(player.state().speed.heard, Speed::NORMAL);
     Ok(())
 }

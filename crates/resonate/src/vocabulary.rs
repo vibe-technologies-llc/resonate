@@ -1,6 +1,6 @@
 use crate::cli::{
-    DitherArg, FilterPhaseArg, ListeningServiceArg, NoiseShapingArg, PlaylistOrderArg, QualityArg,
-    RepeatArg, RestorationArg, RowOrderArg, SortArg, UpkeepArg, WindowArg,
+    DitherArg, FilterPhaseArg, ListeningServiceArg, NoiseShapingArg, PitchArg, PlaylistOrderArg,
+    QualityArg, RepeatArg, RestorationArg, RowOrderArg, SortArg, UpkeepArg, WindowArg,
 };
 
 pub trait Meaning<Meant> {
@@ -22,6 +22,15 @@ impl Meaning<resonate_engine::RepeatMode> for RepeatArg {
             Self::Off => resonate_engine::RepeatMode::Off,
             Self::Track => resonate_engine::RepeatMode::Track,
             Self::Queue => resonate_engine::RepeatMode::Queue,
+        }
+    }
+}
+
+impl Meaning<resonate_engine::SpeedPitch> for PitchArg {
+    fn meaning(self) -> resonate_engine::SpeedPitch {
+        match self {
+            Self::Kept => resonate_engine::SpeedPitch::Kept,
+            Self::Tape => resonate_engine::SpeedPitch::Tape,
         }
     }
 }

@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, Context, Entity, MouseButton, Pixels, Point, Role, SharedString, Subscription,
     Task, Window, div, prelude::*, px, rgb,
 };
-use resonate_core::{KeptZone, Volume, ZoneId, ZoneName};
+use resonate_core::{KeptZone, PlaybackSpeed, Volume, ZoneId, ZoneName};
 use resonate_engine::{Command, Error, Keeping, Listening, NodeName, PlaybackState, Zone, Zones};
 
 use crate::{
@@ -175,6 +175,7 @@ impl Switcher {
         id: ZoneId,
         device: Option<&NodeName>,
         volume: Volume,
+        speed: PlaybackSpeed,
     ) -> Option<KeptZone> {
         let name = self.name_of(id)?.clone();
         Some(match id.is_first() {
@@ -183,12 +184,14 @@ impl Switcher {
                 name,
                 device: None,
                 volume: None,
+                speed: None,
             },
             false => KeptZone {
                 id,
                 name,
                 device: device.map(|device| device.as_str().into()),
                 volume: Some(volume),
+                speed: Some(speed),
             },
         })
     }
@@ -280,6 +283,7 @@ impl RootView {
                 id,
                 model.output_settings().sink.as_ref(),
                 model.state().volume,
+                model.state().speed.chosen,
             )
         };
         let Some(shown) = self.zones.iter_mut().find(|zone| zone.id == id) else {
@@ -617,6 +621,8 @@ impl RootView {
 
 #[cfg(test)]
 mod tests {
+    use resonate_core::{Speed, SpeedPitch};
+
     use super::*;
 
     fn named(name: &str) -> ZoneName {
@@ -711,30 +717,36 @@ mod tests {
     }
 
     #[test]
-    fn the_first_zone_keeps_only_its_name_and_another_its_device_and_volume_too() {
+    fn the_first_zone_keeps_only_its_name_and_another_its_device_volume_and_speed_too() {
         let switcher = three();
         let dac = NodeName::new("alsa_output.usb");
         let half = Volume::new(0.5).expect("half way");
+        let slower = PlaybackSpeed {
+            speed: Speed::SLOWEST,
+            pitch: SpeedPitch::Tape,
+        };
 
         assert_eq!(
-            switcher.kept(ZoneId::FIRST, Some(&dac), half),
+            switcher.kept(ZoneId::FIRST, Some(&dac), half, slower),
             Some(KeptZone {
                 id: ZoneId::FIRST,
                 name: named("Zone 1"),
                 device: None,
                 volume: None,
+                speed: None,
             })
         );
         assert_eq!(
-            switcher.kept(zone(3), Some(&dac), half),
+            switcher.kept(zone(3), Some(&dac), half, slower),
             Some(KeptZone {
                 id: zone(3),
                 name: named("Study"),
                 device: Some("alsa_output.usb".into()),
                 volume: Some(half),
+                speed: Some(slower),
             })
         );
-        assert_eq!(switcher.kept(zone(9), None, half), None);
+        assert_eq!(switcher.kept(zone(9), None, half, slower), None);
     }
 
     #[test]

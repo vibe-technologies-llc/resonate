@@ -8,8 +8,8 @@ use parking_lot::{Condvar, Mutex, RwLock};
 use resonate_audio::{NodeName, SinkId, SinkInfo, StreamVolume, Words};
 use resonate_codec::{BoxLayout, MediaInfo, PacketSpan, StreamProfile};
 use resonate_core::{
-    AppliedGain, FrameSpan, Frames, MediaLocation, QueueStamp, SampleRate, StreamSpec, TrackId,
-    Volume,
+    AppliedGain, FrameSpan, Frames, MediaLocation, PlaybackSpeed, QueueStamp, SampleRate, Speed,
+    StreamSpec, TrackId, Volume,
 };
 
 use crate::{
@@ -92,11 +92,19 @@ impl OutputStatus {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub struct SpeedState {
+    pub chosen: PlaybackSpeed,
+    pub heard: Speed,
+    pub held: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlayerState {
     pub playback: PlaybackState,
     pub current: Option<TrackState>,
     pub volume: Volume,
+    pub speed: SpeedState,
     pub repeat: RepeatMode,
     pub skip_under_repeat: SkipUnderRepeat,
     pub previous_restarts: PreviousRestarts,
@@ -117,6 +125,7 @@ impl Default for PlayerState {
             playback: PlaybackState::Idle,
             current: None,
             volume: Volume::MAX,
+            speed: SpeedState::default(),
             repeat: RepeatMode::Off,
             skip_under_repeat: SkipUnderRepeat::default(),
             previous_restarts: PreviousRestarts::default(),

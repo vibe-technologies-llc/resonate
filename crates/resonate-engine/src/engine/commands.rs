@@ -313,6 +313,18 @@ impl Engine {
                 self.turn_the_device();
                 self.retune()
             }
+            Command::SetSpeed(speed) => {
+                self.config.speed.speed = speed;
+                self.rebind_where_the_plan_moves(ReadBy::PlanAlone)
+            }
+            Command::SetSpeedPitch(pitch) => {
+                self.config.speed.pitch = pitch;
+                self.rebind_where_the_plan_moves(ReadBy::PlanAlone)
+            }
+            Command::HoldTheSpeed(held) => {
+                self.held_by_a_party = held;
+                self.hold_the_speed()
+            }
             Command::SetRepeat(repeat) => {
                 self.queue.set_repeat(repeat);
                 Ok(())
@@ -435,7 +447,11 @@ impl Engine {
                 self.wake_from_the_sleep_fade();
                 Ok(())
             }
-            Command::Audition(asked) => self.audition(asked),
+            Command::Audition(asked) => {
+                let auditioned = self.audition(asked);
+                let held = self.hold_the_speed();
+                auditioned.and(held)
+            }
             Command::Relocate(moved) => {
                 self.follow_the_moves(&moved);
                 Ok(())

@@ -54,6 +54,8 @@ pub(crate) fn synced(cli: &Cli, config: &Config, args: &SyncArgs) -> Result<()> 
         shuffle: false,
         repeat: None,
         volume: None,
+        speed: None,
+        pitch: None,
     };
     play_queue(
         cli,

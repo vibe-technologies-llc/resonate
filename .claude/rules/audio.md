@@ -1049,10 +1049,10 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `a_window_gone_before_play_leaves_has_the_whole_queue_kept_again_not_just_its_place`). With no
   window `play` keeps as before.
 - **A zone is a `Player` of its own; `Zones` (`zones.rs`) holds them and is the one way a command
-  reaches one.** Each zone has its own queue, place, transport, sleep timer, device and volume, and
+  reaches one.** Each zone has its own queue, place, transport, sleep timer, device, volume and speed, and
   its own PipeWire client and stream (the sink section). `Zones::start` takes the first player (never
   removed: `Error::FirstZoneStays`); `add` takes the next free number (`add` and `open` run one at a time under `Zones::opening`, so two adds at once never take one number: `zones_added_at_once_from_several_threads_each_take_a_number_of_their_own`) (`Opening::anew`: *Zone N*, the
-  default device, full volume), `open` a kept one, both through the `Opens` seam the binary fills
+  default device, full volume, normal speed: `Opening::speed`), `open` a kept one, both through the `Opens` seam the binary fills
   (`open` builds the player from the first zone's `OutputSettings::applied_to` the start config, so
   a zone opened late wears the settings in force; `opened`/`closed` start and end its bus service).
   `Zones::send` routes by `CommandKind::within`: `Within::TheZone` (queue, transport, volume, sink,
@@ -1263,10 +1263,75 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
 
 ## DSP
 
-- **Chain: remix, lossy restoration, resample, convolver, crossfeed, equaliser, gain, true-peak guard, dither**
+- **Chain: remix, time-stretch, lossy restoration, resample, convolver, crossfeed, equaliser, gain, true-peak guard, dither**
   (crossfeed and the two-by-two convolver: `eq.md`; equaliser: `eq.md`). The equaliser is after the resampler (a biquad's shape warps with its design
   rate) and before gain (volume is the last word, should attenuate a boost); the convolver is before
   it (both linear). An equaliser in force makes the plan `Converted`; a DoP-packed stream refuses it.
+  The time-stretch is first after the remix so it works on the fewest channels at the source's own
+  rate, and before restoration and the resampler, which then see audio at its own pitch.
+- **A zone plays at a speed, 0.5× to 2×, its pitch kept or moved as a tape's.** `Speed` (core) is
+  hundredths held to `SLOWEST`..=`FASTEST` with the window's `STEPS` and `faster`/`slower` walking
+  them; `SpeedPitch` is `Kept` (the default) or `Tape`; `PlaybackSpeed` is the pair, `EngineConfig::speed`.
+  `Command::SetSpeed` and `Command::SetSpeedPitch` are `Within::TheZone`, like volume, and rebind
+  through `rebind_where_the_plan_moves(ReadBy::PlanAlone)` as crossfeed does (a rebind on the same
+  device reshapes rather than reopens). **The model is a fed rate**: `plan_for` reads
+  `Paced::of(config.speed_in_force(), source.rate)`, the source's frames standing for `fed` =
+  `Speed::applied_to(source)` Hz (rounded to the hertz), so 44.1 kHz at 1.5× is fed at 66 150 Hz.
+  `Tape` resamples from the fed rate (`Paced::resampled_from`), so the resampler alone moves time
+  and pitch together, its ratio the only change. `Kept` pushes `Stretch` (`resonate-dsp`), which
+  takes frames at the fed rate and hands them on at the source's own (`Stretch::new(paced.from)`):
+  as many frames out as in over the speed, each cycle a sample the same, so the pitch holds and the
+  resampler after it plans from the source rate as at 1×. At 1× `Paced::of` is `None` and the plan,
+  chain and mode are what they were; any other speed makes the plan `Converted` (the samples change)
+  and `is_transparent`, `renders_alike` and `becomes_on_the_same_stream` weigh it.
+  `frames_a_block_becomes` counts the stretch's `frames_out_at_most` and the tape's ratio.
+  (`a_speed_stretches_before_any_resampler_or_moves_the_rate_it_resamples_from_and_the_normal_speed_does_neither`,
+  `a_zone_at_twice_or_half_the_speed_plays_a_song_in_half_or_twice_its_time_in_either_pitch`).
+- **The stretch is a phase vocoder with identity phase locking, chosen over WSOLA for music.** WSOLA
+  splices waveform segments at the best correlation and is the cheaper, cleaner choice for one voice,
+  but on polyphonic music no lag fits every voice at once, so chords warble and drums double where a
+  splice lands; a phase vocoder treats each bin on its own, and locking every bin to the phase advance
+  of the spectral peak it belongs to (`find_the_peaks`, within `PEAK_REACH_BINS`) keeps the partials
+  of one note coherent, which removes the plain vocoder's phasiness. Its weakness, smeared onsets, is
+  met by a phase reset: a frame where more than `A_TRANSIENT_RAISES_A_SHARE_OF_THE_BINS` of the bins
+  rise past `A_RISE_IS_PAST` and the whole by `A_TRANSIENT_RAISES_THE_WHOLE_BY` takes its phases as
+  analysed (`is_a_transient`), so a drum hit lands where it was. The window is `WINDOW_SECONDS` long
+  (2048 at 44.1 and 48 kHz, the next power of two over that length at any rate: `window_frames_at`), `HOPS_A_WINDOW` synthesis
+  hops a window under a periodic Hann at both ends; the analysis hop is the synthesis hop times the
+  speed. **One rotation turns every channel** (`read_the_reference`: the first channel plus each
+  other turned to its sign), so the stereo image and a pair in opposite phase survive
+  (`a_pair_in_opposite_phase_keeps_its_image`). Pure Rust over `realfft`, every buffer allocated in
+  `prepare` (`the_time_stretch_allocates_nothing`), the work a block bounded by the frames it fits;
+  outside 0.25× to 4× `prepare` refuses with `StretchOutOfRange`. Its latency is a quarter window
+  plus half a window over the speed; `frames_short_of_its_latency` and `frames_past_its_latency`
+  count what it took over the speed against what it handed on, and `flush` hands on exactly the
+  input's length over the speed (`a_track_lasts_its_length_divided_by_the_speed`,
+  `a_tone_keeps_its_pitch_and_its_level_at_half_and_twice_the_speed`,
+  `a_note_beginning_in_the_track_is_heard_where_the_speed_puts_it`).
+- **The position is media time.** Every frame downstream of the decoder (ring, chain, graph) is
+  output frames, and `OutputPlan::media_frames_of` turns them back into the song's own frames (times
+  the speed, then the usual rate ratio) wherever the engine takes them off the decoded count
+  (`Engine::position`, `frame_of_the_ring`), so the seek bar, MPRIS's `Position`, the lyrics' lit line
+  and a kept place all read where in the song it is (`a_lyric_line_lights_when_its_words_are_heard_at_twice_the_speed_in_either_pitch`).
+  `HeardAt::speed` carries `speed_heard` so `frame_at` advances at rate times speed; a zone handed a
+  song at another speed than the zone giving it steps in at once rather than nudging, and
+  `keep_in_step` reads how far behind it is at its own speed. **Wall time stays wall time**: the sleep
+  timer's `After` counts the clock, not the song; `Listening` counts the media frames the position
+  advanced, so a song heard whole at 2× is credited its whole length and `COUNTS_AS_HEARD` and
+  `A_SEEK` are song time.
+- **A speed is held at 1× where it cannot be heard as chosen, and the hold is published.**
+  `EngineConfig::speed_held` makes `speed_in_force` normal: set while an audition runs (a blind
+  test compares like with like) and while a `Seat` exists (`Command::HoldTheSpeed`, sent by
+  `Seat::on` and its `Drop`, kept as the engine's `held_by_a_party`; `hold_the_speed` joins the
+  two), since a party's clock is the host's song time at 1×. A DoP stream reaches the device
+  untouched (`untouched` plans no speed). A fed rate past what a `SampleRate` holds plans none.
+  `PlayerState::speed` is a `SpeedState`: `chosen` (kept and restored), `heard` (what plays), `held`
+  (a speed would not be heard now: held by the config or a DoP stream, or a chosen one the plan
+  refused), which the window draws as an unavailable control and the palette offers no step under
+  (`a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_back`,
+  `a_held_speed_or_a_stream_that_must_reach_the_device_untouched_plays_at_its_own_speed`).
+  The `bit-perfect` key is not a hold: it prefers the file's rate, every zone has it on by default,
+  and a speed the listener chose is a conversion they asked for, as an equaliser is.
 - **Resampler levels: Low latency, Balanced, High (the default), Very high; the last three a block at a time, below.** `Quality::params` is the
   whole difference of the filter (printed on hover in the settings pane, hence `SincParams` re-exported by
   `resonate-engine`); `QualityArg` still reads a settings file's `fast` as `low-latency`, and each phone's store its own old spelling. **Phase is its own setting** (`FilterPhase` `Linear`/`Intermediate`/`Minimum`,

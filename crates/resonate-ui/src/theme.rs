@@ -1079,6 +1079,7 @@ const TRANSPORT_PLAY: Control = Control::of(40.0, 20.0);
 const TOGGLE: Control = Control::of(32.0, 16.0);
 const VOLUME_READING: f32 = 34.0;
 const SLEEP_READING: f32 = 34.0;
+const SPEED_READING: f32 = 38.0;
 const TYPE_AHEAD_LIFT: f32 = 22.0;
 const PANE_ICON: f32 = 16.0;
 const SEARCH_ICON: f32 = 15.0;
@@ -1273,6 +1274,7 @@ measures! {
     toggle_icon => TOGGLE.mark,
     volume_reading => VOLUME_READING,
     sleep_reading => SLEEP_READING,
+    speed_reading => SPEED_READING,
     type_ahead_lift => TYPE_AHEAD_LIFT,
     pane_icon => PANE_ICON,
     search_icon => SEARCH_ICON,

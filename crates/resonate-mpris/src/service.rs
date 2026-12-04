@@ -13,7 +13,7 @@ use std::{
 use ahash::AHashMap;
 use crossbeam_channel::{Receiver, Sender, TrySendError, bounded};
 use parking_lot::RwLock;
-use resonate_core::{Frames, TrackId, Volume, ZoneId};
+use resonate_core::{Frames, Speed, TrackId, Volume, ZoneId};
 use resonate_engine::{
     CoverArt, MediaInfo, PlaybackState, Player, PlayerState, QueueItem, QueueRows, RepeatMode,
     Seeks, TagsRead, TrackState,
@@ -740,6 +740,7 @@ struct Watched {
     repeat: RepeatMode,
     shuffle: bool,
     volume: Volume,
+    rate: Speed,
     track: Option<TrackId>,
     metadata: Arc<HashMap<String, OwnedVariant>>,
     described: Described,
@@ -1058,6 +1059,7 @@ fn snapshot(
         repeat: state.repeat,
         shuffle: state.shuffle,
         volume: state.volume,
+        rate: state.speed.heard,
         track: current.map(|track| track.id),
         metadata,
         described,
@@ -1099,6 +1101,9 @@ fn publish(player: &InterfaceRef<PlayerInterface>, before: &Watched, now: &Watch
     }
     if before.volume != now.volume {
         report(block_on(iface.volume_changed(emitter)));
+    }
+    if before.rate != now.rate {
+        report(block_on(iface.rate_changed(emitter)));
     }
     if before.track != now.track || described_otherwise(before, now) {
         report(block_on(iface.metadata_changed(emitter)));

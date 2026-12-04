@@ -3,7 +3,7 @@ use std::{mem, sync::Arc, time::Duration};
 use crossbeam_channel::Receiver;
 use parking_lot::{Mutex, MutexGuard};
 use resonate_audio::Moment;
-use resonate_core::{Frames, MediaLocation, QueueStamp, Resumable, Resumption, Span};
+use resonate_core::{Frames, MediaLocation, QueueStamp, Resumable, Resumption, Span, Speed};
 
 use crate::{
     Command, Error, HeardAt, HeardClock, Placement, PlaybackState, Player, PlayerState, QueueItem,
@@ -59,6 +59,14 @@ pub struct Seat {
     moved: Mutex<Vec<(QueueStamp, QueueStamp)>>,
 }
 
+impl Drop for Seat {
+    fn drop(&mut self) {
+        if let Err(error) = self.player.send(Command::HoldTheSpeed(false)) {
+            tracing::debug!(%error, "a player left by its party was gone before its speed was let go");
+        }
+    }
+}
+
 fn row_stamp(row: &Resumable) -> QueueStamp {
     QueueStamp::of([(&row.location, row.span)])
 }
@@ -69,6 +77,9 @@ fn seconds_of(frames: Frames, rate: u32) -> Duration {
 
 impl Seat {
     pub fn on(player: Arc<Player>) -> Self {
+        if let Err(error) = player.send(Command::HoldTheSpeed(true)) {
+            tracing::warn!(%error, "a party's player could not be held at its own speed");
+        }
         Self {
             moves: player.moves_watched(),
             player,
@@ -222,6 +233,7 @@ impl Seat {
                 frame: Frames::from_duration(here, rate),
                 at: now,
                 rate,
+                speed: Speed::NORMAL,
             }));
             self.player
                 .send(Command::KeepInStepWith(self.clock.clone()))?;
@@ -351,6 +363,7 @@ impl Seat {
             frame: Frames::from_duration(position, heard.rate),
             at,
             rate: heard.rate,
+            speed: Speed::NORMAL,
         }));
 
         self.player.send(Command::Nudge(self.clock.clone()))

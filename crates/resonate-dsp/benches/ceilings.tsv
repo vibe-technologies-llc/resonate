@@ -37,6 +37,10 @@
 1.900	true peak guard limiting at 192k
 0.850	true peak guard at half volume at 192k
 2.308	restore a lossy source
+1.200	stretch 44.1k at half speed
+1.200	stretch 44.1k at twice the speed
+1.300	stretch 48k at a quarter faster
+5.400	stretch 192k at twice the speed
 0.108	dither flat to 16 bits
 0.156	dither lipshitz to 16 bits
 0.228	dither threshold to 16 bits

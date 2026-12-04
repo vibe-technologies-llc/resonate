@@ -7,7 +7,8 @@ use std::{
 
 use crossbeam_channel::{bounded, never, select, tick};
 use resonate_core::{
-    FrameSpan, Frames, MediaLocation, PlaylistId, SampleRate, Switch, TrackId, Volume, elapsed,
+    FrameSpan, Frames, MediaLocation, PlaybackSpeed, PlaylistId, SampleRate, Speed, Switch,
+    TrackId, Volume, elapsed,
 };
 use resonate_engine::{
     Command, Counting, Event, Listening, Placement, Player, QueueItem, RepeatMode, Until, stamp_of,
@@ -346,6 +347,7 @@ fn play_queue_here(
     if let Some(percent) = transport.volume {
         engine.volume = at_percent(percent)?;
     }
+    engine.speed = paced_as_asked(transport, engine.speed);
 
     let wanted = wanted_sink(cli, config);
     let player = Arc::new(
@@ -547,6 +549,16 @@ fn at_percent(percent: u8) -> Result<Volume> {
     Ok(Volume::new(f32::from(percent) / 100.0)?)
 }
 
+fn paced_as_asked(transport: &TransportArgs, configured: PlaybackSpeed) -> PlaybackSpeed {
+    PlaybackSpeed {
+        speed: transport
+            .speed
+            .and_then(Speed::from_hundredths)
+            .unwrap_or(configured.speed),
+        pitch: transport.pitch.map_or(configured.pitch, Meaning::meaning),
+    }
+}
+
 fn anywhere_in(rows: usize) -> usize {
     let now = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
@@ -729,6 +741,7 @@ pub(crate) fn launch(cli: Cli, config: Config, _library: Arc<Library>) -> Result
 #[cfg(test)]
 mod tests {
     use clap::Parser as _;
+    use resonate_core::SpeedPitch;
 
     use super::*;
     use crate::{
@@ -866,6 +879,35 @@ mod tests {
         assert!(!refused("100"));
         assert_eq!(at_percent(40).ok(), Volume::new(0.4).ok());
         assert_eq!(at_percent(100).ok(), Some(Volume::MAX));
+    }
+
+    #[test]
+    fn play_takes_a_speed_and_its_pitch_for_the_run_over_the_setting() {
+        let configured = PlaybackSpeed {
+            speed: Speed::from_hundredths(90).expect("a speed in range"),
+            pitch: SpeedPitch::Tape,
+        };
+        let bare = transport_of(&["resonate", "play", "a.flac"]);
+        let set = transport_of(&[
+            "resonate", "play", "a.flac", "--speed", "150", "--pitch", "kept",
+        ]);
+        let refused = |speed: &str| {
+            Cli::try_parse_from(["resonate", "play", "a.flac", "--speed", speed]).is_err()
+        };
+
+        assert_eq!(paced_as_asked(&bare, configured), configured);
+        assert_eq!(
+            paced_as_asked(&set, configured),
+            PlaybackSpeed {
+                speed: Speed::from_hundredths(150).expect("a speed in range"),
+                pitch: SpeedPitch::Kept,
+            }
+        );
+        assert!(refused("49"));
+        assert!(refused("201"));
+        assert!(refused("1.5"));
+        assert!(!refused("50"));
+        assert!(!refused("200"));
     }
 
     #[test]

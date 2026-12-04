@@ -1,7 +1,7 @@
 use resonate_codec::Packing;
 use resonate_core::abx::Arm;
 
-use super::{Auditioning, Engine, Retuning, splicing::Splicing};
+use super::{Auditioning, Engine, ReadBy, Retuning, splicing::Splicing};
 use crate::{
     EngineConfig, Error, Event, OutputPlan, Result,
     audition::{Audition, Contested, plans_of},
@@ -61,6 +61,7 @@ impl Engine {
 
         self.config = set;
         asked.contest.apply(asked.heard, &mut self.config);
+        self.config.speed_held = true;
         self.auditioning = Some(Auditioning {
             audition: asked,
             before,
@@ -153,6 +154,7 @@ impl Engine {
         };
 
         running.before.put_back(&mut self.config);
+        self.config.speed_held = self.held_by_a_party;
         if let Some(output) = self.output.as_mut() {
             output.let_go_of_the_other_arm();
             output.switch_owed = false;
@@ -209,5 +211,10 @@ impl Engine {
         if let Err(error) = self.retune_for(Retuning::Equaliser) {
             tracing::warn!(%error, "the equaliser owed to what the ring held could not be rendered");
         }
+    }
+
+    pub(super) fn hold_the_speed(&mut self) -> Result<()> {
+        self.config.speed_held = self.held_by_a_party || self.auditioning.is_some();
+        self.rebind_where_the_plan_moves(ReadBy::PlanAlone)
     }
 }
