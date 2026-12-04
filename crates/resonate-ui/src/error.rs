@@ -2,7 +2,7 @@ use std::result;
 
 use thiserror::Error;
 
-use crate::ConfigKey;
+use crate::{ChordSpelling, ConfigKey, KeyAction, KeyHolder, KeySpelling};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum WindowKind {
@@ -16,6 +16,22 @@ pub enum Error {
 
     #[error("the {key:?} setting could not be saved")]
     SettingNotStored { key: ConfigKey },
+
+    #[error("{action} is not an action a key can be bound to")]
+    KeyActionUnknown { action: KeySpelling },
+
+    #[error("{chord} for {action} is not one key and the keys held with it")]
+    ChordUnread {
+        action: KeyAction,
+        chord: ChordSpelling,
+    },
+
+    #[error("{chord} is bound both to {one} and to {other}")]
+    KeysCollide {
+        chord: ChordSpelling,
+        one: KeyAction,
+        other: KeyHolder,
+    },
 
     #[error(transparent)]
     Engine(#[from] resonate_engine::Error),

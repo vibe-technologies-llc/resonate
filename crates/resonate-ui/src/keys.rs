@@ -233,6 +233,9 @@ macro_rules! chord {
     (delete_word_forward) => {
         crate::keys::Chord::apart("alt-delete", "ctrl-delete")
     };
+    (shortcuts) => {
+        alike!("?")
+    };
 }
 
 macro_rules! key {
@@ -317,6 +320,39 @@ fn key_as_apple_marks_it(key: &str) -> Cow<'static, str> {
     Cow::Borrowed(marked)
 }
 
+pub(crate) fn named_on(keys: &str, system: OperatingSystem) -> String {
+    if system == OperatingSystem::Mac {
+        return in_apples_marks(keys);
+    }
+
+    let (held, key) = match keys.rsplit_once('-') {
+        Some((held, "")) => (held.strip_suffix('-').unwrap_or(held), "-"),
+        Some((held, key)) => (held, key),
+        None => ("", keys),
+    };
+
+    match key_a_keyboard_carries(key) {
+        Some(named) if held.is_empty() => named.to_owned(),
+        Some(named) => format!("{held}-{named}"),
+        None => keys.to_owned(),
+    }
+}
+
+fn key_a_keyboard_carries(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "xf86audioplay" => words::keys::play_key(),
+        "xf86audiopause" => words::keys::pause_key(),
+        "xf86audiostop" => words::keys::stop_key(),
+        "xf86audionext" => words::keys::next_key(),
+        "xf86audioprev" => words::keys::previous_key(),
+        "xf86audiomute" => words::keys::mute_key(),
+        "forward" => words::keys::forward_key(),
+        "back" => words::keys::back_key(),
+        "menu" => words::keys::menu_key(),
+        _ => return None,
+    })
+}
+
 pub(crate) fn keyed(what: &str, ways: &[&str]) -> String {
     words::keys::Keyed {
         ways: ways_said(ways),
@@ -346,10 +382,10 @@ fn ways_said(ways: &[&str]) -> String {
 mod tests {
     use gpui::{KeyBinding, Keystroke, OperatingSystem};
 
-    use super::{Chord, in_apples_marks, keyed};
-    use crate::app;
+    use super::{Chord, in_apples_marks, keyed, named_on};
+    use crate::{app, words};
 
-    const NAMED: [Chord; 55] = [
+    const NAMED: [Chord; 56] = [
         chord!(play_pause),
         chord!(previous),
         chord!(next),
@@ -405,6 +441,7 @@ mod tests {
         chord!(find_a_setting),
         chord!(cut),
         chord!(copy),
+        chord!(shortcuts),
     ];
 
     const SYSTEMS: [OperatingSystem; 3] = [
@@ -511,5 +548,21 @@ mod tests {
             keyed("Reach further", &["home", "end", "pageup"]),
             "Reach further — home, end or pageup"
         );
+    }
+
+    #[test]
+    fn a_key_only_another_keyboard_carries_is_named_in_words_and_the_rest_as_written() {
+        let linux = OperatingSystem::Linux;
+
+        assert_eq!(named_on("xf86audioplay", linux), words::keys::play_key());
+        assert_eq!(named_on("forward", linux), words::keys::forward_key());
+        assert_eq!(
+            named_on("shift-menu", linux),
+            format!("shift-{}", words::keys::menu_key())
+        );
+        assert_eq!(named_on("ctrl-shift-right", linux), "ctrl-shift-right");
+        assert_eq!(named_on("ctrl--", linux), "ctrl--");
+        assert_eq!(named_on("?", linux), "?");
+        assert_eq!(named_on("cmd-shift-z", OperatingSystem::Mac), "⇧⌘Z");
     }
 }

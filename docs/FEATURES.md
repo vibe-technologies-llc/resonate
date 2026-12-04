@@ -117,14 +117,17 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## The window
-- [M · 0.20.0] Key bindings cannot be changed and nothing lists them: a binding of the
-  listener's (an action of the command palette to a chord) kept in `config.toml` beside the
-  defaults, a conflict refused by name, and a `?` overlay drawing every binding in force, grouped
-  by pane, from the same keymap the menus read
 - [M · 0.20.0] No listening view gives the whole window to what plays: a full-screen view holding
   the cover large, the lit lyric line and the visualiser, with the sidebar, lists and toolbar
   hidden, the transport shown on pointer motion and gone again, and an album played through as one
   piece while it is open
+- [M · 0.20.0] A key is rebound only by editing `[keys]` and relaunching: a *Key bindings* group in
+  the settings pane listing each action's keys and taking a chord pressed, a collision said by name
+  as a notice, written back under `[keys]` and bound in the running window at once
+  (`keymap::bind`, then `app_menu::say_the_menus`)
+- [S · 0.20.0] A command of the palette with no gpui action of its own (clear the queue, a pane, the
+  equaliser, the theme, the sleep timer, scan) cannot be bound to a key, nor seek forward and back,
+  whose arrows also step through menus and strips: an action each, then a line of `key_actions!`
 
 ## Sync and together
 

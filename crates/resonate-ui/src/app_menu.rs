@@ -104,10 +104,14 @@ fn the_windows() -> Menu {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Action, Keymap, MenuItem, OperatingSystem};
+    use gpui::{Action, KeyContext, Keymap, MenuItem, OperatingSystem};
 
     use super::menus;
-    use crate::{app, words};
+    use crate::{
+        app::{self, Next, TogglePlayPause, WINDOW_CONTEXT},
+        keymap::{self, KeyAction, Rebinding},
+        words,
+    };
 
     const THE_NAME_GPUI_LISTS_THE_WINDOWS_UNDER: &str = "Window";
 
@@ -180,6 +184,88 @@ mod tests {
                     action.name()
                 );
             }
+        }
+    }
+
+    fn rebound_on_a_mac(said: &[(&str, &[&str])]) -> Keymap {
+        let mut rebinding = Rebinding::default();
+
+        for (action, chords) in said {
+            rebinding
+                .bind(action, chords)
+                .unwrap_or_else(|error| panic!("{action} would not bind: {error}"));
+        }
+
+        let merged = keymap::Keymap::merged(OperatingSystem::Mac, &rebinding)
+            .unwrap_or_else(|error| panic!("the keys would not merge: {error}"));
+
+        Keymap::new(merged.bindings())
+    }
+
+    fn shown_beside(keymap: &Keymap, action: &dyn Action) -> Option<String> {
+        let window = [KeyContext::parse(WINDOW_CONTEXT).expect("the window names itself")];
+        let mut bound = keymap.bindings_for_action(action).peekable();
+
+        let first = bound.peek().copied();
+
+        bound
+            .find(|binding| {
+                binding
+                    .predicate()
+                    .is_none_or(|predicate| predicate.depth_of(&window).is_some())
+            })
+            .or(first)
+            .map(|binding| keymap::spelt(binding, OperatingSystem::Mac))
+    }
+
+    #[test]
+    fn a_key_rebound_is_the_one_the_menu_shows_beside_its_item() {
+        let as_built = Keymap::new(app::bindings(OperatingSystem::Mac));
+        let rebound = rebound_on_a_mac(&[("play-pause", &["secondary-j"]), ("next", &["ctrl-n"])]);
+
+        assert_eq!(
+            shown_beside(&as_built, &TogglePlayPause).as_deref(),
+            Some("cmd-enter")
+        );
+        assert_eq!(
+            shown_beside(&rebound, &TogglePlayPause).as_deref(),
+            Some("cmd-j")
+        );
+        assert_eq!(shown_beside(&rebound, &Next).as_deref(), Some("ctrl-n"));
+        assert_eq!(
+            shown_beside(
+                &rebound_on_a_mac(&[("play-pause", &["none"])]),
+                &TogglePlayPause
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn a_key_rebound_bare_is_never_one_the_menu_takes_from_a_field() {
+        const BARE: [&str; 18] = [
+            "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "q", "w", "e", "t", "y", "o", "g",
+            "j",
+        ];
+
+        let said: Vec<(&str, &[&str])> = KeyAction::ALL
+            .into_iter()
+            .zip(BARE.iter())
+            .map(|(action, chord)| (action.as_str(), std::slice::from_ref(chord)))
+            .collect();
+        let keymap = rebound_on_a_mac(&said);
+
+        for action in asked_of_the_window() {
+            assert!(
+                keymap.bindings_for_action(action.as_ref()).all(|binding| {
+                    binding
+                        .keystrokes()
+                        .iter()
+                        .all(|stroke| stroke.modifiers().platform || stroke.modifiers().control)
+                }),
+                "{} is bound to a bare key the listener chose",
+                action.name()
+            );
         }
     }
 }

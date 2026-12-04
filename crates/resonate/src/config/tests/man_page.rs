@@ -191,3 +191,17 @@ fn every_tab_the_window_remembers_is_read_back_and_named_by_the_man_page() {
         assert_eq!(read(&text).unwrap().last_tab.as_deref(), Some(tab_named));
     }
 }
+
+#[cfg(feature = "ui")]
+#[test]
+fn the_man_page_names_every_action_a_key_can_be_bound_to() {
+    let keys = entry_of(ConfigKey::Keys.as_str());
+
+    for action in resonate_ui::KeyAction::ALL {
+        assert!(
+            keys.split([' ', ',', ':', '.'])
+                .any(|word| word == action.as_str()),
+            "{action} is not in the man page"
+        );
+    }
+}

@@ -226,6 +226,8 @@ impl RootView {
             self.close_wrapped(cx);
         } else if self.social.read(cx).sharing.is_some() {
             self.close_sharing(cx);
+        } else if self.shortcuts_open {
+            self.close_the_shortcuts(cx);
         } else if self.command_palette.read(cx).is_open() {
             self.escape_command_palette(window, cx);
         } else if self.orders(cx).ordering.is_some() {
@@ -250,6 +252,7 @@ impl RootView {
             || self.orders(cx).ordering.is_some()
             || self.command_palette.read(cx).is_open()
             || self.listening_open
+            || self.shortcuts_open
             || self.deleting.is_some()
             || self.replacing.is_some()
             || self.matching.read(cx).is_open()

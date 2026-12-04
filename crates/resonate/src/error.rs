@@ -141,6 +141,14 @@ pub enum Error {
     #[error("{key} in {path} is not one of the settings it accepts", path = path.display())]
     ConfigValue { path: PathBuf, key: ConfigKey },
 
+    #[cfg(feature = "ui")]
+    #[error("the keys in {path} would not bind", path = path.display())]
+    KeysRefused {
+        path: PathBuf,
+        #[source]
+        source: Box<resonate_ui::Error>,
+    },
+
     #[error(
         "TIDAL rotated the refresh token and it could not be written to {path}; sign in again \
          with `resonate tidal` once it can",

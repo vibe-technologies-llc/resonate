@@ -514,6 +514,7 @@ impl Config {
             Valued::PartyTimeServer => {
                 config.party_time_server = Some(at.string(value)?.trim().to_owned());
             }
+            Valued::Keys => config.keys = keys(at, value)?,
             Valued::BufferMs => {
                 let millis = u64::try_from(at.integer(value)?).map_err(|_| at.rejected())?;
 
@@ -609,6 +610,14 @@ impl At<'_> {
             .map_err(|_| self.rejected())
     }
 
+    #[cfg(feature = "ui")]
+    fn keys_refused(self, source: resonate_ui::Error) -> Error {
+        Error::KeysRefused {
+            path: self.path.to_path_buf(),
+            source: Box::new(source),
+        }
+    }
+
     fn table(self, value: &Item) -> Result<&dyn toml_edit::TableLike> {
         value
             .as_table_like()
@@ -632,6 +641,34 @@ fn bindings(at: At<'_>, value: &Item) -> Result<BTreeMap<NodeName, Binding>> {
         by_sink.insert(NodeName::new(named), binding);
     }
     Ok(by_sink)
+}
+
+#[cfg(feature = "ui")]
+fn keys(at: At<'_>, value: &Item) -> Result<super::Keys> {
+    let mut rebinding = resonate_ui::Rebinding::default();
+
+    for (action, chords) in at.table(value)?.iter() {
+        let said = match chords.as_array() {
+            Some(array) => array
+                .iter()
+                .map(|chord| chord.as_str().ok_or_else(|| at.mistyped(ValueKind::Text)))
+                .collect::<Result<Vec<_>>>()?,
+            None => vec![at.string(chords)?],
+        };
+
+        rebinding
+            .bind(action, &said)
+            .map_err(|source| at.keys_refused(source))?;
+    }
+    rebinding
+        .checked()
+        .map_err(|source| at.keys_refused(source))
+}
+
+#[cfg(not(feature = "ui"))]
+fn keys(at: At<'_>, value: &Item) -> Result<super::Keys> {
+    at.table(value)?;
+    Ok(super::Keys)
 }
 
 fn node_names(at: At<'_>, value: &Item) -> Result<BTreeSet<NodeName>> {

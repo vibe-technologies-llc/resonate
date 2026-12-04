@@ -173,7 +173,15 @@ pub struct Config {
     pub sync_songs: Option<SyncedSongs>,
     pub sync_control: Option<RemoteTrust>,
     pub party_time_server: Option<String>,
+    pub keys: Keys,
 }
+
+#[cfg(feature = "ui")]
+pub type Keys = resonate_ui::Rebinding;
+
+#[cfg(not(feature = "ui"))]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Keys;
 
 struct Withheld;
 
@@ -309,6 +317,7 @@ impl fmt::Debug for Config {
             sync_songs,
             sync_control,
             party_time_server,
+            keys,
         } = self;
 
         f.debug_struct("Config")
@@ -446,6 +455,7 @@ impl fmt::Debug for Config {
             .field("sync_songs", sync_songs)
             .field("sync_control", sync_control)
             .field("party_time_server", party_time_server)
+            .field("keys", keys)
             .finish()
     }
 }

@@ -59,11 +59,12 @@ use crate::{
         PlayReached, Previous, PreviousPane, Quit, RaiseRow, ReachAbove, ReachBelow,
         ReachEverything, ReachFirst, ReachLast, ReachNext, ReachPageAbove, ReachPageBelow,
         ReachPrevious, RedoEdit, SeekBackward, SeekForward, SeekFurtherBackward,
-        SeekFurtherForward, Stop, TabOnward, ToggleFullScreen, ToggleMute, TogglePlayPause,
-        ToggleQueue, ToggleShuffle, UndoEdit, VolumeDown, VolumeUp, WINDOW_CONTEXT, WidenAbove,
-        WidenBelow, Zoom, seek_further, seek_step,
+        SeekFurtherForward, ShowShortcuts, Stop, TabOnward, ToggleFullScreen, ToggleMute,
+        TogglePlayPause, ToggleQueue, ToggleShuffle, UndoEdit, VolumeDown, VolumeUp,
+        WINDOW_CONTEXT, WidenAbove, WidenBelow, Zoom, seek_further, seek_step,
     },
     icons::Icon,
+    keymap::Pressed,
     listening::ListenModel,
     models::{Picture, Scale, Sorting},
     motion,
@@ -616,6 +617,7 @@ pub struct RootView {
     pub(crate) browsing: Entity<BrowsePanes>,
     pub(crate) command_palette: Entity<CommandPalette>,
     pub(crate) listening_open: bool,
+    pub(crate) shortcuts_open: bool,
     pub(crate) downloads_panel: Entity<DownloadsPanel>,
     pub(crate) deleting: Option<Deleting>,
     pub(crate) replacing: Option<ReplacingSheet>,
@@ -941,6 +943,12 @@ impl Render for RootView {
                 this.focus_filter(window, cx);
             }))
             .on_action(cx.listener(|this, _: &Listen, _, cx| this.open_the_listener(cx)))
+            .on_action(cx.listener(|this, _: &ShowShortcuts, _, cx| {
+                this.show_the_shortcuts(cx);
+            }))
+            .on_action(|pressed: &Pressed, window: &mut Window, cx: &mut App| {
+                window.dispatch_action(pressed.0.action(), cx);
+            })
             .on_action(cx.listener(|this, _: &ReachNext, window, cx| {
                 this.tab_past_the_search(window, cx);
             }))
@@ -1032,6 +1040,13 @@ impl Render for RootView {
                 app.child(motion::faded_in(
                     self.sharing_sheet(cx),
                     "sharing-scrim",
+                    motion::ARRIVES_OVER,
+                ))
+            })
+            .when(self.shortcuts_open, |app| {
+                app.child(motion::faded_in(
+                    self.shortcuts_sheet(cx),
+                    "shortcuts-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })

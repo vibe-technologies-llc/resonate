@@ -259,7 +259,8 @@ so `editing` sees it.
   argument is. Only macOS sends any.
 - **The menu bar is data, laid out on every system and kept by macOS alone.** `app_menu::lay_out`
   calls `cx.set_menus` after the keys are bound (gpui reads each item's key off the keymap, the
-  earliest binding of its action): *Resonate* (About, Settings…, Services, Hide, Hide others, Show
+  earliest binding of its action, so a key of the listener's for an item's action is the one shown:
+  `a_key_rebound_is_the_one_the_menu_shows_beside_its_item`): *Resonate* (About, Settings…, Services, Hide, Hide others, Show
   all, Quit), *Edit* (Undo, Redo, Cut, Copy, Paste, Select all, as `OsAction`s over the field's
   actions, so the system's own panels take ⌘V), *Playback* (Play or pause, Stop, Next, Previous, Shuffle,
   Repeat, Louder, Quieter, Mute), *View* (Queue, Search, Listen, Full screen) and *Window*
@@ -514,14 +515,55 @@ so `editing` sees it.
     `toggle_mute`, `ctrl-u` = `toggle_queue`, volume `ctrl-up`/`ctrl-down`; plain arrows move lists.
   - An action fires before any `on_key_down` and stops propagation; a key bound with no predicate
     never reaches the query.
-  - **Which predicate a key carries is structural**: `answering_anywhere` (none),
-    `answering_away_from_a_field` (`!Search && !Control`), `answering_where_the_caret_is` (control
-    context), `answering_on_a_band` (`BAND_CONTEXT`) are four lists; `bindings(system)` concatenates
-    them with `field::bindings(system)`, behind the keys a keyboard carries or, on macOS,
-    `answering_as_a_mac_expects` (below). A new key goes in one;
-    `every_key_not_named_to_answer_anywhere_is_dead_while_a_caret_is_held` walks the second on
-    every system, and no chord stands twice under one predicate
+  - **Which predicate a key carries is structural**: each list of `app.rs` is a `Where`
+    (`keymap.rs`): `answering_anywhere` (`Where::Anywhere`, no predicate),
+    `answering_away_from_a_field` (`AwayFromAField`, `!Search && !Control`),
+    `answering_where_the_caret_is` (`InAField`, `InTheSearchBox`, `OnAControl`),
+    `answering_on_a_band`, `answering_on_a_rail`, `answering_in_the_order` and
+    `answering_in_the_palette`; `app::entries(system)` concatenates them with
+    `field::bindings(system)` (`InAField`), behind the keys a keyboard carries or, on macOS,
+    `answering_as_a_mac_expects` (below). Each is a list of `Entry`: `Entry::fixed` for a key the
+    listener cannot move, `Entry::of(KeyAction, …)` for one an action of the listener's own owns. A
+    new key goes in one; `every_key_not_named_to_answer_anywhere_is_dead_while_a_caret_is_held`
+    walks the second on every system, and no chord stands twice under one predicate
     (`no_chord_answers_twice_where_the_same_things_hold_the_caret_on_any_system`).
+- **The keymap is the defaults merged with the listener's `[keys]`, and everything that names a key
+  reads it** (`keymap.rs`). `key_actions!` is the table of what a key can be bound to, one line
+  each: the `KeyAction`, its stored spelling (`play-pause`, `next`, `search`, `shortcuts`, …: a
+  stored key, never a word, so the file survives a change of language), the gpui action it fires,
+  the `Where` a key held with Control or Command answers in, and the `chord!` its hints name as
+  built. A new bound action is that one line, plus its default as an `Entry::of` in a list.
+  `Rebinding` is what the file says (`bind(action, chords)`: `KeyActionUnknown` for a name no
+  action has, kept as the `KeySpelling` written, `ChordUnread` for a chord that is not one key and
+  its modifiers, kept as a `ChordSpelling` as `KeysCollide`'s chord is, read with gpui's own
+  `Keystroke::parse_with_os` so `secondary` is Command on a Mac and Control elsewhere; `none`, an
+  empty string or an empty array takes the keys away). `Keymap::merged` drops every default an
+  action of the file owns and puts the file's chords first: a chord the action already had keeps
+  its entry (so `space` stays `PlayPauseUnlessTyping`); a new one held with Control or Command
+  fires the action itself in its home `Where`, so the menus show it; any other answers only away
+  from a field and fires `Pressed(KeyAction)`, a twin the menu never shows, so a Mac's menu never
+  takes a typed letter from a field (`a_key_rebound_bare_is_never_one_the_menu_takes_from_a_field`).
+  **A chord two actions would answer to in one place is refused naming both** (`KeysCollide`, the
+  other a `KeyHolder`: an action or a fixed key's gpui name): a key with no predicate collides
+  with every other binding of its chord, since gpui ranks it above every context; one away from a
+  field with what answers there and anywhere; a fixed key's place deeper in a pop-up or a control
+  is its own (`two_actions_on_one_chord_are_refused_naming_both`,
+  `a_key_that_answers_anywhere_collides_with_a_fields_own`). `keymap::bind` is the one way keys
+  reach gpui (`clear_key_bindings`, then `bind_keys`), at launch from `Stored::keys`, and settles
+  what the hints read: `keymap::shown(KeyAction)` (the palette's keycaps) and `keymap::hinted`
+  (the transport's tooltips, *no key* where none is bound) answer the listener's first chord, else
+  the `chord!` named as built (`the_hints_follow_the_keys_bound`). A chord interned for gpui's
+  `&'static str` is kept once (`interned`). The window reads the file at launch only: nothing yet
+  rebinds a running window.
+- **`?` lists every key in force** (`views/shortcuts.rs`, `Sheet::Shortcuts`, `KeyAction::Shortcuts`
+  bound away from a field, so a `?` typed into a field is typed). `shortcuts::in_force` reads the
+  keymap gpui holds, the one the menus read, never a list of its own, groups each binding under its
+  `Where` (`Where::of` its predicate) and names it by what it does (`what_it_does`, one catalog
+  word per gpui action, `Pressed` named as the action it fires), keys drawn by `keys::named_on`
+  (Apple's marks on a Mac, a media key in words). A binding the list cannot name is a defect
+  (`every_key_bound_is_drawn_under_where_it_answers_and_what_it_does_on_every_system`,
+  `the_list_and_the_menus_read_one_keymap_so_a_rebinding_reaches_both`). Escape, a press outside,
+  its close button or `?` again put it away; while it stands it is `something_stands_over_the_pane`.
   - Escape blurs and clears, closing the naming row before clearing a search; a press outside blurs
     via `on_mouse_down_out`. `ctrl-f` takes focus deliberately (no predicate) and selects what is
     there.
@@ -531,7 +573,7 @@ so `editing` sees it.
   (`close_what_stands_over_the_pane`) first and lets the control go only where nothing stands there:
   a sheet's focus lands on its safe control, and escape there still closes the sheet. Order, over-the-pane before
   beside-it: delete sheet (`keep_the_track`), the lossy songs' sheet (`keep_the_lossy_songs`), Listen sheet, magnified cover, playlist picker
-  (`stop_naming`), shown record, Wrapped, sharing, Sort pop-up, open menu, downloads panel, standing toast (`toast::dismiss`), live
+  (`stop_naming`), shown record, Wrapped, sharing, the list of keys (`close_the_shortcuts`), Sort pop-up, open menu, downloads panel, standing toast (`toast::dismiss`), live
   type-ahead (`stop_typing`), then `dismiss_search`: close the naming row, clear the query, or (query
   empty) `RootView::step_back`. A scoped search takes two presses, words then scope: typing is not a
   gesture on the scope (`LibraryModel::set_query` leaves `selection` alone); callers meaning the whole
@@ -557,7 +599,7 @@ so `editing` sees it.
     needs its own `dismiss_search` arm (the AutoEq search's `leave_looking`;
     `escape_in_the_autoeq_search_clears_it_and_leaves_the_pane_where_it_was`).
 - **What stands over the pane holds the pane's keys back.** A menu, playlist picker, magnified cover,
-  record card, Listen sheet, Sort pop-up, command palette or delete sheet is `something_stands_over_the_pane`; meanwhile reach,
+  record card, Listen sheet, list of keys, Sort pop-up, command palette or delete sheet is `something_stands_over_the_pane`; meanwhile reach,
   page, widen, move, `enter`, `delete`, undo, redo and typed letters answer nothing. The check sits in
   each gesture, not the bindings; `reach_row` and `play_reached_rows` step and press the menu first.
   Escape is the one key still heard (`views/root.rs`'s driven tests hold each sheet).

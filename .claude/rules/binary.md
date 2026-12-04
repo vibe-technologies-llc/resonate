@@ -521,6 +521,17 @@ subject.
 - `region`: `resonate_words::RegionChoice`, `system` unless a tag naming a region is written (a tag
   naming none, or no language, is refused as `ConfigValue`); `run` settles its `conventions` before
   any subcommand runs, the pane's change settled by the window at once (`language.md`).
+- `keys` (a table, `[keys]`): the window's keys of the listener's, each an action's stored spelling
+  (`resonate_ui::KeyAction`) to a chord or an array of them, `none` or empty taking its keys away
+  (`ui.md`'s keymap). `config::Keys` is `resonate_ui::Rebinding` where the window is built and a
+  unit elsewhere, so a build without `ui` reads the table as a table and nothing more. The reader
+  binds every entry and merges them against this system's defaults (`Rebinding::checked`), so an
+  unknown action, a chord that will not read and a chord two actions would answer to come back as
+  `Error::KeysRefused`, carrying the window's typed `KeyActionUnknown`, `ChordUnread` or
+  `KeysCollide` naming both actions; like any refused value it costs the table alone, every key
+  staying as built (`keys_refused_cost_the_table_alone_and_every_key_stays_as_built`). A file
+  without the table reads as it did (`a_file_written_before_keys_were_read_loads_as_it_did`).
+  Nothing writes it yet: the window reads it at launch through `Stored::keys`.
 - `artists-drawn`: `resonate_core::ArtistsDrawn`, `grid` unless the file says `list`.
 - `spectrum-tilt` (`flat`, `pink`, `steep`), `spectrum-floor` (`60`, `78`, `96` dB under full
   scale), `spectrum-bands` (`thirds`, `sixths`, `twelfths`), `spectrum-falls` (`slowly`, `middling`,

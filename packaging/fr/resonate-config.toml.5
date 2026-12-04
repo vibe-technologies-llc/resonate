@@ -697,6 +697,19 @@ Chaîne: sortie, traitement, égaliseur, lecture, bibliothèque, filtres, en lig
 comptes, synchronisation, bureau, apparence, fenêtre ou environ. Ecrit par la fenêtre.
 L’orthographe enrichit et scrobble, qui construit précédemment écrit, encore lue, comme
 bibliothèque et comptes.
+.TP
+.B keys
+Table. Associe les touches de la fenêtre à ses actions, chacune désignée par son nom :
+play-pause, stop, next, previous, shuffle, repeat, mute, louder, quieter, seek-further-forward,
+seek-further-back, queue, search, listen, settings, full-screen, command-palette ou shortcuts.
+Sa valeur est une chaîne désignant une touche et les touches tenues avec elle (ctrl-n, shift-f5,
+?), secondary valant Commande sur macOS et Contrôle ailleurs, ou un tableau de celles-ci ; none,
+ou un tableau vide, retire les touches de l’action. Les touches nommées remplacent celles que
+l’action a d’origine. Une touche tenue avec Contrôle ou Commande répond où que soit le curseur,
+toute autre seulement hors d’un champ de texte. Une action à laquelle aucune touche ne peut être
+associée, une touche illisible et une touche associée à deux actions qui répondent au même
+endroit sont refusées, en nommant ce qui l’est, et toutes les touches restent d’origine. Appuyez
+sur ? dans la fenêtre pour voir toutes les touches en vigueur. Par défaut : table vide.
 .SH FICHIERS
 .TP
 .I $XDG_CONFIG_HOME/resonate/config.toml

@@ -175,6 +175,7 @@ keys! {
     WindowSize = "window-size";
     RememberSettingsCategory = "remember-settings-category", on;
     LastSettingsCategory = "last-settings-category";
+    Keys = "keys";
     Inbox = "inbox";
     MusicFolder = "music-folder";
     MusicExtensions = "music-extensions";

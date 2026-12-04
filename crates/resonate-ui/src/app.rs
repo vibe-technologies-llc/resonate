@@ -12,8 +12,8 @@ use std::{
 use ahash::AHashMap;
 use crossbeam_channel::{Receiver, Sender};
 use gpui::{
-    App, AppContext as _, Bounds, Context, Global, KeyBinding, OperatingSystem, Task,
-    TitlebarOptions, WindowBounds, WindowDecorations, WindowOptions, actions, px, size,
+    App, AppContext as _, Bounds, Context, Global, OperatingSystem, Task, TitlebarOptions,
+    WindowBounds, WindowDecorations, WindowOptions, actions, px, size,
 };
 use resonate_core::{
     Appearance, ArtistsDrawn, DesktopLook, FrameSpan, Frames, HeadYaw, MediaLocation, Presence,
@@ -39,6 +39,7 @@ use crate::{
     bus_heard::{Heard, Told},
     drawing::Drawer,
     format, icons,
+    keymap::{Entry, KeyAction, Where},
     listening::Listens,
     measure::Measures,
     models::{
@@ -170,6 +171,7 @@ actions!(
         PaletteBelow,
         PalettePageAbove,
         PalettePageBelow,
+        ShowShortcuts,
     ]
 );
 
@@ -908,144 +910,233 @@ const BACK_KEY: &str = "back";
 
 const MENU_KEY: &str = "menu";
 
-fn answering_to_the_keys_a_keyboard_carries() -> Vec<KeyBinding> {
+fn answering_to_the_keys_a_keyboard_carries() -> Vec<Entry> {
+    let anywhere = Where::Anywhere;
+
     vec![
-        KeyBinding::new(PLAY_KEY, TogglePlayPause, None),
-        KeyBinding::new(PAUSE_KEY, Pause, None),
-        KeyBinding::new(STOP_KEY, Stop, None),
-        KeyBinding::new(NEXT_TRACK_KEY, Next, None),
-        KeyBinding::new(PREVIOUS_TRACK_KEY, Previous, None),
-        KeyBinding::new(FORWARD_KEY, Next, None),
-        KeyBinding::new(BACK_KEY, Previous, None),
+        Entry::fixed(PLAY_KEY, TogglePlayPause, anywhere),
+        Entry::fixed(PAUSE_KEY, Pause, anywhere),
+        Entry::fixed(STOP_KEY, Stop, anywhere),
+        Entry::fixed(NEXT_TRACK_KEY, Next, anywhere),
+        Entry::fixed(PREVIOUS_TRACK_KEY, Previous, anywhere),
+        Entry::fixed(FORWARD_KEY, Next, anywhere),
+        Entry::fixed(BACK_KEY, Previous, anywhere),
     ]
 }
 
-fn answering_as_a_mac_expects() -> Vec<KeyBinding> {
+fn answering_as_a_mac_expects() -> Vec<Entry> {
+    let anywhere = Where::Anywhere;
+
     vec![
-        KeyBinding::new("cmd-h", Hide, None),
-        KeyBinding::new("alt-cmd-h", HideOthers, None),
-        KeyBinding::new("cmd-m", Minimise, None),
-        KeyBinding::new("cmd-w", CloseTheWindow, None),
-        KeyBinding::new("ctrl-cmd-f", ToggleFullScreen, None),
-        KeyBinding::new("cmd-enter", TogglePlayPause, None),
+        Entry::fixed("cmd-h", Hide, anywhere),
+        Entry::fixed("alt-cmd-h", HideOthers, anywhere),
+        Entry::fixed("cmd-m", Minimise, anywhere),
+        Entry::fixed("cmd-w", CloseTheWindow, anywhere),
+        Entry::of(
+            KeyAction::FullScreen,
+            "ctrl-cmd-f",
+            ToggleFullScreen,
+            anywhere,
+        ),
+        Entry::of(KeyAction::PlayPause, "cmd-enter", TogglePlayPause, anywhere),
     ]
 }
 
-fn answering_anywhere(system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_anywhere(system: OperatingSystem) -> Vec<Entry> {
+    let anywhere = Where::Anywhere;
+
     vec![
-        KeyBinding::new(chord!(next_anywhere).on(system), Next, None),
-        KeyBinding::new(chord!(previous_anywhere).on(system), Previous, None),
-        KeyBinding::new(chord!(find).on(system), FocusSearch, None),
-        KeyBinding::new(chord!(command_palette).on(system), OpenCommandPalette, None),
-        KeyBinding::new("tab", ReachNext, None),
-        KeyBinding::new("shift-tab", ReachPrevious, None),
-        KeyBinding::new(chord!(next_pane).on(system), NextPane, None),
-        KeyBinding::new(chord!(previous_pane).on(system), PreviousPane, None),
-        KeyBinding::new(chord!(find_a_setting).on(system), FocusFilter, None),
-        KeyBinding::new(chord!(listen).on(system), Listen, None),
-        KeyBinding::new(chord!(quit).on(system), Quit, None),
+        Entry::of(
+            KeyAction::Next,
+            chord!(next_anywhere).on(system),
+            Next,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::Previous,
+            chord!(previous_anywhere).on(system),
+            Previous,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::Search,
+            chord!(find).on(system),
+            FocusSearch,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::CommandPalette,
+            chord!(command_palette).on(system),
+            OpenCommandPalette,
+            anywhere,
+        ),
+        Entry::fixed("tab", ReachNext, anywhere),
+        Entry::fixed("shift-tab", ReachPrevious, anywhere),
+        Entry::fixed(chord!(next_pane).on(system), NextPane, anywhere),
+        Entry::fixed(chord!(previous_pane).on(system), PreviousPane, anywhere),
+        Entry::of(
+            KeyAction::Settings,
+            chord!(find_a_setting).on(system),
+            FocusFilter,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::Listen,
+            chord!(listen).on(system),
+            Listen,
+            anywhere,
+        ),
+        Entry::fixed(chord!(quit).on(system), Quit, anywhere),
     ]
 }
 
-fn answering_away_from_a_field(typed: Option<&str>, system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_away_from_a_field(system: OperatingSystem) -> Vec<Entry> {
+    let away = Where::AwayFromAField;
+
     vec![
-        KeyBinding::new(chord!(play_pause).on(system), PlayPauseUnlessTyping, typed),
-        KeyBinding::new(chord!(stop).on(system), Stop, typed),
-        KeyBinding::new(chord!(seek).on(system), SeekForward, typed),
-        KeyBinding::new(chord!(seek_back).on(system), SeekBackward, typed),
-        KeyBinding::new(chord!(seek_further).on(system), SeekFurtherForward, typed),
-        KeyBinding::new(
+        Entry::of(
+            KeyAction::PlayPause,
+            chord!(play_pause).on(system),
+            PlayPauseUnlessTyping,
+            away,
+        ),
+        Entry::of(KeyAction::Stop, chord!(stop).on(system), Stop, away),
+        Entry::fixed(chord!(seek).on(system), SeekForward, away),
+        Entry::fixed(chord!(seek_back).on(system), SeekBackward, away),
+        Entry::of(
+            KeyAction::SeekFurtherForward,
+            chord!(seek_further).on(system),
+            SeekFurtherForward,
+            away,
+        ),
+        Entry::of(
+            KeyAction::SeekFurtherBack,
             chord!(seek_further_back).on(system),
             SeekFurtherBackward,
-            typed,
+            away,
         ),
-        KeyBinding::new(chord!(mute).on(system), ToggleMute, typed),
-        KeyBinding::new(chord!(queue).on(system), ToggleQueue, typed),
-        KeyBinding::new(chord!(hold_the_picture).on(system), HoldThePicture, typed),
-        KeyBinding::new(chord!(next).on(system), Next, typed),
-        KeyBinding::new(chord!(previous).on(system), Previous, typed),
-        KeyBinding::new(chord!(shuffle).on(system), ToggleShuffle, typed),
-        KeyBinding::new(chord!(repeat).on(system), CycleRepeat, typed),
-        KeyBinding::new(chord!(louder).on(system), VolumeUp, typed),
-        KeyBinding::new(chord!(quieter).on(system), VolumeDown, typed),
-        KeyBinding::new(chord!(reach_above).on(system), ReachAbove, typed),
-        KeyBinding::new(chord!(reach_below).on(system), ReachBelow, typed),
-        KeyBinding::new(chord!(widen_above).on(system), WidenAbove, typed),
-        KeyBinding::new(chord!(widen_below).on(system), WidenBelow, typed),
-        KeyBinding::new(chord!(reach_first).on(system), ReachFirst, typed),
-        KeyBinding::new(chord!(reach_last).on(system), ReachLast, typed),
-        KeyBinding::new(chord!(reach_page_above).on(system), ReachPageAbove, typed),
-        KeyBinding::new(chord!(reach_page_below).on(system), ReachPageBelow, typed),
-        KeyBinding::new(chord!(reach_everything).on(system), ReachEverything, typed),
-        KeyBinding::new(chord!(choose_reached).on(system), ChooseReached, typed),
-        KeyBinding::new(chord!(hop_above).on(system), HopAbove, typed),
-        KeyBinding::new(chord!(hop_below).on(system), HopBelow, typed),
-        KeyBinding::new(chord!(drop_reached).on(system), DropReached, typed),
-        KeyBinding::new(chord!(raise_row).on(system), RaiseRow, typed),
-        KeyBinding::new(chord!(lower_row).on(system), LowerRow, typed),
-        KeyBinding::new(chord!(play_reached).on(system), PlayReached, typed),
-        KeyBinding::new(chord!(open_menu).on(system), OpenTheMenu, typed),
-        KeyBinding::new(MENU_KEY, OpenTheMenu, typed),
-        KeyBinding::new(chord!(undo).on(system), UndoEdit, typed),
-        KeyBinding::new(chord!(redo).on(system), RedoEdit, typed),
-        KeyBinding::new(chord!(redo_also).on(system), RedoEdit, typed),
-        KeyBinding::new(chord!(paste).on(system), PasteAway, typed),
+        Entry::of(KeyAction::Mute, chord!(mute).on(system), ToggleMute, away),
+        Entry::of(
+            KeyAction::Queue,
+            chord!(queue).on(system),
+            ToggleQueue,
+            away,
+        ),
+        Entry::fixed(chord!(hold_the_picture).on(system), HoldThePicture, away),
+        Entry::of(KeyAction::Next, chord!(next).on(system), Next, away),
+        Entry::of(
+            KeyAction::Previous,
+            chord!(previous).on(system),
+            Previous,
+            away,
+        ),
+        Entry::of(
+            KeyAction::Shuffle,
+            chord!(shuffle).on(system),
+            ToggleShuffle,
+            away,
+        ),
+        Entry::of(
+            KeyAction::Repeat,
+            chord!(repeat).on(system),
+            CycleRepeat,
+            away,
+        ),
+        Entry::of(KeyAction::Louder, chord!(louder).on(system), VolumeUp, away),
+        Entry::of(
+            KeyAction::Quieter,
+            chord!(quieter).on(system),
+            VolumeDown,
+            away,
+        ),
+        Entry::fixed(chord!(reach_above).on(system), ReachAbove, away),
+        Entry::fixed(chord!(reach_below).on(system), ReachBelow, away),
+        Entry::fixed(chord!(widen_above).on(system), WidenAbove, away),
+        Entry::fixed(chord!(widen_below).on(system), WidenBelow, away),
+        Entry::fixed(chord!(reach_first).on(system), ReachFirst, away),
+        Entry::fixed(chord!(reach_last).on(system), ReachLast, away),
+        Entry::fixed(chord!(reach_page_above).on(system), ReachPageAbove, away),
+        Entry::fixed(chord!(reach_page_below).on(system), ReachPageBelow, away),
+        Entry::fixed(chord!(reach_everything).on(system), ReachEverything, away),
+        Entry::fixed(chord!(choose_reached).on(system), ChooseReached, away),
+        Entry::fixed(chord!(hop_above).on(system), HopAbove, away),
+        Entry::fixed(chord!(hop_below).on(system), HopBelow, away),
+        Entry::fixed(chord!(drop_reached).on(system), DropReached, away),
+        Entry::fixed(chord!(raise_row).on(system), RaiseRow, away),
+        Entry::fixed(chord!(lower_row).on(system), LowerRow, away),
+        Entry::fixed(chord!(play_reached).on(system), PlayReached, away),
+        Entry::fixed(chord!(open_menu).on(system), OpenTheMenu, away),
+        Entry::fixed(MENU_KEY, OpenTheMenu, away),
+        Entry::fixed(chord!(undo).on(system), UndoEdit, away),
+        Entry::fixed(chord!(redo).on(system), RedoEdit, away),
+        Entry::fixed(chord!(redo_also).on(system), RedoEdit, away),
+        Entry::fixed(chord!(paste).on(system), PasteAway, away),
+        Entry::of(
+            KeyAction::Shortcuts,
+            chord!(shortcuts).on(system),
+            ShowShortcuts,
+            away,
+        ),
     ]
 }
 
-fn answering_where_the_caret_is(
-    on_a_control: Option<&str>,
-    system: OperatingSystem,
-) -> Vec<KeyBinding> {
-    let outside_the_palette = format!("{SEARCH_CONTEXT} && !{PALETTE_CONTEXT}");
+fn answering_where_the_caret_is(system: OperatingSystem) -> Vec<Entry> {
+    let in_a_field = Where::InAField;
+    let on_a_control = Where::OnAControl;
 
     vec![
-        KeyBinding::new(chord!(leave).on(system), LeaveSearch, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("down", GoToTheResults, Some(&outside_the_palette)),
-        KeyBinding::new("tab", TabOnward, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("space", PressControl, on_a_control),
-        KeyBinding::new("enter", PressControl, on_a_control),
-        KeyBinding::new("escape", LeaveControl, on_a_control),
+        Entry::fixed(chord!(leave).on(system), LeaveSearch, in_a_field),
+        Entry::fixed("down", GoToTheResults, Where::InTheSearchBox),
+        Entry::fixed("tab", TabOnward, in_a_field),
+        Entry::fixed("space", PressControl, on_a_control),
+        Entry::fixed("enter", PressControl, on_a_control),
+        Entry::fixed("escape", LeaveControl, on_a_control),
     ]
 }
 
-fn answering_on_a_band(on_a_band: Option<&str>, system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_on_a_band(system: OperatingSystem) -> Vec<Entry> {
+    let on_a_band = Where::OnABand;
+
     vec![
-        KeyBinding::new(chord!(band_higher).on(system), BandHigher, on_a_band),
-        KeyBinding::new(chord!(band_lower).on(system), BandLower, on_a_band),
-        KeyBinding::new(chord!(band_louder).on(system), BandLouder, on_a_band),
-        KeyBinding::new(chord!(band_quieter).on(system), BandQuieter, on_a_band),
-        KeyBinding::new(chord!(band_narrower).on(system), BandNarrower, on_a_band),
-        KeyBinding::new(chord!(band_wider).on(system), BandWider, on_a_band),
+        Entry::fixed(chord!(band_higher).on(system), BandHigher, on_a_band),
+        Entry::fixed(chord!(band_lower).on(system), BandLower, on_a_band),
+        Entry::fixed(chord!(band_louder).on(system), BandLouder, on_a_band),
+        Entry::fixed(chord!(band_quieter).on(system), BandQuieter, on_a_band),
+        Entry::fixed(chord!(band_narrower).on(system), BandNarrower, on_a_band),
+        Entry::fixed(chord!(band_wider).on(system), BandWider, on_a_band),
     ]
 }
 
-fn answering_on_a_rail(on_a_rail: Option<&str>, system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_on_a_rail(system: OperatingSystem) -> Vec<Entry> {
+    let on_a_rail = Where::OnARail;
+
     vec![
-        KeyBinding::new(chord!(rail_on).on(system), RailOn, on_a_rail),
-        KeyBinding::new(chord!(rail_back).on(system), RailBack, on_a_rail),
-        KeyBinding::new(chord!(rail_up).on(system), RailOn, on_a_rail),
-        KeyBinding::new(chord!(rail_down).on(system), RailBack, on_a_rail),
+        Entry::fixed(chord!(rail_on).on(system), RailOn, on_a_rail),
+        Entry::fixed(chord!(rail_back).on(system), RailBack, on_a_rail),
+        Entry::fixed(chord!(rail_up).on(system), RailOn, on_a_rail),
+        Entry::fixed(chord!(rail_down).on(system), RailBack, on_a_rail),
     ]
 }
 
-fn answering_in_the_order(in_the_order: Option<&str>, system: OperatingSystem) -> Vec<KeyBinding> {
+fn answering_in_the_order(system: OperatingSystem) -> Vec<Entry> {
+    let in_the_order = Where::InTheOrder;
+
     vec![
-        KeyBinding::new(chord!(order_above).on(system), OrderAbove, in_the_order),
-        KeyBinding::new(chord!(order_below).on(system), OrderBelow, in_the_order),
-        KeyBinding::new(chord!(order_first).on(system), OrderFirst, in_the_order),
-        KeyBinding::new(chord!(order_last).on(system), OrderLast, in_the_order),
-        KeyBinding::new(
+        Entry::fixed(chord!(order_above).on(system), OrderAbove, in_the_order),
+        Entry::fixed(chord!(order_below).on(system), OrderBelow, in_the_order),
+        Entry::fixed(chord!(order_first).on(system), OrderFirst, in_the_order),
+        Entry::fixed(chord!(order_last).on(system), OrderLast, in_the_order),
+        Entry::fixed(
             chord!(read_the_first_way).on(system),
             ReadTheFirstWay,
             in_the_order,
         ),
-        KeyBinding::new(
+        Entry::fixed(
             chord!(read_the_other_way).on(system),
             ReadTheOtherWay,
             in_the_order,
         ),
-        KeyBinding::new(
+        Entry::fixed(
             chord!(take_the_order).on(system),
             TakeTheOrder,
             in_the_order,
@@ -1053,33 +1144,42 @@ fn answering_in_the_order(in_the_order: Option<&str>, system: OperatingSystem) -
     ]
 }
 
-fn answering_in_the_palette(in_the_palette: Option<&str>) -> Vec<KeyBinding> {
+fn answering_in_the_palette() -> Vec<Entry> {
+    let in_the_palette = Where::InThePalette;
+
     vec![
-        KeyBinding::new("up", PaletteAbove, in_the_palette),
-        KeyBinding::new("down", PaletteBelow, in_the_palette),
-        KeyBinding::new("pageup", PalettePageAbove, in_the_palette),
-        KeyBinding::new("pagedown", PalettePageBelow, in_the_palette),
+        Entry::fixed("up", PaletteAbove, in_the_palette),
+        Entry::fixed("down", PaletteBelow, in_the_palette),
+        Entry::fixed("pageup", PalettePageAbove, in_the_palette),
+        Entry::fixed("pagedown", PalettePageBelow, in_the_palette),
     ]
 }
 
-pub(crate) fn bindings(system: OperatingSystem) -> Vec<KeyBinding> {
-    let away_from_search = format!("!{SEARCH_CONTEXT} && !{CONTROL_CONTEXT}");
-
-    let mut bindings = if system == OperatingSystem::Mac {
+pub(crate) fn entries(system: OperatingSystem) -> Vec<Entry> {
+    let mut entries = if system == OperatingSystem::Mac {
         answering_as_a_mac_expects()
     } else {
         answering_to_the_keys_a_keyboard_carries()
     };
 
-    bindings.extend(answering_anywhere(system));
-    bindings.extend(answering_away_from_a_field(Some(&away_from_search), system));
-    bindings.extend(answering_where_the_caret_is(Some(CONTROL_CONTEXT), system));
-    bindings.extend(answering_on_a_band(Some(BAND_CONTEXT), system));
-    bindings.extend(answering_on_a_rail(Some(RAIL_CONTEXT), system));
-    bindings.extend(answering_in_the_order(Some(ORDER_CONTEXT), system));
-    bindings.extend(answering_in_the_palette(Some(PALETTE_CONTEXT)));
-    bindings.extend(field::bindings(system));
-    bindings
+    entries.extend(answering_anywhere(system));
+    entries.extend(answering_away_from_a_field(system));
+    entries.extend(answering_where_the_caret_is(system));
+    entries.extend(answering_on_a_band(system));
+    entries.extend(answering_on_a_rail(system));
+    entries.extend(answering_in_the_order(system));
+    entries.extend(answering_in_the_palette());
+    entries.extend(
+        field::bindings(system)
+            .into_iter()
+            .map(|binding| Entry::within(binding, Where::InAField)),
+    );
+    entries
+}
+
+#[cfg(test)]
+pub(crate) fn bindings(system: OperatingSystem) -> Vec<gpui::KeyBinding> {
+    crate::keymap::Keymap::as_built(system).bindings()
 }
 
 pub const fn seek_step() -> i64 {
@@ -1318,7 +1418,7 @@ pub fn run(
             copying,
         });
         cx.set_reduce_motion(stored.reduced_motion);
-        cx.bind_keys(bindings(cx.platform_info().os));
+        crate::keymap::bind(&stored.keys, cx);
         crate::app_menu::lay_out(cx);
         cx.activate(true);
         act_on_the_bus(
@@ -1397,7 +1497,7 @@ pub(crate) fn sink_in_use<'s>(
 #[cfg(test)]
 mod tests {
     use ahash::AHashSet;
-    use gpui::{KeyBindingContextPredicate, KeyContext, Keystroke, Modifiers};
+    use gpui::{KeyBinding, KeyBindingContextPredicate, KeyContext, Keystroke, Modifiers};
     use resonate_core::{ChannelLayout, Frames, SampleFormat, SampleRate, StreamSpec, TrackId};
     use resonate_engine::PlaybackState;
 
@@ -1606,10 +1706,8 @@ mod tests {
 
     #[test]
     fn every_key_not_named_to_answer_anywhere_is_dead_while_a_caret_is_held() {
-        let away_from_search = format!("!{SEARCH_CONTEXT} && !{CONTROL_CONTEXT}");
-
         for system in SYSTEMS {
-            for binding in answering_away_from_a_field(Some(&away_from_search), system) {
+            for Entry { binding, .. } in answering_away_from_a_field(system) {
                 let keys = format!("{:?}", binding.keystrokes());
                 let predicate = binding.predicate().unwrap_or_else(|| {
                     panic!("{keys} is bound away from a field with no predicate")
@@ -1811,7 +1909,7 @@ mod tests {
     #[test]
     fn the_keys_that_answer_anywhere_are_the_ones_a_field_could_never_want() {
         for system in SYSTEMS {
-            for binding in answering_anywhere(system) {
+            for Entry { binding, .. } in answering_anywhere(system) {
                 assert!(
                     binding.predicate().is_none(),
                     "a key named to answer anywhere carries a predicate"

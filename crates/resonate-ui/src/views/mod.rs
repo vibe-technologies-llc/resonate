@@ -41,6 +41,7 @@ mod served;
 pub(crate) mod settings;
 mod sharing;
 mod sheets;
+mod shortcuts;
 pub(crate) mod slider;
 mod social;
 pub(crate) mod sorting;

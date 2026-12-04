@@ -22,6 +22,7 @@ mod fonts;
 mod format;
 mod held;
 mod icons;
+mod keymap;
 mod launcher;
 mod listening;
 mod lyrics;
@@ -52,6 +53,7 @@ pub use crate::{
     app::{Bus, Leaving, Lookups, PlayerModel, ResonateApp, run},
     equaliser::{Curve, EqualiserModel, Sounding},
     error::{Error, Result, WindowKind},
+    keymap::{ChordSpelling, KeyAction, KeyHolder, KeySpelling, Rebinding},
     launcher::{AppIcon, IconUndrawn, Launcher},
     listening::Listens,
     lyrics::{Look, LyricsModel},

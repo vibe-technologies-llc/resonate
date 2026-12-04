@@ -24,6 +24,7 @@ use crate::{
     app::Grain,
     clipboard, format,
     icons::{self, Icon},
+    keymap::{self, KeyAction},
     models::{Notice, Picture},
     motion::{self, HANDS_OVER, Handover},
     theme, toast,
@@ -364,7 +365,7 @@ impl RootView {
             .child(self.step(
                 "previous",
                 Icon::Previous,
-                words::transport::previous_hint(key!(previous)),
+                words::transport::previous_hint(keymap::hinted(KeyAction::Previous)),
                 Command::Previous,
                 cx,
             ))
@@ -372,7 +373,7 @@ impl RootView {
             .child(self.step(
                 "next",
                 Icon::Next,
-                words::transport::next_hint(key!(next)),
+                words::transport::next_hint(keymap::hinted(KeyAction::Next)),
                 Command::Next,
                 cx,
             ))
@@ -1301,20 +1302,20 @@ impl RootView {
 
         let hint = match (muted, wheeled) {
             (true, _) => words::transport::UnmuteHint {
-                louder: key!(louder),
-                mute: key!(mute),
+                louder: keymap::hinted(KeyAction::Louder),
+                mute: keymap::hinted(KeyAction::Mute),
             }
             .said(),
             (false, true) => words::transport::VolumeHintWheeled {
-                louder: key!(louder),
-                mute: key!(mute),
-                quieter: key!(quieter),
+                louder: keymap::hinted(KeyAction::Louder),
+                mute: keymap::hinted(KeyAction::Mute),
+                quieter: keymap::hinted(KeyAction::Quieter),
             }
             .said(),
             (false, false) => words::transport::VolumeHint {
-                louder: key!(louder),
-                mute: key!(mute),
-                quieter: key!(quieter),
+                louder: keymap::hinted(KeyAction::Louder),
+                mute: keymap::hinted(KeyAction::Mute),
+                quieter: keymap::hinted(KeyAction::Quieter),
             }
             .said(),
         };
@@ -1496,9 +1497,9 @@ impl RootView {
     fn play_button(&self, playing: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let glyph = if playing { Icon::Pause } else { Icon::Play };
         let saying = if playing {
-            words::transport::pause_hint(key!(play_pause))
+            words::transport::pause_hint(keymap::hinted(KeyAction::PlayPause))
         } else {
-            words::transport::play_hint(key!(play_pause))
+            words::transport::play_hint(keymap::hinted(KeyAction::PlayPause))
         };
 
         let button = div()
@@ -1535,9 +1536,9 @@ impl RootView {
             words::transport::queue(),
             Icon::Queue,
             if open {
-                words::transport::queue_open_hint(key!(queue))
+                words::transport::queue_open_hint(keymap::hinted(KeyAction::Queue))
             } else {
-                words::transport::queue_hint(key!(queue))
+                words::transport::queue_hint(keymap::hinted(KeyAction::Queue))
             },
             open,
         );
@@ -1810,17 +1811,21 @@ fn sleeping_says(sleeping: Option<Asleep>) -> &'static str {
 
 fn shuffling(shuffle: bool) -> String {
     if shuffle {
-        words::transport::shuffle_is_on(key!(shuffle))
+        words::transport::shuffle_is_on(keymap::hinted(KeyAction::Shuffle))
     } else {
-        words::transport::shuffle_is_off(key!(shuffle))
+        words::transport::shuffle_is_off(keymap::hinted(KeyAction::Shuffle))
     }
 }
 
 fn repeating(repeat: RepeatMode) -> String {
     match repeat {
-        RepeatMode::Off => words::transport::repeat_is_off(key!(repeat)),
-        RepeatMode::Queue => words::transport::repeating_the_queue(key!(repeat)),
-        RepeatMode::Track => words::transport::repeating_the_track(key!(repeat)),
+        RepeatMode::Off => words::transport::repeat_is_off(keymap::hinted(KeyAction::Repeat)),
+        RepeatMode::Queue => {
+            words::transport::repeating_the_queue(keymap::hinted(KeyAction::Repeat))
+        }
+        RepeatMode::Track => {
+            words::transport::repeating_the_track(keymap::hinted(KeyAction::Repeat))
+        }
     }
 }
 
@@ -1991,7 +1996,7 @@ mod tests {
                     node_of(&root.step(
                         "previous",
                         Icon::Previous,
-                        words::transport::previous_hint(key!(previous)),
+                        words::transport::previous_hint(keymap::hinted(KeyAction::Previous)),
                         Command::Previous,
                         cx,
                     )),
@@ -2000,7 +2005,7 @@ mod tests {
                     node_of(&root.step(
                         "next",
                         Icon::Next,
-                        words::transport::next_hint(key!(next)),
+                        words::transport::next_hint(keymap::hinted(KeyAction::Next)),
                         Command::Next,
                         cx,
                     )),

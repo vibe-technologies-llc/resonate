@@ -946,6 +946,7 @@ pub struct Stored {
     pub updates: Option<Arc<dyn Updates>>,
     pub check_for_updates: bool,
     pub update_dismissed: Option<String>,
+    pub keys: crate::Rebinding,
 }
 
 #[derive(Clone, Debug)]

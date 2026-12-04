@@ -32,6 +32,8 @@ pub(crate) const REPLACING_PANEL: &str = "replacing-panel";
 
 pub(crate) const PALETTE_PANEL: &str = "command-palette-panel";
 
+pub(crate) const SHORTCUTS_PANEL: &str = "shortcuts-panel";
+
 pub(crate) const KEEP_THE_TRACK: &str = "keep-the-track";
 
 pub(crate) const KEEP_THE_LOSSY_SONGS: &str = "keep-the-lossy-songs";
@@ -55,6 +57,7 @@ pub(crate) enum Sheet {
     Recording,
     Wrapped,
     Sharing,
+    Shortcuts,
     Ordering,
     CommandPalette,
     Menu,
@@ -81,6 +84,7 @@ impl Sheet {
             Self::Recording => Some(RECORD_PANEL),
             Self::Wrapped => Some(WRAPPED_PANEL),
             Self::Sharing => Some(SHARING_PANEL),
+            Self::Shortcuts => Some(SHORTCUTS_PANEL),
             Self::Ordering => Some(ORDER_PANEL),
             Self::CommandPalette => Some(PALETTE_PANEL),
             Self::Menu => None,
@@ -98,6 +102,7 @@ impl Sheet {
             Self::Recording => Welcome::Panel(RECORD_PANEL),
             Self::Wrapped => Welcome::Panel(WRAPPED_PANEL),
             Self::Sharing => Welcome::Panel(SHARING_PANEL),
+            Self::Shortcuts => Welcome::Panel(SHORTCUTS_PANEL),
             Self::Ordering => Welcome::Panel(ORDER_PANEL),
             Self::Naming | Self::Typing | Self::CommandPalette | Self::Menu => Welcome::Nowhere,
         }
@@ -188,6 +193,8 @@ impl RootView {
             Some(Sheet::Wrapped)
         } else if self.social.read(cx).sharing.is_some() {
             Some(Sheet::Sharing)
+        } else if self.shortcuts_open {
+            Some(Sheet::Shortcuts)
         } else if self.command_palette.read(cx).is_open() {
             Some(Sheet::CommandPalette)
         } else if self.orders(cx).ordering.is_some() {

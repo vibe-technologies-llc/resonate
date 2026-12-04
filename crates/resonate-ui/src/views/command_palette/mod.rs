@@ -1110,7 +1110,7 @@ fn footer_hint(glyph: &'static str, label: &'static str) -> Div {
         .child(label)
 }
 
-fn keycap(text: impl Into<SharedString>) -> Div {
+pub(crate) fn keycap(text: impl Into<SharedString>) -> Div {
     div()
         .flex()
         .flex_none()

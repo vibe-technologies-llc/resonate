@@ -593,6 +593,18 @@ Default: true.
 String: output, processing, equaliser, playback, library, filters, online, recognition,
 accounts, sync, desktop, appearance, window or about. Written by the window. The spellings
 enrichment and scrobbling, which earlier builds wrote, still read, as library and accounts.
+.TP
+.B keys
+Table. Binds the window's keys to its actions, each named by its spelling: play-pause, stop,
+next, previous, shuffle, repeat, mute, louder, quieter, seek-further-forward,
+seek-further-back, queue, search, listen, settings, full-screen, command-palette or shortcuts.
+Its value is a string naming one key and the keys held with it (ctrl-n, shift-f5, ?), secondary
+standing for Command on macOS and Control elsewhere, or an array of them; none, or an empty
+array, takes the action's keys away. The keys named replace those the action has as built. A key
+held with Control or Command answers wherever the caret is, any other only away from a text
+field. An action no key can be bound to, a key that does not read and a key bound to two actions
+that answer in one place are refused, naming what was refused, and every key stays as built.
+Press ? in the window for every key in force. Default: empty.
 .SH FILES
 .TP
 .I $XDG_CONFIG_HOME/resonate/config.toml

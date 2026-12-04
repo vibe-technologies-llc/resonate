@@ -350,6 +350,7 @@ impl RootView {
             browsing,
             command_palette,
             listening_open: false,
+            shortcuts_open: false,
             downloads_panel: cx.new(|_| DownloadsPanel::default()),
             deleting: None,
             replacing: None,
