@@ -662,6 +662,7 @@ impl RootView {
             Group::Metered => self.metered_group(cx),
             Group::Studies => self.studies_group(cx),
             Group::Lyrics => self.lyrics_group(cx),
+            Group::NewReleases => self.new_releases_group(cx),
             Group::Recognition => self.recognition_group(cx),
             Group::Listening => self.listening_group(cx),
             Group::Submitting => self.submitting_group(cx),

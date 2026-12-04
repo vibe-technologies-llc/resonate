@@ -231,6 +231,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         | Group::Metered
         | Group::Studies
         | Group::Lyrics
+        | Group::NewReleases
         | Group::Resuming
         | Group::Notifications
         | Group::Updates

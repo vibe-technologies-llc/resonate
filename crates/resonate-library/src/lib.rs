@@ -40,6 +40,7 @@ mod m3u;
 mod meant;
 mod model;
 mod moves;
+mod new_releases;
 mod numerals;
 mod offered;
 mod organise;
@@ -192,6 +193,11 @@ pub use crate::{
         Missing, MissingTrack, NamedPlaylist, Playing, Playlist, PlaylistEntry, PlaylistFormat,
         PortraitWanted, Pruned, ReleaseDetail, Released, Track, TrackToAsk, Unfinished,
         UnheldRelease, VaultObject, Want,
+    },
+    new_releases::{
+        A_LATE_ENTRY_STAYS_NEW_FOR, NEW_RELEASES_ASKED_AGAIN_AFTER, NEW_RELEASES_LISTED_AT_MOST,
+        NewFrom, NewRelease, NewReleasesHandle, NewReleasesOptions, NewReleasesProgress,
+        NewReleasesStats, NewReleasesSummary,
     },
     organise::{
         Companion, DEFAULT_LAYOUT, Field, Layout, Move, Named, Naming, OrganiseOptions,

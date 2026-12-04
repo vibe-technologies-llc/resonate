@@ -300,7 +300,10 @@ and its zone's id and sends every command through `Zones::send` (`audio.md`).
   `Mpris::teller` hands out a `Teller`, a bounded (4) channel of `Told` the poll drains to the
   desktop thread as `Errand::Tell`, weighed by the same `Telling::of`, raised under its own
   `replaces_id` with no transport buttons. The window never sees the bus: `listen::in_the_window`
-  (binary) builds `resonate_ui::Listens` with a `tell` closure over the `Teller`.
+  (binary) builds `resonate_ui::Listens` with a `tell` closure over the `Teller`. New releases
+  found by the window's look go the same way (`new_releases::told_in_the_window` builds the
+  `Consulted`'s `TellsOfNew`): one notice per look, naming the artist where one artist's releases
+  are all it found, else the count, with the first few titles as its body.
 
 ## Headsets
 

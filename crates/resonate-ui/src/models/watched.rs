@@ -12,7 +12,8 @@ use gpui::{App, AsyncApp, WeakEntity};
 use resonate_core::{AlbumId, ArtistId, PlaylistId};
 use resonate_library::{
     AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, ArtistTotals, FromTheLink, Library, Missing,
-    Playlist, Reference, RootsWatch, ScanHandle, ScanOptions, TrackQuery, Upkeep, Window,
+    NEW_RELEASES_LISTED_AT_MOST, Playlist, Reference, RootsWatch, ScanHandle, ScanOptions,
+    TrackQuery, Upkeep, Window,
 };
 
 use super::{
@@ -592,6 +593,9 @@ pub(super) fn standing(
             false => None,
         },
         suggestions: library.suggestions()?,
+        new_releases: library
+            .new_releases(Some(NEW_RELEASES_LISTED_AT_MOST))?
+            .into(),
         roots: library.roots()?,
         hidden: library.hidden_tracks(HIDDEN_LISTED_AT_MOST)?,
     })

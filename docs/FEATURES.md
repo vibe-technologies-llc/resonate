@@ -8,6 +8,10 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   pitch kept or moved (`Command::SetSpeed`, `Command::SetSpeedPitch`), and the desktop offers it on
   the transport, but the Android boundary passes neither, the Compose player draws no control and
   `MediaSession` answers no `setPlaybackSpeed`
+- [M · 0.21.0] The phones are never told what a held artist has newly released: the desktop asks
+  MusicBrainz now and then (`look_for_new_releases`) and shelves what it finds under Suggestions,
+  but the boundary passes neither the look nor the release found, so Android and iOS show no *New
+  releases* shelf and raise no notice
 - [M · blocked: hardware] Android offers no DoP: a marked stream needs the USB bit-perfect mixer at a
   32-bit word (Oboe-rs has no packed 24-bit one) and a DAC that decodes it to prove the markers
   arrive untouched
@@ -17,6 +21,10 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   pitch kept or moved, and the desktop offers it on the transport, but the iOS boundary passes
   neither, the SwiftUI player draws no control and `MPRemoteCommandCenter`'s
   `changePlaybackRateCommand` is left off
+- [M · 0.21.0] The phones are never told what a held artist has newly released: the desktop asks
+  MusicBrainz now and then (`look_for_new_releases`) and shelves what it finds under Suggestions,
+  but the boundary passes neither the look nor the release found, so Android and iOS show no *New
+  releases* shelf and raise no notice
 - [L · blocked: xtool] The iOS icon has no appearance variants of its own: Dark, Clear and Tinted
   come from a compiled `Assets.car` (an `AppIcon` set with dark and tinted renditions, or an Icon
   Composer `.icon`, whichever `actool` compiles, which only Xcode has), and xtool 1.24 turns
@@ -142,11 +150,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   has no way to take a picture back out
 
 ## Providers and network
-- [L · 0.20.0] Nothing tells the listener an artist they hold has released something new: the
-  artist pages browse an artist's release groups when opened, but no pass asks MusicBrainz now and
-  then for release groups first released since the last asking, for every artist the catalog holds
-  (or only favourites), behind the online and metered gates; what it finds is a *New* strip and a
-  notice, each release offered to `wants`
 - [L · blocked: Apple] An Apple Music library cannot be synced: reading a listener's library and
   playlists needs a MusicKit developer token, issued only to a paid Apple Developer membership, and
   a user token only Apple's own sign-in hands out, which neither the desktop nor Android can show;

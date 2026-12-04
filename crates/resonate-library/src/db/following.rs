@@ -347,6 +347,8 @@ impl Library {
 
         let Uncovered { wanted, covering } = self.want_from_landed(&landed, &recordings, &[])?;
         let wanted: AHashMap<Mbid, WantId> = wanted.into_iter().collect();
+
+        self.new_release_offered(group)?;
         Ok(Uncovered {
             wanted: songs
                 .into_iter()

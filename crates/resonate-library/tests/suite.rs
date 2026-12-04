@@ -30,6 +30,7 @@ mod landing;
 mod links;
 mod lists;
 mod lossless;
+mod new_releases;
 mod organise;
 mod passes;
 mod playlists;

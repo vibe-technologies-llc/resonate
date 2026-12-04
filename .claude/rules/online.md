@@ -187,6 +187,10 @@ pin each byte.
   browses narrowed to `DISCOGRAPHY_KINDS`, `BROWSE_PAGE` per page up to `GROUPS_AT_MOST`; the rest
   is `Discography::unread` (a `from` reads the next stretch). Secondary types stay the library's
   `worth_keeping` alone; this crate keeps every group handed.
+  The look for new releases asks it once an artist (`library.md`'s *New releases*), and a test
+  serves it over loopback (`an_artists_release_groups_are_browsed_whole_with_each_first_release_date`,
+  `a_metered_connection_or_one_switched_off_asks_nothing_of_an_artists_release_groups`) through the
+  test-only `Client::answering_at`, which points every host at the server.
 - **A group's songs come off its official pressings, one request** (`releases_of_group`, at most
   `PRESSINGS_READ`; unmappable pressing left out). The browse caps a page at 500 tracks, so a box
   set answers fewer pressings, never none. Which pressing speaks for the group: the library's

@@ -76,7 +76,7 @@ const RECORDING_MAY_DIFFER_BY: Duration = Duration::from_secs(5);
 
 const A_VIDEO_MAY_RUN_LONGER_THAN_ITS_SONG_BY: Duration = Duration::from_secs(240);
 
-const VARIOUS_ARTISTS: &str = "89ad4ac3-39f7-470e-963a-56509c546377";
+pub(crate) const VARIOUS_ARTISTS: &str = "89ad4ac3-39f7-470e-963a-56509c546377";
 
 const VARIOUS_ARTISTS_NAMED: &str = "Various Artists";
 

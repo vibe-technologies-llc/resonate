@@ -183,3 +183,4 @@ not-in-library-releases = Hors bibliothèque · { $count ->
     [one] { $count } sortie
    *[other] { $count } sorties
 }
+dismiss-new-release-hint = Écarter cette parution, qui n’est plus montrée comme nouvelle

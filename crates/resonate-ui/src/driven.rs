@@ -526,6 +526,8 @@ impl Driven {
                     reference: reference.clone(),
                     fingerprinters,
                     lookups,
+                    musicbrainz_itself: reference.clone(),
+                    tell_of_new: Arc::new(|_| {}),
                 },
                 reference,
                 scrobblers: None,

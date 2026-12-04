@@ -47,6 +47,7 @@ pub enum Named {
     MissingTrack,
     WantedTrack,
     UnheldRelease,
+    NewRelease,
 }
 
 impl fmt::Display for Named {
@@ -57,6 +58,7 @@ impl fmt::Display for Named {
             Self::MissingTrack => "missing track",
             Self::WantedTrack => "wanted track",
             Self::UnheldRelease => "release not held",
+            Self::NewRelease => "new release",
         })
     }
 }
@@ -829,6 +831,7 @@ const fn pass_named(pass: PassKind) -> &'static str {
         PassKind::TakeIn => "copy into the music folder",
         PassKind::Weigh => "check of the vault",
         PassKind::Recompress => "re-compression",
+        PassKind::NewReleases => "look for new releases",
     }
 }
 

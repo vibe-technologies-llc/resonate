@@ -53,3 +53,4 @@ queued-many-for-download = { $count ->
 explore-download-song = Télécharger { $title }
 explore-downloaded-song = Demande { $title } pour téléchargement
 explore-queue-hint = Ajouter cette liste de lecture à la file d’attente
+new-releases = Nouveautés

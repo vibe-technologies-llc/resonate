@@ -436,6 +436,8 @@ pub struct Online {
     pub download_on_metered: bool,
     pub studies: bool,
     pub lyrics: bool,
+    pub new_releases: bool,
+    pub new_releases_favourites_only: bool,
     pub acoustid_key: String,
     pub audd_token: String,
     pub listenbrainz_token: String,
@@ -540,6 +542,8 @@ impl fmt::Debug for Online {
             download_on_metered,
             studies,
             lyrics,
+            new_releases,
+            new_releases_favourites_only,
             acoustid_key,
             audd_token,
             listenbrainz_token,
@@ -584,6 +588,8 @@ impl fmt::Debug for Online {
             .field("download_on_metered", download_on_metered)
             .field("studies", studies)
             .field("lyrics", lyrics)
+            .field("new_releases", new_releases)
+            .field("new_releases_favourites_only", new_releases_favourites_only)
             .field("acoustid_key", &withheld(acoustid_key))
             .field("audd_token", &withheld(audd_token))
             .field("listenbrainz_token", &withheld(listenbrainz_token))

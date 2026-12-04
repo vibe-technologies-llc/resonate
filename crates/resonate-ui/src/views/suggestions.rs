@@ -9,8 +9,8 @@ use gpui::{
 use resonate_core::AlbumId;
 use resonate_engine::Placement;
 use resonate_library::{
-    ExploreOffer, Library, MixEntry, PICTURED_BY_AT_MOST, Reason, SavedQuery, Search, Suggestion,
-    SuggestionKind, Track, TrackQuery,
+    ExploreOffer, Library, MixEntry, NewRelease, PICTURED_BY_AT_MOST, Reason, SavedQuery, Search,
+    Suggestion, SuggestionKind, Track, TrackQuery,
 };
 
 use crate::{
@@ -44,6 +44,7 @@ pub(crate) struct SuggestionsPane {
     shelves: ScrollHandle,
     rows: UniformListScrollHandle,
     offered: Arc<[Suggestion]>,
+    fresh: Arc<[NewRelease]>,
     opened: Option<Previewed>,
     _previewing: Task<()>,
     explore: explore::ExplorePane,
@@ -62,6 +63,7 @@ impl SuggestionsPane {
             shelves: ScrollHandle::new(),
             rows: UniformListScrollHandle::default(),
             offered: Arc::default(),
+            fresh: Arc::default(),
             opened: None,
             _previewing: Task::ready(()),
             explore: explore::ExplorePane::default(),
@@ -76,11 +78,19 @@ impl SuggestionsPane {
     }
 
     fn take_what_landed(&mut self, library: &Entity<LibraryModel>, cx: &mut Context<Self>) {
-        let Some(offered) = library.update(cx, |library, _| library.take_the_offers()) else {
-            return;
-        };
+        let (offered, fresh) = library.update(cx, |library, _| {
+            (library.take_the_offers(), library.take_the_new_releases())
+        });
 
-        self.offered = offered;
+        if offered.is_none() && fresh.is_none() {
+            return;
+        }
+        if let Some(offered) = offered {
+            self.offered = offered;
+        }
+        if let Some(fresh) = fresh {
+            self.fresh = fresh;
+        }
         cx.notify();
     }
 
@@ -180,6 +190,7 @@ impl RootView {
     pub(crate) fn suggestions_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let pane = self.suggestions.read(cx);
         let offered = Arc::clone(&pane.offered);
+        let fresh = Arc::clone(&pane.fresh);
         let opened = pane.opened.clone();
         let scroll = pane.shelves.clone();
         let has_explore_playlist = pane.explore.opened_playlist().is_some();
@@ -198,7 +209,7 @@ impl RootView {
             return self.opened_suggestion(&suggestion, &opened.tracks, cx);
         }
 
-        let nothing = offered.is_empty();
+        let nothing = offered.is_empty() && fresh.is_empty();
         let explore = self.explore_enabled(cx);
 
         let mut shelves = div()
@@ -214,6 +225,10 @@ impl RootView {
             .track_scroll(&scroll);
         let shelved = in_shelf_order(&offered);
         let mut explore_placed = false;
+
+        if !fresh.is_empty() {
+            shelves = shelves.child(self.new_releases_shelf(&fresh, cx));
+        }
 
         for kind in SuggestionKind::ALL {
             let cards: Vec<AnyElement> = shelved
@@ -283,6 +298,28 @@ impl RootView {
                 )
             })
             .into_any_element()
+    }
+
+    fn new_releases_shelf(&self, fresh: &[NewRelease], cx: &mut Context<Self>) -> Div {
+        let side = self.grid_side();
+
+        div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(kit::group_title(words::suggestions::new_releases()).flex_none())
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .content_start()
+                    .gap(px(theme::grid_gap()))
+                    .children(
+                        fresh
+                            .iter()
+                            .map(|release| self.new_release_cell(release, side, cx)),
+                    ),
+            )
     }
 
     fn suggestion_card(

@@ -183,3 +183,4 @@ not-in-library-releases = Not in your library · { $count ->
     [one] { $count } release
    *[other] { $count } releases
 }
+dismiss-new-release-hint = Dismiss this release, so it is not shown as new again

@@ -372,6 +372,8 @@ pub struct Client {
     metered: Gate,
     standing: Standing,
     cancelled: Option<Arc<AtomicBool>>,
+    #[cfg(test)]
+    answering_at: Option<String>,
 }
 
 impl Default for Client {
@@ -407,7 +409,25 @@ impl Client {
             metered: Gate::open(),
             standing: Standing::Listener,
             cancelled: None,
+            #[cfg(test)]
+            answering_at: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn answering_at(mut self, base: String) -> Self {
+        self.answering_at = Some(base);
+        self
+    }
+
+    #[cfg(test)]
+    fn base_of(&self, host: Host) -> &str {
+        self.answering_at.as_deref().unwrap_or(host.base())
+    }
+
+    #[cfg(not(test))]
+    fn base_of(&self, host: Host) -> &'static str {
+        host.base()
     }
 
     pub fn yielding(&self) -> Self {
@@ -419,6 +439,8 @@ impl Client {
             metered: self.metered.clone(),
             standing: Standing::Yielding,
             cancelled: self.cancelled.clone(),
+            #[cfg(test)]
+            answering_at: self.answering_at.clone(),
         }
     }
 
@@ -468,7 +490,7 @@ impl Client {
         path_and_query: &str,
         largest: usize,
     ) -> Result<Option<T>> {
-        let url = format!("{}{path_and_query}", host.base());
+        let url = format!("{}{path_and_query}", self.base_of(host));
         let Some(bytes) = self.bytes(host, op, &url, largest)? else {
             return Ok(None);
         };

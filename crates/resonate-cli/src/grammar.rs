@@ -1235,6 +1235,46 @@ pub struct WantsArgs {
 }
 
 #[derive(Debug, Args)]
+#[command(group(ArgGroup::new("acting").args(["want", "dismiss"])))]
+pub struct NewArgs {
+    #[arg(
+        long,
+        conflicts_with = "acting",
+        help = words::grammar::new_args_look()
+    )]
+    pub look: bool,
+
+    #[arg(
+        long,
+        requires = "look",
+        help = words::grammar::new_args_favourites()
+    )]
+    pub favourites: bool,
+
+    #[arg(
+        long,
+        value_name = "TITLE",
+        help = words::grammar::new_args_want()
+    )]
+    pub want: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "TITLE",
+        help = words::grammar::new_args_dismiss()
+    )]
+    pub dismiss: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "NAME",
+        requires = "acting",
+        help = words::grammar::new_args_artist()
+    )]
+    pub artist: Option<String>,
+}
+
+#[derive(Debug, Args)]
 #[command(group(ArgGroup::new("browsing").args(["artist", "album", "mix", "search", "favour", "unfavour"])))]
 pub struct BrowsingArgs {
     #[arg(
@@ -1390,6 +1430,11 @@ pub enum Sub {
         subcommand
     )]
     Party(PartyWanted),
+
+    #[command(
+        about = words::grammar::sub_new()
+    )]
+    New(NewArgs),
 
     #[command(
         about = words::grammar::sub_missing()

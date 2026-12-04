@@ -384,6 +384,7 @@ impl LibraryModel {
                 self.landed.heard = Some(heard);
             }
             self.landed.offered = Some(standing.suggestions);
+            self.landed.fresh = Some(standing.new_releases);
             self.roots = standing.roots;
             if self.hidden.as_ref() != &standing.hidden {
                 self.hidden = Arc::new(standing.hidden);

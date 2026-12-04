@@ -47,6 +47,7 @@ mod missing;
 mod mpris;
 #[cfg(feature = "online")]
 mod musicbrainz;
+mod new_releases;
 mod offer;
 mod offering;
 mod online;
@@ -368,6 +369,7 @@ fn run() -> Result<()> {
             },
         ),
         Some(Sub::Wants(args)) => wanting::run(&open_library(&cli, &config)?, args),
+        Some(Sub::New(args)) => new_releases::run(&open_library(&cli, &config)?, &config, args),
         Some(Sub::Sync(args)) => synced(&cli, &config, args),
         Some(Sub::Shared(args)) => shared(&cli, &config, args),
         Some(Sub::Party(wanted)) => party_asked(&cli, &config, wanted),

@@ -1866,6 +1866,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `resonate-core::CivilDate` of the day `Calendar::local` puts each bar's midnight on (the calendar
   history buckets plays by); `Chart::in_calendar` takes one so tests hold the axis to UTC and a zone
   east of it (`a_day_is_dated_in_the_listeners_calendar_rather_than_greenwichs`).
+- **New releases head Suggestions.** What the look for new releases found and nobody has held,
+  wanted or dismissed (`library.md`'s *New releases*) lands with the standing as `take_the_new_releases`
+  and is drawn above every other shelf under *New releases*: each a `new_release_cell`, the not-held
+  album cell with the artist, the kind and the day it came out (the year where MusicBrainz names no
+  day) under the title, its cover from the Cover Art Archive dimmed where there is one, the
+  download mark wanting it whole (`want_album`) and a close mark in its corner dismissing it
+  (`dismiss_new_release`). A pane holding only new releases is not empty.
 - **Suggestions: shelves by kind; a card opens onto what it would hold.** `SuggestionKind::ALL` groups
   cards under *Made for you*, *Rediscover*, *From your listening*, *Eras*, *Genres*, *Artists*, *Sound*, each a `kit::group_title` over a
   wrapping row. **A card is a cover cell, not a boxed card with buttons**: the mosaic at

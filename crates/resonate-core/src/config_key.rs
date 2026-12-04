@@ -125,6 +125,8 @@ keys! {
     DownloadOnMetered = "download-on-metered", on;
     Study = "study", on;
     FetchLyrics = "fetch-lyrics", on;
+    NewReleases = "new-releases", on;
+    NewReleasesFavouritesOnly = "new-releases-favourites-only", off;
     LyricsLanguageFromLocale = "lyrics-language-from-locale", off;
     IdentifyBySound = "identify-by-sound", off;
     Equaliser = "equaliser", off;

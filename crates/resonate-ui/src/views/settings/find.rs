@@ -292,6 +292,7 @@ pub(crate) enum Group {
     AfterScan,
     Metered,
     Lyrics,
+    NewReleases,
     Studies,
     Recognition,
     Listening,
@@ -330,7 +331,7 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 84] = [
+    pub(crate) const ALL: [Self; 85] = [
         Self::Device,
         Self::DeviceVolume,
         Self::SampleRate,
@@ -380,6 +381,7 @@ impl Group {
         Self::AfterScan,
         Self::Metered,
         Self::Lyrics,
+        Self::NewReleases,
         Self::Studies,
         Self::Recognition,
         Self::Listening,
@@ -889,6 +891,14 @@ impl Group {
                 hint: words::settings_find::lyrics_hint(),
                 also_called: words::settings_find::lyrics_lrclib_better_lyrics_betterlyrics_ttml(),
                 keys: &[ConfigKey::FetchLyrics, ConfigKey::LyricsLanguageFromLocale],
+            },
+            Self::NewReleases => Described {
+                category: Category::Online,
+                page: None,
+                title: words::settings_find::new_releases(),
+                hint: words::settings_find::new_releases_hint(),
+                also_called: words::settings_find::new_releases_also_called(),
+                keys: &[ConfigKey::NewReleases, ConfigKey::NewReleasesFavouritesOnly],
             },
             Self::Studies => Described {
                 category: Category::Recognition,

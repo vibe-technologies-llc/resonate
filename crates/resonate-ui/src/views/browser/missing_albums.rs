@@ -2,7 +2,7 @@ use gpui::{
     ClickEvent, Context, Div, FontWeight, SharedString, Stateful, Task, div, prelude::*, px, rgb,
 };
 use resonate_core::AlbumId;
-use resonate_library::{AlbumFound, AlbumNotHeld, Column, Lit, Mbid};
+use resonate_library::{AlbumFound, AlbumNotHeld, Column, Lit, Mbid, NewRelease};
 
 use super::{
     grid::CELL_GROUP,
@@ -80,6 +80,73 @@ impl RootView {
             side,
             reach,
             cx,
+        )
+        .debug_selector(move || selector.clone())
+    }
+
+    pub(crate) fn new_release_cell(
+        &self,
+        release: &NewRelease,
+        side: f32,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let group = release.group.clone();
+        let when = release.released_on().map_or_else(
+            || {
+                release
+                    .first_released
+                    .get(..4)
+                    .unwrap_or_default()
+                    .to_owned()
+            },
+            |day| day.day_month_and_year(),
+        );
+        let caption = [
+            Some(release.artist_name.clone()),
+            release.kind.clone(),
+            (!when.is_empty()).then_some(when),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ");
+        let selector = format!("new-release-{}", release.group);
+        let dismissing = format!("dismiss-new-release-{}", release.group);
+
+        self.unheld_album_cell(
+            UnheldAlbum {
+                group: &release.group,
+                pressing: None,
+                title: &release.title,
+                artist: Some(release.artist_name.as_str()),
+                caption,
+                highlight: false,
+            },
+            side,
+            None,
+            cx,
+        )
+        .relative()
+        .child(
+            kit::icon_button(
+                listing::keyed_by("dismiss-new-release", &group),
+                Icon::Close,
+                words::browser::dismiss_new_release_hint(),
+            )
+            .absolute()
+            .top_1()
+            .right_1()
+            .rounded_md()
+            .bg(kit::cover_veil())
+            .opacity(0.0)
+            .group_hover(CELL_GROUP, |mark| mark.opacity(1.0))
+            .debug_selector(move || dismissing.clone())
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                cx.stop_propagation();
+                this.library.update(cx, |library, cx| {
+                    library.dismiss_new_release(group.clone(), cx);
+                });
+            })),
         )
         .debug_selector(move || selector.clone())
     }

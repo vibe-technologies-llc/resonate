@@ -60,7 +60,7 @@ pub use crate::{
     measure::{Measures, Unmeasured},
     models::{
         Beyond, Consulted, Drawn, Favourited, LibraryModel, ListedRow, MissingRow, Notice, Pass,
-        Planned, Portrayed, Pressings, Previewed, RootWaiting, Selection, Tone,
+        Planned, Portrayed, Pressings, Previewed, RootWaiting, Selection, TellsOfNew, Tone,
     },
     served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedSong, Serves, Serving},
     settings::{

@@ -14,6 +14,7 @@ file = DOSSIER
 fills = COMPETENCES
 first-released = PREMIÈRE LIBÉRATION
 format = FORMAT
+found = TROUVÉE
 from = DE
 graph = GRAPHIQUE
 kind = FEUILLES

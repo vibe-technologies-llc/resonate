@@ -278,3 +278,6 @@ organising-hint = Where the files themselves are kept, written as a template of 
 the-catalog-on-the-network = The catalog on the network
 shared-catalog-hint = Offer the catalog to other devices on the local network as a UPnP and DLNA media server, so a streamer, a phone or a television can browse it and play its songs. A name typed here tells this computer apart from another offering its own.
 upnp-dlna-media-server-share-browse-kodi-vlc = upnp dlna media server share serve offer browse network name rename streamer kodi vlc bubbleupnp television
+new-releases = New releases
+new-releases-hint = Whether MusicBrainz is asked now and then what the artists held have released since it was last asked: each artist it names at most once a day, one at a time behind every other lookup, held back while a game runs and on a metered connection unless lookups are allowed there. What it finds is shown under New releases in Suggestions, told once in a notification, and can be wanted whole or dismissed. Only from favourite artists asks about the artists starred alone.
+new-releases-also-called = new releases fresh latest upcoming albums singles eps discography artist follow followed favourite notify notification musicbrainz release groups

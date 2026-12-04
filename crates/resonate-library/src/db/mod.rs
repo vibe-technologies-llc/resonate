@@ -9,6 +9,7 @@ mod following;
 mod held;
 mod listed;
 mod listening;
+mod looking_for_new;
 mod lyrics;
 mod passes;
 mod pictures;

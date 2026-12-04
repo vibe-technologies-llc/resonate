@@ -157,6 +157,12 @@ paths:
   way, but act on every row the name folds to, since a want is undone by `--remove` and a dismissal by
   `--bring-back`; a name matching nothing is `Error::NothingNamed`. All live in `favourites.rs` and
   `wanting.rs`, over the calls MCP's edits make.
+- **`new` lists what the held artists have newly released** (`new_releases.rs`, `library.md`'s *New
+  releases*), marking what it lists told. `--look` first runs the pass in the terminal over
+  `musicbrainz_itself`, among favourites alone under `--favourites` or `new-releases-favourites-only`,
+  and is cancelled by an interrupt like any pass; `--want <TITLE>` wants a release whole through
+  `want_album` and `--dismiss <TITLE>` dismisses it, each narrowed by `--artist` and acting on every
+  release the title folds to, a title matching none being `Error::NothingNamed`.
 
 - **A launch handed to an open window carries its engine flags, and one naming its own world is not
   handed over.** `launch` finds the window by `Running::a_window`, sends `--sink`, `--quality`,

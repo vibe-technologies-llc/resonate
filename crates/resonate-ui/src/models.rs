@@ -8,6 +8,7 @@ mod favours;
 mod feeling;
 mod filing;
 mod found;
+mod fresh;
 mod heard;
 mod holding;
 mod importing;
@@ -59,10 +60,10 @@ use resonate_library::{
     Direction, EnrichProgress, EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease,
     Habits, HeldReleaseTrack, HiddenTracks, ImportProgress, ImportSummary, KeepStopped,
     KeepSummary, KeptList, Layout, Learning, Library, Listen, Mbid, Meant, Measured, Missing,
-    MissingTrack, MostListened, NamedPlaylist, OrganiseProgress, OrganiseSummary, Playlist,
-    PlaylistEntry, PlaylistOrder, PollOptions, PollProgress, PollStats, RecordingMatch, Reference,
-    ReleaseDetail, RetagProgress, RetagSummary, SavedQuery, ScanProgress, Search, SongsAsked,
-    SortOrder, Sought, Statistics, Suggestion, Sung, Track, UnheldRelease, Window,
+    MissingTrack, MostListened, NamedPlaylist, NewRelease, OrganiseProgress, OrganiseSummary,
+    Playlist, PlaylistEntry, PlaylistOrder, PollOptions, PollProgress, PollStats, RecordingMatch,
+    Reference, ReleaseDetail, RetagProgress, RetagSummary, SavedQuery, ScanProgress, Search,
+    SongsAsked, SortOrder, Sought, Statistics, Suggestion, Sung, Track, UnheldRelease, Window,
 };
 use resonate_providers::WhyAway;
 
@@ -270,6 +271,7 @@ struct Standing {
     statistics: Statistics,
     heard: Option<Heard>,
     suggestions: Arc<[Suggestion]>,
+    new_releases: Arc<[NewRelease]>,
     roots: Vec<PathBuf>,
     hidden: HiddenTracks,
 }
@@ -875,7 +877,11 @@ pub struct Consulted {
     pub reference: Option<Arc<dyn Reference>>,
     pub fingerprinters: Arc<Fingerprinters>,
     pub lookups: Gate,
+    pub musicbrainz_itself: Option<Arc<dyn Reference>>,
+    pub tell_of_new: TellsOfNew,
 }
+
+pub type TellsOfNew = Arc<dyn Fn(&[NewRelease]) + Send + Sync>;
 
 struct PageLearning {
     told: UnboundedSender<usize>,
@@ -911,6 +917,7 @@ struct Landed {
     heard: Option<Heard>,
     short_of: Option<ShortOf>,
     offered: Option<Arc<[Suggestion]>>,
+    fresh: Option<Arc<[NewRelease]>>,
     around: Option<AroundTheRows>,
 }
 
@@ -1163,6 +1170,7 @@ pub struct LibraryModel {
     watchers: Watchers,
     running: Running,
     storage: Storage,
+    fresh: fresh::Fresh,
 }
 
 #[derive(Debug, Default)]
@@ -1325,6 +1333,7 @@ impl LibraryModel {
                 heard: None,
                 short_of: None,
                 offered: None,
+                fresh: None,
                 around: None,
             },
             favours: Favours {
@@ -1502,6 +1511,7 @@ impl LibraryModel {
                 _passed: Task::ready(()),
             },
             storage: Storage::default(),
+            fresh: fresh::Fresh::idle(),
         };
 
         model.reload(cx);
@@ -1511,6 +1521,7 @@ impl LibraryModel {
         model.watch_the_roots(cx);
         model.watch_the_inbox(cx);
         model.keep_the_linked_in_step(cx);
+        model.look_for_new_releases_now_and_then(cx);
         model.keep_what_was_left_queued(cx);
         model
     }

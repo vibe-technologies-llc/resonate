@@ -1,6 +1,7 @@
 mod enriching;
 mod fixtures;
 mod found;
+mod new_releases;
 mod searching;
 mod wanting;
 

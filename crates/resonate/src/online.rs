@@ -92,6 +92,18 @@ pub fn reference(config: &Config, asking: Asking) -> Option<Arc<dyn Reference>> 
 }
 
 #[cfg(feature = "online")]
+pub fn musicbrainz_itself(config: &Config, asking: Asking) -> Option<Arc<dyn Reference>> {
+    config
+        .is_on(Switch::Online)
+        .then(|| Arc::new(Online::with_client(client_for(config, asking))) as Arc<dyn Reference>)
+}
+
+#[cfg(feature = "online")]
+pub fn musicbrainz_itself_asked_for(config: &Config, asking: Asking) -> Result<Arc<dyn Reference>> {
+    musicbrainz_itself(config, asking).ok_or(Error::OnlineOff)
+}
+
+#[cfg(feature = "online")]
 fn spotify(config: &Config) -> Arc<SpotifyAccount> {
     Arc::clone(
         SPOTIFY
@@ -538,6 +550,19 @@ pub fn lyricists(
 #[cfg(not(feature = "online"))]
 pub fn reference(_config: &Config, _asking: Asking) -> Option<Arc<dyn Reference>> {
     None
+}
+
+#[cfg(all(not(feature = "online"), feature = "ui"))]
+pub fn musicbrainz_itself(_config: &Config, _asking: Asking) -> Option<Arc<dyn Reference>> {
+    None
+}
+
+#[cfg(not(feature = "online"))]
+pub fn musicbrainz_itself_asked_for(
+    _config: &Config,
+    _asking: Asking,
+) -> Result<Arc<dyn Reference>> {
+    Err(Error::NoReference)
 }
 
 #[cfg(not(feature = "online"))]

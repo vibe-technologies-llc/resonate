@@ -1,10 +1,13 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::SystemTime,
 };
 
 use parking_lot::Mutex;
-use resonate_core::{Isrc, SourceId};
+use resonate_core::{CivilDate, Isrc, SourceId};
 use resonate_library::{
     AlbumLink, AlbumMatch, AlbumNames, ArtistLink, ArtistMatch, ArtistPressings, ArtistProfile,
     ArtistRelease, Barcode, BarcodeMatch, CoverArt, Credit, Discography, GroupAsked, GroupMatch,
@@ -37,7 +40,17 @@ pub(super) const MARLOW_FENN: &str = "7d2e9c4a-5b1f-4a3e-8c6d-0f9e8d7c6b5a";
 
 pub(super) const QUIET_PIER_GROUP: &str = "3e5a7c9b-1d2f-4b4a-8e6c-5d7f9a1b3c2e";
 
+pub(super) const ODA_VALE: &str = "5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c";
+
+pub(super) const FIRST_LIGHT_GROUP: &str = "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d";
+
 pub(super) const NCS_PLAYLIST: u64 = 1_234;
+
+fn today() -> String {
+    let today = CivilDate::at(SystemTime::now());
+
+    format!("{:04}-{:02}-{:02}", today.year, today.month, today.day)
+}
 
 pub(super) fn mbid(id: &str) -> Mbid {
     Mbid::new(id).expect("an mbid")
@@ -248,6 +261,17 @@ impl Reference for MusicBrainz {
                     kind: Some("Album".to_owned()),
                     secondary: Vec::new(),
                     first_released: Some("2019-04-05".to_owned()),
+                }],
+                unread: 0,
+                read_to: 1,
+            },
+            ODA_VALE => Discography {
+                releases: vec![ArtistRelease {
+                    mbid: mbid(FIRST_LIGHT_GROUP),
+                    title: "First Light".to_owned(),
+                    kind: Some("EP".to_owned()),
+                    secondary: Vec::new(),
+                    first_released: Some(today()),
                 }],
                 unread: 0,
                 read_to: 1,

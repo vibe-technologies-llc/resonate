@@ -133,7 +133,27 @@ const MIGRATIONS: &[&str] = &[
     A_PEAK_MEASURED_IN_PLAYING_IS_KEPT,
     A_ZONE_KEEPS_ITS_SPEED,
     A_STUDY_KEEPS_THE_FEEL_OF_THE_MUSIC,
+    NEW_RELEASES_ARE_LOOKED_FOR,
 ];
+
+const NEW_RELEASES_ARE_LOOKED_FOR: &str = "
+CREATE TABLE new_releases_asked (
+    artist_id INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE,
+    asked     INTEGER NOT NULL
+) STRICT;
+CREATE TABLE new_releases (
+    release_group  TEXT PRIMARY KEY,
+    artist_id      INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+    title          TEXT NOT NULL,
+    kind           TEXT,
+    first_released TEXT NOT NULL,
+    found          INTEGER NOT NULL,
+    told           INTEGER,
+    offered        INTEGER,
+    dismissed      INTEGER
+) STRICT;
+CREATE INDEX new_releases_by_artist ON new_releases(artist_id);
+";
 
 const A_ZONE_KEEPS_ITS_SPEED: &str = "
 ALTER TABLE zones ADD COLUMN speed INTEGER CHECK (speed BETWEEN 50 AND 200);
@@ -2755,6 +2775,72 @@ mod tests {
         assert_eq!(felt, None);
         assert_eq!(tempo, None);
         assert!(refused.is_err(), "a key no wheel holds was kept");
+    }
+
+    #[test]
+    fn a_catalog_from_before_new_releases_were_looked_for_keeps_its_artists_and_asks_each_afresh() {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == NEW_RELEASES_ARE_LOOKED_FOR)
+            .expect("the step that looks for new releases");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection
+            .execute_batch(V1)
+            .expect("the first release's schema");
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+        connection
+            .execute_batch(
+                "INSERT INTO artists (id, key, name, mbid, favourite)
+                      VALUES (4, 'the orbiters', 'The Orbiters',
+                              'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e', 7);",
+            )
+            .expect("a catalog holding an artist");
+
+        lay_out(&connection).expect("the catalog is carried forward");
+
+        let kept: (String, Option<i64>) = connection
+            .query_row(
+                "SELECT name, favourite FROM artists WHERE id = 4",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("the artist carried forward");
+        let asked: i64 = connection
+            .query_row("SELECT count(*) FROM new_releases_asked", [], |row| {
+                row.get(0)
+            })
+            .expect("the asked stamps");
+        let found = connection.execute(
+            "INSERT INTO new_releases (release_group, artist_id, title, first_released, found)
+                  VALUES ('c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f', 4, 'Tidal', '2026-11-20', 1)",
+            [],
+        );
+        let undated = connection.execute(
+            "INSERT INTO new_releases (release_group, artist_id, title, found)
+                  VALUES ('d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a', 4, 'Undated', 1)",
+            [],
+        );
+
+        connection
+            .execute("DELETE FROM artists WHERE id = 4", [])
+            .expect("the artist let go");
+
+        let left: i64 = connection
+            .query_row("SELECT count(*) FROM new_releases", [], |row| row.get(0))
+            .expect("what was found");
+
+        assert_eq!(kept, ("The Orbiters".to_owned(), Some(7)));
+        assert_eq!(asked, 0);
+        assert_eq!(found.ok(), Some(1));
+        assert!(undated.is_err(), "a release with no date was kept as new");
+        assert_eq!(left, 0);
     }
 
     #[test]

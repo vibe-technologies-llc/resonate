@@ -367,3 +367,8 @@ kept-undecodable = car son son n’a pas pu être décodé
 kept-silent = car il ne contient aucun son
 kept-held-under-other-names = car il est lié sous d’autres noms, qui garderaient l’ancienne copie
 kept-attributes-not-carried = car la copie n’a pas pu recevoir le propriétaire, les droits ou les attributs du fichier
+new-releases-found = { $count ->
+    [one] { $count } nouveauté des artistes de votre catalogue, dans Suggestions
+   *[other] { $count } nouveautés des artistes de votre catalogue, dans Suggestions
+}
+dismiss-the-new-release = écarter la nouveauté

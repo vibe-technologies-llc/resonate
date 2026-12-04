@@ -45,6 +45,11 @@ and `enrich` still says `OnlineOff`. The phones wrap their `Online` the same way
 (`Asking::layered_by`), with kept answers, peers and the copy a desktop gave them where they keep one
 (*A copy handed to another device*).
 
+**The look for new releases is the one pass that passes over the layers**: a kept answer or the
+export would answer an artist's browse with what was known when it was kept, so
+`online::musicbrainz_itself` hands it a bare `Online` on the background client, `None` while
+`online` is off (`library.md`'s *New releases*).
+
 ## The vocabulary on the wire
 
 **`Asked` and `Answer` are hand-encoded, a version byte first** (`asked.rs`, over `wire.rs`'s

@@ -2968,3 +2968,162 @@ mod tests {
         assert_eq!(found[2].name, "Celtic Pink Floyd");
     }
 }
+
+#[cfg(test)]
+mod asked_over_loopback {
+    use std::{
+        io::{ErrorKind, Read as _, Write as _},
+        net::TcpListener,
+        sync::Arc,
+        thread::{self, JoinHandle},
+    };
+
+    use resonate_core::{Gate, Meter, Metering};
+
+    use super::*;
+    use crate::client::{Carried, WallClock};
+
+    const ORBITERS: &str = "83d91898-7763-47d7-b03b-b92132375c47";
+
+    const TWO_GROUPS: &str = r#"{
+        "release-group-count": 2,
+        "release-group-offset": 0,
+        "release-groups": [
+            {
+                "id": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+                "title": "Tidal",
+                "primary-type": "Album",
+                "secondary-types": [],
+                "first-release-date": "2026-11-20"
+            },
+            {
+                "id": "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a",
+                "title": "Orbits",
+                "primary-type": "Album",
+                "secondary-types": ["Live"],
+                "first-release-date": "1998-03-02"
+            }
+        ]
+    }"#;
+
+    struct Asked {
+        path: String,
+        user_agent: String,
+    }
+
+    fn serving(body: &'static str) -> (String, JoinHandle<Asked>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+        let base = format!("http://{}", listener.local_addr().expect("an address"));
+        let served = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("a connection");
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+
+            while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).expect("a request") == 1 {
+                head.push(byte[0]);
+            }
+
+            let head = String::from_utf8(head).expect("a head in ASCII");
+            let path = head
+                .lines()
+                .next()
+                .and_then(|line| line.split(' ').nth(1))
+                .expect("a request line")
+                .to_owned();
+            let user_agent = head
+                .lines()
+                .find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.eq_ignore_ascii_case("user-agent")
+                        .then(|| value.trim().to_owned())
+                })
+                .unwrap_or_default();
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+
+            let _ = stream.write_all(response.as_bytes());
+            Asked { path, user_agent }
+        });
+        (base, served)
+    }
+
+    fn over_loopback(base: String) -> Client {
+        Client::on_clock(Arc::new(WallClock), Carried::Plain).answering_at(base)
+    }
+
+    #[test]
+    fn an_artists_release_groups_are_browsed_whole_with_each_first_release_date() {
+        let (base, served) = serving(TWO_GROUPS);
+        let artist = Mbid::new(ORBITERS).expect("an mbid");
+
+        let discography = release_groups_of(&over_loopback(base), &artist, 0).expect("an answer");
+        let asked = served.join().expect("the server");
+
+        assert_eq!(
+            asked.path,
+            "/release-group?artist=83d91898-7763-47d7-b03b-b92132375c47&type=album%7Cep%7Csingle\
+             &limit=100&offset=0&fmt=json"
+        );
+        assert!(
+            asked.user_agent.starts_with("resonate"),
+            "{}",
+            asked.user_agent
+        );
+        assert_eq!(discography.unread, 0);
+        assert_eq!(discography.read_to, 2);
+        assert_eq!(
+            discography
+                .releases
+                .iter()
+                .map(|group| (
+                    group.title.as_str(),
+                    group.first_released.as_deref(),
+                    group.secondary.clone()
+                ))
+                .collect::<Vec<_>>(),
+            [
+                ("Tidal", Some("2026-11-20"), Vec::new()),
+                ("Orbits", Some("1998-03-02"), vec!["Live".to_owned()]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_metered_connection_or_one_switched_off_asks_nothing_of_an_artists_release_groups() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+        let base = format!("http://{}", listener.local_addr().expect("an address"));
+        let artist = Mbid::new(ORBITERS).expect("an mbid");
+        let metering = Metering::new();
+
+        listener
+            .set_nonblocking(true)
+            .expect("a listener that does not wait");
+        metering.report(Meter::Metered);
+
+        let metered = over_loopback(base.clone()).gated_by(Gate::new(metering, true));
+        let switched_off = over_loopback(base);
+
+        switched_off.reach(false);
+
+        assert!(matches!(
+            release_groups_of(&metered, &artist, 0),
+            Err(Error::Metered {
+                host: Host::MusicBrainz,
+                op: LookupOp::ReleaseGroupsOfArtist
+            })
+        ));
+        assert!(matches!(
+            release_groups_of(&switched_off, &artist, 0),
+            Err(Error::Offline {
+                host: Host::MusicBrainz,
+                op: LookupOp::ReleaseGroupsOfArtist
+            })
+        ));
+        assert!(matches!(
+            listener.accept().map(|_| ()),
+            Err(error) if error.kind() == ErrorKind::WouldBlock
+        ));
+    }
+}

@@ -53,3 +53,4 @@ queued-many-for-download = { $count ->
 explore-download-song = Download { $title }
 explore-downloaded-song = Queued { $title } for download
 explore-queue-hint = Add this playlist to the queue
+new-releases = New releases

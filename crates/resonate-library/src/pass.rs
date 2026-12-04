@@ -22,6 +22,7 @@ pub enum PassKind {
     TakeIn,
     Weigh,
     Recompress,
+    NewReleases,
 }
 
 pub trait Cancelling: Send + Sync {

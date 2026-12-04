@@ -748,6 +748,58 @@ impl RootView {
         cx.notify();
     }
 
+    pub(super) fn new_releases_group(&mut self, cx: &mut Context<Self>) -> Rows {
+        let online = &cx.global::<ResonateApp>().online;
+        let looks = online.new_releases;
+        let favourites_only = online.new_releases_favourites_only;
+
+        kit::rows()
+            .child(self.in_the_ring(
+                "new-releases",
+                switch_row(
+                    words::settings_online::look_for_new_releases(),
+                    words::settings_online::off_no_artist_is_asked_for_new(),
+                    looks,
+                    "new-releases",
+                ),
+                move |this, _, cx| this.look_for_new_releases(!looks, cx),
+                cx,
+            ))
+            .child(self.in_the_ring(
+                "new-releases-favourites-only",
+                switch_row(
+                    words::settings_online::only_from_favourite_artists(),
+                    words::settings_online::off_every_artist_held_is_asked(),
+                    favourites_only,
+                    "new-releases-favourites-only",
+                ),
+                move |this, _, cx| this.look_only_among_favourites(!favourites_only, cx),
+                cx,
+            ))
+            .note(words::settings_online::new_releases_note())
+    }
+
+    pub(crate) fn look_for_new_releases(&mut self, looks: bool, cx: &mut Context<Self>) {
+        cx.update_global::<ResonateApp, _>(|global, _| global.online.new_releases = looks);
+        self.store(&Setting::Switched(Switch::NewReleases, looks), cx);
+        self.library.update(cx, |library, cx| match looks {
+            true => library.look_for_new_releases(cx),
+            false => library.stop_looking_for_new_releases(),
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn look_only_among_favourites(&mut self, only: bool, cx: &mut Context<Self>) {
+        cx.update_global::<ResonateApp, _>(|global, _| {
+            global.online.new_releases_favourites_only = only;
+        });
+        self.store(
+            &Setting::Switched(Switch::NewReleasesFavouritesOnly, only),
+            cx,
+        );
+        cx.notify();
+    }
+
     pub(super) fn recognition_group(&mut self, cx: &mut Context<Self>) -> Rows {
         kit::rows()
             .child(
