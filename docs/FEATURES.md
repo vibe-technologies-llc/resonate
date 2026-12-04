@@ -98,7 +98,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   pitch kept by a time-stretch stage in `resonate-dsp` or moved with it as a tape would (the
   resampler at another ratio), held off in a bit-perfect zone, remembered per audiobook, and
   answered on MPRIS's `Rate` in place of the one rate it offers
-- [S · 0.20.0] A passage cannot be looped and a place in a long song cannot be kept: an A-B loop on
+- [M · 0.20.0] A passage cannot be looped and a place in a long song cannot be kept: an A-B loop on
   the seek bar (set, nudged, cleared, gapless at the seam) and bookmarks on a track or an audiobook
   chapter, kept in the catalog and listed beside its chapters
 - [M · blocked: pipewire-rs] A rebind or turn inside a row that moves the rate while
