@@ -597,6 +597,7 @@ impl Driven {
                 mirroring: None,
                 first_read: None,
                 copying: Copying::default(),
+                keys: crate::Rebinding::default(),
             });
             cx.bind_keys(app::bindings(cx.platform_info().os));
         });

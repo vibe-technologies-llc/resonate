@@ -8,17 +8,18 @@ use gpui::{
     Role, ScrollHandle, SharedString, Stateful, StyledText, Task, Window, div, prelude::*, px, rgb,
     rgba,
 };
-use resonate_core::{Appearance, Following, Span};
+use resonate_core::{Appearance, Following};
 use resonate_engine::{Command, RepeatMode};
 use resonate_eq::Binding;
 use resonate_library::{
     AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, Favoured, SortOrder, TrackQuery,
 };
 
+pub(crate) use self::catalog::Mode;
 use self::{
     catalog::{
-        CommandKey, Leading, LibraryHits, Mode, PaletteAction, PaletteEntry, SectionKind,
-        StatusBadge, entries_for,
+        CommandKey, Leading, LibraryHits, PaletteAction, PaletteEntry, SectionKind, StatusBadge,
+        entries_for,
     },
     matching::{Scope, record_recent},
 };
@@ -33,7 +34,6 @@ use crate::{
         field::{DeleteBackward, Field, Submitted},
         hint::Names as _,
         kit::{self, Casts as _, EndsInAnEllipsis as _},
-        reorder::Shift,
         root::{Pane, RootView},
         scrollbar::Scrollbars,
         sheets,
@@ -230,7 +230,7 @@ impl RootView {
         cx.notify();
     }
 
-    fn enter_command_palette_mode(
+    pub(crate) fn enter_command_palette_mode(
         &mut self,
         mode: Mode,
         window: &mut Window,
@@ -483,12 +483,7 @@ impl RootView {
             PaletteAction::LoopToNow => self.loop_to_now(cx),
             PaletteAction::EditTheLoop(edit) => self.edit_the_loop(edit, cx),
             PaletteAction::BookmarkNow => self.bookmark_now(cx),
-            PaletteAction::ClearQueue => {
-                let len = self.player.read(cx).queue().len();
-                if let Some(last) = len.checked_sub(1) {
-                    self.drop_rows(Shift::Queue, Span::between(0, last), cx);
-                }
-            }
+            PaletteAction::ClearQueue => self.clear_the_queue(cx),
             PaletteAction::ToggleFavouritePlaying => {
                 let now = self.playing_now(cx);
                 if let Some(track) = now.track {

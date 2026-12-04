@@ -1,0 +1,9 @@
+note = A key held with Control or Command answers wherever the caret is; any other answers only away from a text field, so it is still typed into one. Escape stops listening without changing anything.
+press-a-key = Press a key…
+listening-for-a-key = Listening for the next key pressed; Escape stops
+replace-the-key = Replace { $key } with the next key pressed
+take-the-key-away = Take { $key } away
+add-a-key = Add a key that does “{ $action }”
+put-back-the-keys = Put back the keys “{ $action }” was built with
+keys-collide = { $chord } already does “{ $other }” there, so “{ $action }” was not given it
+not-a-key = { $chord } cannot be bound: a binding is one key and the keys held with it

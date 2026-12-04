@@ -10,6 +10,7 @@ mod filters;
 mod find;
 mod identical;
 mod jellyfin;
+mod keys;
 mod lastfm;
 mod library;
 mod online;
@@ -45,6 +46,7 @@ pub(crate) use crate::views::{
         fields::{Entered, Left, SettingsFields},
         find::{Category, Group, Page},
         jellyfin::QuickConnecting,
+        keys::Capturing,
         lastfm::{LastfmAccount, LastfmSigning},
         pane::SettingsPane,
         spotify::SpotifyState,
@@ -547,6 +549,7 @@ impl RootView {
     }
 
     pub(crate) fn open_the_settings_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.stop_listening_for_a_key(cx);
         if page == Page::Storage {
             self.library
                 .update(cx, |library, cx| library.read_the_largest_files(cx));
@@ -563,6 +566,7 @@ impl RootView {
     }
 
     pub(crate) fn leave_the_settings_page(&mut self, cx: &mut Context<Self>) -> bool {
+        self.stop_listening_for_a_key(cx);
         if self
             .settings_pane
             .update(cx, |pane, _| pane.shown.page.take())
@@ -682,6 +686,7 @@ impl RootView {
             Group::WindowButtons => self.window_buttons_group(cx),
             Group::VolumeWheel => self.volume_wheel_group(cx),
             Group::MouseNavigation => self.mouse_navigation_group(cx),
+            Group::KeyBindings => self.key_bindings_group(cx),
             Group::Scrollbars => self.scrollbars_group(cx),
             Group::Language => self.language_group(cx),
             Group::LiveSpectrum => self.live_spectrum_group(cx),
@@ -844,6 +849,7 @@ impl RootView {
             }
             Group::LiveSpectrum => self.read_the_spectrum(defaults::SPECTRAL, cx),
             Group::Tabs => self.show_tabs(defaults::TABS, cx),
+            Group::KeyBindings => self.put_every_key_back(cx),
             _ => {}
         }
 
@@ -1022,6 +1028,7 @@ impl RootView {
             youtube_music_given,
             convolving,
             speakers_moved,
+            keys_rebound: !cx.global::<ResonateApp>().keys.is_empty(),
         }
     }
 

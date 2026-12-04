@@ -160,3 +160,60 @@ fn a_file_written_before_keys_were_read_loads_as_it_did() {
     assert_eq!(config.theme, Some(Theme::Midnight));
     assert_eq!(config.volume.map(Volume::get), Some(0.25));
 }
+
+#[cfg(feature = "ui")]
+fn keys_for(action: resonate_ui::KeyAction, chords: Option<&[&str]>) -> resonate_ui::SettingChange {
+    resonate_ui::SettingChange::Store(resonate_ui::Setting::KeysFor {
+        action,
+        chords: chords.map(|chords| {
+            chords
+                .iter()
+                .map(|chord| resonate_ui::ChordSpelling::from(*chord))
+                .collect()
+        }),
+    })
+}
+
+#[cfg(feature = "ui")]
+#[test]
+fn the_keys_the_pane_writes_read_back_to_the_keymap_it_bound() {
+    use resonate_ui::{KeyAction, Settings as _};
+
+    let scratch = Scratch::new().seed("volume = 0.5\n\n[keys]\nqueue = \"secondary-shift-q\"\n");
+    let file = crate::settings::File::at(scratch.path.clone(), Config::default());
+
+    file.apply(&[
+        keys_for(KeyAction::Next, Some(&["secondary-alt-n", "f5"])),
+        keys_for(KeyAction::Mute, Some(&[])),
+        keys_for(KeyAction::Scan, Some(&["secondary-alt-s"])),
+        keys_for(KeyAction::ShowAlbums, Some(&["alt-1"])),
+        keys_for(KeyAction::Queue, None),
+    ])
+    .expect("a writable config");
+
+    let read = load(Some(&scratch.path)).expect("the keys written read");
+
+    assert_eq!(
+        read.keys,
+        rebound(&[
+            ("next", &["secondary-alt-n", "f5"]),
+            ("mute", &[]),
+            ("scan", &["secondary-alt-s"]),
+            ("show-albums", &["alt-1"]),
+        ])
+    );
+    assert_eq!(read.volume.map(Volume::get), Some(0.5));
+
+    file.apply(&[
+        keys_for(KeyAction::Next, None),
+        keys_for(KeyAction::Mute, None),
+        keys_for(KeyAction::Scan, None),
+        keys_for(KeyAction::ShowAlbums, None),
+    ])
+    .expect("a writable config");
+
+    let put_back = load(Some(&scratch.path)).expect("the keys put back read");
+
+    assert!(put_back.keys.is_empty());
+    assert!(!scratch.text().contains("[keys]"), "{}", scratch.text());
+}

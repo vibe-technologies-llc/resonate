@@ -1,0 +1,9 @@
+note = Une touche tenue avec Contrôle ou Commande répond où que soit le curseur ; toute autre répond seulement hors d’un champ de texte, pour qu’elle y soit toujours tapée. Échap arrête l’écoute sans rien changer.
+press-a-key = Appuyez sur une touche…
+listening-for-a-key = À l’écoute de la prochaine touche pressée ; Échap arrête
+replace-the-key = Remplacer { $key } par la prochaine touche pressée
+take-the-key-away = Retirer { $key }
+add-a-key = Ajouter une touche qui fait « { $action } »
+put-back-the-keys = Rendre à « { $action } » ses touches d’origine
+keys-collide = { $chord } fait déjà « { $other } » à cet endroit, et n’a donc pas été donnée à « { $action } »
+not-a-key = { $chord } ne peut pas être associée : une association est une touche et les touches tenues avec elle

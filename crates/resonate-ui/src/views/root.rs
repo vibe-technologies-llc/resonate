@@ -1,4 +1,5 @@
 mod acting;
+mod bound;
 mod deletion;
 mod downloading;
 mod entered;
@@ -956,6 +957,7 @@ impl Render for RootView {
             .on_action(cx.listener(|this, _: &ToggleListeningView, _, cx| {
                 this.toggle_the_listening_view(cx);
             }))
+            .map(|app| Self::answering_what_the_palette_offers(app, cx))
             .on_action(|pressed: &Pressed, window: &mut Window, cx: &mut App| {
                 window.dispatch_action(pressed.0.action(), cx);
             })

@@ -244,15 +244,22 @@ mod tests {
 
     #[test]
     fn a_key_rebound_bare_is_never_one_the_menu_takes_from_a_field() {
-        const BARE: [&str; 19] = [
-            "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "q", "w", "e", "t", "y", "o", "g",
-            "j", "z",
-        ];
+        let bare: Vec<String> = ('a'..='z')
+            .chain('0'..='9')
+            .map(String::from)
+            .chain((1..=24).map(|number| format!("f{number}")))
+            .collect();
 
-        let said: Vec<(&str, &[&str])> = KeyAction::ALL
+        assert!(bare.len() >= KeyAction::ALL.len());
+
+        let said: Vec<(&str, [&str; 1])> = KeyAction::ALL
             .into_iter()
-            .zip(BARE.iter())
-            .map(|(action, chord)| (action.as_str(), std::slice::from_ref(chord)))
+            .zip(bare.iter())
+            .map(|(action, chord)| (action.as_str(), [chord.as_str()]))
+            .collect();
+        let said: Vec<(&str, &[&str])> = said
+            .iter()
+            .map(|(action, chords)| (*action, &chords[..]))
             .collect();
         let keymap = rebound_on_a_mac(&said);
 

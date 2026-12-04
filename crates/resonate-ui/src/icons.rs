@@ -137,6 +137,7 @@ icons! {
     Share => "share",
     Party => "party",
     Window => "window",
+    Keyboard => "keyboard",
     WindowClose => "window-close",
     WindowMinimise => "window-minimise",
     WindowMaximise => "window-maximise",

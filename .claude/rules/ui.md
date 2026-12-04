@@ -553,8 +553,51 @@ so `editing` sees it.
   what the hints read: `keymap::shown(KeyAction)` (the palette's keycaps) and `keymap::hinted`
   (the transport's tooltips, *no key* where none is bound) answer the listener's first chord, else
   the `chord!` named as built (`the_hints_follow_the_keys_bound`). A chord interned for gpui's
-  `&'static str` is kept once (`interned`). The window reads the file at launch only: nothing yet
-  rebinds a running window.
+  `&'static str` is kept once (`interned`). `keymap::bind` answers the `Rebinding` in force
+  (`ResonateApp::keys`; the defaults where what was asked would not merge), at launch and on every
+  change the pane makes (`keys_rebound_while_the_window_runs_reach_gpui_and_the_hints_at_once`).
+- **Every palette command is a key action of its own, bound to nothing as built.** Seeking a step
+  (`SeekAStep`, `SeekAStepBack`, `seek-forward`, `seek-back`: apart from `SeekForward` and
+  `SeekBackward`, which the bare arrows fire and which also step a menu or a strip, so they stay
+  fixed keys), either end of the A-B loop, its four nudges and clearing it (`loop-start`,
+  `loop-end`, `loop-start-earlier`, …, `clear-loop`), a bookmark of the moment (`bookmark`), clearing
+  the queue (`ClearTheQueue`, `clear-queue`), switching the equaliser (`equaliser`), the theme and
+  sleep timer modes of the palette (`ChooseATheme`, `SetTheSleepTimer`, opening the palette there
+  through `open_the_palette_at`), scan (`scan`) and every pane (`ShowThePane(Pane)`, one
+  `show-<pane>` line each; `KeyAction::showing` maps a pane to its action, the queue's and the
+  settings' being `queue` and `settings`). They answer in `views/root/bound.rs`
+  (`answering_what_the_palette_offers`), the same calls the palette makes, a pane's only where
+  `Pane::is_there`; the palette's keycap for each reads `keymap::shown` of its action, so a key
+  given in the pane is shown there at once
+  (`a_command_lent_from_the_palette_has_no_key_until_the_listener_gives_it_one`,
+  `seeking_by_a_key_of_the_listeners_never_steps_a_menu_or_a_strip`). `KeyAction::said` names an
+  action by what `?` says it does (`every_action_a_key_can_be_bound_to_is_named_in_words`).
+- **The settings pane's *Keys* page rebinds a running window** (`Page::Keys` under *Window*,
+  `Group::KeyBindings`, `views/settings/keys.rs`). It lists every `KeyAction` with its chords as
+  written (`keymap::chords_of`, the listener's or as built, each a button named as `?` names it
+  through `keymap::named`), a button taking each away, one adding a key and, where the file rebinds
+  the action, one putting its keys back as built. **A chord is taken by intercepting the next
+  keystroke**: pressing a chord's button or the add button holds a `Capturing` in `SettingsShown`
+  (the action, the chord it replaces, the button's `FocusHandle` and a `cx.intercept_keystrokes`
+  subscription). gpui runs interceptors before any action is dispatched, so stopping propagation
+  there keeps every binding from firing (a key context the bindings excluded would still lose to
+  bindings with no predicate). A lone modifier is passed over; escape alone stops listening and
+  binds nothing; a keystroke heard after the button lost focus (the page left, a press elsewhere)
+  ends the capture and goes through as it would. A chord is written by `keymap::written`, the
+  system's own Command or Control spelt `secondary` so the file reads the same on any system.
+  `Rebinding::rebound` makes the change and merges it before anything is kept: **a collision is
+  said by name as a notice** (`KeysCollide`, the chord, the action and the other, a fixed key named
+  as `?` names it, `KeyHolder::said`) and nothing is written or bound; else
+  `Setting::KeysFor { action, chords }` is written (`None` when the keys are as built, which takes
+  the entry out of `[keys]`; `Some([])` when every key was taken away), `keymap::bind` binds it,
+  `app_menu::say_the_menus` lays the menus out again and every window is refreshed, so the menus,
+  `?`, the palette's keycaps and the hints follow at once
+  (`a_key_pressed_into_the_capture_is_bound_at_once_written_and_followed_by_the_menu_and_the_list`,
+  `a_key_another_action_answers_to_is_refused_by_name_and_nothing_is_bound`,
+  `escape_stops_listening_and_binds_nothing`,
+  `a_key_taken_away_writes_what_is_left_and_putting_it_back_clears_the_entry`). The group's revert
+  mark stands while any action is rebound, and putting it back binds the defaults and forgets
+  `[keys]`.
 - **`?` lists every key in force** (`views/shortcuts.rs`, `Sheet::Shortcuts`, `KeyAction::Shortcuts`
   bound away from a field, so a `?` typed into a field is typed). `shortcuts::in_force` reads the
   keymap gpui holds, the one the menus read, never a list of its own, groups each binding under its

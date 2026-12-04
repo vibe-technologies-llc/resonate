@@ -1,21 +1,26 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt,
+    fmt, mem,
 };
 
 use gpui::{Action, App, KeyBinding, KeyBindingContextPredicate, Keystroke, OperatingSystem};
 use parking_lot::{Mutex, RwLock};
 
 use crate::{
-    Error, Result,
+    Error, Pane, Result,
     app::{
-        self, BAND_CONTEXT, CONTROL_CONTEXT, CycleRepeat, FocusFilter, FocusSearch, Listen, Next,
-        ORDER_CONTEXT, OpenCommandPalette, PALETTE_CONTEXT, Previous, RAIL_CONTEXT, SEARCH_CONTEXT,
-        SeekFurtherBackward, SeekFurtherForward, ShowShortcuts, Stop, ToggleFullScreen,
+        self, BAND_CONTEXT, BookmarkTheMoment, CONTROL_CONTEXT, ChooseATheme, ClearTheLoop,
+        ClearTheQueue, CycleRepeat, EndTheLoopEarlier, EndTheLoopLater, FocusFilter, FocusSearch,
+        Listen, LoopFromHere, LoopToHere, Next, ORDER_CONTEXT, OpenCommandPalette, PALETTE_CONTEXT,
+        Previous, RAIL_CONTEXT, SEARCH_CONTEXT, ScanTheLibrary, SeekAStep, SeekAStepBack,
+        SeekFurtherBackward, SeekFurtherForward, SetTheSleepTimer, ShowShortcuts, ShowThePane,
+        StartTheLoopEarlier, StartTheLoopLater, Stop, SwitchTheEqualiser, ToggleFullScreen,
         ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, VolumeDown,
         VolumeUp,
     },
-    keys, words,
+    keys,
+    views::shortcuts,
+    words,
 };
 
 macro_rules! key_actions {
@@ -76,9 +81,20 @@ key_actions! {
     Mute = "mute", ToggleMute, AwayFromAField, mute;
     Louder = "louder", VolumeUp, AwayFromAField, louder;
     Quieter = "quieter", VolumeDown, AwayFromAField, quieter;
+    SeekForward = "seek-forward", SeekAStep, AwayFromAField;
+    SeekBack = "seek-back", SeekAStepBack, AwayFromAField;
     SeekFurtherForward = "seek-further-forward", SeekFurtherForward, AwayFromAField, seek_further;
     SeekFurtherBack = "seek-further-back", SeekFurtherBackward, AwayFromAField, seek_further_back;
+    LoopStart = "loop-start", LoopFromHere, AwayFromAField;
+    LoopEnd = "loop-end", LoopToHere, AwayFromAField;
+    LoopStartEarlier = "loop-start-earlier", StartTheLoopEarlier, AwayFromAField;
+    LoopStartLater = "loop-start-later", StartTheLoopLater, AwayFromAField;
+    LoopEndEarlier = "loop-end-earlier", EndTheLoopEarlier, AwayFromAField;
+    LoopEndLater = "loop-end-later", EndTheLoopLater, AwayFromAField;
+    ClearLoop = "clear-loop", ClearTheLoop, AwayFromAField;
+    Bookmark = "bookmark", BookmarkTheMoment, AwayFromAField;
     Queue = "queue", ToggleQueue, AwayFromAField, queue;
+    ClearQueue = "clear-queue", ClearTheQueue, AwayFromAField;
     Search = "search", FocusSearch, Anywhere, find;
     Listen = "listen", Listen, Anywhere, listen;
     Settings = "settings", FocusFilter, Anywhere, find_a_setting;
@@ -86,6 +102,24 @@ key_actions! {
     CommandPalette = "command-palette", OpenCommandPalette, Anywhere, command_palette;
     Shortcuts = "shortcuts", ShowShortcuts, AwayFromAField, shortcuts;
     ListeningView = "listening-view", ToggleListeningView, Anywhere, listening_view;
+    ShowAlbums = "show-albums", ShowThePane(Pane::Albums), Anywhere;
+    ShowArtists = "show-artists", ShowThePane(Pane::Artists), Anywhere;
+    ShowTracks = "show-tracks", ShowThePane(Pane::Tracks), Anywhere;
+    ShowStatistics = "show-statistics", ShowThePane(Pane::Statistics), Anywhere;
+    ShowFavourites = "show-favourites", ShowThePane(Pane::Favourites), Anywhere;
+    ShowPlaylists = "show-playlists", ShowThePane(Pane::Playlists), Anywhere;
+    ShowSuggestions = "show-suggestions", ShowThePane(Pane::Suggestions), Anywhere;
+    ShowParty = "show-party", ShowThePane(Pane::Party), Anywhere;
+    ShowMissing = "show-missing", ShowThePane(Pane::Missing), Anywhere;
+    ShowServices = "show-services", ShowThePane(Pane::Server), Anywhere;
+    ShowLyrics = "show-lyrics", ShowThePane(Pane::Lyrics), Anywhere;
+    ShowInspector = "show-inspector", ShowThePane(Pane::Inspector), Anywhere;
+    ShowVisualiser = "show-visualiser", ShowThePane(Pane::Visualiser), Anywhere;
+    ShowAnalysis = "show-analysis", ShowThePane(Pane::Analysis), Anywhere;
+    Equaliser = "equaliser", SwitchTheEqualiser, AwayFromAField;
+    Theme = "theme", ChooseATheme, Anywhere;
+    SleepTimer = "sleep-timer", SetTheSleepTimer, Anywhere;
+    Scan = "scan", ScanTheLibrary, AwayFromAField;
 }
 
 impl KeyAction {
@@ -93,6 +127,31 @@ impl KeyAction {
         Self::ALL
             .into_iter()
             .find(|action| action.as_str() == spelt.trim())
+    }
+
+    pub(crate) const fn showing(pane: Pane) -> Self {
+        match pane {
+            Pane::Albums => Self::ShowAlbums,
+            Pane::Artists => Self::ShowArtists,
+            Pane::Tracks => Self::ShowTracks,
+            Pane::Statistics => Self::ShowStatistics,
+            Pane::Party => Self::ShowParty,
+            Pane::Queue => Self::Queue,
+            Pane::Playlists => Self::ShowPlaylists,
+            Pane::Favourites => Self::ShowFavourites,
+            Pane::Suggestions => Self::ShowSuggestions,
+            Pane::Missing => Self::ShowMissing,
+            Pane::Server => Self::ShowServices,
+            Pane::Lyrics => Self::ShowLyrics,
+            Pane::Inspector => Self::ShowInspector,
+            Pane::Visualiser => Self::ShowVisualiser,
+            Pane::Analysis => Self::ShowAnalysis,
+            Pane::Settings => Self::Settings,
+        }
+    }
+
+    pub(crate) fn said(self) -> &'static str {
+        shortcuts::what_it_does(self.action().as_ref()).unwrap_or_else(|| self.as_str())
     }
 }
 
@@ -130,6 +189,12 @@ impl ChordSpelling {
     }
 }
 
+impl From<&str> for ChordSpelling {
+    fn from(spelt: &str) -> Self {
+        Self(spelt.to_owned())
+    }
+}
+
 impl fmt::Display for ChordSpelling {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
@@ -140,6 +205,21 @@ impl fmt::Display for ChordSpelling {
 pub enum KeyHolder {
     Action(KeyAction),
     Fixed(&'static str),
+}
+
+impl KeyHolder {
+    pub(crate) fn said(self, system: OperatingSystem) -> &'static str {
+        match self {
+            Self::Action(action) => action.said(),
+            Self::Fixed(named) => Keymap::as_built(system)
+                .entries
+                .iter()
+                .map(|entry| entry.binding.action())
+                .find(|action| action.name() == named)
+                .and_then(|action| shortcuts::what_it_does(action))
+                .unwrap_or(named),
+        }
+    }
 }
 
 impl fmt::Display for KeyHolder {
@@ -399,6 +479,8 @@ struct Typed {
 
 const UNBOUND: &str = "none";
 
+const SECONDARY: &str = "secondary";
+
 const NAMED_KEYS: [&str; 24] = [
     "space",
     "enter",
@@ -502,6 +584,32 @@ impl Rebinding {
         self.chords.is_empty()
     }
 
+    pub(crate) fn rebinds(&self, action: KeyAction) -> bool {
+        self.chords.contains_key(&action)
+    }
+
+    pub(crate) fn rebound(
+        &self,
+        action: KeyAction,
+        chords: Option<&[ChordSpelling]>,
+        system: OperatingSystem,
+    ) -> Result<Self> {
+        let mut rebound = self.clone();
+
+        match chords {
+            Some(chords) => {
+                let spelt: Vec<&str> = chords.iter().map(ChordSpelling::as_str).collect();
+
+                rebound.bind(action.as_str(), &spelt)?;
+            }
+            None => {
+                rebound.chords.remove(&action);
+            }
+        }
+        Keymap::merged(system, &rebound)?;
+        Ok(rebound)
+    }
+
     fn first_shown(&self, system: OperatingSystem) -> BTreeMap<KeyAction, Option<&'static str>> {
         self.chords
             .iter()
@@ -554,28 +662,121 @@ pub(crate) fn hinted(action: KeyAction) -> &'static str {
     shown(action).unwrap_or_else(words::keys::no_key)
 }
 
-pub(crate) fn bind(rebinding: &Rebinding, cx: &mut App) {
+pub(crate) fn written(stroke: &Keystroke, system: OperatingSystem) -> ChordSpelling {
+    let mut rest = stroke.clone();
+
+    let secondary = if system == OperatingSystem::Mac {
+        mem::take(&mut rest.modifiers.platform)
+    } else {
+        mem::take(&mut rest.modifiers.control)
+    };
+    let spelt = rest.unparse(system);
+
+    ChordSpelling(if secondary {
+        format!("{SECONDARY}-{spelt}")
+    } else {
+        spelt
+    })
+}
+
+pub(crate) fn named(chord: &ChordSpelling, system: OperatingSystem) -> String {
+    Keystroke::parse_with_os(chord.as_str(), system).map_or_else(
+        |_| chord.as_str().to_owned(),
+        |stroke| keys::named_on(&stroke.unparse(system), system),
+    )
+}
+
+pub(crate) fn chords_of(
+    rebinding: &Rebinding,
+    action: KeyAction,
+    system: OperatingSystem,
+) -> Vec<ChordSpelling> {
+    let keymap = Keymap::merged(system, rebinding).unwrap_or_else(|_| Keymap::as_built(system));
+    let mut chords: Vec<ChordSpelling> = Vec::new();
+
+    for entry in keymap
+        .entries
+        .iter()
+        .filter(|entry| entry.owner == Some(action))
+    {
+        let [stroke] = entry.binding.keystrokes() else {
+            continue;
+        };
+        let chord = written(stroke.inner(), system);
+
+        if !chords.contains(&chord) {
+            chords.push(chord);
+        }
+    }
+    chords
+}
+
+pub(crate) fn bind(rebinding: &Rebinding, cx: &mut App) -> Rebinding {
     let system = cx.platform_info().os;
 
-    let (keymap, settled) = match Keymap::merged(system, rebinding) {
-        Ok(keymap) => (keymap, rebinding.first_shown(system)),
+    let (keymap, settled, in_force) = match Keymap::merged(system, rebinding) {
+        Ok(keymap) => (keymap, rebinding.first_shown(system), rebinding.clone()),
         Err(error) => {
             tracing::warn!(%error, "leaving the keys as built, since the listener's would not bind");
-            (Keymap::as_built(system), BTreeMap::new())
+            (
+                Keymap::as_built(system),
+                BTreeMap::new(),
+                Rebinding::default(),
+            )
         }
     };
 
     *REBOUND.write() = settled;
     cx.clear_key_bindings();
     cx.bind_keys(keymap.bindings());
+    in_force
 }
 
 #[cfg(test)]
 mod tests {
-    use gpui::{KeyBinding, OperatingSystem, TestAppContext};
+    use gpui::{KeyBinding, Keystroke, OperatingSystem, TestAppContext};
 
-    use super::{KeyAction, KeyHolder, Keymap, Pressed, Rebinding, Where, hinted, shown, spelt};
-    use crate::{Error, app, keys, words};
+    use super::{
+        ChordSpelling, KeyAction, KeyHolder, Keymap, Pressed, Rebinding, Where, bind, chords_of,
+        hinted, shown, spelt, written,
+    };
+    use crate::{
+        Error, Pane,
+        app::{self, ClearTheQueue, ShowThePane},
+        keys, words,
+    };
+
+    const LENT_BY_THE_PALETTE: [KeyAction; 29] = [
+        KeyAction::SeekForward,
+        KeyAction::SeekBack,
+        KeyAction::LoopStart,
+        KeyAction::LoopEnd,
+        KeyAction::LoopStartEarlier,
+        KeyAction::LoopStartLater,
+        KeyAction::LoopEndEarlier,
+        KeyAction::LoopEndLater,
+        KeyAction::ClearLoop,
+        KeyAction::Bookmark,
+        KeyAction::ClearQueue,
+        KeyAction::ShowAlbums,
+        KeyAction::ShowArtists,
+        KeyAction::ShowTracks,
+        KeyAction::ShowStatistics,
+        KeyAction::ShowFavourites,
+        KeyAction::ShowPlaylists,
+        KeyAction::ShowSuggestions,
+        KeyAction::ShowParty,
+        KeyAction::ShowMissing,
+        KeyAction::ShowServices,
+        KeyAction::ShowLyrics,
+        KeyAction::ShowInspector,
+        KeyAction::ShowVisualiser,
+        KeyAction::ShowAnalysis,
+        KeyAction::Equaliser,
+        KeyAction::Theme,
+        KeyAction::SleepTimer,
+        KeyAction::Scan,
+    ];
 
     const SYSTEMS: [OperatingSystem; 3] = [
         OperatingSystem::Linux,
@@ -955,5 +1156,285 @@ mod tests {
             .unwrap_or_default()
         );
         assert!(bound < app::bindings(system).len());
+    }
+
+    fn pressed(keys: &str, system: OperatingSystem) -> ChordSpelling {
+        written(
+            &Keystroke::parse_with_os(keys, system)
+                .unwrap_or_else(|_| panic!("{keys} is a keystroke")),
+            system,
+        )
+    }
+
+    fn spelling(chord: &str) -> ChordSpelling {
+        ChordSpelling::from(chord)
+    }
+
+    #[test]
+    fn a_command_lent_from_the_palette_has_no_key_until_the_listener_gives_it_one() {
+        for system in SYSTEMS {
+            let keymap = Keymap::as_built(system);
+
+            for action in LENT_BY_THE_PALETTE {
+                assert_eq!(
+                    action.hinted_as_built(),
+                    None,
+                    "{action} is hinted as built"
+                );
+                assert!(
+                    keymap
+                        .entries
+                        .iter()
+                        .all(|entry| entry.owner != Some(action)),
+                    "{action} owns a key as built on {system:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_action_takes_a_key_of_the_listeners_bare_or_steering_on_every_system() {
+        for system in SYSTEMS {
+            for action in KeyAction::ALL {
+                let bare = merged(system, &[(action.as_str(), &["alt-f13"])]);
+                let steering = merged(system, &[(action.as_str(), &["secondary-alt-f13"])]);
+                let steered = Keystroke::parse_with_os("secondary-alt-f13", system)
+                    .expect("a keystroke")
+                    .unparse(system);
+
+                let bare: Vec<_> = bare
+                    .entries
+                    .iter()
+                    .filter(|entry| spelt(&entry.binding, system) == "alt-f13")
+                    .collect();
+                let steering: Vec<_> = steering
+                    .entries
+                    .iter()
+                    .filter(|entry| spelt(&entry.binding, system) == steered)
+                    .collect();
+
+                assert!(
+                    matches!(bare[..], [only] if only.binding.action().partial_eq(&Pressed(action))),
+                    "{action} is not pressed by a bare key on {system:?}"
+                );
+                assert!(
+                    matches!(
+                        steering[..],
+                        [only] if only.binding.action().partial_eq(action.action().as_ref())
+                            && only.context == action.home()
+                    ),
+                    "{action} does not answer a steering key where it lives on {system:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn seeking_by_a_key_of_the_listeners_never_steps_a_menu_or_a_strip() {
+        let linux = OperatingSystem::Linux;
+        let keymap = merged(
+            linux,
+            &[
+                ("seek-forward", &["ctrl-alt-right"]),
+                ("seek-back", &["ctrl-alt-left"]),
+            ],
+        );
+
+        assert_eq!(
+            bound_to(&keymap, "ctrl-alt-right", linux),
+            [("SeekAStep", Where::AwayFromAField)]
+        );
+        assert_eq!(
+            bound_to(&keymap, "ctrl-alt-left", linux),
+            [("SeekAStepBack", Where::AwayFromAField)]
+        );
+        assert!(
+            bound_to(&keymap, "right", linux).contains(&("SeekForward", Where::AwayFromAField))
+        );
+        assert!(
+            bound_to(&keymap, "left", linux).contains(&("SeekBackward", Where::AwayFromAField))
+        );
+    }
+
+    #[test]
+    fn every_pane_is_shown_by_an_action_a_key_can_be_bound_to() {
+        for pane in Pane::ALL {
+            let action = KeyAction::showing(pane);
+
+            match pane {
+                Pane::Queue => assert_eq!(action, KeyAction::Queue),
+                Pane::Settings => assert_eq!(action, KeyAction::Settings),
+                _ => assert!(
+                    action.action().partial_eq(&ShowThePane(pane)),
+                    "{action} does not show {pane:?}"
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn every_action_a_key_can_be_bound_to_is_named_in_words() {
+        for action in KeyAction::ALL {
+            assert_ne!(
+                action.said(),
+                action.as_str(),
+                "{action} is named by its spelling"
+            );
+        }
+    }
+
+    #[test]
+    fn a_chord_pressed_is_written_with_secondary_for_the_systems_own_modifier() {
+        let (linux, mac) = (OperatingSystem::Linux, OperatingSystem::Mac);
+
+        assert_eq!(pressed("ctrl-shift-j", linux).as_str(), "secondary-shift-j");
+        assert_eq!(pressed("cmd-j", mac).as_str(), "secondary-j");
+        assert_eq!(pressed("ctrl-m", mac).as_str(), "ctrl-m");
+        assert_eq!(pressed("super-k", linux).as_str(), "super-k");
+        assert_eq!(pressed("alt-f5", linux).as_str(), "alt-f5");
+        assert_eq!(pressed("?", linux).as_str(), "?");
+        assert_eq!(pressed("ctrl--", linux).as_str(), "secondary--");
+
+        for system in SYSTEMS {
+            for chord in ["ctrl-shift-j", "alt-f5", "ctrl--", "shift-/"] {
+                let mut read = Rebinding::default();
+
+                read.bind("next", &[pressed(chord, system).as_str()])
+                    .unwrap_or_else(|error| panic!("{chord} written does not read: {error}"));
+
+                assert_eq!(
+                    chords_of(&read, KeyAction::Next, system),
+                    [pressed(chord, system)]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_actions_keys_are_listed_as_written_whether_built_or_the_listeners() {
+        let linux = OperatingSystem::Linux;
+
+        assert_eq!(
+            chords_of(&Rebinding::default(), KeyAction::Next, linux),
+            [
+                spelling("secondary-shift-right"),
+                spelling("secondary-right")
+            ]
+        );
+        assert_eq!(
+            chords_of(
+                &Rebinding::default(),
+                KeyAction::PlayPause,
+                OperatingSystem::Mac
+            ),
+            [spelling("secondary-enter"), spelling("space")]
+        );
+        assert_eq!(
+            chords_of(
+                &rebound(&[("next", &["f5", "ctrl-n"])]),
+                KeyAction::Next,
+                linux
+            ),
+            [spelling("f5"), spelling("secondary-n")]
+        );
+        assert!(chords_of(&Rebinding::default(), KeyAction::Scan, linux).is_empty());
+    }
+
+    #[test]
+    fn a_rebinding_made_while_running_adds_refuses_a_collision_and_puts_back() {
+        let linux = OperatingSystem::Linux;
+
+        let given = Rebinding::default()
+            .rebound(KeyAction::Scan, Some(&[spelling("f5")]), linux)
+            .expect("f5 is free");
+        let collided = given.rebound(KeyAction::Bookmark, Some(&[spelling("f5")]), linux);
+        let unread = given.rebound(KeyAction::Bookmark, Some(&[spelling("ctrl-bogus")]), linux);
+        let put_back = given
+            .rebound(KeyAction::Scan, None, linux)
+            .expect("the keys as built merge");
+
+        assert!(given.rebinds(KeyAction::Scan));
+        assert_eq!(chords_of(&given, KeyAction::Scan, linux), [spelling("f5")]);
+        assert!(matches!(
+            collided,
+            Err(Error::KeysCollide {
+                one: KeyAction::Bookmark,
+                other: KeyHolder::Action(KeyAction::Scan),
+                ..
+            }) | Err(Error::KeysCollide {
+                one: KeyAction::Scan,
+                other: KeyHolder::Action(KeyAction::Bookmark),
+                ..
+            })
+        ));
+        assert!(matches!(
+            unread,
+            Err(Error::ChordUnread {
+                action: KeyAction::Bookmark,
+                ..
+            })
+        ));
+        assert_eq!(put_back, Rebinding::default());
+    }
+
+    #[test]
+    fn a_fixed_key_a_collision_names_is_named_by_what_it_does() {
+        let refused = Keymap::merged(OperatingSystem::Linux, &rebound(&[("stop", &["up"])]));
+
+        let Err(Error::KeysCollide { other, .. }) = refused else {
+            panic!("up was given to stop");
+        };
+
+        assert_eq!(
+            other.said(OperatingSystem::Linux),
+            words::shortcuts::reach_above()
+        );
+    }
+
+    #[gpui::test]
+    fn keys_rebound_while_the_window_runs_reach_gpui_and_the_hints_at_once(
+        cx: &mut TestAppContext,
+    ) {
+        let system = cx.update(|cx| cx.platform_info().os);
+        let given = Rebinding::default()
+            .rebound(
+                KeyAction::ClearQueue,
+                Some(&[pressed("ctrl-alt-c", system)]),
+                system,
+            )
+            .expect("ctrl-alt-c is free");
+
+        let in_force = cx.update(|cx| bind(&given, cx));
+        let first = cx.update(|cx| {
+            cx.key_bindings()
+                .borrow()
+                .bindings_for_action(&ClearTheQueue)
+                .next()
+                .map(|binding| spelt(binding, system))
+        });
+
+        assert_eq!(in_force, given);
+        assert_eq!(
+            first.as_deref(),
+            Some(
+                Keystroke::parse_with_os("ctrl-alt-c", system)
+                    .expect("a keystroke")
+                    .unparse(system)
+                    .as_str()
+            )
+        );
+        assert!(shown(KeyAction::ClearQueue).is_some());
+
+        let in_force = cx.update(|cx| bind(&Rebinding::default(), cx));
+        let left = cx.update(|cx| {
+            cx.key_bindings()
+                .borrow()
+                .bindings_for_action(&ClearTheQueue)
+                .count()
+        });
+
+        assert_eq!(in_force, Rebinding::default());
+        assert_eq!(left, 0);
+        assert_eq!(shown(KeyAction::ClearQueue), None);
     }
 }

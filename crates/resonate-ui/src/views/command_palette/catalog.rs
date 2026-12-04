@@ -575,7 +575,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_seek().to_owned(),
         status: None,
-        shortcut: Some(key!(seek)),
+        shortcut: keymap::shown(KeyAction::SeekForward).or(Some(key!(seek))),
         action: PaletteAction::SeekBy(app::seek_step()),
         mru_key: Some(CommandKey::SeekForward),
         show_when_empty: false,
@@ -588,7 +588,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         subtitle: None,
         keywords: words::command_palette::kw_seek().to_owned(),
         status: None,
-        shortcut: Some(key!(seek_back)),
+        shortcut: keymap::shown(KeyAction::SeekBack).or(Some(key!(seek_back))),
         action: PaletteAction::SeekBy(-app::seek_step()),
         mru_key: Some(CommandKey::SeekBack),
         show_when_empty: false,
@@ -632,7 +632,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
             subtitle: None,
             keywords: words::command_palette::kw_bookmark().to_owned(),
             status: None,
-            shortcut: None,
+            shortcut: keymap::shown(KeyAction::Bookmark),
             action: PaletteAction::BookmarkNow,
             mru_key: Some(CommandKey::BookmarkNow),
             show_when_empty: false,
@@ -649,7 +649,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
             ))),
             keywords: words::command_palette::kw_queue().to_owned(),
             status: None,
-            shortcut: None,
+            shortcut: keymap::shown(KeyAction::ClearQueue),
             action: PaletteAction::ClearQueue,
             mru_key: Some(CommandKey::ClearQueue),
             show_when_empty: false,
@@ -763,7 +763,7 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         )),
         keywords: words::command_palette::kw_sleep().to_owned(),
         status: sleep_status.or(Some(StatusBadge::DrillDown)),
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::SleepTimer),
         action: PaletteAction::EnterMode(Mode::Sleep),
         mru_key: Some(CommandKey::OpenSleep),
         show_when_empty: false,
@@ -823,11 +823,7 @@ fn add_navigation_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Co
             continue;
         }
 
-        let shortcut = match pane {
-            Pane::Queue => keymap::shown(KeyAction::Queue),
-            Pane::Settings => keymap::shown(KeyAction::Settings),
-            _ => None,
-        };
+        let shortcut = keymap::shown(KeyAction::showing(pane));
         let show_when_empty = matches!(
             pane,
             Pane::Albums
@@ -931,7 +927,7 @@ fn add_audio_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Context
         } else {
             words::command_palette::state_off()
         }))),
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::Equaliser),
         action: PaletteAction::ToggleEqualiser,
         mru_key: Some(CommandKey::ToggleEqualiser),
         show_when_empty: true,
@@ -964,7 +960,7 @@ fn add_appearance_candidates(list: &mut Vec<Candidate>, empty: bool, cx: &Contex
         subtitle: Some(SharedString::new_static(worn.theme.label())),
         keywords: words::command_palette::kw_theme().to_owned(),
         status: Some(StatusBadge::DrillDown),
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::Theme),
         action: PaletteAction::EnterMode(Mode::Themes),
         mru_key: Some(CommandKey::OpenThemes),
         show_when_empty: true,
@@ -1062,7 +1058,7 @@ fn add_library_action_candidates(
                 words::command_palette::state_running(),
             ))
         }),
-        shortcut: None,
+        shortcut: keymap::shown(KeyAction::Scan),
         action: PaletteAction::ScanLibrary,
         mru_key: Some(CommandKey::ScanLibrary),
         show_when_empty: false,
@@ -1487,19 +1483,19 @@ fn equaliser_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidat
 fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
     let looped = current.looped;
     let closed = looped.is_some_and(|looped| looped.b.is_some());
-    let candidate = |icon, title: &'static str, action, key| Candidate {
+    let candidate = |icon, title: &'static str, action, key, bound| Candidate {
         section: SectionKind::Playback,
         leading: Leading::Icon(icon),
         title: SharedString::new_static(title),
         subtitle: None,
         keywords: words::command_palette::kw_loop().to_owned(),
         status: None,
-        shortcut: None,
+        shortcut: keymap::shown(bound),
         action,
         mru_key: Some(key),
         show_when_empty: false,
     };
-    let nudged = |icon, title, end, nudged| {
+    let nudged = |icon, title, end, nudged, bound| {
         let edit = LoopEdit::Nudge(end, nudged);
 
         candidate(
@@ -1507,6 +1503,7 @@ fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
             title,
             PaletteAction::EditTheLoop(edit),
             CommandKey::EditTheLoop(edit),
+            bound,
         )
     };
 
@@ -1516,12 +1513,14 @@ fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
             words::command_palette::cmd_loop_from_now(),
             PaletteAction::LoopFromNow,
             CommandKey::LoopFromNow,
+            KeyAction::LoopStart,
         ),
         candidate(
             Icon::Repeat,
             words::command_palette::cmd_loop_to_now(),
             PaletteAction::LoopToNow,
             CommandKey::LoopToNow,
+            KeyAction::LoopEnd,
         ),
     ];
 
@@ -1534,12 +1533,14 @@ fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
             words::command_palette::cmd_loop_start_earlier(),
             LoopEnd::A,
             Nudged::Earlier,
+            KeyAction::LoopStartEarlier,
         ),
         nudged(
             Icon::Next,
             words::command_palette::cmd_loop_start_later(),
             LoopEnd::A,
             Nudged::Later,
+            KeyAction::LoopStartLater,
         ),
     ]);
     if closed {
@@ -1549,12 +1550,14 @@ fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
                 words::command_palette::cmd_loop_end_earlier(),
                 LoopEnd::B,
                 Nudged::Earlier,
+                KeyAction::LoopEndEarlier,
             ),
             nudged(
                 Icon::Next,
                 words::command_palette::cmd_loop_end_later(),
                 LoopEnd::B,
                 Nudged::Later,
+                KeyAction::LoopEndLater,
             ),
         ]);
     }
@@ -1563,6 +1566,7 @@ fn loop_candidates(current: &TrackState) -> Vec<Candidate> {
         words::looping::clear_the_loop(),
         PaletteAction::EditTheLoop(LoopEdit::Clear),
         CommandKey::EditTheLoop(LoopEdit::Clear),
+        KeyAction::ClearLoop,
     ));
     list
 }

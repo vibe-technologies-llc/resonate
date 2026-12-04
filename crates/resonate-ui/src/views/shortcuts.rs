@@ -6,19 +6,23 @@ use gpui::{
 };
 
 use crate::{
+    Pane,
     app::{
         About, BandHigher, BandLouder, BandLower, BandNarrower, BandQuieter, BandWider,
-        ChooseReached, CloseTheWindow, CycleRepeat, DropReached, FocusFilter, FocusSearch,
-        GoToTheResults, Hide, HideOthers, HoldThePicture, HopAbove, HopBelow, LeaveControl,
-        LeaveSearch, Listen, LowerRow, Minimise, Next, NextPane, OpenCommandPalette, OpenTheMenu,
-        OrderAbove, OrderBelow, OrderFirst, OrderLast, PaletteAbove, PaletteBelow,
-        PalettePageAbove, PalettePageBelow, PasteAway, Pause, PlayPauseUnlessTyping, PlayReached,
-        PressControl, Previous, PreviousPane, Quit, RailBack, RailOn, RaiseRow, ReachAbove,
-        ReachBelow, ReachEverything, ReachFirst, ReachLast, ReachNext, ReachPageAbove,
-        ReachPageBelow, ReachPrevious, ReadTheFirstWay, ReadTheOtherWay, RedoEdit, SeekBackward,
-        SeekForward, SeekFurtherBackward, SeekFurtherForward, ShowShortcuts, Stop, TabOnward,
-        TakeTheOrder, ToggleFullScreen, ToggleListeningView, ToggleMute, TogglePlayPause,
-        ToggleQueue, ToggleShuffle, UndoEdit, VolumeDown, VolumeUp, WidenAbove, WidenBelow, Zoom,
+        BookmarkTheMoment, ChooseATheme, ChooseReached, ClearTheLoop, ClearTheQueue,
+        CloseTheWindow, CycleRepeat, DropReached, EndTheLoopEarlier, EndTheLoopLater, FocusFilter,
+        FocusSearch, GoToTheResults, Hide, HideOthers, HoldThePicture, HopAbove, HopBelow,
+        LeaveControl, LeaveSearch, Listen, LoopFromHere, LoopToHere, LowerRow, Minimise, Next,
+        NextPane, OpenCommandPalette, OpenTheMenu, OrderAbove, OrderBelow, OrderFirst, OrderLast,
+        PaletteAbove, PaletteBelow, PalettePageAbove, PalettePageBelow, PasteAway, Pause,
+        PlayPauseUnlessTyping, PlayReached, PressControl, Previous, PreviousPane, Quit, RailBack,
+        RailOn, RaiseRow, ReachAbove, ReachBelow, ReachEverything, ReachFirst, ReachLast,
+        ReachNext, ReachPageAbove, ReachPageBelow, ReachPrevious, ReadTheFirstWay, ReadTheOtherWay,
+        RedoEdit, ScanTheLibrary, SeekAStep, SeekAStepBack, SeekBackward, SeekForward,
+        SeekFurtherBackward, SeekFurtherForward, SetTheSleepTimer, ShowShortcuts, ShowThePane,
+        StartTheLoopEarlier, StartTheLoopLater, Stop, SwitchTheEqualiser, TabOnward, TakeTheOrder,
+        ToggleFullScreen, ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue,
+        ToggleShuffle, UndoEdit, VolumeDown, VolumeUp, WidenAbove, WidenBelow, Zoom,
     },
     icons::Icon,
     keymap::{Pressed, Where},
@@ -68,6 +72,9 @@ pub(crate) fn what_it_does(action: &dyn Action) -> Option<&'static str> {
 
     if let Some(Pressed(pressed)) = any.downcast_ref::<Pressed>() {
         return what_it_does(pressed.action().as_ref());
+    }
+    if let Some(ShowThePane(pane)) = any.downcast_ref::<ShowThePane>() {
+        return Some(showing(*pane));
     }
 
     said_for!(any, [
@@ -150,6 +157,21 @@ pub(crate) fn what_it_does(action: &dyn Action) -> Option<&'static str> {
         PalettePageBelow => page_below,
         ShowShortcuts => shortcuts,
         ToggleListeningView => listening_view,
+        SeekAStep => seek_a_step,
+        SeekAStepBack => seek_a_step_back,
+        LoopFromHere => loop_from_here,
+        LoopToHere => loop_to_here,
+        StartTheLoopEarlier => start_the_loop_earlier,
+        StartTheLoopLater => start_the_loop_later,
+        EndTheLoopEarlier => end_the_loop_earlier,
+        EndTheLoopLater => end_the_loop_later,
+        ClearTheLoop => clear_the_loop,
+        BookmarkTheMoment => bookmark_the_moment,
+        ClearTheQueue => clear_the_queue,
+        SwitchTheEqualiser => switch_the_equaliser,
+        ChooseATheme => choose_a_theme,
+        SetTheSleepTimer => set_the_sleep_timer,
+        ScanTheLibrary => scan_the_library,
         CaretLeft => caret_left,
         CaretRight => caret_right,
         CaretWordLeft => caret_word_left,
@@ -175,6 +197,27 @@ pub(crate) fn what_it_does(action: &dyn Action) -> Option<&'static str> {
         Submit => submit,
     ]);
     None
+}
+
+fn showing(pane: Pane) -> &'static str {
+    match pane {
+        Pane::Albums => words::shortcuts::show_the_albums(),
+        Pane::Artists => words::shortcuts::show_the_artists(),
+        Pane::Tracks => words::shortcuts::show_the_tracks(),
+        Pane::Statistics => words::shortcuts::show_the_statistics(),
+        Pane::Party => words::shortcuts::show_the_listening_party(),
+        Pane::Queue => words::shortcuts::queue(),
+        Pane::Playlists => words::shortcuts::show_the_playlists(),
+        Pane::Favourites => words::shortcuts::show_the_favourites(),
+        Pane::Suggestions => words::shortcuts::show_the_suggestions(),
+        Pane::Missing => words::shortcuts::show_what_is_missing(),
+        Pane::Server => words::shortcuts::show_the_services(),
+        Pane::Lyrics => words::shortcuts::show_the_lyrics(),
+        Pane::Inspector => words::shortcuts::show_the_inspector(),
+        Pane::Visualiser => words::shortcuts::show_the_visualiser(),
+        Pane::Analysis => words::shortcuts::show_the_analysis(),
+        Pane::Settings => words::shortcuts::settings(),
+    }
 }
 
 pub(crate) fn in_force(keymap: &Keymap, system: OperatingSystem) -> Vec<Group> {
@@ -262,7 +305,7 @@ impl RootView {
                 div()
                     .text_size(px(theme::text_xs()))
                     .text_color(rgb(theme::muted()))
-                    .child(words::shortcuts::changed_in_the_settings_file()),
+                    .child(words::shortcuts::changed_in_the_settings()),
             )
             .children(groups.into_iter().map(group_drawn));
 

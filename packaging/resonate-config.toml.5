@@ -603,9 +603,16 @@ enrichment and scrobbling, which earlier builds wrote, still read, as library an
 .TP
 .B keys
 Table. Binds the window's keys to its actions, each named by its spelling: play-pause, stop,
-next, previous, shuffle, repeat, mute, louder, quieter, seek-further-forward,
-seek-further-back, queue, search, listen, settings, full-screen, command-palette, shortcuts or
-listening-view.
+next, previous, shuffle, repeat, mute, louder, quieter, seek-forward, seek-back,
+seek-further-forward, seek-further-back, loop-start, loop-end, loop-start-earlier,
+loop-start-later, loop-end-earlier, loop-end-later, clear-loop, bookmark, queue, clear-queue,
+search, listen, settings, full-screen, command-palette, shortcuts, listening-view, show-albums,
+show-artists, show-tracks, show-statistics, show-favourites, show-playlists, show-suggestions,
+show-party, show-missing, show-services, show-lyrics, show-inspector, show-visualiser,
+show-analysis, equaliser, theme, sleep-timer or scan. The actions from seek-forward to bookmark,
+clear-queue, the show- actions, equaliser, theme, sleep-timer and scan have no key as built.
+The window's Keys page, under Window in the settings, writes this table as keys are pressed
+into it and binds them at once.
 Its value is a string naming one key and the keys held with it (ctrl-n, shift-f5, ?), secondary
 standing for Command on macOS and Control elsewhere, or an array of them; none, or an empty
 array, takes the action's keys away. The keys named replace those the action has as built. A key

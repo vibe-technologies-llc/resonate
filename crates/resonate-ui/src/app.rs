@@ -173,8 +173,27 @@ actions!(
         PalettePageBelow,
         ShowShortcuts,
         ToggleListeningView,
+        ClearTheQueue,
+        SwitchTheEqualiser,
+        ChooseATheme,
+        SetTheSleepTimer,
+        ScanTheLibrary,
+        LoopFromHere,
+        LoopToHere,
+        StartTheLoopEarlier,
+        StartTheLoopLater,
+        EndTheLoopEarlier,
+        EndTheLoopLater,
+        ClearTheLoop,
+        BookmarkTheMoment,
+        SeekAStep,
+        SeekAStepBack,
     ]
 );
+
+#[derive(Clone, Copy, PartialEq, Eq, gpui::Action)]
+#[action(namespace = resonate, no_json)]
+pub(crate) struct ShowThePane(pub(crate) crate::Pane);
 
 pub struct Lookups {
     pub lyricists: Arc<Lyricists>,
@@ -270,6 +289,7 @@ pub struct ResonateApp {
     pub mirroring: Option<Arc<dyn crate::Mirroring>>,
     pub(crate) first_read: Option<FirstRead>,
     pub(crate) copying: Copying,
+    pub(crate) keys: crate::Rebinding,
 }
 
 impl Global for ResonateApp {}
@@ -1423,9 +1443,13 @@ pub fn run(
             mirroring: lookups.mirroring.clone(),
             first_read,
             copying,
+            keys: crate::Rebinding::default(),
         });
         cx.set_reduce_motion(stored.reduced_motion);
-        crate::keymap::bind(&stored.keys, cx);
+
+        let keys = crate::keymap::bind(&stored.keys, cx);
+
+        cx.global_mut::<ResonateApp>().keys = keys;
         crate::app_menu::lay_out(cx);
         cx.activate(true);
         act_on_the_bus(

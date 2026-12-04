@@ -4,16 +4,21 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::TestAppContext;
+use gpui::{Action, Keystroke, OperatingSystem, TestAppContext};
 use parking_lot::Mutex;
 use resonate_core::Switch;
 use resonate_library::{Ceiling, Library, MusicExtensions};
 
 use super::{Armed, Category, Group, Page, library::Looked};
 use crate::{
-    ConfigKey, ResonateApp, Setting, SettingChange,
+    ConfigKey, KeyAction, ResonateApp, Setting, SettingChange,
+    app::{Next, ScanTheLibrary, ToggleMute},
     driven::{Driven, Folder},
+    keymap::{self, Where},
+    keys,
     settings::{Settings, SettingsWriter},
+    views::shortcuts,
+    words,
 };
 
 const SCROLLED_PAST: f32 = 100_000.0;
@@ -750,4 +755,210 @@ fn reset_everything_asks_again_then_puts_every_group_back_and_says_so_until_pres
 
     assert!(!pane.armed(&Armed::ResetEverything));
     assert!(!pane.reset_everything_landed());
+}
+
+fn keys_written(written: &[SettingChange]) -> Vec<(KeyAction, Option<Vec<String>>)> {
+    written
+        .iter()
+        .filter_map(|change| match change {
+            SettingChange::Store(Setting::KeysFor { action, chords }) => Some((
+                *action,
+                chords.as_ref().map(|chords| {
+                    chords
+                        .iter()
+                        .map(|chord| chord.as_str().to_owned())
+                        .collect()
+                }),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+impl Pane {
+    fn system(&mut self) -> OperatingSystem {
+        self.driven.read(|_, cx| cx.platform_info().os)
+    }
+
+    fn listening(&mut self) -> bool {
+        self.driven
+            .read(|root, cx| root.settings_pane.read(cx).shown.capturing.is_some())
+    }
+
+    fn first_key_of(&mut self, action: &dyn Action) -> Option<String> {
+        let system = self.system();
+
+        self.driven.read(|_, cx| {
+            cx.key_bindings()
+                .borrow()
+                .bindings_for_action(action)
+                .next()
+                .map(|binding| keymap::spelt(binding, system))
+        })
+    }
+
+    fn listed_under(&mut self, held: Where, what: &str) -> Vec<String> {
+        let system = self.system();
+
+        self.driven.read(|_, cx| {
+            shortcuts::in_force(&cx.key_bindings().borrow(), system)
+                .into_iter()
+                .filter(|group| group.held == held)
+                .flat_map(|group| group.rows)
+                .filter(|row| row.what == what)
+                .flat_map(|row| row.keys)
+                .collect()
+        })
+    }
+
+    fn pressing_a_key(&mut self, control: &'static str, keys: &str) {
+        self.reach(control);
+        self.forgetting_what_was_written();
+        self.driven.click(control);
+
+        assert!(self.listening(), "{control} did not listen for a key");
+
+        self.driven.cx.simulate_keystrokes(keys);
+        self.driven.settle();
+    }
+}
+
+fn as_this_system_spells(keys: &str, system: OperatingSystem) -> String {
+    Keystroke::parse_with_os(keys, system)
+        .expect("a keystroke")
+        .unparse(system)
+}
+
+#[gpui::test]
+fn a_key_pressed_into_the_capture_is_bound_at_once_written_and_followed_by_the_menu_and_the_list(
+    cx: &mut TestAppContext,
+) {
+    let mut pane = Pane::open(cx);
+
+    pane.page(Page::Keys);
+
+    let system = pane.system();
+    let pressed = as_this_system_spells("ctrl-alt-n", system);
+
+    pane.pressing_a_key("key-next-0", "ctrl-alt-n");
+
+    let written = keys_written(&pane.written_after(1));
+    let kept = pane.app(|app| app.keys.clone());
+
+    assert!(!pane.listening());
+    assert_eq!(written.len(), 1);
+    assert_eq!(written[0].0, KeyAction::Next);
+    assert_eq!(
+        written[0].1.as_ref().and_then(|chords| chords.first()),
+        Some(
+            &keymap::written(
+                &Keystroke::parse_with_os("ctrl-alt-n", system).expect("a keystroke"),
+                system
+            )
+            .as_str()
+            .to_owned()
+        )
+    );
+    assert!(kept.rebinds(KeyAction::Next));
+    assert_eq!(pane.first_key_of(&Next).as_deref(), Some(pressed.as_str()));
+    assert!(
+        pane.listed_under(Where::AwayFromAField, words::shortcuts::next())
+            .contains(&keys::named_on(&pressed, system))
+    );
+    assert!(
+        pane.driven
+            .read(|_, cx| cx.get_menus().is_some_and(|menus| !menus.is_empty()))
+    );
+}
+
+#[gpui::test]
+fn a_key_added_to_a_command_of_the_palette_fires_it_from_then_on(cx: &mut TestAppContext) {
+    let mut pane = Pane::open(cx);
+
+    pane.page(Page::Keys);
+
+    let system = pane.system();
+    let pressed = as_this_system_spells("ctrl-alt-a", system);
+
+    pane.pressing_a_key("key-show-albums-add", "ctrl-alt-a");
+
+    let written = keys_written(&pane.written_after(1));
+
+    assert_eq!(written.len(), 1);
+    assert_eq!(written[0].0, KeyAction::ShowAlbums);
+    assert_eq!(
+        keymap::shown(KeyAction::ShowAlbums),
+        Some(keys::named_on(&pressed, system).as_str())
+    );
+
+    pane.driven.cx.simulate_keystrokes("ctrl-alt-a");
+    pane.driven.settle();
+
+    assert_eq!(
+        pane.driven.read(|root, cx| root.in_front(cx)),
+        crate::Pane::Albums
+    );
+}
+
+#[gpui::test]
+fn a_key_another_action_answers_to_is_refused_by_name_and_nothing_is_bound(
+    cx: &mut TestAppContext,
+) {
+    let mut pane = Pane::open(cx);
+
+    pane.page(Page::Keys);
+    pane.pressing_a_key("key-scan-add", "secondary-u");
+    pane.driven
+        .until(|_, cx| crate::toast::showing_text(cx).is_some());
+
+    let said = pane
+        .driven
+        .read(|_, cx| crate::toast::showing_text(cx))
+        .unwrap_or_default();
+
+    assert!(
+        said.contains(words::shortcuts::scan_the_library()),
+        "{said}"
+    );
+    assert!(said.contains(words::shortcuts::queue()), "{said}");
+    assert!(keys_written(&pane.written.lock()).is_empty());
+    assert!(pane.app(|app| app.keys.is_empty()));
+    assert_eq!(pane.first_key_of(&ScanTheLibrary), None);
+}
+
+#[gpui::test]
+fn escape_stops_listening_and_binds_nothing(cx: &mut TestAppContext) {
+    let mut pane = Pane::open(cx);
+
+    pane.page(Page::Keys);
+    pane.pressing_a_key("key-scan-add", "escape");
+
+    assert!(!pane.listening());
+    assert!(keys_written(&pane.written.lock()).is_empty());
+    assert_eq!(pane.first_key_of(&ScanTheLibrary), None);
+    assert_eq!(
+        pane.driven
+            .read(|root, cx| (root.settings_pane.read(cx).shown.page, root.in_front(cx))),
+        (Some(Page::Keys), crate::Pane::Settings)
+    );
+}
+
+#[gpui::test]
+fn a_key_taken_away_writes_what_is_left_and_putting_it_back_clears_the_entry(
+    cx: &mut TestAppContext,
+) {
+    let mut pane = Pane::open(cx);
+
+    pane.page(Page::Keys);
+
+    let taken = keys_written(&pane.pressing("key-mute-0-away", 1));
+
+    assert_eq!(taken, [(KeyAction::Mute, Some(Vec::new()))]);
+    assert_eq!(pane.first_key_of(&ToggleMute), None);
+
+    let put_back = keys_written(&pane.pressing("key-mute-built", 1));
+
+    assert_eq!(put_back, [(KeyAction::Mute, None)]);
+    assert!(pane.first_key_of(&ToggleMute).is_some());
+    assert!(pane.app(|app| app.keys.is_empty()));
 }

@@ -11,9 +11,9 @@ use crate::{
         pulse::{Beat, Pulse},
         remote::RemoteSong,
         settings::{
-            Armed, Category, CheckingYoutubeMusic, Fitting, LastfmSigning, ListeningTest, Page,
-            QuickConnecting, Setup, SigningIn, SigningInToYoutubeMusic, SpotifyState, Tending,
-            sync::DRIVEN_ROWS_AT_FIRST,
+            Armed, Capturing, Category, CheckingYoutubeMusic, Fitting, LastfmSigning,
+            ListeningTest, Page, QuickConnecting, Setup, SigningIn, SigningInToYoutubeMusic,
+            SpotifyState, Tending, sync::DRIVEN_ROWS_AT_FIRST,
         },
         slider::Rail,
     },
@@ -70,6 +70,7 @@ pub(crate) struct SettingsShown {
     pub(crate) looking_for_updates: Task<()>,
     pub(crate) trying: Option<(NodeName, Task<()>)>,
     pub(crate) heard: Option<(NodeName, Result<Learning, Unlearnt>)>,
+    pub(crate) capturing: Option<Capturing>,
 }
 
 pub(crate) struct SettingsPane {
@@ -111,6 +112,7 @@ impl SettingsPane {
                 looking_for_updates: Task::ready(()),
                 trying: None,
                 heard: None,
+                capturing: None,
             },
             accounts: Accounts {
                 spotify: SpotifyState::default(),

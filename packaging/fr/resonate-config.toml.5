@@ -708,9 +708,16 @@ bibliothèque et comptes.
 .TP
 .B keys
 Table. Associe les touches de la fenêtre à ses actions, chacune désignée par son nom :
-play-pause, stop, next, previous, shuffle, repeat, mute, louder, quieter, seek-further-forward,
-seek-further-back, queue, search, listen, settings, full-screen, command-palette, shortcuts ou
-listening-view.
+play-pause, stop, next, previous, shuffle, repeat, mute, louder, quieter, seek-forward,
+seek-back, seek-further-forward, seek-further-back, loop-start, loop-end, loop-start-earlier,
+loop-start-later, loop-end-earlier, loop-end-later, clear-loop, bookmark, queue, clear-queue,
+search, listen, settings, full-screen, command-palette, shortcuts, listening-view, show-albums,
+show-artists, show-tracks, show-statistics, show-favourites, show-playlists, show-suggestions,
+show-party, show-missing, show-services, show-lyrics, show-inspector, show-visualiser,
+show-analysis, equaliser, theme, sleep-timer ou scan. Les actions de seek-forward à bookmark,
+clear-queue, les actions show-, equaliser, theme, sleep-timer et scan n’ont aucune touche
+d’origine. La page Touches de la fenêtre, sous Fenêtre dans les réglages, écrit cette table à
+mesure que des touches y sont pressées et les associe aussitôt.
 Sa valeur est une chaîne désignant une touche et les touches tenues avec elle (ctrl-n, shift-f5,
 ?), secondary valant Commande sur macOS et Contrôle ailleurs, ou un tableau de celles-ci ; none,
 ou un tableau vide, retire les touches de l’action. Les touches nommées remplacent celles que

@@ -10,7 +10,7 @@ use resonate_engine::{
 };
 use resonate_eq::Binding;
 use resonate_library::{HistoryKept, Library, ListeningService};
-use resonate_ui::{Setting, SettingChange, Settings};
+use resonate_ui::{ChordSpelling, KeyAction, Setting, SettingChange, Settings};
 use toml_edit::{Array, Value};
 
 #[cfg(feature = "online")]
@@ -160,6 +160,24 @@ fn learnt(editing: &mut Editing<'_>, sink: &NodeName, plays: Option<&Plays>) -> 
     }
 }
 
+fn rebound(
+    editing: &mut Editing<'_>,
+    action: KeyAction,
+    chords: Option<&[ChordSpelling]>,
+) -> crate::Result<()> {
+    match chords {
+        Some(chords) => editing.store_in_table(
+            ConfigKey::Keys,
+            action.as_str(),
+            chords.iter().map(ChordSpelling::as_str).collect::<Array>(),
+        ),
+        None => {
+            editing.clear_in_table(ConfigKey::Keys, action.as_str());
+            Ok(())
+        }
+    }
+}
+
 impl Settings for File {
     fn apply(&self, changes: &[SettingChange]) -> resonate_ui::Result<()> {
         let Some(first) = changes.first() else {
@@ -246,6 +264,9 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         }
         Setting::FormatsLearntFor { sink, plays } => {
             return written_as_a_binding(setting, learnt(editing, sink, plays.as_ref()));
+        }
+        Setting::KeysFor { action, chords } => {
+            return written_as_a_binding(setting, rebound(editing, *action, chords.as_deref()));
         }
         Setting::EqualiserMeasurer(measurer) => given_or_cleared(measurer.as_deref().unwrap_or("")),
         Setting::EqualiserProfile(binding) => binding.as_ref().map(config::written),

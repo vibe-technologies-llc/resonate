@@ -295,6 +295,10 @@ pub enum Setting {
     OfferName(String),
     SyncSongs(SyncedSongs),
     SyncControl(RemoteTrust),
+    KeysFor {
+        action: crate::KeyAction,
+        chords: Option<Vec<crate::ChordSpelling>>,
+    },
 }
 
 pub const fn is_the_zones_own(key: ConfigKey) -> bool {
@@ -420,6 +424,7 @@ impl Setting {
             Self::OfferName(_) => ConfigKey::OfferName,
             Self::SyncSongs(_) => ConfigKey::SyncSongs,
             Self::SyncControl(_) => ConfigKey::SyncControl,
+            Self::KeysFor { .. } => ConfigKey::Keys,
         }
     }
 }

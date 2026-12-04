@@ -541,7 +541,10 @@ subject.
   `KeysCollide` naming both actions; like any refused value it costs the table alone, every key
   staying as built (`keys_refused_cost_the_table_alone_and_every_key_stays_as_built`). A file
   without the table reads as it did (`a_file_written_before_keys_were_read_loads_as_it_did`).
-  Nothing writes it yet: the window reads it at launch through `Stored::keys`.
+  The window reads it at launch through `Stored::keys`, and the *Keys* page writes an action's
+  entry through `Setting::KeysFor` (`settings.rs`'s `rebound`: an array of chord spellings, or the
+  entry taken out, and the table with its last one), which reads back as the keymap the window bound
+  (`the_keys_the_pane_writes_read_back_to_the_keymap_it_bound`).
 - `artists-drawn`: `resonate_core::ArtistsDrawn`, `grid` unless the file says `list`.
 - `spectrum-tilt` (`flat`, `pink`, `steep`), `spectrum-floor` (`60`, `78`, `96` dB under full
   scale), `spectrum-bands` (`thirds`, `sixths`, `twelfths`), `spectrum-falls` (`slowly`, `middling`,

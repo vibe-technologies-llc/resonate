@@ -73,6 +73,7 @@ pub(crate) struct Standing {
     pub(crate) youtube_music_given: bool,
     pub(crate) convolving: bool,
     pub(crate) speakers_moved: bool,
+    pub(crate) keys_rebound: bool,
 }
 
 impl Standing {
@@ -117,6 +118,7 @@ impl Standing {
             youtube_music_given: false,
             convolving: false,
             speakers_moved: false,
+            keys_rebound: false,
         }
     }
 }
@@ -224,6 +226,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::Language => standing.language != LANGUAGE || standing.region != REGION,
         Group::LiveSpectrum => standing.spectral != SPECTRAL,
         Group::Tabs => standing.tabs != TABS,
+        Group::KeyBindings => standing.keys_rebound,
         Group::Equalising
         | Group::Syncing
         | Group::Lookups

@@ -122,11 +122,12 @@ pub(crate) enum Page {
     Identical,
     Storage,
     Devices,
+    Keys,
 }
 
 impl Page {
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::HeadphoneCorrection,
         Self::OwnMeasurement,
         Self::RoomMeasurement,
@@ -136,6 +137,7 @@ impl Page {
         Self::Identical,
         Self::Storage,
         Self::Devices,
+        Self::Keys,
     ];
 
     pub(crate) const fn category(self) -> Category {
@@ -147,6 +149,7 @@ impl Page {
             | Self::ListeningTest => Category::Equaliser,
             Self::Enrichment | Self::Identical | Self::Storage => Category::Library,
             Self::Devices => Category::Sync,
+            Self::Keys => Category::Window,
         }
     }
 
@@ -161,6 +164,7 @@ impl Page {
             Self::Identical => words::settings_identical::identical_songs(),
             Self::Storage => words::settings_storage::manage_storage(),
             Self::Devices => words::settings_find::your_devices(),
+            Self::Keys => words::settings_find::keys(),
         }
     }
 
@@ -179,6 +183,7 @@ impl Page {
             Self::Identical => words::settings_identical::page_about(),
             Self::Storage => words::settings_storage::page_about(),
             Self::Devices => words::settings_find::who_shares_the_code_and_driving(),
+            Self::Keys => words::settings_find::what_each_key_does_and_a_key(),
         }
     }
 
@@ -193,6 +198,7 @@ impl Page {
             Self::Identical => Icon::Fold,
             Self::Storage => Icon::Compress,
             Self::Devices => Icon::Phone,
+            Self::Keys => Icon::Keyboard,
         }
     }
 
@@ -207,6 +213,7 @@ impl Page {
                 words::settings_find::keeping_the_catalog_current()
             }
             Self::Devices => words::settings_find::your_other_devices(),
+            Self::Keys => words::settings_find::the_keyboard(),
         }
     }
 
@@ -221,6 +228,7 @@ impl Page {
             Self::Identical => "identical",
             Self::Storage => "storage",
             Self::Devices => "devices",
+            Self::Keys => "keys",
         }
     }
 
@@ -324,6 +332,7 @@ pub(crate) enum Group {
     WindowState,
     VolumeWheel,
     MouseNavigation,
+    KeyBindings,
     Build,
     Updates,
     Places,
@@ -331,7 +340,7 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 85] = [
+    pub(crate) const ALL: [Self; 86] = [
         Self::Device,
         Self::DeviceVolume,
         Self::SampleRate,
@@ -413,6 +422,7 @@ impl Group {
         Self::WindowState,
         Self::VolumeWheel,
         Self::MouseNavigation,
+        Self::KeyBindings,
         Self::Build,
         Self::Updates,
         Self::Places,
@@ -1211,6 +1221,14 @@ impl Group {
                 hint: words::settings_find::mouse_navigation_hint(),
                 also_called: words::settings_find::mouse_side_buttons_back_forward_browser(),
                 keys: &[ConfigKey::MouseNavigation],
+            },
+            Self::KeyBindings => Described {
+                category: Category::Window,
+                page: Some(Page::Keys),
+                title: words::settings_find::key_bindings(),
+                hint: words::settings_find::key_bindings_hint(),
+                also_called: words::settings_find::shortcuts_hotkeys_keyboard_chord_rebind(),
+                keys: &[ConfigKey::Keys],
             },
             Self::Build => Described {
                 category: Category::About,
