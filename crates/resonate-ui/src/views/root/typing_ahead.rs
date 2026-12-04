@@ -237,12 +237,16 @@ impl RootView {
                 self.close_the_menu(cx);
             }
         } else {
-            return false;
+            return self.close_the_listening_view(cx);
         }
         true
     }
 
     pub(crate) fn something_stands_over_the_pane(&self, cx: &App) -> bool {
+        self.something_stands_in_front(cx) || self.listening_view.read(cx).is_open()
+    }
+
+    pub(crate) fn something_stands_in_front(&self, cx: &App) -> bool {
         self.menu.is_some()
             || self.adding.is_some()
             || self.magnified.is_some()

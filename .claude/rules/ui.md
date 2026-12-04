@@ -263,7 +263,7 @@ so `editing` sees it.
   `a_key_rebound_is_the_one_the_menu_shows_beside_its_item`): *Resonate* (About, Settings…, Services, Hide, Hide others, Show
   all, Quit), *Edit* (Undo, Redo, Cut, Copy, Paste, Select all, as `OsAction`s over the field's
   actions, so the system's own panels take ⌘V), *Playback* (Play or pause, Stop, Next, Previous, Shuffle,
-  Repeat, Louder, Quieter, Mute), *View* (Queue, Search, Listen, Full screen) and *Window*
+  Repeat, Louder, Quieter, Mute), *View* (Queue, Search, Listen, Listening view, Full screen) and *Window*
   (Minimise, Zoom, Close), its words `words/en/app_menu.ftl`. `Hide`, `HideOthers` and `ShowAll`
   are answered by the app (`cx.on_action`), `About` (the About category), `Minimise`, `Zoom`,
   `CloseTheWindow` and `ToggleFullScreen` by `RootView` beside `Quit`. **A menu item fires
@@ -573,7 +573,7 @@ so `editing` sees it.
   (`close_what_stands_over_the_pane`) first and lets the control go only where nothing stands there:
   a sheet's focus lands on its safe control, and escape there still closes the sheet. Order, over-the-pane before
   beside-it: delete sheet (`keep_the_track`), the lossy songs' sheet (`keep_the_lossy_songs`), Listen sheet, magnified cover, playlist picker
-  (`stop_naming`), shown record, Wrapped, sharing, the list of keys (`close_the_shortcuts`), Sort pop-up, open menu, downloads panel, standing toast (`toast::dismiss`), live
+  (`stop_naming`), shown record, Wrapped, sharing, the list of keys (`close_the_shortcuts`), Sort pop-up, open menu, the listening view (`close_the_listening_view`), downloads panel, standing toast (`toast::dismiss`), live
   type-ahead (`stop_typing`), then `dismiss_search`: close the naming row, clear the query, or (query
   empty) `RootView::step_back`. A scoped search takes two presses, words then scope: typing is not a
   gesture on the scope (`LibraryModel::set_query` leaves `selection` alone); callers meaning the whole
@@ -599,10 +599,13 @@ so `editing` sees it.
     needs its own `dismiss_search` arm (the AutoEq search's `leave_looking`;
     `escape_in_the_autoeq_search_clears_it_and_leaves_the_pane_where_it_was`).
 - **What stands over the pane holds the pane's keys back.** A menu, playlist picker, magnified cover,
-  record card, Listen sheet, list of keys, Sort pop-up, command palette or delete sheet is `something_stands_over_the_pane`; meanwhile reach,
+  record card, Listen sheet, list of keys, Sort pop-up, command palette or delete sheet is `something_stands_in_front`, and
+  that or the listening view is `something_stands_over_the_pane`; meanwhile reach,
   page, widen, move, `enter`, `delete`, undo, redo and typed letters answer nothing. The check sits in
   each gesture, not the bindings; `reach_row` and `play_reached_rows` step and press the menu first.
-  Escape is the one key still heard (`views/root.rs`'s driven tests hold each sheet).
+  Escape is the one key still heard (`views/root.rs`'s driven tests hold each sheet). The arrows'
+  seek and the hover hints ask `something_stands_in_front` alone, so they still answer in the
+  listening view, which hides the pane rather than standing over it.
 - **The command palette (`views/command_palette/`, `CommandPalette`) opens anywhere on `chord!(command_palette)`**
   (`ctrl-k` on Linux and Windows, `⌘K` on macOS, bound in `answering_anywhere` as `OpenCommandPalette`,
   and listed in the *View* menu) and toggles closed on a second press. Its entity owns its `Field`,
@@ -622,6 +625,52 @@ so `editing` sees it.
   `command_palette_drills_into_theme_mode_and_switches_theme`). *Play faster*, *Play slower* and
   *Play at normal speed* (`PaletteAction::Pace`, `Pace`, `speed_candidates`) carry no shortcut and
   are offered only where they move the speed and the zone does not hold it.
+- **The listening view gives the whole window to what plays** (`views/listening_view.rs`,
+  `ListeningView`, an entity of the root's). It opens and closes on `ToggleListeningView`:
+  `chord!(listening_view)` (`ctrl-shift-l`, `⌘⇧L`; `KeyAction::ListeningView`, stored as
+  `listening-view`, so `[keys]` moves it and `?` and the *View* menu list it), the palette's
+  *Listening view* (`PaletteAction::ToggleListeningView`, an on/off badge) and the expand button
+  ending the now-playing panel's title line (`listening_view_button`, drawn while something plays,
+  the title cut to leave it room). Escape closes it last of what stands over the pane, and choosing
+  a pane (`set_pane`), entering the search or quitting closes it too.
+  - **It replaces the chrome, not covers it**: while open the root draws `listening_view_drawn` in
+    place of the header, the sidebar with the pane, and the bar, keeping the drag surface, the
+    pointer and composition watches and every overlay (toasts, menus, sheets) over it. The stage is
+    the cover at `theme::listening_cover` (half the height or a little over a third of the width, at
+    most 640) beside the title, artist and album and the lit lyric line, stacked under the cover
+    where the window is narrower than 1.15 times its height (`STACKED_BELOW`), and mirrored right to
+    left; below it, the visualiser
+    entity itself in a band of `theme::listening_band` (a quarter of the height), left out for DoP
+    markers. The cover is the whole picture (`magnified_art`), the song's own disc where it has none.
+    The lit line is `LyricsView::lit_lyrics`: the synced line `in_play` at `LyricsModel::keep_time`'s
+    clock, sung words swept as the pane sweeps them, a second voice in the accent, nothing for an
+    unsynced sheet; lyrics are looked for as the pane would (`look_for_lyrics`). Nothing playing
+    draws `kit::empty`.
+  - **The window goes full screen with it and leaves only what it entered**: the render reconciles
+    (`settle_the_screen`), so open and close need no window; a window already full screen when the
+    view opened stays so when it closes.
+  - **The transport is the bar itself, drawn over the band's foot while stirred**: the same
+    `transport` the root draws (uncached, since a cached part replays its paint and a parent's
+    opacity would not reach it), its opacity `Stirred::presence`. A pointer moving over the view
+    stirs it; the pointer resting on the bar, a held slider or an open menu keep it; it then leaves
+    (`motion.md`'s *The listening view*). While open the clock notifies the root (`Moved::Clock`)
+    and the grain is every poll, the stage being drawn by the root rather than a part.
+  - **An album plays through as one piece while the view is open.** The queue of the zone shown is
+    an album when it holds two to 200 rows (`ROWS_OF_AN_ALBUM_AT_LEAST`, `ROWS_OF_AN_ALBUM_AT_MOST`)
+    and every row is in the catalog with one `album_id` (`one_album`, read again only when the
+    rows' revision or the zone changes). While it is, `OnePiece::weigh` turns that zone's shuffle
+    off if it is on, which unshuffles the engine's play order: the rest of the album plays in its
+    listed order from the playing row, so each turn is the album's own consecutive pair and its
+    gapless handover is the engine's as for any album played in order. The window's own *Shuffle*
+    (key, bar, palette, menu, all through `send_to`) is refused with a notice
+    (`refuses_to_shuffle`), and a shuffle turned on from elsewhere (MPRIS, a device driving the
+    zone) is turned off again at the next `Moved::More` (`hold_the_album_whole`). The shuffle taken
+    is given back (`SetShuffle(true)`) when the view closes, when the queue stops being one album,
+    or when another zone is shown, which is then weighed itself; a queue that is no album is left
+    as it is. Repeat, the queue's rows and their order are never touched
+    (`opening_over_a_shuffled_album_takes_the_shuffle_and_closing_gives_it_back`,
+    `the_listening_view_plays_an_album_through_in_its_order_and_gives_the_shuffle_back_on_leaving`,
+    `the_listening_view_takes_no_shuffle_from_a_queue_that_is_no_album`).
 - **A slider is grabbed on the press and followed from a window-wide surface, not the rail.**
   `views/slider.rs`: the press starts a `Grab`; `drag_surface` (an absolutely positioned *child* of the
   app, occluding while held) carries move/release listeners. It must be a child: `chrome::frame` adds
@@ -1520,9 +1569,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - `PlayerModel::refresh` reports a poll as `Moved`: `Clock` if only position and sink latency changed
     (`held_still`, `Grain::shows`), else `More`. `More` notifies the root; `Clock` →
     `Parts::the_clock_moved` (bar, plus pane where `Pane::follows_the_clock`: inspector latency,
-    analysis playhead).
+    analysis playhead), or the root while the listening view is open.
   - **`Grain`** (`EveryPoll`|`Stepped`) = how often the clock moves, told by the render to the model.
-    Every poll: visualiser, held seek thumb. Else a quarter device pixel of the seek rail
+    Every poll: visualiser, listening view, held seek thumb. Else a quarter device pixel of the seek rail
     (`STEPS_PER_PIXEL`), never coarser than `CLOCK_STEP` (1 s), so `Listening`/`Keeping` never see a
     step near the `A_SEEK` they read as a seek. A synced lyric set asks a frame at display rate while
     it moves. `Grain::shows` passes anything but position/latency at once; an unpainted rail is every

@@ -59,8 +59,8 @@ use crate::{
         PlayReached, Previous, PreviousPane, Quit, RaiseRow, ReachAbove, ReachBelow,
         ReachEverything, ReachFirst, ReachLast, ReachNext, ReachPageAbove, ReachPageBelow,
         ReachPrevious, RedoEdit, SeekBackward, SeekForward, SeekFurtherBackward,
-        SeekFurtherForward, ShowShortcuts, Stop, TabOnward, ToggleFullScreen, ToggleMute,
-        TogglePlayPause, ToggleQueue, ToggleShuffle, UndoEdit, VolumeDown, VolumeUp,
+        SeekFurtherForward, ShowShortcuts, Stop, TabOnward, ToggleFullScreen, ToggleListeningView,
+        ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, UndoEdit, VolumeDown, VolumeUp,
         WINDOW_CONTEXT, WidenAbove, WidenBelow, Zoom, seek_further, seek_step,
     },
     icons::Icon,
@@ -85,6 +85,7 @@ use crate::{
         hint::{self},
         inspector::InspectorPane,
         kit::{self},
+        listening_view::ListeningView,
         listing::{self},
         matching::MatchSheet,
         menu::{self, Menu},
@@ -617,6 +618,7 @@ pub struct RootView {
     pub(crate) browsing: Entity<BrowsePanes>,
     pub(crate) command_palette: Entity<CommandPalette>,
     pub(crate) listening_open: bool,
+    pub(crate) listening_view: Entity<ListeningView>,
     pub(crate) shortcuts_open: bool,
     pub(crate) downloads_panel: Entity<DownloadsPanel>,
     pub(crate) deleting: Option<Deleting>,
@@ -770,6 +772,9 @@ impl Render for RootView {
 
         self.player.update(cx, |player, _| player.draw_at(grain));
         self.name_the_window(window, cx);
+        self.settle_the_screen(window, cx);
+
+        let listening = self.listening_view.read(cx).is_open();
 
         let app = div()
             .track_focus(&self.focus)
@@ -806,7 +811,7 @@ impl Render for RootView {
             .on_action(cx.listener(|this, _: &SeekForward, _, cx| {
                 if this.step_into_the_menu(cx)
                     || this.turn_the_slide(1, cx)
-                    || this.something_stands_over_the_pane(cx)
+                    || this.something_stands_in_front(cx)
                 {
                     return;
                 }
@@ -817,7 +822,7 @@ impl Render for RootView {
             .on_action(cx.listener(|this, _: &SeekBackward, _, cx| {
                 if this.back_out_of_the_menu(cx)
                     || this.turn_the_slide(-1, cx)
-                    || this.something_stands_over_the_pane(cx)
+                    || this.something_stands_in_front(cx)
                 {
                     return;
                 }
@@ -946,6 +951,9 @@ impl Render for RootView {
             .on_action(cx.listener(|this, _: &ShowShortcuts, _, cx| {
                 this.show_the_shortcuts(cx);
             }))
+            .on_action(cx.listener(|this, _: &ToggleListeningView, _, cx| {
+                this.toggle_the_listening_view(cx);
+            }))
             .on_action(|pressed: &Pressed, window: &mut Window, cx: &mut App| {
                 window.dispatch_action(pressed.0.action(), cx);
             })
@@ -990,17 +998,22 @@ impl Render for RootView {
                     this.dragged_over(&paths, cx);
                 },
             ))
-            .child(self.parts.header())
-            .child(
-                div()
-                    .flex()
-                    .when(right_to_left, Styled::flex_row_reverse)
-                    .flex_1()
-                    .min_h(px(0.0))
-                    .child(self.parts.sidebar())
-                    .child(self.parts.pane()),
-            )
-            .child(self.parts.transport())
+            .when(listening, |app| {
+                app.child(self.listening_view_drawn(window, cx))
+            })
+            .when(!listening, |app| {
+                app.child(self.parts.header())
+                    .child(
+                        div()
+                            .flex()
+                            .when(right_to_left, Styled::flex_row_reverse)
+                            .flex_1()
+                            .min_h(px(0.0))
+                            .child(self.parts.sidebar())
+                            .child(self.parts.pane()),
+                    )
+                    .child(self.parts.transport())
+            })
             .child(self.drag_surface(cx))
             .child(self.pointer_watch(cx))
             .child(self.composition_watch(cx))

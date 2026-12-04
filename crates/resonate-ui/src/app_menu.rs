@@ -4,8 +4,8 @@ use crate::{
     app::{
         About, CloseTheWindow, CycleRepeat, FocusFilter, FocusSearch, Hide, HideOthers, Listen,
         Minimise, Next, OpenCommandPalette, Previous, Quit, ShowAll, Stop, ToggleFullScreen,
-        ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, VolumeDown, VolumeUp,
-        WINDOW_TITLE, Zoom,
+        ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, VolumeDown,
+        VolumeUp, WINDOW_TITLE, Zoom,
     },
     views::field::{CopySelection, CutSelection, PasteClipboard, Redo, SelectEverything, Undo},
     words,
@@ -89,6 +89,7 @@ fn viewing() -> Menu {
         MenuItem::action(words::app_menu::search(), FocusSearch),
         MenuItem::action(words::app_menu::listen(), Listen),
         MenuItem::separator(),
+        MenuItem::action(words::app_menu::listening_view(), ToggleListeningView),
         MenuItem::action(words::app_menu::full_screen(), ToggleFullScreen),
     ])
 }
@@ -243,9 +244,9 @@ mod tests {
 
     #[test]
     fn a_key_rebound_bare_is_never_one_the_menu_takes_from_a_field() {
-        const BARE: [&str; 18] = [
+        const BARE: [&str; 19] = [
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "q", "w", "e", "t", "y", "o", "g",
-            "j",
+            "j", "z",
         ];
 
         let said: Vec<(&str, &[&str])> = KeyAction::ALL

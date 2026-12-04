@@ -28,6 +28,7 @@ queue = Queue
 search = Search
 listen = Listen
 full-screen = Full screen
+listening-view = Listening view
 window = Window
 minimise = Minimise
 zoom = Zoom

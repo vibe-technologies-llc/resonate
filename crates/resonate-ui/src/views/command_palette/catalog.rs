@@ -147,6 +147,7 @@ pub(crate) enum CommandKey {
     GoToPlayingAlbum,
     GoToPlayingArtist,
     OpenListen,
+    ToggleListeningView,
     OpenSleep,
     FocusSearch,
     GoBack,
@@ -198,6 +199,7 @@ pub(crate) enum PaletteAction {
     GoToPlayingAlbum(AlbumId),
     GoToPlayingArtist(ArtistId),
     OpenListen,
+    ToggleListeningView,
     FocusSearch,
     GoBack,
     GoForward,
@@ -690,6 +692,25 @@ fn add_playback_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &mut 
         shortcut: keymap::shown(KeyAction::Listen),
         action: PaletteAction::OpenListen,
         mru_key: Some(CommandKey::OpenListen),
+        show_when_empty: false,
+    });
+
+    list.push(Candidate {
+        section: SectionKind::Playback,
+        leading: Leading::Icon(Icon::Expand),
+        title: SharedString::new_static(words::command_palette::cmd_listening_view()),
+        subtitle: None,
+        keywords: words::command_palette::kw_listening_view().to_owned(),
+        status: Some(StatusBadge::State(SharedString::new_static(
+            if root.listening_view.read(cx).is_open() {
+                words::command_palette::state_on()
+            } else {
+                words::command_palette::state_off()
+            },
+        ))),
+        shortcut: keymap::shown(KeyAction::ListeningView),
+        action: PaletteAction::ToggleListeningView,
+        mru_key: Some(CommandKey::ToggleListeningView),
         show_when_empty: false,
     });
 

@@ -1,0 +1,6 @@
+the-view = Vue d’écoute
+open-hint = Consacrer toute la fenêtre à ce qui joue — { $keys }
+close-hint = Quitter la vue d’écoute — { $keys }
+shuffle-held = L’album se joue dans son ordre tant que la vue d’écoute est ouverte
+nothing-playing = Rien ne joue
+play-to-fill = Lancez un morceau et il remplit la fenêtre

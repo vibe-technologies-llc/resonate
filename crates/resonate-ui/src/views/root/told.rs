@@ -122,6 +122,10 @@ impl RootView {
     }
 
     pub(crate) fn send_to(&self, zone: ZoneId, command: Command, cx: &mut Context<Self>) {
+        if matches!(command, Command::SetShuffle(true)) && self.refuses_to_shuffle(zone, cx) {
+            return;
+        }
+
         let command = match command {
             Command::Load {
                 items,

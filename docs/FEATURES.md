@@ -117,10 +117,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## The window
-- [M · 0.20.0] No listening view gives the whole window to what plays: a full-screen view holding
-  the cover large, the lit lyric line and the visualiser, with the sidebar, lists and toolbar
-  hidden, the transport shown on pointer motion and gone again, and an album played through as one
-  piece while it is open
 - [M · 0.20.0] A key is rebound only by editing `[keys]` and relaunching: a *Key bindings* group in
   the settings pane listing each action's keys and taking a chord pressed, a collision said by name
   as a notice, written back under `[keys]` and bound in the running window at once

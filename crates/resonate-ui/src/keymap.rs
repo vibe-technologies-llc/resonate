@@ -11,8 +11,9 @@ use crate::{
     app::{
         self, BAND_CONTEXT, CONTROL_CONTEXT, CycleRepeat, FocusFilter, FocusSearch, Listen, Next,
         ORDER_CONTEXT, OpenCommandPalette, PALETTE_CONTEXT, Previous, RAIL_CONTEXT, SEARCH_CONTEXT,
-        SeekFurtherBackward, SeekFurtherForward, ShowShortcuts, Stop, ToggleFullScreen, ToggleMute,
-        TogglePlayPause, ToggleQueue, ToggleShuffle, VolumeDown, VolumeUp,
+        SeekFurtherBackward, SeekFurtherForward, ShowShortcuts, Stop, ToggleFullScreen,
+        ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, VolumeDown,
+        VolumeUp,
     },
     keys, words,
 };
@@ -84,6 +85,7 @@ key_actions! {
     FullScreen = "full-screen", ToggleFullScreen, Anywhere;
     CommandPalette = "command-palette", OpenCommandPalette, Anywhere, command_palette;
     Shortcuts = "shortcuts", ShowShortcuts, AwayFromAField, shortcuts;
+    ListeningView = "listening-view", ToggleListeningView, Anywhere, listening_view;
 }
 
 impl KeyAction {

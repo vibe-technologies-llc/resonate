@@ -69,6 +69,13 @@ struct Line {
     resting: Option<Pixels>,
 }
 
+struct LitLine {
+    index: usize,
+    text: SharedString,
+    second: bool,
+    sweep: Option<Sweep>,
+}
+
 #[derive(Clone, Copy)]
 struct Ending {
     standing: f32,
@@ -203,6 +210,86 @@ impl RootView {
         };
 
         kit::pane().child(heading).child(body).into_any_element()
+    }
+
+    pub(crate) fn lit_lyrics(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let state = self.player.read(cx).state().clone();
+        let current = state.current?;
+        let now = Instant::now();
+        let heard = Heard::of(&state);
+
+        let heard_at = match heard {
+            Some(heard) => self
+                .lyrics
+                .update(cx, |model, _| model.keep_time(heard, now)),
+            None => current.position.to_duration(current.source.rate),
+        };
+        let sounding = heard.is_some_and(|heard| heard.playing);
+
+        let model = self.lyrics.read(cx);
+
+        if !model.is_synced() {
+            return None;
+        }
+
+        let position = model.ahead().read(heard_at);
+        let text = model.text();
+        let voices = model.voices();
+
+        let lit: Vec<LitLine> = model
+            .in_play(position)
+            .into_iter()
+            .flatten()
+            .filter(|index| text.get(*index).is_some_and(|line| !line.trim().is_empty()))
+            .map(|index| LitLine {
+                index,
+                text: text[index].clone(),
+                second: voices.get(index) == Some(&Voice::Two),
+                sweep: model.sweep(index, position),
+            })
+            .collect();
+
+        let sweeping = lit.iter().any(|line| {
+            line.sweep
+                .as_ref()
+                .is_some_and(|sweep| sweep.singing.is_some())
+        });
+        let lines = lit.into_iter().map(|line| {
+            let colour = if line.second {
+                theme::accent()
+            } else {
+                theme::text()
+            };
+            let words = div()
+                .text_size(px(theme::text_lyric()))
+                .font_weight(FontWeight::BOLD)
+                .when(line.second, |words| words.text_right());
+
+            let drawn = match line.sweep {
+                Some(sweep) => {
+                    let unsung = motion::blended(theme::background(), colour, UNSUNG_SHARE);
+
+                    words
+                        .text_color(rgb(unsung))
+                        .child(swept(line.text, &sweep, unsung, colour))
+                }
+                None => words.text_color(rgb(colour)).child(line.text),
+            };
+
+            motion::faded_in(drawn, ("lit-lyric", line.index), motion::ARRIVES_OVER)
+        });
+
+        Some(
+            div()
+                .id("lit-lyrics")
+                .relative()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .children(lines)
+                .child(asks_for_a_frame(sounding && sweeping))
+                .into_any_element(),
+        )
     }
 
     fn lyrics_heading(

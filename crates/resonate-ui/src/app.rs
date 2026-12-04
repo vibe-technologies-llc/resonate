@@ -172,6 +172,7 @@ actions!(
         PalettePageAbove,
         PalettePageBelow,
         ShowShortcuts,
+        ToggleListeningView,
     ]
 );
 
@@ -984,6 +985,12 @@ fn answering_anywhere(system: OperatingSystem) -> Vec<Entry> {
             KeyAction::Listen,
             chord!(listen).on(system),
             Listen,
+            anywhere,
+        ),
+        Entry::of(
+            KeyAction::ListeningView,
+            chord!(listening_view).on(system),
+            ToggleListeningView,
             anywhere,
         ),
         Entry::fixed(chord!(quit).on(system), Quit, anywhere),

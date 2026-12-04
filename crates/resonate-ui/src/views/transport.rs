@@ -97,7 +97,7 @@ pub(crate) struct Playing {
     pub(crate) title: SharedString,
     pub(crate) artist: SharedString,
     pub(crate) artist_id: Option<ArtistId>,
-    album: Option<SharedString>,
+    pub(crate) album: Option<SharedString>,
     codec: Option<Codec>,
     pub(crate) cover: Cover,
     pub(crate) heard: Option<Heard>,
@@ -136,7 +136,7 @@ pub(crate) struct ShownCover {
 
 const COVER_HELD_FOR: Duration = Duration::from_millis(400);
 
-fn between_songs(state: &PlayerState) -> bool {
+pub(crate) fn between_songs(state: &PlayerState) -> bool {
     state.current.is_none()
         && matches!(
             state.playback,
@@ -175,7 +175,7 @@ pub(crate) struct Handovers {
     signal: Option<Signal>,
 }
 
-fn handed_over<E: IntoElement + Styled + 'static>(
+pub(crate) fn handed_over<E: IntoElement + Styled + 'static>(
     element: E,
     key: (&'static str, u64),
     handing: bool,
@@ -225,7 +225,7 @@ pub(crate) struct Cover {
 }
 
 impl Cover {
-    fn pictured(&self) -> Option<Pictured<'_>> {
+    pub(crate) fn pictured(&self) -> Option<Pictured<'_>> {
         match (self.album, self.file.as_ref()) {
             (album, Some(file)) => Some(Pictured::Track { album, file }),
             (Some(album), None) => Some(Pictured::Album(album)),
@@ -274,7 +274,10 @@ impl RootView {
     }
 
     pub(crate) fn grain(&self, window: &Window, cx: &App) -> Grain {
-        if self.pane == Pane::Visualiser || self.grabbed_fraction(Handle::Seek).is_some() {
+        if self.pane == Pane::Visualiser
+            || self.listening_view.read(cx).is_open()
+            || self.grabbed_fraction(Handle::Seek).is_some()
+        {
             return Grain::EveryPoll;
         }
 
@@ -715,6 +718,7 @@ impl RootView {
         let explored_queued = explored
             .as_ref()
             .is_some_and(|offer| self.library.read(cx).is_explored_queued(&offer.location));
+        let beside = if idle { 1.0 } else { 2.0 };
 
         div()
             .flex()
@@ -730,7 +734,8 @@ impl RootView {
                         "playing-title",
                         kit::cut_to_fit(
                             playing.title.clone(),
-                            self.rooms.playing.get() - px(theme::row_control() + TITLE_GAP),
+                            self.rooms.playing.get()
+                                - px(beside * (theme::row_control() + TITLE_GAP)),
                             theme::ui(FontWeight::MEDIUM),
                             px(theme::text_base()),
                             cx,
@@ -768,6 +773,7 @@ impl RootView {
                     )
                 })
             })
+            .when(!idle, |line| line.child(self.listening_view_button(cx)))
     }
 
     pub(crate) fn playing_heading(

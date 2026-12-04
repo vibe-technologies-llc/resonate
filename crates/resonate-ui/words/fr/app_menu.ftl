@@ -28,6 +28,7 @@ queue = File d’attente
 search = Rechercher
 listen = Identifier un morceau
 full-screen = Plein écran
+listening-view = Vue d’écoute
 window = Fenêtre
 minimise = Réduire
 zoom = Agrandir

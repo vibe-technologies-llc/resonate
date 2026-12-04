@@ -212,7 +212,7 @@ impl RootView {
         });
     }
 
-    pub(super) fn magnified_art(
+    pub(crate) fn magnified_art(
         &self,
         magnified: &Magnified,
         cx: &mut Context<Self>,

@@ -9249,4 +9249,170 @@ mod tests {
         driven.click("bluetooth-wake-track");
         driven.until(|root, cx| !root.player.read(cx).output_settings().bluetooth.on);
     }
+
+    fn an_album_of_three(folder: &Folder) -> Vec<PathBuf> {
+        ["Slow Water", "Paper Boats", "Harbour Lights"]
+            .into_iter()
+            .map(|title| {
+                folder.tagged(
+                    &format!("{title}.wav"),
+                    4,
+                    &[(b"INAM", title), (b"IPRD", "Low Tide")],
+                )
+            })
+            .collect()
+    }
+
+    fn listening(driven: &mut Driven) -> bool {
+        driven.read(|root, cx| root.listening_view.read(cx).is_open())
+    }
+
+    fn shuffled(driven: &mut Driven) -> bool {
+        driven.read(|root, cx| root.player.read(cx).state().shuffle)
+    }
+
+    fn full_screen(driven: &mut Driven) -> bool {
+        driven.cx.update(|window, _| window.is_fullscreen())
+    }
+
+    #[gpui::test]
+    fn the_listening_view_plays_an_album_through_in_its_order_and_gives_the_shuffle_back_on_leaving(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let album = an_album_of_three(&folder);
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.play(&album);
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(Command::SetShuffle(true), cx);
+        });
+        driven.until(|root, cx| root.player.read(cx).state().shuffle);
+
+        driven.cx.simulate_keystrokes("secondary-shift-l");
+        driven.until(|root, cx| {
+            root.listening_view.read(cx).is_open() && !root.player.read(cx).state().shuffle
+        });
+
+        let played_in = driven.read(|root, cx| {
+            root.player
+                .read(cx)
+                .queue()
+                .iter()
+                .map(|item| item.location.clone())
+                .collect::<Vec<_>>()
+        });
+        let listed_in: Vec<MediaLocation> = album.iter().map(MediaLocation::local).collect();
+
+        assert_eq!(played_in, listed_in, "the album does not play in its order");
+        assert!(
+            full_screen(&mut driven),
+            "the window was not put full screen"
+        );
+
+        driven.cx.simulate_keystrokes("ctrl-h");
+        driven.until_said(|said| said == words::listening_view::shuffle_held());
+
+        assert!(
+            !shuffled(&mut driven),
+            "the shuffle key reordered the album"
+        );
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.until(|root, cx| {
+            !root.listening_view.read(cx).is_open() && root.player.read(cx).state().shuffle
+        });
+
+        assert!(!full_screen(&mut driven), "the window stayed full screen");
+    }
+
+    #[gpui::test]
+    fn the_listening_view_takes_no_shuffle_from_a_queue_that_is_no_album(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let songs = [
+            folder.tagged("one.wav", 2, &[(b"INAM", "One"), (b"IPRD", "Low Tide")]),
+            folder.tagged("two.wav", 2, &[(b"INAM", "Two"), (b"IPRD", "High Water")]),
+        ];
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.play(&songs);
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(Command::SetShuffle(true), cx);
+        });
+        driven.until(|root, cx| root.player.read(cx).state().shuffle);
+
+        driven.cx.simulate_keystrokes("secondary-shift-l");
+        driven.until(|root, cx| root.listening_view.read(cx).is_open());
+
+        assert!(shuffled(&mut driven), "a mixed queue lost its shuffle");
+
+        driven.cx.simulate_keystrokes("secondary-shift-l");
+        driven.until(|root, cx| !root.listening_view.read(cx).is_open());
+
+        assert!(shuffled(&mut driven));
+    }
+
+    #[gpui::test]
+    fn the_listening_view_opens_from_the_now_playing_panel_and_the_palette_and_hides_the_chrome(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let album = an_album_of_three(&folder);
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.play(&album);
+        driven.until_drawn("listening-view");
+        driven.click("listening-view");
+
+        assert!(listening(&mut driven));
+        assert!(
+            driven.cx.debug_bounds("tab-albums").is_none(),
+            "the sidebar still stands beside the listening view"
+        );
+        assert!(
+            driven.cx.debug_bounds("listening-transport").is_some(),
+            "the transport did not arrive with the view"
+        );
+
+        let began = Instant::now();
+
+        while driven.cx.debug_bounds("listening-transport").is_some() {
+            assert!(began.elapsed() < PATIENCE, "the transport never left");
+
+            driven.cx.executor().advance_clock(FRAME * 6);
+            driven.settle();
+            thread::sleep(FRAME);
+        }
+
+        let middle = driven.centre_of("listening-stage");
+
+        driven.hover(middle);
+
+        assert!(
+            driven.cx.debug_bounds("listening-transport").is_some(),
+            "moving the pointer did not bring the transport back"
+        );
+
+        driven.cx.simulate_keystrokes("secondary-k");
+        driven.settle();
+        driven.cx.simulate_input("listening view");
+        driven.settle();
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+
+        assert!(!listening(&mut driven), "the palette left the view open");
+        assert!(driven.cx.debug_bounds("tab-albums").is_some());
+    }
 }

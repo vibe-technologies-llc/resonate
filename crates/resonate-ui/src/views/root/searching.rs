@@ -14,6 +14,7 @@ use crate::{
 
 impl RootView {
     pub(crate) fn enter_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_the_listening_view(cx);
         self.typed
             .search
             .update(cx, |search, cx| search.take_focus_and_select(window, cx));

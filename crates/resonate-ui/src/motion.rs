@@ -19,6 +19,10 @@ pub(crate) const HINT_ARRIVES_OVER: Duration = Duration::from_millis(100);
 
 pub(crate) const TURNS_OVER: Duration = Duration::from_millis(900);
 
+pub(crate) const STIRRED_LINGERS: Duration = Duration::from_millis(2_500);
+
+pub(crate) const LEAVES_OVER: Duration = Duration::from_millis(300);
+
 pub(crate) const LIFT: Pixels = px(4.0);
 
 const POPPED_FROM: f32 = 0.82;

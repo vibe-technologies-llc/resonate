@@ -236,6 +236,9 @@ macro_rules! chord {
     (shortcuts) => {
         alike!("?")
     };
+    (listening_view) => {
+        secondary!("shift-l")
+    };
 }
 
 macro_rules! key {
@@ -385,7 +388,7 @@ mod tests {
     use super::{Chord, in_apples_marks, keyed, named_on};
     use crate::{app, words};
 
-    const NAMED: [Chord; 56] = [
+    const NAMED: [Chord; 57] = [
         chord!(play_pause),
         chord!(previous),
         chord!(next),
@@ -442,6 +445,7 @@ mod tests {
         chord!(cut),
         chord!(copy),
         chord!(shortcuts),
+        chord!(listening_view),
     ];
 
     const SYSTEMS: [OperatingSystem; 3] = [

@@ -150,6 +150,8 @@ icons! {
     Reveal => "reveal",
     Conceal => "conceal",
     Spinner => "spinner",
+    Expand => "expand",
+    Shrink => "shrink",
 }
 
 pub(crate) struct Embedded;

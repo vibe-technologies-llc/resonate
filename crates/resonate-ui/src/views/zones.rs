@@ -265,10 +265,14 @@ impl RootView {
         self.follow_the_playing_row(player, cx);
         self.look_for_lyrics(cx);
         match player.read(cx).moved() {
+            Moved::Clock if self.listening_view.read(cx).is_open() => cx.notify(),
             Moved::Clock => self
                 .parts
                 .the_clock_moved(self.pane.follows_the_clock(), cx),
-            Moved::More => cx.notify(),
+            Moved::More => {
+                self.hold_the_album_whole(cx);
+                cx.notify();
+            }
         }
     }
 
@@ -333,6 +337,7 @@ impl RootView {
         self.typing.landed_by_a_jump = None;
         self.rails.seek_pointed = None;
         self.queue.update(cx, |queue, _| queue.another_zone_shown());
+        self.hold_the_album_whole(cx);
         cx.notify();
     }
 

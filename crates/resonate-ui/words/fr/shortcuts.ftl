@@ -65,6 +65,7 @@ minimise = Réduire
 zoom = Zoomer
 close-the-window = Fermer la fenêtre
 full-screen = Plein écran
+listening-view = Ouvrir ou quitter la vue d’écoute
 band-higher = Monter la bande en fréquence
 band-lower = Descendre la bande en fréquence
 band-louder = Relever la bande

@@ -110,6 +110,7 @@ impl RootView {
         if pane != Pane::Tracks {
             self.adding_songs_to = None;
         }
+        self.close_the_listening_view(cx);
         pointed::forget();
         self.attention.moved();
         self.record = None;

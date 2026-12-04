@@ -17,6 +17,7 @@ mod inspector;
 pub(crate) mod kit;
 mod list_offer;
 mod listen;
+pub(crate) mod listening_view;
 mod listing;
 mod lyrics;
 mod matching;

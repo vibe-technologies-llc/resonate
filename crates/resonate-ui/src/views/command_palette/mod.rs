@@ -496,6 +496,7 @@ impl RootView {
             PaletteAction::GoToPlayingAlbum(album) => self.opened(Selection::Album(album), cx),
             PaletteAction::GoToPlayingArtist(artist) => self.opened(Selection::Artist(artist), cx),
             PaletteAction::OpenListen => self.open_the_listener(cx),
+            PaletteAction::ToggleListeningView => self.toggle_the_listening_view(cx),
             PaletteAction::FocusSearch => self.enter_search(window, cx),
             PaletteAction::GoBack => self.go_back(cx),
             PaletteAction::GoForward => self.go_forward(cx),

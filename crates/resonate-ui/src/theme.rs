@@ -1205,6 +1205,10 @@ pub const CORNER_RADIUS: f32 = 12.0;
 pub const FRAME_BORDER: f32 = 1.0;
 pub const MAGNIFIED_COVER_SHARE: f32 = 0.7;
 pub const MAGNIFIED_COVER_MAX: f32 = 720.0;
+pub const LISTENING_COVER_TALL: f32 = 0.5;
+pub const LISTENING_COVER_WIDE: f32 = 0.36;
+pub const LISTENING_COVER_MAX: f32 = 640.0;
+pub const LISTENING_BAND_TALL: f32 = 0.24;
 
 fn scaled(base: f32) -> f32 {
     base * worn_read().scale
@@ -1436,6 +1440,20 @@ pub fn mono_face() -> SharedString {
 pub fn magnified_cover(viewport: Size<Pixels>) -> Pixels {
     let shorter = f32::from(viewport.width).min(f32::from(viewport.height));
     px((shorter * MAGNIFIED_COVER_SHARE).min(MAGNIFIED_COVER_MAX))
+}
+
+pub fn listening_cover(viewport: Size<Pixels>) -> Pixels {
+    let by_height = f32::from(viewport.height) * LISTENING_COVER_TALL;
+    let by_width = f32::from(viewport.width) * LISTENING_COVER_WIDE;
+
+    px(by_height
+        .min(by_width)
+        .min(LISTENING_COVER_MAX)
+        .max(now_playing_cover()))
+}
+
+pub fn listening_band(viewport: Size<Pixels>) -> Pixels {
+    px(f32::from(viewport.height) * LISTENING_BAND_TALL)
 }
 
 #[cfg(test)]

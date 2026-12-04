@@ -35,6 +35,7 @@ use crate::{
         field::{Caught, Field, Submitted},
         focus::Controls,
         inspector::InspectorPane,
+        listening_view::ListeningView,
         listing::{self},
         matching::MatchSheet,
         missing::MissingPane,
@@ -350,6 +351,7 @@ impl RootView {
             browsing,
             command_palette,
             listening_open: false,
+            listening_view: cx.new(|_| ListeningView::default()),
             shortcuts_open: false,
             downloads_panel: cx.new(|_| DownloadsPanel::default()),
             deleting: None,
@@ -481,6 +483,7 @@ impl RootView {
         })
         .detach();
         cx.on_app_quit(|this, cx| {
+            this.close_the_listening_view(cx);
             this.keep_the_volume(cx);
             this.keep_the_window_size(cx);
             future::ready(())

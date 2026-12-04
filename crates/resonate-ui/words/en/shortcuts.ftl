@@ -65,6 +65,7 @@ minimise = Minimise
 zoom = Zoom
 close-the-window = Close the window
 full-screen = Full screen
+listening-view = Open or leave the listening view
 band-higher = Move the band higher
 band-lower = Move the band lower
 band-louder = Raise the band
