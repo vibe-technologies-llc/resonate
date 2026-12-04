@@ -24,7 +24,7 @@ use crate::{
         listing::{self, Pictured},
         menu,
         playlists::ROW_GROUP,
-        root::{RootView, row},
+        root::RootView,
         scrollbar::{SHELF_INSET, Scrollbars},
         spoken::{self, Spoken},
     },
@@ -44,6 +44,14 @@ const PLAY_BAR_WIDTH: f32 = 72.0;
 const PLAY_BAR_HEIGHT: f32 = 4.0;
 
 const SIMILAR_ARTIST_SIDE: f32 = 104.0;
+
+const ABOUT_SIDE_BY_SIDE: f32 = 680.0;
+
+const ABOUT_CARD_GAP: f32 = 16.0;
+
+const ABOUT_CARD_PADDING: f32 = 20.0;
+
+const LISTENING_CARD_WIDTH: f32 = 320.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum DiscographyFilter {
@@ -302,7 +310,7 @@ impl RootView {
             )
         });
 
-        let mut list = div().flex().flex_col();
+        let mut list = div().flex().flex_col().px_2().gap_1();
 
         for (index, item) in shown.iter().enumerate() {
             let track = &item.track;
@@ -323,7 +331,17 @@ impl RootView {
             };
 
             let row_el =
-                row(is_playing)
+                div()
+                    .flex()
+                    .w_full()
+                    .items_center()
+                    .gap(px(listing::COLUMN_GAP))
+                    .px_4()
+                    .py_2p5()
+                    .min_h(px(theme::tall_row_height() + 8.0))
+                    .rounded_md()
+                    .text_size(px(theme::text_sm()))
+                    .when(is_playing, |row| row.bg(kit::chosen_wash()))
                     .id(("artist-top-track", id.get()))
                     .debug_selector(move || format!("artist-top-track-{index}"))
                     .listed_as(|| spoken::song(&track.title, track.artist.as_deref()))
@@ -740,29 +758,45 @@ impl RootView {
         totals: ArtistTotals,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
-        let about_card = detail.and_then(|detail| self.artist_details_card(detail, biography, cx));
-        let listening_card = (totals.tracks > 0).then(|| self.artist_listening_card(totals));
+        let row_width = self.rooms.hero_row.get();
+        let side_by_side = row_width == px(0.0) || row_width >= px(ABOUT_SIDE_BY_SIDE);
+        let has_listening = totals.tracks > 0;
+
+        let about_inner_width = if row_width > px(0.0) {
+            let card_width = if side_by_side && has_listening {
+                (row_width - px(LISTENING_CARD_WIDTH + ABOUT_CARD_GAP)).max(px(0.0))
+            } else {
+                row_width
+            };
+            (card_width - px(ABOUT_CARD_PADDING * 2.0)).max(px(0.0))
+        } else {
+            px(0.0)
+        };
+        let about_card = detail.and_then(|detail| {
+            self.artist_details_card(detail, biography, side_by_side, about_inner_width, cx)
+        });
+        let listening_card =
+            has_listening.then(|| self.artist_listening_card(totals, side_by_side));
 
         if about_card.is_none() && listening_card.is_none() {
             return None;
         }
 
-        Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_stretch()
-                .gap_4()
-                .px_6()
-                .children(about_card)
-                .children(listening_card),
-        )
+        let container = if side_by_side {
+            div().flex().flex_row().items_start().gap_4().px_6()
+        } else {
+            div().flex().flex_col().gap_4().px_6()
+        };
+
+        Some(container.children(about_card).children(listening_card))
     }
 
     fn artist_details_card(
         &self,
         detail: &ArtistDetail,
         biography: Option<SharedString>,
+        side_by_side: bool,
+        inner_width: gpui::Pixels,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let mut facts = Vec::new();
@@ -820,10 +854,11 @@ impl RootView {
         }
 
         let mut card = div()
+            .debug_selector(|| "artist-about-card".to_owned())
             .flex()
             .flex_col()
-            .flex_1()
-            .min_w(px(320.0))
+            .when(side_by_side, |card| card.flex_1().min_w(px(0.0)))
+            .when(!side_by_side, |card| card.w_full())
             .gap_3()
             .p_5()
             .rounded_lg()
@@ -841,6 +876,8 @@ impl RootView {
         if let Some(bio) = biography {
             card = card.child(
                 div()
+                    .min_w(px(0.0))
+                    .when(inner_width > px(0.0), |el| el.w(inner_width))
                     .text_size(px(theme::text_sm()))
                     .line_height(px(theme::text_sm() * 1.55))
                     .text_color(rgb(theme::muted()))
@@ -867,7 +904,7 @@ impl RootView {
         }
 
         if !genres.is_empty() {
-            let mut tags = div().flex().flex_wrap().gap_1p5();
+            let mut tags = kit::wraps_within(inner_width).gap_1p5();
 
             for genre in genres {
                 tags = tags.child(kit::tag(genre));
@@ -876,9 +913,7 @@ impl RootView {
         }
 
         if !services.is_empty() {
-            let mut links = div()
-                .flex()
-                .flex_wrap()
+            let mut links = kit::wraps_within(inner_width)
                 .items_center()
                 .gap_x_3()
                 .gap_y_1p5();
@@ -902,7 +937,7 @@ impl RootView {
         Some(card)
     }
 
-    fn artist_listening_card(&self, totals: ArtistTotals) -> Div {
+    fn artist_listening_card(&self, totals: ArtistTotals, side_by_side: bool) -> Div {
         let now = self.drawn_at();
         let in_library = match totals.length {
             Some(length) => format!(
@@ -931,23 +966,29 @@ impl RootView {
             div()
                 .flex()
                 .flex_col()
+                .flex_1()
+                .min_w(px(0.0))
                 .gap_0p5()
-                .min_w(px(120.0))
                 .child(kit::eyebrow(label))
                 .child(
                     div()
                         .text_size(px(theme::text_base()))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(theme::text()))
+                        .truncate()
+                        .ends_in_an_ellipsis()
                         .child(SharedString::from(value)),
                 )
         };
 
         div()
+            .debug_selector(|| "artist-listening-card".to_owned())
             .flex()
             .flex_col()
-            .flex_none()
-            .w(px(320.0))
+            .when(side_by_side, |card| {
+                card.flex_none().w(px(LISTENING_CARD_WIDTH))
+            })
+            .when(!side_by_side, |card| card.w_full())
             .gap_4()
             .p_5()
             .rounded_lg()
@@ -964,18 +1005,28 @@ impl RootView {
             .child(
                 div()
                     .flex()
-                    .flex_wrap()
-                    .gap_4()
-                    .child(stat(
-                        words::browser::total_plays(),
-                        format::count(totals.plays as usize),
-                    ))
-                    .child(stat(words::browser::time_listened(), listened))
-                    .child(stat(
-                        words::browser::favourites(),
-                        format::count(totals.favourites as usize),
-                    ))
-                    .child(stat(words::browser::last_played(), last_played)),
+                    .flex_col()
+                    .gap_3()
+                    .child(
+                        div()
+                            .flex()
+                            .gap_4()
+                            .child(stat(
+                                words::browser::total_plays(),
+                                format::count(totals.plays as usize),
+                            ))
+                            .child(stat(words::browser::time_listened(), listened)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_4()
+                            .child(stat(
+                                words::browser::favourites(),
+                                format::count(totals.favourites as usize),
+                            ))
+                            .child(stat(words::browser::last_played(), last_played)),
+                    ),
             )
             .child(
                 div()

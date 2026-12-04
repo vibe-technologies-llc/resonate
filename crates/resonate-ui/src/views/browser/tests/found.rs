@@ -941,7 +941,19 @@ fn an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_d
         driven.read(|root, cx| root.around_the_rows(cx).top_tracks[0].track.title.clone()),
         "Third"
     );
-    assert!(driven.cx.debug_bounds("artist-top-track-0").is_some());
+
+    let first_row = driven.bounds_of("artist-top-track-0");
+    let second_row = driven.bounds_of("artist-top-track-1");
+
+    assert!(
+        first_row.size.height >= px(crate::theme::tall_row_height()),
+        "most listened track row was too cramped for two lines: {:?}",
+        first_row.size.height
+    );
+    assert!(
+        second_row.top() - first_row.bottom() > px(0.0),
+        "most listened track rows had no spacing between hover highlights"
+    );
     assert!(driven.cx.debug_bounds("artist-top-track-4").is_some());
     assert!(driven.cx.debug_bounds("artist-top-track-5").is_none());
 
@@ -951,6 +963,20 @@ fn an_artist_page_opens_on_overview_with_most_listened_similar_artists_bio_and_d
     assert!(driven.cx.debug_bounds("artist-top-track-5").is_some());
 
     driven.until(|root, cx| root.library.read(cx).cached_biography(ida).is_some());
+    driven.settle();
+
+    let about_card = driven.bounds_of("artist-about-card");
+    let listening_card = driven.bounds_of("artist-listening-card");
+
+    assert_ne!(
+        about_card.size.height, listening_card.size.height,
+        "about and listening cards stretched to match heights instead of hugging their own content"
+    );
+    assert!(
+        listening_card.size.height < px(280.0),
+        "listening card kept excessive empty space at the bottom: {:?}",
+        listening_card.size.height
+    );
 
     assert_eq!(
         driven
