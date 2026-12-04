@@ -256,6 +256,17 @@ impl RootView {
         })
         .detach();
 
+        let bookmark_name = cx.new(|cx| Field::new(words::looping::name_this_bookmark, window, cx));
+
+        cx.subscribe_in(
+            &bookmark_name,
+            window,
+            |this, _, _: &Submitted, window, cx| {
+                this.bookmark_named(window, cx);
+            },
+        )
+        .detach();
+
         let name = cx.new(|cx| Field::new(words::root::name_placeholder, window, cx));
 
         cx.subscribe_in(&name, window, |this, _, _: &Submitted, window, cx| {
@@ -378,6 +389,7 @@ impl RootView {
             switcher,
             acting_on: None,
             naming_the_zone: None,
+            naming_a_bookmark: None,
             came_from: Vec::new(),
             goes_forward: Vec::new(),
             titled: None,
@@ -447,6 +459,7 @@ impl RootView {
             typed: Typed {
                 name,
                 zone_name,
+                bookmark_name,
                 search,
             },
             synced_read: None,

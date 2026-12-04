@@ -43,8 +43,8 @@ use resonate_core::{
 };
 use resonate_engine::{Command, Placement, PlayerState, RepeatMode};
 use resonate_library::{
-    Cut, Direction, Library, PlaylistEntry, PlaylistOrder, RowOrder, SortOrder, TokenHeld, Track,
-    TrackQuery,
+    BookmarkId, Cut, Direction, Library, PlaylistEntry, PlaylistOrder, RowOrder, SortOrder,
+    TokenHeld, Track, TrackQuery,
 };
 
 use self::downloading::DownloadsPanel;
@@ -580,6 +580,7 @@ pub(crate) struct Dropped {
 pub(crate) struct Typed {
     pub(crate) name: Entity<Field>,
     pub(crate) zone_name: Entity<Field>,
+    pub(crate) bookmark_name: Entity<Field>,
     pub(crate) search: Entity<Field>,
 }
 
@@ -659,6 +660,7 @@ pub struct RootView {
     pub(crate) switcher: Switcher,
     acting_on: Option<ZoneId>,
     pub(crate) naming_the_zone: Option<ZoneId>,
+    pub(crate) naming_a_bookmark: Option<BookmarkId>,
     pub(crate) magnified: Option<Magnified>,
     pointer_inside: bool,
     pub(crate) beneath_closes: Task<()>,

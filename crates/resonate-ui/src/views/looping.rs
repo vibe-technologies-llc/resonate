@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{Context, Pixels, Point, Window};
+use gpui::{AnyElement, Context, MouseButton, Pixels, Point, Window, prelude::*, px};
 use resonate_core::{Frames, SampleRate, TrackId};
 use resonate_engine::{Command, LoopEdit, LoopEnd, Nudged, Placement, QueueItem, TrackState};
 use resonate_library::{Bookmark, BookmarkId, Library, Track};
@@ -9,7 +9,7 @@ use crate::{
     Notice, format,
     icons::Icon,
     toast::{self},
-    views::{menu::Menu, root::RootView, transport::along},
+    views::{kit, menu::Menu, root::RootView, transport::along, zones::NAMING_FIELD_WIDTH},
     words,
 };
 
@@ -164,6 +164,73 @@ impl RootView {
         .detach();
     }
 
+    pub(crate) fn name_a_bookmark(
+        &mut self,
+        id: BookmarkId,
+        held: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.stop_naming_the_zone(window, cx);
+        self.naming_a_bookmark = Some(id);
+        self.typed.bookmark_name.update(cx, |field, cx| {
+            field.set_text(held.unwrap_or_default(), cx);
+            field.take_focus_and_select(window, cx);
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn bookmark_named(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.naming_a_bookmark else {
+            return;
+        };
+        let name = self.typed.bookmark_name.read(cx).text().trim().to_owned();
+        let library = self.library.read(cx).catalog();
+
+        self.stop_naming_a_bookmark(window, cx);
+
+        let renamed = cx
+            .background_executor()
+            .spawn(async move { library.rename_bookmark(id, Some(&name)) });
+
+        cx.spawn(async move |_, cx| {
+            let renamed = renamed.await;
+
+            cx.update(|cx| {
+                if let Err(error) = renamed {
+                    tracing::error!(%error, "a bookmark could not be named");
+                    toast::tell(
+                        toast::could_not(words::looping::name_that_bookmark(), &error),
+                        cx,
+                    );
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(crate) fn stop_naming_a_bookmark(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.naming_a_bookmark.take().is_none() {
+            return;
+        }
+        self.typed
+            .bookmark_name
+            .update(cx, |field, cx| field.clear(cx));
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn bookmark_naming_field(&self, cx: &mut Context<Self>) -> AnyElement {
+        kit::framed_field("bookmark-naming", true)
+            .w(px(NAMING_FIELD_WIDTH))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                this.stop_naming_a_bookmark(window, cx);
+            }))
+            .child(self.typed.bookmark_name.clone())
+            .into_any_element()
+    }
+
     fn jump_to_a_part(&mut self, part: &Track, cx: &mut Context<Self>) {
         let queued = self.player.read(cx).queue();
 
@@ -307,6 +374,7 @@ impl Menu {
         places.sort_by_key(|place| place.in_the_file(row_starts, rate));
 
         let kept = marks.bookmarks.clone();
+        let namable = marks.bookmarks.clone();
 
         self.does(
             Icon::Pin,
@@ -336,6 +404,22 @@ impl Menu {
                             )
                         }
                     };
+                }
+                menu
+            },
+        )
+        .nests(
+            Icon::Rename,
+            words::looping::name_a_bookmark(),
+            move |mut menu| {
+                for mark in namable {
+                    let (id, at, held) = (mark.id, mark.at, mark.name);
+
+                    menu = menu.does(
+                        Icon::Pin,
+                        named_at(at, held.as_deref()),
+                        move |this, window, cx| this.name_a_bookmark(id, held.clone(), window, cx),
+                    );
                 }
                 menu
             },
@@ -512,7 +596,106 @@ mod tests {
         assert_eq!(kept.len(), 1);
         assert_eq!(
             listed.iter().filter(|offered| **offered == label).count(),
-            2
+            3
+        );
+    }
+
+    fn name_it(driven: &mut Driven, label: &str, typed: &str) {
+        driven.right_click("playing-title");
+        driven.until(|root, _| root.menu.is_some());
+        press_under(driven, words::looping::name_a_bookmark(), label);
+        driven.until(|root, _| root.naming_a_bookmark.is_some());
+        match typed.is_empty() {
+            true => driven.cx.simulate_keystrokes("backspace"),
+            false => driven.cx.simulate_input(typed),
+        }
+        driven.cx.simulate_keystrokes("enter");
+        driven.until(|root, _| root.naming_a_bookmark.is_none());
+    }
+
+    fn held_name(library: &Library, track: TrackId) -> Option<String> {
+        library.bookmarks_of(track).expect("the bookmarks read")[0]
+            .name
+            .clone()
+    }
+
+    #[gpui::test]
+    fn a_bookmark_is_named_from_what_plays_listed_by_the_name_renamed_and_cleared(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let song = folder.tone("song.wav", 10);
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, &folder);
+
+        let track = library
+            .tracks(&TrackQuery::default())
+            .expect("the catalog reads")
+            .remove(0)
+            .id;
+        let mut driven = Driven::opened_in(cx, Arc::clone(&library), &folder);
+
+        driven.play(&[song]);
+        driven.right_click("playing-title");
+        driven.until(|root, _| root.menu.is_some());
+        press(&mut driven, words::looping::bookmark_this_moment());
+        driven.until(|_, _| {
+            library
+                .bookmarks_of(track)
+                .is_ok_and(|kept| !kept.is_empty())
+        });
+
+        let at = library.bookmarks_of(track).expect("the bookmarks read")[0].at;
+        let plain = named_at(at, None);
+        let chorus = named_at(at, Some("Chorus"));
+        let bridge = named_at(at, Some("Bridge"));
+
+        name_it(&mut driven, &plain, "Chorus");
+
+        let first = held_name(&library, track);
+
+        driven.right_click("playing-title");
+        driven.until(|root, _| root.menu.is_some());
+
+        let listed_named = offered(&mut driven);
+
+        driven.cx.simulate_keystrokes("escape");
+        name_it(&mut driven, &chorus, "Bridge");
+
+        let renamed = held_name(&library, track);
+
+        name_it(&mut driven, &bridge, "   ");
+
+        let blank = held_name(&library, track);
+
+        name_it(&mut driven, &plain, "Verse");
+        name_it(&mut driven, &named_at(at, Some("Verse")), "");
+
+        let cleared = held_name(&library, track);
+
+        driven.right_click("playing-title");
+        driven.until(|root, _| root.menu.is_some());
+
+        let listed_cleared = offered(&mut driven);
+
+        assert_eq!(first.as_deref(), Some("Chorus"));
+        assert_eq!(
+            listed_named
+                .iter()
+                .filter(|offered| **offered == chorus)
+                .count(),
+            3
+        );
+        assert_eq!(renamed.as_deref(), Some("Bridge"));
+        assert_eq!(blank, None);
+        assert_eq!(cleared, None);
+        assert_eq!(
+            listed_cleared
+                .iter()
+                .filter(|offered| **offered == plain)
+                .count(),
+            3
         );
     }
 }

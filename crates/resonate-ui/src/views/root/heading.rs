@@ -73,7 +73,10 @@ impl RootView {
                     .gap_2()
                     .w(px(theme::sidebar_width() - 32.0))
                     .justify_end()
-                    .child(self.zone_switcher(cx))
+                    .child(match self.naming_a_bookmark {
+                        Some(_) => self.bookmark_naming_field(cx),
+                        None => self.zone_switcher(cx),
+                    })
                     .when(controls_are_ours, |bar| {
                         bar.child(self.window_controls(window, cx))
                     }),

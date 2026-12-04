@@ -25,7 +25,7 @@ use crate::{
 const SWITCHER: &str = "zones";
 const SWITCHER_GROUP: &str = "zone-switcher";
 const NAME_SHOWN_AT_MOST: f32 = 120.0;
-const NAMING_FIELD_WIDTH: f32 = 140.0;
+pub(crate) const NAMING_FIELD_WIDTH: f32 = 140.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Shown {
@@ -446,6 +446,7 @@ impl RootView {
             .map(ToString::to_string)
             .unwrap_or_default();
 
+        self.stop_naming_a_bookmark(window, cx);
         self.naming_the_zone = Some(selected);
         self.typed.zone_name.update(cx, |field, cx| {
             field.set_text(held, cx);

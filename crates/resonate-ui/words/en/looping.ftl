@@ -15,3 +15,6 @@ bookmark-forgotten = Forgot the bookmark at { $at }
 keep-that-bookmark = keep that bookmark
 forget-that-bookmark = forget that bookmark
 place-named = { $at } · { $name }
+name-a-bookmark = Name a bookmark
+name-this-bookmark = Name this bookmark
+name-that-bookmark = name that bookmark

@@ -15,3 +15,6 @@ bookmark-forgotten = Signet de { $at } oublié
 keep-that-bookmark = garder ce signet
 forget-that-bookmark = oublier ce signet
 place-named = { $at } · { $name }
+name-a-bookmark = Nommer un signet
+name-this-bookmark = Nommer ce signet
+name-that-bookmark = nommer ce signet

@@ -91,6 +91,10 @@ impl RootView {
             self.stop_naming_the_zone(window, cx);
             return;
         }
+        if self.typed.bookmark_name.read(cx).is_focused(window) {
+            self.stop_naming_a_bookmark(window, cx);
+            return;
+        }
         if self
             .settings_fields
             .read(cx)

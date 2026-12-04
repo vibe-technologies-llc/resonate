@@ -1640,8 +1640,14 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   background thread first (`Awaited::Marks`, kept in `RootView::marks_read` as the other copies are),
   then offers *Bookmark this moment*, *Bookmarks and chapters* (the file's other cuts and the row's
   bookmarks in the order they fall in the file; a chapter plays its row, by `Command::JumpTo` where
-  queued, else inserted next and skipped to; a bookmark seeks to its place) and *Forget a bookmark*
-  (`a_bookmark_kept_from_what_plays_is_listed_beside_it_and_forgotten_from_there`).
+  queued, else inserted next and skipped to; a bookmark seeks to its place), *Name a bookmark* and
+  *Forget a bookmark* (`a_bookmark_kept_from_what_plays_is_listed_beside_it_and_forgotten_from_there`).
+  **A bookmark is named in the header's own field**: *Name a bookmark* lists the bookmarks, and one
+  chosen sets `RootView::naming_a_bookmark` and draws `Typed::bookmark_name` (selected, holding the
+  name it has) in the zone switcher's place, as `name_the_zone` does; Enter keeps it
+  (`Library::rename_bookmark` off the UI thread, a blank name clearing it back to the time alone,
+  the next menu reading the marks again), Escape or a press outside stops without keeping
+  (`a_bookmark_is_named_from_what_plays_listed_by_the_name_renamed_and_cleared`).
   - **What does not fit is left out whole, never clipped.** `views/gives_way.rs` = arithmetic over theme
     measures, no gpui. Status cluster measured into `Rooms::status` a frame behind;
     `status_kept` drops volume reading, speed control, sleep control, repeat, shuffle, then volume rail, until the

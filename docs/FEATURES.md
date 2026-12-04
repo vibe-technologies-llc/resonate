@@ -135,11 +135,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   still closes the Oboe stream and opens another: an open stream's rate, format and channel count
   are fixed, and the callback is typed by them
 
-## The window
-- [S · 0.20.0] A bookmark cannot be named from the window: the catalog keeps an optional name
-  (`Library::rename_bookmark`) and the window lists a named one by it, but keeps every new one
-  unnamed and offers no field to name it
-
 ## Sync and together
 - [M · 0.21.0] A bookmark stays on the device that kept it: the ledger has no record kind for a
   place in a song, and one would be keyed by the recording (as a favourite is) while the place is a
