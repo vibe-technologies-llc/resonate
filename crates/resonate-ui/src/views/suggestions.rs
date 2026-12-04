@@ -928,6 +928,9 @@ fn icon_of(reason: Reason) -> Icon {
         Reason::ForgottenFavourites | Reason::StarredUnheard => Icon::Favourited,
         Reason::HiRes | Reason::Surround | Reason::Mono => Icon::Equaliser,
         Reason::LongPlayers | Reason::SlowBurners | Reason::ShortAndSharp => Icon::Disc,
+        Reason::InTune => Icon::Analysis,
+        Reason::Calm => Icon::Sleep,
+        Reason::Lively => Icon::Trending,
     }
 }
 

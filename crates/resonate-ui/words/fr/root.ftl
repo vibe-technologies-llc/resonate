@@ -5,7 +5,7 @@ cut = Couper
 copy = Copier
 paste = Coller
 select-all = Sélectionner tout
-search-hint = La recherche porte sur les titres, artistes et albums. Tous les termes doivent correspondre. Séparez deux variantes par « or » ou précédez un terme de « - » pour l’exclure. Utilisez title:, artist: et album: pour limiter la recherche. Les filtres year:1970-1979, added:<30d, length:>5m, rate:>=96k, depth:24, codec:flac et is:lossless, lossy, mono, stereo, multichannel ou hires décrivent le fichier. plays:>5 compte toutes les écoutes et plays:>5@30d les limite à cette période. Tout terme non reconnu est recherché tel quel.
+search-hint = La recherche porte sur les titres, artistes et albums. Tous les termes doivent correspondre. Séparez deux variantes par « or » ou précédez un terme de « - » pour l’exclure. Utilisez title:, artist: et album: pour limiter la recherche. Les filtres year:1970-1979, added:<30d, length:>5m, rate:>=96k, depth:24, codec:flac et is:lossless, lossy, mono, stereo, multichannel ou hires décrivent le fichier. plays:>5 compte toutes les écoutes et plays:>5@30d les limite à cette période. bpm:120..130, key:Am ou key:8A et energy:>=7 filtrent selon ce qu’une étude a mesuré, et key:~8A ou bpm:~124 retiennent aussi les tonalités et les tempos qui s’enchaînent avec. Tout terme non reconnu est recherché tel quel.
 search-region = Rechercher
 jumped-to = Aller à
 jumped-nowhere = Pas de correspondance

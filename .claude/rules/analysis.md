@@ -326,8 +326,10 @@ object). Library reaches `study` (enrichment) and `print` (moved files).
 **The study's one decode also measures a tempo, a key and an energy, kept as `Study::feel`.** The
 figures are core's (`Feel`: `Tempo`, a `Tonality` of a `MusicalKey` and a confidence, `Energy`),
 since the library, the codec's tag writer, the binary and the window all read them and none may
-see the others. Pure Rust, no model file; written to be read by a later search grammar and its
-neighbours (`MusicalKey::code`, 0 to 23, majors first; `camelot`, `open_key`, `neighbours`, `parse`).
+see the others. Pure Rust, no model file; read by the search grammar, smart playlists and
+suggestions (`library.md`'s *What a study measured is searched*) through its codes and neighbours
+(`MusicalKey::code`, 0 to 23, majors first; `camelot`, `open_key`, `neighbours`, `parse`) and the
+figures a whole number shown stands for (`Tempo::read_as`, `Tempo::beside`, `Energy::read_as`).
 
 - **Tempo: `pulse::Pulsing`, one more stage of the crew, whole slabs in order.** A mono mix of the
   heard channels (the LFE left out) is cut into Hann frames of `points_for` (1 024 points to 48 kHz,

@@ -22,7 +22,7 @@ in `db/tests.rs`. A method another file calls is `pub(super)`.
 **The integration tests are the one `suite` binary, a file a subject** under `crates/resonate-library/tests`
 (`scanning.rs`, `grouping.rs`, `lists.rs`, `sheets.rs`, `cues.rs`, `lossless.rs`, `history.rs`, `undo.rs`,
 `stored.rs`, `landing.rs`, `identify.rs`, `passes.rs`, `wants.rs`, `polls.rs`, `keeps.rs`, `organise.rs`,
-`retag.rs`, `recompress.rs`, `vault.rs`, `links.rs`, `suggestions.rs`, `finding.rs`, `discography.rs`, beside `playlists.rs`,
+`retag.rs`, `recompress.rs`, `vault.rs`, `links.rs`, `suggestions.rs`, `finding.rs`, `discography.rs`, `felt.rs`, beside `playlists.rs`,
 `scanned.rs`, `search.rs`, `studies.rs` and `synced.rs`). A fixture two files need is written once under
 `tests/support/` (`files.rs`, `identities.rs`, `albums.rs`, `fakes.rs`, `setups.rs`), `pub(crate)` through
 `support`'s glob re-exports; a helper only one file uses stays beside its tests. A test is named by its
@@ -247,13 +247,26 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
     reads only `the_artists_as_heard`, one scan answering the most played, the never played and
     those left behind, and measures the lists. On 300 000 synthetic tracks: about 6 s to read whole,
     about 4 s after a play, on the background executor; a catalog of hundreds of songs, 30 ms.
+  - **What a study measured makes three lists.** *In tune with* a song heard lately: the songs with
+    a key heard most within `OF_LATE` (`songs_felt_lately`, at most `SONGS_FELT_OF_LATE_AT_MOST`,
+    each a `FeltSong`), `IN_TUNE_IN_TURN` of them taken in turn, each asking `key:~8A bpm:~124`
+    (its key and the keys beside it, a tempo beside its own; the key alone where no tempo was
+    heard), by plays. A saved query keeps one order of its own and its sort codes are shared with
+    the phones and the sync wire, so the list narrows to the harmonic neighbours rather than
+    ordering by distance round the wheel. *Calm* (`energy:<=4`, `CALM_AT_MOST`) and *Lively*
+    (`energy:>=7`, `LIVELY_AT_LEAST`) stand among the sounds. A study landing writes only
+    `track_studies`, which the `update_hook` does not count, so these follow a study at the next
+    change it counts (a scan, a play, a favourite) or the next day
+    (`a_song_felt_lately_is_mixed_from_in_turn_by_its_key_and_its_tempo_where_it_has_one`,
+    `a_song_played_lately_offers_its_harmonic_neighbours_and_a_mood_offers_its_songs`).
   - **Every list is made once and offered by whoever holds the catalog.** `lists_to_offer` (the
     decades, ranked genres, artist mixes, the shape of the catalog, the genres of a decade, the lists
-    read from listening and the sounds, in that order, since `GivesWayToTheSameRows` lets the
+    read from listening, the songs in tune with one heard lately and the sounds, in that order, since `GivesWayToTheSameRows` lets the
     earlier stand) and `worth_offering` (the `enough` floor and the `GivesWayToTheSameRows` rule,
     generic over how a query is weighed) are public and take plain readings, not a connection: a
     `Filing` (`Filing::of`, from the albums' years with their song counts, the genres with theirs,
-    the genres of each year and a `Kinship`: artists filed with their genres), `ArtistHeard`s
+    the genres of each year and a `Kinship`: artists filed with their genres), the `FeltSong`s
+    (none from the phones, whose catalog keeps no feel, so they offer no list by it), `ArtistHeard`s
     (`artists_as_heard` sorts them), the artists heard lately (`artists_heard_lately`) and the genres
     played most (`genres_ranked_by`). The desktop fills them from SQL (`Filing::read`,
     `what_you_play`); the phones' document catalog fills them from its search index
@@ -2710,8 +2723,8 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
 - **Words and terms; a term's meaning is typed.** `Search::read` is the whole grammar. A token is a
   word unless it names a field: `title:`, `artist:`, `album:`, `genre:`, `lyrics:` (or `lyric:`,
   `LYRICS_ALIAS`) scope words; `year:`, `added:`, `plays:`, `played:`, `length:`, `rate:`, `depth:`,
-  `codec:`, `is:` are `Term`s, with `KEYS` aliases `heard:`, `duration:`, `samplerate:`, `bits:`,
-  `format:`. An unknown field or unreadable value reads as the words as written: never a parse
+  `codec:`, `is:`, `bpm:`, `key:`, `energy:` are `Term`s, with `KEYS` aliases `heard:`, `duration:`,
+  `samplerate:`, `bits:`, `format:`, `tempo:`. An unknown field or unreadable value reads as the words as written: never a parse
   failure. Numeric readers are overflow-safe. `Display for Term` is canonical and reads back as the
   same term. `is:hires` = lossless above CD (`CD_SAMPLE_RATE` 44 100, `CD_SAMPLE_DEPTH` 16, in
   `db/statements.rs`); `depth:` reads the stored `SampleFormat` (24 valid bits for float).
@@ -2723,6 +2736,31 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   index serves, so it narrows, never orders. `year:` is the *album's*. `rate:`, `depth:` are what
   the file is, not the sink request. `is:lossy` = codecs known lossy, so an unnamed codec is in
   neither it nor `is:lossless`. No rating term; nothing sorts on a term.
+- **What a study measured is searched; a song with no figure holds none of it.** `bpm:`, `key:` and
+  `energy:` read `track_studies` (`analysis.md`'s *Tempo, key and energy*) through `felt_as`, an
+  `EXISTS` on the study's primary key, like `is:fake`: they narrow and never order, so no index was
+  added. `bpm:` is in whole beats as a study shows them: `bpm:128` holds `Tempo::read_as` (127.5 to
+  128.5, what `Tempo::whole_beats` rounds to 128), with the five comparisons and ranges, 1 to 1 000.
+  `energy:` is out of ten as shown: a level holds `Energy::read_as`, the fractions
+  `Energy::on_a_scale_of_ten` rounds to it, 1 to 10. `key:` reads a name, a Camelot or an Open Key
+  code (`MusicalKey::parse`: `key:Am`, `key:8A`, `key:1m`, `key:"A minor"`) and is written back in
+  the spelling typed (`KeySpelling`: `key:8a` writes `key:8A`, `key:"A minor"` writes `key:Am`).
+  **A leading `~` takes the neighbours too**, what a DJ mixes into: `key:~8A` (`Term::KeyBeside`)
+  holds the key, its relative and a step either way round the wheel (`MusicalKey::neighbours`);
+  `bpm:~124` (`Term::TempoBeside`) a tempo within `TEMPO_BESIDE_WITHIN` (4%) of 124, of its half
+  or of its double (`Tempo::beside`), since a song at 62 beats mixes over one at 124. A study with
+  a NULL figure (never felt, or felt and not heard) or no study at all holds none, and a denial
+  holds it (`-bpm:>130` keeps an unstudied song, as `-year:` keeps a song with no album). **The
+  file's own BPM and initial key tags are not read**: the catalog keeps no column of them, the
+  enrichment studies every song, and taking a tagger's figure where no study stood would make one
+  term answer two methods that disagree (a tag's key may be any spelling, a tag's tempo the half a
+  listener tapped); reading them would also mean a new column and every file probed again. The phones'
+  catalog keeps no feel, so their `term_holds` answers no song for these (`FEATURES.md`)
+  (`a_tempo_is_searched_in_whole_beats_by_bound_range_or_neighbour`,
+  `a_key_is_searched_by_its_name_its_place_on_a_wheel_or_with_its_neighbours`,
+  `an_energy_is_searched_out_of_ten_as_a_study_shows_it`,
+  `a_track_with_no_figure_holds_no_term_of_the_feel_and_holds_its_denial`,
+  `a_saved_query_by_the_feel_fills_itself_and_follows_a_study_landing`).
 - **Everything holds, unless `-` denies or `or` alternates.** `Search` = `Clause`s all holding;
   `Clause` = `Asked` alternatives, one must; `Asked` = one token's `Condition`s plus denied. A range
   is a shape: `year:1970-1979` two bounds both holding; `-year:1970-1979` each bound denied in one
@@ -2738,7 +2776,10 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   `ClockUnit` named, decimals written) and weighs the length cut to it: `length:3:30` and
   `length:3m30s` hold 210 <= s < 211; `length:3m` any 3-minute-and-some track; `length:<=3:30` below
   3:31; `length:>3:30` from 3:31. `Display for Term` writes a length to its grain. A range typed
-  high end first is the range named (`bounded`). A bare rate below
+  high end first is the range named (`bounded`). Every numbered term reads `..` as it reads `-`
+  (`bpm:120..130` is `bpm:120-130`), and `..` may leave either end open (`bpm:..90` is `bpm:<=90`,
+  `energy:7..` is `energy:>=7`); `Display` writes the `-` and the comparison
+  (`an_open_end_of_a_range_is_the_bound_on_its_other_side`). A bare rate below
   `A_BARE_RATE_IS_IN_KILOHERTZ_BELOW` (1 000) is kilohertz (`rate:44.1` = 44 100 Hz).
 - **`=` asks a whole name; a word or phrase a run inside one.** A phrase matches tokens anywhere in
   a column (`artist:"Kestrel"` holds *Kestrel Hill*); `artist:=Kestrel` is `Reach::Whole` (beside `Begins`,

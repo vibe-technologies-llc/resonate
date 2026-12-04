@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, ops::Range};
 
 use crate::words;
 
@@ -9,6 +9,11 @@ const RELATIVE_MAJOR_ABOVE_ITS_MINOR: u8 = 3;
 const CAMELOT_HOUR_OF_C: u8 = 8;
 const PERCENT: f32 = 100.0;
 const STEPS_OVER_THE_FIRST: f32 = 9.0;
+const HALF_A_STEP: f32 = 0.5;
+const HALF_A_BEAT: f32 = 0.5;
+const TEMPO_BESIDE_WITHIN: f32 = 0.04;
+const HALF: f32 = 0.5;
+const DOUBLE: f32 = 2.0;
 const FLAT: [&str; 2] = ["b", "♭"];
 const SHARP: [&str; 2] = ["#", "♯"];
 const MINOR_SPELLINGS: [&str; 3] = ["m", "min", "minor"];
@@ -315,6 +320,20 @@ impl Tempo {
     pub fn said(self) -> String {
         words::feel::beats_a_minute(self.whole_beats())
     }
+
+    pub fn read_as(whole_beats: u32) -> Range<f32> {
+        let beats = whole_beats as f32;
+
+        beats - HALF_A_BEAT..beats + HALF_A_BEAT
+    }
+
+    pub fn beside(whole_beats: u32) -> [Range<f32>; 3] {
+        let beats = whole_beats as f32;
+
+        [beats * HALF, beats, beats * DOUBLE].map(|centre| {
+            centre * (1.0 - TEMPO_BESIDE_WITHIN)..centre * (1.0 + TEMPO_BESIDE_WITHIN)
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
@@ -329,8 +348,17 @@ impl Energy {
         self.0
     }
 
+    pub const LOWEST_ON_A_SCALE_OF_TEN: u8 = 1;
+    pub const HIGHEST_ON_A_SCALE_OF_TEN: u8 = 10;
+
     pub fn on_a_scale_of_ten(self) -> u8 {
-        1 + (self.0 * STEPS_OVER_THE_FIRST).round() as u8
+        Self::LOWEST_ON_A_SCALE_OF_TEN + (self.0 * STEPS_OVER_THE_FIRST).round() as u8
+    }
+
+    pub fn read_as(level: u8) -> Range<f32> {
+        let steps = f32::from(level) - f32::from(Self::LOWEST_ON_A_SCALE_OF_TEN);
+
+        (steps - HALF_A_STEP) / STEPS_OVER_THE_FIRST..(steps + HALF_A_STEP) / STEPS_OVER_THE_FIRST
     }
 
     pub fn said(self) -> String {
@@ -466,5 +494,47 @@ mod tests {
             Some(10)
         );
         assert!(Feel::default().is_unheard());
+    }
+
+    #[test]
+    fn a_whole_figure_reads_every_measure_that_rounds_to_it() {
+        for level in Energy::LOWEST_ON_A_SCALE_OF_TEN..=Energy::HIGHEST_ON_A_SCALE_OF_TEN {
+            let read = Energy::read_as(level);
+
+            for fraction in [read.start, (read.start + read.end) / 2.0] {
+                if let Some(energy) = Energy::from_fraction(fraction) {
+                    assert_eq!(energy.on_a_scale_of_ten(), level, "{fraction}");
+                }
+            }
+            if let Some(energy) = Energy::from_fraction(read.end) {
+                assert_eq!(energy.on_a_scale_of_ten(), level + 1, "{}", read.end);
+            }
+        }
+
+        for beats in [60, 127, 128, 199] {
+            let read = Tempo::read_as(beats);
+            let within = Tempo::from_bpm(read.start).map(Tempo::whole_beats);
+            let past = Tempo::from_bpm(read.end).map(Tempo::whole_beats);
+
+            assert_eq!(within, Some(beats));
+            assert_eq!(past, Some(beats + 1));
+        }
+    }
+
+    #[test]
+    fn a_tempo_beside_another_is_a_few_per_cent_off_it_its_half_or_its_double() {
+        let beside = Tempo::beside(124);
+        let holds = |bpm: f32| beside.iter().any(|near| near.contains(&bpm));
+
+        assert!(holds(124.0));
+        assert!(holds(120.0));
+        assert!(holds(128.5));
+        assert!(holds(62.0));
+        assert!(holds(248.0));
+        assert!(holds(240.0));
+        assert!(!holds(118.0));
+        assert!(!holds(131.0));
+        assert!(!holds(93.0));
+        assert!(!holds(186.0));
     }
 }

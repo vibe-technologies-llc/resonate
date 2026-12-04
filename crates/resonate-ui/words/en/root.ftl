@@ -5,7 +5,7 @@ cut = Cut
 copy = Copy
 paste = Paste
 select-all = Select everything
-search-hint = Words match a title, artist or album, and a term narrows them — everything written has to hold at once, unless or sits between two, where either will do, and a leading - takes one out. title:, artist: and album: scope the words beside them; year:1970-1979, added:<30d, length:>5m, rate:>=96k, depth:24, codec:flac and is:lossless, lossy, mono, stereo, multichannel and hires narrow by what the file is. plays:>5 is every play a track ever had and plays:>5@30d only the ones inside that span. Anything the grammar cannot read is searched for as the words it was written as.
+search-hint = Words match a title, artist or album, and a term narrows them — everything written has to hold at once, unless or sits between two, where either will do, and a leading - takes one out. title:, artist: and album: scope the words beside them; year:1970-1979, added:<30d, length:>5m, rate:>=96k, depth:24, codec:flac and is:lossless, lossy, mono, stereo, multichannel and hires narrow by what the file is. plays:>5 is every play a track ever had and plays:>5@30d only the ones inside that span. bpm:120..130, key:Am or key:8A and energy:>=7 narrow by what a study measured, and key:~8A or bpm:~124 take the keys and tempos that mix with it too. Anything the grammar cannot read is searched for as the words it was written as.
 search-region = Search
 jumped-to = Jump to
 jumped-nowhere = No match

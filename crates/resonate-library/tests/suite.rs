@@ -21,6 +21,7 @@ fn this_test() -> String {
 mod cues;
 mod deletions;
 mod discography;
+mod felt;
 mod finding;
 mod grouping;
 mod history;

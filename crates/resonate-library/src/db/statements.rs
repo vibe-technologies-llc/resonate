@@ -16,6 +16,10 @@ pub(super) fn studied_as(column: &str, value: &str) -> String {
     )
 }
 
+pub(super) fn felt_as(held: &str) -> String {
+    format!("EXISTS (SELECT 1 FROM track_studies s WHERE s.track_id = tracks.id AND {held})")
+}
+
 pub(super) const A_FAVOURITE_ALBUM: &str = "a.favourite IS NOT NULL";
 
 pub(super) const A_FAVOURITE_ARTIST: &str = "r.favourite IS NOT NULL";

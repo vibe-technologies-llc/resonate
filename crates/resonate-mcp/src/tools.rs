@@ -50,8 +50,12 @@ const GRAMMAR: &str = "Words match the title, artist and album. `artist:`, `albu
                        `genre:` and `lyrics:` scope the words after them; `year:1970-1979`, \
                        `added:<30d`, `plays:0`, `plays:>20@30d`, `played:>1y`, `length:>10:00`, \
                        `rate:>48000`, `depth:24`, `codec:flac`, `is:hires`, `is:lossless`, \
-                       `is:lossy` and `is:favourite` narrow. A leading `-` denies a token, `or` \
-                       offers an alternative, and quotes make a phrase.";
+                       `is:lossy` and `is:favourite` narrow. What a study measured narrows too: \
+                       `bpm:120..130` (whole beats), `key:Am` or `key:8A` (a name, Camelot or Open \
+                       Key), `energy:>=7` (out of ten); `key:~8A` holds the key and its neighbours \
+                       on the wheel and `bpm:~124` a tempo within a few per cent, half or double, \
+                       and an unstudied song holds none of them. A leading `-` denies a token, \
+                       `or` offers an alternative, and quotes make a phrase.";
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Tool {

@@ -1,12 +1,14 @@
 use std::{
     cmp::Reverse,
+    iter,
+    ops::Range,
     sync::LazyLock,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use ahash::{AHashMap, AHashSet};
 use resonate_codec::Likeness;
-use resonate_core::{AUDIO_EXTENSIONS, AlbumId, SampleFormat, TrackId};
+use resonate_core::{AUDIO_EXTENSIONS, AlbumId, Energy, MusicalKey, SampleFormat, Tempo, TrackId};
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter, types::Value};
 
 use super::{
@@ -16,7 +18,7 @@ use super::{
     statements::{
         A_FAVOURITE_TRACK, A_HIDDEN_TRACK, A_SHOWN_TRACK, CD_SAMPLE_DEPTH, CD_SAMPLE_RATE,
         IDS_READ_AT_ONCE, INDEX_LOOKUP, LISTENS_SINCE, NOTHING_MATCHES, THE_BEST_COPY,
-        TRACK_COLUMNS, artist_tracks, holds_a_best_copy, studied_as,
+        TRACK_COLUMNS, artist_tracks, felt_as, holds_a_best_copy, studied_as,
     },
 };
 use crate::{
@@ -1183,7 +1185,75 @@ fn filtered(term: Term, binds: &mut Vec<Value>) -> String {
             "tracks.codec = ?".to_owned()
         }
         Term::Shape(shape) => shaped(shape),
+        Term::Tempo { compare, bpm } => felt_as(&within_bounds(
+            TEMPO,
+            compare,
+            Tempo::read_as(u32::from(bpm)),
+            binds,
+        )),
+        Term::TempoBeside { bpm } => felt_as(&tempos_beside(bpm, binds)),
+        Term::Key { key, .. } => felt_as(&coded(MUSICAL_KEY, iter::once(key_code(key)))),
+        Term::KeyBeside { key, .. } => felt_as(&coded(
+            MUSICAL_KEY,
+            iter::once(key).chain(key.neighbours()).map(key_code),
+        )),
+        Term::Energy { compare, level } => felt_as(&within_bounds(
+            ENERGY,
+            compare,
+            Energy::read_as(level),
+            binds,
+        )),
     }
+}
+
+const TEMPO: &str = "s.tempo";
+
+const MUSICAL_KEY: &str = "s.musical_key";
+
+const ENERGY: &str = "s.energy";
+
+fn key_code(key: MusicalKey) -> i64 {
+    i64::from(key.code())
+}
+
+fn within_bounds(
+    column: &str,
+    compare: Compare,
+    read_as: Range<f32>,
+    binds: &mut Vec<Value>,
+) -> String {
+    let (from, past) = (f64::from(read_as.start), f64::from(read_as.end));
+
+    let bounds: &[(&str, f64)] = match compare {
+        Compare::Below => &[("<", from)],
+        Compare::AtMost => &[("<", past)],
+        Compare::Exactly => &[(">=", from), ("<", past)],
+        Compare::AtLeast => &[(">=", from)],
+        Compare::Above => &[(">=", past)],
+    };
+
+    let held: Vec<String> = bounds
+        .iter()
+        .map(|(operator, bound)| {
+            binds.push(Value::Real(*bound));
+            format!("{column} {operator} ?")
+        })
+        .collect();
+
+    held.join(" AND ")
+}
+
+fn tempos_beside(bpm: u16, binds: &mut Vec<Value>) -> String {
+    let near: Vec<String> = Tempo::beside(u32::from(bpm))
+        .into_iter()
+        .map(|range| {
+            binds.push(Value::Real(f64::from(range.start)));
+            binds.push(Value::Real(f64::from(range.end)));
+            format!("({TEMPO} >= ? AND {TEMPO} < ?)")
+        })
+        .collect();
+
+    format!("({})", near.join(" OR "))
 }
 
 fn lengths(

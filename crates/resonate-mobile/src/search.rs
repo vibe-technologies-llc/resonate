@@ -1276,6 +1276,11 @@ fn term_holds(term: Term, row: &Row, now: i64, studied: Option<&Studied>) -> boo
             .is_some_and(|held| compared(compare, held, u32::from(bits))),
         Term::Codec(codec) => row.codec == codec,
         Term::Shape(shape) => shaped(shape, row, studied),
+        Term::Tempo { .. }
+        | Term::TempoBeside { .. }
+        | Term::Key { .. }
+        | Term::KeyBeside { .. }
+        | Term::Energy { .. } => false,
     }
 }
 

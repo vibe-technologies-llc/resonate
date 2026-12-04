@@ -1226,7 +1226,9 @@ reads (`added`, `plays` with and without a window, `played`, `year`, `length`, `
 songs back from the desktop's SQL and the phones' `term_holds` and `shaped`
 (`the_desktops_sql_and_the_phones_memory_answer_every_term_of_the_grammar_alike`); a `Term` added to one and
 not the other fails there, and the table must ask every kind
-(`the_table_asks_every_kind_of_term_the_grammar_has`). The two reads of a year differ by design (the album's
+(`the_table_asks_every_kind_of_term_the_grammar_has`) but the feel's `bpm`, `key` and `energy`: the
+phones' catalog keeps no tempo, key or energy, so their `term_holds` answers no song for them, and the
+table leaves them out until it does (`FEATURES.md`). The two reads of a year differ by design (the album's
 and the song's own `date`), so the table gives an album one song.
 `every_word_the_phones_show_is_said_through_the_catalog` refuses a prose literal anywhere in the
 crate's sources (`language.md`'s *The checks*). The queue edit tests drive a real engine over
@@ -1535,7 +1537,10 @@ desktop's: the artists are the index's groups (an album artist's songs count for
 `artist:` reads them), not the desktop's `artists` rows; a year is the song's own `date` (its first
 four digits), not the album's release year; and the ranked genres and the genres each artist is filed
 under are the songs' own `genre` tags alone, since the phones keep no enriched `artist_genres`, so a
-genre only an artist's profile names is neither offered nor a kinship. **A list opened is kept as a
+genre only an artist's profile names is neither offered nor a kinship; and with no feel kept, no song is
+handed over as a `FeltSong` and the grammar's `bpm:`, `key:` and `energy:` hold none, so *In tune with*,
+*Calm* and *Lively* are never offered (the boundary would name them `KindredArtists` and `SlowBurners`,
+its nearest marks, until it has its own). **A list opened is kept as a
 playlist that fills itself** by `keep_search_as_playlist(name, search)`: it answers the playlist
 already filling itself from that same search (`playlist_filling_from`, so keeping twice makes one),
 else makes the saved search under the first free `Name`, `Name (2)`, ... (`KeptSearch`: its id and the

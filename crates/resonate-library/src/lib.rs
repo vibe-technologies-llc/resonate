@@ -247,8 +247,8 @@ pub use crate::{
         TokenHeld, refused_for_good, told_chunk,
     },
     search::{
-        Asked, Clause, ClockUnit, Column, Compare, Condition, Grain, Lit, Reach, Search, Shape,
-        Term, Word, codec_named,
+        Asked, Clause, ClockUnit, Column, Compare, Condition, Grain, KeySpelling, Lit, Reach,
+        Search, Shape, Term, Word, codec_named,
     },
     services::{
         HostedServices, Hosting, JellyfinLogin, JellyfinSession, Key, Reachable, ServiceAccount,
@@ -271,7 +271,7 @@ pub use crate::{
         weighed_again,
     },
     suggest::{
-        ARTISTS_OF_LATE_AT_MOST, ArtistHeard, Candidate, Filing, HALF_A_YEAR,
+        ARTISTS_OF_LATE_AT_MOST, ArtistHeard, Candidate, FeltSong, Filing, HALF_A_YEAR,
         Kind as SuggestionKind, Kinship, OF_LATE, PICTURED_BY_AT_MOST, Reason, Suggestion, Weighed,
         artists_as_heard, artists_heard_lately, genres_ranked_by, lists_to_offer, worth_offering,
     },

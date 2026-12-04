@@ -1,6 +1,7 @@
 use std::{fmt, ops::Range, time::Duration};
 
 use resonate_codec::Codec;
+use resonate_core::{Energy, MusicalKey, Tempo};
 use smallvec::{SmallVec, smallvec};
 
 use crate::store;
@@ -27,6 +28,10 @@ const KILOHERTZ: f64 = 1_000.0;
 const DENIED: char = '-';
 
 const WINDOW: char = '@';
+
+const BESIDE: char = '~';
+
+const THROUGH: &str = "..";
 
 const JOINER: &str = "or";
 
@@ -101,7 +106,7 @@ const CODECS: [(&str, Codec); 19] = [
     ("unknown", Codec::Unknown),
 ];
 
-const KEYS: [(&str, Named); 14] = [
+const KEYS: [(&str, Named); 18] = [
     ("added", Named::Added),
     ("plays", Named::Plays),
     ("played", Named::Played),
@@ -116,6 +121,10 @@ const KEYS: [(&str, Named); 14] = [
     ("codec", Named::Codec),
     ("format", Named::Codec),
     ("is", Named::Shape),
+    ("bpm", Named::Tempo),
+    ("tempo", Named::Tempo),
+    ("key", Named::Key),
+    ("energy", Named::Energy),
 ];
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -129,6 +138,9 @@ enum Named {
     Depth,
     Codec,
     Shape,
+    Tempo,
+    Key,
+    Energy,
 }
 
 impl Named {
@@ -390,6 +402,38 @@ impl Shape {
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum KeySpelling {
+    Named,
+    Camelot,
+    OpenKey,
+}
+
+impl KeySpelling {
+    fn of(written: &str) -> Self {
+        if !written.starts_with(|letter: char| letter.is_ascii_digit()) {
+            return Self::Named;
+        }
+
+        match written
+            .chars()
+            .last()
+            .map(|letter| letter.to_ascii_lowercase())
+        {
+            Some('a' | 'b') => Self::Camelot,
+            _ => Self::OpenKey,
+        }
+    }
+
+    pub fn spelled(self, key: MusicalKey) -> String {
+        match self {
+            Self::Named => key.spelled(),
+            Self::Camelot => key.camelot().to_string(),
+            Self::OpenKey => key.open_key().to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Term {
     Added {
         compare: Compare,
@@ -423,6 +467,25 @@ pub enum Term {
     },
     Codec(Codec),
     Shape(Shape),
+    Tempo {
+        compare: Compare,
+        bpm: u16,
+    },
+    TempoBeside {
+        bpm: u16,
+    },
+    Key {
+        key: MusicalKey,
+        spelling: KeySpelling,
+    },
+    KeyBeside {
+        key: MusicalKey,
+        spelling: KeySpelling,
+    },
+    Energy {
+        compare: Compare,
+        level: u8,
+    },
 }
 
 impl Term {
@@ -437,6 +500,9 @@ impl Term {
             Self::Depth { .. } => "depth",
             Self::Codec(_) => "codec",
             Self::Shape(_) => "is",
+            Self::Tempo { .. } | Self::TempoBeside { .. } => "bpm",
+            Self::Key { .. } | Self::KeyBeside { .. } => "key",
+            Self::Energy { .. } => "energy",
         }
     }
 
@@ -448,8 +514,14 @@ impl Term {
             | Self::Year { compare, .. }
             | Self::Length { compare, .. }
             | Self::Rate { compare, .. }
-            | Self::Depth { compare, .. } => Some(*compare),
-            Self::Codec(_) | Self::Shape(_) => None,
+            | Self::Depth { compare, .. }
+            | Self::Tempo { compare, .. }
+            | Self::Energy { compare, .. } => Some(*compare),
+            Self::Codec(_)
+            | Self::Shape(_)
+            | Self::TempoBeside { .. }
+            | Self::Key { .. }
+            | Self::KeyBeside { .. } => None,
         }
     }
 
@@ -463,7 +535,12 @@ impl Term {
             | Self::Rate { .. }
             | Self::Depth { .. }
             | Self::Codec(_)
-            | Self::Shape(_) => None,
+            | Self::Shape(_)
+            | Self::Tempo { .. }
+            | Self::TempoBeside { .. }
+            | Self::Key { .. }
+            | Self::KeyBeside { .. }
+            | Self::Energy { .. } => None,
         }
     }
 
@@ -492,6 +569,11 @@ impl Term {
             Self::Depth { bits, .. } => bits.to_string(),
             Self::Codec(codec) => named_codec(*codec).to_owned(),
             Self::Shape(shape) => shape.name().to_owned(),
+            Self::Tempo { bpm, .. } => bpm.to_string(),
+            Self::TempoBeside { bpm } => format!("{BESIDE}{bpm}"),
+            Self::Key { key, spelling } => spelling.spelled(*key),
+            Self::KeyBeside { key, spelling } => format!("{BESIDE}{}", spelling.spelled(*key)),
+            Self::Energy { level, .. } => level.to_string(),
         }
     }
 
@@ -1043,6 +1125,30 @@ fn narrowed(named: Named, value: &str) -> Option<Vec<Term>> {
         Named::Depth => bounded(value, bits, |compare, bits| Term::Depth { compare, bits }),
         Named::Codec => Some(vec![Term::Codec(codec_named(value)?)]),
         Named::Shape => Some(vec![Term::Shape(Shape::of(value)?)]),
+        Named::Tempo => match value.strip_prefix(BESIDE) {
+            Some(beside) => Some(vec![Term::TempoBeside {
+                bpm: beats(beside)?,
+            }]),
+            None => bounded(value, beats, |compare, bpm| Term::Tempo { compare, bpm }),
+        },
+        Named::Key => {
+            let (beside, written) = match value.strip_prefix(BESIDE) {
+                Some(written) => (true, written),
+                None => (false, value),
+            };
+            let key = MusicalKey::parse(written)?;
+            let spelling = KeySpelling::of(written.trim());
+
+            Some(vec![if beside {
+                Term::KeyBeside { key, spelling }
+            } else {
+                Term::Key { key, spelling }
+            }])
+        }
+        Named::Energy => bounded(value, level, |compare, level| Term::Energy {
+            compare,
+            level,
+        }),
     }
 }
 
@@ -1066,23 +1172,36 @@ fn bounded<T: Copy + PartialOrd>(
     read: impl Fn(&str) -> Option<T>,
     term: impl Fn(Compare, T) -> Term,
 ) -> Option<Vec<Term>> {
+    if let Some((first, second)) = value.split_once(THROUGH) {
+        return match (first.is_empty(), second.is_empty()) {
+            (true, true) => None,
+            (true, false) => Some(vec![term(Compare::AtMost, read(second)?)]),
+            (false, true) => Some(vec![term(Compare::AtLeast, read(first)?)]),
+            (false, false) => Some(between(read(first)?, read(second)?, term)),
+        };
+    }
     if let Some((first, second)) = value.split_once('-')
         && let (Some(first), Some(second)) = (read(first), read(second))
     {
-        let (low, high) = if second < first {
-            (second, first)
-        } else {
-            (first, second)
-        };
-
-        return Some(vec![
-            term(Compare::AtLeast, low),
-            term(Compare::AtMost, high),
-        ]);
+        return Some(between(first, second, term));
     }
 
     let (compare, rest) = Compare::of(value);
     Some(vec![term(compare, read(rest)?)])
+}
+
+fn between<T: Copy + PartialOrd>(
+    first: T,
+    second: T,
+    term: impl Fn(Compare, T) -> Term,
+) -> Vec<Term> {
+    let (low, high) = if second < first {
+        (second, first)
+    } else {
+        (first, second)
+    };
+
+    vec![term(Compare::AtLeast, low), term(Compare::AtMost, high)]
 }
 
 fn counted(value: &str) -> (&str, &str) {
@@ -1187,6 +1306,18 @@ fn plays(value: &str) -> Option<u32> {
 
 fn year(value: &str) -> Option<i32> {
     value.parse().ok()
+}
+
+fn beats(value: &str) -> Option<u16> {
+    let bpm: u16 = value.parse().ok()?;
+
+    Tempo::from_bpm(f32::from(bpm)).map(|_| bpm)
+}
+
+fn level(value: &str) -> Option<u8> {
+    value.parse().ok().filter(|level| {
+        (Energy::LOWEST_ON_A_SCALE_OF_TEN..=Energy::HIGHEST_ON_A_SCALE_OF_TEN).contains(level)
+    })
 }
 
 pub fn codec_named(value: &str) -> Option<Codec> {
@@ -1682,6 +1813,18 @@ mod tests {
             "is:multichannel",
             "is:favourite",
             "is:hidden",
+            "bpm:128",
+            "bpm:>140",
+            "bpm:~124",
+            "key:Am",
+            "key:C#m",
+            "key:Bb",
+            "key:8A",
+            "key:~8A",
+            "key:1d",
+            "key:~5m",
+            "energy:7",
+            "energy:<=3",
         ] {
             let read = terms(text);
 
@@ -1900,12 +2043,128 @@ mod tests {
             "length:3m-5m30s",
             "rate:44100-96000",
             "depth:16-24",
+            "bpm:120-130",
+            "energy:4-6",
         ] {
             let search = Search::read(text);
 
             assert_eq!(search.reads(), vec![text.to_owned()], "{text} reads wrong");
             assert_eq!(Search::read(&search.reads().join(" ")), search);
         }
+    }
+
+    #[test]
+    fn a_tempo_is_read_in_whole_beats_and_a_range_of_them_either_way_it_is_written() {
+        let between = vec![
+            Term::Tempo {
+                compare: Compare::AtLeast,
+                bpm: 120,
+            },
+            Term::Tempo {
+                compare: Compare::AtMost,
+                bpm: 130,
+            },
+        ];
+
+        assert_eq!(terms("bpm:120..130"), between);
+        assert_eq!(terms("bpm:120-130"), between);
+        assert_eq!(terms("tempo:130..120"), between);
+        assert_eq!(
+            terms("bpm:>140"),
+            vec![Term::Tempo {
+                compare: Compare::Above,
+                bpm: 140,
+            }]
+        );
+        assert_eq!(
+            terms("bpm:128"),
+            vec![Term::Tempo {
+                compare: Compare::Exactly,
+                bpm: 128,
+            }]
+        );
+        assert_eq!(terms("bpm:~124"), vec![Term::TempoBeside { bpm: 124 }]);
+        assert_eq!(Search::read("bpm:120..130").to_string(), "bpm:120-130");
+    }
+
+    #[test]
+    fn an_open_end_of_a_range_is_the_bound_on_its_other_side() {
+        assert_eq!(
+            terms("bpm:..90"),
+            vec![Term::Tempo {
+                compare: Compare::AtMost,
+                bpm: 90,
+            }]
+        );
+        assert_eq!(
+            terms("energy:7.."),
+            vec![Term::Energy {
+                compare: Compare::AtLeast,
+                level: 7,
+            }]
+        );
+        assert_eq!(
+            terms("year:..1979"),
+            vec![Term::Year {
+                compare: Compare::AtMost,
+                year: 1979,
+            }]
+        );
+        assert_eq!(Search::read("energy:7..").to_string(), "energy:>=7");
+        assert_eq!(words("energy:.."), vec!["energy:.."]);
+    }
+
+    #[test]
+    fn a_figure_no_study_can_measure_is_the_words_it_was_written_as() {
+        for text in [
+            "bpm:0",
+            "bpm:1001",
+            "bpm:fast",
+            "bpm:~",
+            "energy:0",
+            "energy:11",
+            "energy:high",
+            "key:H",
+            "key:13A",
+            "key:Am7",
+            "key:~",
+        ] {
+            assert!(terms(text).is_empty(), "{text} read as {:?}", terms(text));
+            assert_eq!(words(text), vec![text.to_owned()]);
+        }
+    }
+
+    #[test]
+    fn a_key_is_read_by_its_name_or_its_place_on_either_wheel_and_kept_in_the_spelling_typed() {
+        let a_minor = MusicalKey::parse("Am").expect("A minor");
+
+        for (text, spelling) in [
+            ("key:Am", KeySpelling::Named),
+            ("key:\"A minor\"", KeySpelling::Named),
+            ("key:8A", KeySpelling::Camelot),
+            ("key:8a", KeySpelling::Camelot),
+            ("key:1m", KeySpelling::OpenKey),
+        ] {
+            assert_eq!(
+                terms(text),
+                vec![Term::Key {
+                    key: a_minor,
+                    spelling,
+                }],
+                "{text}"
+            );
+        }
+
+        assert_eq!(
+            terms("key:~8A"),
+            vec![Term::KeyBeside {
+                key: a_minor,
+                spelling: KeySpelling::Camelot,
+            }]
+        );
+        assert_eq!(Search::read("key:\"A minor\"").to_string(), "key:Am");
+        assert_eq!(Search::read("key:8a").to_string(), "key:8A");
+        assert_eq!(Search::read("-key:~Am").to_string(), "-key:~Am");
     }
 
     #[test]

@@ -142,6 +142,8 @@ impl From<Reason> for SuggestionReason {
             Reason::ShortAndSharp => Self::ShortAndSharp,
             Reason::Surround => Self::Surround,
             Reason::Mono => Self::Mono,
+            Reason::InTune => Self::KindredArtists,
+            Reason::Calm | Reason::Lively => Self::SlowBurners,
         }
     }
 }
@@ -265,7 +267,7 @@ pub(crate) fn offer(
     );
     let played_most = genres_ranked_by(index.genres_played());
 
-    let candidates = lists_to_offer(&filing, &heard, &lately, &played_most, today, now);
+    let candidates = lists_to_offer(&filing, &heard, &lately, &played_most, &[], today, now);
 
     let mut pictured: HashMap<String, Vec<u64>> = HashMap::new();
 

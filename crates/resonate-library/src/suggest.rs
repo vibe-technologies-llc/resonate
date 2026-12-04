@@ -2,13 +2,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ahash::{AHashMap, AHashSet};
 use resonate_codec::LISTED_APART_BY;
-use resonate_core::{Accent, AlbumId};
+use resonate_core::{Accent, AlbumId, MusicalKey, Tempo};
 use rusqlite::{Connection, Row, params};
 use smallvec::smallvec;
 
 use crate::{
-    Asked, Clause, Column, Compare, Condition, Direction, Error, Grain, Reach, Result, SavedQuery,
-    Search, Shape, SortOrder, StoreOp, Term, TrackQuery, Word,
+    Asked, Clause, Column, Compare, Condition, Direction, Error, Grain, KeySpelling, Reach, Result,
+    SavedQuery, Search, Shape, SortOrder, StoreOp, Term, TrackQuery, Word,
     db::{self, Inner},
     search::Conditions,
     store, words,
@@ -32,6 +32,10 @@ const ARTISTS_TO_DISCOVER_IN_TURN: usize = 2;
 const ARTISTS_TO_GO_BACK_TO_IN_TURN: usize = 2;
 const UNHEARD_GENRES: usize = 2;
 const KINDRED_ARTISTS_AT_MOST: usize = 6;
+const IN_TUNE_IN_TURN: usize = 2;
+const SONGS_FELT_OF_LATE_AT_MOST: i64 = 6;
+const CALM_AT_MOST: u8 = 4;
+const LIVELY_AT_LEAST: u8 = 7;
 
 const ARTISTS_WEIGHED_AT_MOST: usize = 24;
 pub const ARTISTS_OF_LATE_AT_MOST: i64 = 6;
@@ -96,6 +100,15 @@ const THE_GENRES_OF_THE_ARTISTS: &str = "SELECT DISTINCT r.name, t.genre
       WHERE trim(g.name) <> '' AND trim(r.name) <> ''
         AND EXISTS (SELECT 1 FROM tracks t WHERE t.artist_id = r.id)";
 
+const THE_SONGS_FELT_LATELY: &str = "SELECT t.title, s.musical_key, s.tempo, sum(l.heard) AS heard
+       FROM listens l
+       JOIN tracks t ON t.id = l.track_id
+       JOIN track_studies s ON s.track_id = t.id
+      WHERE l.at >= ?1 AND s.musical_key IS NOT NULL AND trim(t.title) <> ''
+      GROUP BY t.id
+      ORDER BY heard DESC, t.id
+      LIMIT ?2";
+
 const THE_GENRES_PLAYED: &str = "SELECT genre, sum(plays) FROM tracks
       WHERE genre IS NOT NULL AND trim(genre) <> '' AND plays > 0
       GROUP BY genre";
@@ -138,6 +151,9 @@ pub enum Reason {
     ShortAndSharp,
     Surround,
     Mono,
+    InTune,
+    Calm,
+    Lively,
 }
 
 impl Reason {
@@ -172,6 +188,9 @@ impl Reason {
             Self::ShortAndSharp => words::suggest::reason_short_and_sharp().to_owned(),
             Self::Surround => words::suggest::reason_surround().to_owned(),
             Self::Mono => words::suggest::reason_mono().to_owned(),
+            Self::InTune => words::suggest::reason_in_tune().to_owned(),
+            Self::Calm => words::suggest::reason_calm(CALM_AT_MOST),
+            Self::Lively => words::suggest::reason_lively(LIVELY_AT_LEAST),
         }
     }
 }
@@ -191,6 +210,9 @@ impl Reason {
             Self::LongPlayers | Self::SlowBurners | Self::ShortAndSharp => {
                 (Accent::Blue, Accent::Mauve)
             }
+            Self::InTune => (Accent::Mauve, Accent::Teal),
+            Self::Calm => (Accent::Blue, Accent::Teal),
+            Self::Lively => (Accent::Red, Accent::Amber),
             Self::Genre
             | Self::Artist
             | Self::KindredArtists
@@ -243,7 +265,8 @@ impl Reason {
             | Self::KindredArtists
             | Self::DeepCuts
             | Self::ArtistToDiscover
-            | Self::UnheardGenre => Kind::ForYou,
+            | Self::UnheardGenre
+            | Self::InTune => Kind::ForYou,
             Self::BackCatalogue
             | Self::ForgottenFavourites
             | Self::OldFlames
@@ -261,7 +284,9 @@ impl Reason {
             | Self::SlowBurners
             | Self::ShortAndSharp
             | Self::Surround
-            | Self::Mono => Kind::Sound,
+            | Self::Mono
+            | Self::Calm
+            | Self::Lively => Kind::Sound,
         }
     }
 }
@@ -498,6 +523,45 @@ pub(crate) fn the_artists_as_heard(inner: &Inner) -> Result<Vec<ArtistHeard>> {
         })
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct FeltSong {
+    pub title: String,
+    pub key: MusicalKey,
+    pub tempo: Option<Tempo>,
+}
+
+pub(crate) fn songs_felt_lately(inner: &Inner, now: SystemTime) -> Result<Vec<FeltSong>> {
+    let of_late = store::to_nanos(now.checked_sub(OF_LATE).unwrap_or(UNIX_EPOCH));
+
+    inner.read(|connection| {
+        let mut statement = connection
+            .prepare(THE_SONGS_FELT_LATELY)
+            .map_err(|source| Error::store(StoreOp::Prepare, source))?;
+
+        let felt = statement
+            .query_map(params![of_late, SONGS_FELT_OF_LATE_AT_MOST], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, Option<f64>>(2)?,
+                ))
+            })
+            .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
+            .map_err(|source| Error::store(StoreOp::Query, source))?;
+
+        Ok(felt
+            .into_iter()
+            .filter_map(|(title, code, tempo)| {
+                Some(FeltSong {
+                    title: title.trim().to_owned(),
+                    key: MusicalKey::from_code(u8::try_from(code).ok()?)?,
+                    tempo: tempo.and_then(|bpm| Tempo::from_bpm(bpm as f32)),
+                })
+            })
+            .collect())
+    })
+}
+
 pub(crate) fn suggestions(
     inner: &Inner,
     filing: &Filing,
@@ -506,8 +570,9 @@ pub(crate) fn suggestions(
 ) -> Result<Vec<Suggestion>> {
     let heard = the_artists_as_heard(inner)?;
     let (lately, played_most) = what_you_play(inner, now)?;
+    let felt = songs_felt_lately(inner, now)?;
 
-    let candidates = lists_to_offer(filing, &heard, &lately, &played_most, today, now);
+    let candidates = lists_to_offer(filing, &heard, &lately, &played_most, &felt, today, now);
 
     worth_offering(candidates, |query| -> Result<Weighed> {
         let measured = db::measured(inner, &TrackQuery::from(query))?;
@@ -935,6 +1000,7 @@ pub fn lists_to_offer(
     heard: &[ArtistHeard],
     lately: &[String],
     played_most: &[String],
+    felt: &[FeltSong],
     today: i64,
     now: SystemTime,
 ) -> Vec<Candidate> {
@@ -952,9 +1018,35 @@ pub fn lists_to_offer(
         today,
         now,
     ));
+    candidates.extend(
+        taken_in_turn(felt, today, IN_TUNE_IN_TURN)
+            .iter()
+            .map(in_tune_with),
+    );
     candidates.extend(the_sounds_the_catalog_holds());
 
     candidates
+}
+
+fn in_tune_with(seed: &FeltSong) -> Candidate {
+    let mut all: Conditions = smallvec![Condition::Term(Term::KeyBeside {
+        key: seed.key,
+        spelling: KeySpelling::Camelot,
+    })];
+
+    if let Some(bpm) = seed
+        .tempo
+        .and_then(|tempo| u16::try_from(tempo.whole_beats()).ok())
+    {
+        all.push(Condition::Term(Term::TempoBeside { bpm }));
+    }
+
+    a_list_of(
+        &words::suggest::in_tune_with(seed.title.as_str()),
+        Reason::InTune,
+        all,
+        SortOrder::Plays,
+    )
 }
 
 fn listening_lists(
@@ -1298,6 +1390,28 @@ fn the_sounds_the_catalog_holds() -> Vec<Candidate> {
             ],
             SortOrder::Plays,
         ),
+        of_one_term(
+            words::suggest::calm(),
+            Reason::Calm,
+            Term::Energy {
+                compare: Compare::AtMost,
+                level: CALM_AT_MOST,
+            },
+            SortOrder::Plays,
+            SortOrder::Plays.reads(),
+        )
+        .only_if_it_adds_something(),
+        of_one_term(
+            words::suggest::lively(),
+            Reason::Lively,
+            Term::Energy {
+                compare: Compare::AtLeast,
+                level: LIVELY_AT_LEAST,
+            },
+            SortOrder::Plays,
+            SortOrder::Plays.reads(),
+        )
+        .only_if_it_adds_something(),
     ]
 }
 
@@ -1627,6 +1741,11 @@ mod tests {
             an_artist_left_behind("Seed"),
             a_genre_unheard("Rock"),
             a_genre_of_a_decade(1980, "Rock"),
+            in_tune_with(&FeltSong {
+                title: "Seed".to_owned(),
+                key: MusicalKey::parse("Bbm").expect("B flat minor"),
+                tempo: Tempo::from_bpm(87.0),
+            }),
         ]
         .into_iter()
         .chain(the_sounds_the_catalog_holds())
@@ -1647,10 +1766,13 @@ mod tests {
                 "artist:=\"Seed\"",
                 "genre:=\"Rock\" plays:0",
                 "year:1980-1989 genre:=\"Rock\"",
+                "key:~3A bpm:~87",
                 "length:<=2m",
                 "is:multichannel",
                 "is:mono",
                 "length:6m-10m",
+                "energy:<=4",
+                "energy:>=7",
             ]
         );
         for text in &written {
@@ -1725,6 +1847,62 @@ mod tests {
         assert_eq!(lately.len(), ARTISTS_OF_LATE_AT_MOST as usize);
         assert_eq!(lately[0], "Silvo Mór");
         assert_eq!(lately[1], "Kestrel");
+    }
+
+    #[test]
+    fn a_song_felt_lately_is_mixed_from_in_turn_by_its_key_and_its_tempo_where_it_has_one() {
+        let song = |title: &str, key: &str, bpm: Option<f32>| FeltSong {
+            title: title.to_owned(),
+            key: MusicalKey::parse(key).expect("a key the reader knows"),
+            tempo: bpm.and_then(Tempo::from_bpm),
+        };
+        let felt = [
+            song("Lantern", "Am", Some(123.6)),
+            song("Drone", "F#", None),
+            song("Ember", "Em", Some(128.0)),
+        ];
+
+        let made = lists_to_offer(
+            &Filing::default(),
+            &[],
+            &[],
+            &[],
+            &felt,
+            0,
+            SystemTime::now(),
+        );
+        let in_tune: Vec<(&str, Option<&str>)> = made
+            .iter()
+            .filter(|candidate| candidate.reason == Reason::InTune)
+            .map(|candidate| (candidate.name.as_str(), candidate.query.text.as_deref()))
+            .collect();
+        let moods: Vec<Option<&str>> = made
+            .iter()
+            .filter(|candidate| matches!(candidate.reason, Reason::Calm | Reason::Lively))
+            .map(|candidate| candidate.query.text.as_deref())
+            .collect();
+
+        assert_eq!(
+            in_tune,
+            vec![
+                ("In tune with Lantern", Some("key:~8A bpm:~124")),
+                ("In tune with Drone", Some("key:~2B")),
+            ]
+        );
+        assert_eq!(moods, vec![Some("energy:<=4"), Some("energy:>=7")]);
+        assert!(
+            lists_to_offer(
+                &Filing::default(),
+                &[],
+                &[],
+                &[],
+                &felt,
+                1,
+                SystemTime::now()
+            )
+            .iter()
+            .any(|candidate| candidate.name == "In tune with Ember")
+        );
     }
 
     #[test]
