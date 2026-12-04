@@ -94,6 +94,13 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   `MACOS_NOTARY_ISSUER` are set
 
 ## Playback and output
+- [M · 0.20.0] A song plays only at its own speed: a playback speed per zone (0.5× to 2×), the
+  pitch kept by a time-stretch stage in `resonate-dsp` or moved with it as a tape would (the
+  resampler at another ratio), held off in a bit-perfect zone, remembered per audiobook, and
+  answered on MPRIS's `Rate` in place of the one rate it offers
+- [S · 0.20.0] A passage cannot be looped and a place in a long song cannot be kept: an A-B loop on
+  the seek bar (set, nudged, cleared, gapless at the seam) and bookmarks on a track or an audiobook
+  chapter, kept in the catalog and listed beside its chapters
 - [M · blocked: pipewire-rs] A rebind or turn inside a row that moves the rate while
   `force-graph-rate` pins it (on by default), or switches the pin, still reopens the PipeWire stream:
   the pin is the node's `node.rate` property, which only `pw_stream_update_properties` moves, and
