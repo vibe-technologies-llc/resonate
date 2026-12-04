@@ -106,6 +106,14 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## The window
+- [M · 0.20.0] Key bindings cannot be changed and nothing lists them: a binding of the
+  listener's (an action of the command palette to a chord) kept in `config.toml` beside the
+  defaults, a conflict refused by name, and a `?` overlay drawing every binding in force, grouped
+  by pane, from the same keymap the menus read
+- [M · 0.20.0] No listening view gives the whole window to what plays: a full-screen view holding
+  the cover large, the lit lyric line and the visualiser, with the sidebar, lists and toolbar
+  hidden, the transport shown on pointer motion and gone again, and an album played through as one
+  piece while it is open
 
 ## Sync and together
 
@@ -124,12 +132,21 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   has no way to take a picture back out
 
 ## Providers and network
+- [L · 0.20.0] Nothing tells the listener an artist they hold has released something new: the
+  artist pages browse an artist's release groups when opened, but no pass asks MusicBrainz now and
+  then for release groups first released since the last asking, for every artist the catalog holds
+  (or only favourites), behind the online and metered gates; what it finds is a *New* strip and a
+  notice, each release offered to `wants`
 - [L · blocked: Apple] An Apple Music library cannot be synced: reading a listener's library and
   playlists needs a MusicKit developer token, issued only to a paid Apple Developer membership, and
   a user token only Apple's own sign-in hands out, which neither the desktop nor Android can show;
   a public playlist's link is followed as it is
 
 ## Equaliser and DSP
+- [M · 0.20.0] There is no sing-along mode: a vocal reduction stage (the centre of a stereo
+  signal cancelled, the bass under a crossover kept, so the low end survives) switched on from the
+  lyrics pane beside the lit lines, refused for mono and surround and off in a bit-perfect zone; a
+  separation model in place of the centre cancellation is the step after
 
 ## Search
 - [M · blocked: service] A pasted Spotify, TIDAL or Apple Music playlist link lists only the songs its
@@ -143,6 +160,10 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 ## Listening history
 
 ## Identification
+- [L · 0.20.0] A study measures no tempo, key or energy: the one decode pass could add BPM, the
+  musical key and an energy figure per track, kept with the study, written to the BPM and key tags
+  only where the listener asks, and read by the search grammar and smart playlists (`bpm:120..130`,
+  `key:Am`) and by suggestions that order by harmonic neighbour or keep to a calmer or livelier mood
 - [M · blocked: encoders] The quantiser steps are weighed only on the encoders this machine has
   (ffmpeg's AAC and MP2, faac, LAME, libvorbis, ffmpeg's Vorbis, twolame and libopus; fdk AAC on an
   earlier one): no Apple or FhG AAC, no FhG or other MP3 encoder and no aoTuV Vorbis; fdk AAC at 320
