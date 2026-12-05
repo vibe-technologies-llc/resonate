@@ -30,6 +30,7 @@ const STEPS_RELEASED: &[(&str, u64)] = &[
         "RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES",
         0xa664_ad7d_e861_246e,
     ),
+    ("BOOKMARKS_TRAVEL", 0x3c4e_92fd_6f12_26fe),
 ];
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;

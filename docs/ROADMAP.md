@@ -71,6 +71,8 @@ cut from `master`, and each release is a `vMAJOR.MINOR.PATCH[-rcN]` tag with a G
 | `0.19.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
 | `0.20.0` | minor | [FEATURES.md](FEATURES.md) |
 | `0.20.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
+| `0.21.0` | minor | [FEATURES.md](FEATURES.md) |
+| `0.21.1` | patch | [BUGS.md](BUGS.md), [PERFORMANCE.md](PERFORMANCE.md), [TESTING.md](TESTING.md) |
 
 A fix found on a released line lands on `master` and is cherry-picked to its `release/` branch. A
 target moves when the work does; the table grows a row when a release is planned.

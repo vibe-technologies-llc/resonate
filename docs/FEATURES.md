@@ -106,7 +106,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## Sync and together
-- [M · 0.20.0] A guest that takes a party over keeps a half-arrived song coming only from the old
+- [M · 0.21.0] A guest that takes a party over keeps a half-arrived song coming only from the old
   host and only over a direct connection: one carried through the room's relay, or served by another
   guest (whose tickets go with the host that vouched them), is let go mid-song, since the old host
   leaves the room once it hears the new host; the old host could stay in the room, silent, while it
