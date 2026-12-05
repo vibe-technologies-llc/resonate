@@ -114,10 +114,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   looks ahead today, and treated on the guest like a song played in place: studied as it lands
   (loudness, peaks, the feel), its lyrics fetched, its cover and tags shown, on the desktop and both
   phones
-- [M · 0.20.0] A bookmark stays on the device that kept it: the ledger has no record kind for a
-  place in a song, and one would be keyed by the recording (as a favourite is) while the place is a
-  time in one file, so a bookmark set on one copy could land on another encoding's different start
-
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:
   `ape-decoder` 0.3.2 narrows the side channel to 32 bits before undoing it
