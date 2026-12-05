@@ -21,12 +21,12 @@ use crate::{
     stun::{Reflector, STUN_PORT},
 };
 
-pub(super) const PUBLIC_ADDRESS_KEPT_FOR: Duration = Duration::from_secs(30);
+pub(crate) const PUBLIC_ADDRESS_KEPT_FOR: Duration = Duration::from_secs(30);
 pub(super) const STUN_NAME_RESOLVED_WITHIN: Duration = Duration::from_secs(2);
 
-pub(super) type Resolver = Arc<dyn Fn(&str, u16) -> io::Result<Vec<SocketAddr>> + Send + Sync>;
+pub(crate) type Resolver = Arc<dyn Fn(&str, u16) -> io::Result<Vec<SocketAddr>> + Send + Sync>;
 
-pub(super) fn resolved_by_the_system() -> Resolver {
+pub(crate) fn resolved_by_the_system() -> Resolver {
     Arc::new(|host, port| (host, port).to_socket_addrs().map(Iterator::collect))
 }
 
@@ -130,7 +130,7 @@ async fn learn(
     let _ = events.send(Event::Discovered(public));
 }
 
-async fn resolved(
+pub(crate) async fn resolved(
     stun: &str,
     resolver: Resolver,
     resolving: &Arc<AtomicBool>,

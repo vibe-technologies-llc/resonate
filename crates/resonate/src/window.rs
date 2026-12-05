@@ -176,6 +176,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
         trusted: config.sync_server_certificate.clone(),
         name: config.shared_name.clone().unwrap_or_default(),
         time_server: config.party_time_server(),
+        stun: config.sync_stun.clone(),
         told: follow,
     });
 

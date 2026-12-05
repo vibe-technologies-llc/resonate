@@ -17,13 +17,15 @@ use tokio::{
 
 use crate::{
     DeviceId, Error, Result, SpaceId, Token,
+    fresh::wall_seconds,
     key::random_bytes,
     party::{
         clock::ServerClock,
         key::{PartyKey, PartyKeys},
+        punch::{PunchHeard, Punches, dialled_toward},
         said::{
             LARGEST_SAID_OPENED, LINES_TOLD_AT_MOST, LONGEST_NAME, PartyChat, PartyLine, PartyNow,
-            PartySaid, PartyServing, PartySong,
+            PartyPunch, PartySaid, PartyServing, PartySong,
         },
         stream::{PartyServed, PartyStreams, Streaming},
         time::{PartyApart, PartyTimed, UtcClock},
@@ -273,6 +275,10 @@ pub(crate) enum Asked {
     Chat(PartyChat),
     HandOver(DeviceId),
     WouldStream,
+    Punch {
+        to: DeviceId,
+        public: Option<SocketAddr>,
+    },
     Leave,
 }
 
@@ -377,6 +383,7 @@ impl Party {
             streaming: Arc::clone(&streaming),
             candidates: None,
             relayed_out: None,
+            punches: Punches::new(),
         };
         let thread = thread::Builder::new()
             .name("resonate-party".to_owned())
@@ -405,6 +412,14 @@ impl Party {
 
     pub fn stream_through_the_relay_alone(&self) {
         self.streaming.through_the_relay_alone();
+    }
+
+    pub fn learn_the_public_address_from(&self, stun: Option<String>) {
+        self.streaming.learn_the_public_address_from(stun);
+    }
+
+    pub fn offer_the_public_address_alone(&self) {
+        self.streaming.offer_the_public_address_alone();
     }
 
     pub(crate) fn serve(&self, rows: Vec<(u64, Arc<dyn PartyServed>)>) {
@@ -515,6 +530,7 @@ struct Running {
     streaming: Arc<Streaming>,
     candidates: Option<Vec<SocketAddr>>,
     relayed_out: Option<mpsc::Receiver<Vec<u8>>>,
+    punches: Punches,
 }
 
 #[derive(Default)]
@@ -631,7 +647,7 @@ impl Running {
             Asked::TakeAsk(request) => self.take_ask(&request),
             Asked::Chat(chat) if self.host.is_some() => self.hosted_line(self.me, chat),
             Asked::Ask(_) | Asked::Kick(_) | Asked::Chat(_) => self.keep_for_the_welcome(asked),
-            Asked::HandOver(_) | Asked::WouldStream | Asked::Leave => {}
+            Asked::HandOver(_) | Asked::WouldStream | Asked::Punch { .. } | Asked::Leave => {}
         }
     }
 
@@ -814,6 +830,71 @@ impl Running {
 
         self.say(send, Some(member), &PartySaid::Serving(serving))
             .await
+    }
+
+    async fn punch(
+        &mut self,
+        send: &mut Outgoing,
+        to: DeviceId,
+        public: Option<SocketAddr>,
+    ) -> Result<()> {
+        let toward = if self.host.is_some() {
+            to != self.me && self.members.contains(&to)
+        } else {
+            self.host_id == Some(to)
+        };
+
+        if !toward {
+            return Ok(());
+        }
+
+        let mut addresses: Vec<SocketAddr> = public.into_iter().collect();
+
+        addresses.extend(self.candidates_here().await);
+
+        let addresses = dialled_toward(addresses);
+
+        if addresses.is_empty() {
+            return Ok(());
+        }
+
+        let punch = PartyPunch {
+            from: self.me,
+            to,
+            sealed_at: wall_seconds(),
+            addresses,
+        };
+
+        self.say(send, Some(to), &PartySaid::Punch(punch)).await
+    }
+
+    fn punched(&mut self, from: DeviceId, punch: PartyPunch, sealed: &[u8]) {
+        let hosting = self.host.is_some();
+
+        if hosting && (from == self.me || !self.members.contains(&from)) {
+            return;
+        }
+
+        let heard = PunchHeard {
+            from,
+            me: self.me,
+            sealed,
+        };
+        let addresses = self
+            .punches
+            .heard(punch, &heard, wall_seconds())
+            .and_then(|addresses| {
+                if hosting {
+                    self.punches.may_answer(from, std::time::Instant::now())?;
+                }
+                Ok(addresses)
+            });
+
+        match addresses {
+            Ok(addresses) if hosting => self.streaming.punched_by_a_guest(from, addresses),
+            Ok(addresses) => self.streaming.punched_by_the_host(from, addresses),
+            Err(unpunched) => tracing::debug!(%unpunched, "a party's punch was not acted on"),
+        }
     }
 
     fn relayed_from_here(&mut self) {
@@ -1050,6 +1131,7 @@ impl Running {
                 }
             }
             Asked::WouldStream => self.ask_to_stream(send).await?,
+            Asked::Punch { to, public } => self.punch(send, to, public).await?,
             Asked::HandOver(member) => {
                 if let Some(token) = self.host.clone()
                     && member != self.me
@@ -1121,7 +1203,7 @@ impl Running {
                 let plain = opened(&self.keys.sealer, self.room(), &sealed, LARGEST_SAID_OPENED)?;
 
                 return self
-                    .said_to_me(from, PartySaid::decoded(&plain)?, send)
+                    .said_to_me(from, PartySaid::decoded(&plain)?, &sealed, send)
                     .await;
             }
             _ => {}
@@ -1227,6 +1309,7 @@ impl Running {
         &mut self,
         from: DeviceId,
         said: PartySaid,
+        sealed: &[u8],
         send: &mut Outgoing,
     ) -> Result<Option<Ended>> {
         let hosting = self.host.is_some();
@@ -1279,6 +1362,7 @@ impl Running {
             }
             PartySaid::WouldStream if hosting => self.serve_a_guest(send, from).await?,
             PartySaid::Serving(serving) if from_the_host => self.streaming.learn(from, serving),
+            PartySaid::Punch(punch) => self.punched(from, punch, sealed),
             PartySaid::Chatted(lines) if from_the_host => {
                 let mut shown = self.shown.write();
                 for line in lines {

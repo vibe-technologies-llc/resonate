@@ -1494,8 +1494,10 @@ through the relay as QUIC), so the server never carries a command or a mirror an
   `two_endpoints_reach_each_other_over_relayed_datagrams_alone_and_pass_a_song_between_them`).
 - **A listening party's seats reuse this machinery under the party's key** (`party.md`'s *A song
   the guest holds no copy of*): an endpoint of their own over a `Reflector`, a certificate from the
-  party key's `peer` seed (`PeerIdentity::of_seed`) and the room's connection carrying the relayed
-  datagrams, never a pairing's key, ledger or catalog.
+  party key's `peer` seed (`PeerIdentity::of_seed`), the room's connection carrying the relayed
+  datagrams and, where a STUN server is named, a punch said sealed through the room under the same
+  freshness as a `Punched` frame (`PUNCH_SEALED_WITHIN`, `PUNCHES_HEARD_AT_MOST`), never a pairing's
+  key, ledger or catalog.
 - **Songs move only when asked or as chosen**: `fetch` (a playlist's missing songs from one device,
   from the CLI, the playlist menu or a phone), or `sync-songs` (`favourites`, `playlists` the
   listener marked *Keep its songs here*, `everything`) when a device arrives, at most every 30

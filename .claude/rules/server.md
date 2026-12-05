@@ -281,6 +281,10 @@ them and holds no key to them
 (`a_datagram_crosses_the_room_only_between_the_host_and_a_guest_that_reads_them`,
 `a_guest_who_reads_no_datagram_holds_a_bounded_backlog_of_them`,
 `a_guest_the_host_cannot_reach_directly_hears_the_song_through_the_servers_relay`).
+**A room introduces its seats for a punch with no frame of its own**: a party's punch is a sealed
+`RoomSay` like any word, so it goes along the star (a guest's to the host, the host's answer to that
+guest) under the same pacing, and the server adds no observed address, since a seat reaches it over a
+web link or from a socket other than its party endpoint's (`party.md`).
 
 ## Limits
 

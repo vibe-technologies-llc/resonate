@@ -18,10 +18,11 @@ use quinn::{
 use tokio::{
     runtime::Handle,
     sync::{
-        Mutex as Dialling, Notify, OwnedSemaphorePermit, Semaphore,
-        mpsc::{UnboundedSender, unbounded_channel},
+        Mutex as Dialling, Mutex as Learning, Notify, OwnedSemaphorePermit, Semaphore,
+        mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
     },
-    time::timeout,
+    task::{JoinHandle, JoinSet},
+    time::{sleep_until, timeout},
 };
 
 use crate::{
@@ -35,8 +36,11 @@ use crate::{
         service::Asked,
     },
     peer::dialled_within,
-    quic::{PeerIdentity, read_frame_at_most, send_frame},
-    service::{peer_socket, resolve, routed_candidates},
+    quic::{PEER_NAME, PeerIdentity, read_frame_at_most, send_frame},
+    service::{
+        discovery::{PUBLIC_ADDRESS_KEPT_FOR, Resolver, resolved, resolved_by_the_system},
+        peer_socket, resolve, routed_candidates,
+    },
     stun::Reflector,
     web::web_address,
     wire::{Reader, Writer},
@@ -63,6 +67,10 @@ const SERVING_LEARNT_WITHIN: Duration = Duration::from_secs(5);
 const HEADER_ANSWERED_WITHIN: Duration = Duration::from_secs(20);
 
 const DIRECT_DIAL_WITHIN: Duration = Duration::from_secs(3);
+
+const PUNCH_ANSWER_DIALLED_WITHIN: Duration = Duration::from_secs(5);
+
+const PUNCH_DIALLED_WITHIN: Duration = Duration::from_secs(5);
 
 const RELAY_DIAL_WITHIN: Duration = Duration::from_secs(10);
 
@@ -525,6 +533,12 @@ pub(crate) struct Streaming {
     wake: Notify,
     fetching: AtomicBool,
     connection: Dialling<Option<Connection>>,
+    stun: Mutex<Option<Arc<str>>>,
+    resolver: Resolver,
+    resolving: Arc<AtomicBool>,
+    public: Learning<Option<(Instant, Option<SocketAddr>)>>,
+    public_alone: AtomicBool,
+    punched: Mutex<Option<(DeviceId, UnboundedSender<Vec<SocketAddr>>)>>,
 }
 
 impl Streaming {
@@ -545,6 +559,12 @@ impl Streaming {
             wake: Notify::new(),
             fetching: AtomicBool::new(false),
             connection: Dialling::new(None),
+            stun: Mutex::new(None),
+            resolver: resolved_by_the_system(),
+            resolving: Arc::new(AtomicBool::new(false)),
+            public: Learning::new(None),
+            public_alone: AtomicBool::new(false),
+            punched: Mutex::new(None),
         }
     }
 
@@ -598,6 +618,106 @@ impl Streaming {
 
     pub(crate) fn through_the_relay_alone(&self) {
         self.relay_only.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn learn_the_public_address_from(&self, stun: Option<String>) {
+        *self.stun.lock() = stun
+            .filter(|stun| !stun.trim().is_empty())
+            .map(|stun| Arc::from(stun.trim()));
+    }
+
+    pub(crate) fn offer_the_public_address_alone(&self) {
+        self.public_alone.store(true, Ordering::Release);
+    }
+
+    async fn public_here(&self) -> Option<SocketAddr> {
+        let stun = self.stun.lock().clone()?;
+        let peer = self.peer()?;
+        let mut learnt = self.public.lock().await;
+
+        if let Some((at, public)) = *learnt
+            && at.elapsed() < PUBLIC_ADDRESS_KEPT_FOR
+        {
+            return public;
+        }
+
+        let asked = async {
+            let server = resolved(&stun, Arc::clone(&self.resolver), &self.resolving).await?;
+
+            peer.reflector.ask(server).await
+        };
+        let public = match asked.await {
+            Ok(public) => Some(public),
+            Err(error) => {
+                tracing::debug!(%error, %stun, "a party seat could not learn its public address");
+                None
+            }
+        };
+
+        *learnt = Some((Instant::now(), public));
+        public
+    }
+
+    async fn punch_the_host(&self, host: DeviceId) -> bool {
+        let Some(public) = self.public_here().await else {
+            return false;
+        };
+        let dialling = self
+            .punched
+            .lock()
+            .as_ref()
+            .is_some_and(|(toward, _)| *toward == host);
+
+        dialling
+            && self
+                .asked
+                .send(Asked::Punch {
+                    to: host,
+                    public: Some(public),
+                })
+                .is_ok()
+    }
+
+    pub(crate) fn punched_by_a_guest(
+        self: &Arc<Self>,
+        guest: DeviceId,
+        addresses: Vec<SocketAddr>,
+    ) {
+        let Some(peer) = self.peer() else {
+            return;
+        };
+
+        if !addresses.is_empty() {
+            tokio::spawn(async move {
+                let reached = dialled_within(
+                    &peer.endpoint,
+                    &peer.dialling,
+                    &addresses,
+                    guest,
+                    PUNCH_DIALLED_WITHIN,
+                )
+                .await;
+
+                if let Ok(connection) = reached {
+                    connection.close(0_u32.into(), &[]);
+                }
+            });
+        }
+
+        let streaming = Arc::clone(self);
+
+        tokio::spawn(async move {
+            let public = streaming.public_here().await;
+            let _ = streaming.asked.send(Asked::Punch { to: guest, public });
+        });
+    }
+
+    pub(crate) fn punched_by_the_host(&self, host: DeviceId, addresses: Vec<SocketAddr>) {
+        if let Some((toward, heard)) = self.punched.lock().as_ref()
+            && *toward == host
+        {
+            let _ = heard.send(addresses);
+        }
     }
 
     pub(crate) fn host_now(&self) {
@@ -659,6 +779,11 @@ impl Streaming {
         let Ok(local) = peer.endpoint.local_addr() else {
             return Vec::new();
         };
+
+        if self.public_alone.load(Ordering::Acquire) {
+            return Vec::new();
+        }
+
         let port = local.port();
         let mut candidates = Vec::new();
 
@@ -835,7 +960,7 @@ impl Streaming {
         self.learning.notify_all();
     }
 
-    async fn connected(&self, learnt: &Learnt) -> Result<Connection> {
+    async fn connected(self: &Arc<Self>, learnt: &Learnt) -> Result<Connection> {
         let mut held = self.connection.lock().await;
 
         if let Some(connection) = held.as_ref()
@@ -848,15 +973,8 @@ impl Streaming {
         let direct = !self.relay_only.load(Ordering::Acquire);
         let mut reached = Err(Error::Unreachable(learnt.host));
 
-        if direct && !learnt.serving.candidates.is_empty() {
-            reached = dialled_within(
-                &peer.endpoint,
-                &peer.dialling,
-                &learnt.serving.candidates,
-                learnt.host,
-                DIRECT_DIAL_WITHIN,
-            )
-            .await;
+        if direct {
+            reached = self.dialled_directly(&peer, learnt).await;
         }
         if reached.is_err()
             && learnt.serving.relayed
@@ -879,6 +997,34 @@ impl Streaming {
         Ok(connection)
     }
 
+    async fn dialled_directly(
+        self: &Arc<Self>,
+        peer: &Peer,
+        learnt: &Learnt,
+    ) -> Result<Connection> {
+        let host = learnt.host;
+        let (heard, answers) = unbounded_channel();
+
+        *self.punched.lock() = Some((host, heard));
+
+        let streaming = Arc::clone(self);
+        let punching = tokio::spawn(async move { streaming.punch_the_host(host).await });
+        let reached = dialled_as_punched(
+            &peer.endpoint,
+            &peer.dialling,
+            Punching {
+                host,
+                first: learnt.serving.candidates.clone(),
+                punching,
+                answers,
+            },
+        )
+        .await;
+
+        *self.punched.lock() = None;
+        reached
+    }
+
     async fn forget_the_connection(&self) {
         if let Some(connection) = self.connection.lock().await.take() {
             connection.close(0_u32.into(), &[]);
@@ -886,7 +1032,7 @@ impl Streaming {
     }
 
     async fn ranged(
-        &self,
+        self: &Arc<Self>,
         learnt: &Learnt,
         row: u64,
         offset: u64,
@@ -935,7 +1081,11 @@ impl Streaming {
         .map_err(|_| Error::Unreachable(learnt.host))?
     }
 
-    async fn header_of(&self, learnt: &Learnt, row: u64) -> Result<(u64, Option<String>)> {
+    async fn header_of(
+        self: &Arc<Self>,
+        learnt: &Learnt,
+        row: u64,
+    ) -> Result<(u64, Option<String>)> {
         match self.ranged(learnt, row, 0, 0).await {
             Ok((
                 RangeAnswer::Sending {
@@ -1020,6 +1170,94 @@ impl Streaming {
         }
         self.fetching.store(false, Ordering::Release);
     }
+}
+
+struct Punching {
+    host: DeviceId,
+    first: Vec<SocketAddr>,
+    punching: JoinHandle<bool>,
+    answers: UnboundedReceiver<Vec<SocketAddr>>,
+}
+
+fn dial_each(
+    endpoint: &Endpoint,
+    config: &ClientConfig,
+    candidates: &[SocketAddr],
+    dialled: &mut Vec<SocketAddr>,
+    attempts: &mut JoinSet<std::result::Result<Connection, quinn::ConnectionError>>,
+) -> bool {
+    let mut any = false;
+
+    for candidate in candidates {
+        if dialled.contains(candidate) {
+            continue;
+        }
+        dialled.push(*candidate);
+
+        match endpoint.connect_with(config.clone(), *candidate, PEER_NAME) {
+            Ok(connecting) => {
+                attempts.spawn(connecting);
+                any = true;
+            }
+            Err(error) => {
+                tracing::debug!(%error, %candidate, "a party's host could not be dialled there");
+            }
+        }
+    }
+    any
+}
+
+async fn finished(punching: Option<&mut JoinHandle<bool>>) -> bool {
+    match punching {
+        Some(punching) => punching.await.unwrap_or(false),
+        None => std::future::pending().await,
+    }
+}
+
+async fn dialled_as_punched(
+    endpoint: &Endpoint,
+    config: &ClientConfig,
+    mut punching: Punching,
+) -> Result<Connection> {
+    let mut attempts = JoinSet::new();
+    let mut dialled = Vec::new();
+    let mut until = tokio::time::Instant::now() + DIRECT_DIAL_WITHIN;
+    let mut still_punching = Some(punching.punching);
+    let mut punched = false;
+    let mut answering = true;
+
+    dial_each(
+        endpoint,
+        config,
+        &punching.first,
+        &mut dialled,
+        &mut attempts,
+    );
+
+    while !attempts.is_empty() || still_punching.is_some() || punched {
+        tokio::select! {
+            attempt = attempts.join_next(), if !attempts.is_empty() => {
+                if let Some(Ok(Ok(connection))) = attempt {
+                    return Ok(connection);
+                }
+            }
+            sent = finished(still_punching.as_mut()), if still_punching.is_some() => {
+                still_punching = None;
+                punched = sent;
+            }
+            answered = punching.answers.recv(), if answering => match answered {
+                Some(addresses) => {
+                    if dial_each(endpoint, config, &addresses, &mut dialled, &mut attempts) {
+                        until = until.max(tokio::time::Instant::now() + PUNCH_ANSWER_DIALLED_WITHIN);
+                    }
+                }
+                None => answering = false,
+            },
+            () = sleep_until(until) => break,
+        }
+    }
+
+    Err(Error::Unreachable(punching.host))
 }
 
 async fn server_route(server: &str) -> Option<SocketAddr> {
@@ -1196,7 +1434,121 @@ impl Seek for StreamedReader {
 mod tests {
     use std::thread;
 
+    use tokio::net::UdpSocket;
+
     use super::*;
+
+    const SEED: [u8; 32] = [3; 32];
+    const GUEST: DeviceId = DeviceId([5; 16]);
+    const HOST: DeviceId = DeviceId([6; 16]);
+    const QUIC_LONG_HEADER: u8 = 0xC0;
+
+    fn a_seat(hosting: bool) -> (Arc<Streaming>, tokio::sync::mpsc::UnboundedReceiver<Asked>) {
+        let (asked, hearing) = unbounded_channel();
+        let streaming = Arc::new(Streaming::new(asked, hosting));
+
+        streaming.opened(&SEED).unwrap();
+        (streaming, hearing)
+    }
+
+    fn port_of(streaming: &Streaming) -> u16 {
+        streaming
+            .peer()
+            .unwrap()
+            .endpoint
+            .local_addr()
+            .unwrap()
+            .port()
+    }
+
+    #[tokio::test]
+    async fn a_host_punched_by_a_guest_sends_toward_its_candidates_and_answers_it() {
+        let (host, mut hearing) = a_seat(true);
+        let guest = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let mut datagram = [0; 2048];
+
+        host.punched_by_a_guest(GUEST, vec![guest.local_addr().unwrap()]);
+
+        let (length, from) = timeout(Duration::from_secs(5), guest.recv_from(&mut datagram))
+            .await
+            .unwrap()
+            .unwrap();
+        let answered = timeout(Duration::from_secs(5), hearing.recv())
+            .await
+            .unwrap();
+
+        assert!(length >= 1200);
+        assert_eq!(datagram[0] & QUIC_LONG_HEADER, QUIC_LONG_HEADER);
+        assert_eq!(from.port(), port_of(&host));
+        assert!(matches!(
+            answered,
+            Some(Asked::Punch {
+                to: GUEST,
+                public: None
+            })
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_guest_dials_where_the_hosts_answer_names_and_waits_no_longer_without_one() {
+        let (host, _host_hearing) = a_seat(true);
+        let (guest, _guest_hearing) = a_seat(false);
+        let peer = guest.peer().unwrap();
+        let host_at = SocketAddr::from(([127, 0, 0, 1], port_of(&host)));
+        let punching = |sent: bool| tokio::spawn(async move { sent });
+
+        let (heard, answers) = unbounded_channel();
+
+        heard.send(vec![host_at]).unwrap();
+
+        let answered = dialled_as_punched(
+            &peer.endpoint,
+            &peer.dialling,
+            Punching {
+                host: HOST,
+                first: Vec::new(),
+                punching: punching(true),
+                answers,
+            },
+        )
+        .await;
+
+        let (_unanswering, answers) = unbounded_channel();
+        let began = Instant::now();
+        let unanswered = dialled_as_punched(
+            &peer.endpoint,
+            &peer.dialling,
+            Punching {
+                host: HOST,
+                first: Vec::new(),
+                punching: punching(true),
+                answers,
+            },
+        )
+        .await;
+        let waited = began.elapsed();
+
+        let (_unpunched, answers) = unbounded_channel();
+        let began = Instant::now();
+        let unpunched = dialled_as_punched(
+            &peer.endpoint,
+            &peer.dialling,
+            Punching {
+                host: HOST,
+                first: Vec::new(),
+                punching: punching(false),
+                answers,
+            },
+        )
+        .await;
+
+        assert!(answered.is_ok());
+        assert!(matches!(unanswered, Err(Error::Unreachable(HOST))));
+        assert!(waited >= DIRECT_DIAL_WITHIN);
+        assert!(waited < DIRECT_DIAL_WITHIN + Duration::from_secs(1));
+        assert!(matches!(unpunched, Err(Error::Unreachable(HOST))));
+        assert!(began.elapsed() < Duration::from_secs(1));
+    }
 
     fn a_song(size: u64) -> Song {
         Song::arriving(1, size, Some("flac".to_owned()))

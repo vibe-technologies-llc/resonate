@@ -70,7 +70,7 @@ use crate::{
     },
 };
 
-mod discovery;
+pub(crate) mod discovery;
 mod unsent;
 
 pub const SERVER_PORT: u16 = 443;
@@ -109,8 +109,8 @@ const WATCH_LAPSES_AFTER: Duration = Duration::from_secs(30);
 const SERVER_ANSWERS_WITHIN: Duration = Duration::from_secs(15);
 const PUNCH_ANSWERED_AT_MOST_EVERY: Duration = Duration::from_secs(10);
 const LARGEST_CANDIDATES_OPENED: usize = 64 * 1024;
-const PUNCH_SEALED_WITHIN: Duration = Duration::from_secs(2 * 60);
-const PUNCHES_HEARD_AT_MOST: usize = 4096;
+pub(crate) const PUNCH_SEALED_WITHIN: Duration = Duration::from_secs(2 * 60);
+pub(crate) const PUNCHES_HEARD_AT_MOST: usize = 4096;
 const KNOWN_DEVICES_ANSWERED_AT_MOST: usize = 1024;
 const STRANGERS_ANSWERED_AT_MOST: usize = 16;
 const RELAY_DIAL_WITHIN: Duration = Duration::from_secs(20);

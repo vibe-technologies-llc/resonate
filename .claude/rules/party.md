@@ -136,9 +136,51 @@ nothing of another guest.
   ledger or catalog is reachable through it
   (`a_partys_peers_prove_themselves_by_a_key_of_their_own_and_never_by_a_pairings`). The guest dials
   the host's candidates (its interface addresses and, with the server on loopback, loopback, at the
-  endpoint's port) within `DIRECT_DIAL_WITHIN` (3 s), then the host's relayed address within
-  `RELAY_DIAL_WITHIN` (10 s). A guest's endpoint accepts nothing; the host's accepts while it hosts.
-  No STUN and no dial from the host, so two people behind address translation meet through the relay.
+  endpoint's port) within `DIRECT_DIAL_WITHIN` (3 s), and what a punch answers (below), then the
+  host's relayed address within `RELAY_DIAL_WITHIN` (10 s). A guest's endpoint accepts nothing; the
+  host's accepts while it hosts.
+- **Two seats behind address translation are punched together, as personal sync's devices are**
+  (`sync.md`'s *Peers*): the room introduces, each seat learns its public address by STUN, both send
+  toward each other at once, and the guest's connection is the one used. A front end hands the party
+  the STUN server its sync names (`Party::learn_the_public_address_from`, the desktop's `sync-stun`;
+  blank asks none), and the seat asks it out of the party endpoint's own port through its
+  `Reflector`, keeping the answer, or the silence, for `PUBLIC_ADDRESS_KEPT_FOR` (30 s) so every
+  punch in that window shares one lookup; the name is resolved as personal sync resolves it
+  (`resolved`). **The party loop never waits on STUN**: a guest learns its address on the task
+  dialling, a host on a task of its own, each handing the loop `Asked::Punch` to say. As a guest
+  begins its direct dial it says `PartySaid::Punch` (tag 10, a `PartyPunch`: who says it, to whom,
+  the wall second it was sealed at and at most `CANDIDATES_TOLD_AT_MOST` addresses, the public one
+  first) to the host, **only where it learnt a public address**, so with none nothing changes. The
+  host acts on it only from a member present, and the host sends QUIC toward each address it names
+  for `PUNCH_DIALLED_WITHIN` (5 s), a dial whose only purpose is to open its own mapping (the guest
+  refuses it), and answers that guest a `Punch` of its own candidates and public address, where it
+  has any to name. The guest dials every address the answer adds beside the ones it is dialling, and
+  an answer that adds one keeps the direct dial open `PUNCH_ANSWER_DIALLED_WITHIN` (5 s) from its
+  arrival; a guest that punched waits out `DIRECT_DIAL_WITHIN` for an answer even with no candidate
+  to dial. **A punch is acted on only where it opens under the party's key and was said for this
+  pair, lately, once** (`Punches::heard`): a `PartyPunch` whose sender is not the member the room
+  names, whose addressee is not this seat, sealed more than `PUNCH_SEALED_WITHIN` (2 minutes) either
+  side of this seat's clock, or heard already (`fresh::HeardOnce` over the sealed blob, at most
+  `PUNCHES_HEARD_AT_MOST`) dials nothing, and a host answers one member at most once every
+  `PUNCHES_ANSWERED_AT_MOST_EVERY` (2 s), at most 64 at once (`Punches::may_answer`); an address
+  unspecified, multicast, broadcast or in 240.0.0.0/4 (where the relay's synthetic addresses lie)
+  or at port 0 is never dialled (`dialled_toward`), so neither the server nor a member can make a
+  seat send far or into the relay
+  (`a_punch_replayed_under_another_pair_late_twice_or_another_partys_dials_nothing`,
+  `a_guests_candidates_reach_the_host_sealed_and_only_the_ones_worth_dialling_are_dialled`,
+  `a_host_punched_by_a_guest_sends_toward_its_candidates_and_answers_it`,
+  `a_guest_dials_where_the_hosts_answer_names_and_waits_no_longer_without_one`).
+  **Builds before it behave as they did**: tags 8 and 9 keep their bytes
+  (`asking_to_be_served_and_the_answer_keep_their_bytes_and_a_punch_takes_a_tag_of_its_own`); a host
+  before it refuses tag 10 as any unknown tag and answers nothing, so its guest dials its candidates
+  for `DIRECT_DIAL_WITHIN` and takes the relay as before, and a guest before it never punches, so its
+  host never dials it. `Party::offer_the_public_address_alone` clears a seat's interface addresses
+  from what it tells (the tests' way to stand behind address translation; never called by a front
+  end) (`a_guest_and_a_host_each_behind_address_translation_meet_directly_once_both_have_punched`,
+  with no relay to fall back on;
+  `with_no_public_address_learnt_a_guest_behind_address_translation_reaches_no_host_directly`;
+  `a_guest_whose_punch_the_host_never_answers_hears_the_song_through_the_relay_as_before`). The
+  phones do not yet hand their party a STUN server.
 - **The relay is the room's own connection** (`server.md`): every seat sends `Relaying` after its
   welcome and a server that relays in rooms answers `RoomRelaying`, after which the seat's `Relay`
   carries QUIC datagrams as `Relay` frames beside the room's and hands `Relayed` ones back to QUIC,

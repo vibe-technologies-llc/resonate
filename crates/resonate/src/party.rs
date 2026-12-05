@@ -532,6 +532,9 @@ pub(crate) fn run(cli: &crate::cli::Cli, config: &Config, wanted: &PartyWanted) 
             Party::join(settings, code).map_err(Error::Party)?
         }
     };
+
+    party.learn_the_public_address_from(config.sync_stun.clone());
+
     let finder = Arc::new(Finder {
         library: library.clone(),
         services: served.services(),

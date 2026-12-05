@@ -2424,9 +2424,20 @@ fn read_whole(streamed: &PartyStreamed) -> Vec<u8> {
 }
 
 fn a_host_playing(server: SocketAddr, songs: Songs) -> (Going, Arc<Mutex<Option<u64>>>) {
+    a_host_playing_as(server, songs, |_| {})
+}
+
+fn a_host_playing_as(
+    server: SocketAddr,
+    songs: Songs,
+    prepared: impl FnOnce(&Party),
+) -> (Going, Arc<Mutex<Option<u64>>>) {
     let settings = party_settings(server, "Host");
     let now_nanos = Arc::clone(&settings.now_nanos);
     let host = Party::host(settings).expect("the host starts");
+
+    prepared(&host);
+
     let row = Arc::new(Mutex::new(Some(1)));
 
     let seat = FakeSeat {
@@ -2646,4 +2657,151 @@ async fn a_guest_turned_out_of_the_room_is_streamed_nothing_more() {
         .expect("asked");
 
     assert!(after.is_none(), "a guest turned out was still streamed");
+}
+
+const STUN_COOKIE: [u8; 4] = [0x21, 0x12, 0xA4, 0x42];
+const STUN_HEADER_BYTES: usize = 20;
+
+fn a_binding_answer(asked: &[u8], from: SocketAddr) -> Option<Vec<u8>> {
+    let std::net::IpAddr::V4(ip) = from.ip().to_canonical() else {
+        return None;
+    };
+    let transaction = asked.get(8..STUN_HEADER_BYTES)?;
+    let mut answer = vec![0x01, 0x01, 0, 12];
+
+    answer.extend(STUN_COOKIE);
+    answer.extend(transaction);
+    answer.extend([0, 0x20, 0, 8, 0, 1]);
+    answer.extend((from.port() ^ 0x2112).to_be_bytes());
+    answer.extend(
+        ip.octets()
+            .iter()
+            .zip(STUN_COOKIE)
+            .map(|(octet, mask)| octet ^ mask),
+    );
+    Some(answer)
+}
+
+async fn a_stun_server() -> SocketAddr {
+    let socket = UdpSocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .await
+        .expect("a STUN socket");
+    let address = socket.local_addr().expect("an address");
+
+    tokio::spawn(async move {
+        let mut asked = [0; 64];
+
+        while let Ok((length, from)) = socket.recv_from(&mut asked).await {
+            if let Some(answer) = a_binding_answer(&asked[..length], from) {
+                let _ = socket.send_to(&answer, from).await;
+            }
+        }
+    });
+    address
+}
+
+struct Translated {
+    relaying: bool,
+    host_learns: bool,
+    guest_learns: bool,
+    patience: Duration,
+}
+
+async fn heard_behind_address_translation(translated: Translated) -> (Vec<u8>, Option<Vec<u8>>) {
+    let limits = if translated.relaying {
+        Limits::default()
+    } else {
+        Limits {
+            relay_bytes_per_second: 0,
+            ..Limits::default()
+        }
+    };
+    let server = hosted(limits).await;
+    let stun = a_stun_server().await.to_string();
+    let song = SongBytes::of(17, 700_000);
+    let songs: Songs = Arc::new(vec![(1, Arc::clone(&song) as Arc<dyn PartyServed>)]);
+    let behind = |party: &Party, learns: bool| {
+        party.offer_the_public_address_alone();
+        party.learn_the_public_address_from(learns.then(|| stun.clone()));
+    };
+
+    let (hosted_party, _row) = a_host_playing_as(server, songs, |host| {
+        behind(host, translated.host_learns);
+    });
+    let guest =
+        Party::join(party_settings(server, "Guest"), &hosted_party.shown().code).expect("joins");
+
+    behind(&guest, translated.guest_learns);
+    until("the guest to reach the room", || {
+        guest.shown().reach == PartyReach::Here
+    })
+    .await;
+
+    let asked = guest.streams();
+    let streamed = tokio::task::spawn_blocking(move || {
+        let deadline = Instant::now() + translated.patience;
+        let mut streamed = asked.streamed(1);
+
+        while streamed.is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+            streamed = asked.streamed(1);
+        }
+        streamed
+    })
+    .await
+    .expect("asked");
+    let heard = match streamed {
+        Some(streamed) => Some(
+            tokio::task::spawn_blocking(move || read_whole(&streamed))
+                .await
+                .expect("read"),
+        ),
+        None => None,
+    };
+
+    (song.bytes.clone(), heard)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_and_a_host_each_behind_address_translation_meet_directly_once_both_have_punched() {
+    let (song, heard) = heard_behind_address_translation(Translated {
+        relaying: false,
+        host_learns: true,
+        guest_learns: true,
+        patience: ANSWERS_WITHIN,
+    })
+    .await;
+
+    assert_eq!(
+        heard.as_deref(),
+        Some(&song[..]),
+        "the guest did not reach the host's public address with no relay to fall back on"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_no_public_address_learnt_a_guest_behind_address_translation_reaches_no_host_directly()
+{
+    let (_song, heard) = heard_behind_address_translation(Translated {
+        relaying: false,
+        host_learns: false,
+        guest_learns: false,
+        patience: Duration::from_secs(3),
+    })
+    .await;
+
+    assert!(heard.is_none(), "a seat offering no address was reached");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_whose_punch_the_host_never_answers_hears_the_song_through_the_relay_as_before() {
+    let (song, heard) = heard_behind_address_translation(Translated {
+        relaying: true,
+        host_learns: false,
+        guest_learns: true,
+        patience: ANSWERS_WITHIN,
+    })
+    .await;
+
+    assert_eq!(heard.as_deref(), Some(&song[..]));
 }

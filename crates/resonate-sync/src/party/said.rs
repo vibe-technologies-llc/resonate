@@ -30,6 +30,8 @@ const SAID_WOULD_STREAM: u8 = 8;
 
 const SAID_SERVING: u8 = 9;
 
+const SAID_PUNCH: u8 = 10;
+
 pub const CANDIDATES_TOLD_AT_MOST: usize = 8;
 
 const CHAT_WORDS: u8 = 0;
@@ -171,6 +173,14 @@ pub struct PartyServing {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartyPunch {
+    pub from: DeviceId,
+    pub to: DeviceId,
+    pub sealed_at: u64,
+    pub addresses: Vec<SocketAddr>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PartySaid {
     Hello { name: String },
     People(Vec<(DeviceId, String)>),
@@ -182,6 +192,7 @@ pub enum PartySaid {
     Timed(PartyTimed),
     WouldStream,
     Serving(PartyServing),
+    Punch(PartyPunch),
 }
 
 fn written_chat(writer: &mut Writer, chat: &PartyChat) {
@@ -242,6 +253,25 @@ fn read_song(reader: &mut Reader<'_>) -> Result<PartySong> {
         recording,
         isrc,
     })
+}
+
+fn written_addresses(writer: &mut Writer, addresses: &[SocketAddr]) {
+    let told = &addresses[..addresses.len().min(CANDIDATES_TOLD_AT_MOST)];
+
+    writer.length(told.len());
+    for address in told {
+        writer.address(*address);
+    }
+}
+
+fn read_addresses(reader: &mut Reader<'_>) -> Result<Vec<SocketAddr>> {
+    let count = reader.length(CANDIDATES_TOLD_AT_MOST)?;
+    let mut addresses = crate::wire::reserved(count);
+
+    for _ in 0..count {
+        addresses.push(reader.address()?);
+    }
+    Ok(addresses)
 }
 
 impl PartySaid {
@@ -315,14 +345,15 @@ impl PartySaid {
                 writer.byte(SAID_SERVING);
                 writer.fixed(&serving.ticket.0);
 
-                let candidates =
-                    &serving.candidates[..serving.candidates.len().min(CANDIDATES_TOLD_AT_MOST)];
-
-                writer.length(candidates.len());
-                for candidate in candidates {
-                    writer.address(*candidate);
-                }
+                written_addresses(&mut writer, &serving.candidates);
                 writer.flag(serving.relayed);
+            }
+            Self::Punch(punch) => {
+                writer.byte(SAID_PUNCH);
+                writer.device(punch.from);
+                writer.device(punch.to);
+                writer.number(punch.sealed_at);
+                written_addresses(&mut writer, &punch.addresses);
             }
         }
 
@@ -403,18 +434,20 @@ impl PartySaid {
             SAID_WOULD_STREAM => Self::WouldStream,
             SAID_SERVING => {
                 let ticket = Token(reader.fixed::<TOKEN_BYTES>()?);
-                let count = reader.length(CANDIDATES_TOLD_AT_MOST)?;
-                let mut candidates = crate::wire::reserved(count);
+                let candidates = read_addresses(&mut reader)?;
 
-                for _ in 0..count {
-                    candidates.push(reader.address()?);
-                }
                 Self::Serving(PartyServing {
                     ticket,
                     candidates,
                     relayed: reader.flag()?,
                 })
             }
+            SAID_PUNCH => Self::Punch(PartyPunch {
+                from: reader.device()?,
+                to: reader.device()?,
+                sealed_at: reader.number()?,
+                addresses: read_addresses(&mut reader)?,
+            }),
             tag => return Err(Error::Malformed(Malformed::Tag { tag })),
         };
 
@@ -478,6 +511,15 @@ mod tests {
                 ],
                 relayed: true,
             }),
+            PartySaid::Punch(PartyPunch {
+                from: DeviceId([5; 16]),
+                to: DeviceId([6; 16]),
+                sealed_at: 1_790_000_000,
+                addresses: vec![
+                    "203.0.113.9:40000".parse().unwrap(),
+                    "[2001:db8::9]:40000".parse().unwrap(),
+                ],
+            }),
             PartySaid::Chatted(vec![
                 PartyLine {
                     id: u64::MAX,
@@ -497,6 +539,54 @@ mod tests {
         for one in said {
             assert_eq!(PartySaid::decoded(&one.encoded()).unwrap(), one);
         }
+    }
+
+    #[test]
+    fn asking_to_be_served_and_the_answer_keep_their_bytes_and_a_punch_takes_a_tag_of_its_own() {
+        let mut serving = vec![SAID_SERVING];
+
+        serving.extend([4; TOKEN_BYTES]);
+        serving.extend([1, 4, 192, 0, 2, 7, 0x84, 0x20, 1]);
+
+        let punch = PartySaid::Punch(PartyPunch {
+            from: DeviceId([5; 16]),
+            to: DeviceId([6; 16]),
+            sealed_at: 0,
+            addresses: Vec::new(),
+        })
+        .encoded();
+
+        assert_eq!(PartySaid::WouldStream.encoded(), [8]);
+        assert_eq!(
+            PartySaid::Serving(PartyServing {
+                ticket: Token([4; TOKEN_BYTES]),
+                candidates: vec!["192.0.2.7:4100".parse().unwrap()],
+                relayed: true,
+            })
+            .encoded(),
+            serving
+        );
+        assert_eq!(punch[0], 10);
+        assert_eq!(punch.len(), 1 + 16 + 16 + 1 + 1);
+    }
+
+    #[test]
+    fn a_punch_names_no_more_addresses_than_are_told() {
+        let addresses: Vec<SocketAddr> = (0..20_u16)
+            .map(|port| SocketAddr::from(([192, 0, 2, 7], 4000 + port)))
+            .collect();
+        let said = PartySaid::Punch(PartyPunch {
+            from: DeviceId([5; 16]),
+            to: DeviceId([6; 16]),
+            sealed_at: 9,
+            addresses: addresses.clone(),
+        });
+
+        let PartySaid::Punch(read) = PartySaid::decoded(&said.encoded()).unwrap() else {
+            panic!("a punch");
+        };
+
+        assert_eq!(read.addresses, addresses[..CANDIDATES_TOLD_AT_MOST]);
     }
 
     #[test]

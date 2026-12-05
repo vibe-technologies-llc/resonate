@@ -46,6 +46,7 @@ pub(crate) struct Seats {
     pub(crate) trusted: Option<std::path::PathBuf>,
     pub(crate) name: String,
     pub(crate) time_server: Option<String>,
+    pub(crate) stun: Option<String>,
     pub(crate) told: Sender<Followed>,
 }
 
@@ -214,6 +215,7 @@ pub(crate) fn begin(zone: ZoneId) -> Result<()> {
             )?;
             let party = Party::host(settings).map_err(Error::Party)?;
 
+            party.learn_the_public_address_from(seats.stun.clone());
             Ok((party, player, seats))
         },
         |(party, player, seats)| opened(party, player, zone, &seats),
@@ -234,6 +236,7 @@ pub(crate) fn join(code: &str, server: Option<String>, zone: ZoneId) -> Result<(
             )?;
             let party = Party::join(settings, code).map_err(Error::Party)?;
 
+            party.learn_the_public_address_from(seats.stun.clone());
             Ok((party, player, seats))
         },
         |(party, player, seats)| opened(party, player, zone, &seats),
