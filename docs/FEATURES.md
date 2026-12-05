@@ -114,6 +114,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   looks ahead today, and treated on the guest like a song played in place: studied as it lands
   (loudness, peaks, the feel), its lyrics fetched, its cover and tags shown, on the desktop and both
   phones
+
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:
   `ape-decoder` 0.3.2 narrows the side channel to 32 bits before undoing it
