@@ -12,7 +12,7 @@ use quinn::{ClientConfig, Endpoint};
 use tokio::{
     runtime,
     sync::mpsc,
-    time::{Instant, interval, sleep},
+    time::{Instant, interval, sleep, timeout},
 };
 
 use crate::{
@@ -61,6 +61,8 @@ const PEOPLE_TOLD_AT_MOST_EVERY: Duration = Duration::from_secs(3);
 const CLOSES_BEFORE_WELCOME_FOR_TOO_OLD: u32 = 3;
 
 const NO_ROOM_ANSWERS_BEFORE_NO_SUCH_PARTY: u32 = 3;
+
+const WHAT_WAS_READ_IS_LOOKED_THROUGH_WITHIN: Duration = Duration::from_secs(1);
 
 pub const CHAT_KEPT_AT_MOST: usize = 200;
 
@@ -586,6 +588,21 @@ impl PeopleTold {
         self.owed = false;
         true
     }
+}
+
+async fn ended_in_what_was_read(frames: &mut mpsc::UnboundedReceiver<Vec<u8>>) -> bool {
+    let looked_through = async {
+        while let Some(frame) = frames.recv().await {
+            if matches!(FromServer::decoded(&frame), Ok(FromServer::RoomEnded)) {
+                return true;
+            }
+        }
+        false
+    };
+
+    timeout(WHAT_WAS_READ_IS_LOOKED_THROUGH_WITHIN, looked_through)
+        .await
+        .unwrap_or(false)
 }
 
 enum Ended {
@@ -1218,6 +1235,7 @@ impl Running {
                 return Ok(Ended::Over(PartyReach::TurnedAway));
             }
             Some(FromServer::Refused(_)) => return Ok(Ended::Lost),
+            Some(FromServer::RoomEnded) => return Ok(Ended::Over(PartyReach::Ended)),
             Some(_) => return Ok(Ended::Lost),
             None => {
                 self.closes_before_welcome += 1;
@@ -1339,6 +1357,13 @@ impl Running {
                     }
                 }
             }
+        };
+
+        let ended = match ended {
+            Ended::Lost if ended_in_what_was_read(&mut frames).await => {
+                Ended::Over(PartyReach::Ended)
+            }
+            ended => ended,
         };
 
         reading.abort();

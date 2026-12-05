@@ -512,6 +512,33 @@ async fn the_host_turns_a_guest_out_and_a_host_may_end_the_room_for_everyone() {
 }
 
 #[tokio::test]
+async fn a_guest_turned_out_is_answered_with_the_end_each_time_it_knocks_again() {
+    let server = hosted(Limits::default()).await;
+
+    let mut host = in_the_room(server, 1, Some(token(9))).await;
+
+    assert!(host.heard().await.is_some());
+
+    let mut turned_out = seated_in_the_room(server, 2, None, Some(token(7))).await;
+
+    assert!(turned_out.heard().await.is_some());
+
+    host.say(ToServer::RoomKick { member: device(2) }).await;
+
+    assert_eq!(
+        turned_out.heard_past_presence().await,
+        Some(FromServer::RoomEnded)
+    );
+
+    for _ in 0..2 {
+        let mut back = seated_in_the_room(server, 2, None, Some(token(7))).await;
+
+        assert_eq!(back.heard().await, Some(FromServer::RoomEnded));
+        assert_eq!(back.heard().await, None);
+    }
+}
+
+#[tokio::test]
 async fn a_viewer_reads_a_shared_space_and_can_write_nothing_to_it() {
     let server = hosted(Limits::default()).await;
 
@@ -1413,6 +1440,36 @@ async fn a_guests_request_made_while_it_reconnects_reaches_the_host_once_it_is_b
     .await;
 
     assert_eq!(host.shown().asked_for[0].song, a_song(9));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_turned_out_while_it_was_cut_off_reads_the_party_as_over_once_it_is_back() {
+    let server = hosted(Limits::default()).await;
+    let host = a_party_in_the_room(server).await;
+    let mut door = Doorman::before(server, 0).await;
+
+    let guest = Party::join(party_settings(door.address, "Guest"), &host.shown().code)
+        .expect("the guest starts");
+
+    until("the host to see the guest", || {
+        host.shown().people.len() == 2
+    })
+    .await;
+
+    door.go_away().await;
+    until("the host to see the guest gone", || {
+        host.shown().people.len() == 1
+    })
+    .await;
+    host.turn_out(guest.shown().me);
+    door.come_back().await;
+
+    until("the guest to read the party as over", || {
+        guest.shown().reach == PartyReach::Ended
+    })
+    .await;
+
+    assert_eq!(host.shown().people.len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

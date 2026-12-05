@@ -33,7 +33,7 @@ use crate::{
     pages,
     reading::{FrameBytes, Read, ReadingAhead, read_ahead, read_the_first},
     relay::Bucket,
-    rooms::{self, JoinedRoom, Leaving, RoomLimits, RoomNotice, Rooms},
+    rooms::{self, JoinedRoom, Leaving, NotLetIn, RoomLimits, RoomNotice, Rooms},
     store::{Appended, CaughtUp, Claim, Closing, Compacted, Reading, Staged, StagingId, Store},
 };
 
@@ -694,7 +694,11 @@ impl Server {
             .join(&asked, &limits, || admitted.may_host_a_room())
         {
             Ok(joined) => joined,
-            Err(refusal) => return refuse(&mut send, refusal).await,
+            Err(NotLetIn::Refused(refusal)) => return refuse(&mut send, refusal).await,
+            Err(NotLetIn::TurnedOut) => {
+                send.send(&FromServer::RoomEnded.encoded()).await?;
+                return Ok(());
+            }
         };
         let session = joined.session;
 

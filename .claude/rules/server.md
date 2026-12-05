@@ -257,7 +257,15 @@ only by the host token it commits to, else `Token`, so a guest cannot make a roo
 its grace (`party.md`). A guest naming the host's `DeviceId` (which every guest is told in `RoomWelcome`) is refused `Token`, so the host's seat is never replaced by anyone without the host token. **A guest's place is bound to a secret of its own** the same way: `Room` carries an optional `seat` token after `member` (absent from a build that predates it, so its frame is byte for byte the old one), the room keeps the digest of the first seat a `member` joined with for its whole life (at most `SEATS_BOUND_AT_MOST`, 1024, past which a new place is `Busy`), and any later join under that id with another seat, or with none, is refused `Token`; the same seat again is the guest coming back and replaces its stale session. A guest from a build without seats joins as before, and is held to what that allows: **while its session is live no second join under its id, seated or not, replaces it** (refused `Busy`, not `Token`, since the old client reads `Token` as turned away for good and `Busy` as a connection lost, tried again, so its own reconnect over a stale session the server has not yet noticed succeeds once that session is gone), but **once it has left its id is takeable**, by a thief as much as by the old build coming back, since nothing it holds tells them apart (`a_guest_without_a_secret_cannot_be_replaced_while_its_session_is_live`, `a_guest_without_a_secret_keeps_its_place_while_its_session_lives_and_gets_it_back_after`, `a_guest_from_a_build_without_secrets_still_joins_and_comes_back`). A seated guest's id is bound for the room's life, so no seatless join ever takes it (`no_guest_can_take_another_guests_place_by_joining_under_its_id`). A server that predates the field refuses the longer frame as malformed, which the client reads as `ServerTooOld`. **The server enforces the star, so
 nobody can forge the host**: `RoomSay` from the host reaches everyone (or the one member it names),
 from a guest it reaches the host alone, whatever it names. `RoomKick` and a host's `Close` are the
-host's; a guest asking changes nothing. **A host gone is waited for** (`Limits::host_back_within`,
+host's; a guest asking changes nothing. **A guest turned out stays out for the room's life**:
+`Rooms::kick` keeps the id it names where the room knows it (a member present or a seat bound, at most
+`TURNED_OUT_AT_MOST`, 1024), and a later `Room` under that id that the seat check lets through is
+answered `RoomEnded` in place of a welcome (`NotLetIn::TurnedOut`), so a guest whose notice was lost, or
+who was away as it was turned out, learns it on its next try rather than being let back in; a build
+that predates it reads that answer as a connection lost and keeps trying, out of the room, until the
+room ends (`a_guest_turned_out_is_told_so_each_time_it_comes_back`,
+`a_guest_turned_out_while_it_was_away_is_told_so_as_it_comes_back`,
+`a_guest_turned_out_is_answered_with_the_end_each_time_it_knocks_again`). **A host gone is waited for** (`Limits::host_back_within`,
 30 s, `Leaving::TheHostLeft`) and then the room ends. Each wait belongs to one absence: the leaving
 hands back an `Absence` naming the host session that left, the room keeps the one it is in, and
 `end_unless_the_host_came_back` ends it only while that absence still stands, so the wait of a drop
