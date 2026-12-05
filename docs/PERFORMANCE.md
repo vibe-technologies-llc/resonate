@@ -8,6 +8,9 @@ are in [ROADMAP.md](ROADMAP.md).
 ## Android
 
 ## Performance and scale
+- [S · 0.20.1] *Nearest in key and tempo* (`SortOrder::InTune`) on the whole tracks pane with no
+  narrowing term sorts by correlated subqueries, as *Plays this month* does; unmeasured on the
+  500 000-track `spelling` bench
 - [L · blocked: gpui] Every frame the visualiser or lyrics pane asks for is a whole-window GPU
   paint: gpui 0.2.2, the latest release, draws the scene whole; damage tracking open upstream (zed
   #62455)
