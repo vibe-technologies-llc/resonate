@@ -17,13 +17,22 @@ public struct SavedSearchDraft: Equatable, Sendable {
     public var order: SearchOrder
     public var descending: Bool
     public var cap: String
+    public var keptOrder: UInt8?
 
-    public init(name: String, text: String, order: SearchOrder, descending: Bool, cap: String) {
+    public init(
+        name: String,
+        text: String,
+        order: SearchOrder,
+        descending: Bool,
+        cap: String,
+        keptOrder: UInt8? = nil
+    ) {
         self.name = name
         self.text = text
         self.order = order
         self.descending = descending
         self.cap = cap
+        self.keptOrder = keptOrder
     }
 
     public static func starting(name: String, text: String) -> SavedSearchDraft {
@@ -42,7 +51,8 @@ public struct SavedSearchDraft: Equatable, Sendable {
             text: search.text,
             order: search.order,
             descending: search.descending,
-            cap: search.rows.map { String($0) } ?? ""
+            cap: search.rows.map { String($0) } ?? "",
+            keptOrder: search.keptOrder
         )
     }
 
@@ -56,7 +66,8 @@ public struct SavedSearchDraft: Equatable, Sendable {
                 text: text.trimmingCharacters(in: .whitespacesAndNewlines),
                 order: order,
                 descending: descending,
-                rows: $0.rows
+                rows: $0.rows,
+                keptOrder: keptOrder
             )
         }
     }
@@ -68,6 +79,7 @@ public struct SavedSearchDraft: Equatable, Sendable {
     public mutating func choose(_ chosen: SearchOrder) {
         order = chosen
         descending = searchOrderReadsDescending(order: chosen)
+        keptOrder = nil
     }
 }
 
@@ -98,9 +110,10 @@ extension SearchOrder {
 extension SavedSearch {
     public var reading: String {
         let natural = searchOrderReadsDescending(order: order)
+        let named = keptOrder == nil ? order.label : said("search.order.kept")
         let directed = descending == natural
-            ? order.label
-            : said(descending ? "order.descending" : "order.ascending", order.label)
+            ? named
+            : said(descending ? "order.descending" : "order.ascending", named)
         return rows.map { said("saved-search.reading.first", directed, Int($0)) } ?? directed
     }
 }

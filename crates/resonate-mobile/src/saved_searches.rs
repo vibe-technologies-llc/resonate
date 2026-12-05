@@ -64,6 +64,8 @@ pub struct SavedSearch {
     pub order: SearchOrder,
     pub descending: bool,
     pub rows: Option<u32>,
+    #[uniffi(default = None)]
+    pub kept_order: Option<u8>,
 }
 
 impl SavedSearch {
@@ -72,7 +74,9 @@ impl SavedSearch {
 
         SavedQuery {
             text: (!text.is_empty()).then(|| text.to_owned()),
-            sort: self.order.into(),
+            sort: self
+                .kept_order
+                .map_or_else(|| self.order.into(), SortOrder::coded),
             reading: if self.descending {
                 Direction::Descending
             } else {
@@ -90,6 +94,7 @@ impl SavedSearch {
             rows: query
                 .limit
                 .map(|rows| u32::try_from(rows).unwrap_or(u32::MAX)),
+            kept_order: matches!(query.sort, SortOrder::Later(_)).then(|| query.sort.code()),
         }
     }
 }
@@ -310,6 +315,7 @@ mod tests {
                     order: SearchOrder::Title,
                     descending: true,
                     rows: Some(2),
+                    kept_order: None,
                 },
             )
             .expect("saved");
@@ -402,6 +408,7 @@ mod tests {
                 order,
                 descending: search_order_reads_descending(order),
                 rows: Some(25),
+                kept_order: None,
             };
             let stored = StoredQuery::of(&search.query());
 
@@ -425,6 +432,7 @@ mod tests {
 
         assert_eq!(query.sort.code(), LATER);
         assert_eq!(SavedSearch::of(&query).order, SearchOrder::Relevance);
+        assert_eq!(SavedSearch::of(&query).kept_order, Some(LATER));
         assert_eq!(StoredQuery::of(&query).sort, LATER);
         assert!(
             StoredQuery {
@@ -434,6 +442,108 @@ mod tests {
             .query()
             .is_none()
         );
+    }
+
+    fn stored_sort(player: &MobilePlayer, id: u64) -> u8 {
+        let connection = player.catalog.0.lock();
+
+        stored_query(&connection, id)
+            .expect("read")
+            .expect("a saved search")
+            .sort
+    }
+
+    #[test]
+    fn a_later_order_survives_a_revision_in_which_the_listener_chose_no_other() {
+        const LATER: u8 = 200;
+
+        let player = player();
+
+        let id = player
+            .save_search(
+                "Later".into(),
+                SavedSearch {
+                    text: "genre:jazz".into(),
+                    kept_order: Some(LATER),
+                    ..SavedSearch::default()
+                },
+            )
+            .expect("saved");
+        let read = listed(&player, id).search.expect("a saved search");
+
+        assert_eq!(read.kept_order, Some(LATER));
+        assert_eq!(stored_sort(&player, id), LATER);
+
+        player
+            .revise_search(
+                id,
+                listed(&player, id).revision,
+                "Later, retitled".into(),
+                SavedSearch {
+                    text: "genre:rock".into(),
+                    rows: Some(5),
+                    ..read
+                },
+            )
+            .expect("revised");
+
+        let revised = listed(&player, id);
+
+        assert_eq!(stored_sort(&player, id), LATER);
+        assert_eq!(
+            revised.search.map(|search| search.kept_order),
+            Some(Some(LATER))
+        );
+    }
+
+    #[test]
+    fn an_order_the_listener_chooses_replaces_a_later_one() {
+        const LATER: u8 = 200;
+
+        let player = player();
+
+        let id = player
+            .save_search(
+                "Later".into(),
+                SavedSearch {
+                    kept_order: Some(LATER),
+                    ..SavedSearch::default()
+                },
+            )
+            .expect("saved");
+
+        player
+            .revise_search(
+                id,
+                listed(&player, id).revision,
+                "Later".into(),
+                SavedSearch {
+                    order: SearchOrder::Relevance,
+                    kept_order: None,
+                    ..SavedSearch::default()
+                },
+            )
+            .expect("revised");
+
+        assert_eq!(stored_sort(&player, id), SortOrder::Relevance.code());
+        assert_eq!(
+            listed(&player, id).search.map(|search| search.kept_order),
+            Some(None)
+        );
+
+        player
+            .revise_search(
+                id,
+                listed(&player, id).revision,
+                "Later".into(),
+                SavedSearch {
+                    order: SearchOrder::Title,
+                    ..SavedSearch::default()
+                },
+            )
+            .expect("revised");
+
+        assert_eq!(stored_sort(&player, id), SortOrder::Title.code());
     }
 
     fn felt(player: &MobilePlayer, track: u64, key: &str, bpm: Option<f64>) {
@@ -478,6 +588,7 @@ mod tests {
                         order: SearchOrder::InTune,
                         descending,
                         rows: None,
+                        kept_order: None,
                     },
                 )
                 .expect("saved");
@@ -528,6 +639,7 @@ mod tests {
             order: SearchOrder::Title,
             descending: true,
             rows: Some(2),
+            kept_order: None,
         };
 
         assert_eq!(titles(&player, id), ["Alpha", "Bravo"]);
@@ -667,6 +779,7 @@ mod tests {
                 SavedSearch {
                     text: "genre:jazz".into(),
                     rows: Some(1),
+                    kept_order: None,
                     ..SavedSearch::default()
                 },
             )
@@ -682,6 +795,7 @@ mod tests {
                 SavedSearch {
                     text: "genre:jazz".into(),
                     rows: Some(0),
+                    kept_order: None,
                     ..SavedSearch::default()
                 },
             )

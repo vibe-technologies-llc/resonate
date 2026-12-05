@@ -64,4 +64,15 @@ class SavedSearchDraftTest {
 
         assertEquals(search, SavedSearchDraft.of("In tune", search).search())
     }
+
+    @Test
+    fun anOrderThisVersionDoesNotOfferReadsBackWithTheCodeItCameWith() {
+        val search = SavedSearch("genre:jazz", SearchOrder.RELEVANCE, false, null, 200u)
+
+        val draft = SavedSearchDraft.of("Later", search)
+
+        assertEquals(200u.toUByte(), draft.keptOrder)
+        assertEquals(search, draft.copy(text = " genre:jazz ").search())
+        assertNull(draft.copy(keptOrder = null).search()?.keptOrder)
+    }
 }

@@ -1535,6 +1535,7 @@ mod tests {
                     order: SearchOrder::Title,
                     descending: false,
                     rows: None,
+                    kept_order: None,
                 },
             )
             .expect("a saved search");
@@ -2204,6 +2205,7 @@ mod tests {
                     order: SearchOrder::Title,
                     descending: false,
                     rows: None,
+                    kept_order: None,
                 },
             )
             .expect("a saved search");

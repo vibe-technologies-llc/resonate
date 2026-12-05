@@ -959,7 +959,9 @@ from a queue row's *More* button, *Remove from queue* by `queueId`; the swipe st
 **A playlist is a list or a saved search, as on the desktop** (`saved_searches.rs`). A saved search
 is a `playlists` row with a `playlist_queries` row beside it, holding no `playlist_rows`; the boundary's
 `SavedSearch` is its text (blank asks every song), a `SearchOrder` (every `SortOrder` the desktop offers, `InTune` among them; a later build's order
-reads as `Relevance`),
+reads as `Relevance` and its code rides in `kept_order`, which `SavedSearch::query` writes back unless the editor clears it by
+choosing an order: `a_later_order_survives_a_revision_in_which_the_listener_chose_no_other`,
+`an_order_the_listener_chooses_replaces_a_later_one`),
 `descending` and an optional row cap, and `MusicPlaylist.search` carries it (`None` for a list). It is
 read when asked, never stored as rows: `playlist_tracks`, `export_playlist` and the listing's `songs`
 and `covers` run it through the search index (`Searching::saved`: the grammar's every clause, then
@@ -985,7 +987,8 @@ a cap of 0 is no cap, since a search asking no row would only be empty
 Search's Songs scope (*Save as playlist*) in `SavedSearchDialog`: a name, the search text, an order
 menu of every `SearchOrder` (choosing one takes `search_order_reads_descending`), a *Descending*
 switch and a *Limit* (`SavedSearchDraft`: blank for every row, else a whole number above zero, which
-`capped` holds); its playlist page shows *Saved search*, the text and the order, direction and cap
+`capped` holds; a search holding a `keptOrder` shows *Kept: an order this version does not offer* in the menu
+and in `SavedSearch.reading`, and `ordered` clears it); its playlist page shows *Saved search*, the text and the order, direction and cap
 (`SavedSearch.reading`), plain rows without swipe, handle or *Add songs*, and its menu offers *Edit
 search* (the same dialog, `revise_search`) beside rename, undo and delete; the *Add to playlist*
 picker lists lists alone (`SavedSearchDraftTest`).

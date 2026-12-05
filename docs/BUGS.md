@@ -21,9 +21,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Search
 
 ## Sync
-- [S · 0.20.1] A phone's search editor shows a saved query whose order a later build added
-  (`SortOrder::Later`) as Relevance, so revising it there saves it as Relevance; the desktop keeps the
-  code it read
 
 ## Equaliser
 

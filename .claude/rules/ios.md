@@ -1265,7 +1265,8 @@ every route change (a pair of headphones at the same rate included), not from th
   and no *Your devices* section in its options, which offer *Edit search* (`revise_search`, as
   `Features.reviseSearch`); the playlist picker lists lists alone. The Search tab's scope bar offers
   *Save as playlist* while it holds a library search, and both open `SavedSearchSheet`: a name, the
-  search text, an order picker of `SearchOrder.offered`, a *Descending* toggle and a *Limit* (blank for
+  search text, an order picker of `SearchOrder.offered` (a search holding a `keptOrder`, an order a later build added, selects none
+and says *Kept: an order this version does not offer* under it until one is chosen, `SavedSearchDraft.choose`), a *Descending* toggle and a *Limit* (blank for
   every row, else a whole number above zero), the draft's rules being `ResonateLogic`'s
   `SavedSearchDraft` (`SavedSearchDraftTests`). The playlist
   picker stays open until the edit has answered: it says "Added to X" and closes on success, and

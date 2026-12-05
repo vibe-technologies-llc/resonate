@@ -824,6 +824,7 @@
     <string name="library_search_order_plays_this_month">Plays this month</string>
     <string name="library_search_order_in_tune">Nearest in key and tempo</string>
     <string name="library_search_order_format">Format</string>
+    <string name="library_search_order_kept">Kept: an order this version does not offer</string>
     <string name="library_search_first">%1$s · first %2$d</string>
     <string name="placeholder_rebuilt">%1$s is being rebuilt</string>
     <string name="page_back">Back</string>

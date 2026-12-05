@@ -15,12 +15,21 @@ data class SavedSearchDraft(
     val order: SearchOrder,
     val descending: Boolean,
     val cap: String,
+    val keptOrder: UByte? = null,
 ) {
     fun search(): SavedSearch? =
-        capped(cap)?.let { SavedSearch(text = text.trim(), order = order, descending = descending, rows = it.rows) }
+        capped(cap)?.let {
+            SavedSearch(
+                text = text.trim(),
+                order = order,
+                descending = descending,
+                rows = it.rows,
+                keptOrder = keptOrder,
+            )
+        }
 
     fun ordered(chosen: SearchOrder): SavedSearchDraft =
-        copy(order = chosen, descending = searchOrderReadsDescending(chosen))
+        copy(order = chosen, descending = searchOrderReadsDescending(chosen), keptOrder = null)
 
     companion object {
         fun starting(name: String, text: String): SavedSearchDraft =
@@ -39,6 +48,7 @@ data class SavedSearchDraft(
                 order = search.order,
                 descending = search.descending,
                 cap = search.rows?.toString().orEmpty(),
+                keptOrder = search.keptOrder,
             )
     }
 }
@@ -70,7 +80,7 @@ val SearchOrder.label: Int
         }
 
 fun SavedSearch.reading(words: Words): String {
-    val named = words.string(order.label)
+    val named = words.string(if (keptOrder != null) R.string.library_search_order_kept else order.label)
     val directed =
         when {
             descending == searchOrderReadsDescending(order) -> named

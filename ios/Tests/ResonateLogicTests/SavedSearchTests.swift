@@ -77,4 +77,18 @@ import Testing
         #expect(Set(SearchOrder.offered).count == everyOrder)
         #expect(Set(SearchOrder.offered.map(\.label)).count == everyOrder)
     }
+
+    @Test func anOrderThisVersionDoesNotOfferIsKeptUntilAnotherIsChosen() {
+        let search = SavedSearch(text: "genre:jazz", order: .relevance, descending: false, rows: nil, keptOrder: 200)
+        var draft = SavedSearchDraft.of(name: "Later", search: search)
+
+        #expect(draft.search == search)
+
+        draft.text = " genre:jazz "
+        #expect(draft.search == search)
+
+        draft.choose(.title)
+        #expect(draft.keptOrder == nil)
+        #expect(draft.search == SavedSearch(text: "genre:jazz", order: .title, descending: false, rows: nil))
+    }
 }

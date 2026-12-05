@@ -2640,6 +2640,7 @@ mod tests {
                     order: SearchOrder::Plays,
                     descending: true,
                     rows: Some(25),
+                    kept_order: None,
                 },
             )
             .expect("revised");

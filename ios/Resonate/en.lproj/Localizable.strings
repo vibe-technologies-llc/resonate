@@ -1184,6 +1184,7 @@
 "search.order.favourites" = "Favourites";
 "search.order.format" = "Format";
 "search.order.in-tune" = "Nearest in key and tempo";
+"search.order.kept" = "Kept: an order this version does not offer";
 "search.order.played" = "Last played";
 "search.order.plays" = "Plays";
 "search.order.plays-this-month" = "Plays this month";
