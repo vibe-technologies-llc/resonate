@@ -530,6 +530,7 @@ mod tests {
     use std::{env, fs, process};
 
     use clap::Parser as _;
+    use resonate_library::SortOrder;
 
     use super::*;
     use crate::{
@@ -569,6 +570,47 @@ mod tests {
         };
 
         assert_eq!(wanted.r#for.as_deref(), Some("alsa_output.usb"));
+    }
+
+    #[test]
+    fn a_saved_query_is_kept_in_the_order_the_terminal_names_among_every_song_order_the_window_offers()
+     {
+        let folder = scratch("playlist-sort-orders");
+        let library = Library::open(&folder.join("library.db")).expect("a catalog");
+
+        let named = [
+            ("favourited", SortOrder::Favourited, Direction::Descending),
+            ("format", SortOrder::Format, Direction::Descending),
+            ("in-tune", SortOrder::InTune, Direction::Ascending),
+        ];
+
+        for (value, order, reading) in named {
+            let name = format!("Sorted {value}");
+            let Cli {
+                command: Some(Sub::Playlist(wanted)),
+                ..
+            } = parsed(&[
+                "resonate", "playlist", &name, "--query", "key:8A", "--sort", value,
+            ])
+            else {
+                panic!("--sort {value} was not a playlist");
+            };
+
+            save_query(&library, &name, "key:8A", &wanted).expect("the query is saved");
+
+            let kept = library
+                .playlist_named(&name)
+                .expect("a read")
+                .expect("the playlist was started")
+                .query
+                .expect("a saved query");
+
+            assert_eq!(kept.sort, order, "--sort {value}");
+            assert_eq!(kept.reading, reading, "--sort {value}");
+        }
+
+        drop(library);
+        fs::remove_dir_all(&folder).expect("the scratch folder goes");
     }
 
     #[test]

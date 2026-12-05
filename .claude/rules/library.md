@@ -325,7 +325,7 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   `db::tests::every_order_the_panes_offer_is_read_off_an_index_either_way_round` plans
   `HELD_BY_AN_INDEX` x `Direction::ALL` through `db::listing`, refusing a temporary B-tree.
   `resonate playlist --reverse` turns `--sort` as well as `--order`; without either the grammar
-  refuses it. **Every order ends on the row's own id** (`tracks.id`; `a.id`, `r.id`; `p.id` for
+  refuses it. `--sort` names every song order the window offers (`SortArg`, `in-tune` and `format` among them); `in-tune` takes its seed from the query's own `key:` and `bpm:`. **Every order ends on the row's own id** (`tracks.id`; `a.id`, `r.id`; `p.id` for
   playlists): tied rows keep one place, paging neither repeats nor drops one. The id runs as the
   index's rowid tail runs (`track_ids_rising!`, `track_ids_falling!`), so the tie costs no sort.
   (`every_order_ends_on_the_rows_own_id_so_a_page_never_splits_a_tie`)

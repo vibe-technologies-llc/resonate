@@ -532,7 +532,10 @@ pub enum SortArg {
     Duration,
     Plays,
     Played,
+    Favourited,
     PlaysThisMonth,
+    Format,
+    InTune,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]

@@ -137,8 +137,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   a public playlist's link is followed as it is
 
 ## Search
-- [S · 0.20.0] `resonate playlist --sort` offers neither *Format* nor *Nearest in key and tempo*
-  (`SortOrder::InTune`), which the window and both phones offer
 - [M · blocked: service] A pasted Spotify, TIDAL or Apple Music playlist link lists only the songs its
   public page holds (TIDAL's embed page fifty, the others at most a hundred), since none offers a keyless
   route past it (their APIs want a registered client or the listener's sign-in; a Spotify account signed

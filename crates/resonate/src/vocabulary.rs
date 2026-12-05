@@ -138,7 +138,10 @@ impl Meaning<resonate_library::SortOrder> for SortArg {
             Self::Duration => resonate_library::SortOrder::Duration,
             Self::Plays => resonate_library::SortOrder::Plays,
             Self::Played => resonate_library::SortOrder::Played,
+            Self::Favourited => resonate_library::SortOrder::Favourited,
             Self::PlaysThisMonth => resonate_library::SortOrder::PlaysThisMonth,
+            Self::Format => resonate_library::SortOrder::Format,
+            Self::InTune => resonate_library::SortOrder::InTune,
         }
     }
 }
