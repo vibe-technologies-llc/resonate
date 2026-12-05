@@ -319,10 +319,10 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   album order, off `tracks_by_format` (an expression index, migration
   `TRACKS_ARE_READ_IN_FORMAT_ORDER_OFF_AN_INDEX`); the phones' `SearchOrder::Format` compares the
   same tuple in memory (`in_format_order`). `SortOrder::PlaysThisMonth` is outside the list (correlated `count(*)` over
-  `listens`, `heard_this_month!`), and so is `SortOrder::InTune`, whose terms are computed from the
-  query's own seed and whose pages are read by offset (below); its unseeded spelling is read off
+  `listens`, `heard_this_month!`). `SortOrder::InTune` is in it by its unseeded spelling, read off
   `tracks_by_plays_then_album` either way round
-  (`an_order_in_tune_with_no_seed_is_read_off_an_index_either_way_round`). **A reversed order
+  (`an_order_in_tune_with_no_seed_is_read_off_an_index_either_way_round`); a seed prefixes terms
+  computed from the query's own text (`ordered::seeded`), which no index holds. **A reversed order
   needs no index**: `order_by` is a `Reading` of
   the natural spelling and its mirror (every term flipped);
   `db::tests::every_order_the_panes_offer_is_read_off_an_index_either_way_round` plans
@@ -343,9 +343,12 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   55 (`cargo bench -p resonate-library --bench paging`; `RESONATE_BENCH_OFFSET=1` times the offset
   read beside it; the bench first times the first page of several orders, seeded and not, best of
   seven, and `RESONATE_BENCH_FIRST_PAGES_ONLY=1` stops there). A row gone answers nothing. A ranked
-  search and an order no index holds
-  (`PlaysThisMonth`) page by `query.offset`, which a caller sets to where `at` stood
+  search, an order no index holds (`PlaysThisMonth`) and a seeded `InTune` (`is_read_by_key`) page
+  by `query.offset`, which a caller sets to where `at` stood, so each page of a seeded `InTune`
+  ranks the narrowed rows again as its first page does (*An order seeded by the query*); an
+  unseeded `InTune` is paged by key as the other orders are
   (`paging_by_the_last_key_reads_every_row_once_in_the_order_read_whole`,
+  `an_order_in_tune_pages_by_key_unseeded_and_by_offset_seeded_and_reads_every_row_once`,
   `every_seek_past_a_key_is_read_off_the_orders_index_either_way_round`, where a seek of `IS NULL`
   on a `NOT NULL` column is passed over: SQLite answers it before reading). No index was added for
   it: the order indexes serve every seek.
@@ -430,7 +433,9 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   as fast in it as in any other order: the first page of 2 000 rows of the `paging` bench's 500 000
   tracks (realistic studies: four in five songs studied, 3 KB prints and band rows) took 132 to 137 ms
   sorted whole, as *Plays this month* still takes 230 to 340, and takes 5 to 7 beside the 5 to 8 of
-  *Title* or *Plays* (best of seven on a loaded machine). A seed is never the whole pane: a `key:` or
+  *Title* or *Plays* (best of seven on a loaded machine), and paged by key past it, as every order
+  `HELD_BY_AN_INDEX` is, the bench's 500 000 rows are read to the end in 1.2 s where paging by
+  offset took 71 (one run each, on a machine shared with other builds). A seed is never the whole pane: a `key:` or
   `bpm:` term narrows as it seeds and every narrowed row must be ranked before the first is known,
   so `tracks_by_plays_then_album` serves only the ties then. The narrowing and the ranking both read
   `track_studies_by_feel` rather than each song's study row (*What a study measured is searched*,

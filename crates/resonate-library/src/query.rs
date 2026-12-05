@@ -30,7 +30,7 @@ impl LaterOrder {
 }
 
 impl SortOrder {
-    pub const HELD_BY_AN_INDEX: [Self; 10] = [
+    pub const HELD_BY_AN_INDEX: [Self; 11] = [
         Self::Relevance,
         Self::AlbumThenTrack,
         Self::Title,
@@ -41,6 +41,7 @@ impl SortOrder {
         Self::Plays,
         Self::Played,
         Self::Favourited,
+        Self::InTune,
     ];
 
     pub const ALL: [Self; 12] = [

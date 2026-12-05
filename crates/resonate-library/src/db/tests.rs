@@ -872,6 +872,43 @@ fn paging_by_the_last_key_reads_every_row_once_in_the_order_read_whole() -> Resu
 }
 
 #[test]
+fn an_order_in_tune_pages_by_key_unseeded_and_by_offset_seeded_and_reads_every_row_once()
+-> Result<()> {
+    let library = Library::open_in_memory()?;
+
+    felt_and_not(&library);
+
+    for text in [
+        None,
+        Some("-key:~8A"),
+        Some("energy:>=3"),
+        Some("key:~8A"),
+        Some("bpm:~124"),
+        Some("key:~8A or bpm:~124"),
+        Some("key:~8A or -bpm:~124"),
+    ] {
+        for reading in Direction::ALL {
+            let query = TrackQuery {
+                sort: SortOrder::InTune,
+                reading,
+                text: text.map(str::to_owned),
+                ..TrackQuery::default()
+            };
+
+            let whole = ids(&library.tracks(&query)?);
+            let paged = paged_by_key(&library, &query)?;
+
+            assert!(whole.len() > PAGED_BY, "{text:?} reads more than a page");
+            assert_eq!(
+                paged, whole,
+                "in tune with {text:?} read {reading:?} paged from its last row"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_sheets_spans_are_counted_and_paged_by_key_beside_the_whole_files() -> Result<()> {
     let library = Library::open_in_memory()?;
 

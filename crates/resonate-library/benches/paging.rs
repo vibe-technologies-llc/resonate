@@ -14,13 +14,14 @@ const ALBUMS: usize = 60_000;
 const ARTISTS: usize = 50_000;
 const PAGE: usize = 2_000;
 const SEED: u64 = 0x5265_736F_6E61_7465;
-const ORDERS: [(SortOrder, Direction); 6] = [
+const ORDERS: [(SortOrder, Direction); 7] = [
     (SortOrder::Relevance, Direction::Ascending),
     (SortOrder::DateAdded, Direction::Descending),
     (SortOrder::Title, Direction::Ascending),
     (SortOrder::Artist, Direction::Descending),
     (SortOrder::Plays, Direction::Descending),
     (SortOrder::Played, Direction::Descending),
+    (SortOrder::InTune, Direction::Ascending),
 ];
 const STUDIED_IN_TWENTY: i64 = 16;
 const KEY_HEARD_IN_TWENTY: i64 = 18;

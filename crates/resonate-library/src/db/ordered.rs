@@ -182,12 +182,16 @@ pub(super) const fn order_by(sort: SortOrder, reading: Direction, ranked: bool) 
 pub(super) fn track_order(query: &TrackQuery, ranked: bool) -> Cow<'static, str> {
     let order = order_by(query.sort, query.reading, ranked);
 
+    match seeded(query) {
+        Some(nearest) => Cow::Owned(format!("{nearest}, {order}")),
+        None => Cow::Borrowed(order),
+    }
+}
+
+pub(super) fn seeded(query: &TrackQuery) -> Option<String> {
     match query.sort {
-        SortOrder::InTune => match tuned(Tuning::of_text(query.text.as_deref()), query.reading) {
-            Some(nearest) => Cow::Owned(format!("{nearest}, {order}")),
-            None => Cow::Borrowed(order),
-        },
-        _ => Cow::Borrowed(order),
+        SortOrder::InTune => tuned(Tuning::of_text(query.text.as_deref()), query.reading),
+        _ => None,
     }
 }
 

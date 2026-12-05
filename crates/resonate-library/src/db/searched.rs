@@ -14,7 +14,7 @@ use rusqlite::{Connection, OptionalExtension as _, params_from_iter, types::Valu
 
 use super::{
     Inner,
-    ordered::{order_by, track_order},
+    ordered::{order_by, seeded, track_order},
     rows::{RawTrack, limit, read_rows, rows},
     statements::{
         A_FAVOURITE_TRACK, A_HIDDEN_TRACK, A_SHOWN_TRACK, CD_SAMPLE_DEPTH, CD_SAMPLE_RATE,
@@ -201,7 +201,7 @@ pub(crate) fn tracks_counted(inner: &Inner, query: &TrackQuery) -> Result<u32> {
 }
 
 fn is_read_by_key(query: &TrackQuery, matching: &Matching) -> bool {
-    !matching.ranked && SortOrder::HELD_BY_AN_INDEX.contains(&query.sort)
+    !matching.ranked && SortOrder::HELD_BY_AN_INDEX.contains(&query.sort) && seeded(query).is_none()
 }
 
 fn read_from(

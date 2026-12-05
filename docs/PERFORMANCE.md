@@ -8,9 +8,6 @@ are in [ROADMAP.md](ROADMAP.md).
 ## Android
 
 ## Performance and scale
-- [S · 0.20.1] *Nearest in key and tempo* with no seed is read off `tracks_by_plays_then_album` but
-  paged by offset past its first page, since `tracks_from` keys only `HELD_BY_AN_INDEX` and a seed
-  prefixes terms no index holds; the unseeded spelling could be paged by key as the others are
 - [L · blocked: gpui] Every frame the visualiser or lyrics pane asks for is a whole-window GPU
   paint: gpui 0.2.2, the latest release, draws the scene whole; damage tracking open upstream (zed
   #62455)
