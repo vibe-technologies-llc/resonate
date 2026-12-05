@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -31,6 +31,7 @@ struct Member {
     backlog: Arc<AtomicUsize>,
     relayed: Arc<AtomicUsize>,
     relaying: bool,
+    opened_toward: BTreeSet<DeviceId>,
 }
 
 struct Room {
@@ -161,6 +162,7 @@ impl Rooms {
                 backlog: Arc::clone(&backlog),
                 relayed: Arc::clone(&relayed),
                 relaying: false,
+                opened_toward: BTreeSet::new(),
             },
         ) {
             let _ = replaced.notices.send(RoomNotice::Replaced);
@@ -210,7 +212,9 @@ impl Rooms {
         }
 
         found.members.remove(&member);
-        for other in found.members.values() {
+        for other in found.members.values_mut() {
+            other.opened_toward.remove(&member);
+
             let _ = other.notices.send(RoomNotice::Left(member));
         }
 
@@ -325,24 +329,38 @@ impl Rooms {
         to: DeviceId,
         datagram: Vec<u8>,
     ) -> bool {
-        let held = self.held.lock();
-        let Some(found) = held.rooms.get(&room) else {
+        let mut held = self.held.lock();
+
+        let Some(found) = held.rooms.get_mut(&room) else {
             return false;
         };
 
         let from_the_host = found.host_session == Some(session);
-        let sender_present = found
+        let between_guests = !from_the_host && to != found.host;
+        let to_present = found.members.contains_key(&to);
+        let Some(sender) = found
             .members
-            .get(&from)
-            .is_some_and(|present| present.session == session);
-
-        if !sender_present || to == from || (!from_the_host && to != found.host) {
+            .get_mut(&from)
+            .filter(|present| present.session == session)
+        else {
             return false;
+        };
+
+        if to == from {
+            return false;
+        }
+        if between_guests && to_present {
+            sender.opened_toward.insert(to);
         }
 
         let Some(target) = found.members.get(&to).filter(|target| target.relaying) else {
             return false;
         };
+
+        if between_guests && !target.opened_toward.contains(&from) {
+            return false;
+        }
+
         let weight = relayed_weight(datagram.len());
 
         if target.relayed.load(Ordering::Relaxed) + weight > RELAY_BACKLOG_BYTES_AT_MOST {
@@ -863,6 +881,55 @@ mod tests {
                 from: GUEST,
                 datagram: vec![4]
             })
+        );
+    }
+
+    #[test]
+    fn a_datagram_crosses_between_two_guests_only_once_the_one_reached_has_sent_toward_the_other() {
+        let rooms = Rooms::default();
+        let mut hosting = host(&rooms);
+        let mut one = guest(&rooms, GUEST).expect("joined");
+        let mut other = guest(&rooms, OTHER).expect("joined");
+
+        while hosting.notices.try_recv().is_ok() {}
+        while one.notices.try_recv().is_ok() {}
+
+        rooms.relaying(ROOM, GUEST, one.session);
+        rooms.relaying(ROOM, OTHER, other.session);
+
+        let unasked = rooms.relay(ROOM, GUEST, one.session, OTHER, vec![1]);
+        let opened = rooms.relay(ROOM, OTHER, other.session, GUEST, Vec::new());
+        let answered = rooms.relay(ROOM, GUEST, one.session, OTHER, vec![2]);
+        let back = rooms.relay(ROOM, OTHER, other.session, GUEST, vec![3]);
+
+        assert!(!unasked);
+        assert!(opened, "the guest that had sent first is reached");
+        assert!(answered);
+        assert!(back);
+        assert_eq!(
+            other.notices.try_recv(),
+            Ok(RoomNotice::Relayed {
+                from: GUEST,
+                datagram: vec![2]
+            })
+        );
+        assert_eq!(
+            one.notices.try_recv(),
+            Ok(RoomNotice::Relayed {
+                from: OTHER,
+                datagram: Vec::new()
+            })
+        );
+
+        rooms.leave(ROOM, OTHER, other.session);
+
+        let again = guest(&rooms, OTHER).expect("back");
+
+        rooms.relaying(ROOM, OTHER, again.session);
+
+        assert!(
+            !rooms.relay(ROOM, OTHER, again.session, GUEST, vec![4]),
+            "what was opened toward a guest outlived its leaving"
         );
     }
 

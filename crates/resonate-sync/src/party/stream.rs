@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet, VecDeque},
     io::{self, Read, Seek, SeekFrom},
     net::SocketAddr,
     sync::{
@@ -23,7 +23,7 @@ use tokio::{
         mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
     },
     task::{JoinHandle, JoinSet},
-    time::{sleep_until, timeout},
+    time::{sleep_until, timeout, timeout_at},
 };
 
 use crate::{
@@ -33,7 +33,7 @@ use crate::{
     nearby::{addresses_here, global_addresses_here},
     party::{
         ahead::SONGS_FOUND_AHEAD,
-        said::{CANDIDATES_TOLD_AT_MOST, PartyServing},
+        said::{CANDIDATES_TOLD_AT_MOST, PartyServing, PartySource},
         service::Asked,
     },
     peer::dialled_within,
@@ -64,6 +64,8 @@ pub(super) const BLOCKS_ASKED_AT_ONCE: u64 = 4;
 const _: () = assert!(BLOCK_BYTES * BLOCKS_ASKED_AT_ONCE <= LARGEST_RANGE_SERVED as u64);
 
 const SERVING_LEARNT_WITHIN: Duration = Duration::from_secs(5);
+
+const SERVED_BY_KEPT_AT_MOST: usize = 16;
 
 const HEADER_ANSWERED_WITHIN: Duration = Duration::from_secs(20);
 
@@ -363,10 +365,35 @@ struct Ticketed {
 #[derive(Default)]
 struct Served {
     rows: RwLock<Vec<(u64, Arc<dyn PartyServed>)>>,
+    window: RwLock<Vec<u64>>,
     tickets: Mutex<Vec<Ticketed>>,
 }
 
 impl Served {
+    fn vouch(&self, member: DeviceId, ticket: Token) {
+        let mut tickets = self.tickets.lock();
+
+        tickets.retain(|held| held.member != member);
+        tickets.push(Ticketed {
+            member,
+            digest: ticket.digest(),
+            ticket,
+            at_once: Arc::new(Semaphore::new(RANGES_SERVED_AT_ONCE)),
+        });
+    }
+
+    fn serves(&self, member: DeviceId) -> bool {
+        self.tickets.lock().iter().any(|held| held.member == member)
+    }
+
+    fn members(&self) -> Vec<DeviceId> {
+        self.tickets.lock().iter().map(|held| held.member).collect()
+    }
+
+    fn serves_anyone(&self) -> bool {
+        !self.tickets.lock().is_empty()
+    }
+
     fn ticket_for(&self, member: DeviceId) -> Result<Token> {
         let mut tickets = self.tickets.lock();
 
@@ -563,8 +590,9 @@ struct Peer {
 
 #[derive(Clone)]
 struct Learnt {
-    host: DeviceId,
+    member: DeviceId,
     serving: PartyServing,
+    a_guest: bool,
 }
 
 pub(super) struct Held {
@@ -580,6 +608,7 @@ pub(super) struct Song {
     pub(super) size: u64,
     extension: Option<String>,
     file: Option<u64>,
+    from_a_guest: Option<Learnt>,
     pub(super) held: Mutex<Held>,
     pub(super) arrived: Condvar,
 }
@@ -594,6 +623,7 @@ impl Song {
             size,
             extension,
             file,
+            from_a_guest: None,
             held: Mutex::new(Held {
                 blocks: BTreeMap::new(),
                 cursor: 0,
@@ -609,6 +639,17 @@ impl Song {
     fn for_row(self, row: u64, span: Option<FrameSpan>) -> Self {
         self.held.lock().rows.push((row, span));
         self
+    }
+
+    fn served_by(mut self, guest: Option<Learnt>) -> Self {
+        self.from_a_guest = guest;
+        self
+    }
+
+    fn served_by_the_guest(&self, member: DeviceId) -> bool {
+        self.from_a_guest
+            .as_ref()
+            .is_some_and(|guest| guest.member == member)
     }
 
     fn span_of(&self, row: u64) -> Option<Option<FrameSpan>> {
@@ -687,24 +728,29 @@ pub(crate) struct Streaming {
     served: Arc<Served>,
     hosting: AtomicBool,
     relay_only: AtomicBool,
+    before_guests_served: AtomicBool,
     wanted: AtomicBool,
     waited_in_vain: AtomicBool,
+    brokered_in_vain: AtomicBool,
     relayed_here: AtomicBool,
     peer: Mutex<Option<Arc<Peer>>>,
     runtime: Mutex<Option<Handle>>,
     asked: UnboundedSender<Asked>,
     learnt: Mutex<Option<Learnt>>,
     learning: Condvar,
+    served_by: Mutex<VecDeque<(u64, Option<Learnt>)>>,
+    told_who_serves: Notify,
+    fetched_from: Mutex<BTreeSet<DeviceId>>,
     songs: Mutex<Vec<Arc<Song>>>,
     wake: Notify,
     fetching: AtomicBool,
-    connection: Dialling<Option<Connection>>,
+    connections: Mutex<BTreeMap<DeviceId, Arc<Dialling<Option<Connection>>>>>,
     stun: Mutex<Option<Arc<str>>>,
     resolver: Resolver,
     resolving: Arc<AtomicBool>,
     public: Learning<Option<(Instant, Option<SocketAddr>)>>,
     public_alone: AtomicBool,
-    punched: Mutex<Option<(DeviceId, UnboundedSender<Vec<SocketAddr>>)>>,
+    punched: Mutex<Vec<(DeviceId, UnboundedSender<Vec<SocketAddr>>)>>,
 }
 
 impl Streaming {
@@ -713,24 +759,29 @@ impl Streaming {
             served: Arc::new(Served::default()),
             hosting: AtomicBool::new(hosting),
             relay_only: AtomicBool::new(false),
+            before_guests_served: AtomicBool::new(false),
             wanted: AtomicBool::new(false),
             waited_in_vain: AtomicBool::new(false),
+            brokered_in_vain: AtomicBool::new(false),
             relayed_here: AtomicBool::new(false),
             peer: Mutex::new(None),
             runtime: Mutex::new(None),
             asked,
             learnt: Mutex::new(None),
             learning: Condvar::new(),
+            served_by: Mutex::new(VecDeque::new()),
+            told_who_serves: Notify::new(),
+            fetched_from: Mutex::new(BTreeSet::new()),
             songs: Mutex::new(Vec::new()),
             wake: Notify::new(),
             fetching: AtomicBool::new(false),
-            connection: Dialling::new(None),
+            connections: Mutex::new(BTreeMap::new()),
             stun: Mutex::new(None),
             resolver: resolved_by_the_system(),
             resolving: Arc::new(AtomicBool::new(false)),
             public: Learning::new(None),
             public_alone: AtomicBool::new(false),
-            punched: Mutex::new(None),
+            punched: Mutex::new(Vec::new()),
         }
     }
 
@@ -759,7 +810,7 @@ impl Streaming {
 
         tokio::spawn(async move {
             while let Some(incoming) = endpoint.accept().await {
-                if !streaming.hosting.load(Ordering::Acquire) {
+                if !streaming.serves_anyone() {
                     incoming.refuse();
                     continue;
                 }
@@ -769,7 +820,7 @@ impl Streaming {
                 tokio::spawn(async move {
                     match incoming.await {
                         Ok(connection) => serve_a_guest(served, connection).await,
-                        Err(error) => tracing::debug!(%error, "a guest did not reach this host"),
+                        Err(error) => tracing::debug!(%error, "a guest did not reach this seat"),
                     }
                 });
             }
@@ -778,12 +829,28 @@ impl Streaming {
         Ok(())
     }
 
+    fn serves_anyone(&self) -> bool {
+        self.hosting.load(Ordering::Acquire) || self.served.serves_anyone()
+    }
+
     fn peer(&self) -> Option<Arc<Peer>> {
         self.peer.lock().clone()
     }
 
     pub(crate) fn through_the_relay_alone(&self) {
         self.relay_only.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn as_a_build_before_guests_served(&self) {
+        self.before_guests_served.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn before_guests_served(&self) -> bool {
+        self.before_guests_served.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn is_hosting(&self) -> bool {
+        self.hosting.load(Ordering::Acquire)
     }
 
     pub(crate) fn learn_the_public_address_from(&self, stun: Option<String>) {
@@ -824,21 +891,23 @@ impl Streaming {
         public
     }
 
-    async fn punch_the_host(&self, host: DeviceId) -> bool {
+    pub(crate) fn dialling(&self, member: DeviceId) -> bool {
+        self.punched
+            .lock()
+            .iter()
+            .any(|(toward, _)| *toward == member)
+    }
+
+    async fn punch_toward(&self, member: DeviceId) -> bool {
         let Some(public) = self.public_here().await else {
             return false;
         };
-        let dialling = self
-            .punched
-            .lock()
-            .as_ref()
-            .is_some_and(|(toward, _)| *toward == host);
 
-        dialling
+        self.dialling(member)
             && self
                 .asked
                 .send(Asked::Punch {
-                    to: host,
+                    to: member,
                     public: Some(public),
                 })
                 .is_ok()
@@ -878,15 +947,16 @@ impl Streaming {
         });
     }
 
-    pub(crate) fn punched_by_the_host(&self, host: DeviceId, addresses: Vec<SocketAddr>) {
-        if let Some((toward, heard)) = self.punched.lock().as_ref()
-            && *toward == host
-        {
-            let _ = heard.send(addresses);
+    pub(crate) fn punched_by_the_one_dialled(&self, member: DeviceId, addresses: &[SocketAddr]) {
+        for (toward, heard) in self.punched.lock().iter() {
+            if *toward == member {
+                let _ = heard.send(addresses.to_vec());
+            }
         }
     }
 
     pub(crate) fn host_now(&self) {
+        self.forget_what_was_brokered();
         self.hosting.store(true, Ordering::Release);
         *self.learnt.lock() = None;
         self.learning.notify_all();
@@ -900,8 +970,15 @@ impl Streaming {
 
     pub(crate) fn relay_attached(&self, out: tokio::sync::mpsc::Sender<Vec<u8>>) {
         if let Some(peer) = self.peer() {
-            peer.reflector.relay().attach(out);
+            let relay = peer.reflector.relay();
+
+            relay.attach(out);
             self.relayed_here.store(true, Ordering::Release);
+            if !self.is_hosting() {
+                for member in self.served.members() {
+                    relay.open_toward(member);
+                }
+            }
         }
     }
 
@@ -922,20 +999,119 @@ impl Streaming {
         self.relayed_here.load(Ordering::Acquire)
     }
 
-    pub(crate) fn serve(&self, rows: Vec<(u64, Arc<dyn PartyServed>)>) {
+    pub(crate) fn serve(&self, rows: Vec<(u64, Arc<dyn PartyServed>)>, window: Vec<u64>) {
         *self.served.rows.write() = rows;
+        *self.served.window.write() = window;
+    }
+
+    pub(crate) fn serves_row(&self, row: u64) -> bool {
+        self.served.row(row).is_some()
+    }
+
+    pub(crate) fn in_the_window(&self, row: u64) -> bool {
+        self.served.window.read().contains(&row)
     }
 
     pub(crate) fn ticket_for(&self, member: DeviceId) -> Result<Token> {
         self.served.ticket_for(member)
     }
 
+    pub(crate) fn vouch(&self, member: DeviceId, ticket: Token) {
+        self.served.vouch(member, ticket);
+        if let Some(peer) = self.peer() {
+            peer.reflector.relay().open_toward(member);
+        }
+    }
+
+    pub(crate) fn serves(&self, member: DeviceId) -> bool {
+        self.served.serves(member)
+    }
+
+    pub(crate) fn fetches_from(&self, member: DeviceId) -> bool {
+        self.fetched_from.lock().contains(&member)
+    }
+
+    pub(crate) fn paired(&self) -> Vec<DeviceId> {
+        let mut paired = self.served.members();
+
+        for member in self.fetched_from.lock().iter() {
+            if !paired.contains(member) {
+                paired.push(*member);
+            }
+        }
+        paired
+    }
+
+    pub(crate) fn told_who_serves(&self, row: u64, by: Option<PartySource>) {
+        let by = by.map(|by| Learnt {
+            member: by.member,
+            serving: by.serving,
+            a_guest: true,
+        });
+
+        if let Some(by) = &by {
+            self.fetched_from.lock().insert(by.member);
+        }
+
+        let mut served_by = self.served_by.lock();
+
+        served_by.retain(|(told, _)| *told != row);
+        if served_by.len() >= SERVED_BY_KEPT_AT_MOST {
+            served_by.pop_front();
+        }
+        served_by.push_back((row, by));
+        drop(served_by);
+
+        self.brokered_in_vain.store(false, Ordering::Release);
+        self.told_who_serves.notify_waiters();
+    }
+
     pub(crate) fn forget_member(&self, member: DeviceId) {
         self.served.forget(member);
+        self.served_by
+            .lock()
+            .retain(|(_, by)| by.as_ref().is_none_or(|by| by.member != member));
+        if self.fetched_from.lock().remove(&member) {
+            self.songs.lock().retain(|song| {
+                let from_them = song.served_by_the_guest(member);
+
+                if from_them {
+                    song.give_up();
+                }
+                !from_them
+            });
+        }
+
+        let slot = self.connections.lock().remove(&member);
+
+        if let Some(slot) = slot
+            && let Ok(mut held) = slot.try_lock()
+            && let Some(connection) = held.take()
+        {
+            connection.close(0_u32.into(), &[]);
+        }
     }
 
     pub(crate) fn keep_members(&self, members: &[DeviceId]) {
+        let gone: Vec<DeviceId> = self
+            .paired()
+            .into_iter()
+            .filter(|member| !members.contains(member))
+            .collect();
+
         self.served.keep_only(members);
+        for member in gone {
+            self.forget_member(member);
+        }
+    }
+
+    pub(crate) fn forget_what_was_brokered(&self) {
+        for member in self.paired() {
+            self.forget_member(member);
+        }
+        self.served.tickets.lock().clear();
+        self.served_by.lock().clear();
+        self.brokered_in_vain.store(false, Ordering::Release);
     }
 
     pub(crate) async fn candidates(&self, server: &str) -> Vec<SocketAddr> {
@@ -985,7 +1161,11 @@ impl Streaming {
     }
 
     pub(crate) fn learn(&self, host: DeviceId, serving: PartyServing) {
-        *self.learnt.lock() = Some(Learnt { host, serving });
+        *self.learnt.lock() = Some(Learnt {
+            member: host,
+            serving,
+            a_guest: false,
+        });
         self.waited_in_vain.store(false, Ordering::Release);
         self.learning.notify_all();
         self.wake.notify_one();
@@ -993,6 +1173,7 @@ impl Streaming {
 
     pub(crate) fn forget_the_serving(&self) {
         *self.learnt.lock() = None;
+        self.brokered_in_vain.store(false, Ordering::Release);
         self.learning.notify_all();
     }
 
@@ -1056,14 +1237,14 @@ impl Streaming {
         let streaming = Arc::clone(self);
 
         runtime.spawn(async move {
-            let header = streaming.header_of(&learnt, row).await;
+            let header = streaming.header_from_whoever_serves(&learnt, row).await;
             let _ = answer.send(header);
         });
 
-        let header = match answered.recv_timeout(HEADER_ANSWERED_WITHIN) {
+        let (header, from_a_guest) = match answered.recv_timeout(HEADER_ANSWERED_WITHIN) {
             Ok(Ok(header)) => header,
             Ok(Err(error)) => {
-                tracing::debug!(%error, row, "the party's host did not stream a song");
+                tracing::debug!(%error, row, "no seat of the party streamed a song");
                 return None;
             }
             Err(_) => return None,
@@ -1079,7 +1260,7 @@ impl Streaming {
         }
 
         let span = header.cut.map(|cut| cut.span);
-        let song = self.held_for(row, header)?;
+        let song = self.held_for(row, header, from_a_guest)?;
 
         self.fetch_on(&runtime);
         self.wake.notify_one();
@@ -1087,9 +1268,68 @@ impl Streaming {
         Some(self.handed(song, row, span))
     }
 
-    fn held_for(&self, row: u64, header: Header) -> Option<Arc<Song>> {
+    async fn header_from_whoever_serves(
+        self: &Arc<Self>,
+        host: &Learnt,
+        row: u64,
+    ) -> Result<(Header, Option<Learnt>)> {
+        match self.header_of(host, row).await {
+            Err(Error::PartyRefused(PartyRefusal::NotQueued)) if !self.before_guests_served() => {
+                let Some(guest) = self.who_serves(row).await else {
+                    return Err(Error::PartyRefused(PartyRefusal::NotQueued));
+                };
+
+                Ok((self.header_of(&guest, row).await?, Some(guest)))
+            }
+            header => header.map(|header| (header, None)),
+        }
+    }
+
+    fn told_for(&self, row: u64) -> Option<Option<Learnt>> {
+        let mut served_by = self.served_by.lock();
+
+        let at = served_by.iter().position(|(told, _)| *told == row)?;
+
+        served_by.remove(at).map(|(_, by)| by)
+    }
+
+    async fn who_serves(&self, row: u64) -> Option<Learnt> {
+        if self.brokered_in_vain.load(Ordering::Acquire) {
+            return None;
+        }
+
+        self.served_by.lock().retain(|(told, _)| *told != row);
+        if self.asked.send(Asked::WhoServes(row)).is_err() {
+            return None;
+        }
+
+        let deadline = tokio::time::Instant::now() + SERVING_LEARNT_WITHIN;
+
+        loop {
+            let told = self.told_who_serves.notified();
+
+            tokio::pin!(told);
+            told.as_mut().enable();
+
+            if let Some(by) = self.told_for(row) {
+                return by;
+            }
+            if timeout_at(deadline, told).await.is_err() {
+                self.brokered_in_vain.store(true, Ordering::Release);
+                return None;
+            }
+        }
+    }
+
+    fn held_for(
+        &self,
+        row: u64,
+        header: Header,
+        from_a_guest: Option<Learnt>,
+    ) -> Option<Arc<Song>> {
         let mut songs = self.songs.lock();
         let span = header.cut.map(|cut| cut.span);
+        let source = from_a_guest.as_ref().map(|guest| guest.member);
 
         if let Some((song, _)) = songs
             .iter()
@@ -1100,6 +1340,7 @@ impl Streaming {
         if let Some(cut) = header.cut
             && let Some(song) = songs.iter().find(|song| {
                 song.file == Some(cut.file)
+                    && song.from_a_guest.as_ref().map(|guest| guest.member) == source
                     && !song.held.lock().given_up
                     && song.size == header.size
                     && song.extension == header.extension
@@ -1118,7 +1359,8 @@ impl Streaming {
                 header.extension,
                 header.cut.map(|cut| cut.file),
             )
-            .for_row(row, span),
+            .for_row(row, span)
+            .served_by(from_a_guest),
         );
 
         songs.push(Arc::clone(&song));
@@ -1172,8 +1414,13 @@ impl Streaming {
         self.learning.notify_all();
     }
 
+    fn slot_of(&self, member: DeviceId) -> Arc<Dialling<Option<Connection>>> {
+        Arc::clone(self.connections.lock().entry(member).or_default())
+    }
+
     async fn connected(self: &Arc<Self>, learnt: &Learnt) -> Result<Connection> {
-        let mut held = self.connection.lock().await;
+        let slot = self.slot_of(learnt.member);
+        let mut held = slot.lock().await;
 
         if let Some(connection) = held.as_ref()
             && connection.close_reason().is_none()
@@ -1183,7 +1430,7 @@ impl Streaming {
 
         let peer = self.peer().ok_or(Error::Stopped)?;
         let direct = !self.relay_only.load(Ordering::Acquire);
-        let mut reached = Err(Error::Unreachable(learnt.host));
+        let mut reached = Err(Error::Unreachable(learnt.member));
 
         if direct {
             reached = self.dialled_directly(&peer, learnt).await;
@@ -1191,13 +1438,13 @@ impl Streaming {
         if reached.is_err()
             && learnt.serving.relayed
             && self.is_relayed_here()
-            && let Some(through) = peer.reflector.relay().address_of(learnt.host)
+            && let Some(through) = peer.reflector.relay().address_of(learnt.member)
         {
             reached = dialled_within(
                 &peer.endpoint,
                 &peer.dialling,
                 &[through],
-                learnt.host,
+                learnt.member,
                 RELAY_DIAL_WITHIN,
             )
             .await;
@@ -1214,18 +1461,18 @@ impl Streaming {
         peer: &Peer,
         learnt: &Learnt,
     ) -> Result<Connection> {
-        let host = learnt.host;
+        let toward = learnt.member;
         let (heard, answers) = unbounded_channel();
 
-        *self.punched.lock() = Some((host, heard));
+        self.punched.lock().push((toward, heard));
 
         let streaming = Arc::clone(self);
-        let punching = tokio::spawn(async move { streaming.punch_the_host(host).await });
+        let punching = tokio::spawn(async move { streaming.punch_toward(toward).await });
         let reached = dialled_as_punched(
             &peer.endpoint,
             &peer.dialling,
             Punching {
-                host,
+                toward,
                 first: learnt.serving.candidates.clone(),
                 punching,
                 answers,
@@ -1233,12 +1480,18 @@ impl Streaming {
         )
         .await;
 
-        *self.punched.lock() = None;
+        self.punched
+            .lock()
+            .retain(|(dialled, _)| *dialled != toward);
         reached
     }
 
-    async fn forget_the_connection(&self) {
-        if let Some(connection) = self.connection.lock().await.take() {
+    async fn forget_the_connection(&self, member: DeviceId) {
+        let slot = self.connections.lock().get(&member).cloned();
+
+        if let Some(slot) = slot
+            && let Some(connection) = slot.lock().await.take()
+        {
             connection.close(0_u32.into(), &[]);
         }
     }
@@ -1290,7 +1543,7 @@ impl Streaming {
             Ok((answer, bytes))
         })
         .await
-        .map_err(|_| Error::Unreachable(learnt.host))?
+        .map_err(|_| Error::Unreachable(learnt.member))?
     }
 
     async fn header_of(self: &Arc<Self>, learnt: &Learnt, row: u64) -> Result<Header> {
@@ -1313,47 +1566,57 @@ impl Streaming {
                         cut,
                     });
                 }
-                Ok((RangeAnswer::Refused(PartyRefusal::Arriving | PartyRefusal::Busy), _))
-                    if tokio::time::Instant::now() + FETCH_TRIED_AGAIN_AFTER < asked_until =>
+                Ok((RangeAnswer::Refused(refusal), _))
+                    if asked_again(refusal, learnt)
+                        && tokio::time::Instant::now() + FETCH_TRIED_AGAIN_AFTER < asked_until =>
                 {
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
                 Ok((RangeAnswer::Refused(refusal), _)) => {
-                    if refusal == PartyRefusal::NotInTheRoom {
+                    if refusal == PartyRefusal::NotInTheRoom && !learnt.a_guest {
                         self.forget_the_serving();
                     }
                     return Err(Error::PartyRefused(refusal));
                 }
                 Err(error) => {
-                    self.forget_the_connection().await;
+                    self.forget_the_connection(learnt.member).await;
                     return Err(error);
                 }
             }
         }
     }
 
-    fn next_work(&self) -> Option<(Arc<Song>, u64, u32)> {
+    fn next_work(&self) -> Option<(Arc<Song>, u64, u32, Learnt)> {
+        let host = self.learnt();
         let songs = self.songs.lock();
-        let open: Vec<(&Arc<Song>, bool, Option<Instant>)> = songs
+
+        let open: Vec<(&Arc<Song>, bool, Option<Instant>, Learnt)> = songs
             .iter()
             .filter_map(|song| {
+                let learnt = song.from_a_guest.clone().or_else(|| host.clone())?;
                 let held = song.held.lock();
-                (!held.given_up && !song.whole(&held)).then_some((song, held.waited, held.read_at))
+
+                (!held.given_up && !song.whole(&held)).then_some((
+                    song,
+                    held.waited,
+                    held.read_at,
+                    learnt,
+                ))
             })
             .collect();
-        let chosen = open
+        let (chosen, learnt) = open
             .iter()
-            .find(|(_, waited, _)| *waited)
+            .find(|(_, waited, _, _)| *waited)
             .or_else(|| {
                 open.iter()
-                    .filter(|(_, _, read_at)| read_at.is_some())
-                    .max_by_key(|(_, _, read_at)| *read_at)
+                    .filter(|(_, _, read_at, _)| read_at.is_some())
+                    .max_by_key(|(_, _, read_at, _)| *read_at)
             })
             .or_else(|| open.first())
-            .map(|(song, _, _)| Arc::clone(song))?;
+            .map(|(song, _, _, learnt)| (Arc::clone(song), learnt.clone()))?;
         let wanted = chosen.wanted(&chosen.held.lock())?;
 
-        Some((chosen, wanted.0, wanted.1))
+        Some((chosen, wanted.0, wanted.1, learnt))
     }
 
     async fn fetch(self: Arc<Self>) {
@@ -1362,10 +1625,7 @@ impl Streaming {
                 break;
             }
 
-            let work = self.next_work();
-            let learnt = self.learnt();
-
-            let (Some((song, offset, length)), Some(learnt)) = (work, learnt) else {
+            let Some((song, offset, length, learnt)) = self.next_work() else {
                 let _ = timeout(FETCHER_LOOKS_EVERY, self.wake.notified()).await;
 
                 continue;
@@ -1381,7 +1641,7 @@ impl Streaming {
                     song.hold(offset, &bytes);
                 }
                 Ok((RangeAnswer::Sending { .. }, _)) => song.give_up(),
-                Ok((RangeAnswer::Refused(PartyRefusal::NotInTheRoom), _)) => {
+                Ok((RangeAnswer::Refused(PartyRefusal::NotInTheRoom), _)) if !learnt.a_guest => {
                     self.forget_the_serving();
 
                     let _ = self.asked.send(Asked::WouldStream);
@@ -1394,8 +1654,12 @@ impl Streaming {
                 Ok((RangeAnswer::Refused(_), _)) => song.give_up(),
                 Err(error) => {
                     tracing::debug!(%error, "a range of a party's song did not arrive");
-                    self.forget_the_connection().await;
-                    tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
+                    self.forget_the_connection(learnt.member).await;
+                    if learnt.a_guest {
+                        song.give_up();
+                    } else {
+                        tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
+                    }
                 }
             }
         }
@@ -1403,8 +1667,21 @@ impl Streaming {
     }
 }
 
+const fn asked_again(refusal: PartyRefusal, learnt: &Learnt) -> bool {
+    match refusal {
+        PartyRefusal::Arriving | PartyRefusal::Busy => true,
+        PartyRefusal::NotInTheRoom => learnt.a_guest,
+        PartyRefusal::NotQueued
+        | PartyRefusal::Unreadable
+        | PartyRefusal::ServiceRefused
+        | PartyRefusal::BrokenOff
+        | PartyRefusal::TooLarge
+        | PartyRefusal::Unknown => false,
+    }
+}
+
 struct Punching {
-    host: DeviceId,
+    toward: DeviceId,
     first: Vec<SocketAddr>,
     punching: JoinHandle<bool>,
     answers: UnboundedReceiver<Vec<SocketAddr>>,
@@ -1431,7 +1708,7 @@ fn dial_each(
                 any = true;
             }
             Err(error) => {
-                tracing::debug!(%error, %candidate, "a party's host could not be dialled there");
+                tracing::debug!(%error, %candidate, "a party's seat could not be dialled there");
             }
         }
     }
@@ -1488,7 +1765,7 @@ async fn dialled_as_punched(
         }
     }
 
-    Err(Error::Unreachable(punching.host))
+    Err(Error::Unreachable(punching.toward))
 }
 
 async fn server_route(server: &str) -> Option<SocketAddr> {
@@ -1685,6 +1962,7 @@ mod tests {
     const SEED: [u8; 32] = [3; 32];
     const GUEST: DeviceId = DeviceId([5; 16]);
     const HOST: DeviceId = DeviceId([6; 16]);
+    const OTHER_GUEST: DeviceId = DeviceId([7; 16]);
     const QUIC_LONG_HEADER: u8 = 0xC0;
 
     fn a_seat(hosting: bool) -> (Arc<Streaming>, tokio::sync::mpsc::UnboundedReceiver<Asked>) {
@@ -1749,7 +2027,7 @@ mod tests {
             &peer.endpoint,
             &peer.dialling,
             Punching {
-                host: HOST,
+                toward: HOST,
                 first: Vec::new(),
                 punching: punching(true),
                 answers,
@@ -1763,7 +2041,7 @@ mod tests {
             &peer.endpoint,
             &peer.dialling,
             Punching {
-                host: HOST,
+                toward: HOST,
                 first: Vec::new(),
                 punching: punching(true),
                 answers,
@@ -1778,7 +2056,7 @@ mod tests {
             &peer.endpoint,
             &peer.dialling,
             Punching {
-                host: HOST,
+                toward: HOST,
                 first: Vec::new(),
                 punching: punching(false),
                 answers,
@@ -1792,6 +2070,84 @@ mod tests {
         assert!(waited < DIRECT_DIAL_WITHIN + Duration::from_secs(1));
         assert!(matches!(unpunched, Err(Error::Unreachable(HOST))));
         assert!(began.elapsed() < Duration::from_secs(1));
+    }
+
+    struct Held(Vec<u8>);
+
+    impl PartyServed for Held {
+        fn size(&self) -> io::Result<u64> {
+            Ok(u64::try_from(self.0.len()).unwrap())
+        }
+
+        fn extension(&self) -> Option<String> {
+            Some("flac".to_owned())
+        }
+
+        fn read_at(&self, offset: u64, into: &mut [u8]) -> io::Result<usize> {
+            let from = usize::try_from(offset).unwrap().min(self.0.len());
+            let taken = into.len().min(self.0.len() - from);
+
+            into[..taken].copy_from_slice(&self.0[from..from + taken]);
+            Ok(taken)
+        }
+    }
+
+    fn served_by_a_guest(serving: &Streaming, ticket: &Token) -> Learnt {
+        Learnt {
+            member: OTHER_GUEST,
+            serving: PartyServing {
+                ticket: ticket.clone(),
+                candidates: vec![SocketAddr::from(([127, 0, 0, 1], port_of(serving)))],
+                relayed: false,
+            },
+            a_guest: true,
+        }
+    }
+
+    async fn refusal(asking: &Arc<Streaming>, learnt: &Learnt, row: u64) -> Option<PartyRefusal> {
+        match asking.ranged(learnt, row, 0, 16).await.unwrap() {
+            (RangeAnswer::Refused(refusal), _) => Some(refusal),
+            (RangeAnswer::Sending { .. }, _) => None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_guest_serves_only_a_member_the_host_vouched_for_and_only_the_rows_of_the_partys_window()
+     {
+        let (serving, _serving_hears) = a_seat(false);
+        let (asking, _asking_hears) = a_seat(false);
+        let (stranger, _stranger_hears) = a_seat(false);
+        let ticket = Token([8; 32]);
+
+        let vouched = served_by_a_guest(&serving, &ticket);
+        let unvouched = served_by_a_guest(&serving, &Token([9; 32]));
+        let song: Arc<dyn PartyServed> = Arc::new(Held((0..64).collect()));
+
+        serving.serve(vec![(1, song)], Vec::new());
+
+        let before_vouching = stranger.ranged(&vouched, 1, 0, 16).await;
+
+        serving.vouch(GUEST, ticket);
+
+        let (answer, bytes) = asking.ranged(&vouched, 1, 0, 16).await.unwrap();
+        let outside_the_window = refusal(&asking, &vouched, 2).await;
+        let another_ticket = refusal(&asking, &unvouched, 1).await;
+
+        serving.forget_member(GUEST);
+
+        let after_leaving = refusal(&asking, &vouched, 1).await;
+        let dialled_after = stranger.ranged(&vouched, 1, 0, 16).await;
+
+        assert!(
+            before_vouching.is_err(),
+            "a guest serving nobody was reached"
+        );
+        assert!(matches!(answer, RangeAnswer::Sending { size: 64, .. }));
+        assert_eq!(bytes, (0..16).collect::<Vec<u8>>());
+        assert_eq!(outside_the_window, Some(PartyRefusal::NotQueued));
+        assert_eq!(another_ticket, Some(PartyRefusal::NotInTheRoom));
+        assert_eq!(after_leaving, Some(PartyRefusal::NotInTheRoom));
+        assert!(dialled_after.is_err(), "a guest serving nobody was reached");
     }
 
     fn a_song(size: u64) -> Song {
@@ -2081,9 +2437,9 @@ mod tests {
         };
         let elsewhere = PartyCut { file: 10, ..second };
 
-        let first = streaming.held_for(11, header(a_cut())).unwrap();
-        let shared = streaming.held_for(12, header(second)).unwrap();
-        let apart = streaming.held_for(13, header(elsewhere)).unwrap();
+        let first = streaming.held_for(11, header(a_cut()), None).unwrap();
+        let shared = streaming.held_for(12, header(second), None).unwrap();
+        let apart = streaming.held_for(13, header(elsewhere), None).unwrap();
 
         assert!(Arc::ptr_eq(&first, &shared));
         assert!(!Arc::ptr_eq(&first, &apart));

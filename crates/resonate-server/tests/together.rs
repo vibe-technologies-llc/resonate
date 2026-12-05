@@ -2337,6 +2337,7 @@ async fn a_party_with_no_time_server_weighs_nothing() {
 struct SongBytes {
     bytes: Vec<u8>,
     each_read_takes: Duration,
+    reads: AtomicU32,
 }
 
 const A_SLOW_READ_SERVES_AT_MOST: usize = 64 * 1024;
@@ -2346,6 +2347,7 @@ impl SongBytes {
         Arc::new(Self {
             bytes: (0..size).map(|at| (at.wrapping_mul(seed)) as u8).collect(),
             each_read_takes: Duration::ZERO,
+            reads: AtomicU32::new(0),
         })
     }
 
@@ -2353,6 +2355,7 @@ impl SongBytes {
         Arc::new(Self {
             bytes: (0..size).map(|at| (at.wrapping_mul(seed)) as u8).collect(),
             each_read_takes,
+            reads: AtomicU32::new(0),
         })
     }
 }
@@ -2372,6 +2375,7 @@ impl PartyServed for SongBytes {
             .min(self.bytes.len());
         let mut taken = into.len().min(self.bytes.len() - from);
 
+        self.reads.fetch_add(1, Ordering::Relaxed);
         if !self.each_read_takes.is_zero() {
             std::thread::sleep(self.each_read_takes);
             taken = taken.min(A_SLOW_READ_SERVES_AT_MOST);
@@ -3038,4 +3042,332 @@ async fn a_guest_whose_punch_the_host_never_answers_hears_the_song_through_the_r
     .await;
 
     assert_eq!(heard.as_deref(), Some(&song[..]));
+}
+
+const SERVED_BY_THE_HOST: u64 = 2;
+
+fn a_guest_holding(
+    server: SocketAddr,
+    code: &str,
+    songs: Songs,
+    prepared: impl FnOnce(&Party),
+) -> Going {
+    let settings = party_settings(server, "Serving");
+    let now_nanos = Arc::clone(&settings.now_nanos);
+    let party = Party::join(settings, code).expect("the serving guest joins");
+
+    prepared(&party);
+
+    let seat = FakeSeat {
+        began: now_nanos(),
+        now_nanos,
+        told: Told::default(),
+        hosting: false,
+        row: Arc::new(Mutex::new(None)),
+        next: Arc::default(),
+        moves: Arc::default(),
+        songs,
+    };
+
+    Going::begin(party, seat, Arc::new(HeldOnly(2))).expect("the serving guest's seat")
+}
+
+struct Seated {
+    _host: Going,
+    serving: Going,
+    needing: Party,
+}
+
+struct Prepared<H, S, N> {
+    host: H,
+    serving: S,
+    needing: N,
+}
+
+fn as_it_is(_party: &Party) {}
+
+type Unprepared = fn(&Party);
+
+const AS_THEY_ARE: Prepared<Unprepared, Unprepared, Unprepared> = Prepared {
+    host: as_it_is,
+    serving: as_it_is,
+    needing: as_it_is,
+};
+
+async fn three_seats<H, S, N>(
+    limits: Limits,
+    hosts: Songs,
+    serving: Songs,
+    prepared: Prepared<H, S, N>,
+) -> Seated
+where
+    H: FnOnce(&Party),
+    S: FnOnce(&Party),
+    N: FnOnce(&Party),
+{
+    let server = hosted(limits).await;
+    let (host, _row) = a_host_playing_as(server, hosts, prepared.host);
+    let code = host.shown().code;
+
+    let serving = a_guest_holding(server, &code, serving, prepared.serving);
+
+    until("the serving guest to take the host's songs up", || {
+        serving.followed().standing == Standing::InStep
+    })
+    .await;
+
+    let needing = Party::join(party_settings(server, "Needing"), &code).expect("joins");
+
+    (prepared.needing)(&needing);
+    until("the needing guest to reach the room", || {
+        needing.shown().reach == PartyReach::Here
+    })
+    .await;
+
+    Seated {
+        _host: host,
+        serving,
+        needing,
+    }
+}
+
+fn songs_of(songs: &[(u64, &Arc<SongBytes>)]) -> Songs {
+    Arc::new(
+        songs
+            .iter()
+            .map(|(row, song)| (*row, Arc::clone(song) as Arc<dyn PartyServed>))
+            .collect(),
+    )
+}
+
+async fn heard(streamed: PartyStreamed) -> Vec<u8> {
+    tokio::task::spawn_blocking(move || read_whole(&streamed))
+        .await
+        .expect("read")
+}
+
+async fn a_song_only_another_guest_holds_is_heard(through_the_relay_alone: bool) {
+    let only_the_guests = SongBytes::of(7, 2_000_000);
+    let the_hosts = SongBytes::of(11, 900_000);
+    let the_guests_too = SongBytes::of(13, 900_000);
+    let prepared = Prepared {
+        host: as_it_is,
+        serving: as_it_is,
+        needing: |party: &Party| {
+            if through_the_relay_alone {
+                party.stream_through_the_relay_alone();
+            }
+        },
+    };
+
+    let seated = three_seats(
+        Limits::default(),
+        songs_of(&[(SERVED_BY_THE_HOST, &the_hosts)]),
+        songs_of(&[(1_001, &only_the_guests), (1_002, &the_guests_too)]),
+        prepared,
+    )
+    .await;
+    let first = streamed_within(&seated.needing, 1, ANSWERS_WITHIN)
+        .await
+        .expect("the song only another guest holds is streamed");
+    let second = streamed_within(&seated.needing, SERVED_BY_THE_HOST, ANSWERS_WITHIN)
+        .await
+        .expect("the song the host holds is streamed");
+
+    assert_eq!(heard(first).await, only_the_guests.bytes);
+    assert_eq!(
+        heard(second).await,
+        the_hosts.bytes,
+        "a song the host holds was taken from a guest"
+    );
+    assert_eq!(the_guests_too.reads.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_only_another_guest_holds_is_heard_from_that_guest_and_one_the_host_holds_from_the_host()
+ {
+    a_song_only_another_guest_holds_is_heard(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_only_another_guest_holds_is_heard_through_the_servers_relay_alone() {
+    a_song_only_another_guest_holds_is_heard(true).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_serving_a_song_that_leaves_mid_song_fails_the_reads_still_waiting_and_it_is_sat_out()
+ {
+    let slow = SongBytes::slow(13, 6 * 1024 * 1024, Duration::from_millis(40));
+    let seated = three_seats(
+        Limits::default(),
+        Songs::default(),
+        songs_of(&[(1_001, &slow)]),
+        AS_THEY_ARE,
+    )
+    .await;
+    let streamed = streamed_within(&seated.needing, 1, ANSWERS_WITHIN)
+        .await
+        .expect("the guest's song is streamed");
+    let Seated {
+        _host,
+        mut serving,
+        needing,
+    } = seated;
+
+    serving.leave();
+    drop(serving);
+    until("the song to be let go once its guest has gone", || {
+        streamed.let_go()
+    })
+    .await;
+
+    let reading = streamed.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let began = Instant::now();
+        let mut reader = reading.reader();
+        let mut tail = vec![0; 1024];
+
+        let read = reader
+            .seek(SeekFrom::Start(
+                u64::try_from(6 * 1024 * 1024 - 1024).expect("an offset"),
+            ))
+            .and_then(|_| reader.read_exact(&mut tail));
+        (read, began.elapsed())
+    })
+    .await
+    .expect("read");
+    let again = streamed_within(&needing, 1, Duration::ZERO).await;
+
+    assert!(read.0.is_err(), "bytes the guest never sent were read");
+    assert!(
+        read.1 < Duration::from_secs(1),
+        "a read waited on a guest gone"
+    );
+    assert!(!needing.streams().holds(1));
+    assert!(
+        again.is_none(),
+        "a song whose only holder left was streamed"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_is_pointed_to_no_other_guest_for_a_row_outside_the_partys_window() {
+    let held = SongBytes::of(7, 400_000);
+    let seated = three_seats(
+        Limits::default(),
+        Songs::default(),
+        songs_of(&[(1_001, &held)]),
+        AS_THEY_ARE,
+    )
+    .await;
+
+    let began = Instant::now();
+    let outside = streamed_within(&seated.needing, 99, Duration::ZERO).await;
+    let answered_within = began.elapsed();
+    let inside = streamed_within(&seated.needing, 1, ANSWERS_WITHIN).await;
+
+    assert!(
+        outside.is_none(),
+        "a row outside the party's window was streamed"
+    );
+    assert!(
+        answered_within < Duration::from_secs(4),
+        "the host did not answer that nobody serves it"
+    );
+    assert_eq!(
+        heard(inside.expect("the row in the window")).await,
+        held.bytes
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_from_before_guests_served_points_nobody_to_another_guest_so_the_song_is_sat_out() {
+    let held = SongBytes::of(7, 400_000);
+    let next = SongBytes::of(9, 400_000);
+    let prepared = Prepared {
+        host: |party: &Party| party.as_a_build_before_guests_served(),
+        serving: as_it_is,
+        needing: as_it_is,
+    };
+
+    let seated = three_seats(
+        Limits::default(),
+        Songs::default(),
+        songs_of(&[(1_001, &held), (1_002, &next)]),
+        prepared,
+    )
+    .await;
+
+    let first = streamed_within(&seated.needing, 1, Duration::ZERO).await;
+    let began = Instant::now();
+    let second = streamed_within(&seated.needing, 2, Duration::ZERO).await;
+    let waited_again = began.elapsed();
+
+    assert!(first.is_none(), "an older host pointed a guest to another");
+    assert!(second.is_none());
+    assert!(
+        waited_again < Duration::from_secs(2),
+        "a host that never answered was waited on again"
+    );
+    assert_eq!(held.reads.load(Ordering::Relaxed), 0);
+    assert_eq!(next.reads.load(Ordering::Relaxed), 0);
+    assert_eq!(seated.serving.followed().standing, Standing::InStep);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_from_before_guests_served_tells_nothing_it_holds_so_another_sits_the_song_out() {
+    let held = SongBytes::of(7, 400_000);
+    let prepared = Prepared {
+        host: as_it_is,
+        serving: |party: &Party| party.as_a_build_before_guests_served(),
+        needing: as_it_is,
+    };
+
+    let seated = three_seats(
+        Limits::default(),
+        Songs::default(),
+        songs_of(&[(1_001, &held)]),
+        prepared,
+    )
+    .await;
+
+    let began = Instant::now();
+    let streamed = streamed_within(&seated.needing, 1, Duration::ZERO).await;
+
+    assert!(streamed.is_none(), "an older guest served another");
+    assert!(began.elapsed() < Duration::from_secs(4));
+    assert_eq!(held.reads.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_guests_each_behind_address_translation_meet_directly_once_the_host_passes_their_punches_on()
+ {
+    let stun = a_stun_server().await.to_string();
+    let held = SongBytes::of(23, 700_000);
+    let behind = |party: &Party| {
+        party.offer_the_public_address_alone();
+        party.learn_the_public_address_from(Some(stun.clone()));
+    };
+    let prepared = Prepared {
+        host: as_it_is,
+        serving: behind,
+        needing: behind,
+    };
+
+    let seated = three_seats(
+        Limits {
+            relay_bytes_per_second: 0,
+            ..Limits::default()
+        },
+        Songs::default(),
+        songs_of(&[(1_001, &held)]),
+        prepared,
+    )
+    .await;
+
+    let streamed = streamed_within(&seated.needing, 1, ANSWERS_WITHIN)
+        .await
+        .expect("the guests met with no relay to fall back on");
+
+    assert_eq!(heard(streamed).await, held.bytes);
 }

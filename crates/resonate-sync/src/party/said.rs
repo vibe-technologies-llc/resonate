@@ -32,6 +32,16 @@ const SAID_SERVING: u8 = 9;
 
 const SAID_PUNCH: u8 = 10;
 
+const SAID_HOLDING: u8 = 11;
+
+const SAID_WHO_SERVES: u8 = 12;
+
+const SAID_SERVED_BY: u8 = 13;
+
+const SAID_VOUCHED: u8 = 14;
+
+pub const ROWS_HELD_TOLD_AT_MOST: usize = 8;
+
 pub const CANDIDATES_TOLD_AT_MOST: usize = 8;
 
 const CHAT_WORDS: u8 = 0;
@@ -173,6 +183,19 @@ pub struct PartyServing {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartyHolding {
+    pub rows: Vec<u64>,
+    pub candidates: Vec<SocketAddr>,
+    pub relayed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartySource {
+    pub member: DeviceId,
+    pub serving: PartyServing,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PartyPunch {
     pub from: DeviceId,
     pub to: DeviceId,
@@ -193,6 +216,10 @@ pub enum PartySaid {
     WouldStream,
     Serving(PartyServing),
     Punch(PartyPunch),
+    Holding(PartyHolding),
+    WhoServes(u64),
+    ServedBy { row: u64, by: Option<PartySource> },
+    Vouched { member: DeviceId, ticket: Token },
 }
 
 fn written_chat(writer: &mut Writer, chat: &PartyChat) {
@@ -274,6 +301,23 @@ fn read_addresses(reader: &mut Reader<'_>) -> Result<Vec<SocketAddr>> {
     Ok(addresses)
 }
 
+fn written_serving(writer: &mut Writer, serving: &PartyServing) {
+    writer.fixed(&serving.ticket.0);
+    written_addresses(writer, &serving.candidates);
+    writer.flag(serving.relayed);
+}
+
+fn read_serving(reader: &mut Reader<'_>) -> Result<PartyServing> {
+    let ticket = Token(reader.fixed::<TOKEN_BYTES>()?);
+    let candidates = read_addresses(reader)?;
+
+    Ok(PartyServing {
+        ticket,
+        candidates,
+        relayed: reader.flag()?,
+    })
+}
+
 impl PartySaid {
     pub fn encoded(&self) -> Vec<u8> {
         let mut writer = Writer::new();
@@ -343,10 +387,7 @@ impl PartySaid {
             Self::WouldStream => writer.byte(SAID_WOULD_STREAM),
             Self::Serving(serving) => {
                 writer.byte(SAID_SERVING);
-                writer.fixed(&serving.ticket.0);
-
-                written_addresses(&mut writer, &serving.candidates);
-                writer.flag(serving.relayed);
+                written_serving(&mut writer, serving);
             }
             Self::Punch(punch) => {
                 writer.byte(SAID_PUNCH);
@@ -354,6 +395,36 @@ impl PartySaid {
                 writer.device(punch.to);
                 writer.number(punch.sealed_at);
                 written_addresses(&mut writer, &punch.addresses);
+            }
+            Self::Holding(holding) => {
+                writer.byte(SAID_HOLDING);
+
+                let rows = &holding.rows[..holding.rows.len().min(ROWS_HELD_TOLD_AT_MOST)];
+
+                writer.length(rows.len());
+                for row in rows {
+                    writer.number(*row);
+                }
+                written_addresses(&mut writer, &holding.candidates);
+                writer.flag(holding.relayed);
+            }
+            Self::WhoServes(row) => {
+                writer.byte(SAID_WHO_SERVES);
+                writer.number(*row);
+            }
+            Self::ServedBy { row, by } => {
+                writer.byte(SAID_SERVED_BY);
+                writer.number(*row);
+                writer.flag(by.is_some());
+                if let Some(by) = by {
+                    writer.device(by.member);
+                    written_serving(&mut writer, &by.serving);
+                }
+            }
+            Self::Vouched { member, ticket } => {
+                writer.byte(SAID_VOUCHED);
+                writer.device(*member);
+                writer.fixed(&ticket.0);
             }
         }
 
@@ -432,22 +503,44 @@ impl PartySaid {
                 utc_round_trip: reader.number()?,
             }),
             SAID_WOULD_STREAM => Self::WouldStream,
-            SAID_SERVING => {
-                let ticket = Token(reader.fixed::<TOKEN_BYTES>()?);
-                let candidates = read_addresses(&mut reader)?;
-
-                Self::Serving(PartyServing {
-                    ticket,
-                    candidates,
-                    relayed: reader.flag()?,
-                })
-            }
+            SAID_SERVING => Self::Serving(read_serving(&mut reader)?),
             SAID_PUNCH => Self::Punch(PartyPunch {
                 from: reader.device()?,
                 to: reader.device()?,
                 sealed_at: reader.number()?,
                 addresses: read_addresses(&mut reader)?,
             }),
+            SAID_HOLDING => {
+                let count = reader.length(ROWS_HELD_TOLD_AT_MOST)?;
+                let mut rows = crate::wire::reserved(count);
+
+                for _ in 0..count {
+                    rows.push(reader.number()?);
+                }
+                Self::Holding(PartyHolding {
+                    rows,
+                    candidates: read_addresses(&mut reader)?,
+                    relayed: reader.flag()?,
+                })
+            }
+            SAID_WHO_SERVES => Self::WhoServes(reader.number()?),
+            SAID_SERVED_BY => {
+                let row = reader.number()?;
+                let by = if reader.flag()? {
+                    Some(PartySource {
+                        member: reader.device()?,
+                        serving: read_serving(&mut reader)?,
+                    })
+                } else {
+                    None
+                };
+
+                Self::ServedBy { row, by }
+            }
+            SAID_VOUCHED => Self::Vouched {
+                member: reader.device()?,
+                ticket: Token(reader.fixed::<TOKEN_BYTES>()?),
+            },
             tag => return Err(Error::Malformed(Malformed::Tag { tag })),
         };
 
@@ -520,6 +613,33 @@ mod tests {
                     "[2001:db8::9]:40000".parse().unwrap(),
                 ],
             }),
+            PartySaid::Holding(PartyHolding {
+                rows: vec![1, u64::MAX],
+                candidates: vec!["192.0.2.8:4200".parse().unwrap()],
+                relayed: true,
+            }),
+            PartySaid::Holding(PartyHolding {
+                rows: Vec::new(),
+                candidates: Vec::new(),
+                relayed: false,
+            }),
+            PartySaid::WhoServes(41),
+            PartySaid::ServedBy {
+                row: 41,
+                by: Some(PartySource {
+                    member: DeviceId([8; 16]),
+                    serving: PartyServing {
+                        ticket: Token([2; TOKEN_BYTES]),
+                        candidates: vec!["[2001:db8::8]:4200".parse().unwrap()],
+                        relayed: false,
+                    },
+                }),
+            },
+            PartySaid::ServedBy { row: 42, by: None },
+            PartySaid::Vouched {
+                member: DeviceId([9; 16]),
+                ticket: Token([3; TOKEN_BYTES]),
+            },
             PartySaid::Chatted(vec![
                 PartyLine {
                     id: u64::MAX,
@@ -568,6 +688,34 @@ mod tests {
         );
         assert_eq!(punch[0], 10);
         assert_eq!(punch.len(), 1 + 16 + 16 + 1 + 1);
+    }
+
+    #[test]
+    fn what_a_guest_holds_asks_and_is_vouched_for_takes_tags_older_builds_refuse_alone() {
+        let rows: Vec<u64> = (0..20).collect();
+        let holding = PartySaid::Holding(PartyHolding {
+            rows: rows.clone(),
+            candidates: Vec::new(),
+            relayed: false,
+        });
+        let said = [
+            holding.encoded(),
+            PartySaid::WhoServes(1).encoded(),
+            PartySaid::ServedBy { row: 1, by: None }.encoded(),
+            PartySaid::Vouched {
+                member: DeviceId([1; 16]),
+                ticket: Token([1; TOKEN_BYTES]),
+            }
+            .encoded(),
+        ];
+
+        let PartySaid::Holding(read) = PartySaid::decoded(&said[0]).unwrap() else {
+            panic!("a holding");
+        };
+
+        assert_eq!(said.map(|said| said[0]), [11, 12, 13, 14]);
+        assert_eq!(read.rows, rows[..ROWS_HELD_TOLD_AT_MOST]);
+        assert_eq!(PartySaid::WhoServes(1).encoded(), [12, 1]);
     }
 
     #[test]

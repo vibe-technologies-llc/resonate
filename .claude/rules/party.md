@@ -14,8 +14,9 @@ paths:
 
 A party is one room on the sync server, its key passed as a link, QR code or code. The host plays,
 and each guest hears the same song at the same moment **from their own copy or a service they already
-have, and failing both from the host's copy**, carried to it sealed under the party's key (*A song
-the guest holds no copy of*, below). A guest with none of the three sits that song out.
+have, and failing both from the host's copy, or another guest's where the host holds none**, carried
+to it sealed under the party's key (*A song the guest holds no copy of*, below). A guest with none of
+these sits that song out.
 
 ## What is where
 
@@ -110,9 +111,13 @@ under the round trip, iOS's `PartyRoundTrip` (kept apart from `party` as the rou
 ## A song the guest holds no copy of
 
 **A guest that holds neither the song nor a service with it hears the host's copy, carried seat to
-seat** (`party/stream.rs`). **The host alone serves**: it holds every song it plays, and the room is
-a star (`server.md`), so the host is the one seat that can tell a guest anything, and a guest asks
-nothing of another guest.
+seat, and where the host holds none, the copy of another guest who does** (`party/stream.rs`). **The
+host serves first and brokers the rest**: the room is a star (`server.md`), so the host is the one
+seat every guest already reaches and the one that can introduce two guests, and a guest serves another
+only under a ticket the host minted for that pair (*Another guest's copy*, below). The host is asked
+first and serves whatever it holds; another guest is named only for a row of the party's window the
+host serves none of, as a host plays a row it holds no file of (a `party:` row streamed to it before
+it took the party over, `Party::hand_over`).
 
 - **The finder's last resort.** `held_or_streamed` asks `PartyFinder::found`, then
   `PartyStreams::streamed(row)` and `PartyFinder::streamed` with what it answers, for the song taken
@@ -138,8 +143,8 @@ nothing of another guest.
   (`a_partys_peers_prove_themselves_by_a_key_of_their_own_and_never_by_a_pairings`). The guest dials
   the host's candidates (its interface addresses and, with the server on loopback, loopback, at the
   endpoint's port) within `DIRECT_DIAL_WITHIN` (3 s), and what a punch answers (below), then the
-  host's relayed address within `RELAY_DIAL_WITHIN` (10 s). A guest's endpoint accepts nothing; the
-  host's accepts while it hosts.
+  host's relayed address within `RELAY_DIAL_WITHIN` (10 s). A guest's endpoint accepts only while
+  the host has vouched a member to it (*Another guest's copy*); the host's accepts while it hosts.
 - **Two seats behind address translation are punched together, as personal sync's devices are**
   (`sync.md`'s *Peers*): the room introduces, each seat learns its public address by STUN, both send
   toward each other at once, and the guest's connection is the one used. A front end hands the party
@@ -187,8 +192,8 @@ nothing of another guest.
   welcome and a server that relays in rooms answers `RoomRelaying`, after which the seat's `Relay`
   carries QUIC datagrams as `Relay` frames beside the room's and hands `Relayed` ones back to QUIC,
   end to end sealed by the handshake. A server without it ignores `Relaying` and never answers, so no
-  datagram is sent to it. A guest's relay admits the host alone, the host's the members
-  (`Relay::admit`). `Party::stream_through_the_relay_alone` skips the direct dial (the tests' way).
+  datagram is sent to it. A guest's relay admits the host and the guests it serves or is served by,
+  the host's the members (`Relay::admit`). `Party::stream_through_the_relay_alone` skips the direct dial (the tests' way).
 - **What crosses is the file as stored, by range**: a `RangeAsked` (ticket, row, offset, length) on
   a stream of its own, answered `Sending` (size, extension, offset, length, a cut's `PartyCut`, then
   the bytes) or `Refused` with a `PartyRefusal`: `NotInTheRoom` (no ticket of a member present),
@@ -220,6 +225,73 @@ nothing of another guest.
   (`a_host_serves_a_cut_of_a_file_kept_here_and_a_song_played_in_place_and_nothing_streamed_to_it`,
   `a_phone_host_serves_a_document_a_cut_of_one_and_a_song_played_in_place_only_while_queued`). A
   guest can therefore pull nothing of the catalog past the party's queue.
+- **Another guest's copy, where the host holds none.** Who holds what is told, who asks is pointed,
+  and the serving guest is vouched for, all through the host:
+  - **A guest tells the host what it could serve.** The guest loop runs `Serving::follow` as the
+    host's does, over the rows of the host's window it took up (`held_here`: the host's song, the
+    next `SONGS_FOUND_AHEAD` and the one before, by the stamps of its own queue), so `PartySeat::served`
+    answers for it as for a host, on the desktop and the phones alike: its own files and songs played
+    in place, never a `party:` row. Each time those rows change, after every `RoomWelcome`, once the
+    server relays to it and to a host it newly hears from, it says `PartySaid::Holding` (tag 11, a
+    `PartyHolding`: those host rows, at most `ROWS_HELD_TOLD_AT_MOST` (8), its candidates and whether
+    the server relays to it) to the host, never the same twice to one host. The host keeps the latest
+    of each member present (`held_by_a_guest`) and forgets it as the member leaves.
+  - **The host points a guest to another.** A guest whose host answers a row `NotQueued` says
+    `PartySaid::WhoServes` (tag 12) and waits `SERVING_LEARNT_WITHIN` for `PartySaid::ServedBy`
+    (tag 13). The host names a guest only for a row of its window (`Serving::follow` hands
+    `Party::serve` the window beside the rows it serves) that it serves none of, held by a member
+    present other than the asker (`holder_of`); then it mints one random ticket for that pair, the
+    same however often asked (`brokered_ticket`), says `PartySaid::Vouched` (tag 14: the asker and the
+    ticket) to the serving guest and `ServedBy` with a `PartySource` (that guest, the ticket, the
+    candidates and relaying it told) to the asker, in that order. Anything else is `ServedBy` with
+    none, and so is a pointing past the asker's pace (`ChatPacing`, as a chat line: 8 in 10 s), so
+    silence means only a host that does not broker. A guest takes a source only from the host, only a
+    member present that is neither itself nor the host.
+  - **A guest serves only whom it was vouched for, and only the party's window.** `Streaming::vouch`
+    keeps the ticket under the member it names; the guest's endpoint accepts a connection only while it
+    holds one, and answers a range as a host does (`Served`): `NotInTheRoom` without a ticket it was
+    vouched, `NotQueued` for a row it does not serve now, `RANGES_SERVED_AT_ONCE` of one member at once.
+    A ticket goes as its member leaves or is turned out and every one goes when the host changes
+    (`forget_what_was_brokered`), so a member gone, or a stranger to the host's broker, is served
+    nothing, and no member pulls a guest's catalog past the rows the host plays
+    (`a_guest_serves_only_a_member_the_host_vouched_for_and_only_the_rows_of_the_partys_window`,
+    `a_guest_is_pointed_to_no_other_guest_for_a_row_outside_the_partys_window`).
+  - **The asker keeps the song under the guest that serves it.** Its blocks come from that guest
+    whatever the host does, one connection a seat (`connected`); a first ask the guest answers
+    `NotInTheRoom` is asked again within `ARRIVING_WAITED_FOR` (the vouching may still be on its way),
+    and once the song is held any refusal but `Busy` or `Arriving`, or a
+    connection lost gives the song up, since the host would point to that guest again. **The serving
+    guest leaving gives up and drops every song from it at once** (`Streaming::forget_member`), so a
+    read waiting on it fails rather than waiting out `A_READ_WAITS_AT_MOST` and a later look asks the
+    host again (`a_guest_serving_a_song_that_leaves_mid_song_fails_the_reads_still_waiting_and_it_is_sat_out`).
+    The host's own copy is taken whenever it holds one
+    (`a_song_only_another_guest_holds_is_heard_from_that_guest_and_one_the_host_holds_from_the_host`).
+  - **Two guests meet as a guest meets the host**: the asker dials the candidates the host passed on,
+    punches, then takes the relay. **A punch between guests is passed on by the host** (`forward_a_punch`):
+    a guest's `Punch` to another reaches the host, which sends the same sealed bytes on to the guest
+    named only for a pair it brokered, both present, the sender the one the room names, at most once
+    every `PUNCHES_ANSWERED_AT_MOST_EVERY` a sender. The guest reached takes a punch the host passes on
+    only from a member it serves or is served by (`paired_with`), under the same freshness and pairing
+    checks (`Punches::heard` reads the sealed blob, unchanged). A seat dialling the sender takes its
+    punch as the answer to its own, and a seat serving the sender answers as a host does, by dialling
+    its addresses back (a punch answered says nothing, so two guests serving each other never answer
+    each other in turn)
+    (`two_guests_each_behind_address_translation_meet_directly_once_the_host_passes_their_punches_on`).
+    **The relay carries two guests only once the one reached has sent toward the other** (`server.md`):
+    a guest vouched for a member sends one empty datagram toward it through the relay
+    (`Relay::open_toward`), again each time its relay is attached, so the asker's handshake passes and a
+    member reaches no guest by relay that is not serving it
+    (`a_song_only_another_guest_holds_is_heard_through_the_servers_relay_alone`).
+  - **Builds before it behave as they did**: tags 11 to 14 are refused by an older build as any unknown
+    tag. An older guest never tells what it holds, so nobody is pointed to it; an older host never
+    answers `WhoServes`, so its guest waits `SERVING_LEARNT_WITHIN` once and then, until its next
+    `RoomWelcome` or another host, asks no more and sits the song out as before; a server before it
+    drops a datagram between guests, so two guests meet only directly. `Party::as_a_build_before_guests_served`
+    makes a seat neither tell, point, vouch nor ask (the tests' way; never called by a front end)
+    (`a_host_from_before_guests_served_points_nobody_to_another_guest_so_the_song_is_sat_out`,
+    `a_guest_from_before_guests_served_tells_nothing_it_holds_so_another_sits_the_song_out`). A phone
+    guest serves through the same `PhoneSeat::served`
+    (`a_phone_guest_serves_another_guest_a_song_the_host_holds_no_copy_of`).
 - **A cut crosses as the file it lies in, with the span to play** (`PartyCut::of`: the host's stamp
   of the whole file and the `FrameSpan`), the bytes as stored and no cutting on the host. The guest's
   `PartyStreamed::span` carries it to `PartyFinder::streamed`, whose `Resumable` both front ends queue

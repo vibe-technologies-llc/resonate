@@ -106,11 +106,17 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## Sync and together
-- [M · 0.20.0] Only the host serves a party's songs: one only another guest holds, and the host
-  holds neither, is still sat out
+- [S · 0.20.0] A guest that takes a party over stops fetching the songs streamed to it (the fetcher
+  ends as the seat hosts), so one not yet whole breaks off where its bytes end, though the old host
+  still holds it and could be pointed to as another guest is
 - [S · 0.20.0] A cue sheet's cut is streamed to a party's guest as the whole file it lies in, so a cut
   of an image past `LARGEST_SONG_STREAMED` (256 MiB, most whole-album images) is sat out; the guest
   could hold such a file in part, around where it reads
+- [S · 0.20.0] A song streamed from another guest's copy is still said to be the host's
+  (`in-step-streamed`, the phones' *In step with the host, hearing the host's copy*): `PartyFollowed`
+  says only that the song is streamed, not from whom
+- [S · 0.20.0] A host whose own copy of a song will not read (`Unreadable`) points no guest to another
+  who holds it: only a row the host serves none of is brokered
 
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:

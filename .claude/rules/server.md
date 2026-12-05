@@ -269,11 +269,20 @@ exceeds it is dropped, and a member who reads nothing holds at most `ROOM_BACKLO
 rest. **`RoomPing` is answered with this server's monotonic clock**, nanoseconds since it began, so a
 party's clocks are one clock whatever each machine's says.
 
-**A room relays QUIC between its host and a guest, along the star** (`Rooms::relay`, `party.md`'s
-*A song the guest holds no copy of*). A member's `Relaying` marks it as reading datagrams and is
-answered `RoomRelaying` (where `--relay-bytes-per-second` is not 0), which a build without it never
-asks for; then a host's `Relay` reaches the member it names and a guest's only the host, and only a
-member that sent `Relaying` in its current session. It is weighed as the space relay is: the sender's
+**A room relays QUIC between its host and a guest, and between two guests only once the one reached
+has sent toward the other** (`Rooms::relay`, `party.md`'s *A song the guest holds no copy of*). A
+member's `Relaying` marks it as reading datagrams and is answered `RoomRelaying` (where
+`--relay-bytes-per-second` is not 0), which a build without it never asks for; then a host's `Relay`
+reaches the member it names and a guest's the host, and only a member that sent `Relaying` in its
+current session. **A guest's `Relay` to another guest is kept as the sender having opened toward it**
+(`opened_toward`, one entry a member present, gone as either leaves) **and reaches that guest only
+where it has itself sent toward the sender in its current session**, as address translation lets an
+answer in only after a packet out: a guest serving another opens toward it with an empty datagram as
+the host vouches for the pair, so the asker's handshake passes, while a member reaches no guest that
+has not chosen to talk to it, and two members can no more relay through the room than a host and a
+guest could
+(`a_datagram_crosses_between_two_guests_only_once_the_one_reached_has_sent_toward_the_other`). A
+server before it drops every datagram between guests, so they meet only directly. It is weighed as the space relay is: the sender's
 own `--relay-bytes-per-second` bucket (not the room's `room_bytes_per_second` nor
 `--frames-per-minute`), `relayed_weight` per datagram, and at most `RELAY_BACKLOG_BYTES_AT_MOST`
 unread for the target, beyond which datagrams are dropped and QUIC slows. The server keeps nothing of
@@ -283,7 +292,7 @@ them and holds no key to them
 `a_guest_the_host_cannot_reach_directly_hears_the_song_through_the_servers_relay`).
 **A room introduces its seats for a punch with no frame of its own**: a party's punch is a sealed
 `RoomSay` like any word, so it goes along the star (a guest's to the host, the host's answer to that
-guest) under the same pacing, and the server adds no observed address, since a seat reaches it over a
+guest, and one between two guests passed on by the host) under the same pacing, and the server adds no observed address, since a seat reaches it over a
 web link or from a socket other than its party endpoint's (`party.md`).
 
 ## Limits

@@ -174,6 +174,19 @@ impl Relay {
         }
     }
 
+    pub fn open_toward(&self, device: DeviceId) -> bool {
+        let state = self.state.lock();
+        let Some(out) = state.out.as_ref() else {
+            return false;
+        };
+        let frame = ToServer::Relay {
+            to: device,
+            datagram: Vec::new(),
+        };
+
+        out.try_send(frame.encoded()).is_ok()
+    }
+
     pub fn arrived(&self, from: DeviceId, datagram: Vec<u8>) {
         let waker = {
             let mut state = self.state.lock();

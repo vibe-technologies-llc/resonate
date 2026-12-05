@@ -1724,6 +1724,149 @@ mod tests {
         assert!(streaming.held(next_row).is_none());
     }
 
+    struct NamingSeat {
+        song: PartySong,
+        began: u64,
+    }
+
+    impl PartySeat for NamingSeat {
+        type Row = Resumable;
+
+        fn heard(&self) -> SeatHeard {
+            let at_nanos = Moment::now().nanos();
+
+            SeatHeard {
+                mine: Mine::Playing,
+                row: Some(self.song.row),
+                position_nanos: Some(at_nanos.saturating_sub(self.began)),
+                at_nanos,
+                coarse: false,
+            }
+        }
+
+        fn stamp_of(&self, row: &Resumable) -> u64 {
+            QueueStamp::of([(&row.location, row.span)]).value()
+        }
+
+        fn songs_up_next(&self) -> (Option<PartySong>, Vec<PartySong>) {
+            (Some(self.song.clone()), Vec::new())
+        }
+
+        fn moved(&self) -> Vec<(u64, u64)> {
+            Vec::new()
+        }
+
+        fn added_here(&self, _known: &[u64]) -> Vec<PartySong> {
+            Vec::new()
+        }
+
+        fn take_up(
+            &self,
+            _rows: &[Resumable],
+            _position_nanos: u64,
+            _at_nanos: u64,
+            _sounding: bool,
+        ) -> SeatTakenUp {
+            SeatTakenUp::Untouched
+        }
+
+        fn keep_ahead(&self, _rows: &[Resumable]) -> bool {
+            false
+        }
+
+        fn nudge(&self, _position_nanos: u64, _at_nanos: u64) {}
+
+        fn seek(&self, _to_nanos: u64) {}
+
+        fn pause(&self) {}
+
+        fn play(&self) {}
+
+        fn put_back(&self) {}
+    }
+
+    struct NoFinder;
+
+    impl PartyFinder for NoFinder {
+        type Row = Resumable;
+
+        fn found(&self, _song: &PartySong) -> Option<Resumable> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_phone_guest_serves_another_guest_a_song_the_host_holds_no_copy_of() {
+        let server = a_server_on_loopback();
+        let serving = crate::harness::Harness::sounding();
+        let (lamplight, bytes) = a_song_only_the_host_holds(&serving, "lamplight", 1_000, 144_000);
+        let song = PartySong {
+            row: 77,
+            recording: Recording {
+                mbid: None,
+                title: lamplight.title.clone(),
+                artist: lamplight.artist.clone(),
+                album: lamplight.album.clone(),
+                length: Some(Duration::from_secs(3)),
+            },
+            isrc: None,
+        };
+
+        let hosting = Party::host(a_party_at(server.address, "Host")).expect("a host");
+        let code = hosting.shown().code;
+        let _host = Going::begin(
+            hosting,
+            NamingSeat {
+                song: song.clone(),
+                began: Moment::now().nanos(),
+            },
+            Arc::new(NoFinder),
+        )
+        .expect("the host seated");
+
+        let held = lamplight.uri.clone();
+        let finder = Arc::new(Finder {
+            resolve: Arc::new(move |_| Some(held.clone())),
+            services: Vec::new(),
+            streaming: Arc::clone(&serving.player.together.streaming),
+        });
+        let _serving = Going::begin(
+            Party::join(a_party_at(server.address, "Serving"), &code).expect("joins"),
+            a_seat_on(&serving),
+            finder,
+        )
+        .expect("the serving phone seated");
+
+        serving.settled(|snapshot| {
+            snapshot
+                .current
+                .as_ref()
+                .is_some_and(|track| track.uri == lamplight.uri)
+        });
+
+        let needing = Party::join(a_party_at(server.address, "Needing"), &code).expect("joins");
+
+        until("the needing guest to reach the room", || {
+            needing.shown().reach == PartyReach::Here
+        });
+
+        let streams = needing.streams();
+        let began = std::time::Instant::now();
+        let mut streamed = streams.streamed(song.row);
+
+        while streamed.is_none() && began.elapsed() < STREAMED_WITHIN {
+            std::thread::sleep(Duration::from_millis(100));
+            streamed = streams.streamed(song.row);
+        }
+
+        let streamed = streamed.expect("the phone guest's copy streamed");
+        let mut heard = Vec::new();
+
+        std::io::Read::read_to_end(&mut streamed.reader(), &mut heard).expect("the song read");
+
+        assert_eq!(heard, bytes);
+    }
+
     #[test]
     fn a_phone_guest_hears_a_cut_the_host_phone_plays_as_the_cut_alone() {
         let server = a_server_on_loopback();

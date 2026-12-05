@@ -348,6 +348,7 @@ impl Serving {
                 .iter()
                 .map(|(row, _, song)| (*row, Arc::clone(song)))
                 .collect(),
+            wanted.iter().map(|(row, _)| *row).collect(),
         );
         self.served = served;
         self.wanted = wanted;
@@ -362,6 +363,17 @@ fn served_rows(
     song.into_iter()
         .chain(next.iter().take(SONGS_FOUND_AHEAD))
         .map(|song| (as_the_party_knows(rows, song.clone()).row, song.row))
+        .collect()
+}
+
+fn held_here(rows: &[(u64, u64)], now: Option<&PartyNow>) -> Vec<(u64, u64)> {
+    now.map_or_else(Vec::new, songs_of)
+        .iter()
+        .filter_map(|song| {
+            rows.iter()
+                .find(|(_, host)| *host == song.row)
+                .map(|(stamp, _)| (song.row, *stamp))
+        })
         .collect()
 }
 
@@ -450,6 +462,7 @@ where
     let mut followed_last: Option<PartyNow> = None;
     let (found_in, found) = mpsc::channel::<Found<S::Row>>();
     let streams = party.streams();
+    let mut serving = Serving::default();
 
     while !stop.load(Ordering::Acquire) {
         thread::sleep(LOOK_EVERY);
@@ -548,6 +561,7 @@ where
         }
 
         streams.keep_only(&kept_streaming(now.as_ref(), mine_row));
+        serving.follow(party, seat, held_here(&rows, now.as_ref()));
 
         if let Some(now) = &now
             && seen.mine_row.is_some()
