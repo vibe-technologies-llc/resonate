@@ -105,6 +105,14 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   still closes the Oboe stream and opens another: an open stream's rate, format and channel count
   are fixed, and the callback is typed by them
 
+## Sync and together
+- [M · 0.21.0] A takeover keeps a half-arrived song coming to the guest that took the party over
+  alone: every other guest fetching a song from the old host lets it go mid-song as the host
+  changes, and a guest served by the taker loses its song too, since the taker's session ending to
+  come back as host reads as it leaving (`forget_the_member`); the silent old host could go on
+  serving each guest it held a ticket for, and a serving taker keep its tickets across its own
+  reconnect
+
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:
   `ape-decoder` 0.3.2 narrows the side channel to 32 bits before undoing it
