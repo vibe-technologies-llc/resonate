@@ -808,6 +808,7 @@
 "party.following.finding" = "Je cherche cette chanson";
 "party.following.host-paused" = "L’hôte s’est arrêté";
 "party.following.in-step" = "En phase avec l’hôte";
+"party.following.in-step-streamed" = "En phase avec l’hôte, en écoutant sa copie";
 "party.following.not-held" = "Tu n’as pas cette chanson, alors tu t’assois.";
 "party.following.sat-out" = "Paused ici; appuyez sur le jeu pour rejoindre";
 "party.following.waiting" = "Attendre que l’hôte joue quelque chose";

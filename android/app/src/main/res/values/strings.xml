@@ -72,6 +72,7 @@
     <string name="together_following_sat_out">Paused here; press play to rejoin</string>
     <string name="together_following_host_paused">The host has paused</string>
     <string name="together_following_in_step">In step with the host</string>
+    <string name="together_following_in_step_streamed">In step with the host, hearing the host\'s copy</string>
     <string name="together_hosting">You are hosting</string>
     <string name="together_round_trip">The server answers in %1$d ms</string>
     <string name="together_apart">Your clock is %1$s ms off the host\'s</string>

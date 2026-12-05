@@ -365,7 +365,9 @@ here, add it there.
   it is `tokio-rustls` on `ring`, and neither pulls serde into `resonate-sync`.
   `resonate-server` takes `tokio-tungstenite` as a dev-dependency alone, for the test that speaks
   WebSocket itself, and `serde_json` as one alone, for the Marionette client its Firefox test drives
-  the shared-list page with.
+  the shared-list page with. `resonate-mobile` takes `resonate-server` and `tokio` (`net`,
+  `rt-multi-thread`) as dev-dependencies alone, to run a server on loopback for its two phones at one
+  party (`mobile.md`), so neither reaches a phone's library.
 - **`ring`** (direct): sealing (ChaCha20-Poly1305), HKDF, SHA-256, randomness and the peer
   signature check in `resonate-sync`; the crate rustls already links. **`x25519-dalek`**
   (`static_secrets`, `precomputed-tables`, pure Rust) is `resonate-sync`'s Diffie-Hellman for sealing a removal's new

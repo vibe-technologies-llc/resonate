@@ -216,5 +216,7 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 - [S] A song streamed to a desktop guest is proved over loopback and the relay in
   `together.rs`, never at a real party: whether a song's start stalls on a slow link, and the window
   showing its tags, cover and lyrics
+- [S] A song streamed to a phone guest is proved between two phones in one process over loopback
+  (`resonate-mobile`'s `together.rs`), never on a real Android phone or iPhone on a mobile link
 - [S] Trying Wrapped, shared playlists and parties on a real iPhone: they build clean and their logic is tested, but the views have never run.
 - [S] A party between two real devices in different places, measuring the offset by ear or by loopback.

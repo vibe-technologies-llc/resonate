@@ -1692,7 +1692,12 @@ friend is flagged in the transaction that writes it, a followed one refuses `edi
 (`Error::PlaylistFollowed`), and `shared.sqlite` lives beside the ledger, started and stopped by `sync_start`
 and `sync_stop`, so sync must be on. `together_named` keeps the typed name, empty until asked. `together_server(server)` keeps the server the sync settings name whether sync runs or not (each phone tells it whenever it applies those settings), so a party reaches the listener's own server with sync off: an invitation's server, else the running sync's, else this, else the hosted one (`a_party_reaches_the_server_chosen_even_while_sync_has_never_run`). `playlists()` marks a followed one (`MusicPlaylist.followed`, the flag `edit_playlist` refuses by), so a front end hides its edit controls with sync off too (`a_followed_list_is_told_from_the_others_with_sync_off`). `MusicPlaylist.shared` is any `playlist_shares` row, so a front end knows a list is shared while `shared_playlists()` is empty with sync off (`a_shared_list_is_listed_as_shared_whether_or_not_the_service_runs_and_a_personal_one_is_not`). A party
 follows the zone shown when it began, and `save_zone` leaves that zone's kept queue alone while following
-(`shared-playlists.md`, `party.md`).
+(`shared-playlists.md`, `party.md`). A song streamed from the host is a `party:` row, opened and hinted
+through the `PartyStreaming` that `Together` holds and every playing `Sources` is made through, named by
+the host's tags and never saved or counted; a phone host serves its whole granted documents
+(`party.md`'s *A song the guest holds no copy of*). The test of two phones at one party starts a
+`resonate-server` on loopback in-process, so `resonate-server` and `tokio` are this crate's
+dev-dependencies (`dependencies.md`).
 
 ## Made for you
 

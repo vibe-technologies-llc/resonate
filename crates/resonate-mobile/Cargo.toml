@@ -57,8 +57,10 @@ resonate-words-build.workspace = true
 hdf5-writer.workspace = true
 image.workspace = true
 resonate-coreaudio.workspace = true
+resonate-server.workspace = true
 resonate-vault.workspace = true
 resonate-words-build.workspace = true
+tokio = { workspace = true, features = ["net", "rt-multi-thread"] }
 
 [lints.rust]
 unsafe_code = "allow"

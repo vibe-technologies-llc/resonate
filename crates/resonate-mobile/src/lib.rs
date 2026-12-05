@@ -41,6 +41,7 @@ mod organising;
 mod output;
 mod pacing;
 mod partials;
+mod party_streamed;
 mod playback;
 mod playlist_files;
 mod playlist_links;
@@ -242,6 +243,10 @@ fn row_being_opened(state: &PlayerState, rows: &QueueRows) -> Option<TrackId> {
 
 fn holds_a_place_to_seek(state: &PlayerState, rows: &QueueRows) -> bool {
     state.current.is_some() || row_being_opened(state, rows).is_some()
+}
+
+fn a_document(location: &MediaLocation) -> bool {
+    !served::Served::names(location) && !party_streamed::names(location)
 }
 
 fn place_saved(
@@ -782,7 +787,7 @@ impl MobilePlayer {
             let uris = queue
                 .rows
                 .iter()
-                .filter(|item| !served::Served::names(&item.location))
+                .filter(|item| a_document(&item.location))
                 .map(|item| document_uri(&item.location))
                 .collect::<Result<Vec<_>>>()?;
             let mut ids = self.catalog.ids_held_at(&uris)?.into_iter();
@@ -800,6 +805,9 @@ impl MobilePlayer {
             };
 
             let (kept, passed) = arranged.retained(|at, item| {
+                if party_streamed::names(&item.location) {
+                    return None;
+                }
                 if served::Served::names(&item.location) {
                     return Some(catalog::KeptRow::Served(catalog::KeptServed {
                         song: self.served.song_at(&item.location),
@@ -912,7 +920,7 @@ impl MobilePlayer {
     fn tracks_of_rows(&self, rows: &[&Arc<QueueItem>]) -> Result<Vec<Track>> {
         let uris = rows
             .iter()
-            .filter(|item| !served::Served::names(&item.location))
+            .filter(|item| a_document(&item.location))
             .map(|item| document_uri(&item.location))
             .collect::<Result<Vec<_>>>()?;
         let mut held = self.catalog.tracks_held_at(&uris)?.into_iter();
@@ -921,6 +929,8 @@ impl MobilePlayer {
             .map(|item| {
                 let mut track = if served::Served::names(&item.location) {
                     self.served.track_of(item)
+                } else if party_streamed::names(&item.location) {
+                    self.together.streamed_track(item)
                 } else {
                     held.next()
                         .flatten()
@@ -941,6 +951,9 @@ impl MobilePlayer {
 
         if served::Served::names(&item.location) {
             return Some(self.served.track_of(item));
+        }
+        if party_streamed::names(&item.location) {
+            return Some(self.together.streamed_track(item));
         }
 
         let uri = document_uri(&item.location).ok()?;

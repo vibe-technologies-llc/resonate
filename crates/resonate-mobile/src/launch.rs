@@ -75,21 +75,19 @@ impl MobilePlayer {
         let catalog = Arc::new(Catalog::open(&Path::new(folder).join("documents.sqlite"))?);
         let files = Arc::clone(&documents);
         let served = Arc::new(Served::default());
+        let together = Together::default();
 
-        let sources = Arc::new(
+        let sources = Arc::new(together.playing_from(
             GRANTED_SCHEMES.iter().try_fold(
-                served.sources(
-                    Sources::local()
-                        .spooling_under(Path::new(folder).to_path_buf())
-                        .hinted_by(Arc::new(Hinted::over(Arc::clone(&catalog)))),
-                ),
+                served.sources(Sources::local().spooling_under(Path::new(folder).to_path_buf())),
                 |sources, scheme| {
                     Ok::<_, Error>(
                         sources.and(Arc::new(GrantedFiles::new(Arc::clone(&documents), scheme)?)),
                     )
                 },
             )?,
-        );
+            Some(Arc::new(Hinted::over(Arc::clone(&catalog)))),
+        ));
         let routing = Arc::new(Routing::new());
         let kept = catalog.kept_zones()?;
 
@@ -136,7 +134,7 @@ impl MobilePlayer {
             tagging: Tagging::under(PathBuf::from(folder)),
             history_spool: crate::history::Spool::under(PathBuf::from(folder)),
             served,
-            together: Together::default(),
+            together,
             rendering,
             offered,
             releases: resonate_online::KeptRelease::in_folder(Path::new(folder)),

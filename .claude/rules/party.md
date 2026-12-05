@@ -7,6 +7,7 @@ paths:
   - "crates/resonate-engine/src/seat.rs"
   - "crates/resonate-ui/src/views/party.rs"
   - "crates/resonate-mobile/src/together.rs"
+  - "crates/resonate-mobile/src/party_streamed.rs"
 ---
 
 # Listening parties
@@ -117,7 +118,7 @@ nothing of another guest.
   `PartyStreams::streamed(row)` and `PartyFinder::streamed` with what it answers, for the song taken
   up and the songs found ahead alike, so the next songs are fetched before they are reached as the
   finder already looks ahead. `PartyFinder::streamed` and `PartySeat::served` answer none by default,
-  so a front end that implements neither sits the song out as before (the phones, until they do).
+  so a front end that implements neither sits the song out as before.
 - **Asking to be served.** The first time it needs a song, a guest says `PartySaid::WouldStream`
   (tag 8) to the host, and again after every `RoomWelcome` and to a host it newly hears from; the host
   answers that guest alone `PartySaid::Serving` (tag 9: a ticket, at most `CANDIDATES_TOLD_AT_MOST`
@@ -199,7 +200,9 @@ nothing of another guest.
   party knows it by (`Serving::follow`), and asks `PartySeat::served` for each newly named; the desktop
   serves only a whole file its sources keep on this device (`ZoneSeat::served`: no cue sheet's cut,
   no song played in place from a service, which would wait on the service and which the listener may
-  not pass on). A guest can therefore pull nothing of the catalog past the party's queue.
+  not pass on), and a phone the same (`PhoneSeat::served`: a granted document, whose provider says it
+  is kept on the device, read through the phone's `Documents` as playback reads it)
+  (`a_phone_host_serves_only_a_whole_file_kept_on_the_device_and_only_while_it_is_queued`). A guest can therefore pull nothing of the catalog past the party's queue.
 - **The guest keeps each song in memory, in blocks of 256 KiB**, fetched one range at a time by one
   task for the party: the song a reader waits on first, then the song read latest, then the rest in
   the party's order; within a song from where its reader stands to the end, then from the start. A
@@ -240,11 +243,26 @@ nothing of another guest.
   the gain it opened with; since the next songs are fetched ahead, they are usually whole, and
   studied, before they are reached. `PartyStreamed::held_whole` is a song already whole in memory,
   which a front end's tests hand its seat in place of a party.
-- **What the phones implement** (`resonate-mobile`'s `together.rs`): `PartyFinder::streamed`,
-  returning a row their engine opens through a `MediaProvider` over the `PartyStreamed` it was handed,
-  as `PartyStreamedFiles` does, and `PartySeat::served` over their own catalog's whole files; to study
-  a song once it is whole, the same wait and pass, with their `Hinting` answering the row from what
-  was studied.
+- **On the phones a streamed song is the same song played in place** (`resonate-mobile`'s
+  `party_streamed.rs`, the desktop's shape over the phones' seams): `Together` holds one
+  `PartyStreaming` for the phone's one party, and every playing `Sources` is made through it
+  (`PartyStreaming::playing_from`, at launch over the catalog's `Hinted`), so it opens a `party:` row
+  from the `PartyStreamed` the finder was handed and hints it from what was studied, behind the same
+  `PartyHinted`. A `Room` holds its `StreamedHere` behind its `Going`, so the seat puts its queue back
+  before the songs are let go. The finder's `PartyFinder::streamed` keeps the host's `PartySong` beside
+  the song, so the queue, the snapshot and the lock screen name a streamed row by the host's title,
+  artist, album and length (`PartyStreaming::track_of`), where a phone's other rows are named by its
+  catalog or a service; a `party:` row is never saved with the zone's queue (a guest that takes the
+  party over keeps such rows queued) nor counted as a listen, since no catalog row holds it
+  (`a_queue_holding_a_streamed_row_shows_it_by_the_hosts_names_and_saves_without_it`). The study is the
+  desktop's thread and pass, with no Game Mode to wait out. `ListeningParty.following` is
+  `PartyFollowing::InStepStreamed` while the song heard is the host's copy, which Android's and iOS's
+  party pages say (*In step with the host, hearing the host's copy*). Two phones in one process,
+  through a real server on loopback, prove it end to end: the guest queues both songs streamed, the
+  next whole before it is reached, studied and hinted, and nothing opens once it leaves
+  (`a_phone_guest_holding_no_copy_hears_the_host_phones_copy_and_the_next_fetched_ahead`,
+  `a_song_streamed_whole_is_studied_once_and_opens_hinted_with_its_peak_and_loudness`,
+  `nothing_measured_or_streamed_outlives_the_party`).
 
 ## Following
 

@@ -808,6 +808,7 @@
 "party.following.finding" = "Looking for this song";
 "party.following.host-paused" = "The host has paused";
 "party.following.in-step" = "In step with the host";
+"party.following.in-step-streamed" = "In step with the host, hearing the host's copy";
 "party.following.not-held" = "You don't have this song, so you sit it out";
 "party.following.sat-out" = "Paused here; press play to rejoin";
 "party.following.waiting" = "Waiting for the host to play something";

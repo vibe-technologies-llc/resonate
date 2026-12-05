@@ -340,10 +340,14 @@ impl Harness {
         } = Fixtures::made();
         let served = crate::served::Served::default();
         let files = Arc::clone(&documents);
+        let together = crate::together::Together::default();
 
-        let sources = Arc::new(served.sources(Sources::local().and(Arc::new(
-            GrantedFiles::new(documents, "content").expect("a granted provider"),
-        ))));
+        let sources = Arc::new(together.playing_from(
+            served.sources(Sources::local().and(Arc::new(
+                GrantedFiles::new(documents, "content").expect("a granted provider"),
+            ))),
+            None,
+        ));
 
         let kinds = rendering.kinds();
         let engines: Box<Engines> = {
@@ -378,7 +382,7 @@ impl Harness {
             tagging: crate::tagging::Tagging::under(std::env::temp_dir()),
             history_spool: crate::history::Spool::under(std::env::temp_dir()),
             served: Arc::new(served),
-            together: crate::together::Together::default(),
+            together,
             rendering,
             offered: Offered::on(folder.clone(), offering),
             releases: resonate_online::KeptRelease::in_folder(&folder),

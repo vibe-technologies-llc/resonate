@@ -1,6 +1,11 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    io::{self, SeekFrom},
+    sync::Arc,
+    time::Duration,
+};
 
 use parking_lot::Mutex;
+use resonate_codec::{Hinting, MediaStream, Sources};
 use resonate_core::{MediaLocation, QueueStamp, Recording, Resumable, Span, ZoneId};
 use resonate_engine::{Command, Moment, Placement, Player, QueueItem, Seat, Sounding, TakenUp};
 use resonate_providers::{PlaysInPlace, found_exactly};
@@ -8,8 +13,8 @@ use resonate_sync::{
     DeviceId, HOSTED_SERVER, LocalPlaylistId,
     party::{
         Going, Mine, Party, PartyChat, PartyFinder, PartyHanding, PartyReach, PartyReaction,
-        PartySeat, PartySettings, PartySong, PartyWantingASong, RequestId, SeatHeard, SeatTakenUp,
-        SittingOut, Standing, known_where_they_moved,
+        PartySeat, PartyServed, PartySettings, PartySong, PartyStreamed, PartyWantingASong,
+        RequestId, SeatHeard, SeatTakenUp, SittingOut, Standing, known_where_they_moved,
     },
     shared::{Invited, MemberId, SharedShown, SharedStanding, invitation_in},
 };
@@ -20,6 +25,7 @@ use crate::{
     catalog::Catalog,
     documents::{document_uri, location},
     error::SyncOp,
+    party_streamed::{PartyStreaming, StreamedHere},
     served,
     sync::{RECORDING_COLUMNS, Resolving, recording_at},
 };
@@ -83,6 +89,7 @@ pub enum PartyFollowing {
     SatOut,
     HostPaused,
     InStep,
+    InStepStreamed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -170,10 +177,26 @@ pub struct PartyClockApart {
 #[derive(Default)]
 pub(crate) struct Together {
     party: Mutex<Option<Room>>,
+    streaming: Arc<PartyStreaming>,
+}
+
+impl Together {
+    pub(crate) fn playing_from(
+        &self,
+        sources: Sources,
+        hinting: Option<Arc<dyn Hinting>>,
+    ) -> Sources {
+        self.streaming.playing_from(sources, hinting)
+    }
+
+    pub(crate) fn streamed_track(&self, item: &QueueItem) -> crate::Track {
+        self.streaming.track_of(item)
+    }
 }
 
 struct Room {
     going: Going,
+    _streamed: StreamedHere,
     zone: ZoneId,
     player: Arc<Player>,
     finder: Arc<Finder>,
@@ -190,12 +213,67 @@ struct PhoneSeat {
     seat: Seat,
     catalog: Arc<Catalog>,
     served: Arc<served::Served>,
+    sources: Arc<Sources>,
     up_next: Mutex<Option<UpNextCache>>,
+}
+
+struct ServedHere {
+    sources: Arc<Sources>,
+    location: MediaLocation,
+    open: Mutex<Option<Box<dyn MediaStream>>>,
+}
+
+impl ServedHere {
+    fn with_the_stream<T>(
+        &self,
+        reading: impl FnOnce(&mut dyn MediaStream) -> io::Result<T>,
+    ) -> io::Result<T> {
+        let mut open = self.open.lock();
+
+        if open.is_none() {
+            let media = self
+                .sources
+                .open(&self.location)
+                .map_err(io::Error::other)?;
+
+            *open = Some(media.stream);
+        }
+
+        let stream = open
+            .as_mut()
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+
+        reading(stream.as_mut()).inspect_err(|_| {
+            *open = None;
+        })
+    }
+}
+
+impl PartyServed for ServedHere {
+    fn size(&self) -> io::Result<u64> {
+        self.with_the_stream(|stream| {
+            stream
+                .byte_len()
+                .ok_or_else(|| io::Error::from(io::ErrorKind::Unsupported))
+        })
+    }
+
+    fn extension(&self) -> Option<String> {
+        self.location.extension().map(str::to_owned)
+    }
+
+    fn read_at(&self, offset: u64, into: &mut [u8]) -> io::Result<usize> {
+        self.with_the_stream(|stream| {
+            stream.seek(SeekFrom::Start(offset))?;
+            stream.read(into)
+        })
+    }
 }
 
 struct Finder {
     resolve: Resolving,
     services: Vec<Arc<dyn PlaysInPlace>>,
+    streaming: Arc<PartyStreaming>,
 }
 
 #[uniffi::export]
@@ -417,6 +495,23 @@ impl PartySeat for PhoneSeat {
             tracing::warn!(%error, "the queue from before a party was not put back");
         }
     }
+
+    fn served(&self, row: u64) -> Option<Arc<dyn PartyServed>> {
+        let queued = self.seat.player().queued();
+        let item = queued.rows.iter().find(|item| {
+            item.span.is_none() && QueueStamp::of([(&item.location, item.span)]).value() == row
+        })?;
+
+        if !self.sources.kept_on_this_device(&item.location) {
+            return None;
+        }
+
+        Some(Arc::new(ServedHere {
+            sources: Arc::clone(&self.sources),
+            location: item.location.clone(),
+            open: Mutex::new(None),
+        }))
+    }
 }
 
 impl PartyFinder for Finder {
@@ -444,6 +539,16 @@ impl PartyFinder for Finder {
             span: None,
             held: None,
         })
+    }
+
+    fn streamed(&self, song: &PartySong, streamed: PartyStreamed) -> Option<Resumable> {
+        self.streaming
+            .queued(song, streamed)
+            .map(|location| Resumable {
+                location,
+                span: None,
+                held: None,
+            })
     }
 }
 
@@ -667,6 +772,7 @@ impl MobilePlayer {
                 }
                 Standing::SittingOut(SittingOut::AskedTo) => PartyFollowing::SatOut,
                 Standing::HostPaused => PartyFollowing::HostPaused,
+                Standing::InStep if followed.streamed => PartyFollowing::InStepStreamed,
                 Standing::InStep => PartyFollowing::InStep,
             },
             song: shown.now.and_then(|now| now.song).map(|song| PartyRequest {
@@ -858,18 +964,22 @@ impl MobilePlayer {
             seat: Seat::on(Arc::clone(&player)),
             catalog: Arc::clone(&self.catalog),
             served: Arc::clone(&self.served),
+            sources: Arc::clone(&self.sources),
             up_next: Mutex::new(None),
         };
         let finder = Arc::new(Finder {
             resolve: self.syncing.resolver(),
             services: self.served.playing_services(),
+            streaming: Arc::clone(&self.together.streaming),
         });
+        let streamed = self.together.streaming.begun();
 
         let going = Going::begin(party, seat, Arc::clone(&finder))
             .map_err(|source| Error::sync(SyncOp::Start, source))?;
 
         *self.together.party.lock() = Some(Room {
             going,
+            _streamed: streamed,
             zone,
             player,
             finder,
@@ -1118,6 +1228,7 @@ mod tests {
             seat: Seat::on(Arc::clone(&player)),
             catalog: Arc::clone(&harness.player.catalog),
             served: Arc::clone(&harness.player.served),
+            sources: Arc::clone(&harness.player.sources),
             up_next: Mutex::new(None),
         };
         let rows = [
@@ -1164,6 +1275,333 @@ mod tests {
         assert_eq!(moved, vec![(known[1], known_now[1])]);
         assert!(asked.is_empty());
         assert_eq!(queued, [harness.song('b').uri.clone(), moved_to]);
+    }
+
+    fn a_seat_on(harness: &crate::harness::Harness) -> PhoneSeat {
+        PhoneSeat {
+            seat: Seat::on(harness.player.playing.player().expect("an open player")),
+            catalog: Arc::clone(&harness.player.catalog),
+            served: Arc::clone(&harness.player.served),
+            sources: Arc::clone(&harness.player.sources),
+            up_next: Mutex::new(None),
+        }
+    }
+
+    fn stamp_of(location: &MediaLocation, span: Option<resonate_core::FrameSpan>) -> u64 {
+        QueueStamp::of([(location, span)]).value()
+    }
+
+    #[test]
+    fn a_phone_host_serves_only_a_whole_file_kept_on_the_device_and_only_while_it_is_queued() {
+        let harness = crate::harness::Harness::new();
+        let seat = a_seat_on(&harness);
+        let player = seat.seat.player();
+        let whole = location(&harness.song('b').uri).expect("a document");
+        let cut_from = location(&harness.song('c').uri).expect("a document");
+        let cut = resonate_core::FrameSpan::between(
+            resonate_core::Frames(0),
+            resonate_core::Frames(4_410),
+        );
+        let played_in_place =
+            MediaLocation::from_uri("subsonic:track/x").expect("a song played in place");
+        let not_queued = location(&harness.song('d').uri).expect("a document");
+        let first = resonate_engine::unclaimed_id(std::iter::empty());
+        let ids: Vec<resonate_core::TrackId> = (0..3)
+            .map(|nth| resonate_core::TrackId::new(first.get() - nth).expect("an identity"))
+            .collect();
+
+        player
+            .request(Command::Insert {
+                items: vec![
+                    QueueItem::whole(ids[0], whole.clone()),
+                    QueueItem {
+                        id: ids[1],
+                        location: cut_from.clone(),
+                        span: Some(cut),
+                    },
+                    QueueItem::whole(ids[2], played_in_place.clone()),
+                ],
+                at: Placement::Queued,
+                play: false,
+            })
+            .expect("the songs sent")
+            .wait_for(crate::harness::SETTLED_WITHIN)
+            .expect("the songs queued");
+
+        let served = seat
+            .served(stamp_of(&whole, None))
+            .expect("a whole document is served");
+        let file = std::fs::read(harness.folder.join("b.wav")).expect("the file");
+        let mut head = vec![0; 64];
+
+        let read = served.read_at(8, &mut head).expect("a range read");
+
+        assert_eq!(served.size().expect("its size"), file.len() as u64);
+        assert_eq!(served.extension().as_deref(), Some("wav"));
+        assert_eq!(&head[..read], &file[8..8 + read]);
+        assert!(seat.served(stamp_of(&cut_from, Some(cut))).is_none());
+        assert!(seat.served(stamp_of(&cut_from, None)).is_none());
+        assert!(seat.served(stamp_of(&played_in_place, None)).is_none());
+        assert!(seat.served(stamp_of(&not_queued, None)).is_none());
+    }
+
+    #[test]
+    fn a_queue_holding_a_streamed_row_shows_it_by_the_hosts_names_and_saves_without_it() {
+        let harness = crate::harness::Harness::new();
+        let streaming = Arc::clone(&harness.player.together.streaming);
+        let _here = streaming.begun();
+        let player = harness.player.playing.player().expect("an open player");
+        let song = PartySong {
+            row: 41,
+            recording: Recording {
+                mbid: None,
+                title: "Lamplight".to_owned(),
+                artist: "The Host's Band".to_owned(),
+                album: String::new(),
+                length: Some(Duration::from_secs(2)),
+            },
+            isrc: None,
+        };
+
+        let streamed = streaming
+            .queued(
+                &song,
+                PartyStreamed::held_whole(41, Some("wav".to_owned()), &crate::harness::silence()),
+            )
+            .expect("queued at the party");
+        let first = resonate_engine::unclaimed_id(std::iter::empty());
+        let ids: Vec<resonate_core::TrackId> = (0..3)
+            .map(|nth| resonate_core::TrackId::new(first.get() - nth).expect("an identity"))
+            .collect();
+
+        player
+            .request(Command::Insert {
+                items: vec![
+                    QueueItem::whole(ids[0], location(&harness.song('b').uri).expect("a song")),
+                    QueueItem::whole(ids[1], streamed),
+                    QueueItem::whole(ids[2], location(&harness.song('c').uri).expect("a song")),
+                ],
+                at: Placement::Queued,
+                play: false,
+            })
+            .expect("the songs sent")
+            .wait_for(crate::harness::SETTLED_WITHIN)
+            .expect("the songs queued");
+
+        let shown: Vec<(String, String)> = harness
+            .player
+            .queue()
+            .expect("the queue shown")
+            .into_iter()
+            .map(|track| (track.title, track.artist))
+            .collect();
+
+        harness.player.save().expect("the queue saved");
+
+        let kept = harness
+            .player
+            .saved_resumption(ZoneId::FIRST)
+            .expect("the kept queue read")
+            .expect("a kept queue");
+        let kept: Vec<String> = kept
+            .rows
+            .iter()
+            .map(|row| document_uri(&row.location).expect("a document"))
+            .collect();
+
+        assert_eq!(
+            shown[1],
+            ("Lamplight".to_owned(), "The Host's Band".to_owned())
+        );
+        assert_eq!(shown.len(), 3);
+        assert_eq!(
+            kept,
+            [harness.song('b').uri.clone(), harness.song('c').uri.clone()]
+        );
+    }
+
+    struct Hosted {
+        _runtime: tokio::runtime::Runtime,
+        address: std::net::SocketAddr,
+    }
+
+    fn a_server_on_loopback() -> Hosted {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let listener = runtime
+            .block_on(tokio::net::TcpListener::bind((
+                std::net::Ipv4Addr::LOCALHOST,
+                0,
+            )))
+            .expect("listening");
+        let address = listener.local_addr().expect("an address");
+        let server = resonate_server::Server::new(
+            resonate_server::Store::in_memory().expect("a store"),
+            resonate_server::Limits::default(),
+        );
+
+        runtime.spawn(server.serve_web(listener, None));
+
+        Hosted {
+            _runtime: runtime,
+            address,
+        }
+    }
+
+    fn a_party_at(server: std::net::SocketAddr, name: &str) -> PartySettings {
+        PartySettings {
+            server: format!("ws://{server}"),
+            trusted: None,
+            name: name.to_owned(),
+            now_nanos: Arc::new(|| Moment::now().nanos()),
+            time_server: None,
+        }
+    }
+
+    const STREAMED_WITHIN: Duration = Duration::from_secs(30);
+
+    fn until(what: &str, reached: impl Fn() -> bool) {
+        let began = std::time::Instant::now();
+
+        while !reached() {
+            assert!(began.elapsed() < STREAMED_WITHIN, "{what}");
+
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn a_song_only_the_host_holds(
+        host: &crate::harness::Harness,
+        name: &str,
+        level: i16,
+        samples: usize,
+    ) -> (crate::Track, Vec<u8>) {
+        let bytes = crate::room::wave(&vec![level; samples]);
+
+        std::fs::write(host.folder.join(format!("{name}.wav")), &bytes).expect("a song");
+
+        let track = host
+            .player
+            .index_document(
+                format!("{}{name}.wav", crate::harness::FOLDER),
+                format!("{name}.wav"),
+            )
+            .expect("an indexed song");
+
+        (track, bytes)
+    }
+
+    fn streamed_row_of(track: &crate::Track) -> u64 {
+        track
+            .uri
+            .strip_prefix("party:")
+            .and_then(|key| key.split_once('.'))
+            .and_then(|(row, _)| row.parse().ok())
+            .expect("a row streamed at the party")
+    }
+
+    #[test]
+    fn a_phone_guest_holding_no_copy_hears_the_host_phones_copy_and_the_next_fetched_ahead() {
+        let server = a_server_on_loopback();
+        let host = crate::harness::Harness::sounding();
+        let guest = crate::harness::Harness::sounding();
+        let (lamplight, lamplight_bytes) =
+            a_song_only_the_host_holds(&host, "lamplight", 1_000, 144_000);
+        let (ember, ember_bytes) = a_song_only_the_host_holds(&host, "ember", -2_000, 96_000);
+
+        host.player
+            .load(vec![lamplight.id, ember.id], 0, true)
+            .expect("the host's songs loaded");
+        host.settled(|snapshot| snapshot.current.is_some());
+
+        let hosting = Party::host(a_party_at(server.address, "Host")).expect("a host");
+        let code = hosting.shown().code;
+
+        host.player.party_seated(hosting).expect("the host seated");
+        guest
+            .player
+            .party_seated(Party::join(a_party_at(server.address, "Guest"), &code).expect("joins"))
+            .expect("the guest seated");
+
+        let titles = || -> Vec<String> {
+            guest
+                .player
+                .queue()
+                .expect("the guest's queue")
+                .into_iter()
+                .map(|track| track.title)
+                .collect()
+        };
+
+        until("the guest to queue the host's songs streamed", || {
+            titles() == [lamplight.title.clone(), ember.title.clone()]
+        });
+
+        let queued = guest.player.queue().expect("the guest's queue");
+        let playing = guest.settled(|snapshot| {
+            snapshot
+                .current
+                .as_ref()
+                .is_some_and(|track| track.uri.starts_with("party:"))
+        });
+        let next_row = streamed_row_of(&queued[1]);
+        let streaming = Arc::clone(&guest.player.together.streaming);
+
+        until("the next song to be fetched ahead of reaching it", || {
+            streaming
+                .held(next_row)
+                .is_some_and(|streamed| streamed.whole())
+        });
+        until("the next song to be studied once whole and hinted", || {
+            guest
+                .player
+                .sources
+                .hints(
+                    &MediaLocation::from_uri(&queued[1].uri).expect("a streamed location"),
+                    None,
+                )
+                .true_peak
+                .is_some()
+        });
+        until("the guest to say it hears the host's copy", || {
+            guest
+                .player
+                .party_shown()
+                .is_some_and(|party| party.following == PartyFollowing::InStepStreamed)
+        });
+
+        let heard: Vec<Vec<u8>> = queued
+            .iter()
+            .map(|track| {
+                let mut bytes = Vec::new();
+
+                guest
+                    .player
+                    .sources
+                    .open(&MediaLocation::from_uri(&track.uri).expect("a streamed location"))
+                    .expect("the streamed song opened")
+                    .stream
+                    .read_to_end(&mut bytes)
+                    .expect("the streamed song read");
+                bytes
+            })
+            .collect();
+
+        assert!(queued.iter().all(|track| track.uri.starts_with("party:")));
+        assert_eq!(
+            playing.current.map(|track| track.title),
+            Some(lamplight.title.clone())
+        );
+        assert_eq!(heard, [lamplight_bytes, ember_bytes]);
+
+        guest.player.party_leave();
+
+        let gone = MediaLocation::from_uri(&queued[0].uri).expect("a streamed location");
+
+        assert!(guest.player.sources.open(&gone).is_err());
+        assert!(streaming.held(next_row).is_none());
     }
 
     #[test]

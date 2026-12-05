@@ -889,7 +889,9 @@ impl MobilePlayer {
                 let began = now.saturating_sub(played.heard.as_secs() as i64);
                 let heard_ms = milliseconds(played.heard).min(i64::MAX as u64) as i64;
 
-                let inserted = if crate::served::Served::names(&played.location) {
+                let inserted = if crate::party_streamed::names(&played.location) {
+                    Ok(0)
+                } else if crate::served::Served::names(&played.location) {
                     connection.execute(
                         "INSERT INTO listens(track, began, heard_ms, counted, served) VALUES (NULL, ?2, ?3, 1, ?1)",
                         params![played.location.to_uri(), began, heard_ms],

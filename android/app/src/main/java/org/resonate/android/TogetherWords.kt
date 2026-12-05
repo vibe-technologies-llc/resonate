@@ -55,6 +55,7 @@ object TogetherWords {
                 PartyFollowing.SAT_OUT -> R.string.together_following_sat_out
                 PartyFollowing.HOST_PAUSED -> R.string.together_following_host_paused
                 PartyFollowing.IN_STEP -> R.string.together_following_in_step
+                PartyFollowing.IN_STEP_STREAMED -> R.string.together_following_in_step_streamed
             }
         )
 

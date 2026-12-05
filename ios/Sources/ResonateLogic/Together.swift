@@ -104,6 +104,7 @@ public enum PartyWords {
         case .satOut: said("party.following.sat-out")
         case .hostPaused: said("party.following.host-paused")
         case .inStep: said("party.following.in-step")
+        case .inStepStreamed: said("party.following.in-step-streamed")
         }
     }
 

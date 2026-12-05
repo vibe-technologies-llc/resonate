@@ -89,6 +89,7 @@ class TogetherWordsTest {
                 PartyFollowing.SAT_OUT to "Paused here; press play to rejoin",
                 PartyFollowing.HOST_PAUSED to "The host has paused",
                 PartyFollowing.IN_STEP to "In step with the host",
+                PartyFollowing.IN_STEP_STREAMED to "In step with the host, hearing the host's copy",
             )
 
         said.forEach { (following, sentence) ->

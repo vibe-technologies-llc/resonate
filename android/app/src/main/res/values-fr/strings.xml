@@ -72,6 +72,7 @@
     <string name="together_following_sat_out">Paused ici; appuyez sur le jeu pour rejoindre</string>
     <string name="together_following_host_paused">L’hôte s’est arrêté</string>
     <string name="together_following_in_step">En phase avec l’hôte</string>
+    <string name="together_following_in_step_streamed">En phase avec l’hôte, en écoutant sa copie</string>
     <string name="together_hosting">Vous hébergez</string>
     <string name="together_round_trip">Le serveur répond en %1$d ms</string>
     <string name="together_apart">Votre horloge est %1$s ms de l’hôte</string>

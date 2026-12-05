@@ -106,15 +106,13 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## Sync and together
-- [M · 0.20.0] A guest on a phone who holds no copy of a song still sits it out, and a phone hosting
-  serves none: the desktop streams the host's copy and studies it once whole (`party.md`'s *A song the
-  guest holds no copy of*), and its list of what a phone implements (`PartyFinder::streamed`,
-  `PartySeat::served`, holding `PartyStreams`) is not yet written in `resonate-mobile`'s `together.rs`
-  and the two apps; nor does a phone's party learn its public address from the STUN server its sync
-  names (`Party::learn_the_public_address_from`), so a phone behind address translation is never
-  punched to
 - [M · 0.20.0] Only the host serves a party's songs, and only whole local files: a song the host plays
   from a service or as a cue sheet's cut, or one only another guest holds, is still sat out
+- [S · 0.20.0] A song streamed to a phone guest shows the host's title, artist, album and length but
+  no cover or lyrics: the phones' cover and lyric panes read the catalog or a service, never a streamed
+  row's head, as the desktop's probe does
+- [S · 0.20.0] A phone's party never learns its public address from the STUN server its sync names
+  (`Party::learn_the_public_address_from`), so a phone behind address translation is never punched to
 
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:
