@@ -584,6 +584,16 @@
     <string name="analysis_metric_clipped_some">À pleine échelle</string>
     <string name="analysis_metric_bits_in_use">Bits en usage</string>
     <string name="analysis_metric_bits_in_use_detail">Profondeur réelle des échantillons</string>
+    <string name="feel_heading">Ressenti</string>
+    <string name="feel_tempo">Tempo</string>
+    <string name="feel_tempo_detail">La pulsation entendue au fil du morceau</string>
+    <string name="feel_beats_a_minute">%1$d BPM</string>
+    <string name="feel_key">Tonalité</string>
+    <string name="feel_key_detail">%1$s sur la roue Camelot, sûr à %2$d %%</string>
+    <string name="feel_key_heard">%1$s · %2$s, sûr à %3$d %%</string>
+    <string name="feel_energy">Énergie</string>
+    <string name="feel_energy_detail">D’après son volume et la fréquence des attaques</string>
+    <string name="feel_energy_out_of_ten">%1$d sur 10</string>
     <string name="song_detail_container">Conteneur</string>
     <string name="song_detail_codec">Codec</string>
     <string name="song_detail_sample_format">Format de l’échantillon</string>

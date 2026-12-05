@@ -263,6 +263,13 @@
 "favourites.remove.failed" = "Could not remove this song from favourites: %@";
 "favourites.search.prompt" = "Search favourites";
 "favourites.title" = "Favourites";
+"feel.energy" = "Energy";
+"feel.energy.value" = "%d out of 10";
+"feel.heading" = "Feel";
+"feel.key" = "Key";
+"feel.key.value" = "%1$@ · %2$@, %3$d%% sure";
+"feel.tempo" = "Tempo";
+"feel.tempo.value" = "%d BPM";
 "filter.album" = "Album";
 "filter.any" = "Any";
 "filter.artist" = "Artist";

@@ -14,6 +14,7 @@ import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.AnalysisReport
 import org.resonate.android.nativecore.Inspector
+import org.resonate.android.nativecore.SongFeel
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.clock
 
@@ -116,6 +117,50 @@ fun metricsOf(words: Words, report: AnalysisReport): List<Metric> =
                 words.string(R.string.unit_bits, it.toInt()),
                 words.string(R.string.analysis_metric_bits_in_use_detail),
             )
+        },
+    )
+
+val SongFeel.isHeard: Boolean
+    get() = beatsAMinute != null || key != null || energyOutOfTen != null
+
+fun feelMetrics(words: Words, feel: SongFeel): List<Metric> =
+    listOfNotNull(
+        feel.beatsAMinute?.let {
+            Metric(
+                words.string(R.string.feel_tempo),
+                words.string(R.string.feel_beats_a_minute, it.toInt()),
+                words.string(R.string.feel_tempo_detail),
+            )
+        },
+        feel.key?.let {
+            Metric(
+                words.string(R.string.feel_key),
+                it.name,
+                words.string(R.string.feel_key_detail, it.camelot, it.surePercent.toInt()),
+            )
+        },
+        feel.energyOutOfTen?.let {
+            Metric(
+                words.string(R.string.feel_energy),
+                words.string(R.string.feel_energy_out_of_ten, it.toInt()),
+                words.string(R.string.feel_energy_detail),
+            )
+        },
+    )
+
+fun feelDetails(words: Words, feel: SongFeel?): List<Detail> =
+    listOfNotNull(
+        feel?.beatsAMinute?.let {
+            Detail(words.string(R.string.feel_tempo), words.string(R.string.feel_beats_a_minute, it.toInt()))
+        },
+        feel?.key?.let {
+            Detail(
+                words.string(R.string.feel_key),
+                words.string(R.string.feel_key_heard, it.name, it.camelot, it.surePercent.toInt()),
+            )
+        },
+        feel?.energyOutOfTen?.let {
+            Detail(words.string(R.string.feel_energy), words.string(R.string.feel_energy_out_of_ten, it.toInt()))
         },
     )
 

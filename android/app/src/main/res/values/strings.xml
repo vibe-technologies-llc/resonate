@@ -584,6 +584,16 @@
     <string name="analysis_metric_clipped_some">At full scale</string>
     <string name="analysis_metric_bits_in_use">Bits in use</string>
     <string name="analysis_metric_bits_in_use_detail">Depth the samples actually reach</string>
+    <string name="feel_heading">Feel</string>
+    <string name="feel_tempo">Tempo</string>
+    <string name="feel_tempo_detail">The pulse heard through the song</string>
+    <string name="feel_beats_a_minute">%1$d BPM</string>
+    <string name="feel_key">Key</string>
+    <string name="feel_key_detail">%1$s on the Camelot wheel, %2$d%% sure</string>
+    <string name="feel_key_heard">%1$s · %2$s, %3$d%% sure</string>
+    <string name="feel_energy">Energy</string>
+    <string name="feel_energy_detail">From its loudness and how often notes strike</string>
+    <string name="feel_energy_out_of_ten">%1$d out of 10</string>
     <string name="song_detail_container">Container</string>
     <string name="song_detail_codec">Codec</string>
     <string name="song_detail_sample_format">Sample format</string>

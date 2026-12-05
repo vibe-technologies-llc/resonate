@@ -263,6 +263,13 @@
 "favourites.remove.failed" = "Impossible de supprimer cette chanson des favoris : %@";
 "favourites.search.prompt" = "Rechercher les favoris";
 "favourites.title" = "Favoris";
+"feel.energy" = "Énergie";
+"feel.energy.value" = "%d sur 10";
+"feel.heading" = "Ressenti";
+"feel.key" = "Tonalité";
+"feel.key.value" = "%1$@ · %2$@, sûr à %3$d %%";
+"feel.tempo" = "Tempo";
+"feel.tempo.value" = "%d BPM";
 "filter.album" = "Album";
 "filter.any" = "Toutes";
 "filter.artist" = "Artiste";

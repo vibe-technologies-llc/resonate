@@ -172,12 +172,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 ## Listening history
 
 ## Identification
-- [M · 0.20.0] The phones never show the tempo, key and energy they keep: their search, smart
-  playlists and suggestions read them, but no song's details nor the analysis pane says them, as the
-  desktop's *FEEL* section and inspector do
-- [S · 0.20.0] A phone measures no feel alone: a study it kept before its catalog kept the feel stays
-  unfelt until another device tells it one or the analysis pane is opened on the song, where the
-  desktop measures it alone in the background (`felt_now`)
 - [S · 0.21.0] A feel or band peaks measured alone after their study keep the study's `studied`
   stamp, so a device paired before is never told them and measures its own; only a device pairing
   afresh is told

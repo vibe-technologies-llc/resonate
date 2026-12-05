@@ -1041,6 +1041,12 @@ summary studies are persisted. A `Watch` cancels decoding. The live visualizer s
 engine tap only while visible and samples on a worker; it never involves Kotlin in the callback.
 The inspector probes the original document and displays both technical and tagged metadata; each
 Details page reads its own (`InspectorState`), offering *Try again* where the file could not be read.
+**The feel is said where it is known**: Details puts a *Feel* section after *Audio*
+(`feelDetails`: *126 BPM*, *A minor · 8A, 70% sure*, *6 out of 10*) and the analysis pane a *Feel*
+grid after *Levels* (`feelMetrics`, the key's Camelot form and certainty under its name), each row
+only for a figure heard and the section only where one was (`SongFeel.isHeard`), never a blank row
+(`aSongsFeelIsSaidAsItsTempoKeyAndEnergy`, `theAnalysisSaysTheFeelItMeasuredWithWhatEachFigureMeans`,
+`aFeelNeverMeasuredOrNeverHeardSaysNothing`).
 The analysis pane shows the pass running only for the song it was started on (`analysisTrack`), and
 the lyrics view keeps the sheet it was given for its song, asking again only where the shared sheet
 moved to another song before it saw one. **A lookup that throws is not asked again by itself**:
@@ -1453,11 +1459,20 @@ the doubled wait its misses earned.
 
 **The pass studies and recognises beside it** when it is given an AcoustID key
 (`EnrichmentOptions::acoustid_key`, the key both phones keep encrypted and read at each start; a blank key
-studies, measures bands and recognises nothing, so a phone with no key never decodes its library in the background, and
+studies, measures bands, feels and recognises nothing, so a phone with no key never decodes its library in the background, and
 saving a key starts a pass). `resonate-study` is one thread (the desktop's pool is half the cores; a phone
 keeps one) over `tracks_to_hear`: visible documents with no `studies.agreement`, and those studied under this
 `JUDGED_UNDER` keeping a print with no `recognised` (every visible one under
-`refresh`), cut to `at_most`, downloads first and then in id order. A song whose study keeps a print
+`refresh`), cut to `at_most`, downloads first and then in id order. Before them it measures the
+bands of a study kept without them (`measure_the_unmeasured`, `eq.md`) and then the tempo, key and
+energy of one kept unfelt (`feel_the_unfelt` over `Catalog::feel_to_measure`: every visible document
+whose study was felt under no `FELT_UNDER` or another, cut to `at_most`), one `resonate_analysis::feel`
+decode each, stopped as a study is; a file that will not decode is noted in `unstudied` as a failed
+study is, and one out of reach is left owed. The feel kept is read at once by search, smart playlists,
+the mixes and the details (`mobile.md`)
+(`a_study_kept_before_the_feel_is_felt_alone_by_the_pass_and_searched_at_once`,
+`a_pass_without_a_recognition_key_leaves_an_unfelt_study_unfelt`,
+`a_feel_that_cannot_be_measured_is_skipped_until_refresh_and_a_stopped_one_keeps_nothing`). A song whose study keeps a print
 (`kept_print`, its own or one landed from another device) is not decoded again; any other is studied by `resonate_analysis::study` (one decode, the
 levels, verdict and print, stopped within a decode by `stop_enrichment` through `Hearing`, on the background crew unless `EnrichmentOptions::hurried` asks otherwise, `analysis.md`), kept with its print through
 `keep_studied`. The print is then asked of `AcoustId` over the pass's yielding client through

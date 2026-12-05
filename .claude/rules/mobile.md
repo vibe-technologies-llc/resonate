@@ -784,9 +784,24 @@ weigh; the ledger still passes it on in its snapshot.
   of range is settled and written nowhere, and a copy not yet studied takes nothing
   (`the_feel_of_a_study_lands_on_every_studied_copy_of_the_same_file_and_never_over_a_feel_held`,
   `a_feel_of_another_encode_another_method_or_a_figure_out_of_range_is_written_nowhere`,
-  `the_feel_a_phone_measured_is_listed_beside_its_study_with_the_file_it_measured`). A phone does not
-  measure the feel alone for a study it kept before the step (`FEATURES.md`): such a study takes one
-  a device tells, or the one the analysis pane measures when it is opened on the song.
+  `the_feel_a_phone_measured_is_listed_beside_its_study_with_the_file_it_measured`). **A study kept
+  unfelt is felt alone, as the desktop's `felt_now` does**: a study kept before the step, or felt
+  under another `FELT_UNDER`, is measured by the pass's study thread (`feel_the_unfelt`, `android.md`'s
+  *The pass studies and recognises beside it*) through `resonate_analysis::feel` and written by
+  `keep_feel`, which leaves every other figure of the study and its `studied` stamp where they stood;
+  so `feel_to_share` lists it from then on to a device whose mark is older than that stamp, and a
+  device told the study before is not told the feel (`FEATURES.md`)
+  (`a_study_kept_unfelt_is_felt_alone_and_then_listed_beside_it_with_the_file_it_measured`).
+  **What the phones show of it** is `SongFeel`, carried by the `Inspector` a song's details read
+  (`Catalog::feel_kept`, nothing where the study was never felt) and by the `AnalysisReport` the
+  analysis pane draws (the feel its study measured): the tempo as whole beats
+  (`Tempo::whole_beats`), the key as `HeardKey` (its name said by core's catalog in the language
+  spoken, so a phone never spells a key itself, its Camelot form and `Tonality::sure_percent`) and
+  the energy as `Energy::on_a_scale_of_ten`, each absent where it was not heard
+  (`the_details_say_the_feel_a_study_kept_and_nothing_where_none_was_felt`,
+  `a_feel_heard_without_a_tempo_or_a_key_hands_the_phones_only_what_was_heard`,
+  `the_analysis_pane_says_the_feel_it_measured_and_the_details_then_say_the_same`). The figures'
+  words (*BPM*, *out of 10*, *sure*) are each phone's own (`android.md`, `ios.md`).
   (`a_study_lands_on_every_copy_that_is_the_same_file_and_on_no_other_encode`,
   `a_study_of_another_encode_another_length_or_another_rate_is_never_written`,
   `a_study_never_lands_over_one_at_this_judgement_but_replaces_one_of_another`,

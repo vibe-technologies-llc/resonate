@@ -373,8 +373,12 @@ pub struct Tonality {
 }
 
 impl Tonality {
+    pub fn sure_percent(self) -> u8 {
+        (self.confidence.clamp(0.0, 1.0) * PERCENT).round() as u8
+    }
+
     pub fn confidence_said(self) -> String {
-        words::feel::sure((self.confidence.clamp(0.0, 1.0) * PERCENT).round() as u8)
+        words::feel::sure(self.sure_percent())
     }
 }
 

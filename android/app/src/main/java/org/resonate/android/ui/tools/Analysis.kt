@@ -240,6 +240,12 @@ private fun LazyListScope.reportItems(report: AnalysisReport) {
         SectionHeader(stringResource(R.string.analysis_levels))
         MetricGrid(metricsOf(words(), report))
     }
+    if (report.feel.isHeard) {
+        item(key = "feel") {
+            SectionHeader(stringResource(R.string.feel_heading))
+            MetricGrid(feelMetrics(words(), report.feel))
+        }
+    }
     if (report.findings.isNotEmpty()) {
         item(key = "findings") { SectionHeader(stringResource(R.string.analysis_findings)) }
         itemsIndexed(report.findings, key = { index, _ -> "finding-$index" }) { _, finding ->

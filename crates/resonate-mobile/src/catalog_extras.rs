@@ -8,7 +8,7 @@ use resonate_analysis::{
     Cut, FELT_UNDER, JUDGED_UNDER, LossyGuess, Loudest, Study,
 };
 use resonate_codec::{MediaInfo, Scanned};
-use resonate_core::{Calendar, Chromaprint, Feel};
+use resonate_core::{Calendar, Chromaprint, Energy, Feel, MusicalKey, Tempo, Tonality};
 use resonate_library::{Agreement, HeardAs, LyricsAhead};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
@@ -64,6 +64,27 @@ impl FeltColumns {
             musical_key: feel.key.map(|heard| i64::from(heard.key.code())),
             key_confidence: feel.key.map(|heard| f64::from(heard.confidence)),
             energy: feel.energy.map(|energy| f64::from(energy.fraction())),
+        }
+    }
+
+    fn feel(self) -> Feel {
+        let key = match (self.musical_key, self.key_confidence) {
+            (Some(code), Some(confidence)) => u8::try_from(code)
+                .ok()
+                .and_then(MusicalKey::from_code)
+                .map(|key| Tonality {
+                    key,
+                    confidence: confidence as f32,
+                }),
+            _ => None,
+        };
+
+        Feel {
+            tempo: self.tempo.and_then(|bpm| Tempo::from_bpm(bpm as f32)),
+            key,
+            energy: self
+                .energy
+                .and_then(|fraction| Energy::from_fraction(fraction as f32)),
         }
     }
 }
@@ -709,6 +730,79 @@ impl Catalog {
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
         Ok(landed > 0)
+    }
+
+    pub(crate) fn feel_to_measure(&self, refresh: bool) -> Result<Vec<(u64, String)>> {
+        let connection = self.0.lock();
+        let read_error = |source| Error::store(StoreOp::Read, source);
+
+        let mut statement = connection
+            .prepare_cached(
+                "SELECT d.id, d.uri FROM documents d JOIN studies s ON s.track = d.id
+                 WHERE d.missing = 0 AND coalesce(s.felt_under, -1) != ?1
+                 AND (?2 OR NOT EXISTS (SELECT 1 FROM unstudied u
+                     WHERE u.track = d.id AND u.under = ?3))
+                 ORDER BY d.id",
+            )
+            .map_err(read_error)?;
+        statement
+            .query_map(
+                params![i64::from(FELT_UNDER), refresh, JUDGED_UNDER],
+                |row| Ok((row.get::<_, i64>(0)? as u64, row.get::<_, String>(1)?)),
+            )
+            .map_err(read_error)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(read_error)
+    }
+
+    pub(crate) fn keep_feel(&self, id: u64, feel: &Feel) -> Result<()> {
+        let felt = FeltColumns::of(feel);
+        let connection = self.0.lock();
+
+        connection
+            .execute(
+                "UPDATE studies
+                    SET felt_under = ?2, tempo = ?3, musical_key = ?4, key_confidence = ?5,
+                        energy = ?6
+                  WHERE track = ?1 AND coalesce(felt_under, -1) != ?2",
+                params![
+                    id as i64,
+                    i64::from(FELT_UNDER),
+                    felt.tempo,
+                    felt.musical_key,
+                    felt.key_confidence,
+                    felt.energy
+                ],
+            )
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+        connection
+            .execute("DELETE FROM unstudied WHERE track = ?1", [id as i64])
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+        Ok(())
+    }
+
+    pub(crate) fn feel_kept(&self, id: u64) -> Result<Feel> {
+        let read_error = |source| Error::store(StoreOp::Read, source);
+
+        let kept = self
+            .0
+            .lock()
+            .query_row(
+                "SELECT tempo, musical_key, key_confidence, energy FROM studies
+                  WHERE track = ?1 AND felt_under IS NOT NULL",
+                [id as i64],
+                |row| {
+                    Ok(FeltColumns {
+                        tempo: row.get(0)?,
+                        musical_key: row.get(1)?,
+                        key_confidence: row.get(2)?,
+                        energy: row.get(3)?,
+                    })
+                },
+            )
+            .optional()
+            .map_err(read_error)?;
+        Ok(kept.map(FeltColumns::feel).unwrap_or_default())
     }
 
     pub(crate) fn note_unstudied(&self, id: u64) -> Result<()> {

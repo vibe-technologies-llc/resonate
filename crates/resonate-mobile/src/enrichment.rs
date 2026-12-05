@@ -1371,6 +1371,56 @@ fn measure_the_unmeasured(
     }
 }
 
+pub(crate) fn feel_the_unfelt(
+    catalog: &Catalog,
+    sources: &Sources,
+    watch: &dyn Watching,
+    at_most: Option<usize>,
+    refresh: bool,
+) {
+    let mut owed = match catalog.feel_to_measure(refresh) {
+        Ok(owed) => owed,
+        Err(error) => {
+            tracing::warn!(%error, "the studies owed their tempo and key could not be read");
+            return;
+        }
+    };
+
+    if let Some(at_most) = at_most {
+        owed.truncate(at_most);
+    }
+
+    for (track, uri) in owed {
+        if watch.stopped() {
+            return;
+        }
+
+        let at = match location(&uri) {
+            Ok(at) => at,
+            Err(error) => {
+                tracing::debug!(%error, track, "a study's document has no location to feel");
+                continue;
+            }
+        };
+        match resonate_analysis::feel(sources, &at, None, watch) {
+            Ok(feel) => {
+                if let Err(error) = catalog.keep_feel(track, &feel) {
+                    tracing::warn!(%error, track, "a study's tempo and key were not kept");
+                }
+            }
+            Err(resonate_analysis::Error::Stopped) => return,
+            Err(error) => {
+                tracing::debug!(%error, track, "a study's tempo and key could not be measured");
+                if !error.is_out_of_reach()
+                    && let Err(error) = catalog.note_unstudied(track)
+                {
+                    tracing::warn!(%error, track, "a failed tempo and key measurement was not kept");
+                }
+            }
+        }
+    }
+}
+
 fn hear_the_due(
     catalog: &Catalog,
     sources: &Sources,
@@ -1385,6 +1435,7 @@ fn hear_the_due(
     };
 
     measure_the_unmeasured(catalog, sources, told, at_most, due.refresh);
+    feel_the_unfelt(catalog, sources, &Hearing(told), at_most, due.refresh);
 
     let mut tracks = match catalog.tracks_to_hear(due.refresh) {
         Ok(tracks) => tracks,
@@ -4342,6 +4393,141 @@ mod tests {
             assert_eq!(stopped, 0);
             assert_eq!(bands_of(&harness, 'a'), None);
             assert_eq!(bands_of(&harness, 'b').map(|bands| bands.len()), Some(29));
+        }
+
+        fn felt_under(harness: &Harness, name: char) -> Option<i64> {
+            harness
+                .player
+                .catalog
+                .0
+                .lock()
+                .query_row(
+                    "SELECT felt_under FROM studies WHERE track = ?1",
+                    [harness.song(name).id as i64],
+                    |row| row.get(0),
+                )
+                .expect("a study")
+        }
+
+        fn heard_before_the_feel(harness: &Harness, names: &str) {
+            studied_before_the_bands(harness, names);
+            harness
+                .player
+                .catalog
+                .0
+                .lock()
+                .execute("UPDATE studies SET agreement = 'agrees'", [])
+                .expect("studies already heard");
+        }
+
+        fn feeling(harness: &Harness, watch: &dyn Watching, refresh: bool) {
+            feel_the_unfelt(
+                &harness.player.catalog,
+                &harness.player.sources,
+                watch,
+                None,
+                refresh,
+            );
+        }
+
+        #[test]
+        fn a_study_kept_before_the_feel_is_felt_alone_by_the_pass_and_searched_at_once() {
+            let harness = sounding_library();
+
+            heard_before_the_feel(&harness, "ab");
+
+            let at = location(&harness.song('a').uri).expect("a location");
+            let measured_alone = resonate_analysis::feel(
+                &harness.player.sources,
+                &at,
+                None,
+                &resonate_analysis::Watch::default(),
+            )
+            .expect("a feel");
+            let unfelt = felt_under(&harness, 'a');
+
+            hearing(&harness, &Printer::hearing("Time"));
+
+            let kept = harness.player.catalog.feel_kept(harness.song('a').id);
+            let felt: Vec<_> = "abcd"
+                .chars()
+                .map(|name| felt_under(&harness, name))
+                .collect();
+
+            assert_eq!(unfelt, None);
+            assert_eq!(kept.expect("a feel kept"), measured_alone);
+            assert_eq!(
+                felt,
+                vec![Some(i64::from(resonate_analysis::FELT_UNDER)); 4]
+            );
+
+            let heard = measured_alone.key.expect("a key heard in the tones");
+            let found: Vec<_> = harness
+                .player
+                .search_library(format!("key:{}", heard.key.camelot()), 10)
+                .expect("a search")
+                .tracks
+                .into_iter()
+                .map(|track| track.id)
+                .collect();
+
+            assert!(found.contains(&harness.song('a').id));
+        }
+
+        #[test]
+        fn a_pass_without_a_recognition_key_leaves_an_unfelt_study_unfelt() {
+            let harness = sounding_library();
+
+            heard_before_the_feel(&harness, "a");
+            passed_by(
+                &harness,
+                &asking(&Arc::new(Fake::default())),
+                &Arc::new(Told::default()),
+                hurried(),
+            );
+
+            assert_eq!(felt_under(&harness, 'a'), None);
+        }
+
+        #[test]
+        fn a_feel_that_cannot_be_measured_is_skipped_until_refresh_and_a_stopped_one_keeps_nothing()
+        {
+            let harness = sounding_library();
+
+            heard_before_the_feel(&harness, "ab");
+
+            let stopped = resonate_analysis::Watch::default();
+
+            stopped.stop();
+            feeling(&harness, &stopped, false);
+
+            let after_stopping = (felt_under(&harness, 'a'), felt_under(&harness, 'b'));
+            let path = harness.folder.join("a.wav");
+            let original = fs::read(&path).expect("the original audio");
+
+            fs::write(&path, b"damaged").expect("a damaged copy");
+            feeling(&harness, &resonate_analysis::Watch::default(), false);
+
+            let catalog = &harness.player.catalog;
+            let owed = catalog.feel_to_measure(false).expect("the due rows");
+            let owed_on_refresh = catalog.feel_to_measure(true).expect("refresh retries");
+
+            fs::write(&path, original).expect("the copy is repaired");
+            feeling(&harness, &resonate_analysis::Watch::default(), true);
+
+            assert_eq!(after_stopping, (None, None));
+            assert!(owed.is_empty());
+            assert_eq!(owed_on_refresh.len(), 1);
+            assert_eq!(
+                felt_under(&harness, 'a'),
+                Some(i64::from(resonate_analysis::FELT_UNDER))
+            );
+            assert!(
+                catalog
+                    .feel_to_measure(true)
+                    .expect("nothing owed")
+                    .is_empty()
+            );
         }
 
         #[test]

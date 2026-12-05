@@ -8,7 +8,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.resonate.android.English
 import org.resonate.android.nativecore.AnalysisReport
+import org.resonate.android.nativecore.HeardKey
 import org.resonate.android.nativecore.Inspector
+import org.resonate.android.nativecore.SongFeel
 import org.resonate.android.nativecore.Track
 
 class ReadingsTest {
@@ -32,6 +34,7 @@ class ReadingsTest {
             spectrum = emptyList(),
             spectrumStepHz = 0f,
             findings = emptyList(),
+            feel = SongFeel(beatsAMinute = null, key = null, energyOutOfTen = null),
         )
 
     private val track =
@@ -132,7 +135,7 @@ class ReadingsTest {
 
     @Test
     fun theInspectorAddsTheContainerAndTheTagsItRead() {
-        val inspector = Inspector(track, "FLAC", "S24", true, "", "© Label", "", "GBAYE0601498")
+        val inspector = Inspector(track, "FLAC", "S24", true, "", "© Label", "", "GBAYE0601498", unfelt)
 
         val technical = technicalDetails(English, track, inspector).associate { it.label to it.value }
         val tagged = taggedDetails(English, track, inspector)
@@ -146,6 +149,44 @@ class ReadingsTest {
         )
         assertTrue(tagged.first { it.label == "ISRC" }.copyable)
         assertFalse(tagged.first { it.label == "Copyright" }.copyable)
+    }
+
+    private val unfelt = SongFeel(beatsAMinute = null, key = null, energyOutOfTen = null)
+
+    private val felt =
+        SongFeel(
+            beatsAMinute = 126u,
+            key = HeardKey(name = "A minor", camelot = "8A", surePercent = 70u),
+            energyOutOfTen = 6u,
+        )
+
+    @Test
+    fun aSongsFeelIsSaidAsItsTempoKeyAndEnergy() {
+        val shown = feelDetails(English, felt).associate { it.label to it.value }
+
+        assertEquals(mapOf("Tempo" to "126 BPM", "Key" to "A minor · 8A, 70% sure", "Energy" to "6 out of 10"), shown)
+    }
+
+    @Test
+    fun theAnalysisSaysTheFeelItMeasuredWithWhatEachFigureMeans() {
+        val metrics = feelMetrics(English, felt)
+
+        assertEquals(listOf("Tempo", "Key", "Energy"), metrics.map { it.label })
+        assertEquals(listOf("126 BPM", "A minor", "6 out of 10"), metrics.map { it.value })
+        assertEquals("8A on the Camelot wheel, 70% sure", metrics[1].detail)
+        assertTrue(felt.isHeard)
+    }
+
+    @Test
+    fun aFeelNeverMeasuredOrNeverHeardSaysNothing() {
+        val energyAlone = unfelt.copy(energyOutOfTen = 1u)
+
+        assertTrue(feelDetails(English, null).isEmpty())
+        assertTrue(feelDetails(English, unfelt).isEmpty())
+        assertTrue(feelMetrics(English, unfelt).isEmpty())
+        assertFalse(unfelt.isHeard)
+        assertEquals(listOf("Energy"), feelDetails(English, energyAlone).map { it.label })
+        assertTrue(energyAlone.isHeard)
     }
 
     @Test

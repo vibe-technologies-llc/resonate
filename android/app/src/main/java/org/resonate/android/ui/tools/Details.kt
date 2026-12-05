@@ -217,6 +217,11 @@ fun DetailsScreen(track: ULong) {
                     is InspectorState.Read -> Unit
                 }
                 details(technicalDetails(words, song, inspector), "audio")
+                val feel = feelDetails(words, inspector?.feel)
+                if (feel.isNotEmpty()) {
+                    item(key = "feel") { SectionHeader(stringResource(R.string.feel_heading)) }
+                    details(feel, "feel")
+                }
                 item(key = "tags") { SectionHeader(stringResource(R.string.details_tags)) }
                 details(taggedDetails(words, song, inspector), "tags")
                 val found = artist

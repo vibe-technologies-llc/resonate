@@ -8,7 +8,8 @@ use parking_lot::Mutex;
 use resonate_analysis::{Finding, Watch};
 use resonate_codec::{Container, ImageFormat, probe};
 use resonate_core::{
-    Chromaprint, Gate, Mbid, Meter, Metering, TrackId, folded_letters, words_of_a_name,
+    Chromaprint, Energy, Feel, Gate, Mbid, Meter, Metering, Tempo, TrackId, folded_letters,
+    words_of_a_name,
 };
 use resonate_engine::{Counting, Tapped};
 use resonate_library::{
@@ -208,6 +209,35 @@ pub struct AnalysisReport {
     pub spectrum: Vec<f32>,
     pub spectrum_step_hz: f32,
     pub findings: Vec<String>,
+    pub feel: SongFeel,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
+pub struct SongFeel {
+    pub beats_a_minute: Option<u32>,
+    pub key: Option<HeardKey>,
+    pub energy_out_of_ten: Option<u8>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct HeardKey {
+    pub name: String,
+    pub camelot: String,
+    pub sure_percent: u8,
+}
+
+impl From<&Feel> for SongFeel {
+    fn from(feel: &Feel) -> Self {
+        Self {
+            beats_a_minute: feel.tempo.map(Tempo::whole_beats),
+            key: feel.key.map(|heard| HeardKey {
+                name: heard.key.said(),
+                camelot: heard.key.camelot().to_string(),
+                sure_percent: heard.sure_percent(),
+            }),
+            energy_out_of_ten: feel.energy.map(Energy::on_a_scale_of_ten),
+        }
+    }
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -220,6 +250,7 @@ pub struct Inspector {
     pub copyright: String,
     pub comment: String,
     pub isrc: String,
+    pub feel: SongFeel,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
@@ -512,6 +543,7 @@ impl MobilePlayer {
             copyright: info.tags.copyright.unwrap_or_default(),
             comment: info.tags.comment.unwrap_or_default(),
             isrc: info.tags.isrc.unwrap_or_default(),
+            feel: SongFeel::from(&self.catalog.feel_kept(id)?),
         })
     }
 
@@ -563,6 +595,7 @@ impl MobilePlayer {
             spectrum: study.spectrum.levels().to_vec(),
             spectrum_step_hz: study.spectrum.bin_hz(),
             findings: study.judgement.findings.iter().map(Finding::told).collect(),
+            feel: SongFeel::from(&study.feel),
         };
 
         self.catalog.keep_studied(id, study)?;
@@ -1322,7 +1355,12 @@ mod tests {
     mod reports {
         use std::{fs, thread, time::Instant};
 
-        use crate::harness::{Harness, LOOKED_AGAIN_AFTER, SETTLED_WITHIN, silence};
+        use resonate_core::{Energy, Feel};
+
+        use crate::{
+            features::{HeardKey, SongFeel},
+            harness::{Harness, LOOKED_AGAIN_AFTER, SETTLED_WITHIN, silence},
+        };
 
         fn with_info(wave: &[u8], entries: &[(&[u8; 4], &str)]) -> Vec<u8> {
             let mut list = b"INFO".to_vec();
@@ -1437,6 +1475,92 @@ mod tests {
 
             assert!(harness.player.analyse_track(gone).is_err());
             assert!(harness.player.analyse_track(song + 1_000).is_err());
+        }
+
+        #[test]
+        fn the_details_say_the_feel_a_study_kept_and_nothing_where_none_was_felt() {
+            let harness = Harness::new();
+            let song = harness.song('a').id;
+
+            let unstudied = harness.player.inspector(song).expect("an inspector");
+
+            harness
+                .player
+                .catalog
+                .0
+                .lock()
+                .execute(
+                    "INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped)
+                     VALUES (?1, 'genuine', 0.5, 0.1, 0.6, 0)",
+                    [song as i64],
+                )
+                .expect("a study kept before the feel");
+
+            let unfelt = harness.player.inspector(song).expect("an inspector");
+
+            harness
+                .player
+                .catalog
+                .0
+                .lock()
+                .execute(
+                    "UPDATE studies SET felt_under = 1, tempo = 126.4, musical_key = 21,
+                            key_confidence = 0.7, energy = 0.5
+                      WHERE track = ?1",
+                    [song as i64],
+                )
+                .expect("a feel");
+
+            let felt = harness.player.inspector(song).expect("an inspector");
+
+            assert_eq!(unstudied.feel, SongFeel::default());
+            assert_eq!(unfelt.feel, SongFeel::default());
+            assert_eq!(
+                felt.feel,
+                SongFeel {
+                    beats_a_minute: Some(126),
+                    key: Some(HeardKey {
+                        name: "A minor".to_owned(),
+                        camelot: "8A".to_owned(),
+                        sure_percent: 70,
+                    }),
+                    energy_out_of_ten: Some(6),
+                }
+            );
+        }
+
+        #[test]
+        fn a_feel_heard_without_a_tempo_or_a_key_hands_the_phones_only_what_was_heard() {
+            let feel = Feel {
+                tempo: None,
+                key: None,
+                energy: Energy::from_fraction(0.0),
+            };
+
+            assert_eq!(
+                SongFeel::from(&feel),
+                SongFeel {
+                    beats_a_minute: None,
+                    key: None,
+                    energy_out_of_ten: Some(1),
+                }
+            );
+            assert_eq!(SongFeel::from(&Feel::default()), SongFeel::default());
+        }
+
+        #[test]
+        fn the_analysis_pane_says_the_feel_it_measured_and_the_details_then_say_the_same() {
+            let harness = Harness::new();
+            let song = harness.song('c').id;
+
+            let report = harness.player.analyse_track(song).expect("a report");
+            let inspected = harness.player.inspector(song).expect("an inspector");
+
+            assert_eq!(report.feel, inspected.feel);
+            assert_eq!(
+                report.feel,
+                SongFeel::from(&harness.player.catalog.feel_kept(song).expect("a feel"))
+            );
         }
 
         #[test]

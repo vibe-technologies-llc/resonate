@@ -278,6 +278,7 @@ struct AnalysisReportSections: View {
             LabeledContent("analysis.clipped", value: "\(report.clipped)")
             LabeledContent("analysis.bits-in-use", value: report.bitsInUse.map { "\($0)" } ?? said("common.unknown"))
         }
+        FeelSection(feel: report.feel)
     }
 
     private static func dbfs(_ linear: Float) -> String {
@@ -448,6 +449,7 @@ struct InspectorView: View {
             }
             InspectorTags(track: shown, inspector: inspector)
             InspectorAudio(track: shown, inspector: inspector)
+            FeelSection(feel: inspector?.feel)
             Section("inspector.document") {
                 Text(shown.uri)
                     .font(.footnote.monospaced())
@@ -544,6 +546,21 @@ struct InspectorAudio: View {
                 HStack(spacing: 12) {
                     ProgressView().accessibilityHidden(true)
                     Text("inspector.reading").foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+struct FeelSection: View {
+    let feel: SongFeel?
+
+    var body: some View {
+        let rows = FeelWords.rows(feel)
+        if !rows.isEmpty {
+            Section("feel.heading") {
+                ForEach(rows, id: \.label) { row in
+                    LabeledContent(row.label, value: row.value)
                 }
             }
         }

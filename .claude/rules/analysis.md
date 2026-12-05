@@ -361,7 +361,8 @@ figures a whole number shown stands for (`Tempo::read_as`, `Tempo::beside`, `Ene
   standard deviation over its mean, at least 0.1 s apart, eight a second reading 1) and a quarter its mean onset strength, each
   clamped to 0 to 1; silence answers none. Shown as `Energy::on_a_scale_of_ten`, kept as the fraction.
 - **`feel` measures them alone** (the spectrum's transform and the pulse, no bank, meter or verdict)
-  for a study kept before they were, and reads the same figures the whole study reads
+  for a study kept before they were (the desktop's `felt_now`, a phone's `feel_the_unfelt`,
+  `mobile.md`), and reads the same figures the whole study reads
   (`the_feel_measured_alone_is_the_feel_a_whole_study_keeps`). `FELT_UNDER` names the method beside
   `JUDGED_UNDER`, starting at 1; a change that moves the figures raises it, and every study kept
   under another is measured alone again.

@@ -465,6 +465,10 @@ sync seals its records and talks QUIC (TLS) of its own.
   aged by `Features.keepHistory` and at `initialize`; export writes `listens.jsonl` into the
   temporary folder through an `open(2)` descriptor and hands it to `fileExporter` as a `HistoryFile`;
   import opens the `fileImporter`'s URL inside its security scope for `importHistoryFile`.
+- **The feel is said where it is known**: `FeelSection` follows the Inspector's audio and the
+  analysis pane's levels, its rows from `FeelWords.rows` (*126 BPM*, *A minor · 8A, 70% sure*,
+  *6 out of 10*), one for each figure heard, and the section is left out where none was, never a
+  blank row (`FeelTests`).
 - **Analysis runs while its page is open**: `.task(id: track.id)` starts it unless a report for
   that song is already held, leaving the page cancels it (`cancelAnalysis`), and progress is
   indeterminate until the engine reports a fraction. The fraction is read by a task of its own

@@ -1338,6 +1338,61 @@ mod tests {
     }
 
     #[test]
+    fn a_study_kept_unfelt_is_felt_alone_and_then_listed_beside_it_with_the_file_it_measured() {
+        let harness = Harness::new();
+        let documents = documents_over(&harness);
+        let tone = with_a_tone(&harness);
+        let at = location(&format!("{FOLDER}e.wav")).expect("a document");
+
+        let study = resonate_analysis::study(&harness.player.sources, &at, None, &Watch::default())
+            .expect("a study");
+        let scanned = probe_scanned(&harness.player.sources, &at).expect("a scan");
+
+        harness
+            .player
+            .catalog
+            .keep_studied(tone, &study)
+            .expect("kept");
+        harness
+            .player
+            .catalog
+            .keep_identity(tone, &scanned)
+            .expect("identified");
+        change(
+            &harness,
+            "UPDATE studies SET felt_under = NULL, tempo = NULL, musical_key = NULL,
+                    key_confidence = NULL, energy = NULL WHERE track = ?1",
+            tone,
+        );
+
+        let unfelt = documents
+            .feel_to_share(AnswersMark::default(), 10)
+            .expect("listed");
+
+        crate::enrichment::feel_the_unfelt(
+            &harness.player.catalog,
+            &harness.player.sources,
+            &Watch::default(),
+            None,
+            false,
+        );
+
+        let listed = documents
+            .feel_to_share(AnswersMark::default(), 10)
+            .expect("listed");
+
+        assert!(unfelt.is_empty());
+        assert_eq!(listed.len(), 1);
+
+        let Answer::Feel(told) = &listed[0].answer else {
+            panic!("a feel");
+        };
+
+        assert_eq!(told.file, whole_file_of(&harness, "e.wav"));
+        assert_eq!(told.feel(), Some(study.feel));
+    }
+
+    #[test]
     fn a_study_of_another_encode_another_length_or_another_rate_is_never_written() {
         let harness = Harness::new();
         let documents = documents_over(&harness);
