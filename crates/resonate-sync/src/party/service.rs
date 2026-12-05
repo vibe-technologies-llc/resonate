@@ -78,6 +78,10 @@ pub const HANDED_OVER_WITHIN: Duration = Duration::from_secs(10);
 
 pub const TIME_TOLD_EVERY: Duration = Duration::from_secs(10);
 
+pub const SERVED_ON_UNTIL_UNASKED_FOR: Duration = Duration::from_secs(10);
+
+const SILENCE_LOOKED_AT_EVERY: Duration = Duration::from_secs(1);
+
 pub struct PartySettings {
     pub server: String,
     pub trusted: Option<std::path::PathBuf>,
@@ -386,6 +390,7 @@ impl Party {
             chat_told: ChatTold::default(),
             pacing: ChatPacing::default(),
             handed: None,
+            handed_on: None,
             time_server: settings.time_server,
             utc: Arc::new(RwLock::new(UtcClock::default())),
             hosts_time: None,
@@ -548,6 +553,7 @@ struct Running {
     chat_told: ChatTold,
     pacing: ChatPacing,
     handed: Option<(DeviceId, Instant)>,
+    handed_on: Option<DeviceId>,
     time_server: Option<String>,
     utc: Arc<RwLock<UtcClock>>,
     hosts_time: Option<PartyTimed>,
@@ -1096,7 +1102,6 @@ impl Running {
     fn vouched(&self, member: DeviceId, ticket: Token) {
         if self.streaming.before_guests_served()
             || member == self.me
-            || self.host_id == Some(member)
             || !self.members.contains(&member)
         {
             return;
@@ -1104,6 +1109,21 @@ impl Running {
 
         self.streaming.vouch(member, ticket);
         self.admit_to_the_relay();
+    }
+
+    async fn vouch_for_here(&self, send: &mut Outgoing) -> Result<()> {
+        for (guest, ticket) in self.streaming.vouch_for_here() {
+            if guest != self.me && self.members.contains(&guest) {
+                let vouched = PartySaid::Vouched {
+                    member: self.me,
+                    ticket,
+                };
+
+                self.say(send, Some(guest), &vouched).await?;
+            }
+        }
+
+        Ok(())
     }
 
     async fn tell_what_is_held(&mut self, send: &mut Outgoing) -> Result<()> {
@@ -1259,6 +1279,7 @@ impl Running {
             if let Some(told) = self.told.clone() {
                 self.say(&mut send, None, &PartySaid::Now(told)).await?;
             }
+            self.vouch_for_here(&mut send).await?;
         } else if let Some(host) = self.host_id {
             let hello = PartySaid::Hello {
                 name: self.name.clone(),
@@ -1332,6 +1353,11 @@ impl Running {
                         Err(error) => {
                             tracing::debug!(%error, "a party's frame could not be read");
                         }
+                    }
+                    if let Some(new_host) = self.handed_on.take() {
+                        break self
+                            .served_silently(new_host, &mut send, &mut frames, hearing)
+                            .await;
                     }
                 }
                 Some(datagram) = relayed(self.relayed_out.as_mut()) => {
@@ -1574,6 +1600,73 @@ impl Running {
         self.shown.write().apart = None;
     }
 
+    async fn served_silently(
+        &mut self,
+        new_host: DeviceId,
+        send: &mut Outgoing,
+        frames: &mut mpsc::UnboundedReceiver<Vec<u8>>,
+        hearing: &mut mpsc::UnboundedReceiver<Asked>,
+    ) -> Ended {
+        let handed_over = Ended::Over(PartyReach::HandedOver);
+        let mut looks = interval(SILENCE_LOOKED_AT_EVERY);
+
+        self.host = None;
+        self.shown.write().reach = PartyReach::HandedOver;
+        self.streaming.handed_on();
+
+        loop {
+            tokio::select! {
+                _ = looks.tick() => {
+                    if !self.streaming.asked_within(SERVED_ON_UNTIL_UNASKED_FOR) {
+                        return handed_over;
+                    }
+                }
+                frame = frames.recv() => {
+                    let Some(frame) = frame else {
+                        return handed_over;
+                    };
+                    if !self.heard_in_silence(&frame, new_host) {
+                        return handed_over;
+                    }
+                }
+                Some(datagram) = relayed(self.relayed_out.as_mut()) => {
+                    if send.send(&datagram).await.is_err() {
+                        return handed_over;
+                    }
+                }
+                asked = hearing.recv() => {
+                    if matches!(asked, None | Some(Asked::Leave)) {
+                        return Ended::Left;
+                    }
+                }
+            }
+        }
+    }
+
+    fn heard_in_silence(&mut self, frame: &[u8], new_host: DeviceId) -> bool {
+        match FromServer::decoded(frame) {
+            Ok(FromServer::RoomLeft { member }) => {
+                self.members.retain(|one| *one != member);
+                self.streaming.forget_member(member);
+                member != new_host
+            }
+            Ok(FromServer::RoomEnded) => false,
+            Ok(FromServer::RoomRelaying) => {
+                self.relayed_from_here();
+                true
+            }
+            Ok(FromServer::Relayed { from, datagram }) => {
+                self.streaming.relayed_arrived(from, datagram);
+                true
+            }
+            Ok(_) => true,
+            Err(error) => {
+                tracing::debug!(%error, "a party's frame could not be read");
+                true
+            }
+        }
+    }
+
     fn take_over(&mut self, token: Token) -> Ended {
         self.streaming.host_now();
         self.forget_the_hosts_time();
@@ -1610,7 +1703,6 @@ impl Running {
             self.host_id = Some(from);
             self.forget_the_hosts_time();
             self.streaming.forget_the_serving();
-            self.streaming.forget_what_was_brokered();
             self.publish_people();
             self.ask_to_stream(send).await?;
             self.holding_told = None;
@@ -1623,7 +1715,10 @@ impl Running {
             PartySaid::People(_) | PartySaid::Now(_) | PartySaid::Chatted(_)
                 if hosting && self.handed.is_some() =>
             {
-                return Ok(Some(Ended::Over(PartyReach::HandedOver)));
+                if !self.streaming.serves(from) {
+                    return Ok(Some(Ended::Over(PartyReach::HandedOver)));
+                }
+                self.handed_on = Some(from);
             }
             PartySaid::HandOver(token) if from_the_host => return Ok(Some(self.take_over(token))),
             PartySaid::Hello { name } if hosting => {

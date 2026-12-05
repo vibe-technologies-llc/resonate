@@ -4,7 +4,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc as handed,
     },
     time::{Duration, Instant},
@@ -386,12 +386,29 @@ struct Ticketed {
     at_once: Arc<Semaphore>,
 }
 
+struct Answering(Arc<AtomicUsize>);
+
+impl Answering {
+    fn begun(answering: &Arc<AtomicUsize>) -> Self {
+        answering.fetch_add(1, Ordering::AcqRel);
+        Self(Arc::clone(answering))
+    }
+}
+
+impl Drop for Answering {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 #[derive(Default)]
 struct Served {
     rows: RwLock<Vec<(u64, Arc<dyn PartyServed>)>>,
     window: RwLock<Vec<u64>>,
     tickets: Mutex<Vec<Ticketed>>,
     unread: Mutex<Vec<u64>>,
+    asked_at: Mutex<Option<Instant>>,
+    answering: Arc<AtomicUsize>,
 }
 
 impl Served {
@@ -482,6 +499,9 @@ impl Served {
             .holder_of(&asked.ticket)
             .ok_or(PartyRefusal::NotInTheRoom)?;
         let song = self.row(asked.row).ok_or(PartyRefusal::NotQueued)?;
+
+        *self.asked_at.lock() = Some(Instant::now());
+
         let permit = at_once
             .try_acquire_owned()
             .map_err(|_| PartyRefusal::Busy)?;
@@ -489,13 +509,23 @@ impl Served {
         Ok(Ready {
             song,
             _permit: permit,
+            _answering: Answering::begun(&self.answering),
         })
+    }
+
+    fn asked_within(&self, within: Duration) -> bool {
+        self.answering.load(Ordering::Acquire) > 0
+            || self
+                .asked_at
+                .lock()
+                .is_some_and(|asked| asked.elapsed() < within)
     }
 }
 
 struct Ready {
     song: Arc<dyn PartyServed>,
     _permit: OwnedSemaphorePermit,
+    _answering: Answering,
 }
 
 struct RangeRead {
@@ -836,6 +866,7 @@ pub(crate) struct Streaming {
     asked: UnboundedSender<Asked>,
     learnt: Mutex<Option<Learnt>>,
     handed_from: Mutex<Option<Learnt>>,
+    vouching_here_since: Mutex<Option<Instant>>,
     learning: Condvar,
     served_by: Mutex<VecDeque<(u64, Option<Learnt>)>>,
     told_who_serves: Notify,
@@ -868,6 +899,7 @@ impl Streaming {
             asked,
             learnt: Mutex::new(None),
             handed_from: Mutex::new(None),
+            vouching_here_since: Mutex::new(None),
             learning: Condvar::new(),
             served_by: Mutex::new(VecDeque::new()),
             told_who_serves: Notify::new(),
@@ -1056,14 +1088,47 @@ impl Streaming {
     }
 
     pub(crate) fn host_now(&self) {
-        self.forget_what_was_brokered();
         self.hosting.store(true, Ordering::Release);
         *self.handed_from.lock() = self.learnt.lock().take().map(|host| Learnt {
             a_guest: true,
             ..host
         });
+        *self.vouching_here_since.lock() = Some(Instant::now());
         self.learning.notify_all();
         self.wake.notify_one();
+    }
+
+    pub(crate) fn vouch_for_here(&self) -> Vec<(DeviceId, Token)> {
+        let mut serving_here: Vec<(DeviceId, Token)> = Vec::new();
+
+        for song in self.songs.lock().iter() {
+            if let Some(guest) = &song.from_a_guest
+                && !song.held.lock().given_up
+                && !serving_here
+                    .iter()
+                    .any(|(member, _)| *member == guest.member)
+            {
+                serving_here.push((guest.member, guest.serving.ticket.clone()));
+            }
+        }
+        if !serving_here.is_empty() {
+            *self.vouching_here_since.lock() = Some(Instant::now());
+        }
+        serving_here
+    }
+
+    fn vouching_here(&self) -> bool {
+        self.vouching_here_since
+            .lock()
+            .is_some_and(|since| since.elapsed() < ARRIVING_WAITED_FOR)
+    }
+
+    pub(crate) fn handed_on(&self) {
+        *self.served.asked_at.lock() = Some(Instant::now());
+    }
+
+    pub(crate) fn asked_within(&self, within: Duration) -> bool {
+        self.served.asked_within(within)
     }
 
     pub(crate) fn admit(&self, members: impl IntoIterator<Item = DeviceId>) {
@@ -1252,15 +1317,6 @@ impl Streaming {
         for member in gone {
             self.forget_member(member);
         }
-    }
-
-    pub(crate) fn forget_what_was_brokered(&self) {
-        for member in self.paired() {
-            self.forget_member(member);
-        }
-        self.served.tickets.lock().clear();
-        self.served_by.lock().clear();
-        self.brokered_in_vain.store(false, Ordering::Release);
     }
 
     pub(crate) async fn candidates(&self, server: &str) -> Vec<SocketAddr> {
@@ -1804,6 +1860,11 @@ impl Streaming {
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
                 Ok((RangeAnswer::Refused(PartyRefusal::Busy | PartyRefusal::Arriving), _)) => {
+                    tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
+                }
+                Ok((RangeAnswer::Refused(PartyRefusal::NotInTheRoom), _))
+                    if learnt.a_guest && self.vouching_here() =>
+                {
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
                 Ok((RangeAnswer::Refused(_), _)) => song.give_up(),

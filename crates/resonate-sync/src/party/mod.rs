@@ -28,7 +28,7 @@ pub use self::seat::{
 pub use self::service::{
     CHAT_KEPT_AT_MOST, HANDED_OVER_WITHIN, LINES_A_PERSON_SAYS_AT_MOST, Party, PartyHanding,
     PartyPerson, PartyReach, PartySettings, PartyShown, PartyWantingASong, RequestClaim, RequestId,
-    TIME_TOLD_EVERY,
+    SERVED_ON_UNTIL_UNASKED_FOR, TIME_TOLD_EVERY,
 };
 #[cfg(all(fuzzing, feature = "device"))]
 pub(crate) use self::stream::read_a_range;

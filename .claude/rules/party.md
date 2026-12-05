@@ -255,11 +255,15 @@ it took the party over, `Party::hand_over`), or whose own copy would not read.
     keeps the ticket under the member it names; the guest's endpoint accepts a connection only while it
     holds one, and answers a range as a host does (`Served`): `NotInTheRoom` without a ticket it was
     vouched, `NotQueued` for a row it does not serve now, `RANGES_SERVED_AT_ONCE` of one member at once.
-    A ticket goes as its member leaves or is turned out and every one goes when the host changes
-    (`forget_what_was_brokered`), so a member gone, or a stranger to the host's broker, is served
-    nothing, and no member pulls a guest's catalog past the rows the host plays
+    A ticket goes as its member leaves or is turned out, so a member gone is served nothing, and no
+    member pulls a guest's catalog past the rows the host plays
     (`a_guest_serves_only_a_member_the_host_vouched_for_and_only_the_rows_of_the_partys_window`,
-    `a_guest_is_pointed_to_no_other_guest_for_a_row_outside_the_partys_window`).
+    `a_guest_is_pointed_to_no_other_guest_for_a_row_outside_the_partys_window`). **A ticket outlives
+    the host that vouched it**: a seat hearing a new host forgets only the old host's own serving
+    (`forget_the_serving`), never what was brokered, so a guest serving another goes on serving it,
+    and both keep the song between them, until either leaves or the row leaves the party's window,
+    which the serving guest's rows follow from the new host's `Now`. A host may be vouched for too,
+    which only a guest that took the party over asks (*Handing the party on*).
   - **The asker keeps the song under the guest that serves it.** Its blocks come from that guest
     whatever the host does, one connection a seat (`connected`); a first ask the guest answers
     `NotInTheRoom` is asked again within `ARRIVING_WAITED_FOR` (the vouching may still be on its way),
@@ -585,19 +589,42 @@ host's. **The seat turns from following to hosting without moving the queue**: `
 song by the old host's row (`as_the_party_knows`), so no guest takes the song up again, and the songs
 the old host had next are found here and kept ahead (`inherit`, `hosted_after`) before the first `Now`;
 the new host's own queue is not put back. **A song half-arrived as the seat takes over keeps
-arriving from the old host**, the one seat holding those bytes (another guest's copy is another
-file): `Streaming::host_now` keeps the old host's serving (`handed_from`) and the fetcher runs on for
+arriving from the seat sending it**, the old host or another guest, directly or through the room's
+relay (another guest's copy is another file, so the song is never asked of anyone else). From the old
+host: `Streaming::host_now` keeps the old host's serving (`handed_from`) and the fetcher runs on for
 the songs held, under the ticket the old host minted. The old host keeps that ticket while it hands
 the party to that member, whose session ending to come back as host reads as the member leaving
 (`forget_the_member`), and goes on serving its window from its own endpoint while its party lives
-after `PartyReach::HandedOver` (the window keeps it until left; `resonate party` leaves at once). It
-leaves the room as it hears the new host, so on its `RoomLeft` a connection through the relay is
-closed and every song not yet whole from it let go at once, as when a serving guest leaves, while a
-direct one is kept (`reached_directly_after_handing_on`); a refusal or a connection lost after that
-lets the song go. The new host lets go each look of what leaves its own window
-(`PartyStreams::keep_only` over `Serving::window`)
+after `PartyReach::HandedOver` (the window keeps it until left; `resonate party` leaves at once, and
+never hands a party on). **The old host stays in the room, silent, while it still serves**: hearing
+the new host, an old host that minted it a ticket turns `PartyReach::HandedOver` at once, gives up
+the host token and runs `served_silently` in place of the session's loop, which says nothing (no
+`People`, `Now` or `Chatted`, not the `Now` its seat goes on telling, no chat, no ping) and only
+carries the relay's datagrams, so the new host still reaches it through the relay. No seat takes it
+for the host again: a member hears only the host's frames (`server.md`), and the new host, which
+alone hears it, would otherwise read a `Now` of it as its own handing taken. It leaves once no range
+has been asked of it for `SERVED_ON_UNTIL_UNASKED_FOR` (10 s, `Streaming::asked_within`, a range
+still being answered counting as asked), as the new host leaves, as the room ends or turns it out, or
+as its connection is lost, and never comes back; an old host the new host never asked to stream from
+leaves as it hears it, as before. On its `RoomLeft` the new host closes a connection through the
+relay and lets go every song not yet whole from it, as when a serving guest leaves, while a direct one
+is kept (`reached_directly_after_handing_on`); a refusal or a connection lost after that lets the
+song go. From another guest: the guest serving it keeps its tickets across the change (*Another
+guest's copy*), but forgot the new host's as that member's guest session ended, so the new host,
+welcomed as host, vouches for itself to each guest whose song it still fetches (`vouch_for_here`:
+`PartySaid::Vouched` naming the host, under the ticket the old host minted), and its fetcher asks a
+guest's `NotInTheRoom` again for `ARRIVING_WAITED_FOR` after taking over or vouching
+(`vouching_here`); a guest before it refuses a vouching that names the host, so the song is let go
+then, as before. The new host lets go each look of what leaves its own window
+(`PartyStreams::keep_only` over `Serving::window`), and a guest serving it stops serving the row as it
+leaves that window. The room's `turned_out` is the room's, not its host's (`server.md`), so a guest
+turned out stays out under the new host, and the old host, silent, is a member the new host may turn
+out like any other
 (`a_guest_taking_the_party_over_keeps_fetching_the_song_half_arrived_from_the_first_host`,
-`a_song_half_arrived_through_the_relay_is_let_go_as_soon_as_the_first_host_leaves_the_room`). The new host keeps the chat; its own line ids carry on from
+`a_song_half_arrived_through_the_relay_keeps_arriving_from_the_first_host_silent_in_the_room`,
+`a_song_half_arrived_from_another_guest_keeps_arriving_after_taking_the_party_over`,
+`the_first_host_leaves_the_room_once_the_new_hosts_window_lets_go_of_the_song_it_served`,
+`the_first_host_silent_in_the_room_is_taken_as_the_host_by_nobody`). The new host keeps the chat; its own line ids carry on from
 its random start. The window asks twice (*Make host*, then *Press again to hand over*,
 `PartyPane::handing_armed`), Android likewise (`rememberSecondPress`), iOS confirms in a dialog; each
 says the handing under who is here. An older guest build that is not the one handed to ignores the new
