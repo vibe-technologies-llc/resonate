@@ -264,9 +264,9 @@ fn a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_
     driven
         .root
         .update(&mut driven.cx, |root, cx| root.add_a_zone(cx));
-    driven.until(|root, _| root.zones.len() == 2);
+    driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
 
-    let second = driven.read(|root, _| root.switcher.selected());
+    let second = driven.read(|root, cx| root.zone_shown(cx));
 
     driven.root.update(&mut driven.cx, |root, cx| {
         root.show_zone(ZoneId::FIRST, cx);
@@ -283,7 +283,7 @@ fn a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_
             .first()
             .cloned()
             .expect("a song found on MusicBrainz");
-        let zone = root.zone_acted_on();
+        let zone = root.zone_acted_on(cx);
 
         root.library
             .update(cx, |library, cx| library.fetch_and_play(found, zone, cx));
@@ -291,20 +291,21 @@ fn a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_
     });
     driven.until(|root, cx| {
         root.zones
-            .iter()
-            .any(|shown| !shown.player.read(cx).queue().is_empty())
+            .read(cx)
+            .players()
+            .any(|player| !player.read(cx).queue().is_empty())
     });
 
     let queued_on = |driven: &mut Driven, zone: ZoneId| {
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
-                .map_or(0, |shown| shown.player.read(cx).queue().len())
+                .read(cx)
+                .player_of(zone)
+                .map_or(0, |player| player.read(cx).queue().len())
         })
     };
 
-    assert_eq!(driven.read(|root, _| root.switcher.selected()), second);
+    assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), second);
     assert_eq!(queued_on(&mut driven, ZoneId::FIRST), 1);
     assert_eq!(
         queued_on(&mut driven, second),

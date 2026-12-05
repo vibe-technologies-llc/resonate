@@ -399,7 +399,7 @@ impl RootView {
             return;
         }
 
-        let zone = self.switcher.selected();
+        let zone = self.zone_shown(cx);
         let (rows, shuffled) = {
             let model = self.player.read(cx);
             (model.queued().rows_revision, model.state().shuffle)

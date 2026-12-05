@@ -111,7 +111,7 @@ use crate::{
         transport::{Handovers, Resolved, ShownCover},
         typing::TypeAhead,
         visualiser::Visualiser,
-        zones::{Switcher, ZoneShown},
+        zones::ZoneSwitcher,
     },
     words,
 };
@@ -580,7 +580,6 @@ pub(crate) struct Dropped {
 
 pub(crate) struct Typed {
     pub(crate) name: Entity<Field>,
-    pub(crate) zone_name: Entity<Field>,
     pub(crate) bookmark_name: Entity<Field>,
     pub(crate) search: Entity<Field>,
 }
@@ -657,10 +656,7 @@ pub struct RootView {
     pub(crate) creeping: Option<Creeping>,
     pub(crate) creeping_on: Task<()>,
     listing_whole: Task<()>,
-    pub(crate) zones: Vec<ZoneShown>,
-    pub(crate) switcher: Switcher,
-    acting_on: Option<ZoneId>,
-    pub(crate) naming_the_zone: Option<ZoneId>,
+    pub(crate) zones: Entity<ZoneSwitcher>,
     pub(crate) naming_a_bookmark: Option<BookmarkId>,
     pub(crate) magnified: Option<Magnified>,
     pointer_inside: bool,

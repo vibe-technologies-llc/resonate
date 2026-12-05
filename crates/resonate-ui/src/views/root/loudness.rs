@@ -80,7 +80,7 @@ impl RootView {
         self.rails.muted_from = None;
         self.send(Command::SetVolume(volume), cx);
         self.rails.volume_aimed = Some(volume.get());
-        self.rails.volume_unkept = Some((self.switcher.selected(), volume));
+        self.rails.volume_unkept = Some((self.zone_shown(cx), volume));
 
         self.rails.volume_settled = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(VOLUME_SETTLE).await;

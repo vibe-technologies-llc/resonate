@@ -35,7 +35,7 @@ group its subject belongs to.
 alike: `WindowScrolls` (the window's own scroll handles: the sidebar's and those of the sheets
 with no entity of their own), `Rooms` (the widths and heights measured a frame behind), `Rails`
 (seek, volume and a held band), `Remembered`, `Dropped` (files dragged in), `Typed` (the search and
-the zone and playlist names), `Shows` (which tab or shape a pane is drawn in) and `TypedAhead`.
+the playlist and bookmark names), `Shows` (which tab or shape a pane is drawn in) and `TypedAhead`.
 
 **A pane with state of its own holds it in an entity of its own**, made in `RootView::new`, which
 observes it and redraws when it notifies (or, for one telling the root what was done, subscribes to
@@ -143,6 +143,20 @@ the root's list:
   `DOWNLOADS_TOGGLE_PRESS`) and the rows' scroll. Every change is the root's answer to a press or a
   key (`open_the_downloads`, `close_the_downloads`, the row's press), after which the root redraws,
   so the root does not observe it.
+- `ZoneSwitcher` (`views/zones.rs`, `RootView::zones`): the zones the window shows, each a
+  `ZoneShown` (its `PlayerModel`, `Listening`, `Keeping`, last `KeptZone` and the observation of
+  the model), the `Switcher` (which one is shown, `RootView::zone_shown`), the zone a command is
+  aimed at while a read lands (`acted_on`, set around `act_on_the_zone`), the zone being named and
+  the name's `Field` with the subscription its enter speaks through. Two answers are the root's to
+  act on, so the switcher says them and the root subscribes: `ZoneMoved` (a zone's player moved:
+  `RootView::zone_moved` counts the play, keeps the queue and the zone, and follows the zone shown)
+  and `ZoneNameGiven` (`zone_named` renames it in the engine and keeps it). The root does not observe
+  it otherwise: it reads it while drawing, so its notify (only when what it shows changes, never on a
+  zone's clock, which reaches the root as `ZoneMoved` and redraws only the parts that follow it)
+  redraws the window. Showing, adding, removing, naming and moving playback stay the root's
+  (`show_zone`, `add_a_zone`, `remove_the_zone`, `name_the_zone`, `move_playback_to`), since each
+  moves the player shown, the rails, the queue's reach, the library or a toast, and update the
+  switcher for its part; `RootView::player` stays the root's, the shown zone's model every pane draws.
 - `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
   task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
   from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
@@ -174,7 +188,7 @@ The root still draws them (`RootView::party_pane`, `RootView::inspector`, `RootV
 `RootView::missing_pane`, `RootView::statistics_pane`, `RootView::suggestions_pane`,
 `RootView::settings`, `RootView::matching_sheet`, `RootView::downloads_over_the_app`,
 `RootView::wrapped_sheet`, `RootView::sharing_sheet`, `RootView::party_offer_sheet`,
-`RootView::list_offer_sheet`):
+`RootView::list_offer_sheet`, `RootView::zone_switcher`):
 every control of a pane goes into the root's focus ring (`Controls`, `in_the_pane_ring`) and a press
 may reach the root's navigation, so a press that changes only the pane's own state updates its entity
 (`this.party.update(…)`). A `Field` such an entity holds is still listed by `RootView::text_fields`,
@@ -785,7 +799,7 @@ so `editing` sees it.
     button held). The equaliser's handles ride the same surface: a `HeldBand` beside the `Grab`
     (`eq.md`).
 - **The window shows one zone at a time; the switcher in the header chooses it.** `ResonateApp::zones`
-  is the engine's `Zones`; `RootView::zones` holds a `ZoneShown` (`PlayerModel` entity, `Listening`,
+  is the engine's `Zones`; the `ZoneSwitcher` entity (`RootView::zones`) holds a `ZoneShown` (`PlayerModel` entity, `Listening`,
   `Keeping`, last `KeptZone`, observer) per zone and `RootView::player` is the selected one's, so the
   queue, transport, now-playing, output picker and visualiser shown are that zone's and nothing else
   changes. `views/zones.rs`'s `Switcher` is the windowless model (selection, add, remove falling back to
@@ -802,7 +816,7 @@ so `editing` sees it.
   touches playback (`show_zone` keeps a volume change waiting, moves `listen_in` to the shown zone and clears the volume aim, mute
   memory, seek grab, queue selection (`reach`, `landed_by_a_jump`), queue names and take-out offer, which belong to one queue). Adding and removing
   run on the background executor (a player opens its own PipeWire client). Renaming swaps the control
-  for a `Field` (`zone_name`, in `text_fields`): `enter` names it, escape or a press outside leaves it.
+  for a `Field` (`ZoneSwitcher`'s `name`, in `text_fields`): `enter` names it, escape or a press outside leaves it.
   `RootView::send` goes through `Zones::send`, and a refusal is a toast naming the zone in the way
   (`zones::refusal`). **A command lands on the zone it was asked on, not the one shown when an await
   ends**: `send` addresses `zone_acted_on`, the zone shown unless `act_on_the_zone` aims it
@@ -2080,7 +2094,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   toast) where the last read failed (`LibraryModel::unreadable`, checked before the narrowed wording). A failed read for a query other than the one the lists were read for empties them (`listed_for`, `forget_the_listing`); a failed refresh of the same query keeps its rows.
 - **The window keeps every zone's queue for the next run; the switch stopping it discards what was
   kept.** Each `ZoneShown` holds a `Keeping` and a `Listening` off its own `PlayerModel` observer
-  (`RootView::zone_moved`), keeping what `resonate play` keeps (`audio.md`) under its `ZoneId`, and
+  (`ZoneMoved`, answered by `RootView::zone_moved`), keeping what `resonate play` keeps (`audio.md`) under its `ZoneId`, and
   its `KeptZone` (name, device, volume) where it moved (`keep_the_zone`). Every zone's plays count. `Stored::resume` is a `config.toml` key; the *Resuming* card is a
   Library group (it writes to the catalog). Off = `Library::forget_resumption` at once. Each write
   awaits the one before it (`keep_after_what_was_kept`).

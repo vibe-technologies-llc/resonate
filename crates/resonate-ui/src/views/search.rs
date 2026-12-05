@@ -1390,7 +1390,7 @@ impl RootView {
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 cx.stop_propagation();
 
-                                let zone = this.zone_acted_on();
+                                let zone = this.zone_acted_on(cx);
 
                                 this.library.update(cx, |library, cx| {
                                     library.fetch_and_play(wanted.clone(), zone, cx);
@@ -1509,7 +1509,7 @@ impl RootView {
                         this.open_album_not_held(album.group.clone(), cx);
                     }
                     TopCardAction::SongFound(song) => {
-                        let zone = this.zone_acted_on();
+                        let zone = this.zone_acted_on(cx);
 
                         this.library.update(cx, |library, cx| {
                             library.fetch_and_play(song.clone(), zone, cx);

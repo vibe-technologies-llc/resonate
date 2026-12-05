@@ -881,9 +881,9 @@ fn add_audio_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Context
         show_when_empty: true,
     });
 
-    let active_zone = root
-        .switcher
-        .name_of(root.switcher.selected())
+    let switcher = root.zones.read(cx).switcher();
+    let active_zone = switcher
+        .name_of(switcher.selected())
         .map(|name| SharedString::from(name.as_str().to_owned()));
 
     list.push(Candidate {
@@ -896,7 +896,7 @@ fn add_audio_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Context
         shortcut: None,
         action: PaletteAction::EnterMode(Mode::Zones),
         mru_key: Some(CommandKey::OpenZones),
-        show_when_empty: root.switcher.several(),
+        show_when_empty: switcher.several(),
     });
 
     list.push(Candidate {
@@ -1356,11 +1356,12 @@ fn output_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidate> 
 }
 
 fn zone_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidate> {
-    let selected = root.switcher.selected();
+    let switcher = root.zones.read(cx).switcher();
+    let selected = switcher.selected();
     let has_current = root.player.read(cx).state().current.is_some();
     let mut list = Vec::new();
 
-    for zone in root.switcher.shown() {
+    for zone in switcher.shown() {
         list.push(Candidate {
             section: SectionKind::Audio,
             leading: Leading::Icon(Icon::Server),
@@ -1378,7 +1379,7 @@ fn zone_candidates(root: &RootView, cx: &Context<RootView>) -> Vec<Candidate> {
     }
 
     if has_current {
-        for zone in root.switcher.elsewhere() {
+        for zone in switcher.elsewhere() {
             list.push(Candidate {
                 section: SectionKind::Audio,
                 leading: Leading::Icon(Icon::Next),

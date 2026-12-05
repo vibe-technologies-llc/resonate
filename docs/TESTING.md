@@ -197,9 +197,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 - [L] The party, inspector, services, queue, lyrics, analysis, missing, statistics, suggestions
   and settings panes (the settings' fields and its own state), the browse panes' scrolls, orders,
   reach and what they draw around their rows and on the record card (`BrowsePanes`), the Match
-  sheet (`MatchSheet`), the downloads panel (`DownloadsPanel`) and Wrapped, sharing and the offers
-  (`Social`) are entities owning their state and subscriptions (`ui.md`), but `RootView` still has
-  75 fields (48 more in its eight groups), with `RootView::new` 434 lines making 28 subscriptions.
+  sheet (`MatchSheet`), the downloads panel (`DownloadsPanel`), Wrapped, sharing and the offers
+  (`Social`) and the zone switcher (`ZoneSwitcher`) are entities owning their state and
+  subscriptions (`ui.md`), but `RootView` still has 76 fields (51 more in its eight groups), with
+  `RootView::new` 448 lines making 30 subscriptions.
   Each wants a driven test pinning it before it moves, as the panes moved so far got, and a pane's
   drawing stays on the root while its controls live in the root's focus ring
 - [M · blocked: jxl-oxide reading jxl-encoder's ANS-coded output] The vault builds two JPEG XL

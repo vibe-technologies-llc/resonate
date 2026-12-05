@@ -411,7 +411,7 @@ impl RootView {
                         words::root::play_download_hint(),
                     ),
                     move |this, _, cx| {
-                        let zone = this.zone_acted_on();
+                        let zone = this.zone_acted_on(cx);
 
                         this.play_what_was_downloaded(track, zone, cx);
                     },
@@ -500,7 +500,9 @@ impl RootView {
                 .await;
             let played = this.update(cx, |this, cx| match read {
                 Ok(Some(track)) => {
-                    this.act_on_the_zone(zone, |this| this.play(slice::from_ref(&track), 0, cx));
+                    this.act_on_the_zone(zone, cx, |this, cx| {
+                        this.play(slice::from_ref(&track), 0, cx)
+                    });
                 }
                 Ok(None) => {}
                 Err(error) => {

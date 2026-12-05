@@ -264,7 +264,7 @@ impl MissingOnAnAlbum {
                     Icon::Play,
                     words::menu::download_and_play(),
                     move |this, _, cx| {
-                        let zone = this.zone_acted_on();
+                        let zone = this.zone_acted_on(cx);
 
                         this.library.update(cx, |library, cx| {
                             library.want_and_play(release_track, zone, cx);
@@ -299,7 +299,7 @@ pub(crate) fn found_menu(at: Point<Pixels>, found: &Found, downloading: bool) ->
                 words::menu::download_and_play(),
                 move |this, _, cx| {
                     let wanted = played.clone();
-                    let zone = this.zone_acted_on();
+                    let zone = this.zone_acted_on(cx);
 
                     this.library
                         .update(cx, |library, cx| library.fetch_and_play(wanted, zone, cx));

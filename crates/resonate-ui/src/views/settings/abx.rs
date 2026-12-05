@@ -749,7 +749,7 @@ impl RootView {
             );
             return;
         };
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         let Some(test) = ListeningTest::of_the_equaliser(trials, &chain, rate, sink, zone) else {
             self.report(
@@ -765,8 +765,8 @@ impl RootView {
     }
 
     fn begin_testing_a_setting(&mut self, trials: usize, cx: &mut Context<Self>) {
-        let engine = self.player_acted_on().read(cx).engine();
-        let zone = self.zone_acted_on();
+        let engine = self.player_acted_on(cx).read(cx).engine();
+        let zone = self.zone_acted_on(cx);
         let set = engine.output_settings();
         let setup = &self.settings_pane.read(cx).shown.test_setup;
 
@@ -826,7 +826,7 @@ impl RootView {
             pane.shown.test_setup.measuring = Measuring::idle();
             measured
         });
-        let zone = measured.unwrap_or_else(|| self.zone_acted_on());
+        let zone = measured.unwrap_or_else(|| self.zone_acted_on(cx));
 
         self.send_to(zone, Command::Audition(None), cx);
         cx.notify();
@@ -1198,7 +1198,7 @@ mod tests {
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
-                let zone = root.zone_acted_on();
+                let zone = root.zone_acted_on(cx);
                 let session = Session::new(4, 7).expect("a session");
 
                 let test = ListeningTest::of_a_setting(session, contest, Lowered::NOTHING, zone);
@@ -1208,9 +1208,9 @@ mod tests {
                 root.add_a_zone(cx);
             });
         });
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
 
-        let shown = driven.read(|root, _| root.switcher.selected());
+        let shown = driven.read(|root, cx| root.zone_shown(cx));
         let heard = driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
                 root.settings_pane.update(cx, |pane, _| {

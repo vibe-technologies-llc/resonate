@@ -2300,10 +2300,9 @@ mod tests {
     fn revision_of(driven: &mut Driven, zone: ZoneId) -> u64 {
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
+                .read(cx)
+                .player_of(zone)
                 .expect("the zone is shown in the switcher")
-                .player
                 .read(cx)
                 .queued()
                 .revision
@@ -2315,10 +2314,9 @@ mod tests {
 
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
+                .read(cx)
+                .player_of(zone)
                 .expect("the zone is shown in the switcher")
-                .player
                 .read(cx)
                 .engine()
                 .send(command)
@@ -2326,19 +2324,18 @@ mod tests {
         });
         driven.until(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
-                .is_some_and(|shown| shown.player.read(cx).queued().revision != before)
+                .read(cx)
+                .player_of(zone)
+                .is_some_and(|player| player.read(cx).queued().revision != before)
         });
     }
 
     fn named_in_the_zone(driven: &mut Driven, zone: ZoneId) -> Vec<String> {
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
+                .read(cx)
+                .player_of(zone)
                 .expect("the zone is shown in the switcher")
-                .player
                 .read(cx)
                 .queue()
                 .iter()
@@ -2366,9 +2363,9 @@ mod tests {
         driven
             .root
             .update(&mut driven.cx, |root, cx| root.add_a_zone(cx));
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
 
-        let second = driven.read(|root, _| root.switcher.selected());
+        let second = driven.read(|root, cx| root.zone_shown(cx));
 
         told_behind_the_window(
             &mut driven,
@@ -2645,16 +2642,13 @@ mod tests {
         driven
             .root
             .update(&mut driven.cx, |root, cx| root.add_a_zone(cx));
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
         driven.root.update(&mut driven.cx, |root, cx| {
             root.show_zone(ZoneId::FIRST, cx);
         });
         driven.settle();
 
-        assert_eq!(
-            driven.read(|root, _| root.switcher.selected()),
-            ZoneId::FIRST
-        );
+        assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), ZoneId::FIRST);
         assert!(driven.cx.debug_bounds("put-the-queue-back").is_none());
     }
 

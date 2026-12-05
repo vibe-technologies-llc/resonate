@@ -1474,9 +1474,9 @@ mod tests {
         driven
             .cx
             .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| zones_held(root, cx) == 2);
 
-        let shown_second = driven.read(|root, _| root.switcher.selected());
+        let shown_second = driven.read(zone_selected);
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
@@ -1497,8 +1497,8 @@ mod tests {
         driven.settle();
 
         let first_queue = driven.read(|root, cx| root.player.read(cx).queue().len());
-        let label = driven.read(|root, _| root.switcher.label());
-        let menu = driven.read(|root, _| root.zone_menu(Point::default()).labels());
+        let label = driven.read(|root, cx| root.zones.read(cx).switcher().label());
+        let menu = driven.read(|root, cx| root.zone_menu(Point::default(), cx).labels());
 
         driven
             .cx
@@ -1520,7 +1520,9 @@ mod tests {
                 "Rename this zone…"
             ]
         );
-        assert!(driven.read(|root, _| root.zones.len() == 1 && !root.switcher.several()));
+        assert!(driven.read(
+            |root, cx| zones_held(root, cx) == 1 && !root.zones.read(cx).switcher().several()
+        ));
     }
 
     #[gpui::test]
@@ -1539,7 +1541,7 @@ mod tests {
         driven
             .cx
             .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
-        driven.until(|root, _| root.zones.len() == 3);
+        driven.until(|root, cx| zones_held(root, cx) == 3);
 
         zone_shown(&mut driven, ZoneId::FIRST);
         driven.cx.update(|_, cx| {
@@ -1548,7 +1550,7 @@ mod tests {
         driven.until(|_, cx| crate::toast::showing_text(cx).is_some());
         driven.settle();
 
-        let came_back = driven.read(|root, _| root.switcher.selected());
+        let came_back = driven.read(zone_selected);
 
         driven.cx.update(|_, cx| crate::toast::dismiss(cx));
         driven.until(|_, cx| !crate::toast::is_showing(cx));
@@ -1562,45 +1564,49 @@ mod tests {
         driven.until(|_, cx| crate::toast::showing_text(cx).is_some());
         driven.settle();
 
-        let stayed = driven.read(|root, _| root.switcher.selected());
+        let stayed = driven.read(zone_selected);
 
         assert_eq!(came_back, ZoneId::FIRST);
         assert_eq!(stayed, third);
     }
 
-    fn zones_held(root: &RootView, _: &gpui::App) -> usize {
-        root.zones.len()
+    fn zones_held(root: &RootView, cx: &gpui::App) -> usize {
+        root.zones.read(cx).switcher().shown().len()
     }
 
-    fn zone_selected(root: &RootView, _: &gpui::App) -> ZoneId {
-        root.switcher.selected()
+    fn zone_selected(root: &RootView, cx: &gpui::App) -> ZoneId {
+        root.zone_shown(cx)
     }
 
-    fn zone_label(root: &RootView, _: &gpui::App) -> Option<String> {
-        root.switcher.label().map(|label| label.to_string())
-    }
-
-    fn zone_saying(root: &RootView, _: &gpui::App) -> String {
-        root.switcher.saying()
-    }
-
-    fn zone_named_now(root: &RootView, _: &gpui::App) -> Option<ZoneId> {
-        root.naming_the_zone
-    }
-
-    fn shows_the_player_of(root: &RootView, _: &gpui::App, zone: ZoneId) -> bool {
+    fn zone_label(root: &RootView, cx: &gpui::App) -> Option<String> {
         root.zones
-            .iter()
-            .find(|shown| shown.id == zone)
-            .is_some_and(|shown| shown.player.entity_id() == root.player.entity_id())
+            .read(cx)
+            .switcher()
+            .label()
+            .map(|label| label.to_string())
     }
 
-    fn zone_acted_on_now(root: &RootView, _: &gpui::App) -> ZoneId {
-        root.zone_acted_on()
+    fn zone_saying(root: &RootView, cx: &gpui::App) -> String {
+        root.zones.read(cx).switcher().saying()
     }
 
-    fn zone_menu_offered(root: &RootView, _: &gpui::App) -> Vec<String> {
-        root.zone_menu(Point::default()).labels()
+    fn zone_named_now(root: &RootView, cx: &gpui::App) -> Option<ZoneId> {
+        root.zones.read(cx).naming()
+    }
+
+    fn shows_the_player_of(root: &RootView, cx: &gpui::App, zone: ZoneId) -> bool {
+        root.zones
+            .read(cx)
+            .player_of(zone)
+            .is_some_and(|player| player.entity_id() == root.player.entity_id())
+    }
+
+    fn zone_acted_on_now(root: &RootView, cx: &gpui::App) -> ZoneId {
+        root.zone_acted_on(cx)
+    }
+
+    fn zone_menu_offered(root: &RootView, cx: &gpui::App) -> Vec<String> {
+        root.zone_menu(Point::default(), cx).labels()
     }
 
     fn engine_zone_names(cx: &gpui::App) -> Vec<String> {
@@ -1620,8 +1626,8 @@ mod tests {
         driven.root.update(&mut driven.cx, |root, cx| {
             let mut acted = None;
 
-            root.act_on_the_zone(zone, |root| {
-                acted = Some(root.zone_acted_on());
+            root.act_on_the_zone(zone, cx, |root, cx| {
+                acted = Some(root.zone_acted_on(cx));
                 root.send(
                     Command::Insert {
                         items: vec![row.clone()],
@@ -1895,8 +1901,8 @@ mod tests {
         driven
             .cx
             .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
-        driven.until(|root, _| root.zones.len() == 2);
-        driven.read(|root, _| root.switcher.selected())
+        driven.until(|root, cx| zones_held(root, cx) == 2);
+        driven.read(zone_selected)
     }
 
     fn volume_set(driven: &mut Driven, position: f32) {
@@ -3093,7 +3099,7 @@ mod tests {
         driven.until(|root, cx| !root.player.read(cx).state().speed.chosen.is_normal());
         stored_through_the_writer(&mut driven, &recorded);
 
-        assert_eq!(driven.read(|root, _| root.switcher.selected()), second);
+        assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), second);
         assert_eq!(speeds_stored(&recorded), Vec::new());
     }
 
@@ -3158,7 +3164,7 @@ mod tests {
         driven.until(|root, cx| root.player.read(cx).state().sing_along.chosen);
         stored_through_the_writer(&mut driven, &recorded);
 
-        assert_eq!(driven.read(|root, _| root.switcher.selected()), second);
+        assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), second);
         assert!(sing_alongs_stored(&recorded).is_empty());
     }
 

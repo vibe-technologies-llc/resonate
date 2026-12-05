@@ -1193,7 +1193,7 @@ impl RootView {
 
         let catalog = self.library.read(cx).catalog();
         let cache = self.suggestions.read(cx).explore.cache();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
         let upcoming_len = queued.rows.len().saturating_sub(position + 1);
 
         cx.spawn(async move |this, cx| {
@@ -1241,7 +1241,7 @@ impl RootView {
                         .min(current_queue.rows.len() + inserted);
                     let item = QueueItem::whole(minting.mint(), offer.location);
 
-                    this.act_on_the_zone(zone, |this| {
+                    this.act_on_the_zone(zone, cx, |this, cx| {
                         this.send(
                             Command::Insert {
                                 items: vec![item],

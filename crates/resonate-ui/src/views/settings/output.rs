@@ -397,13 +397,13 @@ impl RootView {
 
         let mut listed =
             kit::rows().child(self.default_device(wanted.is_none(), routes_to(&sinks), cx));
-        let held = Self::zones(cx).holding(self.switcher.selected());
+        let held = Self::zones(cx).holding(self.zone_shown(cx));
 
         for sink in &sinks {
             let held_by = held
                 .iter()
                 .find(|held| held.sink == sink.id)
-                .and_then(|held| self.switcher.name_of(held.by))
+                .and_then(|held| self.zones.read(cx).switcher().name_of(held.by))
                 .map(|zone| SharedString::from(zone.to_string()));
 
             listed = listed.child(self.device(

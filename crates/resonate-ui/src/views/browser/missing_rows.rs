@@ -355,7 +355,7 @@ impl RootView {
             .names(hint)
             .on_click(cx.listener(move |this, _, _, cx| {
                 let wanted = fetched.clone();
-                let zone = this.zone_acted_on();
+                let zone = this.zone_acted_on(cx);
 
                 this.library
                     .update(cx, |library, cx| library.fetch_and_play(wanted, zone, cx));

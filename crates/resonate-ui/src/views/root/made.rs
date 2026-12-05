@@ -54,7 +54,7 @@ use crate::{
         suggestions::SuggestionsPane,
         typing::TypeAhead,
         visualiser::Visualiser,
-        zones::{Switcher, ZoneShown},
+        zones::{ZoneMoved, ZoneNameGiven, ZoneSwitcher},
     },
     words,
 };
@@ -126,16 +126,21 @@ impl RootView {
         let suggestions = cx.new(|cx| SuggestionsPane::new(&library, Arc::clone(&catalog), cx));
         let lyrics = cx.new(|_| LyricsModel::new(lyricists));
         let held_zones = zones.listed();
-        let switcher = Switcher::of(held_zones.iter().map(|zone| (zone.id, zone.name.clone())));
-        let shown_zones: Vec<ZoneShown> = held_zones
-            .iter()
-            .map(|zone| Self::watch_the_zone(zone, cx))
-            .collect();
-        let player = shown_zones
-            .iter()
-            .find(|zone| zone.id == ZoneId::FIRST)
-            .map(|zone| zone.player.clone())
+        let zones = cx.new(|cx| ZoneSwitcher::new(&held_zones, window, cx));
+        let player = zones
+            .read(cx)
+            .player_of(ZoneId::FIRST)
             .unwrap_or_else(|| unreachable!("the first zone is always held"));
+
+        cx.subscribe(&zones, |this, _, ZoneMoved(id), cx| {
+            this.zone_moved(*id, cx)
+        })
+        .detach();
+        cx.subscribe_in(&zones, window, |this, _, _: &ZoneNameGiven, window, cx| {
+            this.zone_named(window, cx);
+        })
+        .detach();
+
         let visualiser = cx.new(|cx| Visualiser::new(player.clone(), cx));
         let reaching = cx.global::<ResonateApp>().online.enabled;
         let analysis =
@@ -246,13 +251,6 @@ impl RootView {
             this.library
                 .update(cx, |library, cx| library.ask_elsewhere_now(cx));
             this.go_to_the_results(window, cx);
-        })
-        .detach();
-
-        let zone_name = cx.new(|cx| Field::new(words::zones::name_this_zone, window, cx));
-
-        cx.subscribe_in(&zone_name, window, |this, _, _: &Submitted, window, cx| {
-            this.zone_named(window, cx);
         })
         .detach();
 
@@ -385,10 +383,7 @@ impl RootView {
             announced: announcing::Announcer::default(),
             announcing_again: None,
             earlier_plays_asked: false,
-            zones: shown_zones,
-            switcher,
-            acting_on: None,
-            naming_the_zone: None,
+            zones,
             naming_a_bookmark: None,
             came_from: Vec::new(),
             goes_forward: Vec::new(),
@@ -459,7 +454,6 @@ impl RootView {
             },
             typed: Typed {
                 name,
-                zone_name,
                 bookmark_name,
                 search,
             },

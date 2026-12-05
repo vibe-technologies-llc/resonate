@@ -53,7 +53,7 @@ impl Pace {
 
 impl RootView {
     pub(crate) fn speed_now(&self, cx: &App) -> SpeedState {
-        self.player_acted_on().read(cx).state().speed
+        self.player_acted_on(cx).read(cx).state().speed
     }
 
     pub(crate) fn pace(&mut self, pace: Pace, cx: &mut Context<Self>) {
@@ -63,7 +63,7 @@ impl RootView {
     }
 
     pub(crate) fn set_speed(&mut self, speed: Speed, cx: &mut Context<Self>) {
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         self.send(Command::SetSpeed(speed), cx);
         self.store_for(zone, &Setting::Speed(speed), cx);
@@ -83,7 +83,7 @@ impl RootView {
     }
 
     pub(crate) fn set_speed_pitch(&mut self, pitch: SpeedPitch, cx: &mut Context<Self>) {
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         self.send(Command::SetSpeedPitch(pitch), cx);
         self.store_for(zone, &Setting::SpeedPitch(pitch), cx);

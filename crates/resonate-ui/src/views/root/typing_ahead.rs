@@ -339,7 +339,7 @@ impl RootView {
             &self.services.read(cx).search,
             &self.command_palette.read(cx).query,
             &self.typed.search,
-            &self.typed.zone_name,
+            &self.zones.read(cx).name,
             &self.typed.bookmark_name,
             &self.typed.name,
             &self.matching.read(cx).words,

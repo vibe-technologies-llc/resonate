@@ -68,7 +68,7 @@ impl RootView {
             );
             return;
         };
-        let zone = self.switcher.selected();
+        let zone = self.zone_shown(cx);
 
         let running = cx.background_spawn(async move { together.join_party(&link, zone) });
 
@@ -91,7 +91,13 @@ impl RootView {
     }
 
     pub(crate) fn party_offer_sheet(&self, cx: &mut Context<Self>) -> Div {
-        let takes = TakesOver::of(self.switcher.label().map(|zone| zone.to_string()));
+        let takes = TakesOver::of(
+            self.zones
+                .read(cx)
+                .switcher()
+                .label()
+                .map(|zone| zone.to_string()),
+        );
         let asking = takes.asking();
         let saying = takes.saying();
 

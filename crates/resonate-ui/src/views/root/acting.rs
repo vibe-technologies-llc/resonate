@@ -94,7 +94,7 @@ impl RootView {
             }
             Shift::Listing(Listed::Tracks) => {
                 if let Some(found) = self.library.read(cx).found_at(row) {
-                    let zone = self.zone_acted_on();
+                    let zone = self.zone_acted_on(cx);
 
                     self.library
                         .update(cx, |library, cx| library.fetch_and_play(found, zone, cx));
@@ -311,7 +311,7 @@ impl RootView {
     ) {
         let (library, asked) = self.library.read(cx).listing_whole();
         let drawn = self.library.read(cx).as_drawn();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         self.listing_whole = cx.spawn_in(window, async move |this, cx| {
             let read = cx
@@ -320,7 +320,7 @@ impl RootView {
                 .await;
 
             let outcome = this.update_in(cx, |this, window, cx| match read {
-                Ok(listing) => this.act_on_the_zone(zone, |this| {
+                Ok(listing) => this.act_on_the_zone(zone, cx, |this, cx| {
                     then(this, drawn.ordered(listing.into()), window, cx);
                 }),
                 Err(error) => {
@@ -342,7 +342,7 @@ impl RootView {
         then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let (library, asked) = self.library.read(cx).whole_library();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         self.listing_whole = cx.spawn_in(window, async move |this, cx| {
             let read = cx
@@ -352,7 +352,9 @@ impl RootView {
 
             let outcome = this.update_in(cx, |this, window, cx| match read {
                 Ok(tracks) => {
-                    this.act_on_the_zone(zone, |this| then(this, tracks.into(), window, cx));
+                    this.act_on_the_zone(zone, cx, |this, cx| {
+                        then(this, tracks.into(), window, cx)
+                    });
                 }
                 Err(error) => {
                     tracing::error!(%error, "the whole library could not be read");
@@ -427,7 +429,7 @@ impl RootView {
         then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let (library, asked) = self.library.read(cx).rows_of(query);
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         self.listing_whole = cx.spawn_in(window, async move |this, cx| {
             let read = cx
@@ -436,7 +438,9 @@ impl RootView {
                 .await;
 
             let outcome = this.update_in(cx, |this, window, cx| match read {
-                Ok(rows) => this.act_on_the_zone(zone, |this| then(this, rows.into(), window, cx)),
+                Ok(rows) => {
+                    this.act_on_the_zone(zone, cx, |this, cx| then(this, rows.into(), window, cx))
+                }
                 Err(error) => {
                     tracing::error!(%error, "a suggestion's rows could not be read");
                     toast::tell(
@@ -469,7 +473,7 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         self.listing_whole = cx.spawn_in(window, async move |this, cx| {
             let read = cx
@@ -478,7 +482,7 @@ impl RootView {
                 .await;
 
             let outcome = this.update(cx, |this, cx| match read {
-                Ok(listing) => this.act_on_the_zone(zone, |this| match now {
+                Ok(listing) => this.act_on_the_zone(zone, cx, |this, cx| match now {
                     true => this.play(&listing, 0, cx),
                     false => this.queue(&listed(&listing), at, cx),
                 }),
@@ -510,7 +514,7 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         self.listing_whole = cx.spawn_in(window, async move |this, cx| {
             let read = cx
@@ -519,7 +523,9 @@ impl RootView {
                 .await;
 
             let outcome = this.update(cx, |this, cx| match read {
-                Ok(listing) => this.act_on_the_zone(zone, |this| this.play_shuffled(&listing, cx)),
+                Ok(listing) => {
+                    this.act_on_the_zone(zone, cx, |this, cx| this.play_shuffled(&listing, cx))
+                }
                 Err(error) => {
                     tracing::error!(%error, "a scoped listing could not be read");
                     toast::tell(

@@ -44,7 +44,7 @@ impl RootView {
             }
             TopEntry::Found(at) => {
                 if let Some(found) = library.found().get(at).cloned() {
-                    let zone = self.zone_acted_on();
+                    let zone = self.zone_acted_on(cx);
 
                     self.library
                         .update(cx, |library, cx| library.fetch_and_play(found, zone, cx));
@@ -85,7 +85,7 @@ impl RootView {
     ) {
         let library = self.library.read(cx).catalog();
         let scopes = albums.into_iter().map(Selection::Album).collect();
-        let zone = self.zone_acted_on();
+        let zone = self.zone_acted_on(cx);
 
         cx.spawn(async move |this, cx| {
             let read = cx
@@ -94,7 +94,7 @@ impl RootView {
                 .await;
             let _ = this.update(cx, |this, cx| match read {
                 Ok(tracks) => {
-                    this.act_on_the_zone(zone, |this| this.landed(&tracks, into, drawn, cx))
+                    this.act_on_the_zone(zone, cx, |this, cx| this.landed(&tracks, into, drawn, cx))
                 }
                 Err(error) => {
                     tracing::error!(%error, "a dragged album could not be read");

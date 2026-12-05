@@ -615,9 +615,9 @@ impl RootView {
     fn party_song(&self, seen: &PartySeen, cx: &mut Context<Self>) -> Div {
         let shown_is_the_partys = self
             .zones
-            .iter()
-            .find(|zone| zone.id == seen.zone)
-            .is_some_and(|zone| zone.player.entity_id() == self.player.entity_id());
+            .read(cx)
+            .player_of(seen.zone)
+            .is_some_and(|player| player.entity_id() == self.player.entity_id());
         let heard_here = seen.hosting || seen.standing == PartyStanding::InStep;
 
         let art = (shown_is_the_partys && heard_here && seen.song.is_some())
@@ -945,12 +945,7 @@ impl RootView {
             return;
         };
         let shown = self.player.entity_id();
-        let Some(zone) = self
-            .zones
-            .iter()
-            .find(|zone| zone.player.entity_id() == shown)
-            .map(|zone| zone.id)
-        else {
+        let Some(zone) = self.zones.read(cx).zone_of(shown) else {
             return;
         };
 

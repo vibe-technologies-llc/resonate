@@ -130,7 +130,7 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         let beside: Vec<QueueItem> = self
-            .player_acted_on()
+            .player_acted_on(cx)
             .read(cx)
             .queue()
             .iter()
@@ -143,7 +143,7 @@ impl RootView {
             return;
         }
 
-        let play = self.player_acted_on().read(cx).state().current.is_none();
+        let play = self.player_acted_on(cx).read(cx).state().current.is_none();
 
         self.server
             .update(cx, |server, _| server.remember_explored(&offers));

@@ -944,7 +944,7 @@ mod driven {
                 .cx
                 .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
         }
-        driven.until(|root, _| root.zones.len() == 3);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 3);
         *joining.at.lock() = Some(a_party_seated_on(third));
         driven
             .cx
@@ -1137,7 +1137,7 @@ mod driven {
 
         together_over(&mut driven, joining.clone());
 
-        let zone = driven.read(|root, _| root.switcher.selected());
+        let zone = driven.read(|root, cx| root.zone_shown(cx));
 
         offering_a_party(&mut driven);
         driven.click("join-the-party");
@@ -2261,9 +2261,9 @@ mod driven {
     fn queued_on(driven: &mut Driven, zone: resonate_core::ZoneId) -> usize {
         driven.read(|root, cx| {
             root.zones
-                .iter()
-                .find(|shown| shown.id == zone)
-                .map_or(0, |shown| shown.player.read(cx).queue().len())
+                .read(cx)
+                .player_of(zone)
+                .map_or(0, |player| player.read(cx).queue().len())
         })
     }
 
@@ -2273,9 +2273,9 @@ mod driven {
         driven
             .cx
             .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
-        driven.until(|root, _| root.zones.len() == 2);
+        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
 
-        let second = driven.read(|root, _| root.switcher.selected());
+        let second = driven.read(|root, cx| root.zone_shown(cx));
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
@@ -2315,11 +2315,12 @@ mod driven {
         });
         driven.until(|root, cx| {
             root.zones
-                .iter()
-                .any(|shown| !shown.player.read(cx).queue().is_empty())
+                .read(cx)
+                .players()
+                .any(|player| !player.read(cx).queue().is_empty())
         });
 
-        assert_eq!(driven.read(|root, _| root.switcher.selected()), second);
+        assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), second);
         assert_eq!(queued_on(&mut driven, resonate_core::ZoneId::FIRST), 3);
         assert_eq!(
             queued_on(&mut driven, second),
@@ -2368,8 +2369,9 @@ mod driven {
         });
         driven.until(|root, cx| {
             root.zones
-                .iter()
-                .any(|shown| !shown.player.read(cx).queue().is_empty())
+                .read(cx)
+                .players()
+                .any(|player| !player.read(cx).queue().is_empty())
         });
 
         assert_eq!(queued_on(&mut driven, resonate_core::ZoneId::FIRST), 2);

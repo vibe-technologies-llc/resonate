@@ -87,7 +87,7 @@ impl RootView {
             self.escape_command_palette(window, cx);
             return;
         }
-        if self.typed.zone_name.read(cx).is_focused(window) {
+        if self.zones.read(cx).name.read(cx).is_focused(window) {
             self.stop_naming_the_zone(window, cx);
             return;
         }
