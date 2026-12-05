@@ -2290,13 +2290,17 @@ impl SlowSongStreamed {
     }
 
     async fn handed_to_the_guest(&self) {
+        self.handed_to(&self.going).await;
+    }
+
+    async fn handed_to(&self, taker: &Going) {
         assert!(
             !self.streamed.whole(),
             "the song arrived whole before the handing"
         );
 
-        self.hosted.party().hand_over(self.going.shown().me);
-        until("the guest to host", || self.going.shown().hosting).await;
+        self.hosted.party().hand_over(taker.shown().me);
+        until("the taker to host", || taker.shown().hosting).await;
         until("the first host to know it handed the party over", || {
             self.hosted.shown().reach == PartyReach::HandedOver
         })
@@ -2342,10 +2346,13 @@ fn a_guest_streaming(
     (going, finder, row)
 }
 
-async fn a_guest_streaming_a_slow_song(
-    through_the_relay_alone: bool,
-    each_read_takes: Duration,
-) -> SlowSongStreamed {
+struct SlowSongHosted {
+    server: SocketAddr,
+    hosted: Going,
+    slow: Arc<SongBytes>,
+}
+
+async fn a_slow_song_hosted(each_read_takes: Duration) -> SlowSongHosted {
     let server = hosted(Limits {
         host_back_within: Duration::from_millis(300),
         ..Limits::default()
@@ -2355,6 +2362,33 @@ async fn a_guest_streaming_a_slow_song(
     let songs: Songs = Arc::new(vec![(1, Arc::clone(&slow) as Arc<dyn PartyServed>)]);
 
     let (hosted, _row) = a_host_playing(server, songs);
+
+    SlowSongHosted {
+        server,
+        hosted,
+        slow,
+    }
+}
+
+async fn a_guest_streaming_a_slow_song(
+    through_the_relay_alone: bool,
+    each_read_takes: Duration,
+) -> SlowSongStreamed {
+    let hosted = a_slow_song_hosted(each_read_takes).await;
+
+    streamed_by_a_guest(hosted, through_the_relay_alone).await
+}
+
+async fn streamed_by_a_guest(
+    hosted: SlowSongHosted,
+    through_the_relay_alone: bool,
+) -> SlowSongStreamed {
+    let SlowSongHosted {
+        server,
+        hosted,
+        slow,
+    } = hosted;
+
     let (going, finder, row) = a_guest_streaming(server, &hosted.shown().code, |guest| {
         if through_the_relay_alone {
             guest.stream_through_the_relay_alone();
@@ -2524,7 +2558,119 @@ async fn the_first_host_silent_in_the_room_is_taken_as_the_host_by_nobody() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_song_half_arrived_from_another_guest_keeps_arriving_after_taking_the_party_over() {
+async fn the_first_host_leaves_the_room_as_it_hears_the_new_host_once_no_member_asks_it_for_anything()
+ {
+    let streaming = a_guest_streaming_a_slow_song(false, A_SLOW_READ_TAKES).await;
+
+    until("the song to arrive whole from the first host", || {
+        streaming.streamed.whole()
+    })
+    .await;
+    tokio::time::sleep(SERVED_ON_UNTIL_UNASKED_FOR).await;
+
+    let bo =
+        Party::join(party_settings(streaming.server, "Bo"), &streaming.code()).expect("Bo joins");
+
+    until("Bo to arrive", || {
+        the_host_among(&bo).as_deref() == Some("Host")
+    })
+    .await;
+    streaming.hosted.party().hand_over(bo.shown().me);
+    until("Bo to host", || bo.shown().hosting).await;
+    until("the first host to know it handed the party over", || {
+        streaming.hosted.shown().reach == PartyReach::HandedOver
+    })
+    .await;
+    until(
+        "the first host nobody asks anything of to leave the room",
+        || {
+            !bo.shown()
+                .people
+                .iter()
+                .any(|person| person.member == streaming.first_host())
+        },
+    )
+    .await;
+
+    assert!(!streaming.streamed.let_go());
+    assert_eq!(
+        heard(streaming.streamed.clone()).await,
+        streaming.slow.bytes
+    );
+}
+
+async fn another_guest_takes_the_party_over_from_a_host_streaming_to_a_guest(
+    through_the_relay_alone: bool,
+) {
+    let hosted = a_slow_song_hosted(A_SLOW_READ_TAKES).await;
+    let its_own = SongBytes::of(23, 400_000);
+
+    let taker = a_guest_named_holding(
+        hosted.server,
+        &hosted.hosted.shown().code,
+        "Taker",
+        songs_of(&[(1_001, &its_own)]),
+        as_it_is,
+    );
+
+    until(
+        "the taker to take the host's songs up from its own copy",
+        || taker.followed().standing == Standing::InStep,
+    )
+    .await;
+
+    let streaming = streamed_by_a_guest(hosted, through_the_relay_alone).await;
+
+    streaming.handed_to(&taker).await;
+    until("the guest to follow the new host", || {
+        the_host_among(streaming.going.party()).as_deref() == Some("Taker")
+    })
+    .await;
+
+    assert!(
+        streaming.first_host_in_the_room(),
+        "the first host left the room while it still served another guest"
+    );
+
+    until("the song to arrive whole from the first host", || {
+        streaming.streamed.whole()
+    })
+    .await;
+
+    assert!(!streaming.streamed.let_go());
+    assert_eq!(
+        heard(streaming.streamed.clone()).await,
+        streaming.slow.bytes
+    );
+    assert_eq!(its_own.reads.load(Ordering::Relaxed), 0);
+
+    streaming
+        .left_by_the_first_host_once_nothing_more_is_asked_of_it()
+        .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_other_than_the_taker_keeps_fetching_the_song_half_arrived_from_the_first_host() {
+    another_guest_takes_the_party_over_from_a_host_streaming_to_a_guest(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_other_than_the_taker_keeps_the_song_half_arrived_through_the_relay_from_the_first_host()
+ {
+    another_guest_takes_the_party_over_from_a_host_streaming_to_a_guest(true).await;
+}
+
+struct AnotherGuestsSlowSong {
+    hosted: Going,
+    serving: Going,
+    going: Going,
+    streamed: PartyStreamed,
+    slow: Arc<SongBytes>,
+}
+
+async fn a_guest_streaming_another_guests_slow_song(
+    through_the_relay_alone: bool,
+) -> AnotherGuestsSlowSong {
     let server = hosted(Limits {
         host_back_within: Duration::from_millis(300),
         ..Limits::default()
@@ -2541,7 +2687,11 @@ async fn a_song_half_arrived_from_another_guest_keeps_arriving_after_taking_the_
     })
     .await;
 
-    let (going, finder, _row) = a_guest_streaming(server, &code, as_it_is);
+    let (going, finder, _row) = a_guest_streaming(server, &code, |guest| {
+        if through_the_relay_alone {
+            guest.stream_through_the_relay_alone();
+        }
+    });
 
     until(
         "the guest to stand in step on the serving guest's copy",
@@ -2563,15 +2713,66 @@ async fn a_song_half_arrived_from_another_guest_keeps_arriving_after_taking_the_
         "the song arrived whole before the handing"
     );
 
-    hosted.party().hand_over(going.shown().me);
-    until("the guest to host", || going.shown().hosting).await;
+    AnotherGuestsSlowSong {
+        hosted,
+        serving,
+        going,
+        streamed,
+        slow,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_half_arrived_from_another_guest_keeps_arriving_after_taking_the_party_over() {
+    let streaming = a_guest_streaming_another_guests_slow_song(false).await;
+
+    streaming
+        .hosted
+        .party()
+        .hand_over(streaming.going.shown().me);
+    until("the guest to host", || streaming.going.shown().hosting).await;
     until("the song to arrive whole from the serving guest", || {
-        streamed.whole()
+        streaming.streamed.whole()
     })
     .await;
 
-    assert!(!streamed.let_go());
-    assert_eq!(heard(streamed).await, slow.bytes);
+    assert!(!streaming.streamed.let_go());
+    assert_eq!(heard(streaming.streamed).await, streaming.slow.bytes);
+}
+
+async fn the_guest_serving_another_takes_the_party_over(through_the_relay_alone: bool) {
+    let streaming = a_guest_streaming_another_guests_slow_song(through_the_relay_alone).await;
+
+    streaming
+        .hosted
+        .party()
+        .hand_over(streaming.serving.shown().me);
+    until("the serving guest to host", || {
+        streaming.serving.shown().hosting
+    })
+    .await;
+    until("the guest it serves to follow it as the host", || {
+        the_host_among(streaming.going.party()).as_deref() == Some("Serving")
+    })
+    .await;
+    until("the song to arrive whole from the new host", || {
+        streaming.streamed.whole()
+    })
+    .await;
+
+    assert!(!streaming.streamed.let_go());
+    assert_eq!(heard(streaming.streamed).await, streaming.slow.bytes);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_served_by_the_guest_taking_the_party_over_keeps_the_song_half_arrived() {
+    the_guest_serving_another_takes_the_party_over(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_served_through_the_relay_by_the_guest_taking_the_party_over_keeps_the_song_half_arrived()
+ {
+    the_guest_serving_another_takes_the_party_over(true).await;
 }
 
 const SECONDS_FROM_1900_TO_1970: u64 = 2_208_988_800;
@@ -3514,7 +3715,17 @@ fn a_guest_holding(
     songs: Songs,
     prepared: impl FnOnce(&Party),
 ) -> Going {
-    let settings = party_settings(server, "Serving");
+    a_guest_named_holding(server, code, "Serving", songs, prepared)
+}
+
+fn a_guest_named_holding(
+    server: SocketAddr,
+    code: &str,
+    name: &str,
+    songs: Songs,
+    prepared: impl FnOnce(&Party),
+) -> Going {
+    let settings = party_settings(server, name);
     let now_nanos = Arc::clone(&settings.now_nanos);
     let party = Party::join(settings, code).expect("the serving guest joins");
 

@@ -259,9 +259,13 @@ nobody can forge the host**: `RoomSay` from the host reaches everyone (or the on
 from a guest it reaches the host alone, whatever it names. `RoomKick` and a host's `Close` are the
 host's; a guest asking changes nothing. **A `Room` with the host token while a host is present moves
 the host to it** (`room.host`, `host_session`), and the first host's session stays a member like any
-other: its words reach the new host alone, its datagrams are relayed as a guest's to the host, and the
-new host may turn it out, which is how a party handed on keeps its old host in the room, silent, while
-it still serves (`party.md`'s *Handing the party on*). **A guest turned out stays out for the room's life**:
+other: its words reach the new host alone, its datagrams are relayed as a guest's to the host (and to
+another guest only as two guests' are, below), and the new host may turn it out, which is how a party
+handed on keeps its old host in the room, silent, while it still serves (`party.md`'s *Handing the
+party on*). A member presenting the host token replaces its own guest session as any join under its id
+does, and a session replaced is told no `RoomLeft` to anyone (`Rooms::leave` names the session, and
+the member's is the new one by then), so a guest taking the party over over a session still open is
+never heard leaving. **A guest turned out stays out for the room's life**:
 `Rooms::kick` keeps the id it names where the room knows it (a member present or a seat bound, at most
 `TURNED_OUT_AT_MOST`, 1024), and a later `Room` under that id that the seat check lets through is
 answered `RoomEnded` in place of a welcome (`NotLetIn::TurnedOut`), so a guest whose notice was lost, or

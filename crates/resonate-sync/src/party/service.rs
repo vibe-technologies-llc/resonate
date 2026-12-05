@@ -12,6 +12,7 @@ use quinn::{ClientConfig, Endpoint};
 use tokio::{
     runtime,
     sync::mpsc,
+    task,
     time::{Instant, interval, sleep, timeout},
 };
 
@@ -391,6 +392,7 @@ impl Party {
             pacing: ChatPacing::default(),
             handed: None,
             handed_on: None,
+            left_behind: None,
             time_server: settings.time_server,
             utc: Arc::new(RwLock::new(UtcClock::default())),
             hosts_time: None,
@@ -554,6 +556,7 @@ struct Running {
     pacing: ChatPacing,
     handed: Option<(DeviceId, Instant)>,
     handed_on: Option<DeviceId>,
+    left_behind: Option<LeftBehind>,
     time_server: Option<String>,
     utc: Arc<RwLock<UtcClock>>,
     hosts_time: Option<PartyTimed>,
@@ -609,6 +612,25 @@ async fn ended_in_what_was_read(frames: &mut mpsc::UnboundedReceiver<Vec<u8>>) -
     timeout(WHAT_WAS_READ_IS_LOOKED_THROUGH_WITHIN, looked_through)
         .await
         .unwrap_or(false)
+}
+
+struct LeftBehind {
+    send: Outgoing,
+    reading: task::JoinHandle<()>,
+    _unread: mpsc::UnboundedReceiver<Vec<u8>>,
+}
+
+impl LeftBehind {
+    async fn finish(mut self) {
+        self.reading.abort();
+        self.send.finish().await;
+    }
+}
+
+impl Drop for LeftBehind {
+    fn drop(&mut self) {
+        self.reading.abort();
+    }
 }
 
 enum Ended {
@@ -1201,6 +1223,7 @@ impl Running {
     }
 
     async fn session(&mut self, hearing: &mut mpsc::UnboundedReceiver<Asked>) -> Result<Ended> {
+        let left_behind = self.left_behind.take();
         let (mut send, mut recv) = self.reached().await?;
 
         send.send(
@@ -1216,9 +1239,13 @@ impl Running {
         )
         .await?;
 
-        let first = within(recv.read()).await?;
+        let first = within(recv.read()).await;
 
-        match first.as_deref().map(FromServer::decoded).transpose()? {
+        if let Some(left_behind) = left_behind {
+            left_behind.finish().await;
+        }
+
+        match first?.as_deref().map(FromServer::decoded).transpose()? {
             Some(FromServer::RoomWelcome { members, host }) => {
                 self.members = members;
                 if !self.members.contains(&self.me) {
@@ -1392,9 +1419,17 @@ impl Running {
             ended => ended,
         };
 
-        reading.abort();
         self.relay_let_go();
-        send.finish().await;
+        if matches!(ended, Ended::TakingOver) {
+            self.left_behind = Some(LeftBehind {
+                send,
+                reading,
+                _unread: frames,
+            });
+        } else {
+            reading.abort();
+            send.finish().await;
+        }
 
         Ok(ended)
     }
@@ -1702,7 +1737,7 @@ impl Running {
         if !hosting && self.host_id != Some(from) {
             self.host_id = Some(from);
             self.forget_the_hosts_time();
-            self.streaming.forget_the_serving();
+            self.streaming.hosted_by_another();
             self.publish_people();
             self.ask_to_stream(send).await?;
             self.holding_told = None;
@@ -1715,7 +1750,7 @@ impl Running {
             PartySaid::People(_) | PartySaid::Now(_) | PartySaid::Chatted(_)
                 if hosting && self.handed.is_some() =>
             {
-                if !self.streaming.serves(from) {
+                if !self.streaming.asked_within(SERVED_ON_UNTIL_UNASKED_FOR) {
                     return Ok(Some(Ended::Over(PartyReach::HandedOver)));
                 }
                 self.handed_on = Some(from);

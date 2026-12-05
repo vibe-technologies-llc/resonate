@@ -679,6 +679,7 @@ pub(super) struct Song {
     pub(super) size: u64,
     extension: Option<String>,
     file: Option<u64>,
+    copy_of: Option<DeviceId>,
     from_a_guest: Option<Learnt>,
     held_at_most: u64,
     pub(super) held: Mutex<Held>,
@@ -695,6 +696,7 @@ impl Song {
             size,
             extension,
             file,
+            copy_of: None,
             from_a_guest: None,
             held_at_most: BLOCKS_HELD_AT_MOST,
             held: Mutex::new(Held {
@@ -714,9 +716,18 @@ impl Song {
         self
     }
 
-    fn served_by(mut self, guest: Option<Learnt>) -> Self {
+    fn copy_of(mut self, host: DeviceId, guest: Option<Learnt>) -> Self {
+        self.copy_of = Some(guest.as_ref().map_or(host, |guest| guest.member));
         self.from_a_guest = guest;
         self
+    }
+
+    fn arriving_from_the_host(&self, host: DeviceId) -> bool {
+        self.from_a_guest.is_none() && self.copy_of == Some(host) && {
+            let held = self.held.lock();
+
+            !held.given_up && !self.whole(&held)
+        }
     }
 
     fn served_by_the_guest(&self, member: DeviceId) -> bool {
@@ -1089,13 +1100,62 @@ impl Streaming {
 
     pub(crate) fn host_now(&self) {
         self.hosting.store(true, Ordering::Release);
-        *self.handed_from.lock() = self.learnt.lock().take().map(|host| Learnt {
-            a_guest: true,
-            ..host
-        });
+
+        let host = self.learnt.lock().take();
+
+        if let Some(host) = host {
+            self.handed_on_from(host);
+        }
         *self.vouching_here_since.lock() = Some(Instant::now());
         self.learning.notify_all();
         self.wake.notify_one();
+    }
+
+    pub(crate) fn hosted_by_another(&self) {
+        let host = self.learnt.lock().take();
+
+        if let Some(host) = host
+            && self.arriving_from_the_host(host.member)
+        {
+            if let Some(peer) = self.peer() {
+                peer.reflector.relay().open_toward(host.member);
+            }
+            self.handed_on_from(host);
+        }
+        self.brokered_in_vain.store(false, Ordering::Release);
+        self.learning.notify_all();
+        self.wake.notify_one();
+    }
+
+    fn handed_on_from(&self, host: Learnt) {
+        let before = self.handed_from.lock().replace(Learnt {
+            a_guest: true,
+            ..host
+        });
+
+        if let Some(before) = before
+            && before.member != host.member
+        {
+            self.let_go_of_what_the_host_had_not_sent(before.member);
+        }
+    }
+
+    fn arriving_from_the_host(&self, host: DeviceId) -> bool {
+        self.songs
+            .lock()
+            .iter()
+            .any(|song| song.arriving_from_the_host(host))
+    }
+
+    fn let_go_of_what_the_host_had_not_sent(&self, host: DeviceId) {
+        self.songs.lock().retain(|song| {
+            let unfinished = song.arriving_from_the_host(host);
+
+            if unfinished {
+                song.give_up();
+            }
+            !unfinished
+        });
     }
 
     pub(crate) fn vouch_for_here(&self) -> Vec<(DeviceId, Token)> {
@@ -1124,7 +1184,13 @@ impl Streaming {
     }
 
     pub(crate) fn handed_on(&self) {
-        *self.served.asked_at.lock() = Some(Instant::now());
+        if let Some(peer) = self.peer() {
+            let relay = peer.reflector.relay();
+
+            for member in self.served.members() {
+                relay.open_toward(member);
+            }
+        }
     }
 
     pub(crate) fn asked_within(&self, within: Duration) -> bool {
@@ -1206,10 +1272,12 @@ impl Streaming {
 
     pub(crate) fn paired(&self) -> Vec<DeviceId> {
         let mut paired = self.served.members();
+        let fetched_from: Vec<DeviceId> = self.fetched_from.lock().iter().copied().collect();
+        let handed_from = self.handed_from.lock().as_ref().map(|host| host.member);
 
-        for member in self.fetched_from.lock().iter() {
-            if !paired.contains(member) {
-                paired.push(*member);
+        for member in fetched_from.into_iter().chain(handed_from) {
+            if !paired.contains(&member) {
+                paired.push(member);
             }
         }
         paired
@@ -1294,14 +1362,7 @@ impl Streaming {
 
         if !direct {
             *self.handed_from.lock() = None;
-            self.songs.lock().retain(|song| {
-                let unfinished = song.from_a_guest.is_none() && !song.whole(&song.held.lock());
-
-                if unfinished {
-                    song.give_up();
-                }
-                !unfinished
-            });
+            self.let_go_of_what_the_host_had_not_sent(member);
         }
         direct
     }
@@ -1440,6 +1501,7 @@ impl Streaming {
         let runtime = self.runtime.lock().clone()?;
         let (answer, answered) = handed::channel();
         let streaming = Arc::clone(self);
+        let host = learnt.member;
 
         runtime.spawn(async move {
             let header = streaming.header_from_whoever_serves(&learnt, row).await;
@@ -1456,7 +1518,7 @@ impl Streaming {
         };
 
         let span = header.cut.map(|cut| cut.span);
-        let song = self.held_for(row, header, from_a_guest)?;
+        let song = self.held_for(row, header, host, from_a_guest)?;
 
         self.fetch_on(&runtime);
         self.wake.notify_one();
@@ -1523,11 +1585,12 @@ impl Streaming {
         &self,
         row: u64,
         header: Header,
+        host: DeviceId,
         from_a_guest: Option<Learnt>,
     ) -> Option<Arc<Song>> {
         let mut songs = self.songs.lock();
         let span = header.cut.map(|cut| cut.span);
-        let source = from_a_guest.as_ref().map(|guest| guest.member);
+        let copy_of = Some(from_a_guest.as_ref().map_or(host, |guest| guest.member));
 
         if let Some((song, _)) = songs
             .iter()
@@ -1538,7 +1601,7 @@ impl Streaming {
         if let Some(cut) = header.cut
             && let Some(song) = songs.iter().find(|song| {
                 song.file == Some(cut.file)
-                    && song.from_a_guest.as_ref().map(|guest| guest.member) == source
+                    && song.copy_of == copy_of
                     && !song.held.lock().given_up
                     && song.size == header.size
                     && song.extension == header.extension
@@ -1558,7 +1621,7 @@ impl Streaming {
                 header.cut.map(|cut| cut.file),
             )
             .for_row(row, span)
-            .served_by(from_a_guest),
+            .copy_of(host, from_a_guest),
         );
 
         songs.push(Arc::clone(&song));
@@ -1790,17 +1853,22 @@ impl Streaming {
     }
 
     fn next_work(&self) -> Option<(Arc<Song>, u64, u32, Learnt)> {
-        let host = if self.is_hosting() {
-            self.handed_from.lock().clone()
-        } else {
-            self.learnt()
-        };
+        let hosts: Vec<Learnt> = self
+            .learnt()
+            .into_iter()
+            .chain(self.handed_from.lock().clone())
+            .collect();
         let songs = self.songs.lock();
 
         let open: Vec<Open<'_>> = songs
             .iter()
             .filter_map(|song| {
-                let learnt = song.from_a_guest.clone().or_else(|| host.clone())?;
+                let learnt = song.from_a_guest.clone().or_else(|| {
+                    hosts
+                        .iter()
+                        .find(|host| song.copy_of == Some(host.member))
+                        .cloned()
+                })?;
                 let held = song.held.lock();
 
                 if held.given_up {
@@ -2762,9 +2830,11 @@ mod tests {
         };
         let elsewhere = PartyCut { file: 10, ..second };
 
-        let first = streaming.held_for(11, header(a_cut()), None).unwrap();
-        let shared = streaming.held_for(12, header(second), None).unwrap();
-        let apart = streaming.held_for(13, header(elsewhere), None).unwrap();
+        let first = streaming.held_for(11, header(a_cut()), HOST, None).unwrap();
+        let shared = streaming.held_for(12, header(second), HOST, None).unwrap();
+        let apart = streaming
+            .held_for(13, header(elsewhere), HOST, None)
+            .unwrap();
 
         assert!(Arc::ptr_eq(&first, &shared));
         assert!(!Arc::ptr_eq(&first, &apart));
