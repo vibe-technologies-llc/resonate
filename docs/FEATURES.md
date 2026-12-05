@@ -121,6 +121,14 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## Sync and together
+- [L · 0.21.0] A guest at a listening party who holds no copy of a song and no service that has it
+  sits that song out (`party.md`: no sound passes between people): a seat that holds the song should
+  stream it to the guest instead, sealed under the party's key over the peers' own connection (the
+  server's relay where punching fails), played as it arrives at the party's clock with no gap or
+  stall at a song's start or a seek, the songs ahead fetched before they are reached as the finder
+  looks ahead today, and treated on the guest like a song played in place: studied as it lands
+  (loudness, peaks, the feel), its lyrics fetched, its cover and tags shown, on the desktop and both
+  phones
 - [M · 0.21.0] A bookmark stays on the device that kept it: the ledger has no record kind for a
   place in a song, and one would be keyed by the recording (as a favourite is) while the place is a
   time in one file, so a bookmark set on one copy could land on another encoding's different start
