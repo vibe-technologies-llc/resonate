@@ -196,6 +196,19 @@ impl PartyRefusal {
     pub(super) fn said(self) -> io::Error {
         io::Error::other(self)
     }
+
+    const fn of_a_copy_that_would_not_read(self) -> bool {
+        match self {
+            Self::Unreadable | Self::ServiceRefused | Self::BrokenOff | Self::TooLarge => true,
+            Self::NotInTheRoom | Self::NotQueued | Self::Busy | Self::Arriving | Self::Unknown => {
+                false
+            }
+        }
+    }
+
+    const fn sends_the_asker_elsewhere(self) -> bool {
+        matches!(self, Self::NotQueued) || self.of_a_copy_that_would_not_read()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -367,6 +380,7 @@ struct Served {
     rows: RwLock<Vec<(u64, Arc<dyn PartyServed>)>>,
     window: RwLock<Vec<u64>>,
     tickets: Mutex<Vec<Ticketed>>,
+    unread: Mutex<Vec<u64>>,
 }
 
 impl Served {
@@ -430,6 +444,18 @@ impl Served {
             .iter()
             .find(|held| held.digest == digest)
             .map(|held| Arc::clone(&held.at_once))
+    }
+
+    fn would_not_read(&self, row: u64) {
+        let mut unread = self.unread.lock();
+
+        if !unread.contains(&row) && self.row(row).is_some() {
+            unread.push(row);
+        }
+    }
+
+    fn read_here(&self, row: u64) -> bool {
+        self.row(row).is_some() && !self.unread.lock().contains(&row)
     }
 
     fn row(&self, row: u64) -> Option<Arc<dyn PartyServed>> {
@@ -531,6 +557,7 @@ async fn serve_a_range(
     };
 
     let song = Arc::clone(&ready.song);
+    let row = asked.row;
     let read =
         tokio::task::spawn_blocking(move || read_range(song.as_ref(), asked.offset, asked.length))
             .await
@@ -542,6 +569,9 @@ async fn serve_a_range(
             let refusal = PartyRefusal::of(&error);
 
             tracing::debug!(%error, ?refusal, "a party's song could not be read to serve it");
+            if refusal.of_a_copy_that_would_not_read() {
+                served.would_not_read(row);
+            }
             answered(&mut send, &RangeAnswer::Refused(refusal)).await?;
 
             let _ = send.finish();
@@ -1000,12 +1030,16 @@ impl Streaming {
     }
 
     pub(crate) fn serve(&self, rows: Vec<(u64, Arc<dyn PartyServed>)>, window: Vec<u64>) {
+        self.served
+            .unread
+            .lock()
+            .retain(|unread| rows.iter().any(|(row, _)| row == unread));
         *self.served.rows.write() = rows;
         *self.served.window.write() = window;
     }
 
-    pub(crate) fn serves_row(&self, row: u64) -> bool {
-        self.served.row(row).is_some()
+    pub(crate) fn reads_row(&self, row: u64) -> bool {
+        self.served.read_here(row)
     }
 
     pub(crate) fn in_the_window(&self, row: u64) -> bool {
@@ -1274,9 +1308,11 @@ impl Streaming {
         row: u64,
     ) -> Result<(Header, Option<Learnt>)> {
         match self.header_of(host, row).await {
-            Err(Error::PartyRefused(PartyRefusal::NotQueued)) if !self.before_guests_served() => {
+            Err(Error::PartyRefused(refusal))
+                if refusal.sends_the_asker_elsewhere() && !self.before_guests_served() =>
+            {
                 let Some(guest) = self.who_serves(row).await else {
-                    return Err(Error::PartyRefused(PartyRefusal::NotQueued));
+                    return Err(Error::PartyRefused(refusal));
                 };
 
                 Ok((self.header_of(&guest, row).await?, Some(guest)))

@@ -115,8 +115,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.20.0] A song streamed from another guest's copy is still said to be the host's
   (`in-step-streamed`, the phones' *In step with the host, hearing the host's copy*): `PartyFollowed`
   says only that the song is streamed, not from whom
-- [S · 0.20.0] A host whose own copy of a song will not read (`Unreadable`) points no guest to another
-  who holds it: only a row the host serves none of is brokered
 
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:

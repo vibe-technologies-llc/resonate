@@ -1010,7 +1010,7 @@ impl Running {
     }
 
     fn holder_of(&self, needing: DeviceId, row: u64) -> Option<(DeviceId, PartyHolding)> {
-        if self.streaming.serves_row(row) || !self.streaming.in_the_window(row) {
+        if self.streaming.reads_row(row) || !self.streaming.in_the_window(row) {
             return None;
         }
 

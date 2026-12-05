@@ -3194,6 +3194,59 @@ async fn a_song_only_another_guest_holds_is_heard_through_the_servers_relay_alon
     a_song_only_another_guest_holds_is_heard(true).await;
 }
 
+struct WillNotRead {
+    asked: AtomicU32,
+}
+
+impl PartyServed for WillNotRead {
+    fn size(&self) -> std::io::Result<u64> {
+        self.asked.fetch_add(1, Ordering::Relaxed);
+        Err(std::io::Error::from(std::io::ErrorKind::NotFound))
+    }
+
+    fn extension(&self) -> Option<String> {
+        Some("flac".to_owned())
+    }
+
+    fn read_at(&self, _offset: u64, _into: &mut [u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::from(std::io::ErrorKind::NotFound))
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_the_hosts_own_copy_of_will_not_read_is_heard_from_a_guest_who_holds_it() {
+    let the_guests = SongBytes::of(7, 900_000);
+    let the_hosts = SongBytes::of(11, 900_000);
+    let unread = Arc::new(WillNotRead {
+        asked: AtomicU32::new(0),
+    });
+
+    let hosts: Songs = Arc::new(vec![
+        (1, Arc::clone(&unread) as Arc<dyn PartyServed>),
+        (
+            SERVED_BY_THE_HOST,
+            Arc::clone(&the_hosts) as Arc<dyn PartyServed>,
+        ),
+    ]);
+    let seated = three_seats(
+        Limits::default(),
+        hosts,
+        songs_of(&[(1_001, &the_guests)]),
+        AS_THEY_ARE,
+    )
+    .await;
+    let first = streamed_within(&seated.needing, 1, ANSWERS_WITHIN)
+        .await
+        .expect("the song the host could not read is streamed from the guest");
+    let second = streamed_within(&seated.needing, SERVED_BY_THE_HOST, ANSWERS_WITHIN)
+        .await
+        .expect("the song the host reads is streamed");
+
+    assert!(unread.asked.load(Ordering::Relaxed) > 0);
+    assert_eq!(heard(first).await, the_guests.bytes);
+    assert_eq!(heard(second).await, the_hosts.bytes);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_guest_serving_a_song_that_leaves_mid_song_fails_the_reads_still_waiting_and_it_is_sat_out()
  {

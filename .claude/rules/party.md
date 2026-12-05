@@ -117,7 +117,7 @@ seat every guest already reaches and the one that can introduce two guests, and 
 only under a ticket the host minted for that pair (*Another guest's copy*, below). The host is asked
 first and serves whatever it holds; another guest is named only for a row of the party's window the
 host serves none of, as a host plays a row it holds no file of (a `party:` row streamed to it before
-it took the party over, `Party::hand_over`).
+it took the party over, `Party::hand_over`), or whose own copy would not read.
 
 - **The finder's last resort.** `held_or_streamed` asks `PartyFinder::found`, then
   `PartyStreams::streamed(row)` and `PartyFinder::streamed` with what it answers, for the song taken
@@ -236,10 +236,14 @@ it took the party over, `Party::hand_over`).
     `PartyHolding`: those host rows, at most `ROWS_HELD_TOLD_AT_MOST` (8), its candidates and whether
     the server relays to it) to the host, never the same twice to one host. The host keeps the latest
     of each member present (`held_by_a_guest`) and forgets it as the member leaves.
-  - **The host points a guest to another.** A guest whose host answers a row `NotQueued` says
-    `PartySaid::WhoServes` (tag 12) and waits `SERVING_LEARNT_WITHIN` for `PartySaid::ServedBy`
-    (tag 13). The host names a guest only for a row of its window (`Serving::follow` hands
-    `Party::serve` the window beside the rows it serves) that it serves none of, held by a member
+  - **The host points a guest to another.** A guest whose host answers its first ask of a row
+    `NotQueued`, or with the refusal of a copy that would not read (`Unreadable`, `ServiceRefused`,
+    `BrokenOff`, `TooLarge`: `of_a_copy_that_would_not_read`), says `PartySaid::WhoServes` (tag 12)
+    and waits `SERVING_LEARNT_WITHIN` for `PartySaid::ServedBy` (tag 13). The host names a guest only
+    for a row of its window (`Serving::follow` hands `Party::serve` the window beside the rows it
+    serves) that it serves none of or whose read it refused so (`Served::would_not_read`, kept while
+    the row is served, so a file missing here is still heard from a guest who holds it:
+    `a_song_the_hosts_own_copy_of_will_not_read_is_heard_from_a_guest_who_holds_it`), held by a member
     present other than the asker (`holder_of`); then it mints one random ticket for that pair, the
     same however often asked (`brokered_ticket`), says `PartySaid::Vouched` (tag 14: the asker and the
     ticket) to the serving guest and `ServedBy` with a `PartySource` (that guest, the ticket, the
