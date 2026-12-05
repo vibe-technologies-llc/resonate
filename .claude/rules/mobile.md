@@ -745,8 +745,8 @@ weigh; the ledger still passes it on in its snapshot.
 - **Words.** `lyrics_to_share` lists every `lyrics` row with text of a visible document, in
   `(asked, track)` order (`at` is `asked` in nanoseconds, the `id` of `AnswerKind::id_of_row` the
   document's), timed or not by `is_synced`, travelling or not (the ledger's look leaves out what
-  `Answer::travels` refuses); studies and their peaks are listed in `(studied, track)` order the
-  same way, so answers kept in one second are listed past a page
+  `Answer::travels` refuses); studies, their peaks and their feel are listed the same way at
+  `coalesce(measured_alone, studied)`, so answers kept in one second are listed past a page
   (`answers_kept_in_one_second_are_listed_past_a_page_by_their_document_and_kind`). `take_lyrics` lands only on a document the recording is held strictly by (the in-memory
   `Indexed` resolves it, else `songs_received` does, through `resolved_in`, then the document's recording id is the recording's, or both lengths are
   known and within 2 s), parsed first, as a row with no Lyricsfile and origin `SHARED_LYRICS`, and
@@ -804,10 +804,16 @@ weigh; the ledger still passes it on in its snapshot.
   unfelt is felt alone, as the desktop's `felt_now` does**: a study kept before the step, or felt
   under another `FELT_UNDER`, is measured by the pass's study thread (`feel_the_unfelt`, `android.md`'s
   *The pass studies and recognises beside it*) through `resonate_analysis::feel` and written by
-  `keep_feel`, which leaves every other figure of the study and its `studied` stamp where they stood;
-  so `feel_to_share` lists it from then on to a device whose mark is older than that stamp, and a
-  device told the study before is not told the feel (`FEATURES.md`)
-  (`a_study_kept_unfelt_is_felt_alone_and_then_listed_beside_it_with_the_file_it_measured`).
+  `keep_feel`, which leaves every other figure of the study and its `studied` stamp where they stood
+  and stamps `measured_alone` (`keep_bands` does the same for bands measured alone, a whole study
+  clearing it). The `STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE` step added the column, every study
+  carried forward with none
+  (`a_catalog_of_before_studies_kept_when_they_were_measured_alone_stamps_a_feel_measured_later`), so
+  a device told the study before is told the feel or the peaks measured alone once, and what is
+  read again with them unchanged is not owed (`sync.md`'s *A part measured alone is told again*,
+  `a_study_kept_unfelt_is_felt_alone_and_then_listed_beside_it_with_the_file_it_measured`,
+  `a_feel_felt_alone_after_its_study_was_told_is_told_once_and_not_sent_back`,
+  `peaks_measured_alone_after_their_study_was_told_are_told_once`).
   **What the phones show of it** is `SongFeel`, carried by the `Inspector` a song's details read
   (`Catalog::feel_kept`, nothing where the study was never felt) and by the `AnalysisReport` the
   analysis pane draws (the feel its study measured): the tempo as whole beats

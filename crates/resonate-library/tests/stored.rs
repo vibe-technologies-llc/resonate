@@ -1,8 +1,8 @@
 use std::{fs, path::Path, sync::Arc, time::Duration};
 
 use resonate_core::{
-    Answer, AnswersMark, Energy, Feel, FrameSpan, Frames, MediaLocation, MusicalKey, SharedFeel,
-    SourceId, Tempo, Tonality,
+    Answer, Answered, AnswersMark, Energy, Feel, FrameSpan, Frames, MediaLocation, MusicalKey,
+    SharedFeel, SourceId, Tempo, Tonality,
 };
 use resonate_library::{
     AlbumQuery, BETTERED_AFTER, ChosenVersion, CoverArt, CoverSource, Cut, EnrichOptions, Error,
@@ -1672,6 +1672,144 @@ fn a_study_landed_with_its_feel_is_not_felt_again_and_one_landed_without_it_is_f
         "a feel landed by sync was measured again"
     );
     assert_eq!(felt_on_landing(&elsewhere)?, Some(measured));
+    Ok(())
+}
+
+const UNFELT: &str = "UPDATE track_studies
+                         SET felt_under = NULL, tempo = NULL, musical_key = NULL,
+                             key_confidence = NULL, energy = NULL";
+const UNMEASURED: &str = "UPDATE track_studies SET band_levels = NULL, band_peaks = NULL";
+
+fn kind_of(answer: &Answer) -> &'static str {
+    match answer {
+        Answer::Lyrics(_) => "lyrics",
+        Answer::Study(_) => "study",
+        Answer::BandPeaks(_) => "peaks",
+        Answer::Feel(_) => "feel",
+        Answer::Release(_) => "release",
+    }
+}
+
+fn mark_past(answered: &[Answered]) -> AnswersMark {
+    answered
+        .iter()
+        .max_by_key(|answered| (answered.at, answered.id))
+        .map(AnswersMark::past)
+        .expect("something was listed")
+}
+
+#[test]
+fn a_feel_or_peaks_measured_alone_after_the_study_was_told_are_listed_once_past_the_mark()
+-> Result<()> {
+    for (forgotten, news) in [
+        (UNFELT, &["feel"][..]),
+        (UNMEASURED, &["study", "peaks"][..]),
+    ] {
+        let tree = Tree::new();
+        let file = tree.write("1.wav", &Wav::new().frames(4 * RATE as usize).build());
+        let database = tree.path().join("library.db");
+        let library = Library::open(&database)?;
+        let location = MediaLocation::local(&file);
+
+        scan(&library, &options(&tree))?;
+        enrich(&library, &Arc::new(Fake::new(Canned::default())), false)?;
+        beside(&database)
+            .execute(forgotten, [])
+            .expect("the study reads as one kept before part of it was measured");
+
+        let told = library.answers_to_share(AnswersMark::default(), 10)?;
+        let paired_before = mark_past(&told);
+        let studied = library.study_of(&location, None)?;
+
+        enrich(&library, &Arc::new(Fake::new(Canned::default())), false)?;
+
+        let listed_again = library.answers_to_share(paired_before, 10)?;
+        let once = library.answers_to_share(mark_past(&listed_again), 10)?;
+        let kinds: Vec<_> = listed_again
+            .iter()
+            .map(|answered| kind_of(&answered.answer))
+            .collect();
+        let read_again_unchanged = listed_again
+            .iter()
+            .filter(|answered| !news.contains(&kind_of(&answered.answer)))
+            .all(|again| told.iter().any(|answered| answered.answer == again.answer));
+
+        assert!(
+            !told
+                .iter()
+                .any(|answered| news.contains(&kind_of(&answered.answer))),
+            "{news:?} told before measured"
+        );
+        assert!(
+            news.iter().all(|kind| kinds.contains(kind)),
+            "{news:?}: {kinds:?}"
+        );
+        assert!(
+            read_again_unchanged,
+            "an answer read again differs from the one told, so it would be sent again"
+        );
+        assert!(once.is_empty(), "{news:?} listed twice: {once:?}");
+        assert_eq!(
+            library
+                .study_of(&location, None)?
+                .map(|(track, kept)| (track, kept.at)),
+            studied.map(|(track, kept)| (track, kept.at)),
+            "measuring {news:?} alone moved the study's own stamp"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_feel_measured_alone_and_landed_on_a_device_told_the_study_before_reads_back_as_it_arrived()
+-> Result<()> {
+    let tree = Tree::new();
+
+    tree.write("1.wav", &Wav::new().frames(4 * RATE as usize).build());
+
+    let database = tree.path().join("here.db");
+    let here = Library::open(&database)?;
+    let there = Library::open(&tree.path().join("there.db"))?;
+
+    scan(&here, &options(&tree))?;
+    scan(&there, &options(&tree))?;
+    enrich(&here, &Arc::new(Fake::new(Canned::default())), false)?;
+    beside(&database)
+        .execute(UNFELT, [])
+        .expect("the study reads as one kept before its feel was measured");
+
+    let told = here.answers_to_share(AnswersMark::default(), 10)?;
+
+    for answered in &told {
+        assert!(there.take_shared_answer(&answered.recording, &answered.answer)?);
+    }
+
+    let there_before = mark_past(&there.answers_to_share(AnswersMark::default(), 10)?);
+
+    enrich(&here, &Arc::new(Fake::new(Canned::default())), false)?;
+
+    let felt_alone: Vec<_> = here
+        .answers_to_share(mark_past(&told), 10)?
+        .into_iter()
+        .filter(|answered| matches!(answered.answer, Answer::Feel(_)))
+        .collect();
+
+    for answered in &felt_alone {
+        assert!(there.take_shared_answer(&answered.recording, &answered.answer)?);
+    }
+
+    let echoed = there.answers_to_share(there_before, 10)?;
+    let only_what_arrived = echoed.iter().all(|again| {
+        felt_alone
+            .iter()
+            .any(|answered| answered.answer == again.answer)
+    });
+
+    assert_eq!(felt_alone.len(), 1);
+    assert!(
+        only_what_arrived,
+        "a device read back a feel other than the one it took, so it would send it on: {echoed:?}"
+    );
     Ok(())
 }
 

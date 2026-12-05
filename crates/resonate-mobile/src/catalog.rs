@@ -427,7 +427,12 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC,
     ZONES_KEEP_WHETHER_THEY_SING_ALONG,
     ZONES_KEEP_THEIR_SPEED,
+    STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE,
 ];
+
+pub(crate) const STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE: &str = "
+ALTER TABLE studies ADD COLUMN measured_alone INTEGER;
+";
 
 pub(crate) const ZONES_KEEP_WHETHER_THEY_SING_ALONG: &str = "
 ALTER TABLE zones ADD COLUMN sing_along INTEGER NOT NULL DEFAULT 0 CHECK (sing_along IN (0, 1));
@@ -2298,6 +2303,79 @@ mod tests {
         drop(opened);
 
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_catalog_of_before_studies_kept_when_they_were_measured_alone_stamps_a_feel_measured_later()
+    {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!("resonate-mobile-alone-{unique}.sqlite"));
+        let connection = Connection::open(&path).expect("a database");
+
+        connection
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("the fold");
+        refolding_on(&connection).expect("the refold");
+
+        let before = laid_before(STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE);
+
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier version");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO documents (uri, name, title, artist, album, duration_ms, rate, codec, size, modified)
+                 VALUES ('content://music/one.flac', 'one.flac', 'One', 'A', 'B', 1000, 44100, 'flac', 10, 1700000000123);
+                 INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, studied, studied_under)
+                 SELECT id, 'genuine', 0.5, 0.1, 0.5, 0, 7, 1 FROM documents",
+            )
+            .expect("a study of before");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                u32::try_from(before).expect("a count"),
+            )
+            .expect("its stamp");
+        drop(connection);
+
+        let opened = Catalog::open(&path).expect("migrated");
+        let learnt =
+            || -> (u64, i64, Option<i64>) {
+                opened
+                .0
+                .lock()
+                .query_row(
+                    "SELECT track, coalesce(measured_alone, studied), measured_alone FROM studies",
+                    [],
+                    |row| Ok((row.get::<_, i64>(0)?.cast_unsigned(), row.get(1)?, row.get(2)?)),
+                )
+                .expect("the study of before")
+            };
+
+        let (track, carried, alone) = learnt();
+
+        opened
+            .keep_feel(track, &resonate_core::Feel::default())
+            .expect("a feel measured alone");
+
+        let (_, felt_at, felt_alone) = learnt();
+
+        drop(opened);
+
+        let _ = fs::remove_file(path);
+
+        assert_eq!((carried, alone), (7, None));
+        assert!(felt_at > 7);
+        assert_eq!(felt_alone, Some(felt_at));
     }
 
     #[test]

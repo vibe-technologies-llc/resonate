@@ -157,9 +157,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 ## Listening history
 
 ## Identification
-- [S · 0.21.0] A feel or band peaks measured alone after their study keep the study's `studied`
-  stamp, so a device paired before is never told them and measures its own; only a device pairing
-  afresh is told
 - [M · 0.21.0] A list in tune with a song narrows to the keys and tempos beside it but cannot put the
   nearest first: a saved query's order is one of the `SortOrder` codes the phones and the sync wire
   share, and none is seeded by a key or a tempo, so the same key does not lead the keys a step round

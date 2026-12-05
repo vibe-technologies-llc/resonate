@@ -136,7 +136,15 @@ const MIGRATIONS: &[&str] = &[
     NEW_RELEASES_ARE_LOOKED_FOR,
     A_PLACE_IN_A_SONG_IS_KEPT,
     A_ZONE_KEEPS_ITS_SING_ALONG,
+    A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE,
 ];
+
+const A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE: &str = "
+ALTER TABLE track_studies ADD COLUMN measured_alone INTEGER;
+DROP INDEX track_studies_by_studied;
+CREATE INDEX track_studies_by_learnt
+    ON track_studies(studied_under, coalesce(measured_alone, studied));
+";
 
 const A_ZONE_KEEPS_ITS_SING_ALONG: &str = "
 ALTER TABLE zones ADD COLUMN sing_along INTEGER CHECK (sing_along IN (0, 1));
@@ -2734,7 +2742,7 @@ mod tests {
         };
         let indexes = strings("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name");
 
-        assert!(indexes.contains(&"track_studies_by_studied".to_owned()));
+        assert!(indexes.contains(&"track_studies_by_learnt".to_owned()));
         assert!(indexes.contains(&"lyrics_kept_by_taken".to_owned()));
         assert!(indexes.contains(&"discography_songs_by_recording".to_owned()));
         assert_eq!(
@@ -2907,6 +2915,69 @@ mod tests {
         assert_eq!(felt, None);
         assert_eq!(tempo, None);
         assert!(refused.is_err(), "a key no wheel holds was kept");
+    }
+
+    #[test]
+    fn a_study_kept_before_what_is_measured_alone_was_stamped_is_read_in_the_order_it_was_studied()
+    {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE)
+            .expect("the step that stamps what is measured alone");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection
+            .execute_batch(V1)
+            .expect("the first release's schema");
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+        connection
+            .execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
+                                            true_peak, clipped, mono_as_stereo, band_levels,
+                                            band_peaks, felt_under, tempo)
+                 VALUES (1, 50, 9, 'genuine', 0.5, 0.1, 0.5, 0, 0, zeroblob(29), zeroblob(554),
+                         1, 126.0),
+                        (2, 30, 9, 'fake', 0.5, 0.1, 0.5, 0, 0, zeroblob(29), zeroblob(554),
+                         NULL, NULL);
+                 PRAGMA foreign_keys = ON;",
+            )
+            .expect("studies kept earlier");
+
+        lay_out(&connection).expect("the catalog is carried forward");
+
+        let read = |sql: &str| -> Vec<(i64, i64, Option<i64>)> {
+            connection
+                .prepare(sql)
+                .and_then(|mut query| {
+                    query
+                        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+                        .and_then(Iterator::collect)
+                })
+                .expect("the studies carried forward")
+        };
+        let learnt = read(
+            "SELECT track_id, coalesce(measured_alone, studied), measured_alone
+               FROM track_studies ORDER BY coalesce(measured_alone, studied)",
+        );
+        let indexes: Vec<String> = connection
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name")
+            .and_then(|mut query| {
+                query
+                    .query_map([], |row| row.get(0))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the indexes");
+
+        assert_eq!(learnt, [(2, 30, None), (1, 50, None)]);
+        assert!(indexes.contains(&"track_studies_by_learnt".to_owned()));
+        assert!(!indexes.contains(&"track_studies_by_studied".to_owned()));
     }
 
     #[test]

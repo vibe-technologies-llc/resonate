@@ -37,8 +37,9 @@ impl Library {
         track: TrackId,
         figures: &resonate_analysis::BandFigures,
     ) -> Result<bool> {
-        self.inner
-            .write(|transaction| studies::write_band_figures(transaction, track, figures))
+        self.inner.write(|transaction| {
+            studies::write_band_figures(transaction, track, figures, SystemTime::now())
+        })
     }
 
     pub fn feel_of(&self, track: TrackId) -> Result<Option<Feel>> {
@@ -48,7 +49,7 @@ impl Library {
 
     pub(crate) fn note_feel(&self, track: TrackId, feel: &Feel) -> Result<bool> {
         self.inner
-            .write(|transaction| studies::write_feel(transaction, track, feel))
+            .write(|transaction| studies::write_feel(transaction, track, feel, SystemTime::now()))
     }
 
     pub fn loudest_kept(

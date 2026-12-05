@@ -42,6 +42,7 @@ struct ReleaseHead {
 
 const WHOLE_FILE: &str = "t.span_start = 0 AND t.span_frames IS NULL";
 const ANSWER_ROW: &str = "answer_row";
+const LEARNT_AT: &str = "coalesce(s.measured_alone, s.studied)";
 
 const RELEASES_ANSWERED_SINCE: &str =
     "SELECT a.id, a.answered, a.mbid, a.release_group, a.release_title, a.date, a.country,
@@ -86,43 +87,43 @@ fn lyrics_kept_since() -> String {
 
 fn studies_kept_since() -> String {
     format!(
-        "SELECT s.studied, t.packets, t.duration, t.sample_rate, s.verdict, s.cutoff_hz,
+        "SELECT {LEARNT_AT}, t.packets, t.duration, t.sample_rate, s.verdict, s.cutoff_hz,
                 s.cutoff_drop, s.lossy_guess, s.upsampled_from, s.bits_in_use, s.declared_bits,
                 s.peak, s.rms, s.true_peak, s.loudness, s.loudness_range, s.dynamic_range,
                 s.clipped, s.mono_as_stereo, s.band_levels, {RECORDING_COLUMNS},
                 s.track_id AS {ANSWER_ROW}
            FROM track_studies s JOIN tracks t ON t.id = s.track_id
            {RECORDING_JOINS}
-          WHERE s.studied >= ?1 AND s.studied_under = ?3 AND length(s.band_levels) = ?4
-            AND (s.studied > ?1 OR ?5 IS NULL OR s.track_id > ?5)
+          WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND length(s.band_levels) = ?4
+            AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track_id > ?5)
             AND t.packets IS NOT NULL AND t.duration IS NOT NULL AND {WHOLE_FILE}
-          ORDER BY s.studied, s.track_id LIMIT ?2"
+          ORDER BY {LEARNT_AT}, s.track_id LIMIT ?2"
     )
 }
 
 fn band_peaks_kept_since() -> String {
     format!(
-        "SELECT s.studied, t.packets, t.duration, t.sample_rate, s.band_peaks, {RECORDING_COLUMNS},
+        "SELECT {LEARNT_AT}, t.packets, t.duration, t.sample_rate, s.band_peaks, {RECORDING_COLUMNS},
                 s.track_id AS {ANSWER_ROW}
            FROM track_studies s JOIN tracks t ON t.id = s.track_id
            {RECORDING_JOINS}
-          WHERE s.studied >= ?1 AND s.studied_under = ?3 AND length(s.band_peaks) = ?4
-            AND (s.studied > ?1 OR ?5 IS NULL OR s.track_id > ?5)
+          WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND length(s.band_peaks) = ?4
+            AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track_id > ?5)
             AND t.packets IS NOT NULL AND t.duration IS NOT NULL AND {WHOLE_FILE}
-          ORDER BY s.studied, s.track_id LIMIT ?2"
+          ORDER BY {LEARNT_AT}, s.track_id LIMIT ?2"
     )
 }
 
 fn feel_kept_since() -> String {
     format!(
-        "SELECT s.studied, t.packets, t.duration, t.sample_rate, {FEEL_COLUMNS}, {RECORDING_COLUMNS},
+        "SELECT {LEARNT_AT}, t.packets, t.duration, t.sample_rate, {FEEL_COLUMNS}, {RECORDING_COLUMNS},
                 s.track_id AS {ANSWER_ROW}
            FROM track_studies s JOIN tracks t ON t.id = s.track_id
            {RECORDING_JOINS}
-          WHERE s.studied >= ?1 AND s.studied_under = ?3 AND s.felt_under = ?4
-            AND (s.studied > ?1 OR ?5 IS NULL OR s.track_id > ?5)
+          WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND s.felt_under = ?4
+            AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track_id > ?5)
             AND t.packets IS NOT NULL AND t.duration IS NOT NULL AND {WHOLE_FILE}
-          ORDER BY s.studied, s.track_id LIMIT ?2"
+          ORDER BY {LEARNT_AT}, s.track_id LIMIT ?2"
     )
 }
 
@@ -1292,12 +1293,17 @@ mod tests {
             (
                 studies_kept_since(),
                 vec![0, 64, judged, BANDS as i64, 5],
-                "track_studies_by_studied",
+                "track_studies_by_learnt",
             ),
             (
                 band_peaks_kept_since(),
                 vec![0, 64, judged, BAND_PEAKS_BYTES as i64, 5],
-                "track_studies_by_studied",
+                "track_studies_by_learnt",
+            ),
+            (
+                feel_kept_since(),
+                vec![0, 64, judged, i64::from(FELT_UNDER), 5],
+                "track_studies_by_learnt",
             ),
             (
                 RELEASES_ANSWERED_SINCE.to_owned(),

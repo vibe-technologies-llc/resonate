@@ -393,29 +393,37 @@ pub(crate) fn write_band_figures(
     tx: &Transaction<'_>,
     track: TrackId,
     figures: &BandFigures,
+    now: SystemTime,
 ) -> Result<bool> {
     let changed = tx
         .execute(
-            "UPDATE track_studies SET band_levels = ?1, band_peaks = ?2
+            "UPDATE track_studies SET band_levels = ?1, band_peaks = ?2, measured_alone = ?5
               WHERE track_id = ?3 AND studied_under = ?4",
             params![
                 figures.levels.as_bytes(),
                 figures.peaks.to_bytes().as_slice(),
                 track.get() as i64,
-                i64::from(JUDGED_UNDER)
+                i64::from(JUDGED_UNDER),
+                store::to_nanos(now)
             ],
         )
         .map_err(|source| Error::store(StoreOp::Update, source))?;
     Ok(changed > 0)
 }
 
-pub(crate) fn write_feel(tx: &Transaction<'_>, track: TrackId, feel: &Feel) -> Result<bool> {
+pub(crate) fn write_feel(
+    tx: &Transaction<'_>,
+    track: TrackId,
+    feel: &Feel,
+    now: SystemTime,
+) -> Result<bool> {
     let (tempo, musical_key, key_confidence, energy) = feel_columns(feel);
 
     let changed = tx
         .execute(
             "UPDATE track_studies
-                SET felt_under = ?1, tempo = ?2, musical_key = ?3, key_confidence = ?4, energy = ?5
+                SET felt_under = ?1, tempo = ?2, musical_key = ?3, key_confidence = ?4, energy = ?5,
+                    measured_alone = ?8
               WHERE track_id = ?6 AND studied_under = ?7",
             params![
                 i64::from(FELT_UNDER),
@@ -424,7 +432,8 @@ pub(crate) fn write_feel(tx: &Transaction<'_>, track: TrackId, feel: &Feel) -> R
                 key_confidence,
                 energy,
                 track.get() as i64,
-                i64::from(JUDGED_UNDER)
+                i64::from(JUDGED_UNDER),
+                store::to_nanos(now)
             ],
         )
         .map_err(|source| Error::store(StoreOp::Update, source))?;

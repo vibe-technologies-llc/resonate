@@ -110,11 +110,11 @@ pub(crate) struct LandedStudy<'a> {
 
 const STUDY_UPSERT: &str = "INSERT INTO studies (track, verdict, peak, rms, true_peak, loudness, dynamic_range, clipped, bits, band_levels, studied, studied_under, cutoff_hz, cutoff_drop, lossy_guess, upsampled_from, declared_bits, loudness_range, mono_as_stereo, print, print_length, band_peaks, felt_under, tempo, musical_key, key_confidence, energy)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)
-     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, print = coalesce(studies.print, excluded.print), print_length = coalesce(studies.print_length, excluded.print_length), band_peaks = excluded.band_peaks, felt_under = excluded.felt_under, tempo = excluded.tempo, musical_key = excluded.musical_key, key_confidence = excluded.key_confidence, energy = excluded.energy";
+     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, print = coalesce(studies.print, excluded.print), print_length = coalesce(studies.print_length, excluded.print_length), band_peaks = excluded.band_peaks, felt_under = excluded.felt_under, tempo = excluded.tempo, musical_key = excluded.musical_key, key_confidence = excluded.key_confidence, energy = excluded.energy, measured_alone = NULL";
 
 const LANDED_STUDY: &str = "INSERT INTO studies (track, verdict, peak, rms, true_peak, loudness, dynamic_range, clipped, bits, band_levels, studied, studied_under, cutoff_hz, cutoff_drop, lossy_guess, upsampled_from, declared_bits, loudness_range, mono_as_stereo)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
-     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, agreement = NULL, print = NULL, print_length = NULL, recognised = NULL, heard_as = NULL, heard_score = NULL, heard_title = NULL, heard_artist = NULL, felt_under = NULL, tempo = NULL, musical_key = NULL, key_confidence = NULL, energy = NULL
+     ON CONFLICT(track) DO UPDATE SET verdict = excluded.verdict, peak = excluded.peak, rms = excluded.rms, true_peak = excluded.true_peak, loudness = excluded.loudness, dynamic_range = excluded.dynamic_range, clipped = excluded.clipped, bits = excluded.bits, band_levels = excluded.band_levels, studied = excluded.studied, studied_under = excluded.studied_under, cutoff_hz = excluded.cutoff_hz, cutoff_drop = excluded.cutoff_drop, lossy_guess = excluded.lossy_guess, upsampled_from = excluded.upsampled_from, declared_bits = excluded.declared_bits, loudness_range = excluded.loudness_range, mono_as_stereo = excluded.mono_as_stereo, agreement = NULL, print = NULL, print_length = NULL, recognised = NULL, heard_as = NULL, heard_score = NULL, heard_title = NULL, heard_artist = NULL, felt_under = NULL, tempo = NULL, musical_key = NULL, key_confidence = NULL, energy = NULL, measured_alone = NULL
      WHERE studies.studied_under IS NOT NULL AND studies.studied_under <> excluded.studied_under";
 
 type StoredLyrics = (Option<String>, Option<String>, String);
@@ -670,7 +670,7 @@ impl Catalog {
 
         connection
             .execute(
-                "UPDATE studies SET band_levels = ?2, band_peaks = ?3
+                "UPDATE studies SET band_levels = ?2, band_peaks = ?3, measured_alone = ?6
                  WHERE track = ?1 AND (coalesce(length(band_levels), 0) != ?4
                                        OR coalesce(length(band_peaks), 0) != ?5)",
                 params![
@@ -678,7 +678,8 @@ impl Catalog {
                     figures.levels.as_bytes(),
                     figures.peaks.to_bytes().as_slice(),
                     BANDS as i64,
-                    BAND_PEAKS_BYTES as i64
+                    BAND_PEAKS_BYTES as i64,
+                    nanos_now()
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
@@ -763,7 +764,7 @@ impl Catalog {
             .execute(
                 "UPDATE studies
                     SET felt_under = ?2, tempo = ?3, musical_key = ?4, key_confidence = ?5,
-                        energy = ?6
+                        energy = ?6, measured_alone = ?7
                   WHERE track = ?1 AND coalesce(felt_under, -1) != ?2",
                 params![
                     id as i64,
@@ -771,7 +772,8 @@ impl Catalog {
                     felt.tempo,
                     felt.musical_key,
                     felt.key_confidence,
-                    felt.energy
+                    felt.energy,
+                    nanos_now()
                 ],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;

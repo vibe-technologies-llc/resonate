@@ -25,6 +25,7 @@ use crate::{
 
 const NEARLY_THE_SAME_MILLISECOND: i64 = 1;
 const ANSWER_ROW: &str = "answer_row";
+const LEARNT_AT: &str = "coalesce(s.measured_alone, s.studied)";
 
 struct Alike {
     id: u64,
@@ -139,16 +140,16 @@ impl DocumentCatalog {
         let connection = self.catalog.0.lock();
         let mut query = connection
             .prepare_cached(&format!(
-                "SELECT s.studied, d.packets, d.frames, d.rate, s.verdict, s.cutoff_hz,
+                "SELECT {LEARNT_AT}, d.packets, d.frames, d.rate, s.verdict, s.cutoff_hz,
                         s.cutoff_drop, s.lossy_guess, s.upsampled_from, s.bits, s.declared_bits,
                         s.peak, s.rms, s.true_peak, s.loudness, s.loudness_range,
                         s.dynamic_range, s.clipped, s.mono_as_stereo, s.band_levels,
                         {RECORDING_COLUMNS}, s.track AS {ANSWER_ROW}
                    FROM studies s JOIN documents d ON d.id = s.track
-                  WHERE s.studied >= ?1 AND s.studied_under = ?3 AND length(s.band_levels) = ?4
-                    AND (s.studied > ?1 OR ?5 IS NULL OR s.track > ?5)
+                  WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND length(s.band_levels) = ?4
+                    AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track > ?5)
                     AND d.missing = 0 AND d.packets IS NOT NULL AND d.frames IS NOT NULL
-                  ORDER BY s.studied, s.track LIMIT ?2"
+                  ORDER BY {LEARNT_AT}, s.track LIMIT ?2"
             ))
             .map_err(unavailable)?;
         query
@@ -184,13 +185,13 @@ impl DocumentCatalog {
         let connection = self.catalog.0.lock();
         let mut query = connection
             .prepare_cached(&format!(
-                "SELECT s.studied, d.packets, d.frames, d.rate, s.band_peaks, {RECORDING_COLUMNS},
+                "SELECT {LEARNT_AT}, d.packets, d.frames, d.rate, s.band_peaks, {RECORDING_COLUMNS},
                         s.track AS {ANSWER_ROW}
                    FROM studies s JOIN documents d ON d.id = s.track
-                  WHERE s.studied >= ?1 AND s.studied_under = ?3 AND length(s.band_peaks) = ?4
-                    AND (s.studied > ?1 OR ?5 IS NULL OR s.track > ?5)
+                  WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND length(s.band_peaks) = ?4
+                    AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track > ?5)
                     AND d.missing = 0 AND d.packets IS NOT NULL AND d.frames IS NOT NULL
-                  ORDER BY s.studied, s.track LIMIT ?2"
+                  ORDER BY {LEARNT_AT}, s.track LIMIT ?2"
             ))
             .map_err(unavailable)?;
         query
@@ -246,13 +247,13 @@ impl DocumentCatalog {
         let connection = self.catalog.0.lock();
         let mut query = connection
             .prepare_cached(&format!(
-                "SELECT s.studied, d.packets, d.frames, d.rate, s.tempo, s.musical_key,
+                "SELECT {LEARNT_AT}, d.packets, d.frames, d.rate, s.tempo, s.musical_key,
                         s.key_confidence, s.energy, {RECORDING_COLUMNS}, s.track AS {ANSWER_ROW}
                    FROM studies s JOIN documents d ON d.id = s.track
-                  WHERE s.studied >= ?1 AND s.studied_under = ?3 AND s.felt_under = ?4
-                    AND (s.studied > ?1 OR ?5 IS NULL OR s.track > ?5)
+                  WHERE {LEARNT_AT} >= ?1 AND s.studied_under = ?3 AND s.felt_under = ?4
+                    AND ({LEARNT_AT} > ?1 OR ?5 IS NULL OR s.track > ?5)
                     AND d.missing = 0 AND d.packets IS NOT NULL AND d.frames IS NOT NULL
-                  ORDER BY s.studied, s.track LIMIT ?2"
+                  ORDER BY {LEARNT_AT}, s.track LIMIT ?2"
             ))
             .map_err(unavailable)?;
         query
@@ -683,7 +684,7 @@ mod tests {
     use resonate_analysis::Watch;
     use resonate_core::{Chromaprint, Mbid, MediaLocation, SharedHeard};
     use resonate_library::{Agreement, HeardAs, Library, ScanOptions};
-    use resonate_sync::Catalog;
+    use resonate_sync::{Catalog, Change, Ledger, Me, Platform, SpaceId};
 
     use super::*;
     use crate::{
@@ -1390,6 +1391,161 @@ mod tests {
 
         assert_eq!(told.file, whole_file_of(&harness, "e.wav"));
         assert_eq!(told.feel(), Some(study.feel));
+    }
+
+    fn a_ledger() -> Ledger {
+        let mut ledger = Ledger::in_memory().expect("a ledger");
+
+        ledger.enter_space(SpaceId([9; 16])).expect("a space");
+        ledger
+    }
+
+    fn told_after_a_look(ledger: &mut Ledger, documents: &DocumentCatalog) -> Vec<Change> {
+        ledger
+            .look(
+                documents,
+                &Me {
+                    name: "Phone".into(),
+                    platform: Platform::Android,
+                },
+            )
+            .expect("a look");
+
+        let owed: Vec<Change> = ledger
+            .owed()
+            .expect("owed")
+            .into_iter()
+            .flatten()
+            .filter(|change| matches!(change, Change::Answer(_)))
+            .collect();
+
+        ledger.sent(&owed).expect("sent");
+        owed
+    }
+
+    fn kinds_of(changes: &[Change]) -> Vec<&'static str> {
+        changes
+            .iter()
+            .filter_map(|change| match change {
+                Change::Answer(note) => Some(match note.answer {
+                    Answer::Lyrics(_) => "lyrics",
+                    Answer::Study(_) => "study",
+                    Answer::BandPeaks(_) => "peaks",
+                    Answer::Feel(_) => "feel",
+                    Answer::Release(_) => "release",
+                }),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn studied_tone(harness: &Harness) -> (u64, MediaLocation) {
+        let tone = with_a_tone(harness);
+        let at = location(&format!("{FOLDER}e.wav")).expect("a document");
+
+        let study = resonate_analysis::study(&harness.player.sources, &at, None, &Watch::default())
+            .expect("a study");
+        let scanned = probe_scanned(&harness.player.sources, &at).expect("a scan");
+
+        harness
+            .player
+            .catalog
+            .keep_studied(tone, &study)
+            .expect("kept");
+        harness
+            .player
+            .catalog
+            .keep_identity(tone, &scanned)
+            .expect("identified");
+        (tone, at)
+    }
+
+    #[test]
+    fn a_feel_felt_alone_after_its_study_was_told_is_told_once_and_not_sent_back() {
+        let harness = Harness::new();
+        let documents = documents_over(&harness);
+        let elsewhere = Harness::new();
+        let receiving = documents_over(&elsewhere);
+        let mut ledger = a_ledger();
+        let mut receiving_ledger = a_ledger();
+
+        let (tone, _) = studied_tone(&harness);
+        let landing = with_a_tone(&elsewhere);
+
+        change(
+            &harness,
+            "UPDATE studies SET felt_under = NULL, tempo = NULL, musical_key = NULL,
+                    key_confidence = NULL, energy = NULL WHERE track = ?1",
+            tone,
+        );
+
+        let first = told_after_a_look(&mut ledger, &documents);
+
+        receiving_ledger
+            .arrived(&receiving, &first)
+            .expect("the study arrived");
+
+        let first_echo = told_after_a_look(&mut receiving_ledger, &receiving);
+
+        crate::enrichment::feel_the_unfelt(
+            &harness.player.catalog,
+            &harness.player.sources,
+            &Watch::default(),
+            None,
+            false,
+        );
+
+        let felt_alone = told_after_a_look(&mut ledger, &documents);
+        let again = told_after_a_look(&mut ledger, &documents);
+
+        receiving_ledger
+            .arrived(&receiving, &felt_alone)
+            .expect("the feel arrived");
+
+        let felt_echo = told_after_a_look(&mut receiving_ledger, &receiving);
+
+        assert_eq!(kinds_of(&first), ["study", "peaks"]);
+        assert_eq!(kinds_of(&first_echo), Vec::<&str>::new());
+        assert_eq!(kinds_of(&felt_alone), ["feel"]);
+        assert_eq!(kinds_of(&again), Vec::<&str>::new());
+        assert_eq!(kinds_of(&felt_echo), Vec::<&str>::new());
+        assert_eq!(
+            felt_held(&elsewhere, landing).and_then(|(felt_under, ..)| felt_under),
+            Some(i64::from(FELT_UNDER))
+        );
+    }
+
+    #[test]
+    fn peaks_measured_alone_after_their_study_was_told_are_told_once() {
+        let harness = Harness::new();
+        let documents = documents_over(&harness);
+        let mut ledger = a_ledger();
+
+        let (tone, at) = studied_tone(&harness);
+
+        change(
+            &harness,
+            "UPDATE studies SET band_peaks = NULL WHERE track = ?1",
+            tone,
+        );
+
+        let first = told_after_a_look(&mut ledger, &documents);
+        let figures =
+            resonate_analysis::band_figures(&harness.player.sources, &at, None, &Watch::default())
+                .expect("the bands measured alone");
+
+        harness
+            .player
+            .catalog
+            .keep_bands(tone, &figures)
+            .expect("the bands kept");
+
+        let measured_alone = told_after_a_look(&mut ledger, &documents);
+        let again = told_after_a_look(&mut ledger, &documents);
+
+        assert_eq!(kinds_of(&first), ["study", "feel"]);
+        assert_eq!(kinds_of(&measured_alone), ["peaks"]);
+        assert_eq!(kinds_of(&again), Vec::<&str>::new());
     }
 
     #[test]

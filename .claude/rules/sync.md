@@ -444,8 +444,8 @@ platforms; the catalog seam stays thin.
   (`the_peaks_of_a_study_travel_as_an_answer_of_their_own_beside_it_and_are_not_sent_back`,
   `the_peaks_of_two_encodes_of_a_song_are_two_answers`). The catalog lists the peaks right after
   the study they belong to and lands them only on a copy of the same file already holding a study
-  at this `JUDGED_UNDER`, never over peaks it holds; peaks measured alone later keep the study's
-  `studied` stamp, so only a device pairing afresh is told them. **The tempo, key and energy travel
+  at this `JUDGED_UNDER`, never over peaks it holds; peaks measured alone later are listed again
+  to every device paired before (*A part measured alone is told again*, below). **The tempo, key and energy travel
   the same way**, as `SharedFeel` (kind 4: the same `WholeFile`, the `FELT_UNDER` they were measured
   under, then an optional tempo `Figure` in beats a minute, an optional key, its code from 0 to 23
   as `MusicalKey::code` numbers it and its confidence, and an optional energy, the fraction a study
@@ -460,7 +460,7 @@ platforms; the catalog seam stays thin.
   It lands as the peaks do, on a copy of the same file holding a study at this `JUDGED_UNDER` and
   never over a feel measured under this `FELT_UNDER`, so a study landed with its feel is not felt
   again alone (`library.md`, `analysis.md`), and one from a build that sends none is felt alone as
-  before. A feel measured alone later keeps the study's `studied` stamp, as peaks do. The fifth
+  before. A feel measured alone later is listed again as peaks are. The fifth
   kind made `AnswerKind::id_of_row` count five kinds where it counted four; a mark kept under four
   may list again rows of its instant it had listed, but never skips one it had not reached
   (`a_mark_kept_while_four_kinds_shared_the_ids_still_lists_every_row_it_had_not_reached`), and
@@ -744,12 +744,31 @@ Failures are a `Refused` the implementation logs (errors.md: no boxed error). **
 (`Library::answers_to_share`, `take_shared_answer`): kept lyrics with text, studies at this
 build's `JUDGED_UNDER` with whole band levels of a whole-file row with a packets digest, their
 peaks, their feel where it was measured under this `FELT_UNDER`, and releases, in `(at, id)` order, each read off an index in that order
-(`lyrics_kept_by_taken`, partial on a kept text, `track_studies_by_studied` on `(studied_under,
-studied)` and `albums_by_answered`, partial on a release that may travel), the row a tie is broken
+(`lyrics_kept_by_taken`, partial on a kept text, `track_studies_by_learnt` on `(studied_under,
+coalesce(measured_alone, studied))` and `albums_by_answered`, partial on a release that may travel), the row a tie is broken
 by being the one each index ends on (`lyrics_kept`'s rowid, `track_studies.track_id`, `albums.id`),
 so a look that follows every revision reads only what was kept since its mark
 (`a_sync_look_reads_the_answers_kept_since_its_mark_off_an_index_in_their_order`,
-`answers_kept_in_one_instant_are_listed_past_a_page_by_their_row_and_kind`); **covers** (`covers_wanted`, `cover`, `take_cover`; default none) are the library's
+`answers_kept_in_one_instant_are_listed_past_a_page_by_their_row_and_kind`);
+**a part measured alone is told again**: a study, its peaks and its feel are all listed at
+`coalesce(measured_alone, studied)` (`LEARNT_AT`, the same on a phone), `measured_alone` being
+stamped now where the bands or the feel are kept alone (`write_band_figures` and `write_feel`, a
+phone's `keep_bands` and `keep_feel`) and left NULL by a whole study, which writes the row afresh, so
+a device whose mark is past the study is told what was measured alone once, and `studied` still says
+when the whole study ran (`Studied::at`, the order `prints_wanted` asks in, the tests that hold a band
+or feel measured alone to leave the study as it was). Landing a feel or peaks from another device
+stamps nothing, and what is listed again unchanged is not owed, since the ledger's look passes over
+an answer whose encoding it already holds (`keep_answer_learnt_here`), so nothing goes back.
+**One stamp for the three answers, not one each**: a feel measured alone reads the study and its
+peaks again too, which costs a read and no send, while a stamp per answer would want an index each and
+would still have to list the study again when its band levels are what was measured alone (a study
+kept before band levels, or a phone's whose file changed, is listed only once they are whole), and
+bumping `studied` instead would make it lie about when the study ran
+(`a_feel_or_peaks_measured_alone_after_the_study_was_told_are_listed_once_past_the_mark`,
+`a_feel_measured_alone_and_landed_on_a_device_told_the_study_before_reads_back_as_it_arrived`, the
+phones' `a_feel_felt_alone_after_its_study_was_told_is_told_once_and_not_sent_back` and
+`peaks_measured_alone_after_their_study_was_told_are_told_once`); a study kept before the stamp was
+carried forward at its `studied` (`a_study_kept_before_what_is_measured_alone_was_stamped_is_read_in_the_order_it_was_studied`); **covers** (`covers_wanted`, `cover`, `take_cover`; default none) are the library's
 `Library::covers_wanted` (the release ids of albums holding no picture, newest album first),
 `cover_to_share` (the picture of an album of that release id, a closest pressing's only where the
 picture is not the file's own) and `take_shared_cover` (sniffed as an image, else refused, and landed

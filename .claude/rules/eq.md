@@ -451,7 +451,9 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   length as `unmeasured` (the thirteenth step clears
   the 58-byte peaks of the layout that kept one moment, and the phones' seventeenth, `PEAKS_KEPT_AS_ONE_MOMENT_ARE_MEASURED_AGAIN`, does the same); the pool decodes it once through `resonate_analysis::band_figures` (the
   study's own transform and bank, so the same figures) and updates those two columns, leaving the
-  print, the recognition, the verdict and the `studied` stamp where they stood
+  print, the recognition, the verdict and the `studied` stamp where they stood and stamping
+  `measured_alone`, so the peaks reach a device told the study before (`sync.md`'s *A part measured
+  alone is told again*)
   (`a_study_kept_without_its_bands_is_measured_alone_and_keeps_everything_else_it_held`,
   `a_study_kept_without_its_peaks_is_measured_alone_and_is_not_fitted_from_until_it_is`).
   A study under an older `JUDGED_UNDER` is studied whole as ever. Until a song is measured the
