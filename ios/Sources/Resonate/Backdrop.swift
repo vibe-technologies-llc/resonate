@@ -108,7 +108,7 @@ struct BackdropView: View {
     private var paletteRequest: String {
         let accent = "\(AppearanceState.shared.accent?.name ?? ""):\(scheme == .dark ? "dark" : "light")"
         guard let track else { return ":\(accent)" }
-        let generation = track.isServed ? library.features.servedGeneration : library.features.artGeneration(of: track.id)
+        let generation = track.isUncatalogued ? library.features.servedGeneration : library.features.artGeneration(of: track.id)
         return "\(Self.key(of: track)):\(generation):\(accent)"
     }
 

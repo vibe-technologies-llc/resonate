@@ -321,7 +321,20 @@ nothing of another guest.
   artist, album and length (`PartyStreaming::track_of`), where a phone's other rows are named by its
   catalog or a service; a `party:` row is never saved with the zone's queue (a guest that takes the
   party over keeps such rows queued) nor counted as a listen, since no catalog row holds it
-  (`a_queue_holding_a_streamed_row_shows_it_by_the_hosts_names_and_saves_without_it`). The study is the
+  (`a_queue_holding_a_streamed_row_shows_it_by_the_hosts_names_and_saves_without_it`). **A streamed row
+shows the cover and lyrics its file carries**, read off the streamed bytes as the desktop's probe reads
+them (`party_streamed/shown.rs`): `streamed_cover(uri)` probes the row through the playing `Sources`
+(never the audio callback; a head not yet arrived waits at most `A_READ_WAITS_AT_MOST`, then answers
+`Error::Decode`, which neither app remembers as a missing cover, so it is asked again the next time
+the cover is drawn) and `lyrics`, `nudge_lyrics`, `lyric_frame` and `kept_lyric_frame` answer a
+streamed row's key (`StreamedKey`: the top bit, the party, the row) from the sheet its embedded
+lyrics read as, else the lyric services asked by the host's title, artist, album and length, kept in
+memory beside the probe under the party's row and gone with the party. A party counts as
+`PartyStreaming`'s `parties`, which `track_of` reports as the row's `art_revision`, so a front end
+keys a picture and a lyric sheet by it and a row number a later party reuses never shows the earlier
+song's (`a_streamed_rows_picture_is_revised_with_each_party_so_a_row_number_never_shows_another_partys_cover`,
+`a_streamed_row_shows_the_cover_and_the_lyrics_its_hosts_file_carries`,
+`a_streamed_row_carrying_nothing_or_unreadable_shows_none_and_is_asked_again`). The study is the
   desktop's thread and pass, with no Game Mode to wait out. `ListeningParty.following` is
   `PartyFollowing::InStepStreamed` while the song heard is the host's copy, which Android's and iOS's
   party pages say (*In step with the host, hearing the host's copy*). Two phones in one process,

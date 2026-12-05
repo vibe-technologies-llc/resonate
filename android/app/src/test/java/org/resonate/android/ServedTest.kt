@@ -144,6 +144,25 @@ class ServedTest {
     }
 
     @Test
+    fun aStreamedRowIsKeyedByItsUriItsQueueRowAndItsPartyRowsLyricKey() {
+        val row = track(0uL, "party:9.flac", queueId = 4uL).copy(artRevision = 5uL)
+        val catalogued = track(9uL, "content://songs/9")
+
+        assertTrue(row.streamed)
+        assertFalse(row.served)
+        assertFalse(catalogued.streamed)
+        assertFalse(track(2uL, "party:9.flac").streamed)
+        assertEquals("party:9.flac", row.pictureKey)
+        assertEquals(4uL, row.rowKey)
+        assertEquals((1uL shl 63) or (5uL shl 32) or 9uL, row.lyricsKey)
+        assertEquals(9uL, catalogued.lyricsKey)
+        assertEquals(9uL, streamedRow("party:9.flac"))
+        assertEquals(12uL, streamedRow("party:12"))
+        assertNull(streamedRow("content://songs/9"))
+        assertEquals(0uL, track(0uL, "party:soon.flac").lyricsKey)
+    }
+
+    @Test
     fun aServedRowIsDrawnAStarOnlyWhereItsServiceKeepsFavourites() {
         val services =
             listOf(ServedService("subsonic", "Subsonic", true), ServedService("monochrome", "Monochrome", false))

@@ -424,7 +424,7 @@ class LibraryRepository(private val context: Context) {
                         mutableSnapshot.value = state
                         mutablePlace.value =
                             Place(
-                                track = state.current?.id,
+                                track = state.current?.lyricsKey,
                                 positionMs = state.positionMs.toLong(),
                                 durationMs = state.durationMs.toLong(),
                                 moving = state.transport == Transport.PLAYING,

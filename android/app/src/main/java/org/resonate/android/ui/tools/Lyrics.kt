@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.resonate.android.R
+import org.resonate.android.lyricsKey
 import org.resonate.android.nativecore.LyricDetail
 import org.resonate.android.nativecore.LyricNudge
 import org.resonate.android.nativecore.LyricSheet
@@ -110,15 +111,20 @@ fun LyricsView(track: Track, style: TextStyle, modifier: Modifier = Modifier) {
     val loading by features.lyricsLoading.collectAsStateWithLifecycle()
     val unread by features.lyricsUnread.collectAsStateWithLifecycle()
     val online by features.online.collectAsStateWithLifecycle()
-    var held by remember(track.id) { mutableStateOf<LyricSheet?>(null) }
-    val current = sheet?.takeIf { it.trackId == track.id }
+    var held by remember(track.lyricsKey) { mutableStateOf<LyricSheet?>(null) }
+    val current = sheet?.takeIf { it.trackId == track.lyricsKey }
     val mine = current ?: held
     LaunchedEffect(current) {
         if (current != null) held = current
     }
-    LaunchedEffect(track.id, sheet?.trackId, loading, unread) {
-        if (!loading && mine == null && unread != track.id && features.lyrics.value?.trackId != track.id)
-            features.loadLyrics(track.id)
+    LaunchedEffect(track.lyricsKey, sheet?.trackId, loading, unread) {
+        if (
+            !loading &&
+                mine == null &&
+                unread != track.lyricsKey &&
+                features.lyrics.value?.trackId != track.lyricsKey
+        )
+            features.loadLyrics(track.lyricsKey)
     }
     DisposableEffect(Unit) {
         features.watchLyrics(true)
@@ -128,12 +134,12 @@ fun LyricsView(track: Track, style: TextStyle, modifier: Modifier = Modifier) {
     Box(modifier.testTag("lyrics"), contentAlignment = Alignment.Center) {
         when {
             loading && shown == null -> LoadingIndicator()
-            shown == null && unread == track.id ->
+            shown == null && unread == track.lyricsKey ->
                 NoLyrics(
                     stringResource(R.string.lyrics_unread),
                     detail = stringResource(R.string.lyrics_unread_detail),
                     action = stringResource(R.string.lyrics_try_again),
-                    onAction = { features.loadLyrics(track.id, refresh = true) },
+                    onAction = { features.loadLyrics(track.lyricsKey, refresh = true) },
                 )
             shown == null ->
                 NoLyrics(
@@ -144,7 +150,7 @@ fun LyricsView(track: Track, style: TextStyle, modifier: Modifier = Modifier) {
                             else R.string.lyrics_none_offline
                         ),
                     action = if (online) stringResource(R.string.lyrics_search_again) else null,
-                    onAction = { features.loadLyrics(track.id, refresh = true) },
+                    onAction = { features.loadLyrics(track.lyricsKey, refresh = true) },
                 )
             else -> LyricLines(track, shown, style)
         }
@@ -157,7 +163,7 @@ fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
     val sheet by features.lyrics.collectAsStateWithLifecycle()
     val shown =
         sheet?.takeIf {
-            it.trackId == track.id && it.lines.isNotEmpty() && it.detail != LyricDetail.UNSYNCED
+            it.trackId == track.lyricsKey && it.lines.isNotEmpty() && it.detail != LyricDetail.UNSYNCED
         } ?: return
     val timing = shown.timing
     val putBack = stringResource(R.string.lyrics_as_written)
@@ -167,7 +173,7 @@ fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
-            onClick = { features.nudgeLyrics(track.id, LyricNudge.EARLIER) },
+            onClick = { features.nudgeLyrics(track.lyricsKey, LyricNudge.EARLIER) },
             modifier = Modifier.testTag("lyrics-earlier"),
         ) {
             Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.lyrics_earlier))
@@ -184,13 +190,13 @@ fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
                         enabled = timing.moved,
                         role = Role.Button,
                         onClickLabel = putBack,
-                        onClick = { features.nudgeLyrics(track.id, LyricNudge.AS_WRITTEN) },
+                        onClick = { features.nudgeLyrics(track.lyricsKey, LyricNudge.AS_WRITTEN) },
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .testTag("lyrics-as-written"),
         )
         IconButton(
-            onClick = { features.nudgeLyrics(track.id, LyricNudge.LATER) },
+            onClick = { features.nudgeLyrics(track.lyricsKey, LyricNudge.LATER) },
             modifier = Modifier.testTag("lyrics-later"),
         ) {
             Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.lyrics_later))
@@ -218,12 +224,12 @@ private fun NoLyrics(title: String, detail: String, action: String?, onAction: (
 @Composable
 private fun LyricLines(track: Track, sheet: LyricSheet, style: TextStyle) {
     val resonate = LocalResonate.current
-    val playingId by resonate.snapshotPart { it?.current?.id }
+    val playingId by resonate.snapshotPart { it?.current?.lyricsKey }
     val frame by resonate.features.lyricFrame.collectAsStateWithLifecycle()
-    val playing = playingId == track.id
+    val playing = playingId == track.lyricsKey
     val calm = rememberCalm()
     val listState = rememberLazyListState()
-    var touching by remember(track.id) { mutableStateOf(false) }
+    var touching by remember(track.lyricsKey) { mutableStateOf(false) }
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collectLatest { interaction ->
             when (interaction) {

@@ -2,6 +2,18 @@ import Foundation
 import ResonateNative
 
 public enum PlayedInPlace {
+    public static let streamedPrefix = "party:"
+    public static let streamedLyricsKey: UInt64 = 1 << 63
+    public static let streamedRowBits: UInt64 = 32
+    public static let streamedRowMask: UInt64 = (1 << 32) - 1
+    public static let streamedPartyMask: UInt64 = (1 << 31) - 1
+
+    public static func streamedRow(of uri: String) -> UInt64? {
+        guard uri.hasPrefix(streamedPrefix) else { return nil }
+        let named = uri.dropFirst(streamedPrefix.count)
+        return UInt64(named.prefix { $0 != "." })
+    }
+
     public static let schemes = ["subsonic", "jellyfin", "tidal", "resonate", "hifi-api", "monochrome"]
 
     public static func scheme(of uri: String) -> String? {
@@ -14,7 +26,18 @@ public enum PlayedInPlace {
 extension Track {
     public var isServed: Bool { id == 0 && PlayedInPlace.scheme(of: uri) != nil }
 
-    public var pictureKey: String { isServed ? uri : String(id) }
+    public var isStreamed: Bool { id == 0 && PlayedInPlace.streamedRow(of: uri) != nil }
+
+    public var isUncatalogued: Bool { isServed || isStreamed }
+
+    public var pictureKey: String { isUncatalogued ? uri : String(id) }
+
+    public var lyricsKey: UInt64 {
+        guard isStreamed, let row = PlayedInPlace.streamedRow(of: uri) else { return id }
+        return PlayedInPlace.streamedLyricsKey
+            | ((artRevision & PlayedInPlace.streamedPartyMask) << PlayedInPlace.streamedRowBits)
+            | (row & PlayedInPlace.streamedRowMask)
+    }
 }
 
 extension DownloadAccount {

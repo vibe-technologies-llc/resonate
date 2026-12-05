@@ -1625,7 +1625,8 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     suspend fun artworkBitmap(track: Track, edge: Int): Bitmap? =
-        if (track.served) served.bitmap(track.uri, null, edge) else artworkBitmap(track.id, edge)
+        if (track.served || track.streamed) served.bitmap(track.uri, null, edge, track.artRevision)
+        else artworkBitmap(track.id, edge)
 
     private class SeenPicture(
         val picture: ULong,

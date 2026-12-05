@@ -7,11 +7,11 @@ use resonate_lyrics::{Detail, LyricLine, Lyrics, Timing, Voice, read_document, r
 
 use crate::{
     Error, MobilePlayer, Result, documents::location, enrichment::FETCHED_LYRICS,
-    features::milliseconds, words,
+    features::milliseconds, party_streamed::streamed_key_of, words,
 };
 
 const SHEETS_KEPT: usize = 16;
-const LYRICS_AT_MOST: usize = 1024 * 1024;
+pub(crate) const LYRICS_AT_MOST: usize = 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum LyricDetail {
@@ -108,8 +108,8 @@ pub struct LyricFrame {
 
 #[derive(Clone)]
 pub(crate) struct Held {
-    lyrics: Arc<Lyrics>,
-    ahead: LyricsAhead,
+    pub(crate) lyrics: Arc<Lyrics>,
+    pub(crate) ahead: LyricsAhead,
 }
 
 #[derive(Clone)]
@@ -208,6 +208,10 @@ impl MobilePlayer {
     }
 
     pub fn lyrics(&self, id: u64, refresh: bool) -> Result<LyricSheet> {
+        if let Some(streamed) = streamed_key_of(id) {
+            return self.streamed_lyrics(streamed, refresh);
+        }
+
         let track = self.catalog.track(id)?;
         let cached = self.cached_lyrics(id)?;
 
@@ -258,6 +262,10 @@ impl MobilePlayer {
     }
 
     pub fn nudge_lyrics(&self, id: u64, nudge: LyricNudge) -> Result<LyricSheet> {
+        if let Some(streamed) = streamed_key_of(id) {
+            return Ok(self.streamed_lyrics_nudged(streamed, nudge));
+        }
+
         let ahead = self.catalog.nudge_lyrics(id, |ahead| match nudge {
             LyricNudge::Earlier => ahead.earlier(),
             LyricNudge::Later => ahead.later(),
@@ -272,6 +280,12 @@ impl MobilePlayer {
     }
 
     pub fn lyric_frame(&self, id: u64, position_ms: u64) -> LyricFrame {
+        if let Some(streamed) = streamed_key_of(id) {
+            return self
+                .streamed_lyric_frame(streamed, position_ms)
+                .unwrap_or_else(unlit);
+        }
+
         let held = match self.services.lyrics.read(id) {
             Some(Kept::Sheet(held)) => Some(held),
             Some(Kept::Wordless) => None,
@@ -287,6 +301,10 @@ impl MobilePlayer {
     }
 
     pub fn kept_lyric_frame(&self, id: u64, position_ms: u64) -> Option<LyricFrame> {
+        if let Some(streamed) = streamed_key_of(id) {
+            return self.streamed_lyric_frame(streamed, position_ms);
+        }
+
         kept_frame(&self.services.lyrics, id, position_ms)
     }
 }
@@ -342,7 +360,11 @@ fn refuse_oversized_lyrics(bytes: usize) -> Result<()> {
     Ok(())
 }
 
-fn parse_lyrics(text: &str, document: Option<&str>, origin: &str) -> Result<Option<Lyrics>> {
+pub(crate) fn parse_lyrics(
+    text: &str,
+    document: Option<&str>,
+    origin: &str,
+) -> Result<Option<Lyrics>> {
     let source = if origin == FETCHED_LYRICS {
         resonate_online::lyric_source_of(document)
     } else {
@@ -383,7 +405,7 @@ fn timing_of(ahead: LyricsAhead) -> LyricTiming {
     }
 }
 
-fn sheet_of(id: u64, held: Option<&Held>) -> LyricSheet {
+pub(crate) fn sheet_of(id: u64, held: Option<&Held>) -> LyricSheet {
     let Some(Held { lyrics, ahead }) = held else {
         return LyricSheet {
             track_id: id,
@@ -452,7 +474,7 @@ fn row_of(line: &LyricLine, written: u32, breathes: bool, ahead: LyricsAhead) ->
     }
 }
 
-fn unlit() -> LyricFrame {
+pub(crate) fn unlit() -> LyricFrame {
     LyricFrame {
         line: None,
         active: Vec::new(),
@@ -466,7 +488,7 @@ fn unlit() -> LyricFrame {
     }
 }
 
-fn frame_of(held: &Held, heard: Duration) -> LyricFrame {
+pub(crate) fn frame_of(held: &Held, heard: Duration) -> LyricFrame {
     let lyrics = &held.lyrics;
     let position = held.ahead.read(heard);
 

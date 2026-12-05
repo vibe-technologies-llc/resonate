@@ -3,7 +3,7 @@ use std::{
     io::{self, Read, Seek, SeekFrom},
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread,
     time::Duration,
@@ -18,6 +18,11 @@ use resonate_library::StudiedHints;
 use resonate_sync::party::{PartySong, PartyStreamed, StreamedReader};
 
 use crate::Track;
+
+mod shown;
+
+use shown::Looked;
+pub(crate) use shown::streamed_key_of;
 
 const STREAMED_SOURCE: &str = "party";
 
@@ -35,6 +40,7 @@ struct Streamed {
     songs: Mutex<BTreeMap<u64, PartyStreamed>>,
     named: Mutex<BTreeMap<u64, Recording>>,
     measured: Mutex<BTreeMap<u64, Measure>>,
+    looked: Mutex<BTreeMap<u64, Arc<Looked>>>,
     ended: AtomicBool,
 }
 
@@ -146,12 +152,14 @@ impl Watching for Streamed {
 #[derive(Default)]
 pub(crate) struct PartyStreaming {
     now: RwLock<Option<Arc<Streamed>>>,
+    parties: AtomicU64,
 }
 
 impl PartyStreaming {
     pub(crate) fn begun(self: &Arc<Self>) -> StreamedHere {
         let streamed = Arc::new(Streamed::default());
 
+        self.parties.fetch_add(1, Ordering::AcqRel);
         *self.now.write() = Some(Arc::clone(&streamed));
         StreamedHere {
             streaming: Arc::clone(self),
@@ -200,6 +208,7 @@ impl PartyStreaming {
                 duration_ms: recording.length.map_or(0, |length| {
                     u64::try_from(length.as_millis()).unwrap_or(u64::MAX)
                 }),
+                art_revision: self.parties.load(Ordering::Acquire),
                 ..Track::default()
             },
             None => Track::gone(&item.location),

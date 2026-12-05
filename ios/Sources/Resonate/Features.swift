@@ -1251,7 +1251,7 @@ final class Features {
     }
 
     func cachedArtwork(_ track: Track, bucket: ArtworkBucket) -> UIImage? {
-        if track.isServed { return cachedServedCover(track.uri, bucket: bucket) }
+        if track.isUncatalogued { return cachedServedCover(track.uri, revision: track.artRevision, bucket: bucket) }
         return artworks.cached(artworkRequest(track, bucket: bucket))
     }
 
@@ -1279,7 +1279,7 @@ final class Features {
     }
 
     func artwork(_ track: Track, bucket: ArtworkBucket) async -> UIImage? {
-        if track.isServed { return await servedCover(track.uri, known: nil, bucket: bucket) }
+        if track.isUncatalogued { return await servedCover(track.uri, known: nil, revision: track.artRevision, bucket: bucket) }
         let id = track.id
         let request = artworkRequest(track, bucket: bucket)
         guard let native = try? await library.player() else { return nil }
@@ -1287,27 +1287,29 @@ final class Features {
     }
 
     func unkeptArtwork(_ track: Track, bucket: ArtworkBucket) async -> UIImage? {
-        if track.isServed { return await servedCover(track.uri, known: nil, bucket: bucket) }
+        if track.isUncatalogued { return await servedCover(track.uri, known: nil, revision: track.artRevision, bucket: bucket) }
         let id = track.id
         let request = artworkRequest(track, bucket: bucket)
         guard let native = try? await library.player() else { return nil }
         return await artworks.unkept(request, identifying: { try native.artworkPicture(id: id) }, reading: { try native.picture(picture: $0) })
     }
 
-    private func servedRequest(_ uri: String, bucket: ArtworkBucket) -> ArtworkRequest {
-        ArtworkRequest(subject: .served(uri), revision: 0, generation: servedGeneration, bucket: bucket)
+    private func servedRequest(_ uri: String, revision: UInt64, bucket: ArtworkBucket) -> ArtworkRequest {
+        ArtworkRequest(subject: .served(uri), revision: revision, generation: servedGeneration, bucket: bucket)
     }
 
-    func cachedServedCover(_ uri: String, bucket: ArtworkBucket) -> UIImage? {
-        artworks.cached(servedRequest(uri, bucket: bucket))
+    func cachedServedCover(_ uri: String, revision: UInt64 = 0, bucket: ArtworkBucket) -> UIImage? {
+        artworks.cached(servedRequest(uri, revision: revision, bucket: bucket))
     }
 
-    func servedCover(_ uri: String, known: String?, bucket: ArtworkBucket) async -> UIImage? {
-        let request = servedRequest(uri, bucket: bucket)
+    func servedCover(_ uri: String, known: String?, revision: UInt64 = 0, bucket: ArtworkBucket) async -> UIImage? {
+        let request = servedRequest(uri, revision: revision, bucket: bucket)
         let side = UInt32(bucket.rawValue)
         guard let native = try? await library.player() else { return nil }
         let accounts = servedAccounts
+        let streamed = PlayedInPlace.streamedRow(of: uri) != nil
         return await artworks.fetched(request, fetching: {
+            if streamed { return try native.streamedCover(uri: uri) }
             native.serveFrom(accounts: accounts)
             return try native.servedCover(uri: uri, known: known, side: side)
         })

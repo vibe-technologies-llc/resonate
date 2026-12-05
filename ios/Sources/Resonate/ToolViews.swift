@@ -11,7 +11,7 @@ struct LyricsView: View {
     var body: some View {
         let features = library.features
         let track = chosen ?? library.playingTrack
-        let sheet = features.lyrics?.trackId == track?.id ? features.lyrics : nil
+        let sheet = features.lyrics?.trackId == track?.lyricsKey ? features.lyrics : nil
         LyricsPane(track: track, compact: false, addLyrics: track.map { song in { writing = LyricWriting(track: song) } })
             .safeAreaInset(edge: .bottom) {
                 if let sheet, !sheet.lines.isEmpty {
@@ -30,12 +30,12 @@ struct LyricsView: View {
                 if let track {
                     Menu {
                         if features.online {
-                            Button("lyrics.refresh", systemImage: "arrow.clockwise") { features.loadLyrics(track.id, refresh: true) }
+                            Button("lyrics.refresh", systemImage: "arrow.clockwise") { features.loadLyrics(track.lyricsKey, refresh: true) }
                         }
                         Button("lyrics.add", systemImage: "text.badge.plus") {
                             writing = LyricWriting(track: track)
                         }
-                        if let sheet, !sheet.lines.isEmpty, !track.isServed {
+                        if let sheet, !sheet.lines.isEmpty, !track.isUncatalogued {
                             SaveLyricsMenu(track: track)
                         }
                     } label: {

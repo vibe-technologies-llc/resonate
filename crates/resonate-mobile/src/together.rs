@@ -193,6 +193,10 @@ impl Together {
     pub(crate) fn streamed_track(&self, item: &QueueItem) -> crate::Track {
         self.streaming.track_of(item)
     }
+
+    pub(crate) fn streaming(&self) -> &Arc<PartyStreaming> {
+        &self.streaming
+    }
 }
 
 struct Room {

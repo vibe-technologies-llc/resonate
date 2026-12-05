@@ -1694,7 +1694,8 @@ and `sync_stop`, so sync must be on. `together_named` keeps the typed name, empt
 follows the zone shown when it began, and `save_zone` leaves that zone's kept queue alone while following
 (`shared-playlists.md`, `party.md`). A song streamed from the host is a `party:` row, opened and hinted
 through the `PartyStreaming` that `Together` holds and every playing `Sources` is made through, named by
-the host's tags and never saved or counted; a phone host serves its whole granted documents
+the host's tags and never saved or counted, its cover and lyrics read off the streamed bytes
+(`streamed_cover`, the lyric calls under a `StreamedKey`; `party.md`); a phone host serves its whole granted documents
 (`party.md`'s *A song the guest holds no copy of*). The test of two phones at one party starts a
 `resonate-server` on loopback in-process, so `resonate-server` and `tokio` are this crate's
 dev-dependencies (`dependencies.md`).

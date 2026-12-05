@@ -90,9 +90,9 @@ struct ArtworkView: View {
         let features = library.features
         return ArtworkLoad(
             track: track?.id,
-            served: track?.isServed == true ? track?.uri : nil,
+            served: track?.isUncatalogued == true ? track?.uri : nil,
             revision: track?.artRevision ?? 0,
-            generation: track.map { $0.isServed ? features.servedGeneration : features.artGeneration(of: $0.id) } ?? 0,
+            generation: track.map { $0.isUncatalogued ? features.servedGeneration : features.artGeneration(of: $0.id) } ?? 0,
             portrait: portraitMbid,
             portraitGeneration: portraitMbid.map(features.portraitGeneration(of:)) ?? 0,
             bucket: bucket
@@ -221,14 +221,14 @@ enum ShownArtwork {
     }()
 
     static func latest(for track: Track?) -> UIImage? {
-        guard let track, !track.isServed, let shown = kept.object(forKey: NSNumber(value: track.id)), shown.revision == track.artRevision else {
+        guard let track, !track.isUncatalogued, let shown = kept.object(forKey: NSNumber(value: track.id)), shown.revision == track.artRevision else {
             return nil
         }
         return shown.image
     }
 
     static func keep(_ image: UIImage, for track: Track) {
-        guard !track.isServed else { return }
+        guard !track.isUncatalogued else { return }
         let key = NSNumber(value: track.id)
         if let held = kept.object(forKey: key), held.revision == track.artRevision, edge(of: held.image) >= edge(of: image) {
             return

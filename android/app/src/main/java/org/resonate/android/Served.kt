@@ -31,17 +31,41 @@ private const val COVERS_AT_ONCE = 4
 private const val COVER_BYTES_AT_MOST = 24 * 1024 * 1024
 private const val MISSING_COVERS_AT_MOST = 2048
 private const val LARGEST_SIDE = 32768
+private const val STREAMED_PREFIX = "party:"
+private const val STREAMED_LYRICS_KEY = 0x8000_0000_0000_0000uL
+private const val STREAMED_ROW_BITS = 32
+private const val STREAMED_ROW_MASK = 0xFFFF_FFFFuL
+private const val STREAMED_PARTY_MASK = 0x7FFF_FFFFuL
 
 fun isServedUri(uri: String): Boolean = uri.substringBefore(':', "") in SERVED_SCHEMES
 
 val Track.served: Boolean
     get() = id == 0uL && isServedUri(uri)
 
+val Track.streamed: Boolean
+    get() = id == 0uL && uri.startsWith(STREAMED_PREFIX)
+
 val Track.pictureKey: String
-    get() = if (served) uri else id.toString()
+    get() = if (served || streamed) uri else id.toString()
 
 val Track.rowKey: ULong
-    get() = if (served) queueId ?: 0uL else id
+    get() = if (served || streamed) queueId ?: 0uL else id
+
+val Track.lyricsKey: ULong
+    get() =
+        streamedRow(uri)
+            ?.takeIf { streamed }
+            ?.let {
+                STREAMED_LYRICS_KEY or
+                    ((artRevision and STREAMED_PARTY_MASK) shl STREAMED_ROW_BITS) or
+                    (it and STREAMED_ROW_MASK)
+            } ?: id
+
+fun streamedRow(uri: String): ULong? =
+    uri.takeIf { it.startsWith(STREAMED_PREFIX) }
+        ?.removePrefix(STREAMED_PREFIX)
+        ?.substringBefore('.')
+        ?.toULongOrNull()
 
 fun List<ServedService>.marksFavouritesOf(track: Track): Boolean =
     any { it.scheme == track.uri.substringBefore(':', "") && it.favourites }
@@ -122,13 +146,15 @@ class Served(
         if (minted.isNotEmpty()) deviceMinted(minted)
     }
 
-    fun cached(uri: String, edge: Int): Bitmap? = pictures.get(coverKey(uri, edge))
+    fun cached(uri: String, edge: Int, revision: ULong = 0u): Bitmap? =
+        pictures.get(coverKey(uri, edge, revision))
 
-    suspend fun bitmap(uri: String, cover: String?, edge: Int): Bitmap? {
-        val key = coverKey(uri, edge)
+    suspend fun bitmap(uri: String, cover: String?, edge: Int, revision: ULong = 0u): Bitmap? {
+        val key = coverKey(uri, edge, revision)
         pictures.get(key)?.let {
             return it
         }
+        if (uri.startsWith(STREAMED_PREFIX)) return streamedBitmap(uri, key, edge)
         if (isMissing(key)) return null
         return slots.withPermit {
             withContext(Dispatchers.IO) {
@@ -151,7 +177,25 @@ class Served(
         }
     }
 
-    private fun coverKey(uri: String, edge: Int) = "$uri@$edge"
+    private suspend fun streamedBitmap(uri: String, key: String, edge: Int): Bitmap? =
+        slots.withPermit {
+            withContext(Dispatchers.IO) {
+                try {
+                    library.holding { native ->
+                        native.streamedCover(uri)?.let { decoded(it, edge) }?.also {
+                            pictures.put(key, it)
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.w("Resonate", "A streamed cover could not be drawn", failure)
+                    null
+                }
+            }
+        }
+
+    private fun coverKey(uri: String, edge: Int, revision: ULong) = "$uri@$edge#$revision"
 
     private fun isMissing(key: String) = synchronized(missing) { missing.containsKey(key) }
 

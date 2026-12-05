@@ -24,7 +24,7 @@ struct LyricsPane: View {
 
     var body: some View {
         let features = library.features
-        let sheet = features.lyrics?.trackId == track?.id ? features.lyrics : nil
+        let sheet = features.lyrics?.trackId == track?.lyricsKey ? features.lyrics : nil
         Group {
             if track?.isServed == true {
                 ContentUnavailableView(
@@ -44,11 +44,11 @@ struct LyricsPane: View {
                 } else {
                     Color.clear
                 }
-            } else if let track, sheet == nil, !features.lyricsLoading, features.lyricsUnread == track.id {
+            } else if let track, sheet == nil, !features.lyricsLoading, features.lyricsUnread == track.lyricsKey {
                 ContentUnavailableView {
                     Label("lyrics.unread", systemImage: "exclamationmark.bubble")
                 } actions: {
-                    Button("common.try-again", systemImage: "arrow.clockwise") { features.loadLyrics(track.id) }
+                    Button("common.try-again", systemImage: "arrow.clockwise") { features.loadLyrics(track.lyricsKey) }
                         .buttonStyle(.glass)
                     if let addLyrics {
                         Button("lyrics.add", systemImage: "text.badge.plus", action: addLyrics)
@@ -72,7 +72,7 @@ struct LyricsPane: View {
         }
         .overlay(alignment: .topTrailing) { singAlong }
         .task(id: track?.id) {
-            if let track, !track.isServed { features.loadLyrics(track.id) }
+            if let track, !track.isServed { features.loadLyrics(track.lyricsKey) }
         }
         .task(id: features.lyricsLoading) {
             lookedLong = false
@@ -91,7 +91,7 @@ struct LyricsPane: View {
     }
 
     @ViewBuilder private var singAlong: some View {
-        if let track, !track.isServed, track.id == library.playingTrack?.id {
+        if let track, !track.isServed, track.lyricsKey == library.playingTrack?.lyricsKey {
             SingAlongControl(compact: compact)
         }
     }

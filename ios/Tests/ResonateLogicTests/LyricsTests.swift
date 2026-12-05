@@ -338,6 +338,19 @@ extension LyricPace {
         #expect(LyricHeard.of(nil, showing: track(7)) == nil)
         #expect(LyricHeard.of(snapshot(.playing), showing: track(7)) == nil)
     }
+
+    @Test func aStreamedRowIsHeardByItsPartyAndRowAndNeverAsACatalogSong() {
+        var streamed = track(0)
+        streamed.uri = "party:9.flac"
+        streamed.artRevision = 2
+        var another = streamed
+        another.uri = "party:10.flac"
+        let key: UInt64 = (1 << 63) | (2 << 32) | 9
+
+        #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: streamed) == LyricHeard(track: key, playing: true))
+        #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: another) == nil)
+        #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: track(7)) == nil)
+    }
 }
 
 @Suite struct LyricBreathingTests {

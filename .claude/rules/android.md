@@ -1909,7 +1909,12 @@ the placeholder) drawn by `Artwork`, `WideArtwork` and Now Playing through `reme
 session's thumbnail is the same bitmap (`artworkBitmap`), so the media notification, the lock
 screen, the mini-player and the widgets show it. A served row's song sheet offers only the player's
 own entries and *Remove from queue*; the player's lyrics button, favourite heart and the title links
-are off; *Save queue as playlist* leaves served rows out (`ServedTest`, `ServerWordsTest`). **A served
+are off; *Save queue as playlist* leaves served rows out (`ServedTest`, `ServerWordsTest`). **A party's streamed row is id 0 with a `party:<row>.<extension>` uri**, told by `Track.streamed`; it is keyed
+like a served row (`pictureKey`, `rowKey`) and its cover is `Served.bitmap` too, asked through
+`streamed_cover` and keyed by the uri and `Track.artRevision` (the party), a failure not
+remembered since the head may not have arrived. Its lyrics pane runs on `Track.lyricsKey` (the
+boundary's `StreamedKey`), which `Place.track`, `LyricsView`, `LyricTiming` and `LyricLines` use in
+place of the id (`ServedTest`). **A served
 song is counted and starred** (`mobile.md`): its listens are in the statistics with no change here, and
 a song row whose `ServedSong.favourite` is not null draws `ServedStar`, a star toggled at once and put
 back with the notice if `favour_served_song` fails (`ServerActions.favour`); Now Playing's heart is on

@@ -45,6 +45,7 @@ import org.resonate.android.ArtworkSizes
 import org.resonate.android.decoded
 import org.resonate.android.nativecore.Track
 import org.resonate.android.served
+import org.resonate.android.streamed
 import org.resonate.android.ui.LocalResonate
 
 @Stable
@@ -89,24 +90,24 @@ fun rememberArtwork(song: ULong?, revision: ULong, edgePx: Int): Bitmap? {
 }
 
 @Composable
-fun rememberServedCover(uri: String, cover: String?, edgePx: Int): Bitmap? {
+fun rememberServedCover(uri: String, cover: String?, edgePx: Int, revision: ULong = 0u): Bitmap? {
     val served = LocalResonate.current.features.served
     val bucket = ArtworkSizes.edgeFor(edgePx)
-    val cached = remember(uri, bucket) { served.cached(uri, bucket) }
+    val cached = remember(uri, bucket, revision) { served.cached(uri, bucket, revision) }
     val bitmap by
-        produceState(cached, uri, cover, bucket) {
+        produceState(cached, uri, cover, bucket, revision) {
             if (cached != null) {
                 value = cached
                 return@produceState
             }
-            value = served.bitmap(uri, cover, bucket) ?: cached
+            value = served.bitmap(uri, cover, bucket, revision) ?: cached
         }
     return bitmap
 }
 
 @Composable
 fun rememberCover(track: Track?, edgePx: Int): Bitmap? =
-    if (track?.served == true) rememberServedCover(track.uri, null, edgePx)
+    if (track?.served == true || track?.streamed == true) rememberServedCover(track.uri, null, edgePx, track.artRevision)
     else rememberArtwork(track?.id, track?.artRevision ?: 0u, edgePx)
 
 private class DrawnSong {
