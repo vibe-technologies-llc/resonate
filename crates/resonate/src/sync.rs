@@ -16,15 +16,15 @@ use resonate_core::Switch;
 #[cfg(feature = "sync")]
 use resonate_core::{
     Answer, Frames, Mbid, PlaylistId, Recording, RemoteTrust, SampleRate, SharedLyricsfile,
-    SharedPrint, SyncedSongs, WholeFile, ZoneId, elapsed,
+    SharedPrint, SyncedSongs, TrackId, WholeFile, ZoneId, elapsed,
 };
 #[cfg(feature = "sync")]
 use resonate_engine::{QueueItem, Unclaimed};
 use resonate_library::Library;
 #[cfg(feature = "sync")]
 use resonate_library::{
-    Cut, Error as LibraryError, HeldTags, PlaylistName, SongFiled, SyncedPlaylist, SyncedQuery,
-    SyncedQueryBody,
+    Cut, Error as LibraryError, HeldTags, PlaylistName, SongFiled, SyncedBookmark, SyncedPlaylist,
+    SyncedQuery, SyncedQueryBody,
 };
 #[cfg(feature = "sync")]
 use resonate_mpris::ZoneAsked;
@@ -32,10 +32,11 @@ use resonate_mpris::ZoneAsked;
 use resonate_sync::TransferState;
 #[cfg(feature = "sync")]
 use resonate_sync::{
-    Catalog, Controlled, Controlling, DeletedEverywhere, DeviceId, FetchOutcome, Follow, Handoff,
-    Held, HeldShare, LocalListen, LocalPlaylist, LocalPlaylistId, LocalQuery, Me, Mirror, Nearby,
-    Opened, Platform, QueryBody, Refused, RemoteCommand, RemoteListen, RemotePlayback, RemoteRow,
-    RemoteZone, Resumed, Server, Settings, SongTags, Standing, Sync, SyncDevice, SyncKey, Watched,
+    BookmarkBody, Catalog, Controlled, Controlling, DeletedEverywhere, DeviceId, FetchOutcome,
+    Follow, Handoff, Held, HeldShare, LocalBookmark, LocalBookmarkId, LocalListen, LocalPlaylist,
+    LocalPlaylistId, LocalQuery, Me, Mirror, Nearby, Opened, Platform, QueryBody, Refused,
+    RemoteCommand, RemoteListen, RemotePlayback, RemoteRow, RemoteZone, Resumed, Server, Settings,
+    SongTags, Standing, Sync, SyncDevice, SyncKey, Watched,
 };
 
 use crate::config::Config;
@@ -788,6 +789,23 @@ fn local_query(query: SyncedQuery) -> LocalQuery {
 }
 
 #[cfg(feature = "sync")]
+fn local_bookmark(bookmark: SyncedBookmark) -> LocalBookmark {
+    LocalBookmark {
+        at: LocalBookmarkId {
+            id: bookmark.id.get(),
+            made: bookmark.made,
+        },
+        song: bookmark.track.get().cast_signed(),
+        body: BookmarkBody {
+            recording: bookmark.recording,
+            length: bookmark.length,
+            at: bookmark.at,
+            name: bookmark.name,
+        },
+    }
+}
+
+#[cfg(feature = "sync")]
 fn refused(error: &LibraryError) -> Refused {
     tracing::warn!(%error, "the catalog could not answer the sync");
     Refused::Unavailable
@@ -856,6 +874,43 @@ impl Catalog for Catalogued {
             .map_err(|error| refused(&error))?
             .map(local_query)
             .ok_or(Refused::Unwritable)
+    }
+
+    fn bookmarks(&self) -> Answered<Vec<LocalBookmark>> {
+        self.library
+            .synced_bookmarks()
+            .map(|bookmarks| bookmarks.into_iter().map(local_bookmark).collect())
+            .map_err(|error| refused(&error))
+    }
+
+    fn take_bookmark(&self, body: &BookmarkBody) -> Answered<Option<LocalBookmark>> {
+        self.library
+            .take_synced_bookmark(&body.recording, body.length, body.at, body.name.as_deref())
+            .map(|taken| taken.map(local_bookmark))
+            .map_err(|error| refused(&error))
+    }
+
+    fn rename_bookmark(&self, at: LocalBookmarkId, name: Option<&str>) -> Answered<()> {
+        self.library
+            .rename_synced_bookmark(at.id, at.made, name)
+            .map(drop)
+            .map_err(|error| refused(&error))
+    }
+
+    fn forget_bookmark(&self, at: LocalBookmarkId) -> Answered<()> {
+        self.library
+            .forget_synced_bookmark(at.id, at.made)
+            .map(drop)
+            .map_err(|error| refused(&error))
+    }
+
+    fn song_stands(&self, song: i64) -> Answered<bool> {
+        let Ok(track) = TrackId::new(song.cast_unsigned()) else {
+            return Ok(false);
+        };
+        self.library
+            .track_stands(track)
+            .map_err(|error| refused(&error))
     }
 
     fn favourites(&self) -> Answered<Vec<Recording>> {
@@ -3006,6 +3061,118 @@ mod tests {
             .iter()
             .map(|entry| entry.as_ref().map(|recording| recording.title.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn a_bookmark_kept_on_one_desktop_is_kept_named_and_forgotten_on_another_holding_the_song() {
+        use resonate_sync::{Ledger, SpaceId};
+
+        let (desk_folder, desk_library, desk_songs) = kept_songs(&["Slow Water"]);
+        let (laptop_folder, laptop_library, laptop_songs) = kept_songs(&["Slow Water"]);
+        let track_of = |library: &Library, songs: &[resonate_core::MediaLocation]| {
+            library
+                .track_at(songs[0].as_path().expect("a file"), None)
+                .expect("read")
+                .expect("a row")
+                .id
+        };
+
+        let desk_track = track_of(&desk_library, &desk_songs);
+        let laptop_track = track_of(&laptop_library, &laptop_songs);
+        let desk = Catalogued {
+            library: Arc::new(desk_library),
+            filed_as: Arc::default(),
+            takes_deletions: true,
+        };
+        let laptop = Catalogued {
+            library: Arc::new(laptop_library),
+            filed_as: Arc::default(),
+            takes_deletions: true,
+        };
+        let me = |name: &str| Me {
+            name: name.into(),
+            platform: Platform::Linux,
+        };
+        let ledger = || {
+            let mut ledger = Ledger::in_memory().expect("a ledger");
+
+            ledger.enter_space(SpaceId([7; 16])).expect("a space");
+            ledger
+        };
+        let mut desk_ledger = ledger();
+        let mut laptop_ledger = ledger();
+        let told = |ledger: &mut Ledger, catalog: &Catalogued, name: &str| {
+            ledger.look(catalog, &me(name)).expect("a look");
+
+            let owed = ledger
+                .owed()
+                .expect("owed")
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>();
+
+            ledger.sent(&owed).expect("sent");
+            owed
+        };
+        let places = |catalog: &Catalogued, track| {
+            catalog
+                .library
+                .bookmarks_of(track)
+                .expect("read")
+                .into_iter()
+                .map(|mark| (mark.at, mark.name))
+                .collect::<Vec<_>>()
+        };
+
+        desk.library
+            .add_bookmark(desk_track, Duration::from_millis(1_250), Some("Chorus"))
+            .expect("kept");
+
+        let from_the_desk = told(&mut desk_ledger, &desk, "Desk");
+
+        laptop_ledger
+            .arrived(&laptop, &from_the_desk)
+            .expect("arrived");
+
+        let landed = places(&laptop, laptop_track);
+        let mark = laptop
+            .library
+            .bookmarks_of(laptop_track)
+            .expect("read")
+            .remove(0)
+            .id;
+
+        laptop
+            .library
+            .rename_bookmark(mark, Some("Hook"))
+            .expect("renamed");
+
+        let from_the_laptop = told(&mut laptop_ledger, &laptop, "Laptop");
+
+        desk_ledger
+            .arrived(&desk, &from_the_laptop)
+            .expect("arrived");
+
+        let renamed = places(&desk, desk_track);
+
+        laptop.library.forget_bookmark(mark).expect("forgotten");
+
+        let forgotten = told(&mut laptop_ledger, &laptop, "Laptop");
+
+        desk_ledger.arrived(&desk, &forgotten).expect("arrived");
+
+        assert_eq!(
+            landed,
+            [(Duration::from_millis(1_250), Some("Chorus".to_owned()))]
+        );
+        assert_eq!(
+            renamed,
+            [(Duration::from_millis(1_250), Some("Hook".to_owned()))]
+        );
+        assert!(places(&desk, desk_track).is_empty());
+
+        let _ = fs::remove_dir_all(desk_folder);
+        let _ = fs::remove_dir_all(laptop_folder);
     }
 
     #[test]

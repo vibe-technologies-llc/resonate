@@ -9,7 +9,10 @@ use resonate_core::{
     Answer, Answered, AnswersMark, Mbid, Recording, SharedLyricsfile, SharedPrint, WholeFile,
 };
 
-use crate::{change::QueryBody, key::DeviceId};
+use crate::{
+    change::{BookmarkBody, QueryBody},
+    key::DeviceId,
+};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LocalPlaylistId {
@@ -28,6 +31,19 @@ pub struct LocalPlaylist {
 pub struct LocalQuery {
     pub at: LocalPlaylistId,
     pub body: QueryBody,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
+pub struct LocalBookmarkId {
+    pub id: i64,
+    pub made: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LocalBookmark {
+    pub at: LocalBookmarkId,
+    pub song: i64,
+    pub body: BookmarkBody,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -229,6 +245,30 @@ pub trait Catalog: Send + Sync + 'static {
     ) -> Result<LocalQuery, Refused> {
         let _ = (at, body);
         Err(Refused::Unavailable)
+    }
+
+    fn bookmarks(&self) -> Result<Vec<LocalBookmark>, Refused> {
+        Ok(Vec::new())
+    }
+
+    fn take_bookmark(&self, body: &BookmarkBody) -> Result<Option<LocalBookmark>, Refused> {
+        let _ = body;
+        Ok(None)
+    }
+
+    fn rename_bookmark(&self, at: LocalBookmarkId, name: Option<&str>) -> Result<(), Refused> {
+        let _ = (at, name);
+        Ok(())
+    }
+
+    fn forget_bookmark(&self, at: LocalBookmarkId) -> Result<(), Refused> {
+        let _ = at;
+        Ok(())
+    }
+
+    fn song_stands(&self, song: i64) -> Result<bool, Refused> {
+        let _ = song;
+        Ok(false)
     }
 
     fn favourites(&self) -> Result<Vec<Recording>, Refused>;

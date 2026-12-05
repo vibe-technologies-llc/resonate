@@ -15,9 +15,10 @@ use crate::{
     DeviceId, Error, Malformed, Result, SpaceId, Token,
     catalog::{Held, SongTags},
     change::{
-        AnswerNote, Change, DeletionNote, DeviceForgotten, DeviceNote, FavouriteNote, Handoff,
-        LayoutNote, Listen, Platform, PlaylistBody, PlaylistFolded, PlaylistKey, PlaylistNote,
-        QueryBody, QueryFolded, QueryNote, ShareNote, Stamp,
+        AnswerNote, BookmarkBody, BookmarkKey, BookmarkNote, Change, DeletionNote, DeviceForgotten,
+        DeviceNote, FavouriteNote, Handoff, LayoutNote, Listen, Platform, PlaylistBody,
+        PlaylistFolded, PlaylistKey, PlaylistNote, QueryBody, QueryFolded, QueryNote, ShareNote,
+        Stamp,
     },
     consulted::{Dates, ExportPart, KeptAnswer},
     key::{DEVICE_BYTES, SPACE_BYTES, TOKEN_BYTES},
@@ -2463,6 +2464,21 @@ pub fn encoded_change(change: &Change) -> Vec<u8> {
             writer.flag(note.deleted);
             writer.stamp(note.stamp);
         }
+        Change::Bookmark(note) => {
+            writer.byte(13);
+            writer.fixed(&note.key.0);
+            writer.stamp(note.stamp);
+            match &note.body {
+                Some(body) => {
+                    writer.flag(true);
+                    writer.recording(&body.recording);
+                    writer.duration(body.length);
+                    writer.duration(body.at);
+                    writer.optional_text(body.name.as_deref());
+                }
+                None => writer.flag(false),
+            }
+        }
     }
     writer.finish()
 }
@@ -2691,6 +2707,21 @@ fn decoded_change(bytes: &[u8], answers: &[u8]) -> Result<Option<Change>> {
             deleted: reader.flag()?,
             stamp: reader.stamp()?,
         }),
+        13 => {
+            let key = BookmarkKey(reader.fixed()?);
+            let stamp = reader.stamp()?;
+            let body = if reader.flag()? {
+                Some(BookmarkBody {
+                    recording: reader.recording()?,
+                    length: reader.duration()?,
+                    at: reader.duration()?,
+                    name: reader.optional_text()?,
+                })
+            } else {
+                None
+            };
+            Change::Bookmark(BookmarkNote { key, stamp, body })
+        }
         _ => return Ok(None),
     };
 
@@ -3728,6 +3759,31 @@ mod tests {
                 deleted: false,
                 stamp: stamp(),
             }),
+            Change::Bookmark(BookmarkNote {
+                key: BookmarkKey([10; 16]),
+                stamp: stamp(),
+                body: Some(BookmarkBody {
+                    recording: song("Slow Water"),
+                    length: Duration::from_millis(181_400),
+                    at: Duration::from_millis(61_250),
+                    name: Some("Chorus".into()),
+                }),
+            }),
+            Change::Bookmark(BookmarkNote {
+                key: BookmarkKey([11; 16]),
+                stamp: stamp(),
+                body: Some(BookmarkBody {
+                    recording: song("Paper Boats"),
+                    length: Duration::from_secs(200),
+                    at: Duration::ZERO,
+                    name: None,
+                }),
+            }),
+            Change::Bookmark(BookmarkNote {
+                key: BookmarkKey([12; 16]),
+                stamp: stamp(),
+                body: None,
+            }),
         ];
 
         let mut bundle = encoded_bundle(&changes);
@@ -3738,6 +3794,45 @@ mod tests {
         bundle.extend_from_slice(&[1, 200]);
 
         assert_eq!(decoded_bundle(&bundle).expect("decoded"), changes);
+    }
+
+    #[test]
+    fn a_bookmark_reads_back_among_its_siblings_under_a_tag_past_every_earlier_builds() {
+        let favourite = Change::Favourite(FavouriteNote {
+            recording: song("Slow Water"),
+            favoured: true,
+            stamp: stamp(),
+        });
+        let bookmark = Change::Bookmark(BookmarkNote {
+            key: BookmarkKey([10; 16]),
+            stamp: stamp(),
+            body: Some(BookmarkBody {
+                recording: song("Slow Water"),
+                length: Duration::from_secs(180),
+                at: Duration::from_secs(90),
+                name: Some("Chorus".into()),
+            }),
+        });
+        let deletion = Change::Deletion(DeletionNote {
+            recording: song("Paper Boats"),
+            deleted: true,
+            stamp: stamp(),
+        });
+        let encoded = encoded_change(&bookmark);
+        let earlier_builds_read_up_to = 12;
+
+        let mut bundle = Writer::new();
+
+        bundle.length(3);
+        bundle.bytes(&encoded_change(&favourite));
+        bundle.bytes(&encoded);
+        bundle.bytes(&encoded_change(&deletion));
+
+        let read = read_bundle(&bundle.finish()).expect("read");
+
+        assert!(encoded[0] > earlier_builds_read_up_to);
+        assert_eq!(read.changes, [favourite, bookmark, deletion]);
+        assert!(read.unread.is_empty());
     }
 
     fn studied() -> Answer {

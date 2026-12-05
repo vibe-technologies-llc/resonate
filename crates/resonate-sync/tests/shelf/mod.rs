@@ -12,10 +12,12 @@ use resonate_core::{
     Answer, Answered, AnswersMark, Mbid, Recording, SharedLyricsfile, SharedPrint, WholeFile,
 };
 use resonate_sync::{
-    Catalog, DeletedEverywhere, Held, HeldMark, HeldShare, HeldSince, LocalListen, LocalPlaylist,
-    LocalPlaylistId, LocalQuery, Opened, QueryBody, Refused, RemoteListen, Resumed, SongTags,
-    SongsHeldAfter,
+    BookmarkBody, Catalog, DeletedEverywhere, Held, HeldMark, HeldShare, HeldSince, LocalBookmark,
+    LocalBookmarkId, LocalListen, LocalPlaylist, LocalPlaylistId, LocalQuery, Opened, QueryBody,
+    Refused, RemoteListen, Resumed, SongTags, SongsHeldAfter,
 };
+
+mod marks;
 
 #[derive(Default)]
 pub struct Shelf {
@@ -106,6 +108,8 @@ pub struct Inside {
     pub platform_removes: bool,
     pub waiting_removal: Vec<Recording>,
     pub deletions_taken: usize,
+    marks: Vec<marks::Mark>,
+    song_ids: Vec<Recording>,
     next_id: i64,
     next_answered: i64,
 }
@@ -639,6 +643,26 @@ impl Catalog for Shelf {
         drop(inside);
         self.moved();
         Ok(LocalQuery { at, body: written })
+    }
+
+    fn bookmarks(&self) -> Result<Vec<LocalBookmark>, Refused> {
+        Ok(self.listed_marks())
+    }
+
+    fn take_bookmark(&self, body: &BookmarkBody) -> Result<Option<LocalBookmark>, Refused> {
+        Ok(self.take_mark(body))
+    }
+
+    fn rename_bookmark(&self, at: LocalBookmarkId, name: Option<&str>) -> Result<(), Refused> {
+        self.renamed_mark(at, name)
+    }
+
+    fn forget_bookmark(&self, at: LocalBookmarkId) -> Result<(), Refused> {
+        self.forgotten_mark(at)
+    }
+
+    fn song_stands(&self, song: i64) -> Result<bool, Refused> {
+        Ok(self.song_still_stands(song))
     }
 
     fn favourites(&self) -> Result<Vec<Recording>, Refused> {

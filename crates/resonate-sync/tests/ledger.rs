@@ -19,6 +19,8 @@ use rusqlite::Connection;
 
 use crate::shelf::{Shelf, song};
 
+mod bookmarks;
+
 const SPACE: SpaceId = SpaceId([5; 16]);
 const SLOW_WATER: &str = "83d91898-7763-47d7-b03b-b92132375c47";
 const A_DAY_IN_NANOS: i64 = 24 * 60 * 60 * 1_000_000_000;
@@ -211,7 +213,10 @@ fn reopened_as_an_older_build_left_it(device: &mut Device, path: &Path) {
         .execute_batch("ALTER TABLE state DROP COLUMN incarnation")
         .expect("no incarnation kept yet");
     connection
-        .pragma_update(None, "user_version", laid - 5)
+        .execute_batch("DROP TABLE bookmarks")
+        .expect("no bookmark kept yet");
+    connection
+        .pragma_update(None, "user_version", laid - 6)
         .expect("the steps not yet laid");
     drop(connection);
     device.ledger = Ledger::open(path).expect("the ledger opened by the build that restamps");

@@ -847,6 +847,7 @@ CREATE TRIGGER documents_art_changed AFTER UPDATE OF art_revision ON documents B
 ";
 
 const TABLES_SYNC_READS: &[&str] = &[
+    "bookmarks",
     "documents",
     "playlists",
     "playlist_rows",

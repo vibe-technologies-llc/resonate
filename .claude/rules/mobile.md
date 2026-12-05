@@ -950,8 +950,18 @@ the place only while that document is what it plays (the row being opened includ
 whether it did
 (`a_place_kept_in_a_song_is_listed_in_order_named_renamed_cleared_and_forgotten`,
 `a_bookmark_kept_here_is_kept_in_the_song_heard_at_the_place_it_is_heard`,
-`a_bookmark_jumps_to_its_place_only_while_its_song_plays`). The table is not one sync reads, so a
-bookmark is the device's own and writes no catalog revision.
+`a_bookmark_jumps_to_its_place_only_while_its_song_plays`). **A bookmark travels as the desktop's
+does** (`sync.md`'s *A bookmark travels*): `bookmarks` is one of the tables sync reads
+(`TABLES_SYNC_READS`), so keeping, naming or forgetting one moves the catalog's revision, and the
+phones' half of the seam (`sync/bookmarks.rs`) lists each with its document's recording and
+`duration_ms`, keeps one from another device on a document the recording resolves to (a visible
+one before a withdrawn one) whose length agrees within `BOOKMARK_LENGTHS_AGREE_WITHIN`, and renames
+or forgets only the bookmark of that `id` and `made`. One kept on a copy of another length is not
+listed, so neither phone's sheet draws it, until a document as long arrives; it waits in the
+ledger, so the catalog took no step for it
+(`a_bookmark_from_the_desk_shows_on_a_song_as_long_and_waits_unseen_beside_one_that_is_not`,
+`a_bookmark_kept_on_the_phone_is_told_with_its_songs_length_and_a_name_given_elsewhere_reaches_it`,
+`a_bookmark_kept_on_one_phone_reaches_another_and_leaves_with_a_deleted_song_unforgotten`).
 
 ## The equaliser
 

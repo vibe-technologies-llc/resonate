@@ -21,10 +21,10 @@ use resonate_core::{
 use resonate_engine::Command;
 use resonate_library::Layout;
 use resonate_sync::{
-    Catalog, DeletedEverywhere, Follow, Handoff, Held, HeldMark, HeldShare, LocalListen,
-    LocalPlaylist, LocalPlaylistId, LocalQuery, Me, Nearby, Opened, Platform, QueryBody, Refused,
-    RemoteListen, Resumed, Server, Settings, SongTags, SongsHeldAfter, Standing, Sync, SyncDevice,
-    SyncKey, TransferState,
+    BookmarkBody, Catalog, DeletedEverywhere, Follow, Handoff, Held, HeldMark, HeldShare,
+    LocalBookmark, LocalBookmarkId, LocalListen, LocalPlaylist, LocalPlaylistId, LocalQuery, Me,
+    Nearby, Opened, Platform, QueryBody, Refused, RemoteListen, Resumed, Server, Settings,
+    SongTags, SongsHeldAfter, Standing, Sync, SyncDevice, SyncKey, TransferState,
     shared::{Shared, SharedSettings},
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -44,6 +44,7 @@ use crate::{
 };
 
 mod answers;
+mod bookmarks;
 mod certificate;
 mod consulted;
 mod copied;
@@ -1468,6 +1469,26 @@ impl Catalog for DocumentCatalog {
                 ..body.clone()
             },
         })
+    }
+
+    fn bookmarks(&self) -> Answered<Vec<LocalBookmark>> {
+        self.bookmarks_kept()
+    }
+
+    fn take_bookmark(&self, body: &BookmarkBody) -> Answered<Option<LocalBookmark>> {
+        self.bookmark_taken(body)
+    }
+
+    fn rename_bookmark(&self, at: LocalBookmarkId, name: Option<&str>) -> Answered<()> {
+        self.bookmark_renamed(at, name)
+    }
+
+    fn forget_bookmark(&self, at: LocalBookmarkId) -> Answered<()> {
+        self.bookmark_forgotten(at)
+    }
+
+    fn song_stands(&self, song: i64) -> Answered<bool> {
+        self.document_stands(song)
     }
 
     fn favourites(&self) -> Answered<Vec<Recording>> {

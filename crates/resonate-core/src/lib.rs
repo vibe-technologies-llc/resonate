@@ -91,7 +91,9 @@ pub use crate::{
     metered::{Gate, Meter, Metering},
     presence::{AppId, Icon, Pictured, Presence, Shown},
     print::Chromaprint,
-    recorded::{Recording, RecordingKey, title_words},
+    recorded::{
+        BOOKMARK_LENGTHS_AGREE_WITHIN, Recording, RecordingKey, bookmark_lengths_agree, title_words,
+    },
     resume::{Reordered, Resumable, Resumption, plays_in},
     rt::{RtFault, Silence},
     share_hosts::ShareHosts,

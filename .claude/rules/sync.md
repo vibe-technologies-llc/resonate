@@ -6,10 +6,12 @@ paths:
   - "crates/resonate-library/src/synced.rs"
   - "crates/resonate-library/tests/synced.rs"
   - "crates/resonate-library/src/answers.rs"
+  - "crates/resonate-library/src/db/marks.rs"
   - "crates/resonate-core/src/answer.rs"
   - "crates/resonate-ui/src/views/settings/sync.rs"
   - "crates/resonate-mobile/src/sync.rs"
   - "crates/resonate-mobile/src/sync/answers.rs"
+  - "crates/resonate-mobile/src/sync/bookmarks.rs"
   - "crates/resonate-mobile/src/sync/driving.rs"
   - "android/app/src/main/java/org/resonate/android/ui/settings/DrivenDevice.kt"
   - "ios/Sources/Resonate/DrivenDeviceView.swift"
@@ -18,7 +20,7 @@ paths:
 
 # Device sync
 
-`resonate-sync` keeps a listener's devices in step: playlists and saved-query playlists, track favourites, listening history,
+`resonate-sync` keeps a listener's devices in step: playlists and saved-query playlists, track favourites, bookmarks, listening history,
 what each device was playing and what a lookup or study learnt about a song (kept lyrics, a study, a release) travel through a server that cannot read them, or straight between
 devices on one network when the server is away; songs travel from one device to another directly, or through the server's relay where no direct path opens.
 It reaches `resonate-core` alone among workspace crates (the layering job refuses the library,
@@ -130,7 +132,13 @@ engine, gpui, `ureq`, serde); the binary, the mobile boundary (Android and iOS) 
   **A song deleted from every device is `Change::Deletion`** (wire tag 12: the recording, whether it
   is deleted or answered by the song being added again, the stamp); a build without it skips it as
   any later tag and keeps every song, and a snapshot such a build compacts lacks it, so
-  `owe_queries` owes the deletions too.
+  `owe_queries` owes the deletions too. **A bookmark is `Change::Bookmark`** (wire tag 13: its
+  `BookmarkKey`, the stamp, then a `BookmarkBody` (the recording, the length of the copy it was kept
+  in and the place from that copy's start, both in milliseconds as every duration on the wire, and
+  an optional name) or none for a tombstone); a build without it skips it as any later tag, and a
+  snapshot such a build compacts lacks it, so `owe_queries` owes the bookmarks too
+  (`a_bookmark_reads_back_among_its_siblings_under_a_tag_past_every_earlier_builds`,
+  `bookmarks_compacted_away_by_a_build_without_them_are_told_to_the_server_again`).
 - **A server address of `ws://` or `wss://` runs the same frames over a WebSocket** (`web.rs`, its dialling in `web/device.rs`: TCP,
   TLS through `tokio-rustls` for `wss`, one binary message a frame, at most `LARGEST_FRAME`),
   for a server behind a proxy that carries no UDP (`server.md`). **A plain `ws://` goes only to this
@@ -205,7 +213,8 @@ the stamps bullet below; `HELD_SONGS_OF_ONE_SECOND_ARE_TOLD_APART`: `state.held_
 to carry into a snapshot, below; `A_SPACE_IS_KNOWN_BY_ITS_INCARNATION`: `state.incarnation`, the
 server space's incarnation last told, NULL until a server tells one, below;
 `RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES`: data only, every stored `named:` key refolded,
-*A song's names key it by their words* below); `user_version` counts the steps laid, a change appends a
+*A song's names key it by their words* below; `BOOKMARKS_TRAVEL`: the `bookmarks` table, a place kept
+in a song under its own key, *A bookmark travels* below); `user_version` counts the steps laid, a change appends a
 step, and a stamp past the list is `Error::LedgerVersion`
 (`a_ledger_laid_out_at_the_first_release_is_carried_forward_with_what_it_held`); the steps a release
 shipped are pinned by their text's hash in `ledger/released.rs`'s `STEPS_RELEASED` (`release.md`). All merging lives here, once for both
@@ -627,6 +636,38 @@ platforms; the catalog seam stays thin.
   `a_song_asked_for_after_its_deletion_answers_the_deletion_for_every_device`,
   `a_song_deleted_from_every_device_is_not_followed_back_from_one_that_kept_it_even_after_sync_now`,
   `a_ledger_of_before_deletions_travelled_keeps_its_layouts_and_knows_no_deletion`).
+- **A bookmark travels.** It is keyed by a `BookmarkKey` of its own (sixteen random bytes,
+  `BookmarkKey::minted`), never by its place: two places kept a moment apart are two bookmarks, and
+  only the name changes under a key, since nothing moves a bookmark. A look reads
+  `Catalog::bookmarks`, each a `LocalBookmark`: the catalog's `LocalBookmarkId` (its row's `id` and
+  `made`, since a row id may be used again), the song it is kept in, and a `BookmarkBody` (the song
+  as the catalog names it, the length of that copy, the place from its start, the name). A bookmark
+  no key holds is minted one, stamped and owed; a mapped one whose name moved is restamped and owed,
+  last writer wins; a mapped one the catalog no longer lists is a tombstone only where its song still
+  stands (`Catalog::song_stands`), for there the listener forgot it, and otherwise is let go of its
+  place and kept, owing nothing, for its song left this device and took the bookmark with it. **It
+  shows only on a copy as long as the one it was kept in**: an arrival is last writer wins per key (a
+  tombstone forgets the local bookmark, a newer name renames it), and one this ledger holds no place
+  for is noted first, then offered to `Catalog::take_bookmark`, which keeps it on a copy naming the
+  recording whose length agrees with the body's within `BOOKMARK_LENGTHS_AGREE_WITHIN` (core's
+  `bookmark_lengths_agree`), or answers none. Then it waits in the ledger, shown nowhere, and
+  `settle` offers it again whenever the catalog's revision has moved since it last tried
+  (`bookmarks_tried_at`, in memory as the other marks are), so it appears once a copy as long
+  arrives. Before writing one, the ledger takes back a local bookmark no key holds at the same
+  millisecond of a copy of the same song (one a write left behind before the ledger could note it)
+  rather than keep the place twice or mint it anew. **The tolerance is one second**: an encoder's
+  priming and padding move a copy's length by tens of milliseconds, so every encode of one master
+  agrees well within it, while another master, a radio edit, a copy with a longer lead-in or a
+  hidden track differs by more, and there a place counted from the start could land anywhere; a
+  second is also about as near as a listener places a bookmark by ear. Every snapshot carries the
+  bookmarks, tombstones and those shown nowhere included, and a catalog that keeps none (the default
+  `bookmarks` and `take_bookmark`) stores and forwards them untouched
+  (`a_bookmark_set_renamed_and_forgotten_on_one_device_follows_on_another_holding_a_copy_as_long`,
+  `a_bookmark_waits_unseen_beside_a_copy_of_another_length_and_shows_once_one_as_long_arrives`,
+  `a_bookmark_whose_song_leaves_a_device_is_kept_for_it_and_not_forgotten_on_the_others`,
+  `a_device_joining_from_a_snapshot_takes_the_bookmarks_and_one_forgotten_stays_forgotten`,
+  `two_names_given_one_bookmark_apart_settle_on_the_later_on_both_devices`,
+  `a_ledger_of_before_bookmarks_travelled_keeps_its_deletions_and_owes_the_bookmarks_it_comes_to_hold`).
 - **A snapshot is the merged state and every change this build could not read**
   (`Ledger::snapshot_bundles`), cut into bundles of at most `BUNDLE_BYTES`. The `unread` table keeps
   each `Unread` a record brought, by the SHA-256 of its encoding and whether it was refused, and the
@@ -737,7 +778,13 @@ listens after a mark, a remote listen credited, the resume state, whether and ho
 (`held_as`: the recording the catalog lists for the song it resolves one to; default none, so the
 ledger pairs by name alone), opening one to send and landing one received, deletions told and taken (`deleted_everywhere`,
 `deletions_told`, `takes_deletions`, `take_deletion`, `added_by_hand_since`; by default none told
-and none taken, so such a catalog only records a deletion, *The ledger*), and a `revision` that
+and none taken, so such a catalog only records a deletion, *The ledger*), bookmarks listed, kept,
+renamed and forgotten (`bookmarks`, `take_bookmark`, `rename_bookmark`, `forget_bookmark`,
+`song_stands`; by default none, *A bookmark travels*: the desktop's are the library's
+`Library::synced_bookmarks`, `take_synced_bookmark`, `rename_synced_bookmark`,
+`forget_synced_bookmark` and `track_stands`, `library.md`'s *Bookmarks*, held end to end by the
+binary's `a_bookmark_kept_on_one_desktop_is_kept_named_and_forgotten_on_another_holding_the_song`;
+the phones' are `resonate-mobile`'s `sync/bookmarks.rs`, `mobile.md`), and a `revision` that
 moves with any of these.
 Failures are a `Refused` the implementation logs (errors.md: no boxed error). **Answers**
 (`takes_answers`, `answers_after`, `take_answer`) are the library's `answers.rs`

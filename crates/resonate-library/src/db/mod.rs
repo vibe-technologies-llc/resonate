@@ -56,7 +56,7 @@ use rusqlite::{
 };
 
 pub use self::{
-    marks::{Bookmark, BookmarkId},
+    marks::{Bookmark, BookmarkId, SyncedBookmark},
     sized::{SizedAfter, SizedFile},
     turns::{ReaderShare, Turn},
 };
@@ -120,6 +120,7 @@ pub(crate) struct Inner {
     vault: Option<Arc<Vault>>,
     playlists: AtomicU64,
     arrivals: AtomicU64,
+    marked: AtomicU64,
     last_written_elsewhere: AtomicI64,
     named: Arc<AtomicU64>,
     written: Arc<AtomicU64>,
@@ -466,6 +467,14 @@ impl Inner {
 
     pub(crate) fn arrivals(&self) -> u64 {
         self.arrivals.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn bookmarks_changed(&self) {
+        self.marked.fetch_add(1, Ordering::AcqRel);
+    }
+
+    pub(crate) fn bookmarks_revision(&self) -> u64 {
+        self.marked.load(Ordering::Acquire)
     }
 
     pub(crate) const fn steps(&self) -> &Mutex<Vec<Step>> {
@@ -1276,6 +1285,7 @@ impl Library {
                 vault,
                 playlists: AtomicU64::new(0),
                 arrivals: AtomicU64::new(0),
+                marked: AtomicU64::new(0),
                 last_written_elsewhere: AtomicI64::new(0),
                 named,
                 written,

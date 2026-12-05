@@ -42,15 +42,15 @@ mod words {
 pub use crate::fuzzing::read_a_stun_answer;
 pub use crate::{
     catalog::{
-        Catalog, DeletedEverywhere, Held, HeldMark, HeldShare, HeldSince, LocalListen,
-        LocalPlaylist, LocalPlaylistId, LocalQuery, Opened, ReadSeek, Refused, RemoteListen,
-        Resumed, SongTags, SongsHeldAfter,
+        Catalog, DeletedEverywhere, Held, HeldMark, HeldShare, HeldSince, LocalBookmark,
+        LocalBookmarkId, LocalListen, LocalPlaylist, LocalPlaylistId, LocalQuery, Opened, ReadSeek,
+        Refused, RemoteListen, Resumed, SongTags, SongsHeldAfter,
     },
     change::{
-        AnswerNote, Change, Clock, DeletionNote, DeviceForgotten, DeviceNote, FavouriteNote,
-        Handoff, LayoutNote, Listen, Platform, PlaylistBody, PlaylistFolded, PlaylistKey,
-        PlaylistNote, QueryBody, QueryFolded, QueryNote, STAMP_AHEAD_OF_THE_WALL_AT_MOST_NANOS,
-        ShareNote, Stamp, wall_nanos,
+        AnswerNote, BOOKMARK_KEY_BYTES, BookmarkBody, BookmarkKey, BookmarkNote, Change, Clock,
+        DeletionNote, DeviceForgotten, DeviceNote, FavouriteNote, Handoff, LayoutNote, Listen,
+        Platform, PlaylistBody, PlaylistFolded, PlaylistKey, PlaylistNote, QueryBody, QueryFolded,
+        QueryNote, STAMP_AHEAD_OF_THE_WALL_AT_MOST_NANOS, ShareNote, Stamp, wall_nanos,
     },
     consulted::{
         AskedForExport, AskedToConsult, CONSULT_ANSWERED_WITHIN, Consultable, ConsultedAnswer,

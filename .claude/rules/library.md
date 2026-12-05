@@ -2438,8 +2438,22 @@ library, `db/recompressing.rs` the rows it reads.
   (`a_place_kept_in_a_song_is_listed_in_order_renamed_and_forgotten`). **Chapters are a file's other
   cuts**: a file whose chapters were cut into rows (`chapters.rs`, as a cue sheet's) lists them by
   `parts_of_the_file`, every row on the same path with a span, in the order they start; a whole file
-  has none (`a_cut_of_a_file_is_listed_beside_the_other_parts_and_a_whole_file_has_none`). A bookmark
-  is the device's own: the ledger carries none (`FEATURES.md`).
+  has none (`a_cut_of_a_file_is_listed_beside_the_other_parts_and_a_whole_file_has_none`).
+- **A bookmark travels to the listener's other devices** (`sync.md`'s *A bookmark travels*).
+  `Library::synced_bookmarks` lists every bookmark as a `SyncedBookmark`: its id and `made`, the row,
+  the row's recording and length (a cut's own span, so a bookmark kept in a cut carries the cut's
+  length) and the place; `take_synced_bookmark` keeps one from another device on the first copy
+  `confirmed_copies` finds for the recording whose length agrees within core's
+  `BOOKMARK_LENGTHS_AGREE_WITHIN`, a shown row before a hidden one, and keeps nothing where no copy is
+  as long; `rename_synced_bookmark` and `forget_synced_bookmark` touch only the bookmark of that id
+  and `made`, and `track_stands` tells sync whether a bookmark's row is still held. Keeping, naming or
+  forgetting one here moves `catalog_revision` (`bookmarks_changed`), so a look follows; a write from
+  another device moves `synced_revision` too
+  (`a_bookmark_from_another_device_lands_on_a_copy_as_long_and_on_no_other`,
+  `a_bookmark_kept_in_a_cut_is_told_with_the_length_of_the_cut`,
+  `a_bookmark_from_another_device_is_renamed_and_forgotten_only_as_the_one_it_was_kept_as`,
+  `a_bookmark_kept_renamed_or_forgotten_here_moves_the_revision_sync_looks_at`). The catalog needs
+  no step for it: the key and the bookmarks shown nowhere are the ledger's.
 
 ## Files by size
 

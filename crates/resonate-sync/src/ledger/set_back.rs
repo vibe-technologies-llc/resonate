@@ -6,7 +6,7 @@ use crate::{
     change::{Clock, STAMP_AHEAD_OF_THE_WALL_AT_MOST_NANOS, wall_nanos},
 };
 
-const STAMPED_TABLES: [&str; 9] = [
+const STAMPED_TABLES: [&str; 10] = [
     "devices",
     "playlists",
     "queries",
@@ -16,6 +16,7 @@ const STAMPED_TABLES: [&str; 9] = [
     "layouts",
     "answers",
     "deletions",
+    "bookmarks",
 ];
 
 const WALL_TIMES_KEPT_HERE: [&str; 3] = [

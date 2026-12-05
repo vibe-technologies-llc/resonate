@@ -1267,7 +1267,7 @@ pub(crate) fn favour(inner: &Inner, recording: &Recording, favoured: bool) -> Re
     Ok(changed.is_some())
 }
 
-fn confirmed_copies(connection: &Connection, recording: &Recording) -> Result<Vec<Cut>> {
+pub(crate) fn confirmed_copies(connection: &Connection, recording: &Recording) -> Result<Vec<Cut>> {
     let key = recording.key();
     let named = recording.named_key();
     let mut cuts = Vec::new();

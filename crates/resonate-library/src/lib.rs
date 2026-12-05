@@ -136,7 +136,7 @@ pub use crate::{
     copies::{Copies, IdenticalCopy},
     db::{
         Bookmark, BookmarkId, CatalogStamp, HiddenTracks, Library, ReaderShare, SizedAfter,
-        SizedFile, Turn, WrittenElsewhere,
+        SizedFile, SyncedBookmark, Turn, WrittenElsewhere,
     },
     deleted::{Deleted, Removal, Trashes},
     elsewhere::{

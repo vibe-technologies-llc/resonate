@@ -6,6 +6,7 @@ const KEY_SEPARATOR: char = '\u{1f}';
 const MBID_PREFIX: &str = "mbid:";
 const NAMED_PREFIX: &str = "named:";
 const SURELY_THE_SAME_LENGTH_WITHIN: Duration = Duration::from_secs(2);
+pub const BOOKMARK_LENGTHS_AGREE_WITHIN: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Recording {
@@ -64,6 +65,10 @@ impl Recording {
 
         named_alike && told_apart && lengths_agree != Some(false)
     }
+}
+
+pub fn bookmark_lengths_agree(set_on: Duration, copy: Duration) -> bool {
+    set_on.abs_diff(copy) <= BOOKMARK_LENGTHS_AGREE_WITHIN
 }
 
 impl RecordingKey {
@@ -229,6 +234,33 @@ mod tests {
         assert_eq!(RecordingKey::refolded(&torn).as_str(), torn);
         assert_eq!(RecordingKey::refolded(&overfull).as_str(), overfull);
         assert_eq!(RecordingKey::refolded("").as_str(), "");
+    }
+
+    #[test]
+    fn a_bookmark_lands_on_a_copy_lasting_as_long_within_a_second_and_on_no_other() {
+        let set_on = Duration::from_millis(255_000);
+
+        assert!(bookmark_lengths_agree(set_on, set_on));
+        assert!(bookmark_lengths_agree(
+            set_on,
+            Duration::from_millis(255_040)
+        ));
+        assert!(bookmark_lengths_agree(
+            set_on,
+            Duration::from_millis(254_000)
+        ));
+        assert!(bookmark_lengths_agree(
+            set_on,
+            Duration::from_millis(256_000)
+        ));
+        assert!(!bookmark_lengths_agree(
+            set_on,
+            Duration::from_millis(256_001)
+        ));
+        assert!(!bookmark_lengths_agree(
+            set_on,
+            Duration::from_millis(251_000)
+        ));
     }
 
     #[test]
