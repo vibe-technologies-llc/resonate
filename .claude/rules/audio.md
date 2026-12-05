@@ -1704,7 +1704,8 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   would matter** (`true-peak` on, non-DoP sample-packed source, gain in force has no peak and asks
   for a boost or source is float, and the row is a file that seeks and that its provider keeps on this device (`MediaProvider::kept_on_this_device`, asked through `Sources::kept_on_this_device`: local files, the vault and the phones' granted documents, `a_document_kept_on_this_device_is_measured_though_it_names_no_path`): a song played in place from
   a service is never opened a second time for it, a live stream never at all, so the guard alone holds
-  its peak, `a_track_played_in_place_from_a_service_is_opened_once_and_its_peak_left_to_the_guard`): `measure::Measuring` decodes the row whole on a `resonate-peak`
+  its peak, `a_track_played_in_place_from_a_service_is_opened_once_and_its_peak_left_to_the_guard`;
+  a song streamed at a listening party is studied by its seat once whole instead, `party.md`): `measure::Measuring` decodes the row whole on a `resonate-peak`
   thread through a `TruePeakMeter`. `Track::peak` is a `Peak` (`Unasked`, `Measuring`,
   `Unmeasurable`) so a row that will not decode to its end is not decoded again per settings change.
   **A peak measured is kept**: the `resonate-peak` thread hands it to `Sources::measured`, which tells

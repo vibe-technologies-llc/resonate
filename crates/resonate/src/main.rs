@@ -56,6 +56,8 @@ mod organising;
 mod party;
 #[cfg(all(feature = "sync", feature = "ui"))]
 mod party_room;
+#[cfg(feature = "sync")]
+mod party_streamed;
 mod passes;
 mod playing;
 mod playlist;
@@ -132,7 +134,7 @@ use std::{
 };
 
 use resonate_cli as cli;
-use resonate_codec::Sources;
+use resonate_codec::{Hinting, Sources};
 use resonate_engine::NodeName;
 use resonate_library::{
     Aged, DeliveryFolder, EnrichOptions, HistoryKept, Library, StudyFilter, Upkeep, Vault,
@@ -701,22 +703,24 @@ fn held_over(vault: Option<&Arc<Vault>>) -> Sources {
 }
 
 fn playing_from(library: Option<&Library>, served: &Served) -> Arc<Sources> {
-    let sources = match library {
-        Some(library) => served.sources(library.sources().hinted_by(library.hinting())),
-        None => served.sources(Sources::local()),
-    };
+    let sources = served.sources(library.map_or_else(Sources::local, Library::sources));
 
-    Arc::new(streamed_at_a_party(sources))
+    Arc::new(streamed_at_a_party(sources, library.map(Library::hinting)))
 }
 
 #[cfg(feature = "sync")]
-fn streamed_at_a_party(sources: Sources) -> Sources {
-    sources.and(Arc::new(party::PartyStreamedFiles::new()))
+fn streamed_at_a_party(sources: Sources, hinting: Option<Arc<dyn Hinting>>) -> Sources {
+    sources
+        .and(Arc::new(party_streamed::PartyStreamedFiles::new()))
+        .hinted_by(Arc::new(party_streamed::PartyHinted::over(hinting)))
 }
 
 #[cfg(not(feature = "sync"))]
-const fn streamed_at_a_party(sources: Sources) -> Sources {
-    sources
+fn streamed_at_a_party(sources: Sources, hinting: Option<Arc<dyn Hinting>>) -> Sources {
+    match hinting {
+        Some(hinting) => sources.hinted_by(hinting),
+        None => sources,
+    }
 }
 
 fn open_library(cli: &Cli, config: &Config) -> Result<Library> {

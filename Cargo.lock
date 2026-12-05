@@ -6941,6 +6941,7 @@ dependencies = [
  "keepawake",
  "parking_lot 0.13.0",
  "png",
+ "resonate-analysis",
  "resonate-cast",
  "resonate-cli",
  "resonate-codec",

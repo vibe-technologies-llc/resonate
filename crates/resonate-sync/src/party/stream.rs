@@ -17,7 +17,10 @@ use quinn::{
 };
 use tokio::{
     runtime::Handle,
-    sync::{Mutex as Dialling, Notify, OwnedSemaphorePermit, Semaphore, mpsc::UnboundedSender},
+    sync::{
+        Mutex as Dialling, Notify, OwnedSemaphorePermit, Semaphore,
+        mpsc::{UnboundedSender, unbounded_channel},
+    },
     time::timeout,
 };
 
@@ -440,6 +443,22 @@ const fn blocks_in(size: u64) -> u64 {
 }
 
 impl Song {
+    fn arriving(row: u64, size: u64, extension: Option<String>) -> Self {
+        Self {
+            row,
+            size,
+            extension,
+            held: Mutex::new(Held {
+                blocks: BTreeMap::new(),
+                cursor: 0,
+                waited: false,
+                read_at: None,
+                given_up: false,
+            }),
+            arrived: Condvar::new(),
+        }
+    }
+
     fn whole(&self, held: &Held) -> bool {
         u64::try_from(held.blocks.len()).unwrap_or(u64::MAX) >= blocks_in(self.size)
     }
@@ -768,19 +787,7 @@ impl Streaming {
                     return None;
                 }
 
-                let song = Arc::new(Song {
-                    row,
-                    size,
-                    extension,
-                    held: Mutex::new(Held {
-                        blocks: BTreeMap::new(),
-                        cursor: 0,
-                        waited: false,
-                        read_at: None,
-                        given_up: false,
-                    }),
-                    arrived: Condvar::new(),
-                });
+                let song = Arc::new(Song::arriving(row, size, extension));
 
                 songs.push(Arc::clone(&song));
                 song
@@ -1044,16 +1051,6 @@ impl PartyStreams {
         self.streaming.holds(row)
     }
 
-    pub fn same_party_as(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.streaming, &other.streaming)
-    }
-
-    pub fn held(&self, row: u64) -> Option<PartyStreamed> {
-        self.streaming
-            .song(row)
-            .map(|song| self.streaming.handed(song))
-    }
-
     pub fn keep_only(&self, rows: &[u64]) {
         self.streaming.keep_only(rows);
     }
@@ -1078,8 +1075,40 @@ impl PartyStreamed {
         self.song.extension.as_deref()
     }
 
+    pub fn held_whole(row: u64, extension: Option<String>, bytes: &[u8]) -> Self {
+        let (asked, _) = unbounded_channel();
+        let song = Song::arriving(row, u64::try_from(bytes.len()).unwrap_or(0), extension);
+
+        song.hold(0, bytes);
+        Self {
+            song: Arc::new(song),
+            streaming: Arc::new(Streaming::new(asked, false)),
+        }
+    }
+
     pub fn whole(&self) -> bool {
         self.song.whole(&self.song.held.lock())
+    }
+
+    pub fn let_go(&self) -> bool {
+        self.song.held.lock().given_up
+    }
+
+    pub fn arrived_whole_within(&self, within: Duration) -> bool {
+        let deadline = Instant::now() + within;
+        let mut held = self.song.held.lock();
+
+        while !self.song.whole(&held) && !held.given_up {
+            if self
+                .song
+                .arrived
+                .wait_until(&mut held, deadline)
+                .timed_out()
+            {
+                break;
+            }
+        }
+        self.song.whole(&held)
     }
 
     pub fn reader(&self) -> StreamedReader {
@@ -1165,22 +1194,12 @@ impl Seek for StreamedReader {
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+
     use super::*;
 
     fn a_song(size: u64) -> Song {
-        Song {
-            row: 1,
-            size,
-            extension: Some("flac".to_owned()),
-            held: Mutex::new(Held {
-                blocks: BTreeMap::new(),
-                cursor: 0,
-                waited: false,
-                read_at: None,
-                given_up: false,
-            }),
-            arrived: Condvar::new(),
-        }
+        Song::arriving(1, size, Some("flac".to_owned()))
     }
 
     #[test]
@@ -1259,6 +1278,36 @@ mod tests {
 
         assert!(song.whole(&song.held.lock()));
         assert_eq!(song.wanted(&song.held.lock()), None);
+    }
+
+    #[test]
+    fn a_song_held_whole_reads_back_at_once_and_a_song_let_go_waits_no_longer() {
+        let bytes: Vec<u8> = (0..600_000_u32).map(|at| (at % 251) as u8).collect();
+        let held = PartyStreamed::held_whole(4, Some("flac".to_owned()), &bytes);
+        let mut read = Vec::new();
+
+        held.reader().read_to_end(&mut read).unwrap();
+
+        assert!(held.whole());
+        assert!(held.arrived_whole_within(Duration::ZERO));
+        assert_eq!(read, bytes);
+
+        let arriving = Arc::new(a_song(BLOCK_BYTES * 3));
+        let streamed = PartyStreamed {
+            song: Arc::clone(&arriving),
+            streaming: Arc::clone(&held.streaming),
+        };
+        let started = Instant::now();
+        let letting_go = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            arriving.give_up();
+        });
+
+        assert!(!streamed.arrived_whole_within(Duration::from_secs(10)));
+        assert!(streamed.let_go());
+        assert!(started.elapsed() < Duration::from_secs(5));
+
+        letting_go.join().unwrap();
     }
 
     #[test]

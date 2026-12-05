@@ -22,7 +22,8 @@ use resonate_ui::{Followed, ListOffered, PartyRequestId};
 
 use crate::{
     error::{Error, Result},
-    party::{Finder, LOOK_AT_THE_PARTY_EVERY, StreamedHere, ZoneSeat, settings_for},
+    party::{Finder, LOOK_AT_THE_PARTY_EVERY, ZoneSeat, settings_for},
+    party_streamed::StreamedHere,
 };
 
 const THE_WINDOW_COMES_WITHIN: Duration = Duration::from_secs(30);
@@ -156,7 +157,7 @@ fn opened(party: Party, player: Arc<Player>, zone: ZoneId, seats: &Seats) -> Res
         library: Some(Arc::clone(&seats.library)),
         sources: Arc::clone(&seats.sources),
     };
-    let streamed = StreamedHere::from(&party);
+    let streamed = StreamedHere::begun();
 
     Ok(Room {
         going: Going::begin(party, seat, Arc::clone(&finder)).map_err(Error::Party)?,

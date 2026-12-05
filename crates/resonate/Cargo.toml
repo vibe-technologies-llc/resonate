@@ -31,13 +31,14 @@ online = [
     "dep:resonate-tidal",
     "dep:resonate-ytmusic"
 ]
-sync = ["dep:resonate-driven", "dep:resonate-sync"]
+sync = ["dep:resonate-analysis", "dep:resonate-driven", "dep:resonate-sync"]
 ui = ["dep:resonate-ui"]
 
 [dependencies]
 clap.workspace = true
 crossbeam-channel.workspace = true
 parking_lot.workspace = true
+resonate-analysis = { workspace = true, optional = true }
 resonate-cast.workspace = true
 resonate-cli.workspace = true
 resonate-codec.workspace = true

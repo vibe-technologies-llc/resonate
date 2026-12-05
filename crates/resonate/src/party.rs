@@ -1,16 +1,14 @@
 use std::{
-    io::{self, Read, Seek, SeekFrom},
-    sync::{Arc, LazyLock},
+    io::{self, SeekFrom},
+    sync::Arc,
     thread,
     time::Duration,
 };
 
 use crossbeam_channel::bounded;
-use parking_lot::{Mutex, RwLock};
-use resonate_codec::{FormatHint, Media, MediaProvider, MediaStream, Sources};
-use resonate_core::{
-    FrameSpan, MediaLocation, QueueStamp, Recording, Resumable, SourceId, Span, TrackId,
-};
+use parking_lot::Mutex;
+use resonate_codec::{MediaStream, Sources};
+use resonate_core::{FrameSpan, MediaLocation, QueueStamp, Recording, Resumable, Span, TrackId};
 use resonate_engine::{Command, Moment, Player, Seat, SeatHeard as ZoneHeard, Sounding, TakenUp};
 use resonate_library::Library;
 use resonate_providers::{PlaysInPlace, found_exactly};
@@ -18,7 +16,7 @@ use resonate_sync::{
     party::{
         Going, Mine, Party, PartyApart, PartyChat, PartyFinder, PartyFollowed, PartyLine,
         PartyReach, PartyReaction, PartySeat, PartyServed, PartySettings, PartySong, PartyStreamed,
-        PartyStreams, SeatHeard, SeatTakenUp, Standing, StreamedReader, known_where_they_moved,
+        SeatHeard, SeatTakenUp, Standing, known_where_they_moved,
     },
     shared::invitation_in,
 };
@@ -27,6 +25,7 @@ use crate::{
     cli::PartyWanted,
     config::Config,
     error::{Error, Result},
+    party_streamed::{self, StreamedHere},
     sync::server_of,
     words,
 };
@@ -35,121 +34,10 @@ const SONGS_TOLD_AHEAD: usize = 8;
 
 pub(crate) const LOOK_AT_THE_PARTY_EVERY: Duration = Duration::from_millis(500);
 
-pub(crate) const STREAMED_SOURCE: &str = "party";
-
 pub(crate) struct ZoneSeat {
     pub(crate) seat: Seat,
     pub(crate) library: Option<Arc<Library>>,
     pub(crate) sources: Arc<Sources>,
-}
-
-static STREAMING: LazyLock<RwLock<Option<PartyStreams>>> = LazyLock::new(|| RwLock::new(None));
-
-pub(crate) struct StreamedHere {
-    streams: PartyStreams,
-}
-
-impl StreamedHere {
-    pub(crate) fn from(party: &Party) -> Self {
-        let streams = party.streams();
-
-        *STREAMING.write() = Some(streams.clone());
-        Self { streams }
-    }
-}
-
-impl Drop for StreamedHere {
-    fn drop(&mut self) {
-        let mut streaming = STREAMING.write();
-
-        if streaming
-            .as_ref()
-            .is_some_and(|held| held.same_party_as(&self.streams))
-        {
-            *streaming = None;
-        }
-    }
-}
-
-fn streamed_source() -> SourceId {
-    SourceId::new(STREAMED_SOURCE).unwrap_or_else(|_| SourceId::local())
-}
-
-fn streamed_location(streamed: &PartyStreamed) -> MediaLocation {
-    let key = match streamed.extension() {
-        Some(extension) => format!("{}.{extension}", streamed.row()),
-        None => streamed.row().to_string(),
-    };
-
-    MediaLocation::new(streamed_source(), key)
-}
-
-fn row_streamed_at(location: &MediaLocation) -> Option<u64> {
-    let key = location.locator().as_key()?;
-    let row = key.split_once('.').map_or(key, |(row, _)| row);
-
-    row.parse().ok()
-}
-
-struct StreamedStream {
-    reader: StreamedReader,
-}
-
-impl Read for StreamedStream {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.reader.read(buf)
-    }
-}
-
-impl Seek for StreamedStream {
-    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
-        self.reader.seek(to)
-    }
-}
-
-impl MediaStream for StreamedStream {
-    fn is_seekable(&self) -> bool {
-        true
-    }
-
-    fn byte_len(&self) -> Option<u64> {
-        Some(self.reader.size())
-    }
-}
-
-pub(crate) struct PartyStreamedFiles {
-    source: SourceId,
-}
-
-impl PartyStreamedFiles {
-    pub(crate) fn new() -> Self {
-        Self {
-            source: streamed_source(),
-        }
-    }
-}
-
-impl MediaProvider for PartyStreamedFiles {
-    fn source(&self) -> &SourceId {
-        &self.source
-    }
-
-    fn open(&self, location: &MediaLocation) -> resonate_codec::Result<Media> {
-        let streamed = row_streamed_at(location)
-            .and_then(|row| STREAMING.read().as_ref()?.held(row))
-            .ok_or_else(|| resonate_codec::Error::LocatorNotUsable {
-                location: location.clone(),
-            })?;
-
-        Ok(Media {
-            stream: Box::new(StreamedStream {
-                reader: streamed.reader(),
-            }),
-            hint: streamed
-                .extension()
-                .map(|extension| FormatHint::Extension(Box::from(extension))),
-        })
-    }
 }
 
 struct ServedHere {
@@ -477,8 +365,8 @@ impl PartyFinder for Finder {
     }
 
     fn streamed(&self, _song: &PartySong, streamed: PartyStreamed) -> Option<Resumable> {
-        Some(Resumable {
-            location: streamed_location(&streamed),
+        party_streamed::queued(streamed).map(|location| Resumable {
+            location,
             span: None,
             held: None,
         })
@@ -653,7 +541,7 @@ pub(crate) fn run(cli: &crate::cli::Cli, config: &Config, wanted: &PartyWanted) 
         library,
         sources,
     };
-    let streamed_here = StreamedHere::from(&party);
+    let streamed_here = StreamedHere::begun();
 
     let mut going = Going::begin(party, seat, finder).map_err(Error::Party)?;
 

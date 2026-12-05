@@ -3,6 +3,7 @@ paths:
   - "crates/resonate-sync/src/party/**"
   - "crates/resonate/src/party.rs"
   - "crates/resonate/src/party_room.rs"
+  - "crates/resonate/src/party_streamed.rs"
   - "crates/resonate-engine/src/seat.rs"
   - "crates/resonate-ui/src/views/party.rs"
   - "crates/resonate-mobile/src/together.rs"
@@ -168,16 +169,40 @@ nothing of another guest.
   look (`PartyStreams::keep_only`). Nothing is written to disk
   (`a_guest_holding_no_copy_hears_the_song_streamed_from_the_host_and_the_next_fetched_ahead`,
   `a_guest_the_host_cannot_reach_directly_hears_the_song_through_the_servers_relay`).
-- **On the desktop a streamed song is a song played in place**: `Finder::streamed` queues
-  `party:<row>.<extension>`, which `PartyStreamedFiles` (a `MediaProvider` in every `Sources` that
-  plays, `playing_from`) opens from the party the window or the terminal is at (`StreamedHere`, held
-  for the party's life), so it is read on the engine's reading thread behind `Sources`' deadlines,
-  never the audio callback; its tags and cover are probed off its head as a served song's are, and the
+- **On the desktop a streamed song is a song played in place** (`party_streamed.rs`):
+  `Finder::streamed` hands the `PartyStreamed` to `party_streamed::queued`, which keeps it for the
+  party the window or the terminal is at (`StreamedHere`, held for the party's life, made with
+  `StreamedHere::begun` and the only process-wide `Streamed`) and queues `party:<row>.<extension>`.
+  `PartyStreamedFiles`, a `MediaProvider` in every `Sources` that plays (`playing_from`), opens that
+  row from it, so it is read on the engine's reading thread behind `Sources`' deadlines, never the
+  audio callback. Its tags and cover are probed off its head as a served song's are, and the lyrics
+  it carries reach the lyrics pane the same way, with the title and artist the lyric services are
+  asked by (`a_streamed_song_shows_its_tags_cover_and_carried_lyrics_as_a_song_played_in_place`). The
   library never holds it. `PartyFollowed::streamed` says the song heard is the host's copy, and the
   terminal says so (`in-step-streamed`).
-- **What the phones implement** (`resonate-mobile`'s `together.rs`): `PartyFinder::streamed`, a row
-  their engine opens through a `MediaProvider` reading `PartyStreams::held`, and `PartySeat::served`
-  over their own catalog's whole files, holding the party's `PartyStreams` as `StreamedHere` does.
+- **A streamed song is studied once it is whole, from memory.** A song played in place from a service
+  is never opened twice (`audio.md`), since a second fetch costs the network; a streamed song once
+  every block has arrived costs none. So each row handed to `queued` gets one `resonate-party-study`
+  thread, which waits for `PartyStreamed::arrived_whole_within` (never reading a block before it
+  lands, so it never makes the fetcher favour it over the song playing), waits out Game Mode
+  (`gaming::wait`), then runs `resonate_analysis::study` as a background watch over the bytes held,
+  through a `Sources` of that song alone (`OneStreamed`). A song let go before it arrives whole, or a
+  party left, is not studied. The `Study` (the true peak, the integrated loudness, the cutoff and the
+  feel) is kept in memory under the party's row for the party's life, never in the catalog, and
+  `PartyHinted` (the `Hinting` of every playing `Sources`, over the library's) answers a `party:`
+  row's hints from it through the library's `StudiedHints`, so the song's next open (the next song
+  reached, a replay, a seek that reopens) is levelled and guarded as a studied song is, and the
+  study is not run again however often the row is queued
+  (`a_song_streamed_whole_is_studied_once_and_opens_hinted_with_its_peak_and_loudness`,
+  `nothing_measured_or_streamed_outlives_the_party`). The song playing when its study lands keeps
+  the gain it opened with; since the next songs are fetched ahead, they are usually whole, and
+  studied, before they are reached. `PartyStreamed::held_whole` is a song already whole in memory,
+  which a front end's tests hand its seat in place of a party.
+- **What the phones implement** (`resonate-mobile`'s `together.rs`): `PartyFinder::streamed`,
+  returning a row their engine opens through a `MediaProvider` over the `PartyStreamed` it was handed,
+  as `PartyStreamedFiles` does, and `PartySeat::served` over their own catalog's whole files; to study
+  a song once it is whole, the same wait and pass, with their `Hinting` answering the row from what
+  was studied.
 
 ## Following
 
