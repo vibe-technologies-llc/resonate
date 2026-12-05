@@ -1,0 +1,9 @@
+billed = { $title } — { $artist }
+track = רצועה { $track }
+volume = עוצמה { $percent }%
+shuffle = ערבוב
+repeat-queue = חזרה על התור
+repeat-track = חזרה על הרצועה
+sleep-in = טיימר שינה בעוד { $left }
+sleep-at-the-end-of-the-track = טיימר שינה בסוף הרצועה
+sleep-at-the-end-of-the-queue = טיימר שינה בסוף התור
