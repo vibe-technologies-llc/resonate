@@ -106,8 +106,11 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## Sync and together
-- [M · 0.20.0] Only the host serves a party's songs, and only whole local files: a song the host plays
-  from a service or as a cue sheet's cut, or one only another guest holds, is still sat out
+- [M · 0.20.0] Only the host serves a party's songs: one only another guest holds, and the host
+  holds neither, is still sat out
+- [S · 0.20.0] A cue sheet's cut is streamed to a party's guest as the whole file it lies in, so a cut
+  of an image past `LARGEST_SONG_STREAMED` (256 MiB, most whole-album images) is sat out; the guest
+  could hold such a file in part, around where it reads
 - [S · 0.20.0] A song streamed to a phone guest shows the host's title, artist, album and length but
   no cover or lyrics: the phones' cover and lyric panes read the catalog or a service, never a streamed
   row's head, as the desktop's probe does

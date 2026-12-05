@@ -13,15 +13,15 @@ use std::{
 
 use futures_util::StreamExt;
 use parking_lot::Mutex;
-use resonate_core::Recording;
+use resonate_core::{FrameSpan, Frames, Recording};
 use resonate_server::{Limits, Server, Store};
 use resonate_sync::{
     DeviceId, Incoming, Outgoing, SpaceId, Token, connect,
     party::{
-        Going, HANDED_OVER_WITHIN, LINES_A_PERSON_SAYS_AT_MOST, Mine, Party, PartyChat,
-        PartyFinder, PartyHanding, PartyNow, PartyReach, PartyReaction, PartySeat, PartyServed,
-        PartySettings, PartySong, PartyStreamed, PartyWantingASong, SeatHeard, SeatTakenUp,
-        Standing, TIME_TOLD_EVERY,
+        A_READ_WAITS_AT_MOST, Going, HANDED_OVER_WITHIN, LINES_A_PERSON_SAYS_AT_MOST, Mine, Party,
+        PartyChat, PartyCut, PartyFetched, PartyFinder, PartyHanding, PartyNow, PartyOpened,
+        PartyReach, PartyReaction, PartySeat, PartyServed, PartySettings, PartySong, PartyStreamed,
+        PartyWantingASong, SeatHeard, SeatTakenUp, Standing, TIME_TOLD_EVERY,
     },
     to_the_web, web_address,
     wire::{FromServer, PROTOCOL_VERSION, Refusal, SpaceAsked, ToServer},
@@ -2657,6 +2657,240 @@ async fn a_guest_turned_out_of_the_room_is_streamed_nothing_more() {
         .expect("asked");
 
     assert!(after.is_none(), "a guest turned out was still streamed");
+}
+
+struct CutOf {
+    file: Arc<SongBytes>,
+    cut: PartyCut,
+}
+
+impl PartyServed for CutOf {
+    fn size(&self) -> std::io::Result<u64> {
+        self.file.size()
+    }
+
+    fn extension(&self) -> Option<String> {
+        self.file.extension()
+    }
+
+    fn read_at(&self, offset: u64, into: &mut [u8]) -> std::io::Result<usize> {
+        self.file.read_at(offset, into)
+    }
+
+    fn cut(&self) -> Option<PartyCut> {
+        Some(self.cut)
+    }
+}
+
+async fn streamed_within(guest: &Party, row: u64, patience: Duration) -> Option<PartyStreamed> {
+    let asked = guest.streams();
+
+    tokio::task::spawn_blocking(move || {
+        let deadline = Instant::now() + patience;
+        let mut streamed = asked.streamed(row);
+
+        while streamed.is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+            streamed = asked.streamed(row);
+        }
+        streamed
+    })
+    .await
+    .expect("asked")
+}
+
+async fn a_guest_of(server: SocketAddr, songs: Songs) -> (Going, Party) {
+    let (hosted_party, _row) = a_host_playing(server, songs);
+    let guest =
+        Party::join(party_settings(server, "Guest"), &hosted_party.shown().code).expect("joins");
+
+    until("the guest to reach the room", || {
+        guest.shown().reach == PartyReach::Here
+    })
+    .await;
+
+    (hosted_party, guest)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cut_is_streamed_as_its_whole_file_with_the_span_to_play_and_two_cuts_of_one_file_share_it()
+ {
+    let server = hosted(Limits::default()).await;
+    let image = SongBytes::of(19, 900_000);
+    let first = PartyCut {
+        file: 77,
+        span: FrameSpan::between(Frames(0), Frames(44_100)),
+    };
+    let second = PartyCut {
+        file: 77,
+        span: FrameSpan::starting(Frames(44_100)),
+    };
+
+    let songs: Songs = Arc::new(vec![
+        (
+            1,
+            Arc::new(CutOf {
+                file: Arc::clone(&image),
+                cut: first,
+            }) as Arc<dyn PartyServed>,
+        ),
+        (
+            2,
+            Arc::new(CutOf {
+                file: Arc::clone(&image),
+                cut: second,
+            }) as Arc<dyn PartyServed>,
+        ),
+    ]);
+
+    let (_host, guest) = a_guest_of(server, songs).await;
+
+    let one = streamed_within(&guest, 1, ANSWERS_WITHIN)
+        .await
+        .expect("the first cut streamed");
+    let two = streamed_within(&guest, 2, ANSWERS_WITHIN)
+        .await
+        .expect("the second cut streamed");
+
+    until("the image to arrive", || one.whole()).await;
+
+    let heard = tokio::task::spawn_blocking(move || (read_whole(&one), one.span()))
+        .await
+        .expect("read");
+
+    assert_eq!(heard.0, image.bytes);
+    assert_eq!(heard.1, Some(first.span));
+    assert_eq!(two.span(), Some(second.span));
+    assert!(
+        two.whole(),
+        "the second cut of one file fetched its bytes again"
+    );
+    assert_eq!((two.row(), two.size()), (2, 900_000));
+}
+
+fn a_service_song(bytes: Vec<u8>, size_told: bool, seekable: bool) -> Arc<dyn PartyServed> {
+    let size = size_told.then(|| u64::try_from(bytes.len()).expect("a size"));
+
+    Arc::new(PartyFetched::of(None, None, move || {
+        Ok(PartyOpened {
+            reader: Box::new(std::io::Cursor::new(bytes)),
+            size,
+            seekable,
+            extension: Some("flac".to_owned()),
+        })
+    }))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_the_host_plays_in_place_from_a_service_is_fetched_once_and_heard_by_the_guest() {
+    let server = hosted(Limits::default()).await;
+    let ranged = SongBytes::of(23, 2_500_000);
+    let onward = SongBytes::of(29, 600_000);
+
+    let songs: Songs = Arc::new(vec![
+        (1, a_service_song(ranged.bytes.clone(), true, true)),
+        (2, a_service_song(onward.bytes.clone(), false, false)),
+    ]);
+
+    let (_host, guest) = a_guest_of(server, songs).await;
+
+    let seekable = streamed_within(&guest, 1, ANSWERS_WITHIN)
+        .await
+        .expect("the song with a length streamed");
+    let told_once_whole = streamed_within(&guest, 2, ANSWERS_WITHIN)
+        .await
+        .expect("the song whose length came once it was whole streamed");
+
+    let heard =
+        tokio::task::spawn_blocking(move || (read_whole(&seekable), read_whole(&told_once_whole)))
+            .await
+            .expect("read");
+
+    assert_eq!(heard.0, ranged.bytes);
+    assert_eq!(heard.1, onward.bytes);
+}
+
+struct BreaksOff {
+    left: usize,
+}
+
+impl Read for BreaksOff {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.left == 0 {
+            return Err(std::io::Error::from(std::io::ErrorKind::ConnectionReset));
+        }
+
+        let taken = buf.len().min(self.left);
+
+        buf[..taken].fill(3);
+        self.left -= taken;
+        Ok(taken)
+    }
+}
+
+impl Seek for BreaksOff {
+    fn seek(&mut self, _to: SeekFrom) -> std::io::Result<u64> {
+        Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_service_song_the_host_cannot_read_is_refused_and_one_broken_off_fails_its_read_in_time()
+{
+    let server = hosted(Limits::default()).await;
+    let size = 3 * 1024 * 1024;
+    let songs: Songs = Arc::new(vec![
+        (
+            1,
+            Arc::new(PartyFetched::of(None, None, || {
+                Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+            })) as Arc<dyn PartyServed>,
+        ),
+        (
+            2,
+            Arc::new(PartyFetched::of(None, None, move || {
+                Ok(PartyOpened {
+                    reader: Box::new(BreaksOff { left: size / 3 }),
+                    size: Some(u64::try_from(size).expect("a size")),
+                    seekable: false,
+                    extension: None,
+                })
+            })) as Arc<dyn PartyServed>,
+        ),
+    ]);
+
+    let (_host, guest) = a_guest_of(server, songs).await;
+
+    let began = Instant::now();
+    let refused = streamed_within(&guest, 1, Duration::ZERO).await;
+    let asked_for = began.elapsed();
+
+    let broken = streamed_within(&guest, 2, ANSWERS_WITHIN)
+        .await
+        .expect("the song began to stream");
+    let read = tokio::task::spawn_blocking(move || {
+        let began = Instant::now();
+        let mut reader = broken.reader();
+        let mut tail = vec![0; 1024];
+
+        let read = reader
+            .seek(SeekFrom::Start(
+                u64::try_from(size - 1024).expect("an offset"),
+            ))
+            .and_then(|_| reader.read_exact(&mut tail));
+        (read, began.elapsed(), broken.let_go())
+    })
+    .await
+    .expect("read");
+
+    assert!(refused.is_none(), "a song the service refused was streamed");
+    assert!(asked_for < ANSWERS_WITHIN);
+    assert!(
+        read.0.is_err(),
+        "bytes the service never delivered were read"
+    );
+    assert!(read.1 <= A_READ_WAITS_AT_MOST + Duration::from_secs(1));
+    assert!(read.2, "the song broken off was not let go");
 }
 
 const STUN_COOKIE: [u8; 4] = [0x21, 0x12, 0xA4, 0x42];

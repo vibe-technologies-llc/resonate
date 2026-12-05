@@ -15,6 +15,7 @@ use quinn::{
     AsyncUdpSocket, ClientConfig, Connection, Endpoint, EndpointConfig, RecvStream, Runtime,
     SendStream, TokioRuntime,
 };
+use resonate_core::{FrameSpan, Frames, MediaLocation, QueueStamp};
 use tokio::{
     runtime::Handle,
     sync::{
@@ -56,15 +57,17 @@ pub const SONGS_STREAMED_AT_MOST: usize = SONGS_FOUND_AHEAD + 2;
 
 pub const A_READ_WAITS_AT_MOST: Duration = Duration::from_secs(4);
 
-const BLOCK_BYTES: u64 = 256 * 1024;
+pub(super) const BLOCK_BYTES: u64 = 256 * 1024;
 
-const BLOCKS_ASKED_AT_ONCE: u64 = 4;
+pub(super) const BLOCKS_ASKED_AT_ONCE: u64 = 4;
 
 const _: () = assert!(BLOCK_BYTES * BLOCKS_ASKED_AT_ONCE <= LARGEST_RANGE_SERVED as u64);
 
 const SERVING_LEARNT_WITHIN: Duration = Duration::from_secs(5);
 
 const HEADER_ANSWERED_WITHIN: Duration = Duration::from_secs(20);
+
+const ARRIVING_WAITED_FOR: Duration = Duration::from_secs(12);
 
 const DIRECT_DIAL_WITHIN: Duration = Duration::from_secs(3);
 
@@ -92,20 +95,58 @@ const ANSWER_SENDING: u8 = 0;
 
 const ANSWER_REFUSED: u8 = 1;
 
+const ANSWER_SENDING_A_CUT: u8 = 2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PartyCut {
+    pub file: u64,
+    pub span: FrameSpan,
+}
+
+impl PartyCut {
+    pub fn of(location: &MediaLocation, span: FrameSpan) -> Self {
+        Self {
+            file: QueueStamp::of([(location, None::<FrameSpan>)]).value(),
+            span,
+        }
+    }
+}
+
 pub trait PartyServed: Send + Sync {
     fn size(&self) -> io::Result<u64>;
 
     fn extension(&self) -> Option<String>;
 
     fn read_at(&self, offset: u64, into: &mut [u8]) -> io::Result<usize>;
+
+    fn cut(&self) -> Option<PartyCut> {
+        None
+    }
+
+    fn held_at(&self, _offset: u64) -> bool {
+        true
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PartyRefusal {
+    #[error("the asker is no member present")]
     NotInTheRoom,
+    #[error("the row is not one the host serves now")]
     NotQueued,
+    #[error("the host's copy could not be read")]
     Unreadable,
+    #[error("ask again shortly")]
     Busy,
+    #[error("the host's copy is still arriving from the service and has no length yet")]
+    Arriving,
+    #[error("the service refused the host a reader for the song")]
+    ServiceRefused,
+    #[error("the service's delivery of the song broke off")]
+    BrokenOff,
+    #[error("the song is past the largest one streamed")]
+    TooLarge,
+    #[error("a refusal this build does not know")]
     Unknown,
 }
 
@@ -116,6 +157,10 @@ impl PartyRefusal {
             Self::NotQueued => 1,
             Self::Unreadable => 2,
             Self::Busy => 3,
+            Self::Arriving => 4,
+            Self::ServiceRefused => 5,
+            Self::BrokenOff => 6,
+            Self::TooLarge => 7,
             Self::Unknown => 255,
         }
     }
@@ -126,8 +171,28 @@ impl PartyRefusal {
             1 => Self::NotQueued,
             2 => Self::Unreadable,
             3 => Self::Busy,
+            4 => Self::Arriving,
+            5 => Self::ServiceRefused,
+            6 => Self::BrokenOff,
+            7 => Self::TooLarge,
             _ => Self::Unknown,
         }
+    }
+
+    pub(super) fn of(error: &io::Error) -> Self {
+        if error.kind() == io::ErrorKind::WouldBlock {
+            return Self::Busy;
+        }
+
+        error
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<Self>())
+            .copied()
+            .unwrap_or(Self::Unreadable)
+    }
+
+    pub(super) fn said(self) -> io::Error {
+        io::Error::other(self)
     }
 }
 
@@ -176,8 +241,35 @@ enum RangeAnswer {
         extension: Option<String>,
         offset: u64,
         length: u32,
+        cut: Option<PartyCut>,
     },
     Refused(PartyRefusal),
+}
+
+fn written_cut(writer: &mut Writer, cut: PartyCut) {
+    writer.number(cut.file);
+    writer.number(cut.span.start().0);
+    writer.flag(cut.span.frames().is_some());
+    if let Some(frames) = cut.span.frames() {
+        writer.number(frames.0);
+    }
+}
+
+fn read_cut(reader: &mut Reader<'_>) -> Result<PartyCut> {
+    let file = reader.number()?;
+    let start = reader.number()?;
+
+    let span = if reader.flag()? {
+        let end = start
+            .checked_add(reader.number()?)
+            .ok_or(Error::Malformed(Malformed::Number))?;
+
+        FrameSpan::between(Frames(start), Frames(end))
+    } else {
+        FrameSpan::starting(Frames(start))
+    };
+
+    Ok(PartyCut { file, span })
 }
 
 impl RangeAnswer {
@@ -190,12 +282,20 @@ impl RangeAnswer {
                 extension,
                 offset,
                 length,
+                cut,
             } => {
-                writer.byte(ANSWER_SENDING);
+                writer.byte(if cut.is_some() {
+                    ANSWER_SENDING_A_CUT
+                } else {
+                    ANSWER_SENDING
+                });
                 writer.number(*size);
                 writer.text(extension.as_deref().unwrap_or_default());
                 writer.number(*offset);
                 writer.number(u64::from(*length));
+                if let Some(cut) = cut {
+                    written_cut(&mut writer, *cut);
+                }
             }
             Self::Refused(refusal) => {
                 writer.byte(ANSWER_REFUSED);
@@ -209,15 +309,23 @@ impl RangeAnswer {
         let mut reader = Reader::new(bytes);
 
         let answer = match reader.byte()? {
-            ANSWER_SENDING => {
+            tag @ (ANSWER_SENDING | ANSWER_SENDING_A_CUT) => {
                 let size = reader.number()?;
                 let extension = reader.text()?;
+                let offset = reader.number()?;
+                let length = reader.small()?;
+                let cut = if tag == ANSWER_SENDING_A_CUT {
+                    Some(read_cut(&mut reader)?)
+                } else {
+                    None
+                };
 
                 Self::Sending {
                     size,
                     extension: (!extension.is_empty()).then_some(extension),
-                    offset: reader.number()?,
-                    length: reader.small()?,
+                    offset,
+                    length,
+                    cut,
                 }
             }
             ANSWER_REFUSED => Self::Refused(PartyRefusal::from_tag(reader.byte()?)),
@@ -227,6 +335,22 @@ impl RangeAnswer {
         reader.done()?;
         Ok(answer)
     }
+}
+
+#[cfg(fuzzing)]
+pub(crate) fn read_a_range(bytes: &[u8]) {
+    if let Ok(asked) = RangeAsked::decoded(bytes) {
+        assert_eq!(RangeAsked::decoded(&asked.encoded()).ok(), Some(asked));
+    }
+    if let Ok(answer) = RangeAnswer::decoded(bytes) {
+        assert_eq!(RangeAnswer::decoded(&answer.encoded()).ok(), Some(answer));
+    }
+}
+
+struct Header {
+    size: u64,
+    extension: Option<String>,
+    cut: Option<PartyCut>,
 }
 
 struct Ticketed {
@@ -315,6 +439,7 @@ struct RangeRead {
     extension: Option<String>,
     offset: u64,
     bytes: Vec<u8>,
+    cut: Option<PartyCut>,
 }
 
 fn read_range(song: &dyn PartyServed, offset: u64, asked: u32) -> io::Result<RangeRead> {
@@ -327,19 +452,28 @@ fn read_range(song: &dyn PartyServed, offset: u64, asked: u32) -> io::Result<Ran
 
     while filled < bytes.len() {
         let at = offset + u64::try_from(filled).unwrap_or(u64::MAX);
-        let read = song.read_at(at, &mut bytes[filled..])?;
 
-        if read == 0 {
-            return Err(io::Error::from(io::ErrorKind::UnexpectedEof));
+        if filled > 0 && !song.held_at(at) {
+            break;
         }
+
+        let read = match song.read_at(at, &mut bytes[filled..]) {
+            Ok(0) => return Err(io::Error::from(io::ErrorKind::UnexpectedEof)),
+            Ok(read) => read,
+            Err(error) if filled > 0 && error.kind() == io::ErrorKind::WouldBlock => break,
+            Err(error) => return Err(error),
+        };
+
         filled += read;
     }
+    bytes.truncate(filled);
 
     Ok(RangeRead {
         size,
         extension: song.extension(),
         offset,
         bytes,
+        cut: song.cut(),
     })
 }
 
@@ -378,8 +512,10 @@ async fn serve_a_range(
     let read = match read {
         Ok(read) => read,
         Err(error) => {
-            tracing::debug!(%error, "a party's song could not be read to serve it");
-            answered(&mut send, &RangeAnswer::Refused(PartyRefusal::Unreadable)).await?;
+            let refusal = PartyRefusal::of(&error);
+
+            tracing::debug!(%error, ?refusal, "a party's song could not be read to serve it");
+            answered(&mut send, &RangeAnswer::Refused(refusal)).await?;
 
             let _ = send.finish();
 
@@ -392,6 +528,7 @@ async fn serve_a_range(
         extension: read.extension,
         offset: read.offset,
         length: u32::try_from(read.bytes.len()).unwrap_or(0),
+        cut: read.cut,
     };
 
     answered(&mut send, &answer).await?;
@@ -430,20 +567,21 @@ struct Learnt {
     serving: PartyServing,
 }
 
-struct Held {
-    blocks: BTreeMap<u64, Arc<[u8]>>,
-    cursor: u64,
+pub(super) struct Held {
+    pub(super) blocks: BTreeMap<u64, Arc<[u8]>>,
+    pub(super) cursor: u64,
     waited: bool,
     read_at: Option<Instant>,
-    given_up: bool,
+    pub(super) given_up: bool,
+    rows: Vec<(u64, Option<FrameSpan>)>,
 }
 
-struct Song {
-    row: u64,
-    size: u64,
+pub(super) struct Song {
+    pub(super) size: u64,
     extension: Option<String>,
-    held: Mutex<Held>,
-    arrived: Condvar,
+    file: Option<u64>,
+    pub(super) held: Mutex<Held>,
+    pub(super) arrived: Condvar,
 }
 
 const fn blocks_in(size: u64) -> u64 {
@@ -451,27 +589,46 @@ const fn blocks_in(size: u64) -> u64 {
 }
 
 impl Song {
-    fn arriving(row: u64, size: u64, extension: Option<String>) -> Self {
+    pub(super) fn arriving(size: u64, extension: Option<String>, file: Option<u64>) -> Self {
         Self {
-            row,
             size,
             extension,
+            file,
             held: Mutex::new(Held {
                 blocks: BTreeMap::new(),
                 cursor: 0,
                 waited: false,
                 read_at: None,
                 given_up: false,
+                rows: Vec::new(),
             }),
             arrived: Condvar::new(),
         }
     }
 
-    fn whole(&self, held: &Held) -> bool {
+    fn for_row(self, row: u64, span: Option<FrameSpan>) -> Self {
+        self.held.lock().rows.push((row, span));
+        self
+    }
+
+    fn span_of(&self, row: u64) -> Option<Option<FrameSpan>> {
+        self.held
+            .lock()
+            .rows
+            .iter()
+            .find(|(held, _)| *held == row)
+            .map(|(_, span)| *span)
+    }
+
+    fn asked_by(&self) -> Option<u64> {
+        self.held.lock().rows.last().map(|(row, _)| *row)
+    }
+
+    pub(super) fn whole(&self, held: &Held) -> bool {
         u64::try_from(held.blocks.len()).unwrap_or(u64::MAX) >= blocks_in(self.size)
     }
 
-    fn wanted(&self, held: &Held) -> Option<(u64, u32)> {
+    pub(super) fn wanted(&self, held: &Held) -> Option<(u64, u32)> {
         let count = blocks_in(self.size);
         let from = (held.cursor / BLOCK_BYTES).min(count);
 
@@ -492,7 +649,7 @@ impl Song {
         ))
     }
 
-    fn hold(&self, offset: u64, bytes: &[u8]) {
+    pub(super) fn hold(&self, offset: u64, bytes: &[u8]) {
         let mut held = self.held.lock();
 
         for (at, block) in bytes
@@ -511,9 +668,18 @@ impl Song {
         self.arrived.notify_all();
     }
 
-    fn give_up(&self) {
+    pub(super) fn give_up(&self) {
         self.held.lock().given_up = true;
         self.arrived.notify_all();
+    }
+
+    pub(super) fn block_of(held: &Held, offset: u64) -> Option<(Arc<[u8]>, usize)> {
+        let index = offset / BLOCK_BYTES;
+        let within = usize::try_from(offset - index * BLOCK_BYTES).unwrap_or(0);
+
+        held.blocks
+            .get(&index)
+            .map(|block| (Arc::clone(block), within))
     }
 }
 
@@ -842,17 +1008,23 @@ impl Streaming {
         }
     }
 
-    fn song(&self, row: u64) -> Option<Arc<Song>> {
+    fn song(&self, row: u64) -> Option<(Arc<Song>, Option<FrameSpan>)> {
         self.songs
             .lock()
             .iter()
-            .find(|song| song.row == row)
-            .map(Arc::clone)
+            .find_map(|song| song.span_of(row).map(|span| (Arc::clone(song), span)))
     }
 
-    fn handed(self: &Arc<Self>, song: Arc<Song>) -> PartyStreamed {
+    fn handed(
+        self: &Arc<Self>,
+        song: Arc<Song>,
+        row: u64,
+        span: Option<FrameSpan>,
+    ) -> PartyStreamed {
         PartyStreamed {
             song,
+            row,
+            span,
             streaming: Arc::clone(self),
         }
     }
@@ -861,8 +1033,8 @@ impl Streaming {
         if self.hosting.load(Ordering::Acquire) {
             return None;
         }
-        if let Some(song) = self.song(row) {
-            return Some(self.handed(song));
+        if let Some((song, span)) = self.song(row) {
+            return Some(self.handed(song, row, span));
         }
 
         self.want();
@@ -888,7 +1060,7 @@ impl Streaming {
             let _ = answer.send(header);
         });
 
-        let (size, extension) = match answered.recv_timeout(HEADER_ANSWERED_WITHIN) {
+        let header = match answered.recv_timeout(HEADER_ANSWERED_WITHIN) {
             Ok(Ok(header)) => header,
             Ok(Err(error)) => {
                 tracing::debug!(%error, row, "the party's host did not stream a song");
@@ -897,32 +1069,60 @@ impl Streaming {
             Err(_) => return None,
         };
 
-        if size > LARGEST_SONG_STREAMED {
-            tracing::debug!(size, row, "a party's song is past the largest one streamed");
+        if header.size > LARGEST_SONG_STREAMED {
+            tracing::debug!(
+                size = header.size,
+                row,
+                "a party's song is past the largest one streamed"
+            );
             return None;
         }
 
-        let song = {
-            let mut songs = self.songs.lock();
-
-            if let Some(song) = songs.iter().find(|song| song.row == row) {
-                Arc::clone(song)
-            } else {
-                if songs.len() >= SONGS_STREAMED_AT_MOST {
-                    return None;
-                }
-
-                let song = Arc::new(Song::arriving(row, size, extension));
-
-                songs.push(Arc::clone(&song));
-                song
-            }
-        };
+        let span = header.cut.map(|cut| cut.span);
+        let song = self.held_for(row, header)?;
 
         self.fetch_on(&runtime);
         self.wake.notify_one();
 
-        Some(self.handed(song))
+        Some(self.handed(song, row, span))
+    }
+
+    fn held_for(&self, row: u64, header: Header) -> Option<Arc<Song>> {
+        let mut songs = self.songs.lock();
+        let span = header.cut.map(|cut| cut.span);
+
+        if let Some((song, _)) = songs
+            .iter()
+            .find_map(|song| song.span_of(row).map(|span| (Arc::clone(song), span)))
+        {
+            return Some(song);
+        }
+        if let Some(cut) = header.cut
+            && let Some(song) = songs.iter().find(|song| {
+                song.file == Some(cut.file)
+                    && !song.held.lock().given_up
+                    && song.size == header.size
+                    && song.extension == header.extension
+            })
+        {
+            song.held.lock().rows.push((row, span));
+            return Some(Arc::clone(song));
+        }
+        if songs.len() >= SONGS_STREAMED_AT_MOST {
+            return None;
+        }
+
+        let song = Arc::new(
+            Song::arriving(
+                header.size,
+                header.extension,
+                header.cut.map(|cut| cut.file),
+            )
+            .for_row(row, span),
+        );
+
+        songs.push(Arc::clone(&song));
+        Some(song)
     }
 
     fn fetch_on(self: &Arc<Self>, runtime: &Handle) {
@@ -943,14 +1143,26 @@ impl Streaming {
         let mut songs = self.songs.lock();
 
         songs.retain(|song| {
-            let kept = rows.contains(&song.row);
+            let mut held = song.held.lock();
 
+            held.rows.retain(|(row, _)| rows.contains(row));
+
+            let kept = !held.rows.is_empty();
+
+            drop(held);
             if !kept {
                 song.give_up();
             }
             kept
         });
-        songs.sort_by_key(|song| rows.iter().position(|row| *row == song.row));
+        songs.sort_by_key(|song| {
+            song.held
+                .lock()
+                .rows
+                .iter()
+                .filter_map(|(held, _)| rows.iter().position(|row| row == held))
+                .min()
+        });
     }
 
     pub(crate) fn stop(&self) {
@@ -1081,27 +1293,41 @@ impl Streaming {
         .map_err(|_| Error::Unreachable(learnt.host))?
     }
 
-    async fn header_of(
-        self: &Arc<Self>,
-        learnt: &Learnt,
-        row: u64,
-    ) -> Result<(u64, Option<String>)> {
-        match self.ranged(learnt, row, 0, 0).await {
-            Ok((
-                RangeAnswer::Sending {
-                    size, extension, ..
-                },
-                _,
-            )) => Ok((size, extension)),
-            Ok((RangeAnswer::Refused(refusal), _)) => {
-                if refusal == PartyRefusal::NotInTheRoom {
-                    self.forget_the_serving();
+    async fn header_of(self: &Arc<Self>, learnt: &Learnt, row: u64) -> Result<Header> {
+        let asked_until = tokio::time::Instant::now() + ARRIVING_WAITED_FOR;
+
+        loop {
+            match self.ranged(learnt, row, 0, 0).await {
+                Ok((
+                    RangeAnswer::Sending {
+                        size,
+                        extension,
+                        cut,
+                        ..
+                    },
+                    _,
+                )) => {
+                    return Ok(Header {
+                        size,
+                        extension,
+                        cut,
+                    });
                 }
-                Err(Error::PartyRefused(refusal))
-            }
-            Err(error) => {
-                self.forget_the_connection().await;
-                Err(error)
+                Ok((RangeAnswer::Refused(PartyRefusal::Arriving | PartyRefusal::Busy), _))
+                    if tokio::time::Instant::now() + FETCH_TRIED_AGAIN_AFTER < asked_until =>
+                {
+                    tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
+                }
+                Ok((RangeAnswer::Refused(refusal), _)) => {
+                    if refusal == PartyRefusal::NotInTheRoom {
+                        self.forget_the_serving();
+                    }
+                    return Err(Error::PartyRefused(refusal));
+                }
+                Err(error) => {
+                    self.forget_the_connection().await;
+                    return Err(error);
+                }
             }
         }
     }
@@ -1145,7 +1371,12 @@ impl Streaming {
                 continue;
             };
 
-            match self.ranged(&learnt, song.row, offset, length).await {
+            let Some(row) = song.asked_by() else {
+                song.give_up();
+                continue;
+            };
+
+            match self.ranged(&learnt, row, offset, length).await {
                 Ok((RangeAnswer::Sending { offset: at, .. }, bytes)) if at == offset => {
                     song.hold(offset, &bytes);
                 }
@@ -1157,7 +1388,7 @@ impl Streaming {
 
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
-                Ok((RangeAnswer::Refused(PartyRefusal::Busy), _)) => {
+                Ok((RangeAnswer::Refused(PartyRefusal::Busy | PartyRefusal::Arriving), _)) => {
                     tokio::time::sleep(FETCH_TRIED_AGAIN_AFTER).await;
                 }
                 Ok((RangeAnswer::Refused(_), _)) => song.give_up(),
@@ -1297,12 +1528,18 @@ impl PartyStreams {
 #[derive(Clone)]
 pub struct PartyStreamed {
     song: Arc<Song>,
+    row: u64,
+    span: Option<FrameSpan>,
     streaming: Arc<Streaming>,
 }
 
 impl PartyStreamed {
-    pub fn row(&self) -> u64 {
-        self.song.row
+    pub const fn row(&self) -> u64 {
+        self.row
+    }
+
+    pub const fn span(&self) -> Option<FrameSpan> {
+        self.span
     }
 
     pub fn size(&self) -> u64 {
@@ -1315,13 +1552,22 @@ impl PartyStreamed {
 
     pub fn held_whole(row: u64, extension: Option<String>, bytes: &[u8]) -> Self {
         let (asked, _) = unbounded_channel();
-        let song = Song::arriving(row, u64::try_from(bytes.len()).unwrap_or(0), extension);
+        let song = Song::arriving(u64::try_from(bytes.len()).unwrap_or(0), extension, None)
+            .for_row(row, None);
 
         song.hold(0, bytes);
         Self {
             song: Arc::new(song),
+            row,
+            span: None,
             streaming: Arc::new(Streaming::new(asked, false)),
         }
+    }
+
+    #[must_use]
+    pub const fn cut_to(mut self, span: FrameSpan) -> Self {
+        self.span = Some(span);
+        self
     }
 
     pub fn whole(&self) -> bool {
@@ -1376,17 +1622,15 @@ impl Read for StreamedReader {
             return Ok(0);
         }
 
-        let index = self.at / BLOCK_BYTES;
-        let within = usize::try_from(self.at - index * BLOCK_BYTES).unwrap_or(0);
         let deadline = Instant::now() + A_READ_WAITS_AT_MOST;
         let mut held = self.song.held.lock();
 
         held.cursor = self.at;
         held.read_at = Some(Instant::now());
 
-        let block = loop {
-            if let Some(block) = held.blocks.get(&index) {
-                break Arc::clone(block);
+        let (block, within) = loop {
+            if let Some(found) = Song::block_of(&held, self.at) {
+                break found;
             }
             if held.given_up {
                 held.waited = false;
@@ -1551,7 +1795,14 @@ mod tests {
     }
 
     fn a_song(size: u64) -> Song {
-        Song::arriving(1, size, Some("flac".to_owned()))
+        Song::arriving(size, Some("flac".to_owned()), None).for_row(1, None)
+    }
+
+    fn a_cut() -> PartyCut {
+        PartyCut {
+            file: 9,
+            span: FrameSpan::between(Frames(44_100), Frames(88_200)),
+        }
     }
 
     #[test]
@@ -1568,17 +1819,40 @@ mod tests {
                 extension: Some("flac".to_owned()),
                 offset: 1 << 20,
                 length: 7,
+                cut: None,
             },
             RangeAnswer::Sending {
                 size: 0,
                 extension: None,
                 offset: 0,
                 length: 0,
+                cut: None,
+            },
+            RangeAnswer::Sending {
+                size: 300_000_000,
+                extension: Some("flac".to_owned()),
+                offset: 0,
+                length: 0,
+                cut: Some(a_cut()),
+            },
+            RangeAnswer::Sending {
+                size: 1,
+                extension: None,
+                offset: 0,
+                length: 1,
+                cut: Some(PartyCut {
+                    file: u64::MAX,
+                    span: FrameSpan::starting(Frames(7)),
+                }),
             },
             RangeAnswer::Refused(PartyRefusal::NotQueued),
             RangeAnswer::Refused(PartyRefusal::NotInTheRoom),
             RangeAnswer::Refused(PartyRefusal::Busy),
             RangeAnswer::Refused(PartyRefusal::Unreadable),
+            RangeAnswer::Refused(PartyRefusal::Arriving),
+            RangeAnswer::Refused(PartyRefusal::ServiceRefused),
+            RangeAnswer::Refused(PartyRefusal::BrokenOff),
+            RangeAnswer::Refused(PartyRefusal::TooLarge),
         ];
 
         assert_eq!(RangeAsked::decoded(&asked.encoded()).unwrap(), asked);
@@ -1647,6 +1921,8 @@ mod tests {
         let arriving = Arc::new(a_song(BLOCK_BYTES * 3));
         let streamed = PartyStreamed {
             song: Arc::clone(&arriving),
+            row: 1,
+            span: None,
             streaming: Arc::clone(&held.streaming),
         };
         let started = Instant::now();
@@ -1707,5 +1983,174 @@ mod tests {
         assert_eq!(tail.bytes, song.0[2_999_990..]);
         assert!(past.bytes.is_empty());
         assert_eq!(past.offset, 3_000_000);
+    }
+
+    #[test]
+    fn a_whole_song_is_answered_in_the_bytes_older_builds_read_and_a_cut_under_a_tag_of_its_own() {
+        let whole = RangeAnswer::Sending {
+            size: 300,
+            extension: Some("flac".to_owned()),
+            offset: 0,
+            length: 0,
+            cut: None,
+        };
+        let cut = RangeAnswer::Sending {
+            size: 300,
+            extension: Some("flac".to_owned()),
+            offset: 0,
+            length: 0,
+            cut: Some(a_cut()),
+        };
+
+        let cut = cut.encoded();
+
+        assert_eq!(
+            whole.encoded(),
+            [ANSWER_SENDING, 0xAC, 0x02, 4, b'f', b'l', b'a', b'c', 0, 0]
+        );
+        assert_eq!(cut[0], ANSWER_SENDING_A_CUT);
+        assert_eq!(cut[1..10], whole.encoded()[1..]);
+        assert_eq!(
+            [
+                PartyRefusal::NotInTheRoom,
+                PartyRefusal::NotQueued,
+                PartyRefusal::Unreadable,
+                PartyRefusal::Busy
+            ]
+            .map(PartyRefusal::tag),
+            [0, 1, 2, 3]
+        );
+        assert_eq!(
+            [
+                PartyRefusal::Arriving,
+                PartyRefusal::ServiceRefused,
+                PartyRefusal::BrokenOff,
+                PartyRefusal::TooLarge
+            ]
+            .map(PartyRefusal::tag),
+            [4, 5, 6, 7]
+        );
+    }
+
+    #[test]
+    fn a_cut_whose_span_would_run_past_the_last_frame_is_refused() {
+        let mut answer = vec![ANSWER_SENDING_A_CUT, 1, 0, 0, 0, 9];
+        let mut writer = Writer::new();
+
+        writer.number(u64::MAX);
+        writer.flag(true);
+        writer.number(2);
+        answer.extend(writer.finish());
+
+        assert!(matches!(
+            RangeAnswer::decoded(&answer),
+            Err(Error::Malformed(Malformed::Number))
+        ));
+    }
+
+    #[test]
+    fn a_refusal_carried_by_a_read_is_answered_as_itself_and_any_other_failure_as_unreadable() {
+        assert_eq!(
+            PartyRefusal::of(&PartyRefusal::BrokenOff.said()),
+            PartyRefusal::BrokenOff
+        );
+        assert_eq!(
+            PartyRefusal::of(&io::Error::from(io::ErrorKind::WouldBlock)),
+            PartyRefusal::Busy
+        );
+        assert_eq!(
+            PartyRefusal::of(&io::Error::from(io::ErrorKind::NotFound)),
+            PartyRefusal::Unreadable
+        );
+    }
+
+    #[test]
+    fn the_rows_of_one_file_share_its_bytes_and_it_is_let_go_once_none_is_kept() {
+        let (streaming, _hearing) = {
+            let (asked, hearing) = unbounded_channel();
+            (Arc::new(Streaming::new(asked, false)), hearing)
+        };
+        let header = |cut: PartyCut| Header {
+            size: BLOCK_BYTES * 2,
+            extension: Some("flac".to_owned()),
+            cut: Some(cut),
+        };
+        let second = PartyCut {
+            file: 9,
+            span: FrameSpan::starting(Frames(88_200)),
+        };
+        let elsewhere = PartyCut { file: 10, ..second };
+
+        let first = streaming.held_for(11, header(a_cut())).unwrap();
+        let shared = streaming.held_for(12, header(second)).unwrap();
+        let apart = streaming.held_for(13, header(elsewhere)).unwrap();
+
+        assert!(Arc::ptr_eq(&first, &shared));
+        assert!(!Arc::ptr_eq(&first, &apart));
+        assert_eq!(streaming.songs.lock().len(), 2);
+        assert_eq!(
+            streaming.song(12).map(|(_, span)| span),
+            Some(Some(second.span))
+        );
+        assert_eq!(first.asked_by(), Some(12));
+
+        streaming.keep_only(&[12, 13]);
+
+        assert!(!first.held.lock().given_up);
+        assert!(!streaming.holds(11));
+        assert_eq!(first.asked_by(), Some(12));
+
+        streaming.keep_only(&[13]);
+
+        assert!(first.held.lock().given_up);
+        assert_eq!(streaming.songs.lock().len(), 1);
+    }
+
+    #[test]
+    fn a_range_stops_where_the_hosts_copy_has_not_yet_arrived() {
+        struct Arriving {
+            song: Song,
+        }
+
+        impl PartyServed for Arriving {
+            fn size(&self) -> io::Result<u64> {
+                Ok(self.song.size)
+            }
+
+            fn extension(&self) -> Option<String> {
+                None
+            }
+
+            fn read_at(&self, offset: u64, into: &mut [u8]) -> io::Result<usize> {
+                let (block, within) = Song::block_of(&self.song.held.lock(), offset)
+                    .ok_or_else(|| io::Error::from(io::ErrorKind::WouldBlock))?;
+
+                let taken = into.len().min(block.len() - within);
+
+                into[..taken].copy_from_slice(&block[within..within + taken]);
+                Ok(taken)
+            }
+
+            fn held_at(&self, offset: u64) -> bool {
+                Song::block_of(&self.song.held.lock(), offset).is_some()
+            }
+        }
+
+        let song = Arriving {
+            song: Song::arriving(BLOCK_BYTES * 4, None, None),
+        };
+
+        song.song
+            .hold(0, &vec![1; usize::try_from(BLOCK_BYTES).unwrap()]);
+
+        let read = read_range(&song, 0, LARGEST_RANGE_SERVED).unwrap();
+        let unarrived =
+            read_range(&song, BLOCK_BYTES, LARGEST_RANGE_SERVED).map(|read| read.bytes.len());
+
+        assert_eq!(read.bytes.len(), usize::try_from(BLOCK_BYTES).unwrap());
+        assert_eq!(
+            unarrived.map_err(|error| PartyRefusal::of(&error)),
+            Err(PartyRefusal::Busy)
+        );
     }
 }

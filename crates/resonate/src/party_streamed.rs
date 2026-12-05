@@ -117,7 +117,7 @@ impl Streamed {
             streamed: streamed.clone(),
         }));
 
-        match resonate_analysis::study(&sources, &location, None, self) {
+        match resonate_analysis::study(&sources, &location, streamed.span(), self) {
             Ok(study) => Some(Measure::Studied(Arc::new(study))),
             Err(resonate_analysis::Error::Stopped) => None,
             Err(error) => {
@@ -191,8 +191,12 @@ fn location_of(streamed: &PartyStreamed) -> MediaLocation {
     MediaLocation::new(streamed_source(), key)
 }
 
+pub(crate) fn names(location: &MediaLocation) -> bool {
+    location.source().as_str() == STREAMED_SOURCE
+}
+
 fn row_streamed_at(location: &MediaLocation) -> Option<u64> {
-    if location.source() != &streamed_source() {
+    if !names(location) {
         return None;
     }
 
@@ -338,7 +342,9 @@ mod tests {
     use std::{f64::consts::TAU, time::Instant};
 
     use png::{BitDepth, ColorType, Encoder};
-    use resonate_codec::{probe, probe_cover_art};
+    use resonate_codec::{DecodeStatus, Decoder, probe, probe_cover_art};
+    use resonate_core::{AudioBuffer, Frames, Recording, Resumable};
+    use resonate_sync::party::{PartyFinder, PartySong};
 
     use super::*;
 
@@ -588,5 +594,51 @@ mod tests {
         assert_eq!(info.tags.artist.as_deref(), Some("The Host's Band"));
         assert_eq!(info.tags.lyrics.as_deref(), Some(LYRICS));
         assert_eq!(art.bytes, cover);
+    }
+
+    #[test]
+    fn a_cut_streamed_is_queued_as_its_span_and_heard_as_the_cut_alone() {
+        let _here = StreamedHere::begun();
+        let sources = playing();
+        let span = FrameSpan::between(Frames(FRAMES_A_BLOCK * 4), Frames(FRAMES_A_BLOCK * 9));
+        let streamed =
+            PartyStreamed::held_whole(5, Some("flac".to_owned()), &a_tagged_flac(&a_cover()))
+                .cut_to(span);
+        let finder = crate::party::Finder {
+            library: None,
+            services: Vec::new(),
+        };
+        let song = PartySong {
+            row: 5,
+            recording: Recording {
+                mbid: None,
+                title: "Lamplight".to_owned(),
+                artist: "The Host's Band".to_owned(),
+                album: String::new(),
+                length: None,
+            },
+            isrc: None,
+        };
+
+        let Resumable {
+            location,
+            span: queued_as,
+            ..
+        } = finder
+            .streamed(&song, streamed)
+            .expect("queued at the party");
+        let (mut decoder, info) =
+            Decoder::open_span(&sources, &location, span).expect("the cut opens");
+        let mut block = AudioBuffer::empty(info.spec);
+        let mut heard = 0;
+
+        while decoder.next_block(&mut block).expect("a block decoded") != DecodeStatus::EndOfStream
+        {
+            heard += u64::try_from(block.frames()).expect("a count");
+        }
+
+        assert_eq!(queued_as, Some(span));
+        assert_eq!(info.duration, Some(Frames(FRAMES_A_BLOCK * 5)));
+        assert_eq!(heard, FRAMES_A_BLOCK * 5);
     }
 }

@@ -7,16 +7,17 @@ use std::{
 
 use crossbeam_channel::bounded;
 use parking_lot::Mutex;
-use resonate_codec::{MediaStream, Sources};
+use resonate_codec::{FormatHint, MediaStream, Sources};
 use resonate_core::{FrameSpan, MediaLocation, QueueStamp, Recording, Resumable, Span, TrackId};
 use resonate_engine::{Command, Moment, Player, Seat, SeatHeard as ZoneHeard, Sounding, TakenUp};
 use resonate_library::Library;
 use resonate_providers::{PlaysInPlace, found_exactly};
 use resonate_sync::{
     party::{
-        Going, Mine, Party, PartyApart, PartyChat, PartyFinder, PartyFollowed, PartyLine,
-        PartyReach, PartyReaction, PartySeat, PartyServed, PartySettings, PartySong, PartyStreamed,
-        SeatHeard, SeatTakenUp, Standing, known_where_they_moved,
+        Going, Mine, Party, PartyApart, PartyChat, PartyCut, PartyFetched, PartyFinder,
+        PartyFollowed, PartyLine, PartyOpened, PartyReach, PartyReaction, PartySeat, PartyServed,
+        PartySettings, PartySong, PartyStreamed, SeatHeard, SeatTakenUp, Standing,
+        extension_of_media_type, known_where_they_moved,
     },
     shared::invitation_in,
 };
@@ -43,6 +44,7 @@ pub(crate) struct ZoneSeat {
 struct ServedHere {
     sources: Arc<Sources>,
     location: MediaLocation,
+    cut: Option<PartyCut>,
     open: Mutex<Option<Box<dyn MediaStream>>>,
 }
 
@@ -91,6 +93,34 @@ impl PartyServed for ServedHere {
             stream.read(into)
         })
     }
+
+    fn cut(&self) -> Option<PartyCut> {
+        self.cut
+    }
+}
+
+fn extension_hinted(hint: &FormatHint) -> Option<String> {
+    match hint {
+        FormatHint::Extension(extension) => Some(extension.to_string()),
+        FormatHint::MediaType(media_type) => extension_of_media_type(media_type),
+    }
+}
+
+fn fetched_from(
+    sources: Arc<Sources>,
+    location: MediaLocation,
+    cut: Option<PartyCut>,
+) -> PartyFetched {
+    PartyFetched::of(location.extension().map(str::to_owned), cut, move || {
+        let media = sources.open(&location).map_err(io::Error::other)?;
+
+        Ok(PartyOpened {
+            size: media.stream.byte_len(),
+            seekable: media.stream.is_seekable(),
+            extension: media.hint.as_ref().and_then(extension_hinted),
+            reader: Box::new(media.stream),
+        })
+    })
 }
 
 fn song_of(
@@ -299,19 +329,29 @@ impl PartySeat for ZoneSeat {
 
     fn served(&self, row: u64) -> Option<Arc<dyn PartyServed>> {
         let queued = self.seat.player().queued();
-        let item = queued.rows.iter().find(|item| {
-            item.span.is_none() && QueueStamp::of([(&item.location, item.span)]).value() == row
-        })?;
+        let item = queued
+            .rows
+            .iter()
+            .find(|item| QueueStamp::of([(&item.location, item.span)]).value() == row)?;
+        let cut = item.span.map(|span| PartyCut::of(&item.location, span));
 
-        if !self.sources.kept_on_this_device(&item.location) {
+        if self.sources.kept_on_this_device(&item.location) {
+            return Some(Arc::new(ServedHere {
+                sources: Arc::clone(&self.sources),
+                location: item.location.clone(),
+                cut,
+                open: Mutex::new(None),
+            }));
+        }
+        if party_streamed::names(&item.location) {
             return None;
         }
 
-        Some(Arc::new(ServedHere {
-            sources: Arc::clone(&self.sources),
-            location: item.location.clone(),
-            open: Mutex::new(None),
-        }))
+        Some(Arc::new(fetched_from(
+            Arc::clone(&self.sources),
+            item.location.clone(),
+            cut,
+        )))
     }
 }
 
@@ -365,9 +405,11 @@ impl PartyFinder for Finder {
     }
 
     fn streamed(&self, _song: &PartySong, streamed: PartyStreamed) -> Option<Resumable> {
+        let span = streamed.span();
+
         party_streamed::queued(streamed).map(|location| Resumable {
             location,
-            span: None,
+            span,
             held: None,
         })
     }
@@ -639,7 +681,8 @@ mod tests {
     use std::path::PathBuf;
 
     use crossbeam_channel::{Receiver, unbounded};
-    use resonate_core::{Gain, Switch};
+    use resonate_codec::{Media, MediaProvider, Reading};
+    use resonate_core::{Frames, Gain, SourceId, Switch};
     use resonate_engine::{
         AudioSource, Backend, EngineConfig, Opener, Placement, QueueItem, RepeatMode, SinkChange,
         SinkError, SinkId, SinkInfo, SinkResult, SinkStream, StreamRequest, Surveyor,
@@ -852,5 +895,125 @@ mod tests {
         let outcome = run(&cli, &config, &wanted);
 
         assert!(matches!(outcome, Err(Error::PartyNeedsAServer)));
+    }
+
+    struct AService {
+        source: SourceId,
+        bytes: Vec<u8>,
+    }
+
+    impl MediaProvider for AService {
+        fn source(&self) -> &SourceId {
+            &self.source
+        }
+
+        fn open(&self, _location: &MediaLocation) -> resonate_codec::Result<Media> {
+            Ok(Media {
+                stream: Box::new(Reading::new(io::Cursor::new(self.bytes.clone()))),
+                hint: Some(FormatHint::MediaType(Box::from("audio/flac"))),
+            })
+        }
+    }
+
+    fn read_served(served: &dyn PartyServed) -> Vec<u8> {
+        let size = usize::try_from(served.size().expect("its size")).expect("a size");
+        let mut read = vec![0; size];
+        let mut at = 0;
+
+        while at < size {
+            match served.read_at(u64::try_from(at).expect("an offset"), &mut read[at..]) {
+                Ok(taken) => at += taken,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
+                Err(error) => panic!("{error}"),
+            }
+        }
+        read
+    }
+
+    #[test]
+    fn a_host_serves_a_cut_of_a_file_kept_here_and_a_song_played_in_place_and_nothing_streamed_to_it()
+     {
+        let folder = crate::fixtures::scratch("party-served");
+        let file = folder.join("image.wav");
+        let image = crate::fixtures::sounding_wave(20);
+        let played_in_place = b"fLaC played in place".repeat(40_000);
+
+        std::fs::write(&file, &image).expect("an image written");
+
+        let player = a_zone();
+        let sources = Sources::local().and(Arc::new(AService {
+            source: SourceId::new("subsonic").expect("a scheme"),
+            bytes: played_in_place.clone(),
+        }));
+
+        let seat = ZoneSeat {
+            seat: Seat::on(Arc::clone(&player)),
+            library: None,
+            sources: Arc::new(sources),
+        };
+        let whole = MediaLocation::local(file);
+        let span = FrameSpan::between(Frames(4_410), Frames(8_820));
+        let service =
+            MediaLocation::from_uri("subsonic:track/so-1").expect("a song played in place");
+        let streamed = MediaLocation::new(
+            SourceId::new(party_streamed::STREAMED_SOURCE).expect("a scheme"),
+            "41.flac",
+        );
+        let stamp = |location: &MediaLocation, span: Option<FrameSpan>| {
+            QueueStamp::of([(location, span)]).value()
+        };
+        let first = resonate_engine::unclaimed_id(std::iter::empty());
+        let ids: Vec<TrackId> = (0..4)
+            .map(|nth| TrackId::new(first.get() - nth).expect("an identity"))
+            .collect();
+
+        player
+            .request(Command::Insert {
+                items: vec![
+                    QueueItem::whole(ids[0], whole.clone()),
+                    QueueItem {
+                        id: ids[1],
+                        location: whole.clone(),
+                        span: Some(span),
+                    },
+                    QueueItem::whole(ids[2], service.clone()),
+                    QueueItem::whole(ids[3], streamed.clone()),
+                ],
+                at: Placement::Queued,
+                play: false,
+            })
+            .expect("the songs sent")
+            .wait()
+            .expect("the songs queued");
+
+        let served_whole = seat
+            .served(stamp(&whole, None))
+            .expect("a whole file served");
+        let served_cut = seat
+            .served(stamp(&whole, Some(span)))
+            .expect("a cut served as its file");
+        let served_in_place = seat
+            .served(stamp(&service, None))
+            .expect("a song played in place served");
+
+        assert_eq!(served_whole.cut(), None);
+        assert_eq!(read_served(served_whole.as_ref()), image);
+        assert_eq!(
+            served_cut.cut(),
+            Some(PartyCut {
+                file: stamp(&whole, None),
+                span,
+            })
+        );
+        assert_eq!(read_served(served_cut.as_ref()), image);
+        assert_eq!(read_served(served_in_place.as_ref()), played_in_place);
+        assert_eq!(served_in_place.extension().as_deref(), Some("flac"));
+        assert!(seat.served(stamp(&streamed, None)).is_none());
+        assert!(
+            seat.served(stamp(&whole, Some(FrameSpan::starting(Frames(1)))))
+                .is_none()
+        );
+
+        let _ = std::fs::remove_dir_all(folder);
     }
 }

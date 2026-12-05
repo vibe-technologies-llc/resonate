@@ -122,7 +122,7 @@ impl Streamed {
             streamed: streamed.clone(),
         }));
 
-        match resonate_analysis::study(&sources, &location, None, self) {
+        match resonate_analysis::study(&sources, &location, streamed.span(), self) {
             Ok(study) => Some(Measure::Studied(Arc::new(study))),
             Err(resonate_analysis::Error::Stopped) => None,
             Err(error) => {

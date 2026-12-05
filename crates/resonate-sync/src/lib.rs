@@ -39,7 +39,7 @@ mod words {
 }
 
 #[cfg(all(fuzzing, feature = "device"))]
-pub use crate::fuzzing::read_a_stun_answer;
+pub use crate::fuzzing::{read_a_partys_range, read_a_stun_answer};
 pub use crate::{
     catalog::{
         Catalog, DeletedEverywhere, Held, HeldMark, HeldShare, HeldSince, LocalBookmark,

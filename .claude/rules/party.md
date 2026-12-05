@@ -190,20 +190,86 @@ nothing of another guest.
   datagram is sent to it. A guest's relay admits the host alone, the host's the members
   (`Relay::admit`). `Party::stream_through_the_relay_alone` skips the direct dial (the tests' way).
 - **What crosses is the file as stored, by range**: a `RangeAsked` (ticket, row, offset, length) on
-  a stream of its own, answered `Sending` (size, extension, offset, length, then the bytes) or
-  `Refused` with a `PartyRefusal`: `NotInTheRoom` (no ticket of a member present), `NotQueued` (not a
-  row the host serves now), `Busy` (past `RANGES_SERVED_AT_ONCE`, 4, of one guest at once),
-  `Unreadable`. A range is at most `LARGEST_RANGE_SERVED` (1 MiB); a first ask of no bytes reads the
-  size and extension. So the guest decodes the host's file as any file played in place, at full
-  quality.
+  a stream of its own, answered `Sending` (size, extension, offset, length, a cut's `PartyCut`, then
+  the bytes) or `Refused` with a `PartyRefusal`: `NotInTheRoom` (no ticket of a member present),
+  `NotQueued` (not a row the host serves now), `Busy` (ask again shortly: past
+  `RANGES_SERVED_AT_ONCE`, 4, of one guest at once, or bytes not yet fetched from a service),
+  `Unreadable` (a file here that would not read), and for a song played in place `Arriving`,
+  `ServiceRefused`, `BrokenOff` and `TooLarge` (below). A range is at most `LARGEST_RANGE_SERVED`
+  (1 MiB) and comes back shorter where the host holds no more yet (`PartyServed::held_at`), the
+  guest asking on from where it stopped; a first ask of no bytes reads the size, the extension and
+  the cut. So the guest decodes the host's file as any file played in place, at full quality.
+  **Older builds read what they read before**
+  (`a_whole_song_is_answered_in_the_bytes_older_builds_read_and_a_cut_under_a_tag_of_its_own`): a
+  whole song's answer keeps tag 0 and its bytes; a cut's is tag 2 (`ANSWER_SENDING_A_CUT`: the
+  same head, then the file's stamp, the span's first frame and its length where it has one,
+  `a_cut_whose_span_would_run_past_the_last_frame_is_refused`), which an older guest refuses as a
+  malformed answer, closing its connection and sitting the cut out, never playing the whole file in
+  its place; tags 4 to 7 read there as `Unknown`, which sits the song out as every refusal did. An
+  older host serves no cut and nothing played in place, so its guests are answered as before. The
+  `together` fuzz target reads both shapes back (`read_a_partys_range`).
 - **What the host serves is what it plays now**: the hosting loop names, every look, its song, the
   next `SONGS_FOUND_AHEAD` and the song before it (a guest a moment behind), each under the row the
-  party knows it by (`Serving::follow`), and asks `PartySeat::served` for each newly named; the desktop
-  serves only a whole file its sources keep on this device (`ZoneSeat::served`: no cue sheet's cut,
-  no song played in place from a service, which would wait on the service and which the listener may
-  not pass on), and a phone the same (`PhoneSeat::served`: a granted document, whose provider says it
-  is kept on the device, read through the phone's `Documents` as playback reads it)
-  (`a_phone_host_serves_only_a_whole_file_kept_on_the_device_and_only_while_it_is_queued`). A guest can therefore pull nothing of the catalog past the party's queue.
+  party knows it by (`Serving::follow`), and asks `PartySeat::served` for each newly named. The
+  desktop (`ZoneSeat::served`) and a phone (`PhoneSeat::served`) serve every row queued but a song
+  streamed to them (a `party:` row, which only another seat holds): a file this device keeps
+  (`MediaProvider::kept_on_this_device`: a local or vault file, a phone's granted document) read
+  through the playing `Sources` as playback reads it (`ServedHere`), a cue sheet's cut as the whole
+  file it lies in with its `PartyCut`, and a song played in place from a service as a
+  `PartyFetched` (below)
+  (`a_host_serves_a_cut_of_a_file_kept_here_and_a_song_played_in_place_and_nothing_streamed_to_it`,
+  `a_phone_host_serves_a_document_a_cut_of_one_and_a_song_played_in_place_only_while_queued`). A
+  guest can therefore pull nothing of the catalog past the party's queue.
+- **A cut crosses as the file it lies in, with the span to play** (`PartyCut::of`: the host's stamp
+  of the whole file and the `FrameSpan`), the bytes as stored and no cutting on the host. The guest's
+  `PartyStreamed::span` carries it to `PartyFinder::streamed`, whose `Resumable` both front ends queue
+  with that span, so the engine opens the streamed file as it opens any cut (`Decoder::open_span`)
+  and plays the cut alone, and its study measures the span. **The rows of one file share one
+  copy**: a cut whose answer names a file a held song already is (same stamp, size and extension,
+  not let go) is handed those bytes under its own row and span, the file is asked for by the latest
+  row kept, and let go once no row of it is kept
+  (`the_rows_of_one_file_share_its_bytes_and_it_is_let_go_once_none_is_kept`,
+  `a_cut_is_streamed_as_its_whole_file_with_the_span_to_play_and_two_cuts_of_one_file_share_it`,
+  `a_cut_streamed_is_queued_as_its_span_and_heard_as_the_cut_alone`,
+  `a_phone_guest_hears_a_cut_the_host_phone_plays_as_the_cut_alone`). A file past
+  `LARGEST_SONG_STREAMED` is sat out as any song past it, which most whole-album images are
+  (`FEATURES.md`).
+- **A song the host plays in place from a service is fetched once more, once, for every guest**
+  (`party/fetched.rs`, `PartyFetched`). **The host's own copy cannot be read through**: the engine's
+  decoder holds the only handle on that stream (a `Deadlined` reader over the provider, or the
+  codec's spool, an unlinked file private to the decoder), the songs ahead that a guest fetches
+  before the host reaches them are not open at all, and a tap would put a second reader beside the
+  decoder on the engine's reading path (`realtime.md`). So the host opens the song a second time
+  through the playing `Sources` (the same `PlayedInPlace` provider, behind the same deadlines),
+  **only on a guest's first ask**, so a party nobody streams from asks the service nothing more, on
+  one `resonate-party-fetch` thread, and keeps what arrives in memory in the guest's own 256 KiB
+  blocks, serving every guest and every range from it: the service is asked for each song once
+  whatever the number of guests and ranges. A seekable stream of known length (Subsonic, Jellyfin,
+  Monochrome, a DLNA server, TIDAL's one-file FLAC) is fetched from where the latest ask stands to
+  its end and then from its start, as the guest's fetcher does, so a guest taking up mid-song waits
+  for its own range; a stream read onward is fetched from its start. Bytes not yet fetched are
+  waited for at most `A_RANGE_WAITS_AT_MOST` (2 s) on the host, then answered with what has arrived
+  or `Busy`, so no guest's reader is held past `A_READ_WAITS_AT_MOST`. The copy goes when its row
+  leaves the host's window and the last `PartyFetched` is dropped. **Every failure is a refusal of
+  its own, never a wait**: the service refusing the second open (`ServiceRefused`), the delivery
+  breaking off (`BrokenOff`, every read waiting woken at once), a length past
+  `LARGEST_SONG_STREAMED` (`TooLarge`, before a byte is fetched where the length is told, else as
+  the bytes pass it), and **a length told only once all has come** (TIDAL's DASH segments, read
+  onward): its header is `Arriving` until the copy is whole (the host waits `OPENED_WAITED_FOR`,
+  2 s, for the open before saying so), and the guest asks again every `FETCH_TRIED_AGAIN_AFTER` for
+  `ARRIVING_WAITED_FOR` (12 s), then sits it out until the row is looked for again
+  (`a_song_played_in_place_is_opened_once_on_the_first_ask_and_read_from_where_asked`,
+  `a_song_whose_length_is_told_only_once_whole_is_arriving_until_it_has_all_come`,
+  `a_service_that_will_not_open_a_second_reader_is_refused_as_such`,
+  `a_delivery_that_breaks_off_mid_way_is_refused_and_waits_for_nothing`,
+  `a_song_past_the_largest_streamed_is_refused_before_a_byte_is_fetched`,
+  `a_song_the_host_plays_in_place_from_a_service_is_fetched_once_and_heard_by_the_guest`,
+  `a_service_song_the_host_cannot_read_is_refused_and_one_broken_off_fails_its_read_in_time`). The
+  extension the guest hints its decoder with is the stream's own, a media type named through
+  `extension_of_media_type`. **Handing a service's song on is the listener's to choose**: the party
+  is theirs and its guests people they invited by link, so the host passes on what it plays as a
+  friend in the room would hear it, at the cost of one more fetch from the service per song and its
+  upload to each guest.
 - **The guest keeps each song in memory, in blocks of 256 KiB**, fetched one range at a time by one
   task for the party: the song a reader waits on first, then the song read latest, then the rest in
   the party's order; within a song from where its reader stands to the end, then from the start. A
@@ -226,9 +292,9 @@ nothing of another guest.
   asked by (`a_streamed_song_shows_its_tags_cover_and_carried_lyrics_as_a_song_played_in_place`). The
   library never holds it. `PartyFollowed::streamed` says the song heard is the host's copy, and the
   terminal says so (`in-step-streamed`).
-- **A streamed song is studied once it is whole, from memory.** A song played in place from a service
-  is never opened twice (`audio.md`), since a second fetch costs the network; a streamed song once
-  every block has arrived costs none. So each row handed to `queued` gets one `resonate-party-study`
+- **A streamed song is studied once it is whole, from memory.** A guest never opens a song played in place
+  a second time to study it (`audio.md`), since a second fetch costs the network; a streamed song
+  once every block has arrived costs none, and a cut is studied over its span alone. So each row handed to `queued` gets one `resonate-party-study`
   thread, which waits for `PartyStreamed::arrived_whole_within` (never reading a block before it
   lands, so it never makes the fetcher favour it over the song playing), waits out Game Mode
   (`gaming::wait`), then runs `resonate_analysis::study` as a background watch over the bytes held,

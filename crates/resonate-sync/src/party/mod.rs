@@ -1,5 +1,7 @@
 mod ahead;
 mod clock;
+#[cfg(feature = "device")]
+mod fetched;
 mod follow;
 mod key;
 #[cfg(feature = "device")]
@@ -16,6 +18,8 @@ mod time;
 mod utc;
 
 #[cfg(feature = "device")]
+pub use self::fetched::{PartyFetched, PartyOpened, PartyRead, extension_of_media_type};
+#[cfg(feature = "device")]
 pub use self::seat::{
     Going, PartyFinder, PartyFollowed, PartySeat, SeatHeard, SeatTakenUp, known_where_they_moved,
 };
@@ -25,10 +29,13 @@ pub use self::service::{
     PartyPerson, PartyReach, PartySettings, PartyShown, PartyWantingASong, RequestClaim, RequestId,
     TIME_TOLD_EVERY,
 };
+#[cfg(all(fuzzing, feature = "device"))]
+pub(crate) use self::stream::read_a_range;
 #[cfg(feature = "device")]
 pub use self::stream::{
-    A_READ_WAITS_AT_MOST, LARGEST_RANGE_SERVED, LARGEST_SONG_STREAMED, PartyRefusal, PartyServed,
-    PartyStreamed, PartyStreams, RANGES_SERVED_AT_ONCE, SONGS_STREAMED_AT_MOST, StreamedReader,
+    A_READ_WAITS_AT_MOST, LARGEST_RANGE_SERVED, LARGEST_SONG_STREAMED, PartyCut, PartyRefusal,
+    PartyServed, PartyStreamed, PartyStreams, RANGES_SERVED_AT_ONCE, SONGS_STREAMED_AT_MOST,
+    StreamedReader,
 };
 pub use self::{
     ahead::{Ahead, SONGS_FOUND_AHEAD, wanted_ahead},

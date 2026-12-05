@@ -5,16 +5,17 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_codec::{Hinting, MediaStream, Sources};
+use resonate_codec::{FormatHint, Hinting, MediaStream, Sources};
 use resonate_core::{MediaLocation, QueueStamp, Recording, Resumable, Span, ZoneId};
 use resonate_engine::{Command, Moment, Placement, Player, QueueItem, Seat, Sounding, TakenUp};
 use resonate_providers::{PlaysInPlace, found_exactly};
 use resonate_sync::{
     DeviceId, HOSTED_SERVER, LocalPlaylistId,
     party::{
-        Going, Mine, Party, PartyChat, PartyFinder, PartyHanding, PartyReach, PartyReaction,
-        PartySeat, PartyServed, PartySettings, PartySong, PartyStreamed, PartyWantingASong,
-        RequestId, SeatHeard, SeatTakenUp, SittingOut, Standing, known_where_they_moved,
+        Going, Mine, Party, PartyChat, PartyCut, PartyFetched, PartyFinder, PartyHanding,
+        PartyOpened, PartyReach, PartyReaction, PartySeat, PartyServed, PartySettings, PartySong,
+        PartyStreamed, PartyWantingASong, RequestId, SeatHeard, SeatTakenUp, SittingOut, Standing,
+        extension_of_media_type, known_where_they_moved,
     },
     shared::{Invited, MemberId, SharedShown, SharedStanding, invitation_in},
 };
@@ -25,7 +26,7 @@ use crate::{
     catalog::Catalog,
     documents::{document_uri, location},
     error::SyncOp,
-    party_streamed::{PartyStreaming, StreamedHere},
+    party_streamed::{self, PartyStreaming, StreamedHere},
     served,
     sync::{RECORDING_COLUMNS, Resolving, recording_at},
 };
@@ -220,6 +221,7 @@ struct PhoneSeat {
 struct ServedHere {
     sources: Arc<Sources>,
     location: MediaLocation,
+    cut: Option<PartyCut>,
     open: Mutex<Option<Box<dyn MediaStream>>>,
 }
 
@@ -268,6 +270,34 @@ impl PartyServed for ServedHere {
             stream.read(into)
         })
     }
+
+    fn cut(&self) -> Option<PartyCut> {
+        self.cut
+    }
+}
+
+fn extension_hinted(hint: &FormatHint) -> Option<String> {
+    match hint {
+        FormatHint::Extension(extension) => Some(extension.to_string()),
+        FormatHint::MediaType(media_type) => extension_of_media_type(media_type),
+    }
+}
+
+fn fetched_from(
+    sources: Arc<Sources>,
+    location: MediaLocation,
+    cut: Option<PartyCut>,
+) -> PartyFetched {
+    PartyFetched::of(location.extension().map(str::to_owned), cut, move || {
+        let media = sources.open(&location).map_err(io::Error::other)?;
+
+        Ok(PartyOpened {
+            size: media.stream.byte_len(),
+            seekable: media.stream.is_seekable(),
+            extension: media.hint.as_ref().and_then(extension_hinted),
+            reader: Box::new(media.stream),
+        })
+    })
 }
 
 struct Finder {
@@ -498,19 +528,29 @@ impl PartySeat for PhoneSeat {
 
     fn served(&self, row: u64) -> Option<Arc<dyn PartyServed>> {
         let queued = self.seat.player().queued();
-        let item = queued.rows.iter().find(|item| {
-            item.span.is_none() && QueueStamp::of([(&item.location, item.span)]).value() == row
-        })?;
+        let item = queued
+            .rows
+            .iter()
+            .find(|item| QueueStamp::of([(&item.location, item.span)]).value() == row)?;
+        let cut = item.span.map(|span| PartyCut::of(&item.location, span));
 
-        if !self.sources.kept_on_this_device(&item.location) {
+        if self.sources.kept_on_this_device(&item.location) {
+            return Some(Arc::new(ServedHere {
+                sources: Arc::clone(&self.sources),
+                location: item.location.clone(),
+                cut,
+                open: Mutex::new(None),
+            }));
+        }
+        if party_streamed::names(&item.location) {
             return None;
         }
 
-        Some(Arc::new(ServedHere {
-            sources: Arc::clone(&self.sources),
-            location: item.location.clone(),
-            open: Mutex::new(None),
-        }))
+        Some(Arc::new(fetched_from(
+            Arc::clone(&self.sources),
+            item.location.clone(),
+            cut,
+        )))
     }
 }
 
@@ -542,11 +582,13 @@ impl PartyFinder for Finder {
     }
 
     fn streamed(&self, song: &PartySong, streamed: PartyStreamed) -> Option<Resumable> {
+        let span = streamed.span();
+
         self.streaming
             .queued(song, streamed)
             .map(|location| Resumable {
                 location,
-                span: None,
+                span,
                 held: None,
             })
     }
@@ -1293,8 +1335,52 @@ mod tests {
         QueueStamp::of([(location, span)]).value()
     }
 
+    struct AService {
+        source: resonate_core::SourceId,
+        bytes: Vec<u8>,
+    }
+
+    impl resonate_codec::MediaProvider for AService {
+        fn source(&self) -> &resonate_core::SourceId {
+            &self.source
+        }
+
+        fn open(&self, _location: &MediaLocation) -> resonate_codec::Result<resonate_codec::Media> {
+            Ok(resonate_codec::Media {
+                stream: Box::new(resonate_codec::Reading::new(io::Cursor::new(
+                    self.bytes.clone(),
+                ))),
+                hint: Some(FormatHint::MediaType(Box::from("audio/x-wav"))),
+            })
+        }
+    }
+
+    fn read_served(served: &dyn PartyServed) -> Vec<u8> {
+        let size = usize::try_from(served.size().expect("its size")).expect("a size");
+        let mut read = vec![0; size];
+        let mut at = 0;
+
+        while at < size {
+            match served.read_at(u64::try_from(at).expect("an offset"), &mut read[at..]) {
+                Ok(taken) => at += taken,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
+                Err(error) => panic!("{error}"),
+            }
+        }
+        read
+    }
+
+    fn refusal_of(served: &dyn PartyServed) -> Option<resonate_sync::party::PartyRefusal> {
+        served
+            .size()
+            .err()
+            .and_then(|error| error.into_inner())
+            .and_then(|inner| inner.downcast::<resonate_sync::party::PartyRefusal>().ok())
+            .map(|refusal| *refusal)
+    }
+
     #[test]
-    fn a_phone_host_serves_only_a_whole_file_kept_on_the_device_and_only_while_it_is_queued() {
+    fn a_phone_host_serves_a_document_a_cut_of_one_and_a_song_played_in_place_only_while_queued() {
         let harness = crate::harness::Harness::new();
         let seat = a_seat_on(&harness);
         let player = seat.seat.player();
@@ -1306,9 +1392,10 @@ mod tests {
         );
         let played_in_place =
             MediaLocation::from_uri("subsonic:track/x").expect("a song played in place");
+        let streamed = MediaLocation::from_uri("party:41.wav").expect("a streamed row");
         let not_queued = location(&harness.song('d').uri).expect("a document");
         let first = resonate_engine::unclaimed_id(std::iter::empty());
-        let ids: Vec<resonate_core::TrackId> = (0..3)
+        let ids: Vec<resonate_core::TrackId> = (0..4)
             .map(|nth| resonate_core::TrackId::new(first.get() - nth).expect("an identity"))
             .collect();
 
@@ -1322,6 +1409,7 @@ mod tests {
                         span: Some(cut),
                     },
                     QueueItem::whole(ids[2], played_in_place.clone()),
+                    QueueItem::whole(ids[3], streamed.clone()),
                 ],
                 at: Placement::Queued,
                 play: false,
@@ -1333,17 +1421,43 @@ mod tests {
         let served = seat
             .served(stamp_of(&whole, None))
             .expect("a whole document is served");
+        let served_cut = seat
+            .served(stamp_of(&cut_from, Some(cut)))
+            .expect("a cut of a document is served as the document");
+        let unopened = seat
+            .served(stamp_of(&played_in_place, None))
+            .expect("a song played in place is served");
         let file = std::fs::read(harness.folder.join("b.wav")).expect("the file");
+        let cut_file = std::fs::read(harness.folder.join("c.wav")).expect("the file");
         let mut head = vec![0; 64];
 
         let read = served.read_at(8, &mut head).expect("a range read");
 
+        let in_place = PhoneSeat {
+            sources: Arc::new(Sources::local().and(Arc::new(AService {
+                source: resonate_core::SourceId::new("subsonic").expect("a scheme"),
+                bytes: cut_file.clone(),
+            }))),
+            ..a_seat_on(&harness)
+        };
+        let fetched = in_place
+            .served(stamp_of(&played_in_place, None))
+            .expect("a song played in place is served");
+
         assert_eq!(served.size().expect("its size"), file.len() as u64);
         assert_eq!(served.extension().as_deref(), Some("wav"));
         assert_eq!(&head[..read], &file[8..8 + read]);
-        assert!(seat.served(stamp_of(&cut_from, Some(cut))).is_none());
+        assert_eq!(served.cut(), None);
+        assert_eq!(served_cut.cut(), Some(PartyCut::of(&cut_from, cut)));
+        assert_eq!(read_served(served_cut.as_ref()), cut_file);
+        assert_eq!(
+            refusal_of(unopened.as_ref()),
+            Some(resonate_sync::party::PartyRefusal::ServiceRefused)
+        );
+        assert_eq!(read_served(fetched.as_ref()), cut_file);
+        assert_eq!(fetched.extension().as_deref(), Some("wav"));
         assert!(seat.served(stamp_of(&cut_from, None)).is_none());
-        assert!(seat.served(stamp_of(&played_in_place, None)).is_none());
+        assert!(seat.served(stamp_of(&streamed, None)).is_none());
         assert!(seat.served(stamp_of(&not_queued, None)).is_none());
     }
 
@@ -1604,6 +1718,85 @@ mod tests {
 
         assert!(guest.player.sources.open(&gone).is_err());
         assert!(streaming.held(next_row).is_none());
+    }
+
+    #[test]
+    fn a_phone_guest_hears_a_cut_the_host_phone_plays_as_the_cut_alone() {
+        let server = a_server_on_loopback();
+        let host = crate::harness::Harness::sounding();
+        let guest = crate::harness::Harness::sounding();
+        let (image, image_bytes) = a_song_only_the_host_holds(&host, "image", 1_500, 144_000);
+        let cut = resonate_core::FrameSpan::between(
+            resonate_core::Frames(48_000),
+            resonate_core::Frames(96_000),
+        );
+        let hosts_player = host.player.playing.player().expect("an open player");
+
+        hosts_player
+            .request(Command::Load {
+                items: vec![QueueItem {
+                    id: resonate_engine::unclaimed_id(std::iter::empty()),
+                    location: location(&image.uri).expect("a document"),
+                    span: Some(cut),
+                }],
+                start_at: 0,
+                autoplay: true,
+            })
+            .expect("the cut sent")
+            .wait_for(crate::harness::SETTLED_WITHIN)
+            .expect("the cut loaded");
+        host.settled(|snapshot| snapshot.current.is_some());
+
+        let hosting = Party::host(a_party_at(server.address, "Host")).expect("a host");
+        let code = hosting.shown().code;
+
+        host.player.party_seated(hosting).expect("the host seated");
+        guest
+            .player
+            .party_seated(Party::join(a_party_at(server.address, "Guest"), &code).expect("joins"))
+            .expect("the guest seated");
+
+        let guests_player = guest.player.playing.player().expect("an open player");
+
+        until("the guest to queue the host's cut streamed", || {
+            guests_player
+                .queued()
+                .rows
+                .first()
+                .is_some_and(|row| party_streamed::names(&row.location))
+        });
+
+        let row = guests_player.queued().rows[0].clone();
+        let streaming = Arc::clone(&guest.player.together.streaming);
+
+        let streamed = streaming
+            .held(streamed_row_of(&crate::Track {
+                uri: row.location.to_uri(),
+                ..crate::Track::default()
+            }))
+            .expect("the cut held");
+
+        until("the image to arrive", || streamed.whole());
+
+        let (mut decoder, info) =
+            resonate_codec::Decoder::open_span(&guest.player.sources, &row.location, cut)
+                .expect("the cut opens");
+        let mut block = resonate_core::AudioBuffer::empty(info.spec);
+        let mut heard = 0;
+
+        while decoder.next_block(&mut block).expect("a block decoded")
+            != resonate_codec::DecodeStatus::EndOfStream
+        {
+            heard += block.frames();
+        }
+
+        let mut bytes = Vec::new();
+
+        std::io::Read::read_to_end(&mut streamed.reader(), &mut bytes).expect("the image read");
+
+        assert_eq!(row.span, Some(cut));
+        assert_eq!(heard, 48_000);
+        assert_eq!(bytes, image_bytes);
     }
 
     #[test]
