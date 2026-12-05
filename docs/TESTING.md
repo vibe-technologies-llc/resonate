@@ -82,7 +82,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   on the emulator or an iPhone
 
 ## Device sync
-- [S · 0.20.1] The `sync` fuzz target's seeds hold no bookmark change (wire tag 13)
 
 ## Providers and network
 - [S · blocked: a listener's account] `resonate-ytmusic`'s gated live test (`tests/live.rs`,

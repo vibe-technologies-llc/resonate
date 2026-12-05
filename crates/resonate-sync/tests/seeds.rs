@@ -8,8 +8,8 @@ use std::{
 
 use resonate_core::{Mbid, Recording};
 use resonate_sync::{
-    Bound, Change, DEVICE_BYTES, DeviceId, DeviceNote, Error, FavouriteNote, Held, Listen,
-    Malformed, Platform, SongTags, SpaceId, Stamp, Token,
+    BookmarkBody, BookmarkKey, BookmarkNote, Bound, Change, DEVICE_BYTES, DeviceId, DeviceNote,
+    Error, FavouriteNote, Held, Listen, Malformed, Platform, SongTags, SpaceId, Stamp, Token,
     wire::{
         FromPeer, FromServer, Record, Refusal, SpaceHead, ToPeer, ToServer, decoded_bundle,
         decoded_recordings, encoded_bundle, encoded_recordings,
@@ -54,6 +54,11 @@ const SEEDS: &[Seed] = &[
         fingerprint: 0xecc9_9aad_31d0_ee9f,
     },
     Seed {
+        name: "bundle-bookmarked",
+        kind: Kind::Bundle,
+        fingerprint: 0x4ea5_20bf_a3fd_5583,
+    },
+    Seed {
         name: "bye",
         kind: Kind::ToServer,
         fingerprint: 0xaf63_b94c_8601_b113,
@@ -62,6 +67,11 @@ const SEEDS: &[Seed] = &[
         name: "changes",
         kind: Kind::ToPeer,
         fingerprint: 0xd545_2dda_3085_e538,
+    },
+    Seed {
+        name: "changes-bookmarked",
+        kind: Kind::ToPeer,
+        fingerprint: 0xcd5a_be16_fd49_e0d5,
     },
     Seed {
         name: "changes-whole",
@@ -507,6 +517,26 @@ fn changes() -> Vec<Change> {
             name: "Kitchen".into(),
             platform: Platform::Linux,
             stamp: stamp(),
+        }),
+    ]
+}
+
+fn bookmarks() -> Vec<Change> {
+    vec![
+        Change::Bookmark(BookmarkNote {
+            key: BookmarkKey([10; 16]),
+            stamp: stamp(),
+            body: Some(BookmarkBody {
+                recording: song("Echoes"),
+                length: Duration::from_millis(1_403_000),
+                at: Duration::from_millis(61_250),
+                name: Some("Chorus".into()),
+            }),
+        }),
+        Change::Bookmark(BookmarkNote {
+            key: BookmarkKey([11; 16]),
+            stamp: stamp(),
+            body: None,
         }),
     ]
 }
@@ -959,4 +989,35 @@ fn the_row_list_a_saved_handoff_holds_is_read_as_the_songs_it_names_and_written_
         decoded_recordings(&encoded_recordings(&rows)).expect("the rows decode again"),
         rows
     );
+}
+
+#[test]
+fn the_bookmark_seeds_are_read_as_the_bookmarks_they_carry_one_of_them_tombstoned() {
+    let bundle = SEEDS
+        .iter()
+        .find(|seed| seed.name == "bundle-bookmarked")
+        .expect("the bundle seed");
+    let changes = SEEDS
+        .iter()
+        .find(|seed| seed.name == "changes-bookmarked")
+        .expect("the changes seed");
+
+    let bundled = decoded_bundle(&bytes_of(bundle)).expect("the bundle decodes");
+    let asked = ToPeer::decoded(&bytes_of(changes)).expect("the changes decode");
+
+    assert_eq!(bundled, bookmarks());
+    assert_eq!(
+        asked,
+        ToPeer::Changes {
+            whole: false,
+            changes: bookmarks()
+        }
+    );
+    assert!(matches!(
+        bundled.as_slice(),
+        [
+            Change::Bookmark(BookmarkNote { body: Some(_), .. }),
+            Change::Bookmark(BookmarkNote { body: None, .. })
+        ]
+    ));
 }

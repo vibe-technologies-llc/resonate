@@ -141,7 +141,9 @@ engine, gpui, `ureq`, serde); the binary, the mobile boundary (Android and iOS) 
   an optional name) or none for a tombstone); a build without it skips it as any later tag, and a
   snapshot such a build compacts lacks it, so `owe_queries` owes the bookmarks too
   (`a_bookmark_reads_back_among_its_siblings_under_a_tag_past_every_earlier_builds`,
-  `bookmarks_compacted_away_by_a_build_without_them_are_told_to_the_server_again`).
+  `bookmarks_compacted_away_by_a_build_without_them_are_told_to_the_server_again`); the fuzz seeds
+  `fuzz/seeds/sync/bundle-bookmarked` and `changes-bookmarked` carry one with a body and one tombstoned
+  (`the_bookmark_seeds_are_read_as_the_bookmarks_they_carry_one_of_them_tombstoned`).
 - **A server address of `ws://` or `wss://` runs the same frames over a WebSocket** (`web.rs`, its dialling in `web/device.rs`: TCP,
   TLS through `tokio-rustls` for `wss`, one binary message a frame, at most `LARGEST_FRAME`),
   for a server behind a proxy that carries no UDP (`server.md`). **A plain `ws://` goes only to this
