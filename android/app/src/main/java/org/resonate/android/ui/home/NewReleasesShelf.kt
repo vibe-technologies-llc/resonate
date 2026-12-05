@@ -73,6 +73,7 @@ private fun NewReleaseCard(
         detail = NewReleases.line(release),
         onClick = onOpen,
         modifier = Modifier.width(Shelves.albumWidth).testTag("new-release"),
+        detailLines = NewReleases.detailLinesAt(LocalDensity.current.fontScale),
     ) {
         Box {
             Picture(

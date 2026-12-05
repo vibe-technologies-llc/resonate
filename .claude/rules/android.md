@@ -1858,7 +1858,7 @@ counting them where notifications are not allowed, and marks them told. The swit
 tools' *Look for new releases* (`setting-new-releases`, the `new-releases` preference, on by
 default, beside the metered lookup switch and off with online). Home draws what stands as *New
 releases* below *Artists you play* (`NewReleasesShelf.kt`): each a not-held cover card (the sleeve
-dimmed, `NOT_HELD_COVER_ALPHA`) with the artist, kind and day under the title, a close mark
+dimmed, `NOT_HELD_COVER_ALPHA`) with the artist, kind and day under the title (`NewReleases.detailLinesAt`: three lines at every text size, so the day is never the part cut off), a close mark
 dismissing it, a download mark wanting it (the wants are read again and the download queue told,
 with the *Saved N recordings for later* notice), and the card opening the artist's page
 (`NewReleasesTest`).

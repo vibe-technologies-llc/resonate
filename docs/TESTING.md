@@ -76,10 +76,8 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   manifest's own permissions have never been in the path
 
 ## Mobile catalog
-- [S · 0.21.0] The phones' look for new releases is proved on the host alone (`new_releases.rs`'s
-  tests over a fake MusicBrainz, `NewReleasesTest`, `NewReleasesTests`): neither the *New releases*
-  shelf on Home, Android's notification a release nor the look's hourly round in front has been seen
-  on the emulator or an iPhone
+- [S · 0.21.0] The look for new releases is proved on iOS by the host alone (`NewReleasesTests`):
+  neither the *New releases* shelf on Home nor the notice a release raises has been seen on an iPhone
 
 ## Device sync
 

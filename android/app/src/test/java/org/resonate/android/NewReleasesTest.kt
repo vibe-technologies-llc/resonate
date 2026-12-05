@@ -52,4 +52,11 @@ class NewReleasesTest {
             NewReleases.toldInTheApp(English, listOf(tidal, tidal)),
         )
     }
+
+    @Test
+    fun aCardsDetailHasRoomForTheDayAfterTheArtistAndTheKindAtEveryTextSize() {
+        assertEquals(3, NewReleases.detailLinesAt(1f))
+        assertEquals(3, NewReleases.detailLinesAt(1.3f))
+        assertEquals(3, NewReleases.detailLinesAt(2f))
+    }
 }

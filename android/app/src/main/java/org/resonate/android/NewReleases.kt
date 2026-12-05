@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.NewReleaseFound
 import org.resonate.android.nativecore.NewReleasesLooked
+import org.resonate.android.ui.components.titleLinesAt
 
 object NewReleases {
     const val KEY = "new-releases"
@@ -28,6 +29,7 @@ object NewReleases {
     const val NOTIFICATION = 3
     const val FIRST_LOOK_MS = 2 * 60 * 1_000L
     const val LOOKED_AT_EVERY_MS = 60 * 60 * 1_000L
+    const val DETAIL_LINES = 3
 
     fun mayLook(chosen: Boolean, online: Boolean, foreground: Boolean): Boolean =
         chosen && online && foreground
@@ -35,6 +37,8 @@ object NewReleases {
     fun goesOn(looked: NewReleasesLooked): Boolean = looked.stopped == null
 
     fun waitAfter(looked: Boolean): Long = if (looked) LOOKED_AT_EVERY_MS else FIRST_LOOK_MS
+
+    fun detailLinesAt(fontScale: Float): Int = maxOf(titleLinesAt(fontScale), DETAIL_LINES)
 
     fun line(release: NewReleaseFound): String =
         listOf(release.artist, release.kind, release.released).filter { it.isNotBlank() }.joinToString(" · ")
