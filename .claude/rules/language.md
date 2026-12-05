@@ -1,14 +1,19 @@
 # Language
 
 Every word a listener reads comes out of a catalog, never a literal at the place it is drawn. The
-catalogs speak English and French. English supplies the message signatures and the fallback.
+catalogs speak English, French and Hebrew, Hebrew written right to left. English supplies the
+message signatures and the fallback.
 
 ## The Rust catalog
 
-- **`resonate-words` is the runtime and reaches no workspace crate.** `Language` (`English` and `French`, its
-  `tag`, its `endonym`, which is never translated), `LanguageChoice` (`System` or `Chosen`, the
+- **`resonate-words` is the runtime and reaches no workspace crate.** `Language` (`English`, `French` and `Hebrew`, its
+  `tag`, its `endonym`, which is never translated, and `is_right_to_left`, ICU's direction of the
+  tag), `LanguageChoice` (`System` or `Chosen`, the
   `language` key's type), `negotiated` (the first tag a listener reads whose primary language is
-  spoken here, else English), `speak`/`spoken` (the one process-wide language, an atomic) and
+  spoken here, else English; a withdrawn code is read as the one that replaced it, `WITHDRAWN_TAGS`,
+  since glibc still ships Hebrew as `iw_IL`:
+  `a_hebrew_reader_is_answered_in_hebrew_under_either_of_its_codes`; the `language` key takes only
+  the current tag), `speak`/`spoken` (the one process-wide language, an atomic) and
   `languages_the_listener_reads` (on Unix `LANGUAGE`'s list, passed over under a `C`/`POSIX` or
   absent locale, then the first of `LC_ALL`, `LC_MESSAGES`, `LANG`, each made a tag; on Windows and
   macOS `sys-locale`, since a window started from Finder has no such variable and a terminal's
@@ -48,7 +53,10 @@ catalogs speak English and French. English supplies the message signatures and t
   variables than English's. A tag no `Language` carries fails to compile (`Language::by_tag` is a
   `const fn`). **An unused message is `dead_code`**, so clippy's `-D warnings` refuses dead words.
 - **A count is a Fluent selector, never `if count == 1`**: `{ $count -> [one] … *[other] … }`,
-  English's plural rules from the bundle's locale. **A number a catalog says is grouped and
+  English's plural rules from the bundle's locale. Hebrew's categories are `one`, `two` and
+  `other`, and `intl_pluralrules` (7.0.2) still answers CLDR's older `many` for a round ten above
+  ten, which no catalog names, so it falls to `*[other]`
+  (`a_hebrew_count_is_one_two_or_other_and_a_round_ten_falls_to_other`). **A number a catalog says is grouped and
   separated as the listener's region writes it** (*The region*, below): every bundle's formatter is
   `figures::fluent`, so a `{ $count }` of 12345 reads *12,345*, *12.345* or *1,23,45* and a count
   never needs formatting where it is passed. A number that is not a quantity (a year, a decade, an
@@ -163,7 +171,8 @@ of English reads *12.345 songs* and *13 Nov 2026*. `resonate-words` holds both:
   `run` settles it whatever the subcommand and the window opens on it. The *Language* group
   offers it beside the language (`Setting::Region`, `ResonateApp::region`):
   `RegionTag::OFFERED` is a short list whose grouping or date order differ (en-US, en-GB, de-DE,
-  fr-FR, de-CH, en-IN), each named by its region's endonym (`RegionTag::endonym`, a proper name
+  fr-FR, de-CH, en-IN; he-IL is not among them, grouping as en-US does and ordering dates as en-GB
+  does), each named by its region's endonym (`RegionTag::endonym`, a proper name
   like a language's, never translated); a tag the file names beyond them is drawn by its spelling.
   The note under the choices writes a sample count and date as the region in force writes them.
   `RootView::settle_the_region` settles the choice and refreshes every window, so each figure
@@ -198,14 +207,27 @@ of English reads *12.345 songs* and *13 Nov 2026*. `resonate-words` holds both:
 
 ## Adding a language
 
-A `Language` variant (tag, endonym, `ALL`, `by_tag`); `words/<tag>/` beside every crate's `en/` with
-every area and message; `values-<tag>/strings.xml` on Android; `<tag>.lproj` and
+A `Language` variant (tag, endonym, `ALL`, `by_tag`); `words/<tag>/` beside a crate's `en/` with
+every area and message, which may land a crate at a time, since a crate with no folder for the
+language is said in English (a folder once there must hold every area, `AreaMissing`); `values-<tag>/strings.xml` on Android; `<tag>.lproj` and
 `CFBundleLocalizations` on iOS; the `language` key's man page entry names the tag; the desktop
 entry's and the metainfo's keys and elements in the tag, as the catalog says them; the packages
 install `<tag>/*.1` from the build's output folder under `man/<tag>/man1`. A translated copy of
 the hand-written `resonate-config.toml(5)` in `packaging/<tag>/` is installed by
 `install-manuals.sh` under `man/<tag>/man5`. The Linux recipes and macOS bundle use the same
-installer, and the RPM marks each locale's files with its language.
+installer, and the RPM marks each locale's files with its language (`%lang(he)`).
+
+Hebrew's catalogs so far are `resonate-cli`'s and the small crates' (core, library, analysis,
+server, vault, eq, online, upnp, cast, mpris, sync, signin, listen, coreaudio, discord, ytmusic);
+the window's, the binary's and the phones' follow. They address the listener in no gendered second
+person singular: an action noun for a button, a menu item or a flag's help (*שמירה*, *הוספה לתור*),
+*יש ל…* with an infinitive for an instruction, and the past tense or *שלך*, which are written alike
+for both genders, elsewhere. A one-letter prefix is never glued to a placeable (*בשנת { … }*, not
+*ב{ … }*), a Latin name the catalog writes takes a hyphen (*ב-Resonate*), and no catalog writes a
+direction mark, since the bundle isolates every placeable itself. Proper names, formats, units,
+commands, flags, value spellings and keys stay Latin, and a musical key keeps its letter name
+(*C♯ מינור*). Neither groff nor most terminals reorder mixed text, so a man page or the terminal
+reads a Hebrew line holding a flag in logical order.
 
 The desktop reads direction from the spoken language. Its shell places the sidebar on the right
 for right-to-left text, moves the sidebar border inward, and draws its primary navigation rows

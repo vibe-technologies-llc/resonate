@@ -78,6 +78,8 @@ install -Dm644 "$generated/resonate.fish" %{buildroot}%{_datadir}/fish/vendor_co
 %{_mandir}/man5/resonate-config.toml.5*
 %lang(fr) %{_mandir}/fr/man1/resonate*.1*
 %lang(fr) %{_mandir}/fr/man5/resonate-config.toml.5*
+%lang(he) %{_mandir}/he/man1/resonate*.1*
+%lang(he) %{_mandir}/he/man5/resonate-config.toml.5*
 %{_datadir}/bash-completion/completions/resonate
 %{_datadir}/zsh/site-functions/_resonate
 %{_datadir}/fish/vendor_completions.d/resonate.fish

@@ -180,6 +180,7 @@ const CRATES_AND_THEIR_FEATURES: &[&str] = &[
     "gpui_apple",
     "gpui_macos",
     "id3v2_compression_support",
+    "intl_pluralrules",
     "lock_api",
     "macos_kqueue",
     "miniz_oxide",

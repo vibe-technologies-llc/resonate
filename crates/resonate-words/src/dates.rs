@@ -229,6 +229,24 @@ mod tests {
     }
 
     #[test]
+    fn a_hebrew_date_names_its_month_in_hebrew_on_the_gregorian_calendar() {
+        let dates = in_region("he-IL");
+        let built = dates.built_in(Language::Hebrew);
+        let date = iso(2026, 11, 13).unwrap();
+
+        let full = built
+            .day_month_and_year
+            .as_ref()
+            .unwrap()
+            .format(&date)
+            .to_string();
+        let month = built.month_full.as_ref().unwrap().format(&date).to_string();
+
+        assert_eq!(full, "13 בנוב׳ 2026");
+        assert_eq!(month, "נובמבר");
+    }
+
+    #[test]
     fn the_calendar_stays_gregorian_in_a_region_that_keeps_another() {
         assert!(day_month_year_in("th-TH").contains("2026"));
     }
