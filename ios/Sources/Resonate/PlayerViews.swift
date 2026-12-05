@@ -339,6 +339,7 @@ struct NowPlayingView: View {
                 PlayerScrubber()
                 TransportRow()
                 SleepCountdown()
+                SpeedReading()
                 VolumeRow()
                 PlayerModes(mode: mode, choose: choose)
             }
@@ -404,6 +405,7 @@ struct NowPlayingView: View {
                 .modifier(ControlsTucked(tuck: tuck, applies: tucked))
             if large {
                 SleepCountdown()
+                SpeedReading()
                 VolumeRow()
             }
             PlayerModes(mode: mode, choose: choose)
@@ -1206,6 +1208,71 @@ struct SleepCountdown: View {
     }
 }
 
+struct SpeedChoices: View {
+    static let steps = speedSteps()
+
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        let pace = library.pace
+        if let because = pace.heldBecause {
+            Text(because)
+        }
+        Picker(
+            "player.speed",
+            selection: Binding(get: { pace.chosen }, set: { library.setSpeed($0) })
+        ) {
+            ForEach(Self.steps, id: \.self) { step in
+                Text(Pacing.reading(step)).tag(step)
+            }
+        }
+        .pickerStyle(.inline)
+        Toggle(
+            "player.speed.pitch-follows",
+            isOn: Binding(get: { pace.pitchFollows }, set: { library.setPitchFollowsSpeed($0) })
+        )
+    }
+}
+
+struct SpeedMenu: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        Menu {
+            SpeedChoices()
+        } label: {
+            Label {
+                Text("player.speed")
+                Text(Pacing.reading(library.pace.chosen))
+            } icon: {
+                Image(systemName: "gauge.with.dots.needle.67percent")
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+struct SpeedReading: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        let pace = library.pace
+        if pace.moved {
+            Menu {
+                SpeedChoices()
+            } label: {
+                Label(Pacing.reading(pace.chosen), systemImage: "gauge.with.dots.needle.67percent")
+                    .font(.footnote.monospacedDigit())
+                    .nowPlayingInk()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("player.speed")
+            .accessibilityValue(pace.heldBecause ?? Pacing.reading(pace.chosen))
+            .accessibilityHint("player.speed.hint")
+        }
+    }
+}
+
 struct VolumeRow: View {
     private static let restingHeight: CGFloat = 7
     private static let grabbedHeight: CGFloat = 14
@@ -1713,6 +1780,7 @@ struct PlayerMoreMenu: View {
                 Button("player.sleep-timer", systemImage: library.sleepTimer == nil ? "moon.zzz" : "moon.zzz.fill") {
                     navigation.sleepTimer = true
                 }
+                SpeedMenu()
                 Button("player.zones", systemImage: "hifispeaker.2") { navigation.zones = true }
                 Button("player.equaliser", systemImage: "slider.vertical.3") {
                     navigation.tab = .settings

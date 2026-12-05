@@ -475,6 +475,14 @@
     <string name="player_queue">Queue</string>
     <string name="player_zones_shown">Zones, %1$s shown</string>
     <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_speed_described">Playback speed, %1$s</string>
+    <string name="speed_title">Playback speed</string>
+    <string name="speed_reading">%1$s×</string>
+    <string name="speed_pitch_follows">Pitch follows the speed</string>
+    <string name="speed_pitch_follows_detail">Faster sounds higher, as a tape does</string>
+    <string name="speed_held_party">A listening party plays at normal speed. Yours comes back when you leave.</string>
+    <string name="speed_held_listening_test">A listening test plays at normal speed. Yours comes back when it ends.</string>
+    <string name="speed_held_stream">This output plays the song at its own speed.</string>
     <string name="queue_remove">Remove from queue</string>
     <string name="queue_save_as_playlist">Save queue as playlist</string>
     <string name="queue_title">Queue</string>

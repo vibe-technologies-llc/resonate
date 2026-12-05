@@ -246,6 +246,7 @@ final class Library {
     private(set) var transport = Transport.stopped
     private(set) var shuffled = false
     private(set) var repeatMode = RepeatMode.off
+    private(set) var pace = Pace.normal
     private(set) var sleepTimer: SleepTimer?
     private(set) var playingTrack: Track?
     private(set) var loaded = false
@@ -926,6 +927,8 @@ final class Library {
         let shownRepeat = RepeatMode(engineValue: state?.repeat ?? 0)
         if shuffled != shownShuffle { shuffled = shownShuffle }
         if repeatMode != shownRepeat { repeatMode = shownRepeat }
+        let shownPace = state.map(Pace.init) ?? .normal
+        if pace != shownPace { pace = shownPace }
         if sleepTimer != state?.sleep { sleepTimer = state?.sleep }
         if playingTrack != state?.current {
             let anotherSong = playingTrack?.pictureKey != state?.current?.pictureKey
@@ -1450,6 +1453,14 @@ final class Library {
         guard snapshot?.current?.id == id else { return }
         snapshot?.current?.favourite = favourite
         nowPlaying.favouriteChanged()
+    }
+
+    func setSpeed(_ rate: Double) {
+        request { try $0.setSpeed(rate: rate) }
+    }
+
+    func setPitchFollowsSpeed(_ follows: Bool) {
+        request { try $0.setPitchFollowsSpeed(follows: follows) }
     }
 
     func setVolume(_ level: Float) {

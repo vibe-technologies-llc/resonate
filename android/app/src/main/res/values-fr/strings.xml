@@ -475,6 +475,14 @@
     <string name="player_queue">File d’attente</string>
     <string name="player_zones_shown">Zones, %1$s montrées</string>
     <string name="player_sleep_timer">Temps de sommeil</string>
+    <string name="player_speed_described">Vitesse de lecture, %1$s</string>
+    <string name="speed_title">Vitesse de lecture</string>
+    <string name="speed_reading">%1$s×</string>
+    <string name="speed_pitch_follows">La hauteur suit la vitesse</string>
+    <string name="speed_pitch_follows_detail">Plus vite sonne plus aigu, comme une bande</string>
+    <string name="speed_held_party">Une soirée d’écoute joue à vitesse normale. La vôtre revient quand vous la quittez.</string>
+    <string name="speed_held_listening_test">Un test d’écoute joue à vitesse normale. La vôtre revient à sa fin.</string>
+    <string name="speed_held_stream">Cette sortie joue le morceau à sa propre vitesse.</string>
     <string name="queue_remove">Supprimer la file d’attente</string>
     <string name="queue_save_as_playlist">Enregistrer la file d’attente comme liste de lecture</string>
     <string name="queue_title">File d’attente</string>

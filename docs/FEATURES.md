@@ -4,10 +4,6 @@ Gaps: what is not built, a limit by design, an unsupported format or a behaviour
 reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Android parity
-- [M · 0.20.0] The phones have no playback speed: the engine plays a zone at 0.5× to 2× with the
-  pitch kept or moved (`Command::SetSpeed`, `Command::SetSpeedPitch`), and the desktop offers it on
-  the transport, but the Android boundary passes neither, the Compose player draws no control and
-  `MediaSession` answers no `setPlaybackSpeed`
 - [M · 0.21.0] The phones are never told what a held artist has newly released: the desktop asks
   MusicBrainz now and then (`look_for_new_releases`) and shelves what it finds under Suggestions,
   but the boundary passes neither the look nor the release found, so Android and iOS show no *New
@@ -21,10 +17,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   arrive untouched
 
 ## iOS parity
-- [M · 0.20.0] The phones have no playback speed: the engine plays a zone at 0.5× to 2× with the
-  pitch kept or moved, and the desktop offers it on the transport, but the iOS boundary passes
-  neither, the SwiftUI player draws no control and `MPRemoteCommandCenter`'s
-  `changePlaybackRateCommand` is left off
 - [M · 0.21.0] The phones are never told what a held artist has newly released: the desktop asks
   MusicBrainz now and then (`look_for_new_releases`) and shelves what it finds under Suggestions,
   but the boundary passes neither the look nor the release found, so Android and iOS show no *New

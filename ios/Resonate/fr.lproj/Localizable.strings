@@ -904,6 +904,13 @@
 "player.sleep.pausing-in" = "Pause en %@";
 "player.song-details" = "Détails de la chanson";
 "player.song-menu.hint" = "Aller à l’album ou à l’artiste";
+"player.speed" = "Vitesse de lecture";
+"player.speed.held.listening-test" = "Un test d’écoute joue à vitesse normale. La vôtre revient à sa fin.";
+"player.speed.held.party" = "Une soirée d’écoute joue à vitesse normale. La vôtre revient quand vous la quittez.";
+"player.speed.held.stream" = "Cette sortie joue le morceau à sa propre vitesse.";
+"player.speed.hint" = "Ouvre les vitesses de lecture";
+"player.speed.pitch-follows" = "La hauteur suit la vitesse";
+"player.speed.reading" = "%@×";
 "player.visualizer" = "Visualiseur";
 "player.volume" = "Volume";
 "player.zones" = "Zones";

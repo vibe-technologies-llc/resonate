@@ -1,6 +1,7 @@
 use std::{fmt, io, path::PathBuf, result, time::Duration};
 
 use resonate_core::{
+    Speed,
     abx::TRIALS_AT_MOST,
     eq::{BOOST_AT_MOST_DB, MAX_BANDS},
 };
@@ -372,6 +373,8 @@ pub enum Error {
     ZoneUnnamed,
     #[error("{}", words::errors::first_zone_stays())]
     FirstZoneStays,
+    #[error("{}", words::errors::SpeedOutOfRange { rate: format!("{rate:.2}"), slowest: Speed::SLOWEST.rate().to_string(), fastest: Speed::FASTEST.rate().to_string() }.said())]
+    SpeedOutOfRange { rate: f64 },
     #[error("{}", words::errors::unknown_queue_row(*queue_id))]
     UnknownQueueRow { queue_id: u64 },
     #[error("{}", words::errors::QueueRowOutOfRange { row: *row, rows: *rows }.said())]

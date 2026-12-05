@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
@@ -102,6 +103,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import org.resonate.android.Pace
+import org.resonate.android.Pacing
 import org.resonate.android.R
 import org.resonate.android.marksFavouritesOf
 import org.resonate.android.nativecore.Track
@@ -694,6 +697,9 @@ internal fun PlayerActions(
     val large = rememberLargeText()
     val zonesLabel = zoneShown ?: stringResource(R.string.player_zones)
     val sleepLabel = remaining?.let { clock(it) } ?: stringResource(R.string.player_sleep)
+    val pace = playing?.pace ?: Pace.NORMAL
+    val paceLabel = speedReading(pace.chosen)
+    var pacing by rememberSaveable { mutableStateOf(false) }
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -722,6 +728,16 @@ internal fun PlayerActions(
                 zoneShown?.let { stringResource(R.string.player_zones_shown, it) }
                     ?: stringResource(R.string.player_zones),
         )
+        ActionToggle(
+            Icons.Rounded.Speed,
+            paceLabel,
+            pace.moved,
+            { pacing = true },
+            modifier = Modifier.testTag("player-speed"),
+            description =
+                pace.held?.let { stringResource(Pacing.heldBy(it)) }
+                    ?: stringResource(R.string.player_speed_described, paceLabel),
+        )
         if (playing?.sleep != null) {
             ActionToggle(
                 Icons.Rounded.Bedtime,
@@ -732,6 +748,7 @@ internal fun PlayerActions(
             )
         }
     }
+    if (pacing) SpeedSheet(model, onDismiss = { pacing = false })
 }
 
 @Composable

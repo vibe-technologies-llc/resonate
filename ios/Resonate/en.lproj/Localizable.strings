@@ -904,6 +904,13 @@
 "player.sleep.pausing-in" = "Pausing in %@";
 "player.song-details" = "Song details";
 "player.song-menu.hint" = "Goes to the album or the artist";
+"player.speed" = "Playback speed";
+"player.speed.held.listening-test" = "A listening test plays at normal speed. Yours comes back when it ends.";
+"player.speed.held.party" = "A listening party plays at normal speed. Yours comes back when you leave.";
+"player.speed.held.stream" = "This output plays the song at its own speed.";
+"player.speed.hint" = "Opens the playback speeds";
+"player.speed.pitch-follows" = "Pitch follows the speed";
+"player.speed.reading" = "%@×";
 "player.visualizer" = "Visualizer";
 "player.volume" = "Volume";
 "player.zones" = "Zones";

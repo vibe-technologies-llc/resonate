@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import org.resonate.android.Pace
+import org.resonate.android.Pacing
 import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.SleepTimer
 import org.resonate.android.nativecore.Snapshot
@@ -34,6 +36,7 @@ data class Playing(
     val repeat: Repeat,
     val sleep: SleepTimer?,
     val queueIndex: Int,
+    val pace: Pace = Pace.NORMAL,
 ) {
     val active: Boolean
         get() = transport == Transport.PLAYING || transport == Transport.LOADING
@@ -75,6 +78,7 @@ private fun Snapshot.playing() =
             },
         sleep = sleep,
         queueIndex = queueIndex.toInt(),
+        pace = Pacing.of(this),
     )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -155,6 +159,10 @@ class PlayerViewModel(private val resonate: Resonate) : ViewModel() {
     fun repeat(mode: Repeat) = resonate.playback.repeat(mode)
 
     fun volume(value: Float) = resonate.playback.volume(value)
+
+    fun speed(rate: Double) = library.request { it.setSpeed(rate) }
+
+    fun pitchFollowsSpeed(follows: Boolean) = library.request { it.setPitchFollowsSpeed(follows) }
 
     fun jump(row: Int) = resonate.playback.jump(row)
 

@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
@@ -32,6 +33,7 @@ import org.resonate.android.nativecore.HeardElsewhere
 import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
+import org.resonate.android.nativecore.speedSteps
 
 @UnstableApi
 class RustMediaPlayer(private val context: Context, private val library: LibraryRepository) :
@@ -224,6 +226,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
             .setRepeatMode(value?.repeat?.toInt() ?: Player.REPEAT_MODE_OFF)
             .setShuffleModeEnabled(value?.shuffle ?: false)
             .setVolume(value?.volume ?: 1f)
+            .setPlaybackParameters(Pacing.parameters(value?.let(Pacing::of) ?: Pace.NORMAL))
             .build()
     }
 
@@ -252,6 +255,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
             .setRepeatMode(value?.repeat?.toInt() ?: Player.REPEAT_MODE_OFF)
             .setShuffleModeEnabled(value?.shuffle ?: false)
             .setVolume(value?.volume ?: 1f)
+            .setPlaybackParameters(Pacing.parameters(heard))
             .build()
     }
 
@@ -363,6 +367,15 @@ class RustMediaPlayer(private val context: Context, private val library: Library
         return Futures.immediateVoidFuture()
     }
 
+    override fun handleSetPlaybackParameters(
+        playbackParameters: PlaybackParameters
+    ): ListenableFuture<*> {
+        Pacing.asked(playbackParameters.speed, speedSteps())?.let { rate ->
+            library.request { it.setSpeed(rate) }
+        }
+        return Futures.immediateVoidFuture()
+    }
+
     override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
         library.request { it.setShuffle(shuffleModeEnabled) }
         return Futures.immediateVoidFuture()
@@ -417,9 +430,16 @@ private data class StateKey(
     val volume: Float,
     val current: ULong?,
     val heardElsewhere: HeardKey?,
+    val speedHeard: Double,
+    val pitchFollowsSpeed: Boolean,
 )
 
-private data class HeardKey(val zone: UInt, val transport: Transport, val current: ULong?)
+private data class HeardKey(
+    val zone: UInt,
+    val transport: Transport,
+    val current: ULong?,
+    val speedHeard: Double,
+)
 
 private fun Snapshot?.stateKey() =
     this?.let {
@@ -430,7 +450,11 @@ private fun Snapshot?.stateKey() =
             it.shuffle,
             it.volume,
             it.current?.id,
-            spokenElsewhere()?.let { heard -> HeardKey(heard.zone, heard.transport, heard.current?.id) },
+            spokenElsewhere()?.let { heard ->
+                HeardKey(heard.zone, heard.transport, heard.current?.id, heard.speedHeard)
+            },
+            it.speedHeard,
+            it.pitchFollowsSpeed,
         )
     }
 
@@ -455,6 +479,7 @@ private val HEARD_HERE_COMMANDS =
         Player.COMMAND_SET_REPEAT_MODE,
         Player.COMMAND_SET_SHUFFLE_MODE,
         Player.COMMAND_SET_VOLUME,
+        Player.COMMAND_SET_SPEED_AND_PITCH,
         Player.COMMAND_RELEASE,
     )
 
@@ -476,7 +501,9 @@ private const val POSITION_JUMP_MS = 1_000L
 internal fun positionJumped(before: Snapshot?, after: Snapshot?, elapsedMs: Long): Boolean {
     if (before == null || after == null) return false
 
-    val expected = before.positionMs.toLong() + if (before.playsOrLoads()) elapsedMs else 0L
+    val expected =
+        if (before.playsOrLoads()) Pacing.reached(before.positionMs.toLong(), elapsedMs, before.speedHeard)
+        else before.positionMs.toLong()
     return abs(after.positionMs.toLong() - expected) > POSITION_JUMP_MS
 }
 

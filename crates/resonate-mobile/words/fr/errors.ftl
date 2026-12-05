@@ -97,6 +97,7 @@ closed = le lecteur a été fermé
 no-zone = Il n’y a pas de zone { $zone }
 zone-unnamed = Une zone doit avoir un nom
 first-zone-stays = La première zone reste
+speed-out-of-range = Une vitesse va de { $slowest }× à { $fastest }× celle du morceau, et non { $rate }×
 unknown-queue-row = aucune ligne de queue n’a l’identificateur { $queue_id }
 queue-row-out-of-range = file d’attente { $row } est en dehors d’une file d’attente de { $rows }
 sync = Synchronisation du périphérique ne pouvait pas { $op }

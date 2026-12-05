@@ -54,7 +54,11 @@ func snapshot(
     catalogRevision: UInt64 = 1,
     zone: UInt32 = 1,
     zonesRevision: UInt64 = 0,
-    heardElsewhere: HeardElsewhere? = nil
+    heardElsewhere: HeardElsewhere? = nil,
+    speed: Double = 1,
+    pitchFollowsSpeed: Bool = false,
+    speedHeard: Double = 1,
+    speedHeld: SpeedHold? = nil
 ) -> Snapshot {
     Snapshot(
         transport: transport,
@@ -75,7 +79,11 @@ func snapshot(
         catalogRevision: catalogRevision,
         zone: zone,
         zonesRevision: zonesRevision,
-        heardElsewhere: heardElsewhere
+        heardElsewhere: heardElsewhere,
+        speed: speed,
+        pitchFollowsSpeed: pitchFollowsSpeed,
+        speedHeard: speedHeard,
+        speedHeld: speedHeld
     )
 }
 
@@ -84,13 +92,15 @@ func soundingElsewhere(
     in zone: UInt32 = 2,
     current: Track? = track(9),
     positionMs: UInt64 = 0,
-    durationMs: UInt64 = 200_000
+    durationMs: UInt64 = 200_000,
+    speedHeard: Double = 1
 ) -> HeardElsewhere {
     HeardElsewhere(
         zone: zone,
         transport: transport,
         current: current,
         positionMs: positionMs,
-        durationMs: durationMs
+        durationMs: durationMs,
+        speedHeard: speedHeard
     )
 }

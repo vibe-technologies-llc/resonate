@@ -99,10 +99,11 @@ data class Place(
     val durationMs: Long,
     val moving: Boolean,
     val readAt: Long,
+    val speed: Double = Pacing.NORMAL,
 ) {
     fun now(): Long {
         if (!moving) return positionMs
-        val reached = positionMs + (SystemClock.elapsedRealtime() - readAt)
+        val reached = Pacing.reached(positionMs, SystemClock.elapsedRealtime() - readAt, speed)
         return if (durationMs > 0) reached.coerceAtMost(durationMs) else reached
     }
 }
@@ -428,6 +429,7 @@ class LibraryRepository(private val context: Context) {
                                 durationMs = state.durationMs.toLong(),
                                 moving = state.transport == Transport.PLAYING,
                                 readAt = SystemClock.elapsedRealtime(),
+                                speed = state.speedHeard,
                             )
                         val signature =
                             PollSignature(

@@ -4452,6 +4452,7 @@ mod tests {
                 name: "Kitchen".into(),
                 route: String::new(),
                 volume: resonate_core::Volume::MAX,
+                speed: resonate_core::PlaybackSpeed::NORMAL,
                 renderer: None,
             })
             .expect("a kept zone");

@@ -1111,6 +1111,32 @@ volume preference of its own
 `the_first_zone_reopens_at_the_volume_kept_beside_it_and_full_without_one`,
 `a_catalog_of_before_zones_kept_their_volume_gains_a_full_one_for_each`).
 
+**Each zone plays at a speed of its own, kept beside its volume** (`pacing.rs`, `audio.md`'s *A zone
+plays at a speed*): `set_speed(rate)` takes the rate as a phone's media session hands it (Android's
+`setPlaybackSpeed`, iOS's `changePlaybackRateCommand`), read to the hundredth by `Speed::from_rate` and
+refused outside 0.5 to 2 as `Error::SpeedOutOfRange`, and `set_pitch_follows_speed(follows)` chooses
+`SpeedPitch::Tape` or `Kept`; both send to the zone shown (`Command::SetSpeed`, `SetSpeedPitch`) and
+keep the choice at once (`Catalog::keep_speed`, under the zone's `Keeping` lock and only while the
+zone is listed, as `select_zone_output` keeps its route), so a speed outlives the next start as
+the desktop's `speed` key does. `speed_steps()` is `Speed::STEPS`' rates, the desktop's nine, so a
+front end never keeps its own list. The catalog's step 48 (`ZONES_KEEP_THEIR_SPEED`) gave `zones` a
+`speed` in hundredths (50 to 200, 100 by default) and a `pitch` (0 kept, 1 as a tape, `KeptSpeed`);
+`MobilePlayer::new` starts the first zone's engine at it (`first_zones_speed`) and `zone_opened`
+opens each later zone at its row's (`Opening::speed`)
+(`a_speed_and_its_pitch_reach_the_zone_shown_and_the_snapshot_says_what_is_heard`,
+`each_zone_reopens_at_the_speed_and_pitch_it_was_left_at`,
+`a_catalog_from_before_zones_kept_their_speed_keeps_its_zones_at_the_normal_speed`). **The snapshot
+says what is heard and why a speed is held**: `Snapshot.speed` and `pitch_follows_speed` are the
+zone's `SpeedState::chosen`, `speed_heard` its `heard` (what the position advances at, so a front
+end extrapolates by it), and `speed_held` a `SpeedHold` where `SpeedState::held` is set: `Party`
+where a listening party is seated on the zone (`party_seated_on`), `ListeningTest` while a setting
+test the boundary began runs on it (`Zoned::auditioning`, set by `begin_setting_test` and cleared by
+`end_listening_test`), else `Stream` (a DoP stream or a speed the plan refused). A chosen speed is
+kept through a hold, so the zone plays at it again once the party or the test is over
+(`a_seat_holds_its_zones_speed_and_the_snapshot_says_a_party_holds_it`,
+`a_setting_test_holds_the_speed_at_normal_and_says_so_until_it_ends`). `HeardElsewhere.speed_heard`
+is the other zone's, for a lock screen speaking for it.
+
 **Another device drives every zone, not the zone shown** (`MobilePlayer::driven`, `sync.md`'s *A phone is driven too*): it reaches each through `Zones::send`, and the watch, the save and the front end's poll follow as for a press here.
 
 **A handover to another device is sync's**: the phones already continue another device's queue

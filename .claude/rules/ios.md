@@ -604,8 +604,13 @@ sync seals its records and talks QUIC (TLS) of its own.
   waiting for a device and failed it at the second refusal). `Library.report` tells a
   `SessionRefused` as a plain notice, never the raw error (`playback.session-held`), and owes that
   zone's resume (`InterruptionPolicy.refusedToSound`); the next activation that holds, a listener's
-  play included (`listenerSounded`), resumes what is owed. Now-playing info is written
-  only when the song, transport, artwork, favourite, queue place or count, shuffle or repeat change,
+  play included (`listenerSounded`), resumes what is owed. **The info runs at the speed heard**:
+  `MPNowPlayingInfoPropertyPlaybackRate` is the snapshot's `speed_heard` while playing and 0 otherwise
+  (`NowPlayingShown.playbackRate`, through `NowPlayingSpoken.speedHeard`, the zone heard elsewhere's
+  own while the info speaks for it), so the lock screen's bar moves at 1.5× as the engine plays, and
+  `changePlaybackRateCommand` offers `speed_steps()` as its `supportedPlaybackRates`, sending the rate
+  asked, held within them (`Pacing.asked`), to `set_speed` (`PacingTests`). Now-playing info is written
+  only when the song, transport, artwork, favourite, queue place or count, shuffle, repeat or speed heard change,
   or the position drifts more than 1.5 s from what the written rate predicts (a seek); between
   writes the system extrapolates elapsed time from the rate. Every command answers
   `.noSuchContent` with nothing loaded; next is enabled only before the last row or while the
@@ -653,6 +658,16 @@ sync seals its records and talks QUIC (TLS) of its own.
   keeps the old secret. Every write runs on `Work.inSecrets`, a serial lane, never the main actor: a sync setting and a provider account are shown at once and put back if the write is refused, while a scrobbling account, the AcoustID key and the AudD token show only once written. Plain choices in `UserDefaults` suites named as Android's
   `SharedPreferences` files, with the same keys.
 
+- **The playback speed is a submenu of Now Playing's More menu** (`SpeedMenu`, labelled with the
+  reading of the speed chosen, *1.5×*, written by `Pacing.reading` with the locale's decimal mark) and,
+  while the speed chosen is not 1×, a reading under the transport beside the sleep countdown
+  (`SpeedReading`) that opens the same choices (`SpeedChoices`): the nine `speed_steps()` as an inline
+  picker and *Pitch follows the speed*, a toggle, each sent to the zone shown through
+  `Library.setSpeed` and `setPitchFollowsSpeed`. `Library.pace` is the snapshot's `Pace` (chosen,
+  pitch, heard, held); where `Snapshot.speed_held` names a `SpeedHold` the choices open with the
+  sentence saying why (`Pace.heldBecause`: a listening party, a listening test, an output that plays
+  the song at its own speed) and the reading speaks it, a choice made then kept for after
+  (`mobile.md`'s *Zones*).
 - **Zones are a sheet from Now Playing's More menu** (`ZonesSheet.swift`, `ZonesPresentation`, raised
   from the root and inside the cover as the sleep timer is; `mobile.md`'s *Zones*): each zone a row
   that shows it, saying what it plays (`ZonePlan.line`), with a context menu of *Hand the song over
@@ -2474,7 +2489,7 @@ other status is a failure, a blank write deletes, an update that finds nothing a
 under `AccountStore`; a suite name given to `PlaybackPreferencesStore`, `AccountStore` and
 `DownloadJournal` (a `UserDefaults` is not `Sendable`, so the structs keep the name); the places,
 suites and a count of keychain deletions handed to `Erasure.everything`. `NowPlaying`'s decisions (`InterruptionPolicy`, `SessionRelease`, `CommandAvailability`,
-`NowPlayingShown.rewrites`, `NowPlayingSpoken`, `ZonesHeard`), `BackgroundHold`'s hold, expire and launch machine (`HoldMachine`, which
+`NowPlayingShown.rewrites`, `NowPlayingSpoken`, `ZonesHeard`, `Pacing`), `BackgroundHold`'s hold, expire and launch machine (`HoldMachine`, which
 returns the `HoldEffect`s the class performs) and the sync landing's journal (`LandingJournal`) are
 the module's, the classes only performing what they say. A test lists the suite
 names the sources use and refuses one `Erasure.suites` lacks. A name the module exports can meet a C function of the same name in a file

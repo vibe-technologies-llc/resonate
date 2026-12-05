@@ -884,6 +884,14 @@ impl MobilePlayer {
         drop(left);
     }
 
+    pub(crate) fn party_seated_on(&self, zone: ZoneId) -> bool {
+        self.together
+            .party
+            .lock()
+            .as_ref()
+            .is_some_and(|room| room.zone == zone)
+    }
+
     pub(crate) fn party_following(&self, zone: ZoneId) -> bool {
         self.together
             .party
@@ -1049,6 +1057,25 @@ mod tests {
         assert_eq!(kitchen.id, study.id);
         assert!(harness.player.party_shown().is_none());
         assert!(!harness.player.party_following(kitchen.id));
+    }
+
+    #[test]
+    fn a_seat_holds_its_zones_speed_and_the_snapshot_says_a_party_holds_it() {
+        let harness = crate::harness::Harness::new();
+        let host = Party::host(a_party_nowhere_reached()).expect("a host");
+
+        harness.player.set_speed(1.5).expect("a speed chosen");
+        harness.player.party_seated(host).expect("seated");
+
+        let held = harness.settled(|snapshot| snapshot.speed_held.is_some());
+
+        harness.player.party_leave();
+
+        let free = harness.settled(|snapshot| snapshot.speed_held.is_none());
+
+        assert_eq!(held.speed_held, Some(crate::pacing::SpeedHold::Party));
+        assert_eq!((held.speed, held.speed_heard), (1.5, 1.0));
+        assert_eq!((free.speed, free.speed_heard), (1.5, 1.5));
     }
 
     #[test]

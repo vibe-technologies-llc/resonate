@@ -100,6 +100,7 @@ impl MobilePlayer {
 
         let config = EngineConfig {
             volume: zoning::first_zones_volume(&kept),
+            speed: zoning::first_zones_speed(&kept),
             sink: zoning::first_zones_sink(&kept),
             ..EngineConfig::default()
         };

@@ -36,6 +36,7 @@ mod one_file;
 mod online_tools;
 mod organising;
 mod output;
+mod pacing;
 mod partials;
 mod playback;
 mod playlist_files;
@@ -328,6 +329,14 @@ pub struct Snapshot {
     pub sing_along_heard: bool,
     #[uniffi(default)]
     pub sing_along_refused: Option<singing::SingAlongRefusal>,
+    #[uniffi(default = 1.0)]
+    pub speed: f64,
+    #[uniffi(default = false)]
+    pub pitch_follows_speed: bool,
+    #[uniffi(default = 1.0)]
+    pub speed_heard: f64,
+    #[uniffi(default)]
+    pub speed_held: Option<pacing::SpeedHold>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -647,6 +656,7 @@ impl MobilePlayer {
             .next
             .map_or(0, |next| (next.last() - next.first() + 1) as u32);
         let figures = OutputFigures::of(state.output.as_ref());
+        let pace = self.pace_of(zone, &zoned, state.speed);
         Ok(Snapshot {
             transport: transport_of(state.playback),
             current: heard.current,
@@ -679,6 +689,10 @@ impl MobilePlayer {
             sing_along: state.sing_along.chosen,
             sing_along_heard: state.sing_along.heard,
             sing_along_refused: state.sing_along.refused.map(Into::into),
+            speed: pace.speed,
+            pitch_follows_speed: pace.pitch_follows_speed,
+            speed_heard: pace.speed_heard,
+            speed_held: pace.speed_held,
         })
     }
 

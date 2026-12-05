@@ -817,6 +817,7 @@ mod tests {
             name: "Study".into(),
             route: String::new(),
             volume: Volume::MAX,
+            speed: resonate_core::PlaybackSpeed::NORMAL,
             renderer: Some(KeptRenderer {
                 node: format!("upnp:{UDN}"),
                 name: NAME.to_owned(),

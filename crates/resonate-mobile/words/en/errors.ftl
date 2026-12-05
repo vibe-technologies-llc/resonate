@@ -97,6 +97,7 @@ closed = the player has been closed
 no-zone = There is no zone { $zone }
 zone-unnamed = A zone needs a name
 first-zone-stays = The first zone stays
+speed-out-of-range = A speed is from { $slowest }× to { $fastest }× the song's own, not { $rate }×
 unknown-queue-row = no queue row has the id { $queue_id }
 queue-row-out-of-range = queue row { $row } is outside a queue of { $rows }
 sync = Device sync could not { $op }

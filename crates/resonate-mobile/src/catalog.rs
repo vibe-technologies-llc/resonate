@@ -426,10 +426,16 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     PEAKS_MEASURED_IN_PLAYING_ARE_KEPT,
     STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC,
     ZONES_KEEP_WHETHER_THEY_SING_ALONG,
+    ZONES_KEEP_THEIR_SPEED,
 ];
 
 pub(crate) const ZONES_KEEP_WHETHER_THEY_SING_ALONG: &str = "
 ALTER TABLE zones ADD COLUMN sing_along INTEGER NOT NULL DEFAULT 0 CHECK (sing_along IN (0, 1));
+";
+
+pub(crate) const ZONES_KEEP_THEIR_SPEED: &str = "
+ALTER TABLE zones ADD COLUMN speed INTEGER NOT NULL DEFAULT 100 CHECK (speed BETWEEN 50 AND 200);
+ALTER TABLE zones ADD COLUMN pitch INTEGER NOT NULL DEFAULT 0 CHECK (pitch IN (0, 1));
 ";
 
 pub(crate) const STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC: &str = "
@@ -452,7 +458,7 @@ CREATE TRIGGER documents_forget_the_peak_measured AFTER UPDATE OF size, modified
 
 const REFOLDED_KEY: &str = "refolded_key";
 
-fn refolding_on(connection: &Connection) -> rusqlite::Result<()> {
+pub(crate) fn refolding_on(connection: &Connection) -> rusqlite::Result<()> {
     connection.create_scalar_function(
         REFOLDED_KEY,
         1,
@@ -3212,6 +3218,7 @@ mod tests {
                 name: "Kitchen".into(),
                 route: String::new(),
                 volume: Volume::MAX,
+                speed: resonate_core::PlaybackSpeed::NORMAL,
                 renderer: None,
             })
             .expect("a kept zone");
