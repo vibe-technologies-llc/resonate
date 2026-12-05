@@ -137,7 +137,13 @@ const MIGRATIONS: &[&str] = &[
     A_PLACE_IN_A_SONG_IS_KEPT,
     A_ZONE_KEEPS_ITS_SING_ALONG,
     A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE,
+    TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX,
 ];
+
+const TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX: &str = "
+CREATE INDEX tracks_by_plays_then_album ON tracks(plays DESC, album_id, disc_number, track_number,
+                                                  title_filed COLLATE NOCASE);
+";
 
 const A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE: &str = "
 ALTER TABLE track_studies ADD COLUMN measured_alone INTEGER;
@@ -2180,6 +2186,85 @@ mod tests {
             "{plan:?}"
         );
         assert_eq!(paths, ["/music/large.flac", "/music/small.flac"]);
+    }
+
+    #[test]
+    fn a_catalog_from_before_the_most_played_were_read_off_an_index_keeps_its_rows_and_gains_it() {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX)
+            .expect("the most played index migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO albums (id, title) VALUES (1, 'One'), (2, 'Two');
+                 INSERT INTO tracks (path, title, artist, album_id, track_number, sample_rate, channels, sample_format, codec, file_size, modified, added, seen, plays)
+                      VALUES ('/music/unheard.flac', 'Unheard', 'Ada', 1, 1, 44100, 2, 16, 1, 100, 1, 1, 1, 0),
+                             ('/music/second.flac', 'Second', 'Ada', 2, 2, 44100, 2, 16, 1, 100, 1, 1, 1, 3),
+                             ('/music/first.flac', 'First', 'Ada', 2, 1, 44100, 2, 16, 1, 100, 1, 1, 1, 3);",
+            )
+            .expect("a catalog holding three files");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the most played index migration");
+
+        for order in [
+            "plays DESC, album_id, disc_number, track_number, title_filed COLLATE NOCASE, id",
+            "plays, album_id DESC, disc_number DESC, track_number DESC, \
+             title_filed COLLATE NOCASE DESC, id DESC",
+        ] {
+            let plan: Vec<String> = connection
+                .prepare(&format!(
+                    "EXPLAIN QUERY PLAN SELECT path FROM tracks ORDER BY {order}"
+                ))
+                .and_then(|mut plan| {
+                    plan.query_map([], |row| row.get::<_, String>(3))
+                        .and_then(Iterator::collect)
+                })
+                .expect("a plan");
+
+            assert!(
+                plan.iter()
+                    .any(|step| step.contains("tracks_by_plays_then_album")),
+                "{plan:?}"
+            );
+            assert!(
+                !plan.iter().any(|step| step.contains("TEMP B-TREE")),
+                "{plan:?}"
+            );
+        }
+
+        let paths: Vec<String> = connection
+            .prepare(
+                "SELECT path FROM tracks ORDER BY plays DESC, album_id, disc_number, \
+                 track_number, title_filed COLLATE NOCASE, id",
+            )
+            .and_then(|mut read| {
+                read.query_map([], |row| row.get::<_, String>(0))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the rows");
+
+        assert_eq!(
+            paths,
+            [
+                "/music/first.flac",
+                "/music/second.flac",
+                "/music/unheard.flac"
+            ]
+        );
     }
 
     #[test]

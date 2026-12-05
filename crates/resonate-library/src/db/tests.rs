@@ -522,6 +522,33 @@ fn every_order_the_panes_offer_is_read_off_an_index_either_way_round() {
     }
 }
 
+#[test]
+fn an_order_in_tune_with_no_seed_is_read_off_an_index_either_way_round() {
+    let library = Library::open_in_memory().expect("an in-memory catalog opens");
+
+    for reading in Direction::ALL {
+        let steps = plan(
+            &library,
+            &TrackQuery {
+                sort: SortOrder::InTune,
+                reading,
+                ..TrackQuery::default()
+            },
+        );
+
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.contains("tracks_by_plays_then_album")),
+            "in tune read {reading:?} passes its index by: {steps:?}"
+        );
+        assert!(
+            !steps.iter().any(|step| step.contains(A_TEMPORARY_SORT)),
+            "in tune read {reading:?} sorts the whole table before the limit lands: {steps:?}"
+        );
+    }
+}
+
 fn explained(library: &Library, sql: &str, binds: Vec<Value>) -> Vec<String> {
     library
         .inner
