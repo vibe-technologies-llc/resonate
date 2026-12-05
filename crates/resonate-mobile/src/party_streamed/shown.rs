@@ -20,9 +20,9 @@ use crate::{
 
 const STREAMED_LYRICS_KEY: u64 = 1 << 63;
 
-const ROW_BITS: u32 = 32;
+const INDEX_BITS: u32 = 32;
 
-const ROW_MASK: u64 = (1 << ROW_BITS) - 1;
+const INDEX_MASK: u64 = (1 << INDEX_BITS) - 1;
 
 const EPOCH_MASK: u64 = (1 << 31) - 1;
 
@@ -31,26 +31,32 @@ const EMBEDDED_LYRICS: &str = "embedded";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct StreamedKey {
     epoch: u64,
-    row: u64,
+    index: u64,
 }
 
 impl StreamedKey {
-    fn of(epoch: u64, row: u64) -> Self {
+    fn of(epoch: u64, index: u64) -> Self {
         Self {
             epoch: epoch & EPOCH_MASK,
-            row: row & ROW_MASK,
+            index: index & INDEX_MASK,
         }
     }
 
+    fn revision(self) -> u64 {
+        (self.epoch << INDEX_BITS) | self.index
+    }
+
     fn packed(self) -> u64 {
-        STREAMED_LYRICS_KEY | (self.epoch << ROW_BITS) | self.row
+        STREAMED_LYRICS_KEY | self.revision()
     }
 }
 
 pub(crate) fn streamed_key_of(key: u64) -> Option<StreamedKey> {
+    let revision = key & !STREAMED_LYRICS_KEY;
+
     (key & STREAMED_LYRICS_KEY != 0).then_some(StreamedKey {
-        epoch: (key & !STREAMED_LYRICS_KEY) >> ROW_BITS,
-        row: key & ROW_MASK,
+        epoch: revision >> INDEX_BITS,
+        index: revision & INDEX_MASK,
     })
 }
 
@@ -135,6 +141,21 @@ impl Looked {
 }
 
 impl Streamed {
+    fn index_of(&self, row: u64) -> u64 {
+        let mut indices = self.indices.lock();
+
+        let next = u64::try_from(indices.len()).unwrap_or(u64::MAX);
+
+        *indices.entry(row).or_insert(next)
+    }
+
+    fn row_at(&self, index: u64) -> Option<u64> {
+        self.indices
+            .lock()
+            .iter()
+            .find_map(|(row, at)| (*at == index).then_some(*row))
+    }
+
     fn looked(&self, row: u64) -> Option<(Arc<Looked>, Option<Recording>)> {
         let held = self.songs.lock();
 
@@ -155,18 +176,33 @@ impl Streamed {
 }
 
 impl PartyStreaming {
-    #[cfg(test)]
-    fn lyrics_key_of(&self, row: u64) -> u64 {
-        StreamedKey::of(self.parties.load(Ordering::Acquire), row).packed()
+    pub(super) fn revision_of(&self, row: u64) -> u64 {
+        let epoch = self.parties.load(Ordering::Acquire);
+
+        self.streaming_now().map_or(0, |here| {
+            StreamedKey::of(epoch, here.index_of(row)).revision()
+        })
     }
 
-    fn looked_in(&self, key: StreamedKey) -> Option<(Arc<Looked>, Option<Recording>)> {
-        let now = StreamedKey::of(self.parties.load(Ordering::Acquire), key.row);
+    #[cfg(test)]
+    fn lyrics_key_of(&self, row: u64) -> u64 {
+        STREAMED_LYRICS_KEY | self.revision_of(row)
+    }
+
+    fn row_of(&self, key: StreamedKey) -> Option<u64> {
+        let now = StreamedKey::of(self.parties.load(Ordering::Acquire), key.index);
 
         if now.epoch != key.epoch {
             return None;
         }
-        self.looked_at(key.row)
+        self.streaming_now()?.row_at(key.index)
+    }
+
+    fn looked_in(&self, key: StreamedKey) -> Option<(u64, Arc<Looked>, Option<Recording>)> {
+        let row = self.row_of(key)?;
+        let (looked, recording) = self.looked_at(row)?;
+
+        Some((row, looked, recording))
     }
 
     fn looked_at(&self, row: u64) -> Option<(Arc<Looked>, Option<Recording>)> {
@@ -202,12 +238,12 @@ impl MobilePlayer {
     pub(crate) fn streamed_lyrics(&self, key: StreamedKey, refresh: bool) -> Result<LyricSheet> {
         let packed = key.packed();
         let streaming = self.together.streaming();
-        let Some((looked, recording)) = streaming.looked_in(key) else {
+        let Some((row, looked, recording)) = streaming.looked_in(key) else {
             return Ok(sheet_of(packed, None));
         };
         let _reading = looked.reading.lock();
 
-        self.read_carried(streaming, &looked, key.row);
+        self.read_carried(streaming, &looked, row);
 
         if refresh || !looked.services_asked() {
             match self.ask_the_services(&looked, recording.as_ref()) {
@@ -222,7 +258,7 @@ impl MobilePlayer {
 
     pub(crate) fn streamed_lyrics_nudged(&self, key: StreamedKey, nudge: LyricNudge) -> LyricSheet {
         let packed = key.packed();
-        let Some((looked, _)) = self.together.streaming().looked_in(key) else {
+        let Some((_, looked, _)) = self.together.streaming().looked_in(key) else {
             return sheet_of(packed, None);
         };
         let mut sheets = looked.sheets.lock();
@@ -243,7 +279,7 @@ impl MobilePlayer {
         key: StreamedKey,
         position_ms: u64,
     ) -> Option<LyricFrame> {
-        let (looked, _) = self.together.streaming().looked_in(key)?;
+        let (_, looked, _) = self.together.streaming().looked_in(key)?;
         let held = looked.held()?;
 
         Some(frame_of(&held, Duration::from_millis(position_ms)))
@@ -495,7 +531,8 @@ mod tests {
     }
 
     #[test]
-    fn a_streamed_rows_lyric_key_is_apart_from_every_catalog_id_and_gives_its_party_and_row_back() {
+    fn a_streamed_rows_lyric_key_is_apart_from_every_catalog_id_and_gives_its_party_and_index_back()
+    {
         let key = StreamedKey::of(5, 9).packed();
 
         assert_eq!(key, (1 << 63) | (5 << 32) | 9);
@@ -544,6 +581,45 @@ mod tests {
         );
         assert_eq!(lit.read_at, Some(0));
         assert_eq!(kept.read_at, Some(1));
+    }
+
+    #[test]
+    fn a_real_rows_full_width_hash_finds_its_lyrics_a_nudge_and_a_frame() {
+        let harness = Harness::new();
+        let _here = harness.player.together.streaming().begun();
+        let place = MediaLocation::new(SourceId::local(), "a.flac");
+        let row =
+            resonate_core::QueueStamp::of([(&place, None::<resonate_core::FrameSpan>)]).value();
+
+        assert!(row > u64::from(u32::MAX));
+
+        let location = queued(
+            &harness,
+            row,
+            &a_tagged_flac(&a_cover(), &[("LYRICS", SHEET)]),
+        );
+        let item = QueueItem::whole(TrackId::new(8).expect("an id"), location);
+        let revision = harness
+            .player
+            .together
+            .streaming()
+            .track_of(&item)
+            .art_revision;
+        let key = STREAMED_LYRICS_KEY | revision;
+
+        let sheet = harness.player.lyrics(key, false).expect("the lyrics");
+        let nudged = harness
+            .player
+            .nudge_lyrics(key, LyricNudge::Earlier)
+            .expect("a nudge");
+        let frame = harness
+            .player
+            .kept_lyric_frame(key, 1_500)
+            .expect("a sheet held");
+
+        assert_eq!(sheet.lines.len(), 2);
+        assert_eq!(nudged.timing.ahead_ms, LyricsAhead::STEP_MS);
+        assert_eq!(frame.read_at, Some(0));
     }
 
     #[test]
@@ -655,7 +731,7 @@ mod tests {
 
         let stale = harness
             .player
-            .lyrics(StreamedKey::of(in_first, 3).packed(), false)
+            .lyrics(STREAMED_LYRICS_KEY | in_first, false)
             .expect("an empty sheet");
 
         assert_ne!(in_first, 0);

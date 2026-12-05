@@ -4,9 +4,6 @@ import ResonateNative
 public enum PlayedInPlace {
     public static let streamedPrefix = "party:"
     public static let streamedLyricsKey: UInt64 = 1 << 63
-    public static let streamedRowBits: UInt64 = 32
-    public static let streamedRowMask: UInt64 = (1 << 32) - 1
-    public static let streamedPartyMask: UInt64 = (1 << 31) - 1
 
     public static func streamedRow(of uri: String) -> UInt64? {
         guard uri.hasPrefix(streamedPrefix) else { return nil }
@@ -33,10 +30,7 @@ extension Track {
     public var pictureKey: String { isUncatalogued ? uri : String(id) }
 
     public var lyricsKey: UInt64 {
-        guard isStreamed, let row = PlayedInPlace.streamedRow(of: uri) else { return id }
-        return PlayedInPlace.streamedLyricsKey
-            | ((artRevision & PlayedInPlace.streamedPartyMask) << PlayedInPlace.streamedRowBits)
-            | (row & PlayedInPlace.streamedRowMask)
+        isStreamed ? PlayedInPlace.streamedLyricsKey | artRevision : id
     }
 }
 

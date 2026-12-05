@@ -47,9 +47,9 @@ private func song(
         #expect(track(12).pictureKey == "12")
     }
 
-    @Test func aPartyRowStreamedFromTheHostIsKeyedByItsAddressItsPartyAndItsRow() {
+    @Test func aPartyRowStreamedFromTheHostIsKeyedByItsAddressAndItsRevision() {
         var streamed = servedTrack("party:9.flac", queueId: 4)
-        streamed.artRevision = 5
+        streamed.artRevision = (5 << 32) | 2
 
         #expect(streamed.isStreamed)
         #expect(!streamed.isServed)
@@ -58,7 +58,7 @@ private func song(
         #expect(!track(9).isUncatalogued)
         #expect(!servedTrack("party:soon.flac").isStreamed)
         #expect(streamed.pictureKey == "party:9.flac")
-        let key: UInt64 = (1 << 63) | (5 << 32) | 9
+        let key: UInt64 = (1 << 63) | (5 << 32) | 2
         #expect(streamed.lyricsKey == key)
         #expect(track(9).lyricsKey == 9)
         #expect(servedTrack("subsonic:track/7").lyricsKey == 0)

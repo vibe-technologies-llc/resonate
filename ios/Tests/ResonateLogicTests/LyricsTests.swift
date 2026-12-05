@@ -342,10 +342,11 @@ extension LyricPace {
     @Test func aStreamedRowIsHeardByItsPartyAndRowAndNeverAsACatalogSong() {
         var streamed = track(0)
         streamed.uri = "party:9.flac"
-        streamed.artRevision = 2
+        streamed.artRevision = (2 << 32) | 1
         var another = streamed
         another.uri = "party:10.flac"
-        let key: UInt64 = (1 << 63) | (2 << 32) | 9
+        another.artRevision = (2 << 32) | 2
+        let key: UInt64 = (1 << 63) | (2 << 32) | 1
 
         #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: streamed) == LyricHeard(track: key, playing: true))
         #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: another) == nil)

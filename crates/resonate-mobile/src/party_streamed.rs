@@ -40,6 +40,7 @@ struct Streamed {
     songs: Mutex<BTreeMap<u64, PartyStreamed>>,
     named: Mutex<BTreeMap<u64, Recording>>,
     measured: Mutex<BTreeMap<u64, Measure>>,
+    indices: Mutex<BTreeMap<u64, u64>>,
     looked: Mutex<BTreeMap<u64, Arc<Looked>>>,
     ended: AtomicBool,
 }
@@ -196,8 +197,8 @@ impl PartyStreaming {
     }
 
     pub(crate) fn track_of(&self, item: &QueueItem) -> Track {
-        let named =
-            row_streamed_at(&item.location).and_then(|row| self.streaming_now()?.named(row));
+        let row = row_streamed_at(&item.location);
+        let named = row.and_then(|row| self.streaming_now()?.named(row));
         let track = match named {
             Some(recording) => Track {
                 uri: item.location.to_uri(),
@@ -208,7 +209,7 @@ impl PartyStreaming {
                 duration_ms: recording.length.map_or(0, |length| {
                     u64::try_from(length.as_millis()).unwrap_or(u64::MAX)
                 }),
-                art_revision: self.parties.load(Ordering::Acquire),
+                art_revision: row.map_or(0, |row| self.revision_of(row)),
                 ..Track::default()
             },
             None => Track::gone(&item.location),

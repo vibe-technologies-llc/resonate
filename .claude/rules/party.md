@@ -327,13 +327,16 @@ them (`party_streamed/shown.rs`): `streamed_cover(uri)` probes the row through t
 (never the audio callback; a head not yet arrived waits at most `A_READ_WAITS_AT_MOST`, then answers
 `Error::Decode`, which neither app remembers as a missing cover, so it is asked again the next time
 the cover is drawn) and `lyrics`, `nudge_lyrics`, `lyric_frame` and `kept_lyric_frame` answer a
-streamed row's key (`StreamedKey`: the top bit, the party, the row) from the sheet its embedded
+streamed row's key (`StreamedKey`: the top bit, the party, and the row's index within the party,
+since a row is a full 64-bit stamp that cannot sit beside them) from the sheet its embedded
 lyrics read as, else the lyric services asked by the host's title, artist, album and length, kept in
 memory beside the probe under the party's row and gone with the party. A party counts as
-`PartyStreaming`'s `parties`, which `track_of` reports as the row's `art_revision`, so a front end
-keys a picture and a lyric sheet by it and a row number a later party reuses never shows the earlier
+`PartyStreaming`'s `parties`, and `track_of` reports the party and the row's index as the row's
+`art_revision` (`PartyStreaming::revision_of`), so a front end keys a picture by it and a lyric sheet
+by the top bit set on it and a row number a later party reuses never shows the earlier
 song's (`a_streamed_rows_picture_is_revised_with_each_party_so_a_row_number_never_shows_another_partys_cover`,
 `a_streamed_row_shows_the_cover_and_the_lyrics_its_hosts_file_carries`,
+`a_real_rows_full_width_hash_finds_its_lyrics_a_nudge_and_a_frame`,
 `a_streamed_row_carrying_nothing_or_unreadable_shows_none_and_is_asked_again`). The study is the
   desktop's thread and pass, with no Game Mode to wait out. `ListeningParty.following` is
   `PartyFollowing::InStepStreamed` while the song heard is the host's copy, which Android's and iOS's

@@ -33,9 +33,6 @@ private const val MISSING_COVERS_AT_MOST = 2048
 private const val LARGEST_SIDE = 32768
 private const val STREAMED_PREFIX = "party:"
 private const val STREAMED_LYRICS_KEY = 0x8000_0000_0000_0000uL
-private const val STREAMED_ROW_BITS = 32
-private const val STREAMED_ROW_MASK = 0xFFFF_FFFFuL
-private const val STREAMED_PARTY_MASK = 0x7FFF_FFFFuL
 
 fun isServedUri(uri: String): Boolean = uri.substringBefore(':', "") in SERVED_SCHEMES
 
@@ -52,20 +49,7 @@ val Track.rowKey: ULong
     get() = if (served || streamed) queueId ?: 0uL else id
 
 val Track.lyricsKey: ULong
-    get() =
-        streamedRow(uri)
-            ?.takeIf { streamed }
-            ?.let {
-                STREAMED_LYRICS_KEY or
-                    ((artRevision and STREAMED_PARTY_MASK) shl STREAMED_ROW_BITS) or
-                    (it and STREAMED_ROW_MASK)
-            } ?: id
-
-fun streamedRow(uri: String): ULong? =
-    uri.takeIf { it.startsWith(STREAMED_PREFIX) }
-        ?.removePrefix(STREAMED_PREFIX)
-        ?.substringBefore('.')
-        ?.toULongOrNull()
+    get() = if (streamed) STREAMED_LYRICS_KEY or artRevision else id
 
 fun List<ServedService>.marksFavouritesOf(track: Track): Boolean =
     any { it.scheme == track.uri.substringBefore(':', "") && it.favourites }
