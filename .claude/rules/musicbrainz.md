@@ -48,7 +48,8 @@ and `enrich` still says `OnlineOff`. The phones wrap their `Online` the same way
 **The look for new releases is the one pass that passes over the layers**: a kept answer or the
 export would answer an artist's browse with what was known when it was kept, so
 `online::musicbrainz_itself` hands it a bare `Online` on the background client, `None` while
-`online` is off (`library.md`'s *New releases*).
+`online` is off (`library.md`'s *New releases*). The phones' look does the same: a bare `Online` over
+the shared client's yielding twin, never `Asking::layered_by` (`mobile.md`'s *New releases*).
 
 ## The vocabulary on the wire
 

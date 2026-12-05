@@ -339,6 +339,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
                 said("settings.enrichment.inner.fetch-artwork-automatically"),
                 said("settings.enrichment.inner.only-on-wi-fi"),
                 said("settings.enrichment.inner.metered-connection"),
+                said("settings.enrichment.inner.new-releases"),
                 said("settings.enrichment.inner.look-again-for-missing-covers"),
                 said("settings.enrichment.inner.musicbrainz"),
                 said("settings.enrichment.inner.portraits"),

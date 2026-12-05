@@ -1954,5 +1954,21 @@
 			<string>%lld chansons n’ont pas pu être recompressées</string>
 		</dict>
 	</dict>
+	<key>new-releases.told</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@releases@</string>
+		<key>releases</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld nouvelle sortie des artistes de votre bibliothèque</string>
+			<key>other</key>
+			<string>%lld nouvelles sorties des artistes de votre bibliothèque</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

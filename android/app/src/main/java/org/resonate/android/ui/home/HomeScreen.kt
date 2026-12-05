@@ -126,6 +126,7 @@ private fun HomeFeedList(model: HomeViewModel, empty: Boolean, padding: PaddingV
         val playlists by model.playlists.collectAsStateWithLifecycle()
         val devices by model.devices.collectAsStateWithLifecycle()
         val handoffs by model.handoffs.collectAsStateWithLifecycle()
+        val released by features.newReleases.found.collectAsStateWithLifecycle()
         val feed = rememberCatalogSections(model)
         val newPlaylist = stringResource(R.string.library_new_playlist)
         val seeAll = stringResource(R.string.search_see_all)
@@ -135,6 +136,7 @@ private fun HomeFeedList(model: HomeViewModel, empty: Boolean, padding: PaddingV
                 item("welcome") { WelcomeWords(Modifier.fillMaxWidth()) }
             } else {
                 catalogSections(feed, model, navigator, features, seeAll)
+                newReleases(released, features.newReleases, navigator)
             }
             if (playlists.isNotEmpty() || !empty) {
                 item("playlists-title") {

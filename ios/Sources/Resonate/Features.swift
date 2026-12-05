@@ -55,6 +55,7 @@ final class Features {
     @ObservationIgnored lazy var measured = MeasuredCorrectionState(library: library) { [unowned self] in adopt($0) }
     @ObservationIgnored lazy var listeningTest = ListeningTestState(library: library)
     @ObservationIgnored lazy var together = TogetherState(library: library)
+    @ObservationIgnored lazy var newReleases = NewReleasesState(library: library)
     @ObservationIgnored private lazy var transfers = BackgroundHold(
         name: said("sync.background.fetching"),
         continued: BackgroundHold.transfers,
@@ -240,6 +241,7 @@ final class Features {
             enrichment.foregroundChanged(foreground)
             downloads.foregroundChanged(foreground)
             followLinkedPlaylists()
+            newReleases.follow()
             tapHoldersChanged()
         }
     }
@@ -456,6 +458,7 @@ final class Features {
         syncPolling = Task { [weak self] in await self?.pollSync(native) }
         work({ [weak self] native in try await self?.applySync(native) }, finally: { [weak self] in self?.together.syncSettled() })
         followLinkedPlaylists()
+        newReleases.begin()
         Task { [weak self] in
             await self?.library.forgetMissing()
             await self?.refreshChangedArt(native)
@@ -583,6 +586,7 @@ final class Features {
                 self?.wakeScrobbling()
                 self?.downloads.wantsChanged()
                 self?.followLinkedPlaylists()
+                self?.newReleases.follow()
                 if enabled {
                     self?.enrichment.begin()
                     self?.askOnline()

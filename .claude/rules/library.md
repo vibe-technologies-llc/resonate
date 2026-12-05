@@ -1679,6 +1679,9 @@ group landing and `forget_the_match` clear it), writes each row's `release_track
   toast, and drawn as the *New releases* shelf at the top of Suggestions (`new_release_cell`), each
   cell wanting the release whole or dismissing it. `resonate new` lists them, `--look` runs the pass
   in the terminal, `--want` and `--dismiss` act on one by title (`binary.md`).
+- **The phones weigh a release by the same rules**: `new_since`, `is_new`, `released_on` and
+  `VARIOUS_ARTISTS` are public, so `resonate-mobile`'s look over its document catalog reads what is
+  new as this pass does (`mobile.md`'s *New releases*).
 
 ## Writing the catalog back into the files
 

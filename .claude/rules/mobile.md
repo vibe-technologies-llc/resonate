@@ -380,6 +380,51 @@ its bytes (only what `ImageFormat::sniff` knows), no network
 `a_release_that_becomes_held_is_no_longer_asked_for_and_an_artist_without_an_id_is_never_asked`,
 `a_catalog_of_before_unheld_sleeves_were_kept_keeps_its_discography_and_gains_an_empty_table`).
 
+## New releases
+
+`new_releases.rs` is the phones' half of `library.md`'s *New releases*, over the document catalog,
+weighing what is new by the library's own `new_since`, `is_new` and `released_on`, never a copy of
+them. The step `HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED` made `new_releases_asked` (an artist's
+MusicBrainz id and when it was last asked, in Unix seconds) and `new_releases` (the release group,
+the artist's id and the name it was found under, title, kind, first release date, `found`, and the
+`told`, `offered` and `dismissed` stamps), with no foreign key, since an artist is no row of its own
+here (`a_catalog_from_before_new_releases_were_looked_for_keeps_its_songs_and_asks_each_artist_afresh`).
+
+- **A held artist is an id a visible song carries** (`documents.artist_mbid`), never Various Artists
+  (`VARIOUS_ARTISTS`), due where never asked or asked at least `NEW_RELEASES_ASKED_AGAIN_AFTER` ago,
+  never asked first, then the longest waiting; its name is its profile's, else the one most of its
+  songs carry, so the release opens the artist page that name keys
+  (`an_artist_of_no_song_held_or_various_artists_is_never_asked`,
+  `an_artist_is_asked_again_only_a_day_later_and_then_from_a_month_before_it_was_last_asked`).
+- **`look_for_new_releases` asks at most `ARTISTS_ASKED_AT_ONCE` (8) artists a call** and answers
+  `NewReleasesLooked` (`asked`, `found`, and `stopped`, an `EnrichmentStop`: `None` while artists
+  are still due, so a front end calls again, `Finished` once none is). It asks MusicBrainz itself,
+  never the layered reference (a kept answer would answer with what was known before), over the
+  shared client's yielding twin, gated like every lookup: online off answers `Offline` asking
+  nothing; offline, metered and unreachable end the call with the artist left due; a refusal counts
+  the artist as asked, and a call whose every artist was refused (or `RefusedInARow`) ends `Refused`
+  (`a_look_offline_or_metered_ends_at_once_and_leaves_the_artist_due`,
+  `a_refusal_counts_the_artist_as_asked_and_a_look_refused_whole_ends`,
+  `more_artists_than_one_look_asks_leave_the_look_to_go_on`). A release group is found once, never
+  where a visible song or a matched album (`album_art`) carries it, and after the artists the call
+  asks the Cover Art Archive for the sleeves of up to eight found releases with none held and none
+  asked within `COVERS_ASKED_AGAIN_AFTER`, kept in `unheld_covers` as an artist page's are
+  (`a_new_release_is_asked_for_its_sleeve_once`).
+- **The reads make no request.** `new_releases` lists what stands (not told away, wanted, dismissed
+  or held since: `a_release_found_and_then_held_leaves_the_shelf`), newest first, at most
+  `NEW_RELEASES_LISTED_AT_MOST`, each a `NewReleaseFound` (group, artist, title, kind, `released`
+  worded as the desktop's cell words it, the day in the phone's language and region or the year
+  alone, and `covered`, its sleeve read by `unheld_release_cover`); `new_releases_untold` is what
+  no notice has named, and `tell_of_new_releases(groups)` marks those told, so each is told once
+  (`a_held_artists_new_release_is_found_listed_newest_first_and_told_once`).
+- **`want_new_release(group)` wants it as a phone wants an album**: the group's pressing is read
+  where it was not (`learned_group`, refused with `OnlineOff` while offline), the songs the library
+  lacks (`release_songs_not_held`) are saved as wants and the release is marked offered, answering
+  how many were saved; `dismiss_new_release(group)` takes it off for good
+  (`wanting_a_new_release_wants_the_songs_not_held_and_dismissing_one_takes_it_off_for_good`,
+  `a_release_unread_is_not_wanted_while_offline`). Both phones draw them on Home and look now and
+  then (`android.md`'s *New releases*, `ios.md`'s *New releases*).
+
 ## Re-compressing a song and the songs by size
 
 `recompressing.rs` is the phones' half of `library.md`'s *Re-compressing a FLAC* and *Files by

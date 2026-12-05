@@ -245,6 +245,11 @@ class LibraryFeatures(private val context: Context, private val library: Library
     val enrichOnMetered = MutableStateFlow(settings.getBoolean("enrich-on-metered", false))
     val downloadOnMetered = MutableStateFlow(StoredChoices.downloadOnMetered(settings::storedFlag))
     val downloadsWaitOnTheMeter = MutableStateFlow(false)
+    val newReleases =
+        NewReleasesLook(context, library, settings, scope, online, shown) { native ->
+            refreshWanted(native)
+            downloads.wantsChanged()
+        }
     val served =
         Served(library, scope, online, providerAccounts, hostedServices) { minted ->
             changeAccounts { it.deviceMinted(minted) }
@@ -509,6 +514,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         work { historyForgotten(aged(it, kept)) }
         served.begin(native)
         releases.begin(native)
+        newReleases.begin()
         enrichment.initialize(online.value)
         downloads.recover(native)
         settings.getString("unfinished-sync-landing", null)?.let { value ->

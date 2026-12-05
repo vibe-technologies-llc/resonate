@@ -150,6 +150,7 @@ enum class Setting(
             R.string.settings_inner_only_on_wi_fi,
             R.string.settings_inner_refresh_artwork_and_details,
             R.string.settings_inner_look_again_for_missing_covers,
+            R.string.settings_inner_new_releases,
             R.string.settings_inner_lyrics,
             R.string.settings_inner_acoustid_key,
             R.string.settings_inner_recent_searches,

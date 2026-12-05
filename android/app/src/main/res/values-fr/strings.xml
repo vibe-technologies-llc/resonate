@@ -2583,4 +2583,15 @@
         <item quantity="one">l\'original qui n\'a pas pu être remis est gardé dans le stockage de l\'appli sous %1$s</item>
         <item quantity="other">les originaux qui n\'ont pas pu être remis sont gardés dans le stockage de l\'appli sous %1$s</item>
     </plurals>
+    <string name="new_releases_title">Nouvelles sorties</string>
+    <string name="new_releases_told_title">Nouveau de %1$s</string>
+    <plurals name="new_releases_found">
+        <item quantity="one">%1$d nouvelle sortie des artistes de votre bibliothèque</item>
+        <item quantity="other">%1$d nouvelles sorties des artistes de votre bibliothèque</item>
+    </plurals>
+    <string name="new_releases_want">Garder %1$s pour plus tard</string>
+    <string name="new_releases_dismiss">Écarter %1$s</string>
+    <string name="tools_new_releases">Chercher les nouvelles sorties</string>
+    <string name="tools_new_releases_detail">Demander de temps en temps à MusicBrainz ce que les artistes de votre bibliothèque ont sorti, et vous prévenir une fois pour chaque sortie</string>
+    <string name="settings_inner_new_releases">Chercher les nouvelles sorties</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SignalCellularAlt
@@ -72,6 +73,7 @@ class LibraryToolsViewModel(private val resonate: Resonate) : ViewModel() {
     val automatic = enrichment.automatic
     val unmeteredOnly = enrichment.unmeteredOnly
     val enrichOnMetered = features.enrichOnMetered
+    val newReleases = features.newReleases.chosen
     val status = enrichment.status
     val coversAskedAgain = enrichment.coversAskedAgain
     val recognitionKey = features.recognitionKey
@@ -103,6 +105,8 @@ class LibraryToolsViewModel(private val resonate: Resonate) : ViewModel() {
     }
 
     fun setEnrichOnMetered(enabled: Boolean) = features.setEnrichOnMetered(enabled)
+
+    fun setNewReleases(enabled: Boolean) = features.newReleases.choose(enabled)
 
     fun refreshAll() {
         enrichment.refresh()
@@ -150,6 +154,7 @@ fun LibraryToolsScreen() {
     val automatic by model.automatic.collectAsStateWithLifecycle()
     val unmeteredOnly by model.unmeteredOnly.collectAsStateWithLifecycle()
     val enrichOnMetered by model.enrichOnMetered.collectAsStateWithLifecycle()
+    val newReleases by model.newReleases.collectAsStateWithLifecycle()
     val status by model.status.collectAsStateWithLifecycle()
     val covers by model.coversAskedAgain.collectAsStateWithLifecycle()
     val storedKey by model.recognitionKey.collectAsStateWithLifecycle()
@@ -209,6 +214,17 @@ fun LibraryToolsScreen() {
                     onCheckedChange = model::setEnrichOnMetered,
                     enabled = online,
                     modifier = Modifier.testTag("setting-enrich-on-metered"),
+                )
+            }
+            item(key = "new-releases") {
+                SwitchRow(
+                    title = stringResource(R.string.tools_new_releases),
+                    icon = Icons.Rounded.NewReleases,
+                    supporting = stringResource(R.string.tools_new_releases_detail),
+                    checked = newReleases,
+                    onCheckedChange = model::setNewReleases,
+                    enabled = online,
+                    modifier = Modifier.testTag("setting-new-releases"),
                 )
             }
             item(key = "status") {

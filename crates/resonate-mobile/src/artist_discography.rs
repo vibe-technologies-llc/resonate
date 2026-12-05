@@ -319,7 +319,7 @@ impl Catalog {
             .map_err(read_error)
     }
 
-    fn group_is_read(connection: &Connection, group: &str) -> Result<bool> {
+    pub(crate) fn group_is_read(connection: &Connection, group: &str) -> Result<bool> {
         connection
             .query_row(GROUP_IS_READ, [group], |row| row.get(0))
             .map_err(read_error)
@@ -558,7 +558,7 @@ impl Catalog {
         Ok(due)
     }
 
-    fn keep_unheld_cover(&self, group: &Mbid, art: Option<&CoverArt>) -> Result<()> {
+    pub(crate) fn keep_unheld_cover(&self, group: &Mbid, art: Option<&CoverArt>) -> Result<()> {
         self.0
             .lock()
             .execute(
@@ -631,7 +631,7 @@ fn learned_discography(
     Ok(catalog.keep_discography(&artist, &releases)? > 0)
 }
 
-fn learned_group(
+pub(crate) fn learned_group(
     catalog: &Catalog,
     group: &str,
     mut asked: impl FnMut(&Mbid) -> resonate_library::Result<Vec<Release>>,

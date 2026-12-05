@@ -814,7 +814,7 @@ struct ArtistView: View {
                                     openRelease = release
                                 } label: {
                                     VStack(alignment: .leading) {
-                                        UnheldSleeve(release: release, edge: albumEdge)
+                                        UnheldSleeve(group: release.group, covered: release.covered, edge: albumEdge)
                                         Text(release.title)
                                             .font(.subheadline.weight(.medium))
                                             .foregroundStyle(.secondary)
@@ -978,7 +978,8 @@ final class UnheldSleeves: @unchecked Sendable {
 struct UnheldSleeve: View {
     @Environment(Library.self) private var library
     @Environment(\.displayScale) private var displayScale
-    let release: ReleaseNotHeld
+    let group: String
+    let covered: Bool
     let edge: CGFloat
     @State private var picture: UIImage?
 
@@ -998,12 +999,12 @@ struct UnheldSleeve: View {
                     .frame(width: edge, height: edge)
             }
         }
-        .task(id: "\(release.group):\(release.covered)") {
-            guard release.covered, let native = try? await library.player() else {
+        .task(id: "\(group):\(covered)") {
+            guard covered, let native = try? await library.player() else {
                 picture = nil
                 return
             }
-            let group = release.group
+            let group = self.group
             let pixels = Int((edge * displayScale).rounded(.up))
             let name = UnheldSleeves.name(of: group, edge: pixels)
             if let kept = UnheldSleeves.shared.picture(named: name) {

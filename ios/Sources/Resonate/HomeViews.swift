@@ -92,6 +92,7 @@ private struct HomeCatalogSections: View {
             HomeRecentlyAdded(albums: feed.recent)
         }
         HomePlayedArtists(artists: feed.artists)
+        HomeNewReleases()
     }
 }
 

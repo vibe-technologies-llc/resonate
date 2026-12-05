@@ -1522,6 +1522,26 @@ adds *Keep as a playlist that fills itself* to its `CollectionMenu` (`keeping`, 
 over `keep_search_as_playlist`), a disabled *Kept as a playlist* once a playlist fills itself from the same search.
 A card on a shelf is a cover cell as an album's is (the mosaic at the shelves' 10 pt corner, no shadow under it), and no symbol is a sparkle or a wand: Suggestions is a stack (`square.stack`), *Never heard* `play.slash`.
 
+## New releases
+
+**The phone looks for what the held artists have newly released** (`NewReleasesState` in
+`NewReleases.swift`, `Features.newReleases`, over `mobile.md`'s *New releases*). It begins with the
+player and follows as the linked playlists do: while the look is chosen, online is on and the app is
+in front (`NewReleasesPace.mayLook`, `ResonateLogic`) a task waits `NewReleasesPace.firstLook` (two
+minutes), calls `look_for_new_releases` on `Work.aside` until it answers a `stopped`
+(`NewReleasesPace.goesOn`), and looks again `NewReleasesPace.lookEvery` (an hour) later; going to the
+background, offline or switching it off cancels it, and coming forward begins it again. After a look
+it reads `new_releases_untold` and tells them in one notice (`NewReleasesWords.told`: *New from* the
+artist and the title for one, a count for several), the app raising no system notification
+elsewhere, and marks them told. The switch is *Look for new releases* in `EnrichmentSection` (the
+`new-releases` key of the `library-features` suite, on by default). Home draws what stands as *New
+releases* after *Artists you play* (`HomeNewReleases`, `NewReleaseViews.swift`): each card the
+release's sleeve (`UnheldSleeve`, which takes a release group and whether a sleeve is held, as an
+artist page's releases not held use it) over the title and the artist, kind and day
+(`NewReleasesWords.line`), opening the artist's page, with *Save for later* (`want_new_release`, the
+wants read again and the download queue told) and *Dismiss* as buttons and in its context menu
+(`NewReleasesTests`).
+
 ## Search
 
 - **The library is searched in Rust, never filtered in Swift.** `SearchModel` (`SearchModel.swift`;

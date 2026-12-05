@@ -33,6 +33,7 @@ mod loves;
 mod lyrics;
 mod measurement;
 mod mixes;
+mod new_releases;
 mod offering;
 mod one_file;
 mod online_tools;

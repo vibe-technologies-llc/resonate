@@ -205,7 +205,7 @@ fn ask_each(
     Ok(())
 }
 
-pub(crate) fn new_since(asked_before: Option<SystemTime>, asked_at: SystemTime) -> CivilDate {
+pub fn new_since(asked_before: Option<SystemTime>, asked_at: SystemTime) -> CivilDate {
     let last = asked_before.unwrap_or(asked_at);
 
     CivilDate::at(
@@ -214,7 +214,7 @@ pub(crate) fn new_since(asked_before: Option<SystemTime>, asked_at: SystemTime) 
     )
 }
 
-pub(crate) fn is_new(release: &ArtistRelease, since: CivilDate) -> bool {
+pub fn is_new(release: &ArtistRelease, since: CivilDate) -> bool {
     worth_keeping(release)
         && release
             .first_released
@@ -234,7 +234,7 @@ fn earliest_day(date: &str) -> Option<CivilDate> {
     whole.then_some(CivilDate { year, month, day })
 }
 
-fn released_on(date: &str) -> Option<CivilDate> {
+pub fn released_on(date: &str) -> Option<CivilDate> {
     (date.trim().len() == "yyyy-mm-dd".len())
         .then(|| earliest_day(date))
         .flatten()

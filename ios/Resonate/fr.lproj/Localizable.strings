@@ -1975,3 +1975,10 @@
 "storage.told.apart" = " ; ";
 "storage.told.stopped" = "Arrêté : %@";
 "storage.told.first-failure" = "%@. La première : %@";
+"new-releases.title" = "Nouvelles sorties";
+"new-releases.told.one" = "Nouveau de %@ : %@";
+"new-releases.want" = "Garder %@ pour plus tard";
+"new-releases.dismiss" = "Écarter %@";
+"enrichment.new-releases" = "Chercher les nouvelles sorties";
+"enrichment.new-releases.detail" = "Demander de temps en temps à MusicBrainz ce que les artistes de votre bibliothèque ont sorti, et vous prévenir une fois pour chaque sortie";
+"settings.enrichment.inner.new-releases" = "Chercher les nouvelles sorties";

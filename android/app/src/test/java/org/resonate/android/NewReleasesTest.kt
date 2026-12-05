@@ -1,0 +1,55 @@
+package org.resonate.android
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.resonate.android.nativecore.EnrichmentStop
+import org.resonate.android.nativecore.NewReleaseFound
+import org.resonate.android.nativecore.NewReleasesLooked
+
+class NewReleasesTest {
+    private val tidal =
+        NewReleaseFound(
+            group = "55555555-5555-4555-8555-555555555555",
+            artist = "The band",
+            title = "Tidal",
+            kind = "Album",
+            released = "Nov 20, 2026",
+            covered = false,
+        )
+
+    @Test
+    fun theLookRunsOnlyWhileChosenOnlineAndInFront() {
+        assertTrue(NewReleases.mayLook(chosen = true, online = true, foreground = true))
+        assertFalse(NewReleases.mayLook(chosen = false, online = true, foreground = true))
+        assertFalse(NewReleases.mayLook(chosen = true, online = false, foreground = true))
+        assertFalse(NewReleases.mayLook(chosen = true, online = true, foreground = false))
+    }
+
+    @Test
+    fun aLookGoesOnUntilTheBoundarySaysWhyItStopped() {
+        assertTrue(NewReleases.goesOn(NewReleasesLooked(8u, 1u, null)))
+        assertFalse(NewReleases.goesOn(NewReleasesLooked(3u, 0u, EnrichmentStop.FINISHED)))
+        assertFalse(NewReleases.goesOn(NewReleasesLooked(0u, 0u, EnrichmentStop.METERED)))
+    }
+
+    @Test
+    fun aLookIsAskedAgainAnHourAfterItRanAndSoonAfterOneThatCouldNotRun() {
+        assertEquals(NewReleases.LOOKED_AT_EVERY_MS, NewReleases.waitAfter(looked = true))
+        assertEquals(NewReleases.FIRST_LOOK_MS, NewReleases.waitAfter(looked = false))
+    }
+
+    @Test
+    fun aReleaseIsToldByItsArtistItsTitleItsKindAndItsDay() {
+        assertEquals("New from The band", NewReleases.toldTitle(English, tidal))
+        assertEquals("Tidal · Album · Nov 20, 2026", NewReleases.toldText(tidal))
+        assertEquals("The band · Album · Nov 20, 2026", NewReleases.line(tidal))
+        assertEquals("Tidal", NewReleases.toldText(tidal.copy(kind = "", released = "")))
+        assertEquals("1 new release from the artists you hold", NewReleases.toldInTheApp(English, listOf(tidal)))
+        assertEquals(
+            "2 new releases from the artists you hold",
+            NewReleases.toldInTheApp(English, listOf(tidal, tidal)),
+        )
+    }
+}

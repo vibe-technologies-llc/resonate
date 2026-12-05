@@ -429,6 +429,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     ZONES_KEEP_THEIR_SPEED,
     STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE,
     PLACES_IN_A_SONG_ARE_KEPT,
+    HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED,
 ];
 
 pub(crate) const STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE: &str = "
@@ -444,6 +445,25 @@ CREATE TABLE bookmarks (
     made  INTEGER NOT NULL DEFAULT (unixepoch())
 ) STRICT;
 CREATE INDEX bookmarks_by_track ON bookmarks(track, at_ms);
+";
+
+pub(crate) const HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED: &str = "
+CREATE TABLE new_releases_asked (
+    artist TEXT PRIMARY KEY,
+    asked  INTEGER NOT NULL
+) STRICT;
+CREATE TABLE new_releases (
+    release_group  TEXT PRIMARY KEY,
+    artist         TEXT NOT NULL,
+    artist_name    TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    kind           TEXT NOT NULL,
+    first_released TEXT NOT NULL,
+    found          INTEGER NOT NULL,
+    told           INTEGER,
+    offered        INTEGER,
+    dismissed      INTEGER
+) STRICT;
 ";
 
 pub(crate) const ZONES_KEEP_WHETHER_THEY_SING_ALONG: &str = "

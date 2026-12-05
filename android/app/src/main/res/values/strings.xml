@@ -2584,4 +2584,15 @@
         <item quantity="one">the original that could not be put back is kept in the app\'s storage as %1$s</item>
         <item quantity="other">the originals that could not be put back are kept in the app\'s storage as %1$s</item>
     </plurals>
+    <string name="new_releases_title">New releases</string>
+    <string name="new_releases_told_title">New from %1$s</string>
+    <plurals name="new_releases_found">
+        <item quantity="one">%1$d new release from the artists you hold</item>
+        <item quantity="other">%1$d new releases from the artists you hold</item>
+    </plurals>
+    <string name="new_releases_want">Save %1$s for later</string>
+    <string name="new_releases_dismiss">Dismiss %1$s</string>
+    <string name="tools_new_releases">Look for new releases</string>
+    <string name="tools_new_releases_detail">Ask MusicBrainz now and then what the artists you hold have released, and tell you of each once</string>
+    <string name="settings_inner_new_releases">Look for new releases</string>
 </resources>

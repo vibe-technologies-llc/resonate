@@ -1836,6 +1836,26 @@ dismisses that version for good (`update-dismissed`), and a later version is tol
 (`NewerReleases.shown`, `newerReleasesAreLookedForUnlessTurnedOff`). Turning the switch off hides
 the row and asks nothing more. iOS reaches the same call and shows nothing yet.
 
+### New releases
+
+**The phone looks for what the held artists have newly released** (`NewReleases.kt`, over
+`mobile.md`'s *New releases*). `NewReleasesLook`, begun with the rest of `LibraryFeatures` once the
+engine opens, waits `FIRST_LOOK_MS` (two minutes) and then, while the look is chosen, online is on
+and the app is in front (`NewReleases.mayLook`), calls `look_for_new_releases` until it answers a
+`stopped` (`NewReleases.goesOn`), each call holding the engine only for itself, and looks again
+`LOOKED_AT_EVERY_MS` (an hour) later, or two minutes later where it could not look
+(`NewReleases.waitAfter`). After a look it reads `new_releases_untold`, raises one notification a
+release on the `new-releases` channel (*New from* the artist, the title, kind and day; tagged by
+the release group, so wanting or dismissing it takes the notification down), or one in-app notice
+counting them where notifications are not allowed, and marks them told. The switch is Library
+tools' *Look for new releases* (`setting-new-releases`, the `new-releases` preference, on by
+default, beside the metered lookup switch and off with online). Home draws what stands as *New
+releases* below *Artists you play* (`NewReleasesShelf.kt`): each a not-held cover card (the sleeve
+dimmed, `NOT_HELD_COVER_ALPHA`) with the artist, kind and day under the title, a close mark
+dismissing it, a download mark wanting it (the wants are read again and the download queue told,
+with the *Saved N recordings for later* notice), and the card opening the artist's page
+(`NewReleasesTest`).
+
 ## Services played in place
 
 **The Server page browses and plays every service that plays in place** (Subsonic, Jellyfin or Emby, TIDAL,
