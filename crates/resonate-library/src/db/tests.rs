@@ -19,8 +19,8 @@ use super::{
     ordered::{album_order_by, artist_order_by, order_by, track_order},
     searched::{self, Infix, listing, matching_tracks, scoped, sought},
     statements::{
-        ALBUMS_NOT_HELD_BY_AN_ARTIST, IDS_READ_AT_ONCE, MISSING_FROM_AN_ARTISTS_ALBUMS,
-        UNHELD_IN_ORDER, UNHELD_RELEASES,
+        ALBUMS_NOT_HELD_BY_AN_ARTIST, FEEL_OF_THE_ROW, FELT_AS, IDS_READ_AT_ONCE,
+        MISSING_FROM_AN_ARTISTS_ALBUMS, UNHELD_IN_ORDER, UNHELD_RELEASES,
     },
     *,
 };
@@ -546,6 +546,134 @@ fn an_order_in_tune_with_no_seed_is_read_off_an_index_either_way_round() {
             !steps.iter().any(|step| step.contains(A_TEMPORARY_SORT)),
             "in tune read {reading:?} sorts the whole table before the limit lands: {steps:?}"
         );
+    }
+}
+
+const FELT_AS_EACH_ROW_WAS_PROBED: &str =
+    "EXISTS (SELECT 1 FROM track_studies s WHERE s.track_id = tracks.id AND ";
+
+const FEEL_OF_THE_ROW_OFF_ITS_STUDY: &str = "FROM track_studies s WHERE s.track_id = tracks.id";
+
+const FELT_ROWS: usize = 60;
+
+const ASKED_OF_THE_FEEL: [&str; 14] = [
+    "key:8A",
+    "key:~8A",
+    "-key:8A",
+    "-key:~8A",
+    "bpm:~124",
+    "-bpm:~124",
+    "bpm:120..130",
+    "-bpm:>130",
+    "energy:>=7",
+    "-energy:<=4",
+    "key:~8A bpm:~124",
+    "key:~8A or -bpm:~124",
+    "key:~3B -energy:..3",
+    "-key:~8A or bpm:~90 energy:5..8",
+];
+
+fn felt_and_not(library: &Library) {
+    let mut sql = String::from(
+        "INSERT INTO roots (id, path) VALUES (1, '/music');
+         INSERT INTO albums (id, title) VALUES (1, 'One'), (2, 'Two'), (3, 'Three');",
+    );
+
+    for row in 0..FELT_ROWS {
+        let album = match row % 4 {
+            0 => "NULL".to_owned(),
+            held => held.to_string(),
+        };
+        let key = match row % 7 {
+            0 => "NULL".to_owned(),
+            _ => ((row * 5) % 24).to_string(),
+        };
+        let tempo = match row % 9 {
+            0 => "NULL".to_owned(),
+            _ => format!("{:.1}", 58.0 + ((row * 37) % 190) as f64 + 0.4),
+        };
+        let energy = match row % 6 {
+            0 => "NULL".to_owned(),
+            _ => format!("{:.2}", ((row * 13) % 100) as f64 / 100.0),
+        };
+
+        sql.push_str(&format!(
+            "INSERT INTO tracks (root_id, path, title, artist, album_id, track_number, sample_rate,
+                                 channels, sample_format, codec, file_size, modified, added, seen,
+                                 plays)
+             VALUES (1, '/music/{row:02}', 'Song {}', 'Band', {album}, {}, 44100, 2, 1, 1, 0, 0,
+                     5, 0, {});",
+            row % 11,
+            row % 5,
+            row % 3,
+        ));
+        if row % 10 != 0 {
+            sql.push_str(&format!(
+                "INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
+                                            true_peak, clipped, mono_as_stereo, print,
+                                            felt_under, musical_key, tempo, energy)
+                 SELECT id, 1, 1, 'genuine', 0.9, 0.2, 0.9, 0, 0, 'AQAA', 1, {key}, {tempo},
+                        {energy}
+                   FROM tracks WHERE path = '/music/{row:02}';"
+            ));
+        }
+    }
+    run(library, &sql);
+}
+
+fn ids_read(library: &Library, sql: &str, binds: Vec<Value>) -> Vec<TrackId> {
+    ids(&collect(&library.inner, sql, binds).expect("the listing reads"))
+}
+
+#[test]
+fn a_term_of_the_feel_narrows_and_orders_off_its_index_as_each_row_probed_did() {
+    let library = Library::open_in_memory().expect("an in-memory catalog opens");
+
+    felt_and_not(&library);
+
+    for text in ASKED_OF_THE_FEEL {
+        for sort in [SortOrder::Title, SortOrder::InTune] {
+            for reading in Direction::ALL {
+                let query = TrackQuery {
+                    text: Some(text.to_owned()),
+                    sort,
+                    reading,
+                    ..TrackQuery::default()
+                };
+                let (sql, binds) = listing(&query, None, MusicFilters::default())
+                    .expect("a listing of the feel is scoped");
+                let probed = sql
+                    .replace(FELT_AS, FELT_AS_EACH_ROW_WAS_PROBED)
+                    .replace(FEEL_OF_THE_ROW, FEEL_OF_THE_ROW_OFF_ITS_STUDY);
+
+                let read = ids_read(&library, &sql, binds.clone());
+                let as_probed = ids_read(&library, &probed, binds);
+                let steps = plan(&library, &query);
+
+                assert!(sql.contains(FELT_AS), "{text} narrows by the feel: {sql}");
+                assert!(!probed.contains("track_studies_by_feel"), "{probed}");
+                assert!(
+                    !read.is_empty() && read.len() < FELT_ROWS,
+                    "{text} narrows the catalog to some of it: {read:?}"
+                );
+                assert_eq!(
+                    read, as_probed,
+                    "{text} {sort:?} read {reading:?} answers as each row probed did"
+                );
+                assert!(
+                    steps
+                        .iter()
+                        .any(|step| step.contains("COVERING INDEX track_studies_by_feel")),
+                    "{text} {sort:?} read {reading:?} passes the feel's index by: {steps:?}"
+                );
+                assert!(
+                    !steps
+                        .iter()
+                        .any(|step| step.contains("SCAN s") && !step.contains("COVERING INDEX")),
+                    "{text} {sort:?} read {reading:?} walks every study: {steps:?}"
+                );
+            }
+        }
     }
 }
 

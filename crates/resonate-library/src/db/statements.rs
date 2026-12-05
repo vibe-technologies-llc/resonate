@@ -16,8 +16,23 @@ pub(super) fn studied_as(column: &str, value: &str) -> String {
     )
 }
 
+macro_rules! studies_by_feel {
+    () => {
+        "track_studies s INDEXED BY track_studies_by_feel"
+    };
+}
+
+pub(super) const FELT_AS: &str = concat!(
+    "tracks.id IN (SELECT s.track_id FROM ",
+    studies_by_feel!(),
+    " WHERE "
+);
+
+pub(super) const FEEL_OF_THE_ROW: &str =
+    concat!("FROM ", studies_by_feel!(), " WHERE s.track_id = tracks.id");
+
 pub(super) fn felt_as(held: &str) -> String {
-    format!("EXISTS (SELECT 1 FROM track_studies s WHERE s.track_id = tracks.id AND {held})")
+    format!("{FELT_AS}{held})")
 }
 
 pub(super) const A_FAVOURITE_ALBUM: &str = "a.favourite IS NOT NULL";

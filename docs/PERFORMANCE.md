@@ -8,13 +8,6 @@ are in [ROADMAP.md](ROADMAP.md).
 ## Android
 
 ## Performance and scale
-- [M · 0.20.1] A `key:`, `bpm:` or `energy:` term narrows by an `EXISTS` on each song's study row,
-  which its 3 KB print and band rows spread over a page of its own, so a seeded *Nearest in key and
-  tempo*, which ranks every narrowed row before its first page, takes 0.5 to 0.9 s on the
-  500 000-track `paging` bench (`key:8A`, `key:~8A`, `key:~8A bpm:~124`), and *Title* with
-  `key:~8A bpm:~124` as long; in a scratch copy read through the `sqlite3` shell, an `IN` over a
-  covering index on `track_studies(track_id, musical_key, tempo, energy)`, with the order's
-  subqueries read through it, brought the seeded first page to 50 to 100 ms
 - [S · 0.20.1] *Nearest in key and tempo* with no seed is read off `tracks_by_plays_then_album` but
   paged by offset past its first page, since `tracks_from` keys only `HELD_BY_AN_INDEX` and a seed
   prefixes terms no index holds; the unseeded spelling could be paged by key as the others are

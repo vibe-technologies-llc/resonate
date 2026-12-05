@@ -138,7 +138,12 @@ const MIGRATIONS: &[&str] = &[
     A_ZONE_KEEPS_ITS_SING_ALONG,
     A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE,
     TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX,
+    STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX,
 ];
+
+const STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX: &str = "
+CREATE INDEX track_studies_by_feel ON track_studies(track_id, musical_key, tempo, energy);
+";
 
 const TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX: &str = "
 CREATE INDEX tracks_by_plays_then_album ON tracks(plays DESC, album_id, disc_number, track_number,
@@ -2263,6 +2268,106 @@ mod tests {
                 "/music/first.flac",
                 "/music/second.flac",
                 "/music/unheard.flac"
+            ]
+        );
+    }
+
+    type FeltRow = (
+        String,
+        Option<i64>,
+        Option<f64>,
+        Option<f64>,
+        Option<String>,
+    );
+
+    #[test]
+    fn a_catalog_from_before_the_feel_was_read_off_an_index_keeps_its_studies() {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX)
+            .expect("the step that narrows by the feel off an index");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO tracks (path, title, artist, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
+                      VALUES ('/music/felt.flac', 'Felt', 'Ada', 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/unfelt.flac', 'Unfelt', 'Ada', 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/unstudied.flac', 'Unstudied', 'Ada', 44100, 2, 16, 1, 100, 1, 1, 1);
+                 INSERT INTO track_studies (track_id, studied, studied_under, verdict, peak, rms,
+                                            true_peak, clipped, mono_as_stereo, print,
+                                            band_levels, felt_under, musical_key, tempo, energy)
+                 VALUES (1, 50, 9, 'genuine', 0.5, 0.1, 0.5, 0, 0, 'AQAA', zeroblob(29), 1, 14,
+                         124.4, 0.7),
+                        (2, 30, 9, 'genuine', 0.5, 0.1, 0.5, 0, 0, 'AQAB', zeroblob(29), NULL,
+                         NULL, NULL, NULL);",
+            )
+            .expect("a catalog holding studies felt and not");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the feel index migration");
+
+        let plan: Vec<String> = connection
+            .prepare(
+                "EXPLAIN QUERY PLAN SELECT t.path FROM tracks t
+                  WHERE t.id IN (SELECT s.track_id FROM track_studies s
+                                  WHERE s.musical_key = 14 AND s.tempo >= 120.0)",
+            )
+            .and_then(|mut plan| {
+                plan.query_map([], |row| row.get::<_, String>(3))
+                    .and_then(Iterator::collect)
+            })
+            .expect("a plan");
+        let felt: Vec<FeltRow> = connection
+            .prepare(
+                "SELECT t.path, s.musical_key, s.tempo, s.energy, s.print
+                       FROM tracks t LEFT JOIN track_studies s ON s.track_id = t.id
+                      ORDER BY t.id",
+            )
+            .and_then(|mut read| {
+                read.query_map([], |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                })
+                .and_then(Iterator::collect)
+            })
+            .expect("the rows carried forward");
+
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("COVERING INDEX track_studies_by_feel")),
+            "{plan:?}"
+        );
+        assert_eq!(
+            felt,
+            [
+                (
+                    "/music/felt.flac".to_owned(),
+                    Some(14),
+                    Some(124.4),
+                    Some(0.7),
+                    Some("AQAA".to_owned())
+                ),
+                (
+                    "/music/unfelt.flac".to_owned(),
+                    None,
+                    None,
+                    None,
+                    Some("AQAB".to_owned())
+                ),
+                ("/music/unstudied.flac".to_owned(), None, None, None, None),
             ]
         );
     }

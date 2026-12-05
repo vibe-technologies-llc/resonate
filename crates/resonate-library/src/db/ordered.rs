@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use super::rows::read_as;
+use super::{rows::read_as, statements::FEEL_OF_THE_ROW};
 use crate::{
     AlbumOrder, ArtistOrder, Direction, KeyStep, SortOrder, TrackQuery, Tuning,
     tuning::tempo_centres,
@@ -208,7 +208,7 @@ fn tuned(tuning: Tuning, reading: Direction) -> Option<String> {
         terms.push(format!(
             "coalesce((SELECT CASE WHEN s.musical_key = {} THEN {} \
              WHEN s.musical_key IN ({}) THEN {} WHEN s.musical_key IS NOT NULL THEN {} END \
-             FROM track_studies s WHERE s.track_id = tracks.id), {}){turned}",
+             {FEEL_OF_THE_ROW}), {}){turned}",
             seed.code(),
             KeyStep::Same.rank(),
             beside.join(", "),
@@ -222,10 +222,7 @@ fn tuned(tuning: Tuning, reading: Direction) -> Option<String> {
             .iter()
             .map(|centre| format!("abs(round(s.tempo) - {centre:?}) / {centre:?}"))
             .collect();
-        let tempo = format!(
-            "(SELECT min({}) FROM track_studies s WHERE s.track_id = tracks.id)",
-            apart.join(", ")
-        );
+        let tempo = format!("(SELECT min({}) {FEEL_OF_THE_ROW})", apart.join(", "));
 
         terms.push(format!("{tempo} IS NULL{turned}, {tempo}{turned}"));
     }
