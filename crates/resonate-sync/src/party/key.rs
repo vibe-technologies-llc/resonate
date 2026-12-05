@@ -11,6 +11,9 @@ use crate::{
 
 pub const PARTY_LINK: &str = "resonate://party/";
 
+#[cfg(feature = "device")]
+use crate::key::PEER_SEED_BYTES;
+
 const AES_256_KEY_BYTES: usize = 32;
 
 const DERIVATION_SALT: &[u8] = b"resonate-party/1";
@@ -22,6 +25,9 @@ const ROOM_INFO: &[u8] = b"room";
 const TOKEN_INFO: &[u8] = b"token";
 
 const SEALER_INFO: &[u8] = b"sealer";
+
+#[cfg(feature = "device")]
+const PEER_INFO: &[u8] = b"peer";
 
 #[derive(Clone)]
 pub enum PartyKey {
@@ -36,6 +42,8 @@ pub struct PartyKeys {
     pub room: SpaceId,
     pub token: Token,
     pub sealer: LessSafeKey,
+    #[cfg(feature = "device")]
+    pub(crate) peer_seed: [u8; PEER_SEED_BYTES],
 }
 
 struct Length(usize);
@@ -119,9 +127,13 @@ impl PartyKey {
         let prk = Salt::new(HKDF_SHA256, salt).extract(secret.bytes());
         let mut token = [0; 32];
         let mut sealer = [0; AES_256_KEY_BYTES];
+        #[cfg(feature = "device")]
+        let mut peer_seed = [0; PEER_SEED_BYTES];
 
         expand(&prk, TOKEN_INFO, &mut token)?;
         expand(&prk, SEALER_INFO, &mut sealer)?;
+        #[cfg(feature = "device")]
+        expand(&prk, PEER_INFO, &mut peer_seed)?;
 
         let room = match self {
             Self::FirstToClaim(_) => {
@@ -139,6 +151,8 @@ impl PartyKey {
             room,
             token: Token(token),
             sealer: LessSafeKey::new(unbound),
+            #[cfg(feature = "device")]
+            peer_seed,
         })
     }
 }
@@ -187,6 +201,19 @@ mod tests {
         let derived = pairing.derived().unwrap();
 
         assert_ne!(party.keys().unwrap().room, derived.space);
+    }
+
+    #[cfg(feature = "device")]
+    #[test]
+    fn a_partys_peers_prove_themselves_by_a_key_of_their_own_and_never_by_a_pairings() {
+        let pairing = SyncKey::minted().unwrap();
+        let party = PartyKey::FirstToClaim(pairing.clone()).keys().unwrap();
+        let again = PartyKey::FirstToClaim(pairing.clone()).keys().unwrap();
+        let other = PartyKey::hosted_by(&HOST).unwrap().keys().unwrap();
+
+        assert_eq!(party.peer_seed, again.peer_seed);
+        assert_ne!(party.peer_seed, other.peer_seed);
+        assert_ne!(party.peer_seed, pairing.derived().unwrap().peer_seed);
     }
 
     #[test]

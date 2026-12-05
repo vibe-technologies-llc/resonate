@@ -171,6 +171,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
         zones: Arc::clone(&zones),
         library: Arc::clone(&library),
         served: served.clone(),
+        sources: Arc::clone(&sources),
         server: sync::server_of(&config),
         trusted: config.sync_server_certificate.clone(),
         name: config.shared_name.clone().unwrap_or_default(),

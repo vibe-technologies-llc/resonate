@@ -7,6 +7,8 @@ mod said;
 mod seat;
 #[cfg(feature = "device")]
 mod service;
+#[cfg(feature = "device")]
+mod stream;
 mod time;
 #[cfg(feature = "device")]
 mod utc;
@@ -21,6 +23,11 @@ pub use self::service::{
     PartyPerson, PartyReach, PartySettings, PartyShown, PartyWantingASong, RequestClaim, RequestId,
     TIME_TOLD_EVERY,
 };
+#[cfg(feature = "device")]
+pub use self::stream::{
+    A_READ_WAITS_AT_MOST, LARGEST_RANGE_SERVED, LARGEST_SONG_STREAMED, PartyRefusal, PartyServed,
+    PartyStreamed, PartyStreams, RANGES_SERVED_AT_ONCE, SONGS_STREAMED_AT_MOST, StreamedReader,
+};
 pub use self::{
     ahead::{Ahead, SONGS_FOUND_AHEAD, wanted_ahead},
     clock::{CLOCK_WINDOW, ServerClock},
@@ -29,6 +36,9 @@ pub use self::{
         SAMPLES_BEFORE_A_NUDGE, Seen, SittingOut, Standing,
     },
     key::{PARTY_LINK, PartyKey, PartyKeys},
-    said::{LONGEST_LINE, PartyChat, PartyLine, PartyNow, PartyReaction, PartySaid, PartySong},
+    said::{
+        LONGEST_LINE, PartyChat, PartyLine, PartyNow, PartyReaction, PartySaid, PartyServing,
+        PartySong,
+    },
     time::{PartyApart, PartyTimed, TIGHT_ROUND_TRIP, TIME_ASKED_EVERY, UtcClock},
 };

@@ -10,12 +10,15 @@ use parking_lot::Mutex;
 use resonate_sync::{DeviceId, SpaceId, wire::Refusal};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+use crate::hub::{RELAY_BACKLOG_BYTES_AT_MOST, relayed_weight};
+
 pub const ROOM_BACKLOG_BYTES_AT_MOST: usize = 1024 * 1024;
 pub const SEATS_BOUND_AT_MOST: usize = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RoomNotice {
     Heard { from: DeviceId, sealed: Vec<u8> },
+    Relayed { from: DeviceId, datagram: Vec<u8> },
     Arrived(DeviceId),
     Left(DeviceId),
     Replaced,
@@ -26,6 +29,8 @@ struct Member {
     notices: UnboundedSender<RoomNotice>,
     session: u64,
     backlog: Arc<AtomicUsize>,
+    relayed: Arc<AtomicUsize>,
+    relaying: bool,
 }
 
 struct Room {
@@ -55,6 +60,7 @@ pub struct JoinedRoom {
     pub members: Vec<DeviceId>,
     pub host: DeviceId,
     pub backlog: Arc<AtomicUsize>,
+    pub relayed: Arc<AtomicUsize>,
 }
 
 pub struct Asked<'a> {
@@ -145,6 +151,7 @@ impl Rooms {
 
         let (notices, received) = unbounded_channel();
         let backlog = Arc::new(AtomicUsize::new(0));
+        let relayed = Arc::new(AtomicUsize::new(0));
 
         if let Some(replaced) = room.members.insert(
             asked.member,
@@ -152,6 +159,8 @@ impl Rooms {
                 notices,
                 session,
                 backlog: Arc::clone(&backlog),
+                relayed: Arc::clone(&relayed),
+                relaying: false,
             },
         ) {
             let _ = replaced.notices.send(RoomNotice::Replaced);
@@ -181,6 +190,7 @@ impl Rooms {
             members,
             host: room.host,
             backlog,
+            relayed,
         })
     }
 
@@ -289,6 +299,66 @@ impl Rooms {
         } else if let Some(host) = found.members.get(&found.host) {
             told(host, from, sealed);
         }
+    }
+
+    pub fn relaying(&self, room: SpaceId, member: DeviceId, session: u64) -> bool {
+        let mut held = self.held.lock();
+
+        let Some(present) = held
+            .rooms
+            .get_mut(&room)
+            .and_then(|found| found.members.get_mut(&member))
+            .filter(|present| present.session == session)
+        else {
+            return false;
+        };
+
+        present.relaying = true;
+        true
+    }
+
+    pub fn relay(
+        &self,
+        room: SpaceId,
+        from: DeviceId,
+        session: u64,
+        to: DeviceId,
+        datagram: Vec<u8>,
+    ) -> bool {
+        let held = self.held.lock();
+        let Some(found) = held.rooms.get(&room) else {
+            return false;
+        };
+
+        let from_the_host = found.host_session == Some(session);
+        let sender_present = found
+            .members
+            .get(&from)
+            .is_some_and(|present| present.session == session);
+
+        if !sender_present || to == from || (!from_the_host && to != found.host) {
+            return false;
+        }
+
+        let Some(target) = found.members.get(&to).filter(|target| target.relaying) else {
+            return false;
+        };
+        let weight = relayed_weight(datagram.len());
+
+        if target.relayed.load(Ordering::Relaxed) + weight > RELAY_BACKLOG_BYTES_AT_MOST {
+            return false;
+        }
+        target.relayed.fetch_add(weight, Ordering::Relaxed);
+
+        let sent = target
+            .notices
+            .send(RoomNotice::Relayed { from, datagram })
+            .is_ok();
+
+        if !sent {
+            target.relayed.fetch_sub(weight, Ordering::Relaxed);
+        }
+        sent
     }
 
     pub fn kick(&self, room: SpaceId, session: u64, member: DeviceId) -> bool {
@@ -750,6 +820,71 @@ mod tests {
         }
 
         assert!(ended);
+    }
+
+    #[test]
+    fn a_datagram_crosses_the_room_only_between_the_host_and_a_guest_that_reads_them() {
+        let rooms = Rooms::default();
+        let mut hosting = host(&rooms);
+        let mut one = guest(&rooms, GUEST).expect("joined");
+        let mut other = guest(&rooms, OTHER).expect("joined");
+
+        while hosting.notices.try_recv().is_ok() {}
+        while one.notices.try_recv().is_ok() {}
+
+        let before_reading = rooms.relay(ROOM, HOST, hosting.session, GUEST, vec![1]);
+
+        assert!(rooms.relaying(ROOM, GUEST, one.session));
+        assert!(rooms.relaying(ROOM, OTHER, other.session));
+        assert!(rooms.relaying(ROOM, HOST, hosting.session));
+        assert!(!rooms.relaying(ROOM, GUEST, one.session + 100));
+
+        let to_a_guest = rooms.relay(ROOM, HOST, hosting.session, GUEST, vec![2]);
+        let guest_to_guest = rooms.relay(ROOM, GUEST, one.session, OTHER, vec![3]);
+        let guest_to_host = rooms.relay(ROOM, GUEST, one.session, HOST, vec![4]);
+        let forged = rooms.relay(ROOM, HOST, one.session, OTHER, vec![5]);
+
+        assert!(!before_reading);
+        assert!(to_a_guest);
+        assert!(!guest_to_guest);
+        assert!(guest_to_host);
+        assert!(!forged);
+        assert_eq!(
+            one.notices.try_recv(),
+            Ok(RoomNotice::Relayed {
+                from: HOST,
+                datagram: vec![2]
+            })
+        );
+        assert!(other.notices.try_recv().is_err(), "a guest reached a guest");
+        assert_eq!(
+            hosting.notices.try_recv(),
+            Ok(RoomNotice::Relayed {
+                from: GUEST,
+                datagram: vec![4]
+            })
+        );
+    }
+
+    #[test]
+    fn a_guest_who_reads_no_datagram_holds_a_bounded_backlog_of_them() {
+        let rooms = Rooms::default();
+        let hosting = host(&rooms);
+        let one = guest(&rooms, GUEST).expect("joined");
+
+        rooms.relaying(ROOM, GUEST, one.session);
+
+        let fitting = RELAY_BACKLOG_BYTES_AT_MOST / relayed_weight(0);
+        let taken = (0..fitting)
+            .filter(|_| rooms.relay(ROOM, HOST, hosting.session, GUEST, Vec::new()))
+            .count();
+
+        assert_eq!(taken, fitting);
+        assert!(!rooms.relay(ROOM, HOST, hosting.session, GUEST, Vec::new()));
+        assert_eq!(
+            one.relayed.load(Ordering::Relaxed),
+            RELAY_BACKLOG_BYTES_AT_MOST
+        );
     }
 
     #[test]

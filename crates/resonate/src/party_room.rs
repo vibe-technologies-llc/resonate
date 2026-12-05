@@ -22,7 +22,7 @@ use resonate_ui::{Followed, ListOffered, PartyRequestId};
 
 use crate::{
     error::{Error, Result},
-    party::{Finder, LOOK_AT_THE_PARTY_EVERY, ZoneSeat, settings_for},
+    party::{Finder, LOOK_AT_THE_PARTY_EVERY, StreamedHere, ZoneSeat, settings_for},
 };
 
 const THE_WINDOW_COMES_WITHIN: Duration = Duration::from_secs(30);
@@ -32,6 +32,7 @@ struct Room {
     zone: ZoneId,
     player: Arc<Player>,
     finder: Arc<Finder>,
+    _streamed: StreamedHere,
 }
 
 #[derive(Clone)]
@@ -39,6 +40,7 @@ pub(crate) struct Seats {
     pub(crate) zones: Arc<Zones>,
     pub(crate) library: Arc<Library>,
     pub(crate) served: crate::Served,
+    pub(crate) sources: Arc<resonate_codec::Sources>,
     pub(crate) server: Server,
     pub(crate) trusted: Option<std::path::PathBuf>,
     pub(crate) name: String,
@@ -152,13 +154,16 @@ fn opened(party: Party, player: Arc<Player>, zone: ZoneId, seats: &Seats) -> Res
     let seat = ZoneSeat {
         seat: Seat::on(Arc::clone(&player)),
         library: Some(Arc::clone(&seats.library)),
+        sources: Arc::clone(&seats.sources),
     };
+    let streamed = StreamedHere::from(&party);
 
     Ok(Room {
         going: Going::begin(party, seat, Arc::clone(&finder)).map_err(Error::Party)?,
         zone,
         player,
         finder,
+        _streamed: streamed,
     })
 }
 

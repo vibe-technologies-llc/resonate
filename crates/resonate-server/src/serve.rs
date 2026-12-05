@@ -727,7 +727,7 @@ impl Server {
             members,
             host,
             backlog,
-            ..
+            relayed,
         } = joined;
 
         send.send(&FromServer::RoomWelcome { members, host }.encoded())
@@ -736,6 +736,7 @@ impl Server {
         let (mut frames, reading) = read_ahead(recv, ROOM_FRAME_AT_MOST, self.frames.clone());
         let mut pace = Pace::of(self.limits.frames_per_minute);
         let mut allowance = Bucket::new(self.limits.room_bytes_per_second);
+        let mut relay_allowance = Bucket::new(self.limits.relay_bytes_per_second);
         let mut keeping = interval(KEEP_EVERY);
 
         let ended = loop {
@@ -758,11 +759,24 @@ impl Server {
                         }
                         Err(_) => break Ok(()),
                     };
+                    if let ToServer::Relay { to, datagram } = frame {
+                        if relay_allowance.spend(relayed_weight(datagram.len())) {
+                            self.rooms.relay(room, member, session, to, datagram);
+                        }
+                        continue;
+                    }
                     if pace.too_fast() {
                         break refuse(&mut send, Refusal::TooFast).await;
                     }
                     match frame {
                         ToServer::Bye => break Ok(()),
+                        ToServer::Relaying => {
+                            if self.limits.relay_bytes_per_second > 0
+                                && self.rooms.relaying(room, member, session)
+                            {
+                                send.send(&FromServer::RoomRelaying.encoded()).await?;
+                            }
+                        }
                         ToServer::RoomSay { to, sealed } => {
                             if allowance.spend(sealed.len()) {
                                 self.rooms.say(room, member, session, to, &sealed);
@@ -788,7 +802,6 @@ impl Server {
                         | ToServer::Staged { .. }
                         | ToServer::CompactStaged { .. }
                         | ToServer::Punch { .. }
-                        | ToServer::Relaying
                         | ToServer::Relay { .. } => {}
                     }
                 }
@@ -808,6 +821,10 @@ impl Server {
                     Some(RoomNotice::Heard { from, sealed }) => {
                         backlog.fetch_sub(sealed.len(), Ordering::Relaxed);
                         send.send(&FromServer::RoomHeard { from, sealed }.encoded()).await?;
+                    }
+                    Some(RoomNotice::Relayed { from, datagram }) => {
+                        relayed.fetch_sub(relayed_weight(datagram.len()), Ordering::Relaxed);
+                        send.send(&FromServer::Relayed { from, datagram }.encoded()).await?;
                     }
                 },
             }

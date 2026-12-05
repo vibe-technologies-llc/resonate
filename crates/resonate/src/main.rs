@@ -701,10 +701,22 @@ fn held_over(vault: Option<&Arc<Vault>>) -> Sources {
 }
 
 fn playing_from(library: Option<&Library>, served: &Served) -> Arc<Sources> {
-    let Some(library) = library else {
-        return Arc::new(served.sources(Sources::local()));
+    let sources = match library {
+        Some(library) => served.sources(library.sources().hinted_by(library.hinting())),
+        None => served.sources(Sources::local()),
     };
-    Arc::new(served.sources(library.sources().hinted_by(library.hinting())))
+
+    Arc::new(streamed_at_a_party(sources))
+}
+
+#[cfg(feature = "sync")]
+fn streamed_at_a_party(sources: Sources) -> Sources {
+    sources.and(Arc::new(party::PartyStreamedFiles::new()))
+}
+
+#[cfg(not(feature = "sync"))]
+const fn streamed_at_a_party(sources: Sources) -> Sources {
+    sources
 }
 
 fn open_library(cli: &Cli, config: &Config) -> Result<Library> {

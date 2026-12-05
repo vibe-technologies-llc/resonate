@@ -20,7 +20,7 @@ use rustls_pki_types::{
 use super::{FRAME_LENGTH_BYTES, transport};
 use crate::{
     Derived, Error, Result, StreamOp, TlsOp,
-    key::PEER_PUBLIC_KEY_BYTES,
+    key::{PEER_PUBLIC_KEY_BYTES, PEER_SEED_BYTES, pkcs8_of, public_of},
     wire::{LARGEST_FRAME, PEER_ALPN, SERVER_ALPN},
 };
 
@@ -115,7 +115,15 @@ pub fn to_the_server(roots: RootCertStore) -> Result<ClientConfig> {
 
 impl PeerIdentity {
     pub fn of(derived: &Derived) -> Result<Self> {
-        let key = PrivatePkcs8KeyDer::from(derived.peer_pkcs8());
+        Self::signed_with(derived.peer_pkcs8(), derived.peer_public)
+    }
+
+    pub(crate) fn of_seed(seed: &[u8; PEER_SEED_BYTES]) -> Result<Self> {
+        Self::signed_with(pkcs8_of(seed), public_of(seed)?)
+    }
+
+    fn signed_with(pkcs8: Vec<u8>, public: [u8; PEER_PUBLIC_KEY_BYTES]) -> Result<Self> {
+        let key = PrivatePkcs8KeyDer::from(pkcs8);
         let signing = rcgen::KeyPair::from_pkcs8_der_and_sign_algo(&key, &rcgen::PKCS_ED25519)
             .map_err(|source| Error::Certificate(Box::new(source)))?;
         let certificate = rcgen::CertificateParams::new(vec![PEER_NAME.to_owned()])
@@ -124,7 +132,7 @@ impl PeerIdentity {
         Ok(Self {
             certificate: certificate.der().clone(),
             key,
-            public: derived.peer_public,
+            public,
         })
     }
 

@@ -5,6 +5,7 @@ cannot-start-mid-song = This song can't start part way through here, so you join
 asked-to = Paused here; press play to rejoin
 host-paused = The host has paused
 in-step = In step with the host
+in-step-streamed = In step with the host, hearing the host's copy
 connecting = Reaching the server…
 reconnecting = Lost the server; trying again…
 ended = The party is over

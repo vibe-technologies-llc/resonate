@@ -269,6 +269,19 @@ exceeds it is dropped, and a member who reads nothing holds at most `ROOM_BACKLO
 rest. **`RoomPing` is answered with this server's monotonic clock**, nanoseconds since it began, so a
 party's clocks are one clock whatever each machine's says.
 
+**A room relays QUIC between its host and a guest, along the star** (`Rooms::relay`, `party.md`'s
+*A song the guest holds no copy of*). A member's `Relaying` marks it as reading datagrams and is
+answered `RoomRelaying` (where `--relay-bytes-per-second` is not 0), which a build without it never
+asks for; then a host's `Relay` reaches the member it names and a guest's only the host, and only a
+member that sent `Relaying` in its current session. It is weighed as the space relay is: the sender's
+own `--relay-bytes-per-second` bucket (not the room's `room_bytes_per_second` nor
+`--frames-per-minute`), `relayed_weight` per datagram, and at most `RELAY_BACKLOG_BYTES_AT_MOST`
+unread for the target, beyond which datagrams are dropped and QUIC slows. The server keeps nothing of
+them and holds no key to them
+(`a_datagram_crosses_the_room_only_between_the_host_and_a_guest_that_reads_them`,
+`a_guest_who_reads_no_datagram_holds_a_bounded_backlog_of_them`,
+`a_guest_the_host_cannot_reach_directly_hears_the_song_through_the_servers_relay`).
+
 ## Limits
 
 `--record-bytes` (`LARGEST_RECORD`, 256 KiB a blob, `TooLarge`; devices send nothing larger), `--space-bytes` (64 MiB a space, `SpaceFull`),

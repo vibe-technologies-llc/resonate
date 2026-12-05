@@ -1,3 +1,5 @@
+use std::net::SocketAddr;
+
 use resonate_core::Recording;
 
 use crate::{
@@ -23,6 +25,12 @@ const SAID_CHATTED: u8 = 5;
 const SAID_HAND_OVER: u8 = 6;
 
 const SAID_TIMED: u8 = 7;
+
+const SAID_WOULD_STREAM: u8 = 8;
+
+const SAID_SERVING: u8 = 9;
+
+pub const CANDIDATES_TOLD_AT_MOST: usize = 8;
 
 const CHAT_WORDS: u8 = 0;
 
@@ -156,6 +164,13 @@ impl PartyNow {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PartyServing {
+    pub ticket: Token,
+    pub candidates: Vec<SocketAddr>,
+    pub relayed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PartySaid {
     Hello { name: String },
     People(Vec<(DeviceId, String)>),
@@ -165,6 +180,8 @@ pub enum PartySaid {
     Chatted(Vec<PartyLine>),
     HandOver(Token),
     Timed(PartyTimed),
+    WouldStream,
+    Serving(PartyServing),
 }
 
 fn written_chat(writer: &mut Writer, chat: &PartyChat) {
@@ -293,6 +310,20 @@ impl PartySaid {
                 writer.number(timed.server_round_trip);
                 writer.number(timed.utc_round_trip);
             }
+            Self::WouldStream => writer.byte(SAID_WOULD_STREAM),
+            Self::Serving(serving) => {
+                writer.byte(SAID_SERVING);
+                writer.fixed(&serving.ticket.0);
+
+                let candidates =
+                    &serving.candidates[..serving.candidates.len().min(CANDIDATES_TOLD_AT_MOST)];
+
+                writer.length(candidates.len());
+                for candidate in candidates {
+                    writer.address(*candidate);
+                }
+                writer.flag(serving.relayed);
+            }
         }
 
         writer.finish()
@@ -369,6 +400,21 @@ impl PartySaid {
                 server_round_trip: reader.number()?,
                 utc_round_trip: reader.number()?,
             }),
+            SAID_WOULD_STREAM => Self::WouldStream,
+            SAID_SERVING => {
+                let ticket = Token(reader.fixed::<TOKEN_BYTES>()?);
+                let count = reader.length(CANDIDATES_TOLD_AT_MOST)?;
+                let mut candidates = crate::wire::reserved(count);
+
+                for _ in 0..count {
+                    candidates.push(reader.address()?);
+                }
+                Self::Serving(PartyServing {
+                    ticket,
+                    candidates,
+                    relayed: reader.flag()?,
+                })
+            }
             tag => return Err(Error::Malformed(Malformed::Tag { tag })),
         };
 
@@ -422,6 +468,15 @@ mod tests {
                 server_ahead_of_utc: -1_700_000_000_000_000_000,
                 server_round_trip: 76_000_000,
                 utc_round_trip: 4_000_000,
+            }),
+            PartySaid::WouldStream,
+            PartySaid::Serving(PartyServing {
+                ticket: Token([4; TOKEN_BYTES]),
+                candidates: vec![
+                    "192.0.2.7:4100".parse().unwrap(),
+                    "[2001:db8::7]:4100".parse().unwrap(),
+                ],
+                relayed: true,
             }),
             PartySaid::Chatted(vec![
                 PartyLine {

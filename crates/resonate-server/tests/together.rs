@@ -1,5 +1,6 @@
 use std::{
     env, fs,
+    io::{Read, Seek, SeekFrom},
     net::{Ipv4Addr, SocketAddr},
     path::PathBuf,
     process,
@@ -18,8 +19,9 @@ use resonate_sync::{
     DeviceId, Incoming, Outgoing, SpaceId, Token, connect,
     party::{
         Going, HANDED_OVER_WITHIN, LINES_A_PERSON_SAYS_AT_MOST, Mine, Party, PartyChat,
-        PartyFinder, PartyHanding, PartyNow, PartyReach, PartyReaction, PartySeat, PartySettings,
-        PartySong, PartyWantingASong, SeatHeard, SeatTakenUp, Standing, TIME_TOLD_EVERY,
+        PartyFinder, PartyHanding, PartyNow, PartyReach, PartyReaction, PartySeat, PartyServed,
+        PartySettings, PartySong, PartyStreamed, PartyWantingASong, SeatHeard, SeatTakenUp,
+        Standing, TIME_TOLD_EVERY,
     },
     to_the_web, web_address,
     wire::{FromServer, PROTOCOL_VERSION, Refusal, SpaceAsked, ToServer},
@@ -1557,6 +1559,8 @@ struct Told {
     put_back: Arc<AtomicBool>,
 }
 
+type Songs = Arc<Vec<(u64, Arc<dyn PartyServed>)>>;
+
 struct FakeSeat {
     now_nanos: Arc<dyn Fn() -> u64 + Send + Sync>,
     told: Told,
@@ -1564,6 +1568,7 @@ struct FakeSeat {
     row: Arc<Mutex<Option<u64>>>,
     next: Arc<Mutex<Vec<u64>>>,
     moves: Arc<Mutex<Vec<(u64, u64)>>>,
+    songs: Songs,
     began: u64,
 }
 
@@ -1652,6 +1657,13 @@ impl PartySeat for FakeSeat {
     fn put_back(&self) {
         self.told.put_back.store(true, Ordering::Release);
     }
+
+    fn served(&self, row: u64) -> Option<Arc<dyn PartyServed>> {
+        self.songs
+            .iter()
+            .find(|(held, _)| *held == row)
+            .map(|(_, song)| Arc::clone(song))
+    }
 }
 
 struct HeldOnly(u64);
@@ -1682,6 +1694,7 @@ async fn a_guest_takes_up_what_the_host_plays_as_far_as_it_holds_and_puts_its_qu
         row: Arc::new(Mutex::new(Some(1))),
         next: Arc::new(Mutex::new(vec![2])),
         moves: Arc::default(),
+        songs: Songs::default(),
     };
     let _hosted = Going::begin(host, host_seat, Arc::new(HeldOnly(2))).expect("the host's seat");
 
@@ -1697,6 +1710,7 @@ async fn a_guest_takes_up_what_the_host_plays_as_far_as_it_holds_and_puts_its_qu
         row: Arc::new(Mutex::new(None)),
         next: Arc::new(Mutex::new(vec![2])),
         moves: Arc::default(),
+        songs: Songs::default(),
     };
     let guest = Party::join(guest_settings, &code).expect("the guest joins");
 
@@ -1738,6 +1752,7 @@ async fn a_guest_holding_nothing_sits_out_and_is_not_moved() {
         row: Arc::new(Mutex::new(Some(1))),
         next: Arc::new(Mutex::new(vec![2])),
         moves: Arc::default(),
+        songs: Songs::default(),
     };
 
     let _hosted = Going::begin(host, host_seat, Arc::new(HeldOnly(2))).expect("the host's seat");
@@ -1754,6 +1769,7 @@ async fn a_guest_holding_nothing_sits_out_and_is_not_moved() {
         row: Arc::new(Mutex::new(None)),
         next: Arc::new(Mutex::new(vec![2])),
         moves: Arc::default(),
+        songs: Songs::default(),
     };
     let guest = Party::join(guest_settings, &code).expect("the guest joins");
 
@@ -1784,6 +1800,7 @@ async fn a_guests_queue_is_kept_current_as_the_host_edits_past_the_songs_found_a
         row: Arc::new(Mutex::new(Some(1))),
         next: Arc::clone(&host_next),
         moves: Arc::default(),
+        songs: Songs::default(),
     };
     let _hosted = Going::begin(host, host_seat, Arc::new(HeldOnly(9))).expect("the host's seat");
 
@@ -1799,6 +1816,7 @@ async fn a_guests_queue_is_kept_current_as_the_host_edits_past_the_songs_found_a
         row: Arc::new(Mutex::new(None)),
         next: Arc::new(Mutex::new(Vec::new())),
         moves: Arc::default(),
+        songs: Songs::default(),
     };
     let guest = Party::join(guest_settings, &code).expect("the guest joins");
 
@@ -1856,6 +1874,7 @@ async fn a_host_whose_song_moves_goes_on_naming_it_as_the_party_knows_it_and_no_
         row: Arc::clone(&host_row),
         next: Arc::new(Mutex::new(vec![2])),
         moves: Arc::clone(&host_moves),
+        songs: Songs::default(),
     };
     let hosted = Going::begin(host, host_seat, Arc::new(HeldOnly(9_999))).expect("the host's seat");
 
@@ -1871,6 +1890,7 @@ async fn a_host_whose_song_moves_goes_on_naming_it_as_the_party_knows_it_and_no_
         row: Arc::new(Mutex::new(None)),
         next: Arc::new(Mutex::new(Vec::new())),
         moves: Arc::default(),
+        songs: Songs::default(),
     };
     let guest = Party::join(guest_settings, &code).expect("the guest joins");
 
@@ -2117,6 +2137,7 @@ async fn a_guest_taking_the_party_over_plays_on_under_the_rows_everyone_already_
         row: Arc::new(Mutex::new(Some(1))),
         next: Arc::new(Mutex::new(vec![2, 3])),
         moves: Arc::default(),
+        songs: Songs::default(),
     });
     let code = host.shown().code;
 
@@ -2134,6 +2155,7 @@ async fn a_guest_taking_the_party_over_plays_on_under_the_rows_everyone_already_
         row: Arc::new(Mutex::new(None)),
         next: Arc::new(Mutex::new(Vec::new())),
         moves: Arc::default(),
+        songs: Songs::default(),
     };
     let ada = Party::join(ada_settings, &code).expect("Ada joins");
 
@@ -2310,4 +2332,318 @@ async fn a_party_with_no_time_server_weighs_nothing() {
     tokio::time::sleep(TIME_TOLD_EVERY / 4).await;
 
     assert_eq!(guest.shown().apart, None);
+}
+
+struct SongBytes {
+    bytes: Vec<u8>,
+    each_read_takes: Duration,
+}
+
+const A_SLOW_READ_SERVES_AT_MOST: usize = 64 * 1024;
+
+impl SongBytes {
+    fn of(seed: u32, size: u32) -> Arc<Self> {
+        Arc::new(Self {
+            bytes: (0..size).map(|at| (at.wrapping_mul(seed)) as u8).collect(),
+            each_read_takes: Duration::ZERO,
+        })
+    }
+
+    fn slow(seed: u32, size: u32, each_read_takes: Duration) -> Arc<Self> {
+        Arc::new(Self {
+            bytes: (0..size).map(|at| (at.wrapping_mul(seed)) as u8).collect(),
+            each_read_takes,
+        })
+    }
+}
+
+impl PartyServed for SongBytes {
+    fn size(&self) -> std::io::Result<u64> {
+        Ok(u64::try_from(self.bytes.len()).expect("a size"))
+    }
+
+    fn extension(&self) -> Option<String> {
+        Some("flac".to_owned())
+    }
+
+    fn read_at(&self, offset: u64, into: &mut [u8]) -> std::io::Result<usize> {
+        let from = usize::try_from(offset)
+            .expect("an offset")
+            .min(self.bytes.len());
+        let mut taken = into.len().min(self.bytes.len() - from);
+
+        if !self.each_read_takes.is_zero() {
+            std::thread::sleep(self.each_read_takes);
+            taken = taken.min(A_SLOW_READ_SERVES_AT_MOST);
+        }
+        into[..taken].copy_from_slice(&self.bytes[from..from + taken]);
+        Ok(taken)
+    }
+}
+
+#[derive(Default)]
+struct StreamedOnly {
+    streamed: Mutex<Vec<PartyStreamed>>,
+}
+
+impl StreamedOnly {
+    fn of(&self, row: u64) -> Option<PartyStreamed> {
+        self.streamed
+            .lock()
+            .iter()
+            .find(|streamed| streamed.row() == row)
+            .cloned()
+    }
+}
+
+impl PartyFinder for StreamedOnly {
+    type Row = u64;
+
+    fn found(&self, _song: &PartySong) -> Option<u64> {
+        None
+    }
+
+    fn streamed(&self, song: &PartySong, streamed: PartyStreamed) -> Option<u64> {
+        let mut held = self.streamed.lock();
+
+        if !held.iter().any(|kept| kept.row() == streamed.row()) {
+            held.push(streamed);
+        }
+        Some(song.row)
+    }
+}
+
+fn read_whole(streamed: &PartyStreamed) -> Vec<u8> {
+    let mut read = Vec::new();
+
+    streamed
+        .reader()
+        .read_to_end(&mut read)
+        .expect("the song read to its end");
+    read
+}
+
+fn a_host_playing(server: SocketAddr, songs: Songs) -> (Going, Arc<Mutex<Option<u64>>>) {
+    let settings = party_settings(server, "Host");
+    let now_nanos = Arc::clone(&settings.now_nanos);
+    let host = Party::host(settings).expect("the host starts");
+    let row = Arc::new(Mutex::new(Some(1)));
+
+    let seat = FakeSeat {
+        began: now_nanos(),
+        now_nanos,
+        told: Told::default(),
+        hosting: true,
+        row: Arc::clone(&row),
+        next: Arc::new(Mutex::new(vec![2])),
+        moves: Arc::default(),
+        songs,
+    };
+
+    (
+        Going::begin(host, seat, Arc::new(HeldOnly(2))).expect("the host's seat"),
+        row,
+    )
+}
+
+async fn a_guest_holding_no_copy_hears_the_song_streamed(through_the_relay_alone: bool) {
+    let server = hosted(Limits::default()).await;
+    let first = SongBytes::of(7, 3_000_000);
+    let second = SongBytes::of(11, 1_500_000);
+
+    let songs: Songs = Arc::new(vec![
+        (1, Arc::clone(&first) as Arc<dyn PartyServed>),
+        (2, Arc::clone(&second) as Arc<dyn PartyServed>),
+    ]);
+    let (hosted_party, _row) = a_host_playing(server, songs);
+    let code = hosted_party.shown().code;
+
+    let guest_settings = party_settings(server, "Guest");
+    let guest_now = Arc::clone(&guest_settings.now_nanos);
+    let told = Told::default();
+    let guest = Party::join(guest_settings, &code).expect("the guest joins");
+
+    if through_the_relay_alone {
+        guest.stream_through_the_relay_alone();
+    }
+
+    let guest_seat = FakeSeat {
+        began: guest_now(),
+        now_nanos: guest_now,
+        told: told.clone(),
+        hosting: false,
+        row: Arc::new(Mutex::new(None)),
+        next: Arc::new(Mutex::new(Vec::new())),
+        moves: Arc::default(),
+        songs: Songs::default(),
+    };
+    let finder = Arc::new(StreamedOnly::default());
+
+    let going = Going::begin(guest, guest_seat, Arc::clone(&finder)).expect("the guest's seat");
+
+    until("the guest to take the song up from the host's copy", || {
+        !told.taken_up.lock().is_empty()
+    })
+    .await;
+    until("the guest to stand in step on the streamed song", || {
+        let followed = going.followed();
+        followed.standing == Standing::InStep && followed.streamed
+    })
+    .await;
+
+    assert_eq!(
+        told.taken_up.lock()[0].0,
+        vec![1, 2],
+        "the next song was not streamed beside the first"
+    );
+
+    let next = finder.of(2).expect("the next song streamed");
+
+    until(
+        "the next song to be fetched ahead, before it is reached",
+        || next.whole(),
+    )
+    .await;
+
+    let playing = finder.of(1).expect("the song streamed");
+    let heard = tokio::task::spawn_blocking(move || read_whole(&playing))
+        .await
+        .expect("read");
+
+    assert_eq!(heard, first.bytes);
+    assert_eq!(next.size(), 1_500_000);
+    assert_eq!(next.extension(), Some("flac"));
+    assert_eq!(
+        tokio::task::spawn_blocking(move || read_whole(&next))
+            .await
+            .expect("read"),
+        second.bytes
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_holding_no_copy_hears_the_song_streamed_from_the_host_and_the_next_fetched_ahead()
+{
+    a_guest_holding_no_copy_hears_the_song_streamed(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_the_host_cannot_reach_directly_hears_the_song_through_the_servers_relay() {
+    a_guest_holding_no_copy_hears_the_song_streamed(true).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_seek_far_ahead_is_answered_before_the_song_has_all_arrived_and_a_song_not_queued_is_refused()
+ {
+    let server = hosted(Limits::default()).await;
+    let slow = SongBytes::slow(13, 6 * 1024 * 1024, Duration::from_millis(40));
+    let songs: Songs = Arc::new(vec![(1, Arc::clone(&slow) as Arc<dyn PartyServed>)]);
+
+    let (hosted_party, _row) = a_host_playing(server, songs);
+    let guest =
+        Party::join(party_settings(server, "Guest"), &hosted_party.shown().code).expect("joins");
+
+    until("the guest to reach the room", || {
+        guest.shown().reach == PartyReach::Here
+    })
+    .await;
+
+    let streams = guest.streams();
+    let asked = streams.clone();
+
+    let (streamed, not_queued) = tokio::task::spawn_blocking(move || {
+        let deadline = Instant::now() + ANSWERS_WITHIN;
+        let mut streamed = asked.streamed(1);
+
+        while streamed.is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+            streamed = asked.streamed(1);
+        }
+        (streamed, asked.streamed(99))
+    })
+    .await
+    .expect("asked");
+    let streamed = streamed.expect("the host's song is streamed");
+    let tail_at = slow.bytes.len() - 4096;
+    let reading = streamed.clone();
+
+    let (tail, whole_when_read) = tokio::task::spawn_blocking(move || {
+        let mut reader = reading.reader();
+        let mut tail = vec![0; 4096];
+
+        reader
+            .seek(SeekFrom::Start(u64::try_from(tail_at).expect("an offset")))
+            .expect("sought");
+        reader.read_exact(&mut tail).expect("the tail read");
+        (tail, reading.whole())
+    })
+    .await
+    .expect("read");
+
+    assert!(not_queued.is_none(), "a song not in the queue was streamed");
+    assert!(!streams.holds(99));
+    assert_eq!(tail, slow.bytes[tail_at..]);
+    assert!(
+        !whole_when_read,
+        "the seek waited for the whole song rather than its own bytes"
+    );
+
+    until("the rest of the song to arrive behind the seek", || {
+        streamed.whole()
+    })
+    .await;
+
+    let whole = tokio::task::spawn_blocking(move || read_whole(&streamed))
+        .await
+        .expect("read");
+
+    assert_eq!(whole, slow.bytes);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_turned_out_of_the_room_is_streamed_nothing_more() {
+    let server = hosted(Limits::default()).await;
+    let songs: Songs = Arc::new(vec![
+        (1, SongBytes::of(3, 400_000) as Arc<dyn PartyServed>),
+        (2, SongBytes::of(5, 400_000) as Arc<dyn PartyServed>),
+    ]);
+
+    let (hosted_party, _row) = a_host_playing(server, songs);
+    let guest =
+        Party::join(party_settings(server, "Guest"), &hosted_party.shown().code).expect("joins");
+
+    until("the guest to reach the room", || {
+        guest.shown().reach == PartyReach::Here
+    })
+    .await;
+
+    let streams = guest.streams();
+    let asked = streams.clone();
+    let before = tokio::task::spawn_blocking(move || {
+        let deadline = Instant::now() + ANSWERS_WITHIN;
+        let mut streamed = asked.streamed(1);
+
+        while streamed.is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+            streamed = asked.streamed(1);
+        }
+        streamed
+    })
+    .await
+    .expect("asked");
+
+    assert!(before.is_some(), "the guest in the room was not streamed");
+
+    hosted_party.party().turn_out(guest.shown().me);
+    until("the guest to be turned out", || {
+        guest.shown().reach == PartyReach::Ended
+    })
+    .await;
+
+    let asked = streams.clone();
+    let after = tokio::task::spawn_blocking(move || asked.streamed(2))
+        .await
+        .expect("asked");
+
+    assert!(after.is_none(), "a guest turned out was still streamed");
 }

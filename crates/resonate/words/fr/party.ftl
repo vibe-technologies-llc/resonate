@@ -5,6 +5,7 @@ cannot-start-mid-song = Cette chanson ne peut pas commencer par ici, alors vous 
 asked-to = Paused ici; appuyez sur le jeu pour rejoindre
 host-paused = L’hôte s’est arrêté
 in-step = En phase avec l’hôte
+in-step-streamed = En phase avec l’hôte, en écoutant sa copie
 connecting = Atteindre le serveur...
 reconnecting = J’ai perdu le serveur, j’essaie encore...
 ended = La fête est finie

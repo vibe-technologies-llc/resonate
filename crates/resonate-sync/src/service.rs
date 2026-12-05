@@ -114,7 +114,7 @@ const PUNCHES_HEARD_AT_MOST: usize = 4096;
 const KNOWN_DEVICES_ANSWERED_AT_MOST: usize = 1024;
 const STRANGERS_ANSWERED_AT_MOST: usize = 16;
 const RELAY_DIAL_WITHIN: Duration = Duration::from_secs(20);
-const RELAYED_DATAGRAMS_QUEUED_AT_MOST: usize = 256;
+pub(crate) const RELAYED_DATAGRAMS_QUEUED_AT_MOST: usize = 256;
 const FRAMES_FROM_THE_SERVER_QUEUED_AT_MOST: usize = 4;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1717,7 +1717,7 @@ pub(crate) fn peer_socket() -> Result<UdpSocket> {
     }
 }
 
-fn routed_candidates(server_address: SocketAddr, port: u16) -> Vec<SocketAddr> {
+pub(crate) fn routed_candidates(server_address: SocketAddr, port: u16) -> Vec<SocketAddr> {
     let mut candidates = Vec::new();
 
     if server_address.ip().is_loopback() {
@@ -2517,7 +2517,8 @@ impl Syncing {
             | FromServer::RoomArrived { .. }
             | FromServer::RoomLeft { .. }
             | FromServer::RoomPong { .. }
-            | FromServer::RoomEnded => {}
+            | FromServer::RoomEnded
+            | FromServer::RoomRelaying => {}
         }
         Ok(())
     }

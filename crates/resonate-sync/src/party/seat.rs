@@ -17,6 +17,7 @@ use crate::{
         follow::{Doing, Follow, Mine, Seen, Standing},
         said::{PartyNow, PartySong},
         service::{Party, PartyReach, PartyShown},
+        stream::{PartyServed, PartyStreamed, PartyStreams},
     },
 };
 
@@ -76,18 +77,39 @@ pub trait PartySeat: Send + 'static {
     fn play(&self);
 
     fn put_back(&self);
+
+    fn served(&self, _row: u64) -> Option<Arc<dyn PartyServed>> {
+        None
+    }
 }
 
 pub trait PartyFinder: Send + Sync + 'static {
     type Row: Clone + Send + 'static;
 
     fn found(&self, song: &PartySong) -> Option<Self::Row>;
+
+    fn streamed(&self, _song: &PartySong, _streamed: PartyStreamed) -> Option<Self::Row> {
+        None
+    }
+}
+
+fn held_or_streamed<F: PartyFinder>(
+    finder: &F,
+    streams: &PartyStreams,
+    song: &PartySong,
+) -> Option<F::Row> {
+    finder.found(song).or_else(|| {
+        streams
+            .streamed(song.row)
+            .and_then(|streamed| finder.streamed(song, streamed))
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PartyFollowed {
     pub standing: Standing,
     pub song: Option<PartySong>,
+    pub streamed: bool,
 }
 
 pub struct Going {
@@ -107,6 +129,7 @@ impl Going {
         let followed = Arc::new(RwLock::new(PartyFollowed {
             standing: Standing::WaitingForTheHost,
             song: None,
+            streamed: false,
         }));
         let stop = Arc::new(AtomicBool::new(false));
         let running = {
@@ -281,8 +304,70 @@ fn as_the_party_knows(rows: &[(u64, u64)], mut song: PartySong) -> PartySong {
     song
 }
 
+type ServedRow = (u64, u64, Arc<dyn PartyServed>);
+
+#[derive(Default)]
+struct Serving {
+    current: Option<(u64, u64)>,
+    previous: Option<(u64, u64)>,
+    wanted: Vec<(u64, u64)>,
+    served: Vec<ServedRow>,
+}
+
+impl Serving {
+    fn follow<S: PartySeat>(&mut self, party: &Party, seat: &S, mut wanted: Vec<(u64, u64)>) {
+        let current = wanted.first().copied();
+
+        if current != self.current {
+            self.previous = self.current;
+            self.current = current;
+        }
+        if let Some(previous) = self.previous
+            && !wanted.contains(&previous)
+        {
+            wanted.push(previous);
+        }
+        if wanted == self.wanted {
+            return;
+        }
+
+        let served: Vec<ServedRow> = wanted
+            .iter()
+            .filter_map(|&(row, stamp)| {
+                self.served
+                    .iter()
+                    .find(|(kept, at, _)| *kept == row && *at == stamp)
+                    .map(|(_, _, song)| Arc::clone(song))
+                    .or_else(|| seat.served(stamp))
+                    .map(|song| (row, stamp, song))
+            })
+            .collect();
+
+        party.serve(
+            served
+                .iter()
+                .map(|(row, _, song)| (*row, Arc::clone(song)))
+                .collect(),
+        );
+        self.served = served;
+        self.wanted = wanted;
+    }
+}
+
+fn served_rows(
+    rows: &[(u64, u64)],
+    song: Option<&PartySong>,
+    next: &[PartySong],
+) -> Vec<(u64, u64)> {
+    song.into_iter()
+        .chain(next.iter().take(SONGS_FOUND_AHEAD))
+        .map(|song| (as_the_party_knows(rows, song.clone()).row, song.row))
+        .collect()
+}
+
 fn hosted<S: PartySeat>(party: &Party, seat: &S, stop: &AtomicBool, mut rows: Vec<(u64, u64)>) {
     let mut told: Option<(PartyNow, u64)> = None;
+    let mut serving = Serving::default();
 
     while !stop.load(Ordering::Acquire) {
         thread::sleep(LOOK_EVERY);
@@ -291,10 +376,13 @@ fn hosted<S: PartySeat>(party: &Party, seat: &S, stop: &AtomicBool, mut rows: Ve
 
         named_as_first_told(&mut rows, &seat.moved());
 
+        let (song, next) = seat.songs_up_next();
+
+        serving.follow(party, seat, served_rows(&rows, song.as_ref(), &next));
+
         let Some(anchor) = party.to_server(heard.at_nanos) else {
             continue;
         };
-        let (song, next) = seat.songs_up_next();
 
         let now = PartyNow {
             song: song.map(|song| as_the_party_knows(&rows, song)),
@@ -361,6 +449,7 @@ where
     let mut rows: Vec<(u64, u64)> = Vec::new();
     let mut followed_last: Option<PartyNow> = None;
     let (found_in, found) = mpsc::channel::<Found<S::Row>>();
+    let streams = party.streams();
 
     while !stop.load(Ordering::Acquire) {
         thread::sleep(LOOK_EVERY);
@@ -458,6 +547,8 @@ where
             party.ask_for(song);
         }
 
+        streams.keep_only(&kept_streaming(now.as_ref(), mine_row));
+
         if let Some(now) = &now
             && seen.mine_row.is_some()
             && seen.mine_row == seen.host_row
@@ -466,13 +557,14 @@ where
             let songs: Vec<PartySong> = now.next.iter().take(SONGS_FOUND_AHEAD).cloned().collect();
             let finder = Arc::clone(finder);
             let found_in = found_in.clone();
+            let streams = streams.clone();
 
             let looking = thread::Builder::new()
                 .name("resonate-party-find".to_owned())
                 .spawn(move || {
                     let songs = songs
                         .iter()
-                        .map(|song| (song.row, finder.found(song)))
+                        .map(|song| (song.row, held_or_streamed(&*finder, &streams, song)))
                         .collect();
                     let _ = found_in.send(Found::Ahead { wanted, songs });
                 });
@@ -490,13 +582,14 @@ where
                     let songs = songs_of(now);
                     let finder = Arc::clone(finder);
                     let found_in = found_in.clone();
+                    let streams = streams.clone();
 
                     let looking = thread::Builder::new()
                         .name("resonate-party-find".to_owned())
                         .spawn(move || {
                             let songs = songs
                                 .iter()
-                                .map(|song| (song.row, finder.found(song)))
+                                .map(|song| (song.row, held_or_streamed(&*finder, &streams, song)))
                                 .collect();
                             let _ = found_in.send(Found::Song { row, songs });
                         });
@@ -519,6 +612,7 @@ where
         *followed.write() = PartyFollowed {
             standing: follow.standing(),
             song: now.and_then(|now| now.song),
+            streamed: mine_row.is_some_and(|row| streams.holds(row)),
         };
     }
 
@@ -534,6 +628,19 @@ enum Found<R> {
         wanted: Vec<u64>,
         songs: Vec<(u64, Option<R>)>,
     },
+}
+
+fn kept_streaming(now: Option<&PartyNow>, mine_row: Option<u64>) -> Vec<u64> {
+    let mut kept: Vec<u64> = now.map_or_else(Vec::new, |now| {
+        songs_of(now).iter().map(|song| song.row).collect()
+    });
+
+    if let Some(mine) = mine_row
+        && !kept.contains(&mine)
+    {
+        kept.push(mine);
+    }
+    kept
 }
 
 fn host_next_of(now: Option<&PartyNow>) -> Vec<u64> {

@@ -1,6 +1,7 @@
 use std::{
     collections::VecDeque,
     hash::{DefaultHasher, Hash, Hasher},
+    net::SocketAddr,
     sync::Arc,
     thread::{self, JoinHandle},
     time::Duration,
@@ -22,14 +23,15 @@ use crate::{
         key::{PartyKey, PartyKeys},
         said::{
             LARGEST_SAID_OPENED, LINES_TOLD_AT_MOST, LONGEST_NAME, PartyChat, PartyLine, PartyNow,
-            PartySaid, PartySong,
+            PartySaid, PartyServing, PartySong,
         },
+        stream::{PartyServed, PartyStreams, Streaming},
         time::{PartyApart, PartyTimed, UtcClock},
         utc::keep_utc,
     },
     quic::{to_the_server, trusted_roots},
     seal::{opened, sealed},
-    service::{dialled_server, within},
+    service::{RELAYED_DATAGRAMS_QUEUED_AT_MOST, dialled_server, within},
     web::{Incoming, Outgoing, connect, to_the_web, web_address},
     wire::{FromServer, PROTOCOL_VERSION, Refusal, ToServer},
 };
@@ -262,7 +264,7 @@ impl ChatTold {
 }
 
 #[derive(Clone)]
-enum Asked {
+pub(crate) enum Asked {
     Now(PartyNow),
     Ask(PartySong),
     Kick(DeviceId),
@@ -270,6 +272,7 @@ enum Asked {
     Named(String),
     Chat(PartyChat),
     HandOver(DeviceId),
+    WouldStream,
     Leave,
 }
 
@@ -278,6 +281,7 @@ pub struct Party {
     shown: Arc<RwLock<PartyShown>>,
     clock: Arc<RwLock<ServerClock>>,
     claimed: Mutex<Vec<PartyWantingASong>>,
+    streaming: Arc<Streaming>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -339,6 +343,7 @@ impl Party {
         let clock = Arc::new(RwLock::new(ServerClock::default()));
         let (asked, hearing) = mpsc::unbounded_channel();
         let roots = trusted_roots(settings.trusted.as_deref())?;
+        let streaming = Arc::new(Streaming::new(asked.clone(), host.is_some()));
 
         let running = Running {
             keys: key.keys()?,
@@ -369,6 +374,9 @@ impl Party {
             utc: Arc::new(RwLock::new(UtcClock::default())),
             hosts_time: None,
             time_told: None,
+            streaming: Arc::clone(&streaming),
+            candidates: None,
+            relayed_out: None,
         };
         let thread = thread::Builder::new()
             .name("resonate-party".to_owned())
@@ -386,8 +394,21 @@ impl Party {
             shown,
             clock,
             claimed: Mutex::new(Vec::new()),
+            streaming,
             thread: Some(thread),
         })
+    }
+
+    pub fn streams(&self) -> PartyStreams {
+        PartyStreams::of(Arc::clone(&self.streaming))
+    }
+
+    pub fn stream_through_the_relay_alone(&self) {
+        self.streaming.through_the_relay_alone();
+    }
+
+    pub(crate) fn serve(&self, rows: Vec<(u64, Arc<dyn PartyServed>)>) {
+        self.streaming.serve(rows);
     }
 
     pub fn shown(&self) -> PartyShown {
@@ -448,6 +469,8 @@ impl Party {
 
     pub fn leave(&mut self) {
         let _ = self.asked.send(Asked::Leave);
+
+        self.streaming.stop();
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -489,6 +512,9 @@ struct Running {
     utc: Arc<RwLock<UtcClock>>,
     hosts_time: Option<PartyTimed>,
     time_told: Option<Instant>,
+    streaming: Arc<Streaming>,
+    candidates: Option<Vec<SocketAddr>>,
+    relayed_out: Option<mpsc::Receiver<Vec<u8>>>,
 }
 
 #[derive(Default)]
@@ -535,6 +561,10 @@ impl Running {
                 Arc::clone(&self.utc),
             ))
         });
+
+        if let Err(error) = self.streaming.opened(&self.keys.peer_seed) {
+            tracing::debug!(%error, "a party's songs cannot pass between its seats");
+        }
 
         loop {
             let began = Instant::now();
@@ -601,7 +631,7 @@ impl Running {
             Asked::TakeAsk(request) => self.take_ask(&request),
             Asked::Chat(chat) if self.host.is_some() => self.hosted_line(self.me, chat),
             Asked::Ask(_) | Asked::Kick(_) | Asked::Chat(_) => self.keep_for_the_welcome(asked),
-            Asked::HandOver(_) | Asked::Leave => {}
+            Asked::HandOver(_) | Asked::WouldStream | Asked::Leave => {}
         }
     }
 
@@ -731,6 +761,71 @@ impl Running {
             .collect();
 
         self.shown.write().people = people;
+        self.admit_to_the_relay();
+    }
+
+    fn admit_to_the_relay(&self) {
+        if self.host.is_some() {
+            self.streaming.admit(
+                self.members
+                    .iter()
+                    .copied()
+                    .filter(|member| *member != self.me),
+            );
+        } else {
+            self.streaming.admit(self.host_id);
+        }
+    }
+
+    async fn candidates_here(&mut self) -> Vec<SocketAddr> {
+        if let Some(candidates) = &self.candidates {
+            return candidates.clone();
+        }
+
+        let candidates = self.streaming.candidates(&self.server).await;
+
+        self.candidates = Some(candidates.clone());
+        candidates
+    }
+
+    async fn ask_to_stream(&self, send: &mut Outgoing) -> Result<()> {
+        if self.host.is_some() || !self.streaming.wants_to_stream() {
+            return Ok(());
+        }
+
+        let Some(host) = self.host_id else {
+            return Ok(());
+        };
+
+        self.say(send, Some(host), &PartySaid::WouldStream).await
+    }
+
+    async fn serve_a_guest(&mut self, send: &mut Outgoing, member: DeviceId) -> Result<()> {
+        if !self.members.contains(&member) || member == self.me {
+            return Ok(());
+        }
+
+        let ticket = self.streaming.ticket_for(member)?;
+        let serving = PartyServing {
+            ticket,
+            candidates: self.candidates_here().await,
+            relayed: self.streaming.is_relayed_here(),
+        };
+
+        self.say(send, Some(member), &PartySaid::Serving(serving))
+            .await
+    }
+
+    fn relayed_from_here(&mut self) {
+        let (out, carried) = mpsc::channel(RELAYED_DATAGRAMS_QUEUED_AT_MOST);
+
+        self.streaming.relay_attached(out);
+        self.relayed_out = Some(carried);
+    }
+
+    fn relay_let_go(&mut self) {
+        self.relayed_out = None;
+        self.streaming.relay_detached();
     }
 
     async fn tell_everyone_who_is_here(&mut self, send: &mut Outgoing) -> Result<()> {
@@ -775,6 +870,11 @@ impl Running {
                 self.closes_before_welcome = 0;
                 self.no_room_answers = 0;
                 self.forget_the_servers_clock();
+                if self.host.is_some() {
+                    self.streaming.keep_members(&self.members);
+                } else {
+                    self.streaming.forget_the_serving();
+                }
             }
             Some(FromServer::Refused(Refusal::NoSuchRoom)) => {
                 self.no_room_answers += 1;
@@ -821,6 +921,8 @@ impl Running {
             self.say(&mut send, Some(host), &hello).await?;
         }
         self.send_what_waited(&mut send).await?;
+        send.send(&ToServer::Relaying.encoded()).await?;
+        self.ask_to_stream(&mut send).await?;
 
         let mut pings = interval(PINGS_EVERY);
         let mut ping_count = 0_u32;
@@ -885,6 +987,11 @@ impl Running {
                         }
                     }
                 }
+                Some(datagram) = relayed(self.relayed_out.as_mut()) => {
+                    if send.send(&datagram).await.is_err() {
+                        break Ended::Lost;
+                    }
+                }
                 asked = hearing.recv() => {
                     let Some(asked) = asked else {
                         break Ended::Left;
@@ -906,6 +1013,7 @@ impl Running {
         };
 
         reading.abort();
+        self.relay_let_go();
         send.finish().await;
 
         Ok(ended)
@@ -937,9 +1045,11 @@ impl Running {
             }
             Asked::Kick(member) => {
                 if self.host.is_some() {
+                    self.streaming.forget_member(member);
                     send.send(&ToServer::RoomKick { member }.encoded()).await?;
                 }
             }
+            Asked::WouldStream => self.ask_to_stream(send).await?,
             Asked::HandOver(member) => {
                 if let Some(token) = self.host.clone()
                     && member != self.me
@@ -996,12 +1106,17 @@ impl Running {
             FromServer::RoomLeft { member } => {
                 self.members.retain(|one| *one != member);
                 self.names.retain(|(named, _)| *named != member);
+                self.streaming.forget_member(member);
                 self.publish_people();
                 if self.host.is_some() {
                     self.tell_everyone_who_is_here(send).await?;
                 }
             }
             FromServer::RoomEnded => return Ok(Some(Ended::Over(PartyReach::Ended))),
+            FromServer::RoomRelaying => self.relayed_from_here(),
+            FromServer::Relayed { from, datagram } => {
+                self.streaming.relayed_arrived(from, datagram);
+            }
             FromServer::RoomHeard { from, sealed } => {
                 let plain = opened(&self.keys.sealer, self.room(), &sealed, LARGEST_SAID_OPENED)?;
 
@@ -1089,6 +1204,7 @@ impl Running {
     }
 
     fn take_over(&mut self, token: Token) -> Ended {
+        self.streaming.host_now();
         self.forget_the_hosts_time();
         self.time_told = None;
         self.host = Some(token);
@@ -1119,6 +1235,8 @@ impl Running {
             self.host_id = Some(from);
             self.forget_the_hosts_time();
             self.publish_people();
+            self.streaming.forget_the_serving();
+            self.ask_to_stream(send).await?;
         }
 
         let from_the_host = !hosting;
@@ -1159,6 +1277,8 @@ impl Running {
                 self.hosts_time = Some(timed);
                 self.weigh_the_time();
             }
+            PartySaid::WouldStream if hosting => self.serve_a_guest(send, from).await?,
+            PartySaid::Serving(serving) if from_the_host => self.streaming.learn(from, serving),
             PartySaid::Chatted(lines) if from_the_host => {
                 let mut shown = self.shown.write();
                 for line in lines {
@@ -1169,6 +1289,13 @@ impl Running {
         }
 
         Ok(None)
+    }
+}
+
+async fn relayed(out: Option<&mut mpsc::Receiver<Vec<u8>>>) -> Option<Vec<u8>> {
+    match out {
+        Some(out) => out.recv().await,
+        None => std::future::pending().await,
     }
 }
 

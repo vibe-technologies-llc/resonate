@@ -246,6 +246,10 @@ pub enum Error {
 
     #[error("the sync service has stopped")]
     Stopped,
+
+    #[cfg(feature = "device")]
+    #[error("the party's host would not stream that song: {0:?}")]
+    PartyRefused(crate::party::PartyRefusal),
 }
 
 impl Error {

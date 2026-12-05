@@ -32,7 +32,7 @@ const TOKEN_INFO: &[u8] = b"token";
 const SEAL_INFO: &[u8] = b"seal";
 const PEER_INFO: &[u8] = b"peer";
 const SEAL_KEY_BYTES: usize = 32;
-const PEER_SEED_BYTES: usize = 32;
+pub(crate) const PEER_SEED_BYTES: usize = 32;
 const ED25519_PKCS8_V1_PREFIX: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
 ];
@@ -123,11 +123,7 @@ impl SyncKey {
 
         let unbound =
             UnboundKey::new(&CHACHA20_POLY1305, &seal).map_err(|_| Error::KeyDerivation)?;
-        let peer =
-            Ed25519KeyPair::from_seed_unchecked(&peer_seed).map_err(|_| Error::KeyDerivation)?;
-        let mut peer_public = [0; PEER_PUBLIC_KEY_BYTES];
-
-        peer_public.copy_from_slice(peer.public_key().as_ref());
+        let peer_public = public_of(&peer_seed)?;
 
         Ok(Derived {
             space: SpaceId(space),
@@ -141,12 +137,24 @@ impl SyncKey {
 
 impl Derived {
     pub fn peer_pkcs8(&self) -> Vec<u8> {
-        let mut pkcs8 = Vec::with_capacity(ED25519_PKCS8_V1_PREFIX.len() + PEER_SEED_BYTES);
-
-        pkcs8.extend_from_slice(&ED25519_PKCS8_V1_PREFIX);
-        pkcs8.extend_from_slice(&self.peer_seed);
-        pkcs8
+        pkcs8_of(&self.peer_seed)
     }
+}
+
+pub(crate) fn pkcs8_of(seed: &[u8; PEER_SEED_BYTES]) -> Vec<u8> {
+    let mut pkcs8 = Vec::with_capacity(ED25519_PKCS8_V1_PREFIX.len() + PEER_SEED_BYTES);
+
+    pkcs8.extend_from_slice(&ED25519_PKCS8_V1_PREFIX);
+    pkcs8.extend_from_slice(seed);
+    pkcs8
+}
+
+pub(crate) fn public_of(seed: &[u8; PEER_SEED_BYTES]) -> Result<[u8; PEER_PUBLIC_KEY_BYTES]> {
+    let pair = Ed25519KeyPair::from_seed_unchecked(seed).map_err(|_| Error::KeyDerivation)?;
+    let mut public = [0; PEER_PUBLIC_KEY_BYTES];
+
+    public.copy_from_slice(pair.public_key().as_ref());
+    Ok(public)
 }
 
 pub(crate) fn expand(prk: &hkdf::Prk, info: &[u8], out: &mut [u8]) -> Result<()> {

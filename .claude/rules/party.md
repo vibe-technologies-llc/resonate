@@ -12,7 +12,8 @@ paths:
 
 A party is one room on the sync server, its key passed as a link, QR code or code. The host plays,
 and each guest hears the same song at the same moment **from their own copy or a service they already
-have**. No sound passes between people; a guest with neither sits that song out.
+have, and failing both from the host's copy**, carried to it sealed under the party's key (*A song
+the guest holds no copy of*, below). A guest with none of the three sits that song out.
 
 ## What is where
 
@@ -20,7 +21,8 @@ have**. No sound passes between people; a guest with neither sits that song out.
   crate may not see the engine: `key` (salt `resonate-party/1`, so the same bytes are a different room
   than anything else), `clock`, `said`, `follow` (pure), `service` (one connection), `seat` (the loop
   that joins them over the `PartySeat` and `PartyFinder` traits, tested with a fake seat on a real
-  server in `crates/resonate-server/tests/together.rs`).
+  server in `crates/resonate-server/tests/together.rs`), `stream` (the host's copy of a song carried
+  to a guest, below).
 - **`resonate_engine::Seat`** is the ordered commands on a `Player`. It sees no party.
 - **`crates/resonate/src/party.rs`** (with `party_room.rs`, the window's one party, behind `ui`) and
   **`crates/resonate-mobile/src/together.rs`** each implement `PartySeat` and `PartyFinder` over their
@@ -102,6 +104,80 @@ The window says the gap beside the round trip on the party card, a tenth of a mi
 and whether it was put right (`apart_said`); `resonate party` says it when it moves 5 ms or its
 correction changes; the phones read `ListeningParty.apart` (`PartyClockApart`): Android's footnote
 under the round trip, iOS's `PartyRoundTrip` (kept apart from `party` as the round trip is).
+
+## A song the guest holds no copy of
+
+**A guest that holds neither the song nor a service with it hears the host's copy, carried seat to
+seat** (`party/stream.rs`). **The host alone serves**: it holds every song it plays, and the room is
+a star (`server.md`), so the host is the one seat that can tell a guest anything, and a guest asks
+nothing of another guest.
+
+- **The finder's last resort.** `held_or_streamed` asks `PartyFinder::found`, then
+  `PartyStreams::streamed(row)` and `PartyFinder::streamed` with what it answers, for the song taken
+  up and the songs found ahead alike, so the next songs are fetched before they are reached as the
+  finder already looks ahead. `PartyFinder::streamed` and `PartySeat::served` answer none by default,
+  so a front end that implements neither sits the song out as before (the phones, until they do).
+- **Asking to be served.** The first time it needs a song, a guest says `PartySaid::WouldStream`
+  (tag 8) to the host, and again after every `RoomWelcome` and to a host it newly hears from; the host
+  answers that guest alone `PartySaid::Serving` (tag 9: a ticket, at most `CANDIDATES_TOLD_AT_MOST`
+  (8) addresses and whether the server relays to it), only for a member present. The ticket is random,
+  one per member, the same however often it is asked, and forgotten when the member leaves or is turned
+  out (`Streaming::forget_member`), so **only a member in the room now is served**
+  (`a_guest_turned_out_of_the_room_is_streamed_nothing_more`). A guest waits
+  `SERVING_LEARNT_WITHIN` (5 s) for it once; a host that never answers (a build without streaming
+  refuses tags 8 and 9 as any unknown tag) is not waited on again until a `Serving` arrives, so a
+  guest of an older host sits the song out as before, a few seconds later at most.
+- **The connection is QUIC, the peers' machinery under the party's key** (`sync.md`'s *Peers*):
+  the party's own endpoint on a dual-stack socket (`peer_socket`) wrapped in a `Reflector`, a
+  certificate from a seed the party key derives (`peer`, under the party's salt;
+  `PeerIdentity::of_seed`), checked both ways against the party's public key, never a pairing's, so
+  only someone holding the link completes a handshake and nothing of the listener's own devices,
+  ledger or catalog is reachable through it
+  (`a_partys_peers_prove_themselves_by_a_key_of_their_own_and_never_by_a_pairings`). The guest dials
+  the host's candidates (its interface addresses and, with the server on loopback, loopback, at the
+  endpoint's port) within `DIRECT_DIAL_WITHIN` (3 s), then the host's relayed address within
+  `RELAY_DIAL_WITHIN` (10 s). A guest's endpoint accepts nothing; the host's accepts while it hosts.
+  No STUN and no dial from the host, so two people behind address translation meet through the relay.
+- **The relay is the room's own connection** (`server.md`): every seat sends `Relaying` after its
+  welcome and a server that relays in rooms answers `RoomRelaying`, after which the seat's `Relay`
+  carries QUIC datagrams as `Relay` frames beside the room's and hands `Relayed` ones back to QUIC,
+  end to end sealed by the handshake. A server without it ignores `Relaying` and never answers, so no
+  datagram is sent to it. A guest's relay admits the host alone, the host's the members
+  (`Relay::admit`). `Party::stream_through_the_relay_alone` skips the direct dial (the tests' way).
+- **What crosses is the file as stored, by range**: a `RangeAsked` (ticket, row, offset, length) on
+  a stream of its own, answered `Sending` (size, extension, offset, length, then the bytes) or
+  `Refused` with a `PartyRefusal`: `NotInTheRoom` (no ticket of a member present), `NotQueued` (not a
+  row the host serves now), `Busy` (past `RANGES_SERVED_AT_ONCE`, 4, of one guest at once),
+  `Unreadable`. A range is at most `LARGEST_RANGE_SERVED` (1 MiB); a first ask of no bytes reads the
+  size and extension. So the guest decodes the host's file as any file played in place, at full
+  quality.
+- **What the host serves is what it plays now**: the hosting loop names, every look, its song, the
+  next `SONGS_FOUND_AHEAD` and the song before it (a guest a moment behind), each under the row the
+  party knows it by (`Serving::follow`), and asks `PartySeat::served` for each newly named; the desktop
+  serves only a whole file its sources keep on this device (`ZoneSeat::served`: no cue sheet's cut,
+  no song played in place from a service, which would wait on the service and which the listener may
+  not pass on). A guest can therefore pull nothing of the catalog past the party's queue.
+- **The guest keeps each song in memory, in blocks of 256 KiB**, fetched one range at a time by one
+  task for the party: the song a reader waits on first, then the song read latest, then the rest in
+  the party's order; within a song from where its reader stands to the end, then from the start. A
+  read of a block not there yet waits for it at most `A_READ_WAITS_AT_MOST` (4 s, under
+  `Sources::READ_WITHIN`), so **a seek far ahead waits for its own range, never the whole song**
+  (`a_seek_far_ahead_is_answered_before_the_song_has_all_arrived_and_a_song_not_queued_is_refused`).
+  At most `SONGS_STREAMED_AT_MOST` (5) songs are held, each within `LARGEST_SONG_STREAMED` (256 MiB),
+  and what leaves the party's window (the host's song, the next three, the guest's own) is let go every
+  look (`PartyStreams::keep_only`). Nothing is written to disk
+  (`a_guest_holding_no_copy_hears_the_song_streamed_from_the_host_and_the_next_fetched_ahead`,
+  `a_guest_the_host_cannot_reach_directly_hears_the_song_through_the_servers_relay`).
+- **On the desktop a streamed song is a song played in place**: `Finder::streamed` queues
+  `party:<row>.<extension>`, which `PartyStreamedFiles` (a `MediaProvider` in every `Sources` that
+  plays, `playing_from`) opens from the party the window or the terminal is at (`StreamedHere`, held
+  for the party's life), so it is read on the engine's reading thread behind `Sources`' deadlines,
+  never the audio callback; its tags and cover are probed off its head as a served song's are, and the
+  library never holds it. `PartyFollowed::streamed` says the song heard is the host's copy, and the
+  terminal says so (`in-step-streamed`).
+- **What the phones implement** (`resonate-mobile`'s `together.rs`): `PartyFinder::streamed`, a row
+  their engine opens through a `MediaProvider` reading `PartyStreams::held`, and `PartySeat::served`
+  over their own catalog's whole files, holding the party's `PartyStreams` as `StreamedHere` does.
 
 ## Following
 

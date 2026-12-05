@@ -267,6 +267,7 @@ pub enum FromServer {
         at_nanos: u64,
     },
     RoomEnded,
+    RoomRelaying,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1625,6 +1626,7 @@ impl FromServer {
             }
             Self::RoomEnded => writer.byte(17),
             Self::Staging => writer.byte(18),
+            Self::RoomRelaying => writer.byte(19),
         }
         writer.finish()
     }
@@ -1737,6 +1739,7 @@ impl FromServer {
             },
             17 => Self::RoomEnded,
             18 => Self::Staging,
+            19 => Self::RoomRelaying,
             tag => return Err(Error::Malformed(Malformed::Tag { tag })),
         };
 
@@ -2899,6 +2902,7 @@ mod tests {
                 at_nanos: 1_000_000,
             },
             FromServer::RoomEnded,
+            FromServer::RoomRelaying,
             FromServer::Refused(Refusal::NoSuchRoom),
             FromServer::Refused(Refusal::Shared),
         ];
