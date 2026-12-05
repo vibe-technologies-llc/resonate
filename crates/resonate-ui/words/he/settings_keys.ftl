@@ -1,0 +1,9 @@
+note = מקש שנלחץ עם Control או Command פועל בכל מקום שבו הסמן נמצא; כל מקש אחר פועל רק מחוץ לשדה טקסט, כך שעדיין אפשר להקליד אותו בשדה. Escape מפסיק להאזין בלי לשנות דבר.
+press-a-key = יש ללחוץ על מקש…
+listening-for-a-key = ממתין למקש הבא שיילחץ; Escape מפסיק
+replace-the-key = החלפת { $key } במקש הבא שיילחץ
+take-the-key-away = הסרת { $key }
+add-a-key = הוספת מקש שמבצע “{ $action }”
+put-back-the-keys = החזרת המקשים של “{ $action }” למה שנבנו איתו
+keys-collide = { $chord } כבר מבצע שם “{ $other }”, ולכן “{ $action }” לא קיבל אותו
+not-a-key = אי אפשר לשייך את { $chord }: שיוך הוא מקש אחד והמקשים שנלחצים איתו
