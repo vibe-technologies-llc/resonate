@@ -217,9 +217,9 @@ the hand-written `resonate-config.toml(5)` in `packaging/<tag>/` is installed by
 `install-manuals.sh` under `man/<tag>/man5`. The Linux recipes and macOS bundle use the same
 installer, and the RPM marks each locale's files with its language (`%lang(he)`).
 
-Hebrew's catalogs so far are `resonate-cli`'s and the small crates' (core, library, analysis,
-server, vault, eq, online, upnp, cast, mpris, sync, signin, listen, coreaudio, discord, ytmusic);
-the window's, the binary's and the phones' follow. They address the listener in no gendered second
+Every Rust crate with words holds a Hebrew catalog; Android's and iOS's own resources follow. The
+window names the Online category *מקוון* and its switch *המצב המקוון* (*ברשת* is kept for "on the
+network"). The catalogs address the listener in no gendered second
 person singular: an action noun for a button, a menu item or a flag's help (*שמירה*, *הוספה לתור*),
 *יש ל…* with an infinitive for an instruction, and the past tense or *שלך*, which are written alike
 for both genders, elsewhere. A one-letter prefix is never glued bare to a placeable: before a
