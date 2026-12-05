@@ -106,14 +106,15 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## Sync and together
-- [L · 0.20.0] A guest at a listening party who holds no copy of a song and no service that has it
-  sits that song out (`party.md`: no sound passes between people): a seat that holds the song should
-  stream it to the guest instead, sealed under the party's key over the peers' own connection (the
-  server's relay where punching fails), played as it arrives at the party's clock with no gap or
-  stall at a song's start or a seek, the songs ahead fetched before they are reached as the finder
-  looks ahead today, and treated on the guest like a song played in place: studied as it lands
-  (loudness, peaks, the feel), its lyrics fetched, its cover and tags shown, on the desktop and both
-  phones
+- [M · 0.20.0] A guest on a phone who holds no copy of a song still sits it out, and a phone hosting
+  serves none: the desktop streams the host's copy and studies it once whole (`party.md`'s *A song the
+  guest holds no copy of*), and its list of what a phone implements (`PartyFinder::streamed`,
+  `PartySeat::served`, holding `PartyStreams`) is not yet written in `resonate-mobile`'s `together.rs`
+  and the two apps
+- [M · 0.20.0] Only the host serves a party's songs, and only whole local files: a song the host plays
+  from a service or as a cue sheet's cut, or one only another guest holds, is still sat out
+- [M · 0.20.0] A party's stream is never punched: guests try the host's addresses, then the server's
+  relay, so two people behind NAT always pass through the relay
 
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:

@@ -82,6 +82,7 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   on the emulator or an iPhone
 
 ## Device sync
+- [S · 0.20.1] The `sync` fuzz target's seeds hold no bookmark change (wire tag 13)
 
 ## Providers and network
 - [S · blocked: a listener's account] `resonate-ytmusic`'s gated live test (`tests/live.rs`,
@@ -212,5 +213,8 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 
 ## Later: Together on the phones
 
+- [S] A song streamed to a desktop guest is proved over loopback and the relay in
+  `together.rs`, never at a real party: whether a song's start stalls on a slow link, and the window
+  showing its tags, cover and lyrics
 - [S] Trying Wrapped, shared playlists and parties on a real iPhone: they build clean and their logic is tested, but the views have never run.
 - [S] A party between two real devices in different places, measuring the offset by ear or by loopback.
