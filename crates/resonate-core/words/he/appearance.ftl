@@ -1,0 +1,12 @@
+mauve = סגול בהיר
+blue = כחול
+teal = טורקיז
+green = ירוק
+amber = ענבר
+peach = אפרסק
+red = אדום
+small = קטן
+medium = בינוני
+large = גדול
+larger = גדול יותר
+largest = הגדול ביותר

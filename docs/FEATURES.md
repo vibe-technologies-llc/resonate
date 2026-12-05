@@ -141,6 +141,13 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [L · blocked: service] A lyric reaches only a row the catalog holds; no keyless service indexes
   lyric text (LRCLIB's text search finds none)
 
+## Language
+- [M · 0.21.0] Right-to-left languages: Hebrew speaks only in the command line, its man pages, the
+  desktop entry, the metainfo and the small crates' words; the window's catalog (`resonate-ui`), the
+  binary's and the phones' (`resonate-mobile`, Android's `values-he` and iOS's `he.lproj`, each with
+  its platform's list of languages) are still English, the remaining desktop controls and panes are
+  not mirrored, and mixed-direction text and navigation are unverified on each platform
+
 ## Listening history
 
 ## Identification
@@ -149,11 +156,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   earlier one): no Apple or FhG AAC, no FhG or other MP3 encoder and no aoTuV Vorbis; fdk AAC at 320
   kbps missed five of 36 loud masters there with the cause not found (a power-law lattice per scale
   factor band, each band's scale factor searched, is untried without fdkaac to weigh it on)
-
-## Later: Language
-
-- [M] Right-to-left languages: add a catalog that uses the mirrored shell, mirror the remaining
-  desktop controls and panes, and verify mixed-direction text and navigation on each platform.
 
 ## Later: Sources and providers
 - [M · blocked: service] A Spotify playlist the account only follows is read off its public page,

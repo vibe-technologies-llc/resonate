@@ -222,9 +222,11 @@ server, vault, eq, online, upnp, cast, mpris, sync, signin, listen, coreaudio, d
 the window's, the binary's and the phones' follow. They address the listener in no gendered second
 person singular: an action noun for a button, a menu item or a flag's help (*שמירה*, *הוספה לתור*),
 *יש ל…* with an infinitive for an instruction, and the past tense or *שלך*, which are written alike
-for both genders, elsewhere. A one-letter prefix is never glued to a placeable (*בשנת { … }*, not
-*ב{ … }*), a Latin name the catalog writes takes a hyphen (*ב-Resonate*), and no catalog writes a
-direction mark, since the bundle isolates every placeable itself. Proper names, formats, units,
+for both genders, elsewhere. A one-letter prefix is never glued bare to a placeable: before a
+number it takes a hyphen, as Hebrew writes digits (*כ-{ $kbps }*), and before a name or a word a
+word stands between (*בתאריך { $on }*, *של { $decade }*); a Latin name the catalog writes takes a
+hyphen too (*ב-Resonate*), and no catalog writes a direction mark, since the bundle isolates every
+placeable itself. Proper names, formats, units,
 commands, flags, value spellings and keys stay Latin, and a musical key keeps its letter name
 (*C♯ מינור*). Neither groff nor most terminals reorder mixed text, so a man page or the terminal
 reads a Hebrew line holding a flag in logical order.
@@ -298,7 +300,7 @@ words.
   `resonate-signin`'s `every_word_the_sign_in_window_shows_is_said_through_its_catalog` (`window.rs`,
   whose title the window speaks in the listener's language) and
   `resonate-server`'s `every_word_an_invitation_page_says_is_said_through_its_catalog` (the `/s/` and
-  `/p/` pages, whose `lang` is the language spoken). Not words, and left in the code: an error's
+  `/p/` pages, whose `lang` is the language spoken and whose `dir` its direction: `a_page_said_in_a_right_to_left_language_is_laid_out_right_to_left`). Not words, and left in the code: an error's
   `Display` and what feeds one (`resonate-engine`'s `CommandKind::as_str`), a codec's or
   container's name (`resonate-codec`'s `Codec::as_str`), a stored key (`Tell::as_str`,
   `TagField::as_str`), MCP's tool and prompt descriptions (read by a model, not a listener) and the
