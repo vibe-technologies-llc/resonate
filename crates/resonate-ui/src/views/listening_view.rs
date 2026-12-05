@@ -19,7 +19,7 @@ use crate::{
     views::{
         kit::{self, Casts as _},
         lyrics::{Followed, Presented},
-        root::{Magnified, RootView, cover_rounding},
+        root::{Magnified, RootView},
         spoken::Spoken,
         transport::{Playing, between_songs, handed_over},
     },
@@ -49,6 +49,8 @@ const GLOW_BLURRED_BY: f32 = 0.6;
 const SCRIM_OVER_A_DARK_GROUND: u8 = 0x70;
 
 const SCRIM_OVER_A_LIGHT_GROUND: u8 = 0x90;
+
+const COVER_ROUNDED_BY: f32 = 0.035;
 
 const CARD_FILL: u8 = 0x5c;
 
@@ -803,7 +805,7 @@ impl RootView {
             .relative()
             .flex_none()
             .size(side)
-            .rounded(px(cover_rounding(f32::from(side))))
+            .rounded(listening_rounding(side))
             .overflow_hidden()
             .bg(rgb(theme::raised()))
             .casting(kit::Cast::Long)
@@ -891,11 +893,27 @@ fn backdrop_drawn(backdrop: Backdrop, viewport: Size<Pixels>, seconds: f32) -> D
         }))
 }
 
+fn listening_rounding(side: Pixels) -> Pixels {
+    px(f32::from(side) * COVER_ROUNDED_BY)
+}
+
 fn listening_face(face: Option<Picture>, side: Pixels) -> Div {
-    let drawn = div().size(side).flex().items_center().justify_center();
+    let rounding = listening_rounding(side);
+    let drawn = div()
+        .size(side)
+        .rounded(rounding)
+        .overflow_hidden()
+        .flex()
+        .items_center()
+        .justify_center();
 
     match face {
-        Some(art) => drawn.child(img(art).size(side).object_fit(ObjectFit::Cover)),
+        Some(art) => drawn.child(
+            img(art)
+                .size(side)
+                .object_fit(ObjectFit::Cover)
+                .rounded(rounding),
+        ),
         None => drawn
             .bg(rgb(theme::raised()))
             .child(kit::uncovered_mark(f32::from(side))),

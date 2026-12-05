@@ -24,7 +24,11 @@ const ACCENT_BESIDE_THE_GROUND: f32 = 0.7;
 
 const ACROSS_TURNS_SLOWER_BY: f32 = 1.37;
 
-const SWELLS_BY: f32 = 0.08;
+const SWELLS_BY: f32 = 0.14;
+
+const EDDIES_BY: f32 = 0.04;
+
+const EDDIES_FASTER_BY: f32 = 2.3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Backdrop {
@@ -51,35 +55,35 @@ struct Path {
 
 const PATHS: [Path; GLOWS] = [
     Path {
-        across: 0.22,
-        down: 0.26,
+        across: 0.26,
+        down: 0.28,
         radius: 0.34,
-        sway: 0.12,
-        period_seconds: 47.0,
+        sway: 0.16,
+        period_seconds: 23.0,
         phase: 0.0,
     },
     Path {
-        across: 0.8,
+        across: 0.75,
         down: 0.3,
         radius: 0.3,
-        sway: 0.1,
-        period_seconds: 61.0,
+        sway: 0.15,
+        period_seconds: 31.0,
         phase: 1.9,
     },
     Path {
         across: 0.3,
-        down: 0.8,
+        down: 0.74,
         radius: 0.32,
-        sway: 0.11,
-        period_seconds: 53.0,
+        sway: 0.16,
+        period_seconds: 27.0,
         phase: 3.7,
     },
     Path {
-        across: 0.76,
-        down: 0.76,
+        across: 0.73,
+        down: 0.72,
         radius: 0.28,
-        sway: 0.12,
-        period_seconds: 71.0,
+        sway: 0.16,
+        period_seconds: 37.0,
         phase: 5.1,
     },
 ];
@@ -227,11 +231,18 @@ pub(crate) fn glow(nth: usize, seconds: f32) -> Glow {
     let path = PATHS[nth % GLOWS];
     let turn = TAU * seconds / path.period_seconds + path.phase;
 
+    let eddy = turn.mul_add(EDDIES_FASTER_BY, path.phase);
+
     Glow {
-        across: path
-            .sway
-            .mul_add((turn / ACROSS_TURNS_SLOWER_BY).sin(), path.across),
-        down: path.sway.mul_add(turn.cos(), path.down),
+        across: EDDIES_BY.mul_add(
+            eddy.sin(),
+            path.sway
+                .mul_add((turn / ACROSS_TURNS_SLOWER_BY).sin(), path.across),
+        ),
+        down: EDDIES_BY.mul_add(
+            (eddy / ACROSS_TURNS_SLOWER_BY).cos(),
+            path.sway.mul_add(turn.cos(), path.down),
+        ),
         radius: path.radius * SWELLS_BY.mul_add((turn / 2.0).sin(), 1.0),
     }
 }
@@ -358,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn every_glow_drifts_slowly_and_stays_over_the_stage() {
+    fn every_glow_flows_without_jumping_and_stays_over_the_stage() {
         let mut seconds = 0.0_f32;
 
         while seconds < 600.0 {
@@ -375,12 +386,35 @@ mod tests {
                     "{nth} at {seconds}: {now:?}"
                 );
                 assert!(
-                    (later.across - now.across).abs() < 0.02
-                        && (later.down - now.down).abs() < 0.02,
+                    (later.across - now.across).abs() < 0.08
+                        && (later.down - now.down).abs() < 0.08,
                     "{nth} at {seconds} moved too far in a second"
                 );
             }
             seconds += 0.5;
+        }
+    }
+
+    #[test]
+    fn every_glow_crosses_the_stage_more_than_once_a_minute() {
+        let travelled_over_a_minute = |nth: usize, from: f32| {
+            (0..240)
+                .map(|step| {
+                    let at = (step as f32).mul_add(0.25, from);
+                    let now = glow(nth, at);
+                    let next = glow(nth, at + 0.25);
+
+                    (next.across - now.across).hypot(next.down - now.down)
+                })
+                .sum::<f32>()
+        };
+
+        for nth in 0..GLOWS {
+            for from in (0..600).step_by(30) {
+                let travelled = travelled_over_a_minute(nth, from as f32);
+
+                assert!(travelled > 1.2, "{nth} from {from}: {travelled}");
+            }
         }
     }
 }

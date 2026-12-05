@@ -103,12 +103,15 @@ still being sampled keeps the backdrop shown, so the colours change once, when t
 controls stay: nothing fades them. The lyrics card moves as the lyrics pane does (`LyricsModel`'s
 glide, rise and colour turns), being the same sheet.
 
-**The backdrop drifts.** Each glow follows `backdrop::glow`'s path, a slow loop about a fifth of the
-stage wide over 47 to 71 seconds, swelling a little, so it never moves more than a fiftieth of the
-stage in a second (`every_glow_drifts_slowly_and_stays_over_the_stage`). The position is a function
+**The backdrop flows.** Each glow follows `backdrop::glow`'s path, a loop about a third of the
+stage wide over 23 to 37 seconds with a faster eddy (`EDDIES_BY` of the stage, `EDDIES_FASTER_BY`
+times the loop's pace) wound through it, swelling by `SWELLS_BY`, so it is seen to move, crossing
+the stage more than once a minute (`every_glow_crosses_the_stage_more_than_once_a_minute`), yet never
+jumps more than a twelfth of the stage in a second
+(`every_glow_flows_without_jumping_and_stays_over_the_stage`). The position is a function
 of the time since the view first opened, read in render; nothing is stepped. While the view is open
-`drift_later` wakes the root every `DRIFTS_EVERY` (50 ms) to draw it: a glow moves under two pixels a
-step, which a blur hundreds of pixels wide does not show, and a paused view redraws twenty times a
+`drift_later` wakes the root every `DRIFTS_EVERY` (50 ms) to draw it: a glow moves a few pixels a
+step, which a blur hundreds of pixels wide does not show as a step, and a paused view redraws twenty times a
 second rather than at the display's rate. Measured on a Ryzen 7 7700 at 1600×900, the open view took
 about 5.5 % of one core paused (0.1 % with motion reduced) and about 13 % playing, where the clock
 already redraws the root every poll and the drift adds next to nothing. The timer ends when the view

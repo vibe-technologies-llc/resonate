@@ -690,7 +690,9 @@ so `editing` sees it.
     column stands centred over the card, the cover at most `LISTENING_COVER_STACKED` of the height;
     right to left the card stands on the left. With no card the column stands alone, centred, its
     cover grown into the room. The cover is the whole picture (`magnified_art`), the song's own disc
-    where it has none, handed over between songs as the panel's (`motion.md`).
+    where it has none, handed over between songs as the panel's (`motion.md`). Its corners are
+    rounded by `COVER_ROUNDED_BY` of its side (`listening_rounding`), the frame, each face and the
+    picture itself, since gpui clips a child to its parent's rectangle and not its rounding.
   - **The controls are the bar's own pieces, always shown**: `listening_controls` (`transport.rs`,
     the *Playback* group `listening-controls`) is the seek bar with its times, then shuffle,
     previous, play, next and repeat, then the volume, each the same function the bar draws
