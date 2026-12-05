@@ -1,8 +1,8 @@
 use std::{num::NonZeroUsize, time::Instant};
 
 use gpui::{
-    AnyElement, Context, Div, ObjectFit, Pixels, SharedString, Size, Stateful, Task, Window, div,
-    img, prelude::*, px, rgb,
+    AnyElement, Context, Div, FontWeight, ObjectFit, Pixels, SharedString, Size, Stateful, Task,
+    Window, div, img, prelude::*, px, relative, rgb,
 };
 use resonate_core::{AlbumId, Ground, ZoneId};
 use resonate_engine::Command;
@@ -51,6 +51,14 @@ const SCRIM_OVER_A_DARK_GROUND: u8 = 0x70;
 const SCRIM_OVER_A_LIGHT_GROUND: u8 = 0x90;
 
 const COVER_ROUNDED_BY: f32 = 0.035;
+
+const TITLE_LEADING: f32 = 1.15;
+
+const WORDS_LEADING: f32 = 1.3;
+
+const TITLE_ABOVE_THE_BY_LINE: f32 = 6.0;
+
+const BY_LINE_GAP: f32 = 2.0;
 
 const CARD_FILL: u8 = 0x5c;
 
@@ -921,35 +929,46 @@ fn listening_face(face: Option<Picture>, side: Pixels) -> Div {
 }
 
 fn song_words(song: &SongWords) -> Div {
+    let by_line = div()
+        .flex()
+        .flex_col()
+        .gap(px(BY_LINE_GAP))
+        .w_full()
+        .child(
+            div()
+                .truncate()
+                .text_size(px(theme::text_lg()))
+                .line_height(relative(WORDS_LEADING))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(rgb(theme::muted()))
+                .child(song.artist.clone()),
+        )
+        .when_some(song.album.clone(), |by_line, album| {
+            by_line.child(
+                div()
+                    .truncate()
+                    .text_size(px(theme::text_base()))
+                    .line_height(relative(WORDS_LEADING))
+                    .text_color(rgb(theme::muted()))
+                    .child(album),
+            )
+        });
+
     div()
         .flex()
         .flex_col()
-        .gap_2()
+        .gap(px(TITLE_ABOVE_THE_BY_LINE))
         .w_full()
         .child(
             div()
                 .truncate()
                 .text_size(px(theme::text_title()))
-                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .line_height(relative(TITLE_LEADING))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(theme::text()))
                 .child(song.title.clone()),
         )
-        .child(
-            div()
-                .truncate()
-                .text_size(px(theme::text_lg()))
-                .text_color(rgb(theme::muted()))
-                .child(song.artist.clone()),
-        )
-        .when_some(song.album.clone(), |words, album| {
-            words.child(
-                div()
-                    .truncate()
-                    .text_size(px(theme::text_base()))
-                    .text_color(rgb(theme::faint()))
-                    .child(album),
-            )
-        })
+        .child(by_line)
 }
 
 #[cfg(test)]

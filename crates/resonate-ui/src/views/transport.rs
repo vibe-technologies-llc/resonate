@@ -145,6 +145,12 @@ pub(crate) fn between_songs(state: &PlayerState) -> bool {
         )
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Clocks {
+    Beside,
+    Under,
+}
+
 #[derive(Clone, Copy)]
 struct Stands {
     position: Frames,
@@ -347,7 +353,7 @@ impl RootView {
                             .gap_1()
                             .pt(px(RAIL_ROOM_UNDER_THE_TRACK))
                             .child(self.controls(stands.playing, cx))
-                            .child(self.seek_bar(stands, cx)),
+                            .child(self.seek_bar(stands, Clocks::Beside, cx)),
                     )
                     .child(self.status(&state, cx)),
             )
@@ -369,7 +375,7 @@ impl RootView {
             .flex_none()
             .w_full()
             .gap_3()
-            .child(self.seek_bar(stands, cx))
+            .child(self.seek_bar(stands, Clocks::Under, cx))
             .child(
                 div()
                     .flex()
@@ -1471,7 +1477,7 @@ impl RootView {
         })
     }
 
-    fn seek_bar(&self, stands: Stands, cx: &mut Context<Self>) -> Div {
+    fn seek_bar(&self, stands: Stands, clocks: Clocks, cx: &mut Context<Self>) -> Div {
         let Stands {
             position,
             duration,
@@ -1495,41 +1501,52 @@ impl RootView {
             said: spoken_position(&elapsed, duration.map(|whole| format::clock(whole, rate))),
         });
 
-        div()
-            .flex()
-            .w_full()
-            .items_center()
-            .gap_3()
-            .child(clock(elapsed).text_right())
-            .child(self.rail(
-                Handle::Seek,
-                format::progress(position, duration),
-                self.pointed_on_the_seek_rail(duration, rate),
-                looped,
-                reading,
-                cx,
-            ))
-            .child(
-                clock(far_end)
-                    .id("seek-far-end")
-                    .when(duration.is_some(), |end| {
-                        let hint = if showing_left {
-                            words::transport::show_length_hint()
-                        } else {
-                            words::transport::show_time_left_hint()
-                        };
+        let rail = self.rail(
+            Handle::Seek,
+            format::progress(position, duration),
+            self.pointed_on_the_seek_rail(duration, rate),
+            looped,
+            reading,
+            cx,
+        );
+        let far_end = clock(far_end)
+            .id("seek-far-end")
+            .when(duration.is_some(), |end| {
+                let hint = if showing_left {
+                    words::transport::show_length_hint()
+                } else {
+                    words::transport::show_time_left_hint()
+                };
 
-                        self.in_the_standing_ring(
-                            "seek-far-end",
-                            end.cursor_pointer().said_as(Role::Button, hint).names(hint),
-                            |this, _, cx| {
-                                this.shows.time_left = !this.shows.time_left;
-                                cx.notify();
-                            },
-                            cx,
-                        )
-                    }),
-            )
+                self.in_the_standing_ring(
+                    "seek-far-end",
+                    end.cursor_pointer().said_as(Role::Button, hint).names(hint),
+                    |this, _, cx| {
+                        this.shows.time_left = !this.shows.time_left;
+                        cx.notify();
+                    },
+                    cx,
+                )
+            });
+
+        match clocks {
+            Clocks::Beside => div()
+                .flex()
+                .w_full()
+                .items_center()
+                .gap_3()
+                .child(clock(elapsed).text_right())
+                .child(rail)
+                .child(far_end),
+            Clocks::Under => div().flex().flex_col().w_full().child(rail).child(
+                div()
+                    .flex()
+                    .w_full()
+                    .justify_between()
+                    .child(clock(elapsed))
+                    .child(far_end.text_right()),
+            ),
+        }
     }
 
     fn step(

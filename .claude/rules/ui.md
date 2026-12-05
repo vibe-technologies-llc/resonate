@@ -685,7 +685,9 @@ so `editing` sees it.
     least `theme::listening_column` across, so the controls fit) holds the cover at the top
     (`LISTENING_COVER_WIDE` of the width, at most `LISTENING_COVER_MAX`, leaving
     `theme::listening_below_the_cover` under it), the title, artist and album toward the foot
-    (each one line, cut with an ellipsis) and the controls at the foot, with the card filling the
+    (each one line, cut with an ellipsis: the title bold at `text_title`, then the by-line a
+    `TITLE_ABOVE_THE_BY_LINE` below it, the artist medium at `text_lg` and the album at
+    `text_base`, both `muted` and `BY_LINE_GAP` apart, so the two read as one group under the title) and the controls at the foot, with the card filling the
     rest of the row; where the window is narrower than 1.15 times its height (`STACKED_BELOW`) the
     column stands centred over the card, the cover at most `LISTENING_COVER_STACKED` of the height;
     right to left the card stands on the left. With no card the column stands alone, centred, its
@@ -694,9 +696,11 @@ so `editing` sees it.
     rounded by `COVER_ROUNDED_BY` of its side (`listening_rounding`), the frame, each face and the
     picture itself, since gpui clips a child to its parent's rectangle and not its rounding.
   - **The controls are the bar's own pieces, always shown**: `listening_controls` (`transport.rs`,
-    the *Playback* group `listening-controls`) is the seek bar with its times, then shuffle,
-    previous, play, next and repeat, then the volume, each the same function the bar draws
-    (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`, `volume_bar`), so grabbing a rail,
+    the *Playback* group `listening-controls`) is the seek bar, its rail the column's width
+    and its times under it at either end (`Clocks::Under`, where the bar sets them beside it,
+    `Clocks::Beside`), then shuffle, previous, play, next and repeat, then the volume, each the
+    same function the bar draws (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`,
+    `volume_bar`), so grabbing a rail,
     `refuses_to_shuffle` and what a reader hears are the bar's. The visualiser band is gone from
     the view.
   - **The card is the lyrics pane's sheet on a rounded, see-through surface**: `lyrics_card`
