@@ -521,6 +521,7 @@ impl RootView {
 
         let control = div()
             .id(SWITCHER)
+            .debug_selector(|| SWITCHER.to_owned())
             .group(SWITCHER_GROUP)
             .flex()
             .flex_none()

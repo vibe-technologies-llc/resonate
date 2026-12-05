@@ -1568,6 +1568,290 @@ mod tests {
         assert_eq!(stayed, third);
     }
 
+    fn zones_held(root: &RootView, _: &gpui::App) -> usize {
+        root.zones.len()
+    }
+
+    fn zone_selected(root: &RootView, _: &gpui::App) -> ZoneId {
+        root.switcher.selected()
+    }
+
+    fn zone_label(root: &RootView, _: &gpui::App) -> Option<String> {
+        root.switcher.label().map(|label| label.to_string())
+    }
+
+    fn zone_saying(root: &RootView, _: &gpui::App) -> String {
+        root.switcher.saying()
+    }
+
+    fn zone_named_now(root: &RootView, _: &gpui::App) -> Option<ZoneId> {
+        root.naming_the_zone
+    }
+
+    fn shows_the_player_of(root: &RootView, _: &gpui::App, zone: ZoneId) -> bool {
+        root.zones
+            .iter()
+            .find(|shown| shown.id == zone)
+            .is_some_and(|shown| shown.player.entity_id() == root.player.entity_id())
+    }
+
+    fn zone_acted_on_now(root: &RootView, _: &gpui::App) -> ZoneId {
+        root.zone_acted_on()
+    }
+
+    fn zone_menu_offered(root: &RootView, _: &gpui::App) -> Vec<String> {
+        root.zone_menu(Point::default()).labels()
+    }
+
+    fn engine_zone_names(cx: &gpui::App) -> Vec<String> {
+        cx.global::<ResonateApp>()
+            .zones
+            .listed()
+            .iter()
+            .map(|zone| zone.name.to_string())
+            .collect()
+    }
+
+    fn acted_on_while_aimed_at(
+        driven: &mut Driven,
+        zone: ZoneId,
+        row: &resonate_engine::QueueItem,
+    ) -> Option<ZoneId> {
+        driven.root.update(&mut driven.cx, |root, cx| {
+            let mut acted = None;
+
+            root.act_on_the_zone(zone, |root| {
+                acted = Some(root.zone_acted_on());
+                root.send(
+                    Command::Insert {
+                        items: vec![row.clone()],
+                        at: Placement::Queued,
+                        play: false,
+                    },
+                    cx,
+                );
+            });
+            acted
+        })
+    }
+
+    fn a_row_in(folder: &Folder, id: u64) -> resonate_engine::QueueItem {
+        resonate_engine::QueueItem {
+            id: TrackId::new(id).expect("a track id"),
+            location: MediaLocation::local(folder.path().join(format!("{id}.flac"))),
+            span: None,
+        }
+    }
+
+    fn queue_of(zone: ZoneId, cx: &gpui::App) -> usize {
+        cx.global::<ResonateApp>()
+            .zones
+            .listed()
+            .into_iter()
+            .find(|held| held.id == zone)
+            .map_or(0, |held| held.player.queue().len())
+    }
+
+    #[gpui::test]
+    fn the_zone_switcher_adds_a_zone_from_its_menu_shows_it_and_shows_the_first_again(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let library = scanned_catalog(&folder, &["Slow Water"]);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        let second = ZoneId::new(2).expect("a second zone");
+        let alone = driven.read(|root, cx| {
+            (
+                zones_held(root, cx),
+                zone_selected(root, cx),
+                zone_label(root, cx),
+                zone_saying(root, cx),
+                zone_menu_offered(root, cx),
+            )
+        });
+
+        driven.click("zones");
+
+        let opened_alone = driven.read(|root, _| root.menu.as_ref().map(Menu::labels));
+
+        driven.click("menu-entry-2");
+        driven.until(|root, cx| zones_held(root, cx) == 2);
+        driven.until_said(|said| said == "Zone 2 added");
+
+        let added = driven.read(|root, cx| {
+            (
+                zone_selected(root, cx),
+                zone_label(root, cx),
+                zone_saying(root, cx),
+                shows_the_player_of(root, cx, second),
+            )
+        });
+
+        driven.click("zones");
+
+        let opened_with_two = driven.read(|root, _| root.menu.as_ref().map(Menu::labels));
+
+        driven.click("menu-entry-0");
+
+        let shown_first = driven.read(|root, cx| {
+            (
+                zone_selected(root, cx),
+                zone_label(root, cx),
+                shows_the_player_of(root, cx, ZoneId::FIRST),
+                root.menu.is_none(),
+            )
+        });
+
+        assert_eq!(
+            alone,
+            (
+                1,
+                ZoneId::FIRST,
+                None,
+                "Zones: add one to play another queue to another device".to_owned(),
+                vec![
+                    "Zone 1".to_owned(),
+                    String::new(),
+                    "Add a zone".to_owned(),
+                    "Rename this zone…".to_owned()
+                ]
+            )
+        );
+        assert_eq!(opened_alone, Some(alone.4.clone()));
+        assert_eq!(
+            added,
+            (
+                second,
+                Some("Zone 2".to_owned()),
+                "Zone: Zone 2, 2 of 2. Each zone plays its own queue to its own device".to_owned(),
+                true
+            )
+        );
+        assert_eq!(
+            opened_with_two,
+            Some(vec![
+                "Zone 1".to_owned(),
+                "Zone 2".to_owned(),
+                String::new(),
+                "Move playback to Zone 1".to_owned(),
+                String::new(),
+                "Add a zone".to_owned(),
+                "Rename this zone…".to_owned(),
+                String::new(),
+                "Remove this zone".to_owned()
+            ])
+        );
+        assert_eq!(
+            shown_first,
+            (ZoneId::FIRST, Some("Zone 1".to_owned()), true, true)
+        );
+    }
+
+    #[gpui::test]
+    fn a_zone_renamed_through_the_switcher_is_named_so_and_escape_leaves_the_name_as_it_was(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let library = scanned_catalog(&folder, &["Slow Water"]);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        let second = with_a_second_zone(&mut driven);
+
+        driven.click("zones");
+        driven.click("menu-entry-6");
+
+        let naming = driven.read(zone_named_now);
+        let field_drawn = driven.cx.debug_bounds("zone-naming").is_some();
+
+        driven.cx.simulate_input("Kitchen");
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+
+        let named = driven.read(|root, cx| {
+            (
+                zone_named_now(root, cx),
+                zone_label(root, cx),
+                engine_zone_names(cx),
+            )
+        });
+        let control_back = driven.cx.debug_bounds("zones").is_some();
+
+        driven.click("zones");
+        driven.click("menu-entry-6");
+
+        let naming_again = driven.read(zone_named_now);
+
+        driven.cx.simulate_input("Study");
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        let left = driven.read(|root, cx| {
+            (
+                zone_named_now(root, cx),
+                zone_label(root, cx),
+                engine_zone_names(cx),
+            )
+        });
+
+        assert_eq!(naming, Some(second));
+        assert!(
+            field_drawn,
+            "the switcher was not swapped for the name's field"
+        );
+        assert_eq!(
+            named,
+            (
+                None,
+                Some("Kitchen".to_owned()),
+                vec!["Zone 1".to_owned(), "Kitchen".to_owned()]
+            )
+        );
+        assert!(
+            control_back,
+            "the switcher did not come back once the zone was named"
+        );
+        assert_eq!(naming_again, Some(second));
+        assert_eq!(left, named);
+    }
+
+    #[gpui::test]
+    fn a_zone_acted_on_takes_the_command_while_another_is_shown_and_one_taken_away_takes_none(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let library = scanned_catalog(&folder, &["Slow Water"]);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        let second = with_a_second_zone(&mut driven);
+
+        zone_shown(&mut driven, ZoneId::FIRST);
+
+        let acted = acted_on_while_aimed_at(&mut driven, second, &a_row_in(&folder, 7));
+
+        driven.until(|_, cx| queue_of(second, cx) == 1);
+
+        let after = driven.read(|root, cx| (zone_acted_on_now(root, cx), zone_selected(root, cx)));
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.remove_the_zone(second, cx);
+        });
+        driven.until(|_, cx| cx.global::<ResonateApp>().zones.count() == 1);
+
+        let gone = acted_on_while_aimed_at(&mut driven, second, &a_row_in(&folder, 8));
+
+        driven.settle();
+
+        assert_eq!(acted, Some(second));
+        assert_eq!(after, (ZoneId::FIRST, ZoneId::FIRST));
+        assert_eq!(driven.read(|_, cx| queue_of(ZoneId::FIRST, cx)), 0);
+        assert_eq!(gone, None);
+        assert_eq!(driven.read(zones_held), 1);
+    }
+
     struct Recorded(Arc<parking_lot::Mutex<Vec<crate::settings::SettingChange>>>);
 
     impl crate::settings::Settings for Recorded {
