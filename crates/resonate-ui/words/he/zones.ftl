@@ -1,0 +1,15 @@
+name-this-zone = מתן שם לאזור הזה
+add-a-zone = הוספת אזור
+rename-the-zone = שינוי שם האזור…
+remove-the-zone = הסרת האזור
+move-playback-to = העברת הנגינה אל { $zone }
+playing-in = מתנגן כעת: { $zone }
+playing-in-the-other-zone = מתנגן כעת באזור השני
+zone-saying = אזור: { $zone }, { $at } מתוך { $count }. כל אזור מנגן תור משלו להתקן משלו
+zones-saying = אזורים: אפשר להוסיף אזור כדי לנגן תור אחר להתקן אחר
+device-held-by = { $zone } מנגן את ההתקן הזה ב-bit-perfect, ולכן אי אפשר לשתף אותו
+device-held-by-another-zone = אזור אחר מנגן את ההתקן הזה ב-bit-perfect, ולכן אי אפשר לשתף אותו
+nothing-to-hand-over = אין שום דבר בתור של האזור הזה להעברה
+handover-unheard-by = { $zone } לא התחיל לנגן, ולכן המוזיקה נשארה במקומה והתור שלה הוחזר
+handover-unheard-by-the-other-zone = האזור השני לא התחיל לנגן, ולכן המוזיקה נשארה במקומה והתור שלה הוחזר
+zone-added = { $zone } נוסף

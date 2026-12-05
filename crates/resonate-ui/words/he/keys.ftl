@@ -1,0 +1,15 @@
+keyed = { $what } — { $ways }
+either = { $one } או { $other }
+among = { $first }, { $rest }
+space = רווח
+enter = Enter
+no-key = ללא מקש
+play-key = מקש הניגון
+pause-key = מקש ההשהיה
+stop-key = מקש העצירה
+next-key = מקש הבא
+previous-key = מקש הקודם
+mute-key = מקש ההשתקה
+forward-key = מקש קדימה
+back-key = מקש אחורה
+menu-key = מקש התפריט
