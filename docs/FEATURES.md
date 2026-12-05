@@ -4,7 +4,7 @@ Gaps: what is not built, a limit by design, an unsupported format or a behaviour
 reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Android parity
-- [M · 0.21.0] The phones are never told what a held artist has newly released: the desktop asks
+- [M · 0.20.0] The phones are never told what a held artist has newly released: the desktop asks
   MusicBrainz now and then (`look_for_new_releases`) and shelves what it finds under Suggestions,
   but the boundary passes neither the look nor the release found, so Android and iOS show no *New
   releases* shelf and raise no notice
@@ -17,7 +17,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   arrive untouched
 
 ## iOS parity
-- [M · 0.21.0] The phones are never told what a held artist has newly released: the desktop asks
+- [M · 0.20.0] The phones are never told what a held artist has newly released: the desktop asks
   MusicBrainz now and then (`look_for_new_releases`) and shelves what it finds under Suggestions,
   but the boundary passes neither the look nor the release found, so Android and iOS show no *New
   releases* shelf and raise no notice
@@ -121,7 +121,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## Sync and together
-- [L · 0.21.0] A guest at a listening party who holds no copy of a song and no service that has it
+- [L · 0.20.0] A guest at a listening party who holds no copy of a song and no service that has it
   sits that song out (`party.md`: no sound passes between people): a seat that holds the song should
   stream it to the guest instead, sealed under the party's key over the peers' own connection (the
   server's relay where punching fails), played as it arrives at the party's clock with no gap or
@@ -129,7 +129,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   looks ahead today, and treated on the guest like a song played in place: studied as it lands
   (loudness, peaks, the feel), its lyrics fetched, its cover and tags shown, on the desktop and both
   phones
-- [M · 0.21.0] A bookmark stays on the device that kept it: the ledger has no record kind for a
+- [M · 0.20.0] A bookmark stays on the device that kept it: the ledger has no record kind for a
   place in a song, and one would be keyed by the recording (as a favourite is) while the place is a
   time in one file, so a bookmark set on one copy could land on another encoding's different start
 
@@ -165,7 +165,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 ## Listening history
 
 ## Identification
-- [M · 0.21.0] A list in tune with a song narrows to the keys and tempos beside it but cannot put the
+- [M · 0.20.0] A list in tune with a song narrows to the keys and tempos beside it but cannot put the
   nearest first: a saved query's order is one of the `SortOrder` codes the phones and the sync wire
   share, and none is seeded by a key or a tempo, so the same key does not lead the keys a step round
   the wheel

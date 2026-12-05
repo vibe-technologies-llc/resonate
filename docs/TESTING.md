@@ -166,7 +166,7 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   been held by the contrast tests but not looked at in a window
 
 ## Release
-- [S · 0.18.1] The signed legs have not run. The `release-signing` environment holds the Android
+- [S · 0.20.0] The signed legs have not run. The `release-signing` environment holds the Android
   keystore and admits `v*` tags alone, and every leg run from a branch passed (`android-apk.yml`,
   `macos-dmg.yml`, `release.yml`: the build and sign jobs apart, an empty environment name read as
   none), but no `v*` tag has yet reached a signing job: `apksigner sign` with the release keystore,
