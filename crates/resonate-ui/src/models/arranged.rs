@@ -216,7 +216,10 @@ pub(crate) struct Arranging {
 
 impl Arranging {
     const fn by_seat(self) -> bool {
-        matches!(self.sort, SortOrder::Relevance | SortOrder::AlbumThenTrack)
+        matches!(
+            self.sort,
+            SortOrder::Relevance | SortOrder::AlbumThenTrack | SortOrder::Later(_)
+        )
     }
 }
 

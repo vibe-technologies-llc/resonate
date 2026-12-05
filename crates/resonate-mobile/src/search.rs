@@ -11,9 +11,9 @@ use resonate_analysis::Verdict;
 use resonate_codec::Codec;
 use resonate_core::{Energy, MusicalKey, Tempo, folded_letters, is_lettered};
 use resonate_library::{
-    Agreement, ArtistHeard, Column, Compare, Condition, Direction, FeltSong, Grain, Reach,
-    SONGS_FELT_OF_LATE_AT_MOST, SavedQuery, Search, Shape, SortOrder, Spellings, Term,
-    disc_in_folder,
+    Agreement, ArtistHeard, Column, Compare, Condition, Direction, FeltSong, Grain, HeardFigures,
+    Reach, SONGS_FELT_OF_LATE_AT_MOST, SavedQuery, Search, Shape, SortOrder, Spellings, Term,
+    Tuning, disc_in_folder,
 };
 use rusqlite::{Connection, params};
 
@@ -569,7 +569,12 @@ impl Searching {
         let index = index()?;
         let asking = self.asking(catalog, &search)?;
         let sung = self.sung_for(catalog, &asking)?;
-        let ranked = query.sort == SortOrder::Relevance && !asking.ranked.is_empty();
+        let ranked = matches!(query.sort, SortOrder::Relevance | SortOrder::Later(_))
+            && !asking.ranked.is_empty();
+        let tuning = match query.sort {
+            SortOrder::InTune => Tuning::of(&search),
+            _ => Tuning::default(),
+        };
 
         let mut found: Vec<(Standing, usize)> = index
             .rows
@@ -588,7 +593,7 @@ impl Searching {
             let ordered = if ranked {
                 in_ranked_order((*one_standing, one), (*other_standing, other))
             } else {
-                in_saved_order(query.sort, one, other, asking.now)
+                in_saved_order(query.sort, (one, other), &asking, tuning)
             };
             let directed = match query.reading {
                 Direction::Ascending => ordered,
@@ -2151,12 +2156,25 @@ fn in_ranked_order(one: (Standing, &Row), other: (Standing, &Row)) -> Ordering {
         .then_with(|| one.filed_title.cmp(&other.filed_title))
 }
 
-fn in_saved_order(sort: SortOrder, one: &Row, other: &Row, now: i64) -> Ordering {
+fn in_saved_order(
+    sort: SortOrder,
+    (one, other): (&Row, &Row),
+    asking: &Asking,
+    tuning: Tuning,
+) -> Ordering {
     let titles_falling = || other.filed_title.cmp(&one.filed_title);
 
     match sort {
-        SortOrder::Relevance | SortOrder::AlbumThenTrack => {
+        SortOrder::Relevance | SortOrder::Later(_) | SortOrder::AlbumThenTrack => {
             in_track_order(TrackOrder::Album, one, other)
+        }
+        SortOrder::InTune => {
+            let studied = asking.studied.as_deref();
+
+            tuning
+                .nearer(figures_of(studied, one), figures_of(studied, other))
+                .then(other.plays().cmp(&one.plays()))
+                .then_with(|| in_track_order(TrackOrder::Album, one, other))
         }
         SortOrder::Title => in_track_order(TrackOrder::Title, one, other),
         SortOrder::Artist => in_track_order(TrackOrder::Artist, one, other),
@@ -2177,7 +2195,7 @@ fn in_saved_order(sort: SortOrder, one: &Row, other: &Row, now: i64) -> Ordering
             .then_with(|| placed(one).cmp(&placed(other)))
             .then(one.track.id.cmp(&other.track.id)),
         SortOrder::PlaysThisMonth => {
-            let since = now.saturating_sub(seconds_of(A_MONTH_OF_PLAYS));
+            let since = asking.now.saturating_sub(seconds_of(A_MONTH_OF_PLAYS));
             let lately = |row: &Row| row.heard.iter().filter(|at| **at >= since).count();
             lately(one)
                 .cmp(&lately(other))
@@ -2185,6 +2203,15 @@ fn in_saved_order(sort: SortOrder, one: &Row, other: &Row, now: i64) -> Ordering
                 .then_with(titles_falling)
         }
     }
+}
+
+fn figures_of(studied: Option<&Studied>, row: &Row) -> HeardFigures {
+    studied
+        .and_then(|studied| studied.felt.get(&row.track.id))
+        .map_or_else(HeardFigures::default, |felt| HeardFigures {
+            key: felt.key.and_then(MusicalKey::from_code),
+            tempo: felt.tempo,
+        })
 }
 
 fn in_format_order(row: &Row) -> (bool, i64, u32, u32) {

@@ -87,6 +87,7 @@ mod take_in;
 mod traded;
 #[cfg(unix)]
 mod trash;
+mod tuning;
 mod undo;
 mod unreplacing;
 mod vaulted;
@@ -211,8 +212,8 @@ pub use crate::{
     played_in_place::PlayedInPlace,
     playlist::{Filled, MOST_PLAYLIST_NAME_CHARS, Mirrored, cuts_listed_in},
     query::{
-        AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, Direction, Kept, PlaylistOrder, RowOrder,
-        SavedQuery, SearchResults, SortOrder, TrackQuery,
+        AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, Direction, Kept, LaterOrder,
+        PlaylistOrder, RowOrder, SavedQuery, SearchResults, SortOrder, TrackQuery,
     },
     recompress::{
         Ceiling, KeptOriginal, RecompressStage, Recompressed, Shrunk, SoundShape, recompress_into,
@@ -293,6 +294,7 @@ pub use crate::{
         BroughtIn, HeardElsewhere, HeardOnce, HeardPage, History, HistoryFrom, HistoryRead,
         SAME_LISTEN_WITHIN,
     },
+    tuning::{HeardFigures, KeyStep, Tuning},
     undo::{Edit, Maker, Undoable},
     versions::{Quality, SongHeard, TheSong, VersionSought, better_held, rated_held, rating_of},
     walk::{

@@ -535,7 +535,7 @@ impl Ordering for SortOrder {
 
     fn icon(self) -> Icon {
         match self {
-            Self::Relevance => Icon::Search,
+            Self::Relevance | Self::Later(_) => Icon::Search,
             Self::AlbumThenTrack => Icon::Albums,
             Self::Title => Icon::Alphabet,
             Self::Artist => Icon::Artists,
@@ -546,12 +546,13 @@ impl Ordering for SortOrder {
             Self::Played => Icon::History,
             Self::Favourited => Icon::Favourite,
             Self::PlaysThisMonth => Icon::Trending,
+            Self::InTune => Icon::Analysis,
         }
     }
 
     fn named(self) -> &'static str {
         match self {
-            Self::Relevance => words::sorting::song_best_match(),
+            Self::Relevance | Self::Later(_) => words::sorting::song_best_match(),
             Self::AlbumThenTrack => words::sorting::song_album_order(),
             Self::Title => words::sorting::song_title(),
             Self::Artist => words::sorting::song_artist(),
@@ -562,13 +563,20 @@ impl Ordering for SortOrder {
             Self::Played => words::sorting::song_last_played(),
             Self::Favourited => words::sorting::song_favourited(),
             Self::PlaysThisMonth => words::sorting::song_most_played_this_month(),
+            Self::InTune => words::sorting::song_in_tune(),
         }
     }
 
     fn read(self, reading: Direction) -> &'static str {
         match (self, reading) {
-            (Self::Relevance, Direction::Ascending) => words::sorting::song_best_first(),
-            (Self::Relevance, Direction::Descending) => words::sorting::song_worst_first(),
+            (Self::Relevance | Self::Later(_), Direction::Ascending) => {
+                words::sorting::song_best_first()
+            }
+            (Self::Relevance | Self::Later(_), Direction::Descending) => {
+                words::sorting::song_worst_first()
+            }
+            (Self::InTune, Direction::Ascending) => words::sorting::song_nearest_first(),
+            (Self::InTune, Direction::Descending) => words::sorting::song_farthest_first(),
             (Self::PlaysThisMonth, Direction::Descending) => {
                 words::sorting::song_most_played_first()
             }
@@ -749,7 +757,9 @@ const fn track_column(sort: SortOrder) -> Option<Sortable> {
         | SortOrder::DateAdded
         | SortOrder::Played
         | SortOrder::Favourited
-        | SortOrder::PlaysThisMonth => None,
+        | SortOrder::PlaysThisMonth
+        | SortOrder::InTune
+        | SortOrder::Later(_) => None,
         SortOrder::AlbumThenTrack => Some(Sortable::Number),
         SortOrder::Title => Some(Sortable::Title),
         SortOrder::Artist => Some(Sortable::Artist),
@@ -771,7 +781,9 @@ const fn favourite_column(sort: SortOrder) -> Option<Sortable> {
         | SortOrder::AlbumThenTrack
         | SortOrder::DateAdded
         | SortOrder::Played
-        | SortOrder::PlaysThisMonth => None,
+        | SortOrder::PlaysThisMonth
+        | SortOrder::InTune
+        | SortOrder::Later(_) => None,
     }
 }
 

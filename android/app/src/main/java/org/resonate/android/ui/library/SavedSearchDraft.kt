@@ -66,6 +66,7 @@ val SearchOrder.label: Int
             SearchOrder.FAVOURITES -> R.string.library_search_order_favourites
             SearchOrder.PLAYS_THIS_MONTH -> R.string.library_search_order_plays_this_month
             SearchOrder.FORMAT -> R.string.library_search_order_format
+            SearchOrder.IN_TUNE -> R.string.library_search_order_in_tune
         }
 
 fun SavedSearch.reading(words: Words): String {

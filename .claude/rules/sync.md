@@ -113,7 +113,10 @@ engine, gpui, `ureq`, serde); the binary, the mobile boundary (Android and iOS) 
   reading code, optional row cap) or none for a tombstone; a build without it skips it as it skips any
   later tag. The two codes are the library's `SortOrder::code` and `Direction::code` (`coded` reads
   them back; `store::sort_code` and `direction_code` are the same numbers), which the desktop and the
-  phones both store and so are never renumbered. One cost of that tolerance: a build without tag 6 and
+  phones both store and so are never renumbered; a new order is a code appended (`SortOrder::InTune`
+  is 11), and a sort code a reader does not know is a later build's order, written and read as
+  relevance and passed on as it came (`library.md`'s *A saved query's direction is its own column*),
+  so the wire needs no change for one. One cost of that tolerance: a build without tag 6 and
   from before `CHANGES_UNREAD_ARE_CARRIED_FORWARD` that compacts the server's log writes a snapshot
   lacking the queries. **A device hearing a `Compacted` it did not ask
   for owes every query again** (`Ledger::owe_queries`) and pushes at once, so the records after the
@@ -309,9 +312,11 @@ platforms; the catalog seam stays thin.
   **synced body standing** (the local text is replaced, not stamped: the account's definition was
   there first). A list and a query of one name stay two, the catalog's free alias keeping them
   apart. Two queries of one name made apart fold as two playlists do (below), the survivor's body
-  standing (`saved_queries_of_one_name_made_apart_after_both_devices_looked_become_one`). A body the receiving catalog cannot read (a sort or reading code a later build added) is
+  standing (`saved_queries_of_one_name_made_apart_after_both_devices_looked_become_one`). A body the receiving catalog cannot read (a reading code a later build added, or on a build before 0.20.0 a sort code past 10) is
   kept in the ledger and passed on, written nowhere (`Refused::Unwritable`), and tried again when a
-  newer note arrives and at every `settle`. **A query made here beside a held note this device could
+  newer note arrives and at every `settle`; a sort code a later build added is written, read as
+  relevance and stored as it came, so the written body's digest is the note's and nothing is sent
+  back. **A query made here beside a held note this device could
   not write folds into that note** once it can be written: `settle_queries` writes an unwritten,
   unfolded row with no unmapped namesake over a mapped query of its folded name made here
   (`made_beside_an_unwritten`) and folds that one into it (`QueryFolded`), since the listener here

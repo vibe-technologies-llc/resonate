@@ -526,18 +526,14 @@ pub const fn sort_code(sort: SortOrder) -> i64 {
 }
 
 pub const fn sort_of(playlist: PlaylistId, code: i64) -> Result<SortOrder> {
-    let coded = if code >= 0 && code <= u8::MAX as i64 {
-        SortOrder::coded(code as u8)
+    if code >= 0 && code <= u8::MAX as i64 {
+        Ok(SortOrder::coded(code as u8))
     } else {
-        None
-    };
-    match coded {
-        Some(sort) => Ok(sort),
-        None => Err(Error::UnknownOrder {
+        Err(Error::UnknownOrder {
             playlist,
             column: OrderedColumn::Sort,
             code,
-        }),
+        })
     }
 }
 

@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     cmp::Reverse,
     iter,
     ops::Range,
@@ -13,7 +14,7 @@ use rusqlite::{Connection, OptionalExtension as _, params_from_iter, types::Valu
 
 use super::{
     Inner,
-    ordered::order_by,
+    ordered::{order_by, track_order},
     rows::{RawTrack, limit, read_rows, rows},
     statements::{
         A_FAVOURITE_TRACK, A_HIDDEN_TRACK, A_SHOWN_TRACK, CD_SAMPLE_DEPTH, CD_SAMPLE_RATE,
@@ -156,7 +157,7 @@ pub(crate) fn servable_of_counted(
 struct ListedThenServed {
     from: String,
     binds: Vec<Value>,
-    order: &'static str,
+    order: Cow<'static, str>,
 }
 
 fn listed_then_served(
@@ -165,7 +166,7 @@ fn listed_then_served(
     filters: MusicFilters,
 ) -> Option<ListedThenServed> {
     let scoped = scoped(query, narrowing, filters)?;
-    let order = order_by(query.sort, query.reading, scoped.ranked);
+    let order = track_order(query, scoped.ranked);
     let rank = if scoped.ranked { "ranked.rank" } else { "NULL" };
 
     Some(ListedThenServed {
@@ -263,7 +264,11 @@ fn read_from(
 pub(crate) fn reads_listening(query: &TrackQuery) -> bool {
     let ordered_by_listening = matches!(
         query.sort,
-        SortOrder::Plays | SortOrder::Played | SortOrder::Favourited | SortOrder::PlaysThisMonth
+        SortOrder::Plays
+            | SortOrder::Played
+            | SortOrder::Favourited
+            | SortOrder::PlaysThisMonth
+            | SortOrder::InTune
     );
     query.text.is_some() || (ordered_by_listening && (query.limit.is_some() || query.offset > 0))
 }
@@ -302,7 +307,7 @@ pub(super) fn listing(
     let sql = format!(
         "SELECT {TRACK_COLUMNS}{} ORDER BY {} LIMIT ? OFFSET ?",
         scoped.from,
-        order_by(query.sort, query.reading, scoped.ranked)
+        track_order(query, scoped.ranked)
     );
 
     Some((sql, paged(scoped.binds, query)))
@@ -342,7 +347,7 @@ pub(crate) fn measured_narrowed(
                   ORDER BY {} LIMIT ? OFFSET ?)",
                 lossless_codes(),
                 scoped.from,
-                order_by(query.sort, query.reading, scoped.ranked)
+                track_order(query, scoped.ranked)
             ),
             paged(scoped.binds, query),
         ),

@@ -821,6 +821,7 @@
     <string name="library_search_order_plays">Joue</string>
     <string name="library_search_order_favourites">Favoris</string>
     <string name="library_search_order_plays_this_month">Joue ce mois</string>
+    <string name="library_search_order_in_tune">Au plus près en tonalité et tempo</string>
     <string name="library_search_order_format">Format</string>
     <string name="library_search_first">%1$s · premier %2$d</string>
     <string name="placeholder_rebuilt">%1$s est en cours de reconstruction</string>

@@ -958,12 +958,16 @@ from a queue row's *More* button, *Remove from queue* by `queueId`; the swipe st
 
 **A playlist is a list or a saved search, as on the desktop** (`saved_searches.rs`). A saved search
 is a `playlists` row with a `playlist_queries` row beside it, holding no `playlist_rows`; the boundary's
-`SavedSearch` is its text (blank asks every song), a `SearchOrder` (the desktop's ten `SortOrder`s),
+`SavedSearch` is its text (blank asks every song), a `SearchOrder` (every `SortOrder` the desktop offers, `InTune` among them; a later build's order
+reads as `Relevance`),
 `descending` and an optional row cap, and `MusicPlaylist.search` carries it (`None` for a list). It is
 read when asked, never stored as rows: `playlist_tracks`, `export_playlist` and the listing's `songs`
 and `covers` run it through the search index (`Searching::saved`: the grammar's every clause, then
 `SortOrder::Relevance` ranks as `search_library` does where the text has lone words and is the album
-order otherwise, the other orders read the index's columns with the desktop's tie on the title, the
+order otherwise, `SortOrder::InTune` compares each row's studied key and tempo with the search's own
+seed through `Tuning::nearer`, then the most played, then the album order, as the desktop does
+(`a_saved_search_in_tune_puts_the_same_key_first_then_its_neighbours_then_by_tempo`), the other
+orders read the index's columns with the desktop's tie on the title, the
 reading reverses, the cap cuts), so it answers differently once the catalog or the clock moves; a
 page's `queue_id` is the row's place in the answer. `save_search(name, search)` makes one (one undo
 step) and `revise_search(id, revision, name, search)` rewrites its name, text, order, direction and cap
@@ -979,7 +983,7 @@ a cap of 0 is no cap, since a search asking no row would only be empty
 `a_saved_search_refuses_list_edits_and_is_renamed_deleted_and_restored_whole`).
 `search_order_reads_descending(order)` is the desktop's `SortOrder::reads`. Android saves a search from
 Search's Songs scope (*Save as playlist*) in `SavedSearchDialog`: a name, the search text, an order
-menu of the ten `SearchOrder`s (choosing one takes `search_order_reads_descending`), a *Descending*
+menu of every `SearchOrder` (choosing one takes `search_order_reads_descending`), a *Descending*
 switch and a *Limit* (`SavedSearchDraft`: blank for every row, else a whole number above zero, which
 `capped` holds); its playlist page shows *Saved search*, the text and the order, direction and cap
 (`SavedSearch.reading`), plain rows without swipe, handle or *Add songs*, and its menu offers *Edit
@@ -1974,8 +1978,9 @@ within 2 s, the desktop rule; the lookup reads an in-memory index rebuilt whenev
 revision moves. That revision is an update hook over `documents`, `playlists`, `playlist_rows`,
 `playlist_queries`, `received` and inserted or deleted `listens`. **The phones keep saved queries**
 (`keeps_queries`): `DocumentCatalog::playlists` lists only the playlists with no `playlist_queries`
-row and `queries` the rest, `write_query` refuses a sort or reading code `SortOrder::coded` or
-`Direction::coded` cannot read (`Refused::Unwritable`) and makes a new playlist where `at` names a
+row and `queries` the rest, `write_query` refuses a reading code `Direction::coded`
+cannot read (`Refused::Unwritable`) and writes a sort code a later build added as it came, read as
+relevance (`an_order_a_later_build_added_is_read_as_relevance_and_kept_as_it_came`) and makes a new playlist where `at` names a
 list, as `write_playlist` does where it names a saved search
 (`a_saved_query_from_another_device_is_held_as_a_saved_search_apart_from_the_lists`). A synced playlist write replaces its rows, takes a free
 name and steps `playlists.revision`, so an undo step from before it is refused as changed. Only this

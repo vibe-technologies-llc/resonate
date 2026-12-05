@@ -2572,9 +2572,25 @@ mod tests {
             Some("artist:solvi")
         );
         assert_eq!(
-            documents.write_query(None, &body("Later", u8::MAX)),
+            documents.write_query(
+                None,
+                &QueryBody {
+                    reading: u8::MAX,
+                    ..body("Unread", 2)
+                }
+            ),
             Err(Refused::Unwritable)
         );
+
+        let later = documents
+            .write_query(None, &body("Later", u8::MAX))
+            .expect("an order a later build added is written");
+
+        assert_eq!(later.body, body("Later", u8::MAX));
+        assert!(documents.queries().expect("the queries").contains(&later));
+
+        documents.remove_playlist(later.at).expect("removed");
+
         assert_ne!(
             documents
                 .write_playlist(Some(written.at), "Mix (2)", &[])

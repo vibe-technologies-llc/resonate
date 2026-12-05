@@ -16,7 +16,7 @@ use rusqlite::params_from_iter;
 
 use super::{
     following,
-    ordered::{album_order_by, artist_order_by, order_by},
+    ordered::{album_order_by, artist_order_by, order_by, track_order},
     searched::{self, Infix, listing, matching_tracks, scoped, sought},
     statements::{
         ALBUMS_NOT_HELD_BY_AN_ARTIST, IDS_READ_AT_ONCE, MISSING_FROM_AN_ARTISTS_ALBUMS,
@@ -999,6 +999,25 @@ fn every_order_ends_on_the_rows_own_id_so_a_page_never_splits_a_tie() {
                     "{sort:?} read {reading:?} ends on a tie: {order}"
                 );
             }
+            for text in [
+                None,
+                Some("key:~8A"),
+                Some("bpm:~124"),
+                Some("key:~8A bpm:~124"),
+            ] {
+                let query = TrackQuery {
+                    text: text.map(str::to_owned),
+                    sort: SortOrder::InTune,
+                    reading,
+                    ..TrackQuery::default()
+                };
+                let order = track_order(&query, ranked);
+
+                assert!(
+                    order.ends_with(", tracks.id") || order.ends_with(", tracks.id DESC"),
+                    "in tune with {text:?} read {reading:?} ends on a tie: {order}"
+                );
+            }
             for sort in AlbumOrder::ALL {
                 let order = album_order_by(sort, reading, ranked);
 
@@ -1030,6 +1049,18 @@ fn a_saved_query_remembers_which_way_round_it_was_read() {
             sort
         );
     }
+    for code in 0..=u8::MAX {
+        let sort = store::sort_of(playlist, i64::from(code))
+            .expect("every code a build may write is read, a later one as relevance");
+
+        assert_eq!(sort.code(), code);
+        assert_eq!(
+            SortOrder::ALL.contains(&sort),
+            !matches!(sort, SortOrder::Later(_))
+        );
+    }
+
+    assert!(store::sort_of(playlist, i64::from(u8::MAX) + 1).is_err());
     for reading in Direction::ALL {
         assert_eq!(
             store::direction_of(
@@ -1148,7 +1179,7 @@ fn a_format_order_puts_lossless_and_deeper_files_first_and_turns_round() -> Resu
     );
     assert_eq!(
         SortOrder::coded(SortOrder::Format.code()),
-        Some(SortOrder::Format)
+        SortOrder::Format
     );
     Ok(())
 }

@@ -2,7 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use resonate_analysis::{FELT_UNDER, JUDGED_UNDER, Verdict};
 use resonate_core::{MediaLocation, MusicalKey};
-use resonate_library::{Library, Reason, Result, SavedQuery, SortOrder};
+use resonate_library::{Direction, Library, Reason, Result, SavedQuery, SortOrder, TrackQuery};
 use rusqlite::params;
 
 use crate::support::{ARTIST, TITLE, Tree, Wav, beside, matched, options, scan};
@@ -257,6 +257,88 @@ fn a_saved_query_by_the_feel_fills_itself_and_follows_a_study_landing() -> Resul
     Ok(())
 }
 
+fn nearest_first(library: &Library, text: &str, reading: Direction) -> Result<Vec<String>> {
+    Ok(library
+        .tracks(&TrackQuery {
+            text: Some(text.to_owned()),
+            sort: SortOrder::InTune,
+            reading,
+            ..TrackQuery::default()
+        })?
+        .into_iter()
+        .map(|track| track.title)
+        .collect())
+}
+
+#[test]
+fn the_same_key_leads_its_neighbours_round_the_wheel_and_they_lead_every_other_key() -> Result<()> {
+    let catalog = felt_catalog()?;
+    let library = &catalog.library;
+
+    assert_eq!(
+        nearest_first(library, "key:~8A bpm:~124", Direction::Ascending)?,
+        vec!["Lantern", "Harbour", "Ember"]
+    );
+    assert_eq!(
+        nearest_first(library, "key:~8A or key:F#", Direction::Ascending)?,
+        vec!["Lantern", "Ember", "Harbour", "Tide", "Far"]
+    );
+
+    library.track_played(
+        &MediaLocation::local(catalog.tree.path().join("music/Tide.wav")),
+        None,
+        HEARD,
+    )?;
+
+    assert_eq!(
+        nearest_first(library, "key:~8A or key:F#", Direction::Ascending)?,
+        vec!["Lantern", "Tide", "Ember", "Harbour", "Far"]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_tempo_nearer_the_seed_or_its_half_or_double_leads_and_an_unheard_one_comes_last() -> Result<()>
+{
+    let catalog = felt_catalog()?;
+    let library = &catalog.library;
+
+    assert_eq!(
+        nearest_first(library, "bpm:~124 or artist:ada", Direction::Ascending)?,
+        vec![
+            "Harbour", "Lantern", "Ember", "Tide", "Far", UNFELT, UNSTUDIED
+        ]
+    );
+    assert_eq!(
+        nearest_first(library, "bpm:~124 or artist:ada", Direction::Descending)?,
+        vec![
+            UNSTUDIED, UNFELT, "Far", "Tide", "Ember", "Lantern", "Harbour"
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn an_order_in_tune_with_no_key_or_tempo_asked_is_the_most_played_then_the_album_order()
+-> Result<()> {
+    let catalog = felt_catalog()?;
+    let library = &catalog.library;
+
+    library.track_played(
+        &MediaLocation::local(catalog.tree.path().join("music/Far.wav")),
+        None,
+        HEARD,
+    )?;
+
+    assert_eq!(
+        nearest_first(library, "artist:ada", Direction::Ascending)?,
+        vec![
+            "Far", "Ember", "Harbour", "Lantern", "Tide", UNFELT, UNSTUDIED
+        ]
+    );
+    Ok(())
+}
+
 const MIXING: usize = 12;
 const LIVELY_OF_THEM: usize = 10;
 const QUIET: usize = 11;
@@ -322,6 +404,17 @@ fn a_song_played_lately_offers_its_harmonic_neighbours_and_a_mood_offers_its_son
 
     assert_eq!(in_tune.name, "In tune with Mixing 01");
     assert_eq!(in_tune.query.text.as_deref(), Some("key:~8A bpm:~124"));
+    assert_eq!(in_tune.query.sort, SortOrder::InTune);
+    assert_eq!(
+        library
+            .tracks(&TrackQuery::from(&in_tune.query))?
+            .into_iter()
+            .map(|track| track.title)
+            .collect::<Vec<_>>(),
+        [1, 5, 9, 4, 10, 3, 11, 2, 6, 8, 12, 7]
+            .map(|number| format!("Mixing {number:02}"))
+            .to_vec()
+    );
     assert_eq!(in_tune.rows, MIXING as u64);
     assert_eq!(calm.query.text.as_deref(), Some("energy:<=4"));
     assert_eq!(calm.rows, QUIET as u64);

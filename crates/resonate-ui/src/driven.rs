@@ -1406,7 +1406,7 @@ mod tests {
 
         pressed(&mut driven, "end");
 
-        assert_eq!(order(&mut driven).tracks, SortOrder::PlaysThisMonth);
+        assert_eq!(order(&mut driven).tracks, SortOrder::InTune);
 
         pressed(&mut driven, "down");
 

@@ -74,6 +74,7 @@ public struct SavedSearchDraft: Equatable, Sendable {
 extension SearchOrder {
     public static let offered: [SearchOrder] = [
         .relevance, .album, .title, .artist, .added, .duration, .plays, .played, .favourites, .playsThisMonth, .format,
+        .inTune,
     ]
 
     public var label: String {
@@ -89,6 +90,7 @@ extension SearchOrder {
         case .favourites: said("search.order.favourites")
         case .playsThisMonth: said("search.order.plays-this-month")
         case .format: said("search.order.format")
+        case .inTune: said("search.order.in-tune")
         }
     }
 }

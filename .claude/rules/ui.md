@@ -2733,6 +2733,11 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   *tracks*, `New`/`Rename` under playlists) picks the heading drawing the row (one entity can't be in
   the frame twice). The row cap rides beside the name as segments and the order as a `kit::pick` opening the
   Sort dialogue on `Ordered::SavedSearch` (a saved query = search, order, row cap). *Edit search* = `RootView::revise_search`.
+  Every song order's dialogue (the tracks pane, Favourites, a saved query) offers `SortOrder::InTune`
+  (*Nearest in key and tempo*, `Icon::Analysis`, read *Nearest first* or *Farthest first*), seeded by
+  the search's own `key:` and `bpm:` terms and the most played where none stands (`library.md`); a
+  saved query whose order a later build added is drawn as *Best match*, checks no choice, and keeps its
+  code when revised unless another order is chosen.
   Settings fields such as the AcoustID key take the saved value through `Field::hold` when opened.
   Enter trims and stores the value, a press outside takes changed text, and Escape restores the
   saved value. The `field::Blurred` event on Tab stores changed text without returning the caret

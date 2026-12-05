@@ -1182,6 +1182,7 @@
 "search.order.duration" = "Durée";
 "search.order.favourites" = "Favoris";
 "search.order.format" = "Format";
+"search.order.in-tune" = "Au plus près en tonalité et tempo";
 "search.order.played" = "Dernière partie";
 "search.order.plays" = "Joue";
 "search.order.plays-this-month" = "Joue ce mois";

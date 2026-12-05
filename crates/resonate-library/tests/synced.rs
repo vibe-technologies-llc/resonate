@@ -360,8 +360,8 @@ fn a_saved_query_is_read_with_its_text_and_written_on_another_catalog_to_be_aske
 }
 
 #[test]
-fn a_query_written_over_itself_is_revised_and_a_code_this_build_lacks_writes_nothing() -> Result<()>
-{
+fn a_query_written_over_itself_is_revised_and_a_reading_this_build_lacks_writes_nothing()
+-> Result<()> {
     let library = Library::open_in_memory()?;
 
     library.create_playlist("Band")?;
@@ -387,7 +387,7 @@ fn a_query_written_over_itself_is_revised_and_a_code_this_build_lacks_writes_not
     let unknown = library.write_synced_query(
         None,
         &SyncedQueryBody {
-            sort: 200,
+            reading: 200,
             ..body.clone()
         },
     )?;
@@ -399,6 +399,37 @@ fn a_query_written_over_itself_is_revised_and_a_code_this_build_lacks_writes_not
     assert!(unknown.is_none());
     assert!(library.remove_synced_playlist(first.id, first.created)?);
     assert!(library.synced_queries()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn an_order_a_later_build_added_is_written_read_as_relevance_and_passed_on_as_it_came() -> Result<()>
+{
+    const LATER: u8 = 200;
+
+    let library = Library::open_in_memory()?;
+
+    let body = SyncedQueryBody {
+        name: "Later".into(),
+        text: Some("artist:example".into()),
+        sort: LATER,
+        reading: 0,
+        rows: None,
+    };
+
+    let written = library
+        .write_synced_query(None, &body)?
+        .expect("an order this build lacks still writes the query");
+    let saved = library
+        .playlist(written.id)?
+        .and_then(|playlist| playlist.query)
+        .expect("held as a saved query");
+
+    assert_eq!(saved.sort, SortOrder::coded(LATER));
+    assert_eq!(saved.sort.code(), LATER);
+    assert_eq!(saved.sort.reads(), SortOrder::Relevance.reads());
+    assert_eq!(library.synced_queries()?, vec![written.clone()]);
+    assert_eq!(written.body, body);
     Ok(())
 }
 

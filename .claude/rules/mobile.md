@@ -1720,7 +1720,9 @@ under are the songs' own `genre` tags alone, since the phones keep no enriched `
 genre only an artist's profile names is neither offered nor a kinship. The songs felt lately are
 `Searching::felt_lately`: the songs with a key heard most within `OF_LATE` by counted listens, at most
 `SONGS_FELT_OF_LATE_AT_MOST`, each made a `FeltSong` by `FeltSong::kept` as the desktop makes its own,
-so *In tune with*, *Calm* and *Lively* are offered as on the desktop, each with a `SuggestionReason` of
+so *In tune with* (opened in `SortOrder::InTune`, the song's key first, then its neighbours round the
+wheel, then the nearest tempo, compared in memory as `android.md`'s saved search says), *Calm* and
+*Lively* are offered as on the desktop, each with a `SuggestionReason` of
 its own (`InTune`, `Calm`, `Lively`), which Android draws as a piano, a spa and a bolt and iOS as
 `pianokeys`, `leaf.fill` and `bolt.fill`. A study's figures move no index, so the offer is kept under
 the `Studied` it was weighed with too, and a feel landing or measured offers again

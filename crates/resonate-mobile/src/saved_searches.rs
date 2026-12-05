@@ -17,6 +17,7 @@ pub enum SearchOrder {
     Favourites,
     PlaysThisMonth,
     Format,
+    InTune,
 }
 
 impl From<SearchOrder> for SortOrder {
@@ -33,6 +34,7 @@ impl From<SearchOrder> for SortOrder {
             SearchOrder::Favourites => Self::Favourited,
             SearchOrder::PlaysThisMonth => Self::PlaysThisMonth,
             SearchOrder::Format => Self::Format,
+            SearchOrder::InTune => Self::InTune,
         }
     }
 }
@@ -40,7 +42,7 @@ impl From<SearchOrder> for SortOrder {
 impl From<SortOrder> for SearchOrder {
     fn from(sort: SortOrder) -> Self {
         match sort {
-            SortOrder::Relevance => Self::Relevance,
+            SortOrder::Relevance | SortOrder::Later(_) => Self::Relevance,
             SortOrder::AlbumThenTrack => Self::Album,
             SortOrder::Title => Self::Title,
             SortOrder::Artist => Self::Artist,
@@ -51,6 +53,7 @@ impl From<SortOrder> for SearchOrder {
             SortOrder::Favourited => Self::Favourites,
             SortOrder::PlaysThisMonth => Self::PlaysThisMonth,
             SortOrder::Format => Self::Format,
+            SortOrder::InTune => Self::InTune,
         }
     }
 }
@@ -188,7 +191,7 @@ impl StoredQuery {
     pub(crate) fn query(&self) -> Option<SavedQuery> {
         Some(SavedQuery {
             text: self.text.clone(),
-            sort: SortOrder::coded(self.sort)?,
+            sort: SortOrder::coded(self.sort),
             reading: Direction::coded(self.reading)?,
             limit: self.rows.map(|rows| rows as usize),
         })
@@ -392,18 +395,8 @@ mod tests {
 
     #[test]
     fn every_order_reads_back_through_its_stored_codes() {
-        for order in [
-            SearchOrder::Relevance,
-            SearchOrder::Album,
-            SearchOrder::Title,
-            SearchOrder::Artist,
-            SearchOrder::Added,
-            SearchOrder::Duration,
-            SearchOrder::Plays,
-            SearchOrder::Played,
-            SearchOrder::Favourites,
-            SearchOrder::PlaysThisMonth,
-        ] {
+        for sort in SortOrder::ALL {
+            let order = SearchOrder::from(sort);
             let search = SavedSearch {
                 text: "is:hires".into(),
                 order,
@@ -412,8 +405,94 @@ mod tests {
             };
             let stored = StoredQuery::of(&search.query());
 
+            assert_eq!(SortOrder::from(order), sort);
             assert_eq!(stored.query().as_ref().map(SavedSearch::of), Some(search));
         }
+    }
+
+    #[test]
+    fn an_order_a_later_build_added_is_read_as_relevance_and_kept_as_it_came() {
+        const LATER: u8 = 200;
+
+        let stored = StoredQuery {
+            text: Some("is:hires".into()),
+            sort: LATER,
+            reading: 0,
+            rows: None,
+        };
+
+        let query = stored.query().expect("a later order still reads");
+
+        assert_eq!(query.sort.code(), LATER);
+        assert_eq!(SavedSearch::of(&query).order, SearchOrder::Relevance);
+        assert_eq!(StoredQuery::of(&query).sort, LATER);
+        assert!(
+            StoredQuery {
+                reading: LATER,
+                ..stored
+            }
+            .query()
+            .is_none()
+        );
+    }
+
+    fn felt(player: &MobilePlayer, track: u64, key: &str, bpm: Option<f64>) {
+        player
+            .catalog
+            .0
+            .lock()
+            .execute(
+                "INSERT INTO studies (track, verdict, peak, rms, true_peak, clipped, felt_under, tempo, musical_key, key_confidence, energy)
+                 VALUES (?1, 'genuine', 0.5, 0.1, 0.5, 0, 1, ?2, ?3, 0.5, 0.5)",
+                rusqlite::params![
+                    track as i64,
+                    bpm,
+                    resonate_core::MusicalKey::parse(key).map(resonate_core::MusicalKey::code)
+                ],
+            )
+            .expect("a feel");
+    }
+
+    #[test]
+    fn a_saved_search_in_tune_puts_the_same_key_first_then_its_neighbours_then_by_tempo() {
+        let player = player();
+
+        for (name, key, bpm) in [
+            ("Apart", "F#", Some(124.0)),
+            ("Beside far", "Em", Some(130.0)),
+            ("Beside near", "C", Some(62.0)),
+            ("Same", "Am", Some(150.0)),
+            ("Same unheard", "Am", None),
+        ] {
+            let track = song(&player, name, "Jazz", false);
+
+            felt(&player, track, key, bpm);
+        }
+
+        let in_tune = |text: &str, descending: bool| {
+            let id = player
+                .save_search(
+                    format!("{text} {descending}"),
+                    SavedSearch {
+                        text: text.into(),
+                        order: SearchOrder::InTune,
+                        descending,
+                        rows: None,
+                    },
+                )
+                .expect("saved");
+            titles(&player, id)
+        };
+
+        assert!(!search_order_reads_descending(SearchOrder::InTune));
+        assert_eq!(
+            in_tune("key:~8A or key:F# bpm:~124 or artist:artist", false),
+            ["Same", "Same unheard", "Beside near", "Beside far", "Apart"]
+        );
+        assert_eq!(
+            in_tune("key:~8A or key:F# bpm:~124 or artist:artist", true),
+            ["Apart", "Beside far", "Beside near", "Same unheard", "Same"]
+        );
     }
 
     fn listed(player: &MobilePlayer, id: u64) -> MusicPlaylist {

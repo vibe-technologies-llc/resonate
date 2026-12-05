@@ -253,14 +253,14 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
     a key heard most within `OF_LATE` (`songs_felt_lately`, at most `SONGS_FELT_OF_LATE_AT_MOST`,
     each a `FeltSong`), `IN_TUNE_IN_TURN` of them taken in turn, each asking `key:~8A bpm:~124`
     (its key and the keys beside it, a tempo beside its own; the key alone where no tempo was
-    heard), by plays. A saved query keeps one order of its own and its sort codes are shared with
-    the phones and the sync wire, so the list narrows to the harmonic neighbours rather than
-    ordering by distance round the wheel. *Calm* (`energy:<=4`, `CALM_AT_MOST`) and *Lively*
+    heard), in `SortOrder::InTune`, so the list puts the song's own key first, then the keys a step
+    round the wheel, then the nearest tempo (*An order seeded by the query*, below). *Calm* (`energy:<=4`, `CALM_AT_MOST`) and *Lively*
     (`energy:>=7`, `LIVELY_AT_LEAST`) stand among the sounds. A study landing writes only
     `track_studies`, which the `update_hook` does not count, so these follow a study at the next
     change it counts (a scan, a play, a favourite) or the next day
     (`a_song_felt_lately_is_mixed_from_in_turn_by_its_key_and_its_tempo_where_it_has_one`,
-    `a_song_played_lately_offers_its_harmonic_neighbours_and_a_mood_offers_its_songs`).
+    `a_song_played_lately_offers_its_harmonic_neighbours_and_a_mood_offers_its_songs`, which also
+    holds the list's order).
   - **Every list is made once and offered by whoever holds the catalog.** `lists_to_offer` (the
     decades, ranked genres, artist mixes, the shape of the catalog, the genres of a decade, the lists
     read from listening, the songs in tune with one heard lately and the sounds, in that order, since `GivesWayToTheSameRows` lets the
@@ -319,7 +319,8 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   album order, off `tracks_by_format` (an expression index, migration
   `TRACKS_ARE_READ_IN_FORMAT_ORDER_OFF_AN_INDEX`); the phones' `SearchOrder::Format` compares the
   same tuple in memory (`in_format_order`). `SortOrder::PlaysThisMonth` is outside the list (correlated `count(*)` over
-  `listens`, `heard_this_month!`). **A reversed order needs no index**: `order_by` is a `Reading` of
+  `listens`, `heard_this_month!`), and so is `SortOrder::InTune`, whose terms are computed from the
+  query's own seed (below). **A reversed order needs no index**: `order_by` is a `Reading` of
   the natural spelling and its mirror (every term flipped);
   `db::tests::every_order_the_panes_offer_is_read_off_an_index_either_way_round` plans
   `HELD_BY_AN_INDEX` x `Direction::ALL` through `db::listing`, refusing a temporary B-tree.
@@ -394,7 +395,36 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   (`store::sort_code`/`sort_of`, over `SortOrder::code`/`coded`, the one table the phones' catalog
   and the sync wire read too); `playlist_queries.reading` = direction (`direction_code`/
   `direction_of`; `OrderedColumn::Reading` names it in a refusal). It once rode in `sort` as the order
-  plus a descending offset, which an older build misread.
+  plus a descending offset, which an older build misread. **A sort code this build does not know is
+  a later build's order, read as relevance and kept as it came**: `SortOrder::coded` is total, a code
+  past the known ones being `SortOrder::Later` (a `LaterOrder` holding the code, which `code` writes
+  back), ordered and named as `Relevance` and never offered, so a catalog a newer build wrote opens
+  with every saved query, a synced body of a later order is written rather than refused, and the
+  code goes back out unchanged (only a code outside a byte is refused, `Error::UnknownOrder`)
+  (`a_saved_query_remembers_which_way_round_it_was_read`,
+  `an_order_a_later_build_added_is_written_read_as_relevance_and_passed_on_as_it_came`). A reading
+  code this build does not know is still refused, as before. Builds before 0.20.0 refuse any code
+  past 10, `InTune`'s 11 among them: their catalog refuses the playlist and their sync holds the body
+  unwritten (`sync.md`), writing it once upgraded.
+- **An order seeded by the query: nearest in key and tempo.** `SortOrder::InTune` (`sort` code 11,
+  nearest first by default) reads its seed from the query's own text, so a saved query carries no
+  field for it: `Tuning::of` takes the first key (`key:` or `key:~`) and the first tempo (`bpm:~` or
+  an exact `bpm:`) the query asks for outside a denial. With a key, a row in that key comes first, then
+  one a step round the wheel or its relative (`MusicalKey::neighbours`, what `key:~` admits), then
+  any other key, then a row whose key no study heard (`KeyStep`); with a tempo, then the row's tempo in
+  whole beats nearest the seed, its half or its double, measured as a share of that centre
+  (`tempo_apart`, so 62 is as near 124 as 124 is), an unheard tempo last. The ties are the most played,
+  then the album order, then the id. With no seed it is the most played, then the album order, so the
+  order is offered everywhere a song order is (the desktop's sort menus and both phones' saved
+  searches) rather than only where a seed stands. Descending is the exact mirror, farthest (and
+  unheard) first. The SQL (`ordered::track_order`) prefixes `order_by`'s unseeded spelling with a
+  correlated `CASE` over `track_studies.musical_key` and a `min()` of the three distances over
+  `round(tempo)`, the seed written in as typed numbers; the phones compare the same `HeardFigures`
+  in memory through `Tuning::nearer`
+  (`the_same_key_leads_its_neighbours_round_the_wheel_and_they_lead_every_other_key`,
+  `a_tempo_nearer_the_seed_or_its_half_or_double_leads_and_an_unheard_one_comes_last`,
+  `an_order_in_tune_with_no_key_or_tempo_asked_is_the_most_played_then_the_album_order`,
+  `a_seed_is_the_first_key_and_tempo_the_query_asks_for_and_never_one_it_denies`).
 - **The planner is told, and connections are sized to their job.** `schema::restate_the_statistics`
   (`PRAGMA analysis_limit` + `PRAGMA optimize` on the writer after a scan that changed anything, a
   vault import that kept a row, a poll that kept a delivery, a playlist import): with no
@@ -2755,11 +2785,11 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   into a range only with agreeing windows; unreadable window: plain word. It costs the one term no
   index serves, so it narrows, never orders. `year:` is the *album's*. `rate:`, `depth:` are what
   the file is, not the sink request. `is:lossy` = codecs known lossy, so an unnamed codec is in
-  neither it nor `is:lossless`. No rating term; nothing sorts on a term.
+  neither it nor `is:lossless`. No rating term; a term sorts nothing, but for `key:` and `bpm:` seeding `SortOrder::InTune`.
 - **What a study measured is searched; a song with no figure holds none of it.** `bpm:`, `key:` and
   `energy:` read `track_studies` (`analysis.md`'s *Tempo, key and energy*) through `felt_as`, an
-  `EXISTS` on the study's primary key, like `is:fake`: they narrow and never order, so no index was
-  added. `bpm:` is in whole beats as a study shows them: `bpm:128` holds `Tempo::read_as` (127.5 to
+  `EXISTS` on the study's primary key, like `is:fake`: they narrow, and order only as the seed of
+  `SortOrder::InTune`, so no index was added. `bpm:` is in whole beats as a study shows them: `bpm:128` holds `Tempo::read_as` (127.5 to
   128.5, what `Tempo::whole_beats` rounds to 128), with the five comparisons and ranges, 1 to 1 000.
   `energy:` is out of ten as shown: a level holds `Energy::read_as`, the fractions
   `Energy::on_a_scale_of_ten` rounds to it, 1 to 10. `key:` reads a name, a Camelot or an Open Key

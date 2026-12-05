@@ -1049,7 +1049,7 @@ fn in_tune_with(seed: &FeltSong) -> Candidate {
         &words::suggest::in_tune_with(seed.title.as_str()),
         Reason::InTune,
         all,
-        SortOrder::Plays,
+        SortOrder::InTune,
     )
 }
 
