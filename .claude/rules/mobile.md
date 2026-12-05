@@ -868,6 +868,46 @@ queues of every zone only where `carries_queues_over` says so. The queues are st
 is off (a handoff to another device reads them), as on the desktop. The phones give no kinship, so
 Smart shuffles as Random until they do (`audio.md`'s *Shuffle orders by kin*).
 
+## An A-B loop and the places kept in a song
+
+**The loop is the engine's, on the zone shown, in milliseconds at the boundary** (`looping.rs`,
+`audio.md`'s *An A-B loop*): `set_loop_start(at_ms)` and `set_loop_end(at_ms)` send `Command::Loop`
+with `StartAt` or `EndAt`, a moment named turned into frames at the rate the playing song opened at
+(`TrackState::source`, the clock `position_ms` is read by) and none naming the frame the zone is
+heard at now (`TrackState::position`), which is what both phones send for *here*, since the place
+they draw is a poll old; with no song open nothing is sent, as `seek` sends nothing. `nudge_loop(LoopSide, LoopNudge)` moves either end by `LOOP_NUDGED_BY` and
+`clear_loop()` lets it go. The engine's arithmetic stands alone (`Loop::edited`): an end too near the
+start or a nudge with no loop is refused through `Cause::LoopTooShort` or `Cause::NoLoop`, which
+`Snapshot.failure` says as any refused command, and the loop ends with its row. `Snapshot.looped` is
+a `LoopedPassage` (`start_ms`, `end_ms` once B is set, `LoopedPassage::of` the published
+`TrackState::looped` read back at that rate), `None` while no loop is held
+(`a_loop_set_on_the_zone_shown_is_published_by_its_ends_in_milliseconds`,
+`a_loop_set_with_no_moment_named_is_set_where_the_zone_is_heard`,
+`a_loop_is_nudged_a_step_at_either_end_and_cleared`,
+`an_end_too_near_the_start_is_refused_by_a_sentence_and_the_loop_stays`,
+`a_loop_ends_with_its_song`).
+
+**A bookmark is a place in one document, kept under its id as the desktop's is under its row's**
+(`bookmarks.rs`, `library.md`'s *Bookmarks*). The catalog step `PLACES_IN_A_SONG_ARE_KEPT` made
+`bookmarks` (`id`, `track` referring to `documents(id)` `ON DELETE CASCADE`, `at_ms` from the song's
+start, `name` NULL or not blank, `made`) and `bookmarks_by_track`, so a deleted song takes its
+bookmarks with it and a document handed over to the file that takes its place (`handed_over`,
+which moves every table `referring_tables` finds) brings them along
+(`a_bookmark_goes_with_its_song_and_follows_it_to_the_file_that_takes_its_place`,
+`a_catalog_from_before_places_were_kept_keeps_its_songs_and_gains_bookmarks_that_go_with_them`).
+`add_bookmark(track, at_ms)` answers the `Bookmark` kept, unnamed, or `None` for a document the
+catalog does not hold (a song played in place has none); `bookmark_here()` keeps one in the document
+the zone shown plays, where it is heard now (`heard_in_a_document`), and answers `None` with no song
+open or one played in place; `bookmarks_of(track)` lists them by place;
+`rename_bookmark(id, name)` trims the name, a blank one clearing it back to the time alone, and
+`forget_bookmark(id)` answer whether anything moved; `jump_to_bookmark(id)` seeks the zone shown to
+the place only while that document is what it plays (the row being opened included) and answers
+whether it did
+(`a_place_kept_in_a_song_is_listed_in_order_named_renamed_cleared_and_forgotten`,
+`a_bookmark_kept_here_is_kept_in_the_song_heard_at_the_place_it_is_heard`,
+`a_bookmark_jumps_to_its_place_only_while_its_song_plays`). The table is not one sync reads, so a
+bookmark is the device's own and writes no catalog revision.
+
 ## The equaliser
 
 The room correction reads a SOFA set at the speaker pair the boundary holds (`room.rs`:

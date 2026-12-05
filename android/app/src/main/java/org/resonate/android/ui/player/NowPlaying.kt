@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
@@ -103,6 +104,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import org.resonate.android.LoopBand
+import org.resonate.android.Looping
 import org.resonate.android.Pace
 import org.resonate.android.Pacing
 import org.resonate.android.R
@@ -480,7 +483,8 @@ private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
         remember(position, draft, end) {
             derivedStateOf { (draft.value ?: position.value.toFloat()).coerceIn(0f, end) }
         }
-    ScrubberSlider(model, song, duration, shown) { draft.value = it }
+    val band = remember(playing?.looped, duration) { Looping.band(playing?.looped, duration) }
+    ScrubberSlider(model, song, duration, shown, band) { draft.value = it }
     ScrubberTimes(playing?.track?.quality.orEmpty(), duration, shown)
 }
 
@@ -490,6 +494,7 @@ private fun ScrubberSlider(
     song: ULong?,
     duration: Long,
     shown: State<Float>,
+    band: LoopBand?,
     onDraft: (Float?) -> Unit,
 ) {
     val heard by rememberUpdatedState(song)
@@ -509,6 +514,7 @@ private fun ScrubberSlider(
                 words.string(R.string.player_position_of, clock(it.toLong()), clock(duration))
             },
             skips = skips,
+            band = band,
         )
     }
 }
@@ -700,6 +706,10 @@ internal fun PlayerActions(
     val pace = playing?.pace ?: Pace.NORMAL
     val paceLabel = speedReading(pace.chosen)
     var pacing by rememberSaveable { mutableStateOf(false) }
+    val words = words()
+    val looped = playing?.looped
+    val marksLabel = looped?.let { Looping.span(it, words) } ?: stringResource(R.string.player_marks)
+    var marking by rememberSaveable { mutableStateOf(false) }
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -738,6 +748,16 @@ internal fun PlayerActions(
                 pace.held?.let { stringResource(Pacing.heldBy(it)) }
                     ?: stringResource(R.string.player_speed_described, paceLabel),
         )
+        ActionToggle(
+            Icons.Rounded.Bookmarks,
+            marksLabel,
+            looped != null,
+            { marking = true },
+            modifier = Modifier.testTag("player-marks"),
+            description =
+                looped?.let { stringResource(R.string.player_marks_looped, Looping.reading(it, words())) }
+                    ?: stringResource(R.string.player_marks_described),
+        )
         if (playing?.sleep != null) {
             ActionToggle(
                 Icons.Rounded.Bedtime,
@@ -749,6 +769,7 @@ internal fun PlayerActions(
         }
     }
     if (pacing) SpeedSheet(model, onDismiss = { pacing = false })
+    if (marking) MarksSheet(model, onDismiss = { marking = false })
 }
 
 @Composable

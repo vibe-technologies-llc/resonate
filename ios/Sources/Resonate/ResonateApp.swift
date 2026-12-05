@@ -59,6 +59,7 @@ final class Navigation {
     var choosingFolder = false
     var sleepTimer = false
     var zones = false
+    var marks = false
     var listening = false
     var tagging: TagEditing?
     var versioning: VersionsOf?
@@ -350,6 +351,7 @@ struct RootView: View {
             navigation.nowPlaying = false
             navigation.sleepTimer = false
             navigation.zones = false
+            navigation.marks = false
             navigation.listening = false
             navigation.choosingFolder = false
             navigation.tagging = nil

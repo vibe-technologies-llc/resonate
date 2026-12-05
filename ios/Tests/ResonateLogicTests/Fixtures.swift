@@ -58,7 +58,8 @@ func snapshot(
     speed: Double = 1,
     pitchFollowsSpeed: Bool = false,
     speedHeard: Double = 1,
-    speedHeld: SpeedHold? = nil
+    speedHeld: SpeedHold? = nil,
+    looped: LoopedPassage? = nil
 ) -> Snapshot {
     Snapshot(
         transport: transport,
@@ -83,7 +84,8 @@ func snapshot(
         speed: speed,
         pitchFollowsSpeed: pitchFollowsSpeed,
         speedHeard: speedHeard,
-        speedHeld: speedHeld
+        speedHeld: speedHeld,
+        looped: looped
     )
 }
 

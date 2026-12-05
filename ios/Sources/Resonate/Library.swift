@@ -247,6 +247,7 @@ final class Library {
     private(set) var shuffled = false
     private(set) var repeatMode = RepeatMode.off
     private(set) var pace = Pace.normal
+    private(set) var looped: LoopedPassage?
     private(set) var sleepTimer: SleepTimer?
     private(set) var playingTrack: Track?
     private(set) var loaded = false
@@ -929,6 +930,7 @@ final class Library {
         if repeatMode != shownRepeat { repeatMode = shownRepeat }
         let shownPace = state.map(Pace.init) ?? .normal
         if pace != shownPace { pace = shownPace }
+        if looped != state?.looped { looped = state?.looped }
         if sleepTimer != state?.sleep { sleepTimer = state?.sleep }
         if playingTrack != state?.current {
             let anotherSong = playingTrack?.pictureKey != state?.current?.pictureKey
@@ -1461,6 +1463,43 @@ final class Library {
 
     func setPitchFollowsSpeed(_ follows: Bool) {
         request { try $0.setPitchFollowsSpeed(follows: follows) }
+    }
+
+    func loopFromHere() {
+        request { try $0.setLoopStart(atMs: nil) }
+    }
+
+    func loopToHere() {
+        request { try $0.setLoopEnd(atMs: nil) }
+    }
+
+    func nudgeLoop(_ side: LoopSide, _ nudge: LoopNudge) {
+        request { try $0.nudgeLoop(side: side, nudge: nudge) }
+    }
+
+    func clearLoop() {
+        request { try $0.clearLoop() }
+    }
+
+    func bookmarks(of track: UInt64, then: @escaping @MainActor @Sendable ([Bookmark]) -> Void) {
+        request({ try $0.bookmarksOf(track: track) }, then: then)
+    }
+
+    func bookmarkHere(then: @escaping @MainActor @Sendable () -> Void) {
+        request({ try $0.bookmarkHere() }, then: { _ in then() })
+    }
+
+    func renameBookmark(_ id: UInt64, to name: String?, then: @escaping @MainActor @Sendable () -> Void) {
+        request({ try $0.renameBookmark(id: id, name: name) }, then: { _ in then() })
+    }
+
+    func forgetBookmark(_ id: UInt64, then: @escaping @MainActor @Sendable () -> Void) {
+        request({ try $0.forgetBookmark(id: id) }, then: { _ in then() })
+    }
+
+    func jumpTo(_ bookmark: Bookmark) {
+        let id = bookmark.id
+        request { _ = try $0.jumpToBookmark(id: id) }
     }
 
     func setVolume(_ level: Float) {

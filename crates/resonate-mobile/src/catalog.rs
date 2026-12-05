@@ -428,10 +428,22 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     ZONES_KEEP_WHETHER_THEY_SING_ALONG,
     ZONES_KEEP_THEIR_SPEED,
     STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE,
+    PLACES_IN_A_SONG_ARE_KEPT,
 ];
 
 pub(crate) const STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE: &str = "
 ALTER TABLE studies ADD COLUMN measured_alone INTEGER;
+";
+
+pub(crate) const PLACES_IN_A_SONG_ARE_KEPT: &str = "
+CREATE TABLE bookmarks (
+    id    INTEGER PRIMARY KEY,
+    track INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    at_ms INTEGER NOT NULL CHECK (at_ms >= 0),
+    name  TEXT CHECK (name IS NULL OR trim(name) <> ''),
+    made  INTEGER NOT NULL DEFAULT (unixepoch())
+) STRICT;
+CREATE INDEX bookmarks_by_track ON bookmarks(track, at_ms);
 ";
 
 pub(crate) const ZONES_KEEP_WHETHER_THEY_SING_ALONG: &str = "

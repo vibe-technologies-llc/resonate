@@ -17,7 +17,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import org.resonate.android.Pace
 import org.resonate.android.Pacing
+import org.resonate.android.nativecore.Bookmark
 import org.resonate.android.nativecore.HandedOff
+import org.resonate.android.nativecore.LoopNudge
+import org.resonate.android.nativecore.LoopSide
+import org.resonate.android.nativecore.LoopedPassage
 import org.resonate.android.nativecore.SleepTimer
 import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Track
@@ -37,6 +41,7 @@ data class Playing(
     val sleep: SleepTimer?,
     val queueIndex: Int,
     val pace: Pace = Pace.NORMAL,
+    val looped: LoopedPassage? = null,
 ) {
     val active: Boolean
         get() = transport == Transport.PLAYING || transport == Transport.LOADING
@@ -79,6 +84,7 @@ private fun Snapshot.playing() =
         sleep = sleep,
         queueIndex = queueIndex.toInt(),
         pace = Pacing.of(this),
+        looped = looped,
     )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -163,6 +169,16 @@ class PlayerViewModel(private val resonate: Resonate) : ViewModel() {
     fun speed(rate: Double) = library.request { it.setSpeed(rate) }
 
     fun pitchFollowsSpeed(follows: Boolean) = library.request { it.setPitchFollowsSpeed(follows) }
+
+    fun loopFromHere() = library.request { it.setLoopStart(null) }
+
+    fun loopToHere() = library.request { it.setLoopEnd(null) }
+
+    fun nudgeLoop(side: LoopSide, nudge: LoopNudge) = library.request { it.nudgeLoop(side, nudge) }
+
+    fun clearLoop() = library.request { it.clearLoop() }
+
+    fun jumpTo(bookmark: Bookmark) = library.request { it.jumpToBookmark(bookmark.id) }
 
     fun jump(row: Int) = resonate.playback.jump(row)
 

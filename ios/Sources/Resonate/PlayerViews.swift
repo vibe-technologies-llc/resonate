@@ -249,6 +249,7 @@ struct NowPlayingView: View {
             .modifier(SharingSheet(insidePlayer: true))
             .modifier(SleepTimerPresentation(insidePlayer: true))
             .modifier(ZonesPresentation(insidePlayer: true))
+            .modifier(MarksPresentation())
             .modifier(PairingOffer(insidePlayer: true))
             .modifier(PartyOffer(insidePlayer: true))
             .modifier(ListOfferAlert(insidePlayer: true))
@@ -340,6 +341,7 @@ struct NowPlayingView: View {
                 TransportRow()
                 SleepCountdown()
                 SpeedReading()
+                LoopReading()
                 VolumeRow()
                 PlayerModes(mode: mode, choose: choose)
             }
@@ -406,6 +408,7 @@ struct NowPlayingView: View {
             if large {
                 SleepCountdown()
                 SpeedReading()
+                LoopReading()
                 VolumeRow()
             }
             PlayerModes(mode: mode, choose: choose)
@@ -811,6 +814,11 @@ struct PlayerScrubber: View {
                             turnsInk: !reduceMotion
                         )
                         .accessibilityHidden(true)
+                    }
+                    .overlay {
+                        if let band = Looping.band(library.looped, durationMs: timing.durationMs) {
+                            LoopMarks(band: band)
+                        }
                     }
                     .clipShape(Capsule())
                     .trackOutline()
@@ -1738,7 +1746,7 @@ struct NowPlayingField: View {
     }
 
     private var sheetRaised: Bool {
-        navigation.sleepTimer || navigation.zones || navigation.addingToPlaylist != nil || library.features.sharing != nil
+        navigation.sleepTimer || navigation.zones || navigation.marks || navigation.addingToPlaylist != nil || library.features.sharing != nil
             || asks.picked != nil
     }
 }
@@ -1781,6 +1789,8 @@ struct PlayerMoreMenu: View {
                     navigation.sleepTimer = true
                 }
                 SpeedMenu()
+                Button("player.marks", systemImage: library.looped == nil ? "bookmark" : "repeat") { navigation.marks = true }
+                    .disabled(library.playingTrack == nil)
                 Button("player.zones", systemImage: "hifispeaker.2") { navigation.zones = true }
                 Button("player.equaliser", systemImage: "slider.vertical.3") {
                     navigation.tab = .settings

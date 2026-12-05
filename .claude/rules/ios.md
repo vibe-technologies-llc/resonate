@@ -668,6 +668,20 @@ sync seals its records and talks QUIC (TLS) of its own.
   sentence saying why (`Pace.heldBecause`: a listening party, a listening test, an output that plays
   the song at its own speed) and the reading speaks it, a choice made then kept for after
   (`mobile.md`'s *Zones*).
+- **The loop and the song's bookmarks are a sheet from Now Playing's More menu** (*Loop and
+  bookmarks*, `MarksSheet`, raised inside the player by `MarksPresentation` on `Navigation.marks`;
+  `mobile.md`'s *An A-B loop and the places kept in a song*) and, while a loop is held, a reading under
+  the transport beside the speed's (`LoopReading`, its span, *0:12–0:30*, `Looping.span`) that opens
+  it. Its loop section (`LoopSection`) reads the loop (`Looping.reading`), sends *Loop from here* and
+  *Loop to here* as `Library.loopFromHere` and `loopToHere` (no moment named, so the ends land where
+  the zone is heard, not where a poll a second old drew it), and while one is held offers each end a
+  little earlier or later (`LoopNudges`, B's only once set) and *Clear the loop*. *Bookmark this
+  moment* is `bookmark_here()` (off for a song played in place, which says it keeps none); each
+  bookmark is its time, or *1:23 · Chorus* once named (`Looping.named`), a press seeking to it
+  (`Library.jumpTo`), a context menu and a swipe offering *Name* (an alert whose blank name clears it
+  back to the time alone, `Looping.nameKept`) and *Forget*; the list is read again after each change.
+  **The scrubber draws the loop**: `LoopMarks` lays an accent band from A to B (`Looping.band`, shares
+  of the length) over the fill, half seen through, with an edge at each end set (`LoopingTests`).
 - **Zones are a sheet from Now Playing's More menu** (`ZonesSheet.swift`, `ZonesPresentation`, raised
   from the root and inside the cover as the sleep timer is; `mobile.md`'s *Zones*): each zone a row
   that shows it, saying what it plays (`ZonePlan.line`), with a context menu of *Hand the song over
@@ -2489,7 +2503,7 @@ other status is a failure, a blank write deletes, an update that finds nothing a
 under `AccountStore`; a suite name given to `PlaybackPreferencesStore`, `AccountStore` and
 `DownloadJournal` (a `UserDefaults` is not `Sendable`, so the structs keep the name); the places,
 suites and a count of keychain deletions handed to `Erasure.everything`. `NowPlaying`'s decisions (`InterruptionPolicy`, `SessionRelease`, `CommandAvailability`,
-`NowPlayingShown.rewrites`, `NowPlayingSpoken`, `ZonesHeard`, `Pacing`), `BackgroundHold`'s hold, expire and launch machine (`HoldMachine`, which
+`NowPlayingShown.rewrites`, `NowPlayingSpoken`, `ZonesHeard`, `Pacing`, `Looping`), `BackgroundHold`'s hold, expire and launch machine (`HoldMachine`, which
 returns the `HoldEffect`s the class performs) and the sync landing's journal (`LandingJournal`) are
 the module's, the classes only performing what they say. A test lists the suite
 names the sources use and refuses one `Erasure.suites` lacks. A name the module exports can meet a C function of the same name in a file

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import org.resonate.android.LoopBand
 
 @Composable
 fun CommitSlider(
@@ -41,6 +42,7 @@ fun CommitSlider(
     stateText: ((Float) -> String)? = null,
     skips: List<CustomAccessibilityAction> = emptyList(),
     centred: Boolean = false,
+    band: LoopBand? = null,
 ) {
     var dragging by remember { mutableStateOf(false) }
     val state = remember(range) { SliderState(value.coerceIn(range), 0, range) }
@@ -55,7 +57,7 @@ fun CommitSlider(
                     colors = outlinedColors,
                 )
             })
-        else ({ slider -> ThinTrack(slider, range, trackHeight, enabled, centred) })
+        else ({ slider -> ThinTrack(slider, range, trackHeight, enabled, centred, band) })
     val interaction = remember { MutableInteractionSource() }
     val thumb: @Composable (SliderState) -> Unit =
         if (trackHeight == null) ({ SliderDefaults.Thumb(interaction, enabled = enabled) })
@@ -91,8 +93,10 @@ private fun ThinTrack(
     height: Dp,
     enabled: Boolean,
     centred: Boolean,
+    band: LoopBand?,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val looped = scheme.tertiary
     val fraction = fractionOf(slider.value, range)
     val anchor = if (centred) fractionOf(0f, range) else 0f
     val active = if (enabled) scheme.primary else scheme.onSurface.copy(alpha = 0.38f)
@@ -103,6 +107,20 @@ private fun ThinTrack(
             val to = maxOf(anchor, fraction) * size.width
             drawRect(inactive)
             drawRect(active, topLeft = Offset(from, 0f), size = Size(to - from, size.height))
+            if (band != null && enabled) {
+                val start = band.from * size.width
+                val end = (band.to ?: band.from) * size.width
+                val edge = LOOP_EDGE.toPx()
+                drawRect(
+                    looped.copy(alpha = LOOP_BAND_SEEN_THROUGH),
+                    topLeft = Offset(start, 0f),
+                    size = Size(end - start, size.height),
+                )
+                drawRect(looped, topLeft = Offset(start, 0f), size = Size(edge, size.height))
+                if (band.to != null) {
+                    drawRect(looped, topLeft = Offset(end - edge, 0f), size = Size(edge, size.height))
+                }
+            }
         }
     )
 }
@@ -113,4 +131,8 @@ private fun fractionOf(value: Float, range: ClosedFloatingPointRange<Float>): Fl
 }
 
 private val THUMB_WIDTH = 4.dp
+
+private val LOOP_EDGE = 3.dp
+
+private const val LOOP_BAND_SEEN_THROUGH = 0.55f
 private val THUMB_HEIGHT = 20.dp

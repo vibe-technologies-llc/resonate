@@ -3,6 +3,7 @@ mod ageing;
 mod album_songs;
 mod arranged;
 mod artist_discography;
+mod bookmarks;
 mod catalog;
 mod catalog_extras;
 #[cfg(test)]
@@ -27,6 +28,7 @@ mod launch;
 mod learnt;
 mod listening;
 mod logging;
+mod looping;
 mod loves;
 mod lyrics;
 mod measurement;
@@ -337,6 +339,8 @@ pub struct Snapshot {
     pub speed_heard: f64,
     #[uniffi(default)]
     pub speed_held: Option<pacing::SpeedHold>,
+    #[uniffi(default)]
+    pub looped: Option<looping::LoopedPassage>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -693,6 +697,7 @@ impl MobilePlayer {
             pitch_follows_speed: pace.pitch_follows_speed,
             speed_heard: pace.speed_heard,
             speed_held: pace.speed_held,
+            looped: state.current.as_ref().and_then(looping::LoopedPassage::of),
         })
     }
 
