@@ -19,10 +19,10 @@ use resonate_sync::{
     DeviceId, Incoming, Outgoing, SpaceId, Token, connect,
     party::{
         A_READ_WAITS_AT_MOST, Going, HANDED_OVER_WITHIN, LARGEST_SONG_STREAMED,
-        LINES_A_PERSON_SAYS_AT_MOST, Mine, Party, PartyChat, PartyCut, PartyFetched, PartyFinder,
-        PartyHanding, PartyNow, PartyOpened, PartyReach, PartyReaction, PartySeat, PartyServed,
-        PartySettings, PartySong, PartyStreamed, PartyWantingASong, SeatHeard, SeatTakenUp,
-        Standing, TIME_TOLD_EVERY,
+        LINES_A_PERSON_SAYS_AT_MOST, Mine, Party, PartyChat, PartyCopy, PartyCut, PartyFetched,
+        PartyFinder, PartyHanding, PartyNow, PartyOpened, PartyReach, PartyReaction, PartySeat,
+        PartyServed, PartySettings, PartySong, PartyStreamed, PartyWantingASong, SeatHeard,
+        SeatTakenUp, Standing, TIME_TOLD_EVERY,
     },
     to_the_web, web_address,
     wire::{FromServer, PROTOCOL_VERSION, Refusal, SpaceAsked, ToServer},
@@ -2237,7 +2237,7 @@ async fn a_guest_streaming_a_slow_song_takes_the_party_over(
 
     until("the guest to stand in step on the streamed song", || {
         let followed = going.followed();
-        followed.standing == Standing::InStep && followed.streamed
+        followed.standing == Standing::InStep && followed.streamed == Some(PartyCopy::OfTheHost)
     })
     .await;
 
@@ -2590,7 +2590,7 @@ async fn a_guest_holding_no_copy_hears_the_song_streamed(through_the_relay_alone
     .await;
     until("the guest to stand in step on the streamed song", || {
         let followed = going.followed();
-        followed.standing == Standing::InStep && followed.streamed
+        followed.standing == Standing::InStep && followed.streamed == Some(PartyCopy::OfTheHost)
     })
     .await;
 
@@ -3420,6 +3420,60 @@ async fn a_song_the_hosts_own_copy_of_will_not_read_is_heard_from_a_guest_who_ho
     assert!(unread.asked.load(Ordering::Relaxed) > 0);
     assert_eq!(heard(first).await, the_guests.bytes);
     assert_eq!(heard(second).await, the_hosts.bytes);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_hearing_another_guests_copy_is_told_whose_it_is() {
+    let server = hosted(Limits::default()).await;
+    let only_the_guests = SongBytes::of(7, 600_000);
+    let (hosted_party, _row) = a_host_playing_as(server, Songs::default(), as_it_is);
+    let code = hosted_party.shown().code;
+
+    let serving = a_guest_holding(
+        server,
+        &code,
+        songs_of(&[(1_001, &only_the_guests)]),
+        as_it_is,
+    );
+
+    until("the serving guest to take the host's songs up", || {
+        serving.followed().standing == Standing::InStep
+    })
+    .await;
+
+    let settings = party_settings(server, "Needing");
+    let now_nanos = Arc::clone(&settings.now_nanos);
+    let needing = Party::join(settings, &code).expect("joins");
+    let seat = FakeSeat {
+        began: now_nanos(),
+        now_nanos,
+        told: Told::default(),
+        hosting: false,
+        row: Arc::new(Mutex::new(None)),
+        next: Arc::default(),
+        moves: Arc::default(),
+        songs: Songs::default(),
+    };
+
+    let going = Going::begin(needing, seat, Arc::new(StreamedOnly::default()))
+        .expect("the needing guest's seat");
+
+    until(
+        "the guest to stand in step on the other guest's copy",
+        || going.followed().standing == Standing::InStep && going.followed().streamed.is_some(),
+    )
+    .await;
+
+    until(
+        "the guest to be told the copy is the serving guest's",
+        || {
+            going.followed().streamed
+                == Some(PartyCopy::OfAGuest {
+                    name: Some("Serving".to_owned()),
+                })
+        },
+    )
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -111,9 +111,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   guest (whose tickets go with the host that vouched them), is let go mid-song, since the old host
   leaves the room once it hears the new host; the old host could stay in the room, silent, while it
   still serves, and a serving guest keep its tickets across the change
-- [S · 0.20.0] A song streamed from another guest's copy is still said to be the host's
-  (`in-step-streamed`, the phones' *In step with the host, hearing the host's copy*): `PartyFollowed`
-  says only that the song is streamed, not from whom
 
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:

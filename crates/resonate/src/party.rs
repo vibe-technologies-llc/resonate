@@ -14,7 +14,7 @@ use resonate_library::Library;
 use resonate_providers::{PlaysInPlace, found_exactly};
 use resonate_sync::{
     party::{
-        Going, Mine, Party, PartyApart, PartyChat, PartyCut, PartyFetched, PartyFinder,
+        Going, Mine, Party, PartyApart, PartyChat, PartyCopy, PartyCut, PartyFetched, PartyFinder,
         PartyFollowed, PartyLine, PartyOpened, PartyReach, PartyReaction, PartySeat, PartyServed,
         PartySettings, PartySong, PartyStreamed, SeatHeard, SeatTakenUp, Standing,
         extension_of_media_type, known_where_they_moved,
@@ -432,10 +432,10 @@ pub(crate) fn settings_for(
     })
 }
 
-fn said_of(followed: &PartyFollowed) -> &'static str {
+fn said_of(followed: &PartyFollowed) -> String {
     use resonate_sync::party::SittingOut;
 
-    match followed.standing {
+    let said = match followed.standing {
         Standing::WaitingForTheHost => words::party::waiting_for_the_host(),
         Standing::Finding => words::party::finding(),
         Standing::SittingOut(SittingOut::NotHeld) => words::party::not_held(),
@@ -444,8 +444,22 @@ fn said_of(followed: &PartyFollowed) -> &'static str {
         }
         Standing::SittingOut(SittingOut::AskedTo) => words::party::asked_to(),
         Standing::HostPaused => words::party::host_paused(),
-        Standing::InStep if followed.streamed => words::party::in_step_streamed(),
-        Standing::InStep => words::party::in_step(),
+        Standing::InStep => return in_step_said(followed.streamed.as_ref()),
+    };
+
+    said.to_owned()
+}
+
+fn in_step_said(streamed: Option<&PartyCopy>) -> String {
+    match streamed {
+        None => words::party::in_step().to_owned(),
+        Some(PartyCopy::OfTheHost) => words::party::in_step_streamed().to_owned(),
+        Some(PartyCopy::OfAGuest { name: Some(name) }) => {
+            words::party::in_step_streamed_from(name.as_str())
+        }
+        Some(PartyCopy::OfAGuest { name: None }) => {
+            words::party::in_step_streamed_from_a_guest().to_owned()
+        }
     }
 }
 
@@ -641,7 +655,7 @@ pub(crate) fn run(cli: &crate::cli::Cli, config: &Config, wanted: &PartyWanted) 
                 if shown.hosting {
                     words::party::here(shown.people.len())
                 } else {
-                    said_of(&going.followed()).to_owned()
+                    said_of(&going.followed())
                 }
             },
             str::to_owned,
@@ -1015,5 +1029,39 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn a_song_heard_in_step_is_said_to_be_the_copy_of_whoever_streams_it() {
+        let followed = |streamed: Option<PartyCopy>| PartyFollowed {
+            standing: Standing::InStep,
+            song: None,
+            streamed,
+        };
+
+        assert_eq!(said_of(&followed(None)), "In step with the host");
+        assert_eq!(
+            said_of(&followed(Some(PartyCopy::OfTheHost))),
+            "In step with the host, hearing the host's copy"
+        );
+        assert_eq!(
+            said_of(&followed(Some(PartyCopy::OfAGuest {
+                name: Some("Ada".to_owned())
+            }))),
+            "In step with the host, hearing Ada's copy"
+        );
+        assert_eq!(
+            said_of(&followed(Some(PartyCopy::OfAGuest { name: None }))),
+            "In step with the host, hearing another guest's copy"
+        );
+
+        resonate_words::speak(resonate_words::Language::French);
+
+        assert_eq!(
+            said_of(&followed(Some(PartyCopy::OfAGuest {
+                name: Some("Ada".to_owned())
+            }))),
+            "En phase avec l’hôte, en écoutant la copie de Ada"
+        );
     }
 }

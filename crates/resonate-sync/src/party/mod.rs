@@ -21,7 +21,8 @@ mod utc;
 pub use self::fetched::{PartyFetched, PartyOpened, PartyRead, extension_of_media_type};
 #[cfg(feature = "device")]
 pub use self::seat::{
-    Going, PartyFinder, PartyFollowed, PartySeat, SeatHeard, SeatTakenUp, known_where_they_moved,
+    Going, PartyCopy, PartyFinder, PartyFollowed, PartySeat, SeatHeard, SeatTakenUp,
+    known_where_they_moved,
 };
 #[cfg(feature = "device")]
 pub use self::service::{

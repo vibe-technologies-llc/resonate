@@ -11,12 +11,12 @@ use std::{
 use parking_lot::RwLock;
 
 use crate::{
-    Error, Result,
+    DeviceId, Error, Result,
     party::{
         ahead::{Ahead, SONGS_FOUND_AHEAD},
         follow::{Doing, Follow, Mine, Seen, Standing},
         said::{PartyNow, PartySong},
-        service::{Party, PartyReach, PartyShown},
+        service::{Party, PartyPerson, PartyReach, PartyShown},
         stream::{PartyServed, PartyStreamed, PartyStreams},
     },
 };
@@ -106,10 +106,28 @@ fn held_or_streamed<F: PartyFinder>(
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PartyCopy {
+    OfTheHost,
+    OfAGuest { name: Option<String> },
+}
+
+impl PartyCopy {
+    fn served_by(guest: Option<DeviceId>, people: &[PartyPerson]) -> Self {
+        guest.map_or(Self::OfTheHost, |member| Self::OfAGuest {
+            name: people
+                .iter()
+                .find(|person| person.member == member)
+                .map(|person| person.name.clone())
+                .filter(|name| !name.trim().is_empty()),
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PartyFollowed {
     pub standing: Standing,
     pub song: Option<PartySong>,
-    pub streamed: bool,
+    pub streamed: Option<PartyCopy>,
 }
 
 pub struct Going {
@@ -129,7 +147,7 @@ impl Going {
         let followed = Arc::new(RwLock::new(PartyFollowed {
             standing: Standing::WaitingForTheHost,
             song: None,
-            streamed: false,
+            streamed: None,
         }));
         let stop = Arc::new(AtomicBool::new(false));
         let running = {
@@ -632,7 +650,9 @@ where
         *followed.write() = PartyFollowed {
             standing: follow.standing(),
             song: now.and_then(|now| now.song),
-            streamed: mine_row.is_some_and(|row| streams.holds(row)),
+            streamed: mine_row
+                .and_then(|row| streams.served_from(row))
+                .map(|guest| PartyCopy::served_by(guest, &shown.people)),
         };
     }
 
@@ -1083,6 +1103,31 @@ mod tests {
         assert!(seat.asked_for.lock().is_empty());
         assert_eq!(*seat.queue.lock(), vec![5_001, 5_002]);
         assert_eq!(standing_on(&seat, &mut follow, &rows, 1), Standing::InStep);
+    }
+
+    #[test]
+    fn a_copy_is_the_hosts_or_a_guests_named_only_where_the_room_names_it() {
+        let person = |of: u8, name: &str| PartyPerson {
+            member: DeviceId([of; 16]),
+            name: name.to_owned(),
+            host: false,
+            me: false,
+        };
+        let people = [person(1, "Ada"), person(2, "  ")];
+
+        assert_eq!(PartyCopy::served_by(None, &people), PartyCopy::OfTheHost);
+        assert_eq!(
+            PartyCopy::served_by(Some(DeviceId([1; 16])), &people),
+            PartyCopy::OfAGuest {
+                name: Some("Ada".to_owned())
+            }
+        );
+        for nameless in [2, 3] {
+            assert_eq!(
+                PartyCopy::served_by(Some(DeviceId([nameless; 16])), &people),
+                PartyCopy::OfAGuest { name: None }
+            );
+        }
     }
 
     #[test]

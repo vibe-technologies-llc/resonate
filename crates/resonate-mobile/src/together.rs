@@ -12,10 +12,11 @@ use resonate_providers::{PlaysInPlace, found_exactly};
 use resonate_sync::{
     DeviceId, HOSTED_SERVER, LocalPlaylistId,
     party::{
-        Going, Mine, Party, PartyChat, PartyCut, PartyFetched, PartyFinder, PartyHanding,
-        PartyOpened, PartyReach, PartyReaction, PartySeat, PartyServed, PartySettings, PartySong,
-        PartyStreamed, PartyWantingASong, RequestId, SeatHeard, SeatTakenUp, SittingOut, Standing,
-        extension_of_media_type, known_where_they_moved,
+        Going, Mine, Party, PartyChat, PartyCopy, PartyCut, PartyFetched, PartyFinder,
+        PartyFollowed, PartyHanding, PartyOpened, PartyReach, PartyReaction, PartySeat,
+        PartyServed, PartySettings, PartySong, PartyStreamed, PartyWantingASong, RequestId,
+        SeatHeard, SeatTakenUp, SittingOut, Standing, extension_of_media_type,
+        known_where_they_moved,
     },
     shared::{Invited, MemberId, SharedShown, SharedStanding, invitation_in},
 };
@@ -91,6 +92,7 @@ pub enum PartyFollowing {
     HostPaused,
     InStep,
     InStepStreamed,
+    InStepStreamedFromAGuest,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -167,12 +169,36 @@ pub struct ListeningParty {
     pub apart: Option<PartyClockApart>,
     pub chat: Vec<PartyChatLine>,
     pub handing: Option<PartyHandingOver>,
+    pub streamed_by: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct PartyClockApart {
     pub nanos: i64,
     pub corrected: bool,
+}
+
+fn following_of(followed: &PartyFollowed) -> PartyFollowing {
+    match followed.standing {
+        Standing::WaitingForTheHost => PartyFollowing::WaitingForTheHost,
+        Standing::Finding => PartyFollowing::Finding,
+        Standing::SittingOut(SittingOut::NotHeld) => PartyFollowing::NotHeld,
+        Standing::SittingOut(SittingOut::CannotStartMidSong) => PartyFollowing::CannotStartMidSong,
+        Standing::SittingOut(SittingOut::AskedTo) => PartyFollowing::SatOut,
+        Standing::HostPaused => PartyFollowing::HostPaused,
+        Standing::InStep => match followed.streamed {
+            None => PartyFollowing::InStep,
+            Some(PartyCopy::OfTheHost) => PartyFollowing::InStepStreamed,
+            Some(PartyCopy::OfAGuest { .. }) => PartyFollowing::InStepStreamedFromAGuest,
+        },
+    }
+}
+
+fn streamed_by(followed: &PartyFollowed) -> Option<String> {
+    match &followed.streamed {
+        Some(PartyCopy::OfAGuest { name }) if followed.standing == Standing::InStep => name.clone(),
+        Some(PartyCopy::OfAGuest { .. } | PartyCopy::OfTheHost) | None => None,
+    }
 }
 
 #[derive(Default)]
@@ -809,18 +835,7 @@ impl MobilePlayer {
                     is_host: person.host,
                 })
                 .collect(),
-            following: match followed.standing {
-                Standing::WaitingForTheHost => PartyFollowing::WaitingForTheHost,
-                Standing::Finding => PartyFollowing::Finding,
-                Standing::SittingOut(SittingOut::NotHeld) => PartyFollowing::NotHeld,
-                Standing::SittingOut(SittingOut::CannotStartMidSong) => {
-                    PartyFollowing::CannotStartMidSong
-                }
-                Standing::SittingOut(SittingOut::AskedTo) => PartyFollowing::SatOut,
-                Standing::HostPaused => PartyFollowing::HostPaused,
-                Standing::InStep if followed.streamed => PartyFollowing::InStepStreamed,
-                Standing::InStep => PartyFollowing::InStep,
-            },
+            following: following_of(&followed),
             song: shown.now.and_then(|now| now.song).map(|song| PartyRequest {
                 id: song.row.to_be_bytes().to_vec(),
                 title: song.recording.title,
@@ -843,6 +858,7 @@ impl MobilePlayer {
                 corrected: apart.corrected,
             }),
             handing,
+            streamed_by: streamed_by(&followed),
             chat: shown
                 .chat
                 .into_iter()
@@ -1062,6 +1078,50 @@ impl MobilePlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_song_heard_from_another_guests_copy_is_said_to_be_theirs_by_name_where_the_room_names_them()
+     {
+        let followed = |standing: Standing, streamed: Option<PartyCopy>| PartyFollowed {
+            standing,
+            song: None,
+            streamed,
+        };
+        let named = followed(
+            Standing::InStep,
+            Some(PartyCopy::OfAGuest {
+                name: Some("Ada".to_owned()),
+            }),
+        );
+        let nameless = followed(Standing::InStep, Some(PartyCopy::OfAGuest { name: None }));
+        let the_hosts = followed(Standing::InStep, Some(PartyCopy::OfTheHost));
+        let paused = followed(
+            Standing::HostPaused,
+            Some(PartyCopy::OfAGuest {
+                name: Some("Ada".to_owned()),
+            }),
+        );
+
+        assert_eq!(
+            (following_of(&named), streamed_by(&named)),
+            (
+                PartyFollowing::InStepStreamedFromAGuest,
+                Some("Ada".to_owned())
+            )
+        );
+        assert_eq!(
+            (following_of(&nameless), streamed_by(&nameless)),
+            (PartyFollowing::InStepStreamedFromAGuest, None)
+        );
+        assert_eq!(
+            (following_of(&the_hosts), streamed_by(&the_hosts)),
+            (PartyFollowing::InStepStreamed, None)
+        );
+        assert_eq!(
+            (following_of(&paused), streamed_by(&paused)),
+            (PartyFollowing::HostPaused, None)
+        );
+    }
 
     #[test]
     fn a_pasted_invitation_is_told_apart_from_anything_else() {

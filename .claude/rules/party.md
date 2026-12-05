@@ -377,8 +377,15 @@ it took the party over, `Party::hand_over`), or whose own copy would not read.
   audio callback. Its tags and cover are probed off its head as a served song's are, and the lyrics
   it carries reach the lyrics pane the same way, with the title and artist the lyric services are
   asked by (`a_streamed_song_shows_its_tags_cover_and_carried_lyrics_as_a_song_played_in_place`). The
-  library never holds it. `PartyFollowed::streamed` says the song heard is the host's copy, and the
-  terminal says so (`in-step-streamed`).
+  library never holds it. `PartyFollowed::streamed` says whose copy the song heard is, a
+  `PartyCopy`: `OfTheHost`, or `OfAGuest` with the name the room gives that guest, none where it gives
+  none or a blank one (`PartyCopy::served_by`,
+  `a_guest_hearing_another_guests_copy_is_told_whose_it_is`,
+  `a_copy_is_the_hosts_or_a_guests_named_only_where_the_room_names_it`), and the terminal says so
+  (`in-step-streamed`, `in-step-streamed-from` naming the guest, `in-step-streamed-from-a-guest`
+  where it is nameless:
+  `a_song_heard_in_step_is_said_to_be_the_copy_of_whoever_streams_it`). The window does not say
+  whose copy it hears.
 - **A streamed song is studied once it is whole, from memory.** A guest never opens a song played in place
   a second time to study it (`audio.md`), since a second fetch costs the network; a streamed song
   once every block has arrived costs none, and a cut is studied over its span alone. So each row handed to `queued` gets one `resonate-party-study`
@@ -426,8 +433,12 @@ song's (`a_streamed_rows_picture_is_revised_with_each_party_so_a_row_number_neve
 `a_real_rows_full_width_hash_finds_its_lyrics_a_nudge_and_a_frame`,
 `a_streamed_row_carrying_nothing_or_unreadable_shows_none_and_is_asked_again`). The study is the
   desktop's thread and pass, with no Game Mode to wait out. `ListeningParty.following` is
-  `PartyFollowing::InStepStreamed` while the song heard is the host's copy, which Android's and iOS's
-  party pages say (*In step with the host, hearing the host's copy*). Two phones in one process,
+  `PartyFollowing::InStepStreamed` while the song heard is the host's copy and
+  `InStepStreamedFromAGuest` while it is another guest's, whose name `ListeningParty.streamed_by`
+  carries where the room gives one, which Android's and iOS's party pages say (*In step with the
+  host, hearing the host's copy*, *hearing Ada's copy*, *hearing another guest's copy*:
+  `a_song_heard_from_another_guests_copy_is_said_to_be_theirs_by_name_where_the_room_names_them`,
+  `TogetherWordsTest`, `PartyWordsTests`). Two phones in one process,
   through a real server on loopback, prove it end to end: the guest queues both songs streamed, the
   next whole before it is reached, studied and hinted, and nothing opens once it leaves
   (`a_phone_guest_holding_no_copy_hears_the_host_phones_copy_and_the_next_fetched_ahead`,

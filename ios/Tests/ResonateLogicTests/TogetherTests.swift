@@ -125,6 +125,12 @@ private func person(_ name: String, me: Bool = false, host: Bool = false) -> Tog
         #expect(PartyWords.following(.hostPaused) == "The host has paused")
         #expect(PartyWords.following(.inStep) == "In step with the host")
         #expect(PartyWords.following(.inStepStreamed) == "In step with the host, hearing the host's copy")
+        #expect(PartyWords.following(.inStepStreamedFromAGuest) == "In step with the host, hearing another guest's copy")
+    }
+
+    @Test func aCopyHeardFromAnotherGuestIsSaidToBeTheirsWhereTheRoomNamesThem() {
+        #expect(PartyWords.following(.inStepStreamedFromAGuest, streamedBy: "Ada") == "In step with the host, hearing Ada's copy")
+        #expect(PartyWords.following(.inStepStreamedFromAGuest, streamedBy: " ") == "In step with the host, hearing another guest's copy")
     }
 
     @Test func aConnectionIsSaidOnlyWhenNotHere() {

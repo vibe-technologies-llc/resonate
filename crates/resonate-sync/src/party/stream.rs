@@ -1523,6 +1523,11 @@ impl Streaming {
         self.song(row).is_some()
     }
 
+    fn served_from(&self, row: u64) -> Option<Option<DeviceId>> {
+        self.song(row)
+            .map(|(song, _)| song.from_a_guest.as_ref().map(|guest| guest.member))
+    }
+
     pub(crate) fn keep_only(&self, rows: &[u64]) {
         let mut songs = self.songs.lock();
 
@@ -1952,6 +1957,10 @@ impl PartyStreams {
 
     pub fn holds(&self, row: u64) -> bool {
         self.streaming.holds(row)
+    }
+
+    pub(crate) fn served_from(&self, row: u64) -> Option<Option<DeviceId>> {
+        self.streaming.served_from(row)
     }
 
     pub fn keep_only(&self, rows: &[u64]) {

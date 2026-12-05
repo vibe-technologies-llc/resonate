@@ -330,7 +330,7 @@ struct PartyView: View {
 
     @ViewBuilder
     private func guestSections(_ party: ListeningParty, _ together: TogetherState) -> some View {
-        let following = PartyWords.following(party.following)
+        let following = PartyWords.following(party.following, streamedBy: party.streamedBy)
         Section("party.now") {
             if let song = party.song {
                 PartySongLines(song: song)

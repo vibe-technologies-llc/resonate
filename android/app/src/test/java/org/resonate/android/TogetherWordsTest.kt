@@ -31,6 +31,7 @@ class TogetherWordsTest {
             apart = null,
             chat = emptyList(),
             handing = null,
+            streamedBy = null,
         )
 
     private val list =
@@ -90,12 +91,32 @@ class TogetherWordsTest {
                 PartyFollowing.HOST_PAUSED to "The host has paused",
                 PartyFollowing.IN_STEP to "In step with the host",
                 PartyFollowing.IN_STEP_STREAMED to "In step with the host, hearing the host's copy",
+                PartyFollowing.IN_STEP_STREAMED_FROM_A_GUEST to
+                    "In step with the host, hearing another guest's copy",
             )
 
         said.forEach { (following, sentence) ->
             assertEquals(sentence, TogetherWords.following(English, following))
         }
         assertEquals(PartyFollowing.entries.size, said.size)
+    }
+
+    @Test
+    fun aCopyHeardFromAnotherGuestIsSaidToBeTheirsWhereTheRoomNamesThem() {
+        val streamed = PartyFollowing.IN_STEP_STREAMED_FROM_A_GUEST
+
+        assertEquals(
+            "In step with the host, hearing Ada's copy",
+            TogetherWords.following(English, streamed, "Ada"),
+        )
+        assertEquals(
+            "In step with the host, hearing another guest's copy",
+            TogetherWords.following(English, streamed, " "),
+        )
+        assertEquals(
+            "In step with the host, hearing Ada's copy",
+            TogetherWords.partyLine(English, party.copy(following = streamed, streamedBy = "Ada")),
+        )
     }
 
     @Test

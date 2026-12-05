@@ -2652,8 +2652,9 @@ A shared list's sheet reads it every second (`sharedWatch`) only while the scene
 and the party page its room only while it is active, so a sheet left open behind a locked screen reads nothing. `OpenedLink` sends `resonate://shared/`, `resonate://party/` and their page forms to `accept_invitation`
 before anything could queue them as a song. Free signing rules out associated domains, so an https link
 reaches the app through its web page's button. The QR is CoreImage's generator, since pairing draws none,
-and the typed name is `shared-name` beside the device name; a guest hearing the host's copy of a song is
-told so under the song (`inStepStreamed`, `PartyWords.following`; `party.md`); its code is drawn on `Work.aside`. Wrapped's
+and the typed name is `shared-name` beside the device name; a guest hearing the host's copy of a song, or
+another guest's, is told whose under the song (`inStepStreamed`, `inStepStreamedFromAGuest` with
+`ListeningParty.streamedBy`, `PartyWords.following`; `party.md`); its code is drawn on `Work.aside`. Wrapped's
 card is rendered at 3× only when it is shared (`WrappedCardShare`, `Transferable`), its preview at scale 1
 after the deck has settled, never in the deck's presentation. A link opened at launch waits for the first
 `sync_start`, since a shared list needs sync running. While sync is off `shared_playlists` answers nothing,

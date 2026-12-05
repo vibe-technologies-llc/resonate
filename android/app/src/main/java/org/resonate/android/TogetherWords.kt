@@ -45,24 +45,28 @@ object TogetherWords {
             PartyConnection.SERVER_TOO_OLD -> true
         }
 
-    fun following(words: Words, following: PartyFollowing): String =
-        words.string(
-            when (following) {
-                PartyFollowing.WAITING_FOR_THE_HOST -> R.string.together_following_waiting
-                PartyFollowing.FINDING -> R.string.together_following_finding
-                PartyFollowing.NOT_HELD -> R.string.together_following_not_held
-                PartyFollowing.CANNOT_START_MID_SONG -> R.string.together_following_not_mid_song
-                PartyFollowing.SAT_OUT -> R.string.together_following_sat_out
-                PartyFollowing.HOST_PAUSED -> R.string.together_following_host_paused
-                PartyFollowing.IN_STEP -> R.string.together_following_in_step
-                PartyFollowing.IN_STEP_STREAMED -> R.string.together_following_in_step_streamed
-            }
-        )
+    fun following(words: Words, following: PartyFollowing, streamedBy: String? = null): String =
+        when (following) {
+            PartyFollowing.WAITING_FOR_THE_HOST -> words.string(R.string.together_following_waiting)
+            PartyFollowing.FINDING -> words.string(R.string.together_following_finding)
+            PartyFollowing.NOT_HELD -> words.string(R.string.together_following_not_held)
+            PartyFollowing.CANNOT_START_MID_SONG -> words.string(R.string.together_following_not_mid_song)
+            PartyFollowing.SAT_OUT -> words.string(R.string.together_following_sat_out)
+            PartyFollowing.HOST_PAUSED -> words.string(R.string.together_following_host_paused)
+            PartyFollowing.IN_STEP -> words.string(R.string.together_following_in_step)
+            PartyFollowing.IN_STEP_STREAMED -> words.string(R.string.together_following_in_step_streamed)
+            PartyFollowing.IN_STEP_STREAMED_FROM_A_GUEST ->
+                if (streamedBy.isNullOrBlank()) {
+                    words.string(R.string.together_following_in_step_streamed_from_a_guest)
+                } else {
+                    words.string(R.string.together_following_in_step_streamed_from, streamedBy)
+                }
+        }
 
     fun partyLine(words: Words, party: ListeningParty): String =
         connection(words, party.connection)
             ?: if (party.hosting) words.string(R.string.together_hosting)
-            else following(words, party.following)
+            else following(words, party.following, party.streamedBy)
 
     fun roundTrip(words: Words, milliseconds: ULong): String =
         words.string(R.string.together_round_trip, milliseconds.toLong())

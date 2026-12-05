@@ -232,7 +232,7 @@ private fun AtTheParty(party: ListeningParty, model: PartyViewModel) {
             )
         } else {
             Note(
-                TogetherWords.following(words, party.following),
+                TogetherWords.following(words, party.following, party.streamedBy),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("party-following"),
             )
         }

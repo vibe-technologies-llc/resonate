@@ -95,7 +95,7 @@ public enum PartyWords {
     public static var guestAsks: String { said("party.guest-asks") }
     public static var songNotHeld: String { said("party.song-not-held") }
 
-    public static func following(_ following: PartyFollowing) -> String {
+    public static func following(_ following: PartyFollowing, streamedBy: String? = nil) -> String {
         switch following {
         case .waitingForTheHost: said("party.following.waiting")
         case .finding: said("party.following.finding")
@@ -105,6 +105,12 @@ public enum PartyWords {
         case .hostPaused: said("party.following.host-paused")
         case .inStep: said("party.following.in-step")
         case .inStepStreamed: said("party.following.in-step-streamed")
+        case .inStepStreamedFromAGuest:
+            if let name = streamedBy, !name.trimmingCharacters(in: .whitespaces).isEmpty {
+                said("party.following.in-step-streamed-from", name)
+            } else {
+                said("party.following.in-step-streamed-from-a-guest")
+            }
         }
     }
 
