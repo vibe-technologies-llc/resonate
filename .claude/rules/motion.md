@@ -8,7 +8,7 @@ paths:
 
 Short and quiet: confirms a change without making the listener wait. `motion.rs` is the vocabulary;
 views name no duration or curve outside it (own exceptions: the lyrics' glide, the toast, the
-scrollbar thumb, the listening view's transport).
+scrollbar thumb, the listening view's drifting backdrop).
 
 ## The vocabulary
 
@@ -37,8 +37,7 @@ open does not. A hint is a new entity per show, so it fades in each time.
   stand in front); the clock's per-tick redraw keeps the key. Settings column: keyed by category and page,
   or *found* while narrowed.
 - **Nothing waits on the way out**: a dismissed surface leaves that frame, so a closing animation
-  never holds a backdrop after the listener moved on. The toast and the listening view's transport
-  are excepted: nobody dismissed either.
+  never holds a backdrop after the listener moved on. The toast is excepted: nobody dismissed it.
 - **Hover is not animated**: gpui resolves `hover`/`group_hover` in paint; a transition would mean
   tracking the pointer per row of every list. A press is not either: `kit::GivesUnderAPress` is
   gpui's `active`, resolved in the same paint, there for as long as the button is held.
@@ -96,17 +95,24 @@ window as the fade-out begins.
 
 ## The listening view
 
-The transport over the listening view comes and goes as the scrollbar thumb does, at the
-vocabulary's pace: `Stirred` keeps when the pointer began moving (`since`) and when it last moved
-(`at`); `Stirred::presence` is `settling` of the lesser of how far it has arrived (over
-`ARRIVES_OVER` from `since`) and how far it has left (over `LEAVES_OVER`, 300 ms, once
-`STIRRED_LINGERS`, 2.5 s, is out since `at`). A pointer moving on while it lingers moves `at`
-alone, so a bar already whole is not faded in again
-(`a_pointer_moving_on_keeps_the_transport_and_does_not_fade_it_in_again`). The view asks for frames
-only while the bar is part way, and one timer (`rest_the_transport_later`) wakes the window as the
-fade begins. The cover and the words hand over between songs as the panel's do (*The song change*),
-through the same `Handover` and `handed_over`, the leaving cover opaque beneath; each lit line fades
-in over `ARRIVES_OVER` (`faded_in`, keyed by the line).
+The cover, the words and the backdrop hand over between songs as the panel's do (*The song
+change*), through `Handover` and `handed_over` at `HANDS_OVER`: the leaving cover opaque beneath, the
+leaving backdrop opaque beneath the arriving one fading in (each backdrop is an opaque ground under
+its glows, so it is a true crossfade), keyed by the cover the colours were sampled from; a cover
+still being sampled keeps the backdrop shown, so the colours change once, when they are known. The
+controls stay: nothing fades them. The lyrics card moves as the lyrics pane does (`LyricsModel`'s
+glide, rise and colour turns), being the same sheet.
+
+**The backdrop drifts.** Each glow follows `backdrop::glow`'s path, a slow loop about a fifth of the
+stage wide over 47 to 71 seconds, swelling a little, so it never moves more than a fiftieth of the
+stage in a second (`every_glow_drifts_slowly_and_stays_over_the_stage`). The position is a function
+of the time since the view first opened, read in render; nothing is stepped. While the view is open
+`drift_later` wakes the root every `DRIFTS_EVERY` (50 ms) to draw it: a glow moves under two pixels a
+step, which a blur hundreds of pixels wide does not show, and a paused view redraws twenty times a
+second rather than at the display's rate. Measured on a Ryzen 7 7700 at 1600×900, the open view took
+about 5.5 % of one core paused (0.1 % with motion reduced) and about 13 % playing, where the clock
+already redraws the root every poll and the drift adds next to nothing. The timer ends when the view
+closes or motion is reduced.
 
 ## Reduced motion
 
@@ -120,8 +126,10 @@ state and asks for no frames, so a surface arrives at once. What does not go thr
   (`a_flip_under_reduced_motion_lands_at_once_and_asks_for_no_frames`): switches, segments, popped
   glyphs, the star.
 - The scrollbar thumb is whole while the scroll lingers and gone when it would have begun to fade
-  (`Scrolled::presence`); the listening view's transport likewise (`Stirred::presence`,
-  `under_reduced_motion_the_transport_is_whole_until_it_would_leave_then_gone`).
+  (`Scrolled::presence`).
+- The listening view's backdrop holds still at its glows' resting places (`drifted_for` answers
+  nought) and asks for no frames; a song change still changes its colours, at once, as gpui draws
+  the handover's end.
 - The lyrics pane keeps still (`LyricsModel::keep_still`, set each frame): `glide_to` sets the offset,
   lines do not rise on arrival (`rise`, `is_arriving`). The colour turns of a lit line and the
   sung-word spread stay, being timing information and not movement.

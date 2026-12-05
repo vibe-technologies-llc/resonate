@@ -69,11 +69,32 @@ struct Line {
     resting: Option<Pixels>,
 }
 
-struct LitLine {
-    index: usize,
-    text: SharedString,
-    second: bool,
-    sweep: Option<Sweep>,
+pub(crate) struct Followed {
+    position: Duration,
+    now: Instant,
+    synced: bool,
+    moving: bool,
+    sounding: bool,
+    look: Look,
+    following: bool,
+    sourced: bool,
+    quiet: bool,
+}
+
+impl Followed {
+    pub(crate) const fn look(&self) -> &Look {
+        &self.look
+    }
+
+    pub(crate) const fn looks_quietly(&self) -> bool {
+        self.quiet
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Presented {
+    InThePane,
+    OnACard,
 }
 
 #[derive(Clone, Copy)]
@@ -132,21 +153,9 @@ impl RootView {
         self.seek_to_moment(ahead.back(at), cx);
     }
 
-    pub(crate) fn lyrics_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        self.look_for_lyrics(cx);
-
-        let model = self.player.read(cx);
-        let state = model.state().clone();
-        let digest = model.digest();
-
-        let Some(current) = state.current else {
-            return kit::empty(
-                Icon::Lyrics,
-                words::lyrics_pane::nothing_playing(),
-                Some(words::lyrics_pane::play_to_follow()),
-            );
-        };
-        let playing = self.playing(&state, digest.as_deref(), cx);
+    pub(crate) fn follow_the_words(&mut self, cx: &mut Context<Self>) -> Option<Followed> {
+        let state = self.player.read(cx).state().clone();
+        let current = state.current?;
         let now = Instant::now();
         let heard = Heard::of(&state);
 
@@ -169,27 +178,53 @@ impl RootView {
             placing || model.is_turning(now)
         });
 
-        let (look, synced, following, sourced, quiet) = {
-            let model = self.lyrics.read(cx);
-            (
-                model.look().clone(),
-                model.is_synced(),
-                model.following(now),
-                model.has_a_source(),
-                model.looks_quietly(now),
-            )
+        let model = self.lyrics.read(cx);
+
+        Some(Followed {
+            position,
+            now,
+            synced: model.is_synced(),
+            moving,
+            sounding,
+            look: model.look().clone(),
+            following: model.following(now),
+            sourced: model.has_a_source(),
+            quiet: model.looks_quietly(now),
+        })
+    }
+
+    pub(crate) fn lyrics_pane(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        self.look_for_lyrics(cx);
+
+        let Some(followed) = self.follow_the_words(cx) else {
+            return kit::empty(
+                Icon::Lyrics,
+                words::lyrics_pane::nothing_playing(),
+                Some(words::lyrics_pane::play_to_follow()),
+            );
         };
 
-        let heading = self.lyrics_heading(&playing, &look, synced, following, cx);
+        let model = self.player.read(cx);
+        let state = model.state().clone();
+        let digest = model.digest();
 
-        let body = match &look {
-            Look::Searching if quiet => quietly(moving),
+        let playing = self.playing(&state, digest.as_deref(), cx);
+        let heading = self.lyrics_heading(
+            &playing,
+            &followed.look,
+            followed.synced,
+            followed.following,
+            cx,
+        );
+
+        let body = match &followed.look {
+            Look::Searching if followed.quiet => quietly(followed.moving),
             Look::Searching => kit::empty(
                 Icon::Lyrics,
                 words::lyrics_pane::searching(),
                 Some(words::lyrics_pane::searching_more()),
             ),
-            Look::Nothing | Look::Missing if sourced => kit::empty(
+            Look::Nothing | Look::Missing if followed.sourced => kit::empty(
                 Icon::Lyrics,
                 words::lyrics_pane::missing(),
                 Some(words::lyrics_pane::sidecar_hint()),
@@ -204,91 +239,25 @@ impl RootView {
                 words::lyrics_pane::refused(),
                 Some(words::lyrics_pane::refused_more()),
             ),
-            Look::Found(_) => {
-                self.lyric_lines(position, now, synced, moving || (synced && sounding), cx)
-            }
+            Look::Found(_) => self.lyric_sheet(&followed, Presented::InThePane, cx),
         };
 
         kit::pane().child(heading).child(body).into_any_element()
     }
 
-    pub(crate) fn lit_lyrics(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let state = self.player.read(cx).state().clone();
-        let current = state.current?;
-        let now = Instant::now();
-        let heard = Heard::of(&state);
-
-        let heard_at = match heard {
-            Some(heard) => self
-                .lyrics
-                .update(cx, |model, _| model.keep_time(heard, now)),
-            None => current.position.to_duration(current.source.rate),
-        };
-        let sounding = heard.is_some_and(|heard| heard.playing);
-
-        let model = self.lyrics.read(cx);
-
-        if !model.is_synced() {
-            return None;
-        }
-
-        let position = model.ahead().read(heard_at);
-        let text = model.text();
-        let voices = model.voices();
-
-        let lit: Vec<LitLine> = model
-            .in_play(position)
-            .into_iter()
-            .flatten()
-            .filter(|index| text.get(*index).is_some_and(|line| !line.trim().is_empty()))
-            .map(|index| LitLine {
-                index,
-                text: text[index].clone(),
-                second: voices.get(index) == Some(&Voice::Two),
-                sweep: model.sweep(index, position),
-            })
-            .collect();
-
-        let sweeping = lit.iter().any(|line| {
-            line.sweep
-                .as_ref()
-                .is_some_and(|sweep| sweep.singing.is_some())
-        });
-        let lines = lit.into_iter().map(|line| {
-            let colour = if line.second {
-                theme::accent()
-            } else {
-                theme::text()
-            };
-            let words = div()
-                .text_size(px(theme::text_lyric()))
-                .font_weight(FontWeight::BOLD)
-                .when(line.second, |words| words.text_right());
-
-            let drawn = match line.sweep {
-                Some(sweep) => {
-                    let unsung = motion::blended(theme::background(), colour, UNSUNG_SHARE);
-
-                    words
-                        .text_color(rgb(unsung))
-                        .child(swept(line.text, &sweep, unsung, colour))
-                }
-                None => words.text_color(rgb(colour)).child(line.text),
-            };
-
-            motion::faded_in(drawn, ("lit-lyric", line.index), motion::ARRIVES_OVER)
-        });
-
-        Some(
-            div()
-                .id("lit-lyrics")
-                .relative()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .children(lines)
-                .child(asks_for_a_frame(sounding && sweeping))
-                .into_any_element(),
+    pub(crate) fn lyric_sheet(
+        &self,
+        followed: &Followed,
+        presented: Presented,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        self.lyric_lines(
+            followed.position,
+            followed.now,
+            followed.synced,
+            followed.moving || (followed.synced && followed.sounding),
+            presented,
+            cx,
         )
     }
 
@@ -488,6 +457,7 @@ impl RootView {
         now: Instant,
         synced: bool,
         moving: bool,
+        presented: Presented,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (scroll, edge, measures, shown, drawn, ending, moved_by_hand) = {
@@ -607,8 +577,10 @@ impl RootView {
             .opacity(shown)
             .child(column)
             .child(Scrollbars::of(cx).vertical_while("lyrics-scrollbar", scroll, moved_by_hand))
-            .child(dissolving(true, measures))
-            .child(dissolving(false, measures))
+            .when(presented == Presented::InThePane, |body| {
+                body.child(dissolving(true, measures))
+                    .child(dissolving(false, measures))
+            })
             .child(self.follows_the_pointer(cx))
             .child(asks_for_a_frame(moving || sweeping))
             .into_any_element()

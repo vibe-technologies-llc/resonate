@@ -29,6 +29,13 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   symphonia 0.6.1 reads it into its own buffer before `probe_cover_art` can weigh it; its
   `limit_visual_bytes` is honoured by no reader
 
+## Lyrics
+- [S · 0.20.0] A queue replaced by another can keep the last song's lyrics: a resumption mints the
+  new rows' ids from `TrackId::MAX` down (`Unclaimed::mint`), so the first row of the new queue
+  takes the id the old one had, and where the two songs are as long `Asked` is unchanged, so
+  `LyricsModel::follow` asks for nothing and the pane and the listening view's card go on showing
+  the old sheet, unless a frame happened to be drawn while nothing played between them
+
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked
   to be the tap: `Heard::from` takes `streams(Direction::Input).next()`

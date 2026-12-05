@@ -5,6 +5,7 @@ mod analysis_plot;
 mod app;
 mod app_menu;
 mod asking;
+mod backdrop;
 mod bus_heard;
 #[cfg(target_os = "linux")]
 mod clipboard;

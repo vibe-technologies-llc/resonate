@@ -116,6 +116,16 @@ pub(crate) trait Casts: Styled + Sized {
     fn casting(self, cast: Cast) -> Self {
         self.shadow(cast.shadows())
     }
+
+    fn glowing(self, colour: Rgba, blur: Pixels) -> Self {
+        self.shadow(vec![BoxShadow {
+            color: colour.into(),
+            offset: point(px(0.0), px(0.0)),
+            blur_radius: blur,
+            spread_radius: px(0.0),
+            inset: false,
+        }])
+    }
 }
 
 impl<E: Styled> Casts for E {}

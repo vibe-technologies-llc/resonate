@@ -678,26 +678,54 @@ so `editing` sees it.
   a pane (`set_pane`), entering the search or quitting closes it too.
   - **It replaces the chrome, not covers it**: while open the root draws `listening_view_drawn` in
     place of the header, the sidebar with the pane, and the bar, keeping the drag surface, the
-    pointer and composition watches and every overlay (toasts, menus, sheets) over it. The stage is
-    the cover at `theme::listening_cover` (half the height or a little over a third of the width, at
-    most 640) beside the title, artist and album and the lit lyric line, stacked under the cover
-    where the window is narrower than 1.15 times its height (`STACKED_BELOW`), and mirrored right to
-    left; below it, the visualiser
-    entity itself in a band of `theme::listening_band` (a quarter of the height), left out for DoP
-    markers. The cover is the whole picture (`magnified_art`), the song's own disc where it has none.
-    The lit line is `LyricsView::lit_lyrics`: the synced line `in_play` at `LyricsModel::keep_time`'s
-    clock, sung words swept as the pane sweeps them, a second voice in the accent, nothing for an
-    unsynced sheet; lyrics are looked for as the pane would (`look_for_lyrics`). Nothing playing
-    draws `kit::empty`.
+    pointer and composition watches and every overlay (toasts, menus, sheets) over it. Nothing
+    playing draws `kit::empty`.
+  - **The stage is the song's column and the lyrics' card over a backdrop drawn from the cover.**
+    `Stage::of` lays it out from the viewport and whether the card stands: wide, the column (at
+    least `theme::listening_column` across, so the controls fit) holds the cover at the top
+    (`LISTENING_COVER_WIDE` of the width, at most `LISTENING_COVER_MAX`, leaving
+    `theme::listening_below_the_cover` under it), the title, artist and album toward the foot
+    (each one line, cut with an ellipsis) and the controls at the foot, with the card filling the
+    rest of the row; where the window is narrower than 1.15 times its height (`STACKED_BELOW`) the
+    column stands centred over the card, the cover at most `LISTENING_COVER_STACKED` of the height;
+    right to left the card stands on the left. With no card the column stands alone, centred, its
+    cover grown into the room. The cover is the whole picture (`magnified_art`), the song's own disc
+    where it has none, handed over between songs as the panel's (`motion.md`).
+  - **The controls are the bar's own pieces, always shown**: `listening_controls` (`transport.rs`,
+    the *Playback* group `listening-controls`) is the seek bar with its times, then shuffle,
+    previous, play, next and repeat, then the volume, each the same function the bar draws
+    (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`, `volume_bar`), so grabbing a rail,
+    `refuses_to_shuffle` and what a reader hears are the bar's. The visualiser band is gone from
+    the view.
+  - **The card is the lyrics pane's sheet on a rounded, see-through surface**: `lyrics_card`
+    (`rounded_3xl`, `surface` at `CARD_FILL`, a hairline of `text`) draws `lyric_sheet` with
+    `Presented::OnACard`, the same `lyric_lines` the pane draws after the same
+    `follow_the_words` (the glide, rising lines, swept words, the lit line's turn, the second voice
+    in the accent), without the pane's dissolving edges, which fade to the ground colour a card
+    over a backdrop does not have. An unsynced sheet is shown unlit and scrolls. `Card::of` weighs
+    what the lyrics model holds (`Sought`): a sheet found stands on the card; while the next is
+    looked for (or between songs) a card that stood keeps its place, empty for the quiet first
+    moment and then saying *Looking for lyrics…*, and a column standing alone stays alone, so the
+    layout moves only when a song with lyrics follows one without or the other way; lyrics missing
+    or refused leave the card out (`lyrics_found_stand_on_the_card_whatever_stood_before`,
+    `a_song_with_no_card_does_not_raise_one_while_the_next_is_looked_for`).
+  - **The backdrop is colour sampled from the cover, glowing and drifting under a scrim.**
+    `Backdrop::sampled` (`backdrop.rs`) reads the small `Drawn::OnThePage` picture's BGRA once
+    per cover on the background executor (at most `SAMPLED_AT_MOST` pixels, a 3-bit-a-channel
+    histogram): the ground is the commonest colour, the four glows the bins weighted by count and
+    chroma, kept a distance apart, shades of the found ones filling a short list
+    (`a_vivid_patch_outranks_a_wider_grey_for_the_first_glow`). Kept per `Magnified` in a `Recent`
+    of `BACKDROPS_KEPT`; a cover still being read keeps the backdrop shown; a song with no picture
+    (`is_pictureless`) takes `Backdrop::of_the_accent`. Each glow is a disc cast through
+    `Casts::glowing` (a coloured `BoxShadow` blurred by `GLOW_BLURRED_BY` of its radius) on a path
+    `backdrop::glow` gives, and the palette's own `background` lies over them at `scrim()` (more on
+    a light ground), so `text` and `muted` keep their contrast over any cover in either palette.
   - **The window goes full screen with it and leaves only what it entered**: the render reconciles
     (`settle_the_screen`), so open and close need no window; a window already full screen when the
     view opened stays so when it closes.
-  - **The transport is the bar itself, drawn over the band's foot while stirred**: the same
-    `transport` the root draws (uncached, since a cached part replays its paint and a parent's
-    opacity would not reach it), its opacity `Stirred::presence`. A pointer moving over the view
-    stirs it; the pointer resting on the bar, a held slider or an open menu keep it; it then leaves
-    (`motion.md`'s *The listening view*). While open the clock notifies the root (`Moved::Clock`)
-    and the grain is every poll, the stage being drawn by the root rather than a part.
+  - **While open the clock notifies the root** (`Moved::Clock`) and the grain is every poll, the
+    stage being drawn by the root rather than a part; the drift asks no more than that
+    (`motion.md`'s *The listening view*).
   - **An album plays through as one piece while the view is open.** The queue of the zone shown is
     an album when it holds two to 200 rows (`ROWS_OF_AN_ALBUM_AT_LEAST`, `ROWS_OF_AN_ALBUM_AT_MOST`)
     and every row is in the catalog with one `album_id` (`one_album`, read again only when the
@@ -874,7 +902,8 @@ so `editing` sees it.
   album, playlist and artist cells alike) or `Slight` (a hint, a toast, the type-ahead and copying
   pills, the play mark on a playlist's art), all at one strength through `theme::shadow`
   (`a_shadow_is_cast_by_the_kit_and_no_view_builds_its_own` walks the views; `chrome.rs`'s rim and
-  `focus.rs`'s inset ring are the two that are not casts). **A wash, a veil and a cover's edge have
+  `focus.rs`'s inset ring are the two that are not casts). A glow is no shadow: `Casts::glowing` is
+  the kit's one coloured light, the listening view's backdrop alone casting it. **A wash, a veil and a cover's edge have
   one name each**: `kit::chosen_wash()` under a chosen row (a selected track row, a radio row, a
   device, a band), `kit::mark_wash(shade)` under a mark standing on its colour (an avatar, the zone
   switcher while several zones stand, the remote's play mark; never a tinted tile behind an icon

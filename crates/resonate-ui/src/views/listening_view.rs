@@ -1,22 +1,24 @@
-use std::time::{Duration, Instant};
+use std::{num::NonZeroUsize, time::Instant};
 
 use gpui::{
-    AnyElement, Context, Div, MouseMoveEvent, ObjectFit, Pixels, SharedString, Size, Stateful,
-    Task, Window, div, img, prelude::*, px, rgb,
+    AnyElement, Context, Div, ObjectFit, Pixels, SharedString, Size, Stateful, Task, Window, div,
+    img, prelude::*, px, rgb,
 };
-use resonate_core::{AlbumId, ZoneId};
-use resonate_engine::{Command, Tapped};
+use resonate_core::{AlbumId, Ground, ZoneId};
+use resonate_engine::Command;
 
 use crate::{
-    Drawn, Notice,
+    Drawn, Look, Notice,
+    backdrop::{self, Backdrop},
     icons::Icon,
     keymap::{self, KeyAction},
     models::Picture,
     motion::{self, Handover},
+    recent::Recent,
     theme, toast,
     views::{
-        chrome,
         kit::{self, Casts as _},
+        lyrics::{Followed, Presented},
         root::{Magnified, RootView, cover_rounding},
         spoken::Spoken,
         transport::{Playing, between_songs, handed_over},
@@ -32,64 +34,132 @@ const STAGE_GAP: f32 = 56.0;
 
 const STAGE_INSET: f32 = 64.0;
 
-const WORDS_AT_MOST: f32 = 640.0;
+const WORDS_ABOVE: f32 = 32.0;
 
-const LYRICS_ABOVE: f32 = 28.0;
+const CONTROLS_ABOVE: f32 = 28.0;
 
 const STACKED_BELOW: f32 = 1.15;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Stirred {
-    since: Option<Instant>,
-    at: Option<Instant>,
+const BACKDROPS_KEPT: NonZeroUsize = NonZeroUsize::new(32).expect("thirty-two is not zero");
+
+const GLOW_SEEN: u8 = 0xff;
+
+const GLOW_BLURRED_BY: f32 = 0.6;
+
+const SCRIM_OVER_A_DARK_GROUND: u8 = 0x70;
+
+const SCRIM_OVER_A_LIGHT_GROUND: u8 = 0x90;
+
+const CARD_FILL: u8 = 0x5c;
+
+const CARD_EDGE: u8 = 0x16;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Room {
+    below: f32,
+    column_at_least: f32,
+    cover_at_least: f32,
 }
 
-impl Stirred {
-    pub(crate) fn stirred(self, now: Instant) -> Self {
-        let since = match self.since {
-            Some(since) if self.lingers(now) => since,
-            _ => now,
+impl Room {
+    fn of_the_theme() -> Self {
+        Self {
+            below: theme::listening_below_the_cover(),
+            column_at_least: theme::listening_column(),
+            cover_at_least: theme::now_playing_cover(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Stage {
+    stacked: bool,
+    carded: bool,
+    side: f32,
+    column: f32,
+}
+
+impl Stage {
+    fn of(width: f32, height: f32, carded: bool, room: Room) -> Self {
+        let stacked = width < height * STACKED_BELOW;
+        let across = STAGE_INSET.mul_add(-2.0, width).max(0.0);
+        let down = STAGE_INSET.mul_add(-2.0, height).max(0.0);
+
+        let by_width = if carded && !stacked {
+            width * theme::LISTENING_COVER_WIDE
+        } else {
+            across
         };
+        let by_height = if carded && stacked {
+            height * theme::LISTENING_COVER_STACKED
+        } else {
+            down - room.below
+        };
+
+        let side = by_width
+            .min(by_height)
+            .min(theme::LISTENING_COVER_MAX)
+            .max(room.cover_at_least);
 
         Self {
-            since: Some(since),
-            at: Some(now),
+            stacked,
+            carded,
+            side,
+            column: side.max(room.column_at_least.min(across)),
         }
     }
 
-    fn lingers(self, now: Instant) -> bool {
-        self.at
-            .is_some_and(|at| now.saturating_duration_since(at) < motion::STIRRED_LINGERS)
+    const fn lyrics_beside(self) -> bool {
+        self.carded && !self.stacked
     }
+}
 
-    pub(crate) fn begins_to_leave_after(self, now: Instant) -> Option<Duration> {
-        let at = self.at?;
-        let leaves = at + motion::STIRRED_LINGERS.saturating_sub(motion::LEAVES_OVER);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sought {
+    Found,
+    Looking,
+    LookingQuietly,
+    Between,
+    Absent,
+}
 
-        Some(leaves.saturating_duration_since(now))
-    }
-
-    pub(crate) fn presence(self, now: Instant, reduced: bool) -> f32 {
-        let (Some(since), Some(at)) = (self.since, self.at) else {
-            return 0.0;
+impl Sought {
+    const fn of(followed: Option<&Followed>) -> Self {
+        let Some(followed) = followed else {
+            return Self::Between;
         };
 
-        if reduced {
-            let still_shown = self
-                .begins_to_leave_after(now)
-                .is_some_and(|left| !left.is_zero());
-
-            return if still_shown { 1.0 } else { 0.0 };
+        match followed.look() {
+            Look::Found(_) => Self::Found,
+            Look::Searching if followed.looks_quietly() => Self::LookingQuietly,
+            Look::Searching => Self::Looking,
+            Look::Nothing | Look::Missing | Look::Refused => Self::Absent,
         }
+    }
+}
 
-        let arrived =
-            now.saturating_duration_since(since).as_secs_f32() / motion::ARRIVES_OVER.as_secs_f32();
-        let left = motion::STIRRED_LINGERS
-            .saturating_sub(now.saturating_duration_since(at))
-            .as_secs_f32()
-            / motion::LEAVES_OVER.as_secs_f32();
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Card {
+    Sheet,
+    Looking,
+    Quiet,
+    Left,
+}
 
-        motion::settling(arrived.min(left).clamp(0.0, 1.0))
+impl Card {
+    const fn of(sought: Sought, carded: bool) -> Self {
+        match sought {
+            Sought::Found => Self::Sheet,
+            Sought::Looking if carded => Self::Looking,
+            Sought::LookingQuietly | Sought::Between if carded => Self::Quiet,
+            Sought::Looking | Sought::LookingQuietly | Sought::Between | Sought::Absent => {
+                Self::Left
+            }
+        }
+    }
+
+    const fn stands(self) -> bool {
+        !matches!(self, Self::Left)
     }
 }
 
@@ -192,17 +262,38 @@ impl SongWords {
     }
 }
 
-#[derive(Default)]
 pub(crate) struct ListeningView {
     open: bool,
     screen: Screen,
-    stirred: Stirred,
-    pointed: bool,
-    resting: Option<Task<()>>,
     one_piece: OnePiece,
     read: Option<QueueRead>,
+    carded: bool,
+    drifting: Option<Task<()>>,
+    drifting_since: Option<Instant>,
+    sampling: Option<Magnified>,
+    sampled: Recent<Magnified, Option<Backdrop>>,
+    backdrops: Handover<Option<Magnified>, Backdrop>,
     covers: Handover<Option<Magnified>, Option<Picture>>,
     words: Handover<SongWords, SongWords>,
+}
+
+impl Default for ListeningView {
+    fn default() -> Self {
+        Self {
+            open: false,
+            screen: Screen::default(),
+            one_piece: OnePiece::default(),
+            read: None,
+            carded: true,
+            drifting: None,
+            drifting_since: None,
+            sampling: None,
+            sampled: Recent::new(BACKDROPS_KEPT),
+            backdrops: Handover::default(),
+            covers: Handover::default(),
+            words: Handover::default(),
+        }
+    }
 }
 
 impl ListeningView {
@@ -216,14 +307,20 @@ impl ListeningView {
 
     fn opened(&mut self, now: Instant) {
         self.open = true;
-        self.stirred = Stirred::default().stirred(now);
-        self.pointed = false;
+        self.carded = true;
+        self.drifting_since.get_or_insert(now);
     }
 
     fn closed(&mut self) {
         self.open = false;
-        self.pointed = false;
-        self.resting = None;
+        self.drifting = None;
+    }
+
+    fn drifted_for(&self, now: Instant, reduced: bool) -> f32 {
+        match self.drifting_since {
+            Some(since) if !reduced => now.saturating_duration_since(since).as_secs_f32(),
+            _ => 0.0,
+        }
     }
 
     fn screen_to_settle(&mut self, full: bool) -> bool {
@@ -256,7 +353,6 @@ impl RootView {
 
         self.close_the_menu(cx);
         self.listening_view.update(cx, |view, _| view.opened(now));
-        self.rest_the_transport_later(cx);
         self.hold_the_album_whole(cx);
         cx.notify();
     }
@@ -364,48 +460,92 @@ impl RootView {
         album
     }
 
-    fn stir_the_listening_view(&mut self, cx: &mut Context<Self>) {
-        let now = Instant::now();
-        let was = self.listening_view.read(cx).stirred;
-
-        self.listening_view
-            .update(cx, |view, _| view.stirred = view.stirred.stirred(now));
-        self.rest_the_transport_later(cx);
-        if was.presence(now, cx.reduce_motion()) < 1.0 {
-            cx.notify();
-        }
-    }
-
-    fn rest_the_transport_later(&mut self, cx: &mut Context<Self>) {
-        if self.listening_view.read(cx).resting.is_some() {
+    fn drift_later(&mut self, reduced: bool, cx: &mut Context<Self>) {
+        if reduced || self.listening_view.read(cx).drifting.is_some() {
             return;
         }
 
-        let resting = cx.spawn(async move |this, cx| {
+        let drifting = cx.spawn(async move |this, cx| {
             loop {
-                let Ok(Some(wait)) = this.update(cx, |this, cx| {
-                    let view = this.listening_view.read(cx);
-                    let wait = view
-                        .stirred
-                        .begins_to_leave_after(Instant::now())
-                        .filter(|wait| !wait.is_zero() && view.is_open());
+                cx.background_executor().timer(motion::DRIFTS_EVERY).await;
 
-                    if wait.is_none() {
-                        this.listening_view
-                            .update(cx, |view, _| view.resting = None);
+                let Ok(true) = this.update(cx, |this, cx| {
+                    let drifts = this.listening_view.read(cx).is_open() && !cx.reduce_motion();
+
+                    if drifts {
                         cx.notify();
+                    } else {
+                        this.listening_view
+                            .update(cx, |view, _| view.drifting = None);
                     }
-                    wait
+                    drifts
                 }) else {
                     return;
                 };
-
-                cx.background_executor().timer(wait).await;
             }
         });
 
         self.listening_view
-            .update(cx, |view, _| view.resting = Some(resting));
+            .update(cx, |view, _| view.drifting = Some(drifting));
+    }
+
+    fn sample_the_cover(&mut self, key: &Magnified, art: &Picture, cx: &mut Context<Self>) {
+        if self.listening_view.read(cx).sampling.as_ref() == Some(key) {
+            return;
+        }
+
+        let picture = art.clone();
+        let sampling = cx.background_executor().spawn(async move {
+            let size = picture.size(0);
+            let width = usize::try_from(size.width.0).ok()?;
+            let height = usize::try_from(size.height.0).ok()?;
+
+            Backdrop::sampled(width, height, picture.as_bytes(0)?)
+        });
+        let sampled = key.clone();
+
+        self.listening_view
+            .update(cx, |view, _| view.sampling = Some(key.clone()));
+        cx.spawn(async move |this, cx| {
+            let backdrop = sampling.await;
+            let landed = this.update(cx, |this, cx| {
+                this.listening_view.update(cx, |view, _| {
+                    if view.sampling.as_ref() == Some(&sampled) {
+                        view.sampling = None;
+                    }
+
+                    let _evicted = view.sampled.insert(sampled, backdrop);
+                });
+                cx.notify();
+            });
+            let _ = landed;
+        })
+        .detach();
+    }
+
+    fn backdrop_of(
+        &mut self,
+        drawn: Option<&(Picture, Magnified)>,
+        pictureless: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<(Option<Magnified>, Backdrop)> {
+        let accent = Backdrop::of_the_accent(theme::accent(), theme::background());
+
+        let Some((art, key)) = drawn else {
+            return pictureless.then_some((None, accent));
+        };
+
+        let kept = self
+            .listening_view
+            .update(cx, |view, _| view.sampled.get(key).copied());
+
+        match kept {
+            Some(sampled) => Some((Some(key.clone()), sampled.unwrap_or(accent))),
+            None => {
+                self.sample_the_cover(key, art, cx);
+                None
+            }
+        }
     }
 
     pub(crate) fn listening_view_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -438,64 +578,53 @@ impl RootView {
         let reduced = cx.reduce_motion();
         let right_to_left = resonate_words::spoken().is_right_to_left();
 
-        let held = self.rails.grabbed.is_some()
-            || self.menu.is_some()
-            || self.listening_view.read(cx).pointed;
+        self.drift_later(reduced, cx);
 
-        if held {
-            self.stir_the_listening_view(cx);
-        }
-
-        let presence = self.listening_view.read(cx).stirred.presence(now, reduced);
-
-        if presence > 0.0 && presence < 1.0 && !reduced {
-            window.request_animation_frame();
-        }
-
-        let (state, digest, tapped) = {
+        let (state, digest) = {
             let model = self.player.read(cx);
-            (model.state().clone(), model.digest(), model.tap())
+            (model.state().clone(), model.digest())
         };
         let idle = state.current.is_none() && !between_songs(&state);
-        let marked = matches!(tapped, Tapped::Markers);
 
-        let stage = if idle {
-            kit::empty(
+        let (stage, backdrop) = if idle {
+            let stage = kit::empty(
                 Icon::Expand,
                 words::listening_view::nothing_playing(),
                 Some(words::listening_view::play_to_fill()),
-            )
+            );
+
+            (stage, None)
         } else {
             let playing = self.playing(&state, digest.as_deref(), cx);
+            let drawn = playing
+                .cover
+                .pictured()
+                .and_then(|pictured| self.drawn_cover(pictured, Drawn::OnThePage, cx));
+            let pictureless = playing
+                .cover
+                .pictured()
+                .is_none_or(|pictured| self.is_pictureless(pictured, Drawn::OnThePage, cx));
 
-            self.listening_stage(&playing, viewport, right_to_left, now, cx)
+            let backdrop = self.backdrop_of(drawn.as_ref(), pictureless, cx);
+            let stage = self.listening_stage(&playing, drawn, viewport, right_to_left, now, cx);
+
+            (stage, backdrop)
         };
-        let band = (!idle && !marked).then(|| {
-            div()
-                .flex_none()
-                .w_full()
-                .h(theme::listening_band(viewport))
-                .px(px(STAGE_INSET))
-                .child(self.visualiser.clone())
-        });
-        let transport = (presence > 0.0).then(|| {
-            div()
-                .id("listening-transport")
-                .debug_selector(|| "listening-transport".to_owned())
-                .absolute()
-                .left_0()
-                .right_0()
-                .bottom_0()
-                .opacity(presence)
-                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                    let hovered = *hovered;
 
-                    this.listening_view
-                        .update(cx, |view, _| view.pointed = hovered);
-                    cx.notify();
-                }))
-                .child(self.transport(chrome::rounded_within_the_frame(window), cx))
+        let seconds = self.listening_view.read(cx).drifted_for(now, reduced);
+        let (shown, leaving, serial) = self.listening_view.update(cx, |view, _| {
+            if let Some((key, backdrop)) = backdrop {
+                view.backdrops.show(key, backdrop, now);
+            }
+            (
+                view.backdrops.shown().copied(),
+                view.backdrops.leaving().map(|leaving| leaving.what),
+                view.backdrops.serial(),
+            )
         });
+        let shown =
+            shown.unwrap_or_else(|| Backdrop::of_the_accent(theme::accent(), theme::background()));
+        let handing = leaving.is_some();
 
         div()
             .id("listening-stage")
@@ -507,57 +636,152 @@ impl RootView {
             .flex_1()
             .min_h(px(0.0))
             .w_full()
+            .overflow_hidden()
             .bg(rgb(theme::background()))
-            .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, _, cx| {
-                this.stir_the_listening_view(cx);
-            }))
+            .when_some(leaving, |backdrops, left| {
+                backdrops.child(backdrop_drawn(left, viewport, seconds))
+            })
+            .child(handed_over(
+                backdrop_drawn(shown, viewport, seconds),
+                ("listening-backdrop", serial),
+                handing,
+                motion::arriving_opacity,
+            ))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(theme::tinted(theme::background(), scrim())),
+            )
             .child(stage)
-            .children(band)
-            .children(transport)
             .into_any_element()
     }
 
     fn listening_stage(
         &mut self,
         playing: &Playing,
+        drawn: Option<(Picture, Magnified)>,
         viewport: Size<Pixels>,
         right_to_left: bool,
         now: Instant,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let side = theme::listening_cover(viewport);
-        let stacked = f32::from(viewport.width) < f32::from(viewport.height) * STACKED_BELOW;
+        let followed = self.follow_the_words(cx);
+        let carded = self.listening_view.read(cx).carded;
 
-        let cover = self.listening_cover(playing, side, now, cx);
-        let words = self.listening_words(playing, stacked, now, cx);
+        let card = Card::of(Sought::of(followed.as_ref()), carded);
+
+        self.listening_view
+            .update(cx, |view, _| view.carded = card.stands());
+
+        let stage = Stage::of(
+            f32::from(viewport.width),
+            f32::from(viewport.height),
+            card.stands(),
+            Room::of_the_theme(),
+        );
+
+        let column = self.song_column(playing, drawn, stage, now, cx);
+        let lyrics = card
+            .stands()
+            .then(|| self.lyrics_card(card, followed.as_ref(), stage, cx));
 
         div()
+            .relative()
             .flex()
             .flex_1()
             .min_h(px(0.0))
             .w_full()
-            .items_center()
-            .justify_center()
-            .gap(px(STAGE_GAP))
             .p(px(STAGE_INSET))
-            .when(stacked, Styled::flex_col)
-            .when(!stacked && right_to_left, Styled::flex_row_reverse)
-            .child(cover)
-            .child(words)
+            .gap(px(STAGE_GAP))
+            .when(stage.stacked, Styled::flex_col)
+            .when(
+                stage.lyrics_beside() && right_to_left,
+                Styled::flex_row_reverse,
+            )
+            .when(!stage.carded, |alone| alone.items_center().justify_center())
+            .when(stage.stacked, Styled::items_center)
+            .child(column)
+            .children(lyrics)
             .into_any_element()
+    }
+
+    fn song_column(
+        &mut self,
+        playing: &Playing,
+        drawn: Option<(Picture, Magnified)>,
+        stage: Stage,
+        now: Instant,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let cover = self.listening_cover(drawn, px(stage.side), now, cx);
+        let words = self.listening_words(playing, !stage.lyrics_beside(), now, cx);
+        let controls = self.listening_controls(cx);
+
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .items_center()
+            .w(px(stage.column))
+            .when(stage.lyrics_beside(), |column| column.h_full())
+            .child(cover)
+            .when(stage.lyrics_beside(), |column| {
+                column.child(div().flex_1().min_h(px(WORDS_ABOVE)))
+            })
+            .when(!stage.lyrics_beside(), |column| {
+                column.child(div().flex_none().h(px(WORDS_ABOVE)))
+            })
+            .child(words)
+            .child(div().pt(px(CONTROLS_ABOVE)).w_full().child(controls))
+    }
+
+    fn lyrics_card(
+        &self,
+        card: Card,
+        followed: Option<&Followed>,
+        stage: Stage,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let body = match (card, followed) {
+            (Card::Sheet, Some(followed)) => self.lyric_sheet(followed, Presented::OnACard, cx),
+            (Card::Looking, _) => div()
+                .flex()
+                .flex_1()
+                .items_center()
+                .justify_center()
+                .text_size(px(theme::text_lg()))
+                .text_color(rgb(theme::muted()))
+                .child(words::listening_view::looking_for_lyrics())
+                .into_any_element(),
+            (Card::Sheet | Card::Quiet | Card::Left, _) => div().flex_1().into_any_element(),
+        };
+
+        div()
+            .id("listening-lyrics")
+            .debug_selector(|| "listening-lyrics".to_owned())
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w(px(0.0))
+            .min_h(px(0.0))
+            .when(stage.stacked, |card| card.w_full())
+            .when(!stage.stacked, |card| card.h_full())
+            .rounded_3xl()
+            .overflow_hidden()
+            .bg(theme::tinted(theme::surface(), CARD_FILL))
+            .border_1()
+            .border_color(theme::tinted(theme::text(), CARD_EDGE))
+            .child(body)
     }
 
     fn listening_cover(
         &mut self,
-        playing: &Playing,
+        drawn: Option<(Picture, Magnified)>,
         side: Pixels,
         now: Instant,
         cx: &mut Context<Self>,
     ) -> Div {
-        let drawn = playing
-            .cover
-            .pictured()
-            .and_then(|pictured| self.drawn_cover(pictured, Drawn::OnThePage, cx));
         let (face, key) = match drawn {
             Some((art, magnified)) => (
                 self.magnified_art(&magnified, cx).or(Some(art)),
@@ -597,7 +821,7 @@ impl RootView {
     fn listening_words(
         &mut self,
         playing: &Playing,
-        stacked: bool,
+        centred: bool,
         now: Instant,
         cx: &mut Context<Self>,
     ) -> Div {
@@ -610,37 +834,61 @@ impl RootView {
             )
         });
         let handing = leaving.is_some();
-        let lyrics = self.lit_lyrics(cx);
 
         div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w(px(0.0))
-            .max_w(px(WORDS_AT_MOST))
-            .when(stacked, |words| words.items_center().text_center())
-            .child(
-                div()
-                    .relative()
-                    .when_some(leaving, |song, left| {
-                        song.child(handed_over(
-                            song_words(&left).absolute().top_0().left_0().right_0(),
-                            ("listening-words-leaving", serial),
-                            true,
-                            motion::leaving_opacity,
-                        ))
-                    })
-                    .child(handed_over(
-                        song_words(&shown),
-                        ("listening-words", serial),
-                        handing,
-                        motion::arriving_opacity,
-                    )),
-            )
-            .when_some(lyrics, |words, lyrics| {
-                words.child(div().pt(px(LYRICS_ABOVE)).child(lyrics))
+            .relative()
+            .flex_none()
+            .w_full()
+            .when(centred, Styled::text_center)
+            .when_some(leaving, |song, left| {
+                song.child(handed_over(
+                    song_words(&left).absolute().top_0().left_0().right_0(),
+                    ("listening-words-leaving", serial),
+                    true,
+                    motion::leaving_opacity,
+                ))
             })
+            .child(handed_over(
+                song_words(&shown),
+                ("listening-words", serial),
+                handing,
+                motion::arriving_opacity,
+            ))
     }
+}
+
+fn scrim() -> u8 {
+    match theme::ground() {
+        Ground::Dark => SCRIM_OVER_A_DARK_GROUND,
+        Ground::Light => SCRIM_OVER_A_LIGHT_GROUND,
+    }
+}
+
+fn backdrop_drawn(backdrop: Backdrop, viewport: Size<Pixels>, seconds: f32) -> Div {
+    let width = f32::from(viewport.width);
+    let height = f32::from(viewport.height);
+
+    let longer = width.max(height);
+
+    div()
+        .absolute()
+        .inset_0()
+        .bg(rgb(backdrop.ground))
+        .children(backdrop.glows.into_iter().enumerate().map(|(nth, colour)| {
+            let glow = backdrop::glow(nth, seconds);
+            let radius = glow.radius * longer;
+
+            div()
+                .absolute()
+                .left(px(glow.across.mul_add(width, -radius)))
+                .top(px(glow.down.mul_add(height, -radius)))
+                .size(px(radius * 2.0))
+                .rounded_full()
+                .glowing(
+                    theme::tinted(colour, GLOW_SEEN),
+                    px(radius * GLOW_BLURRED_BY),
+                )
+        }))
 }
 
 fn listening_face(face: Option<Picture>, side: Pixels) -> Div {
@@ -659,8 +907,10 @@ fn song_words(song: &SongWords) -> Div {
         .flex()
         .flex_col()
         .gap_2()
+        .w_full()
         .child(
             div()
+                .truncate()
                 .text_size(px(theme::text_title()))
                 .font_weight(gpui::FontWeight::SEMIBOLD)
                 .text_color(rgb(theme::text()))
@@ -668,6 +918,7 @@ fn song_words(song: &SongWords) -> Div {
         )
         .child(
             div()
+                .truncate()
                 .text_size(px(theme::text_lg()))
                 .text_color(rgb(theme::muted()))
                 .child(song.artist.clone()),
@@ -675,6 +926,7 @@ fn song_words(song: &SongWords) -> Div {
         .when_some(song.album.clone(), |words, album| {
             words.child(
                 div()
+                    .truncate()
                     .text_size(px(theme::text_base()))
                     .text_color(rgb(theme::faint()))
                     .child(album),
@@ -684,7 +936,13 @@ fn song_words(song: &SongWords) -> Div {
 
 #[cfg(test)]
 mod tests {
+    use std::{fs, sync::Arc};
+
+    use gpui::TestAppContext;
+    use resonate_library::Library;
+
     use super::*;
+    use crate::driven::{Driven, Folder};
 
     fn album(id: u64) -> Option<AlbumId> {
         Some(AlbumId::new(id).expect("a non-zero id"))
@@ -806,53 +1064,132 @@ mod tests {
         assert!(!piece.holds(first));
     }
 
+    fn room() -> Room {
+        Room {
+            below: 272.0,
+            column_at_least: 320.0,
+            cover_at_least: 56.0,
+        }
+    }
+
     #[test]
-    fn the_transport_arrives_lingers_and_leaves_at_the_motion_vocabularys_pace() {
-        let start = Instant::now();
-        let stirred = Stirred::default().stirred(start);
+    fn a_wide_window_sets_the_lyrics_beside_a_column_as_wide_as_the_cover() {
+        let stage = Stage::of(1920.0, 1080.0, true, room());
 
-        assert!(stirred.presence(start, false).abs() < 1e-6);
-        assert!((stirred.presence(start + motion::ARRIVES_OVER, false) - 1.0).abs() < 1e-6);
+        assert!(!stage.stacked);
+        assert!(stage.lyrics_beside());
+        assert!((stage.side - 680.0).abs() < 1e-3, "{stage:?}");
+        assert!((stage.column - stage.side).abs() < 1e-3, "{stage:?}");
+    }
 
-        let leaving_from = start + motion::STIRRED_LINGERS - motion::LEAVES_OVER;
+    #[test]
+    fn the_cover_leaves_room_under_it_for_the_words_and_the_controls() {
+        let stage = Stage::of(1600.0, 700.0, true, room());
 
-        assert!((stirred.presence(leaving_from, false) - 1.0).abs() < 1e-6);
-
-        let halfway = stirred.presence(leaving_from + motion::LEAVES_OVER / 2, false);
-
-        assert!(halfway > 0.0 && halfway < 1.0, "{halfway}");
+        assert!(!stage.stacked);
         assert!(
-            stirred
-                .presence(start + motion::STIRRED_LINGERS, false)
-                .abs()
-                < 1e-6
+            stage.side + room().below <= STAGE_INSET.mul_add(-2.0, 700.0) + 1e-3,
+            "{stage:?}"
         );
     }
 
     #[test]
-    fn a_pointer_moving_on_keeps_the_transport_and_does_not_fade_it_in_again() {
-        let start = Instant::now();
-        let stirred = Stirred::default().stirred(start);
-        let later = start + motion::STIRRED_LINGERS / 2;
+    fn a_window_narrower_than_its_stacking_share_stacks_the_lyrics_under_the_song() {
+        let stage = Stage::of(800.0, 1000.0, true, room());
 
-        let moved_on = stirred.stirred(later);
-
-        assert!((moved_on.presence(later, false) - 1.0).abs() < 1e-6);
+        assert!(stage.stacked);
+        assert!(!stage.lyrics_beside());
         assert!(
-            (moved_on.presence(later + motion::STIRRED_LINGERS - motion::LEAVES_OVER, false) - 1.0)
-                .abs()
-                < 1e-6
+            stage.side <= 1000.0 * theme::LISTENING_COVER_STACKED + 1e-3,
+            "{stage:?}"
+        );
+        assert!(
+            (stage.column - room().column_at_least).abs() < 1e-3,
+            "{stage:?}"
         );
     }
 
     #[test]
-    fn under_reduced_motion_the_transport_is_whole_until_it_would_leave_then_gone() {
-        let start = Instant::now();
-        let stirred = Stirred::default().stirred(start);
-        let leaving_from = start + motion::STIRRED_LINGERS - motion::LEAVES_OVER;
+    fn with_no_lyrics_the_cover_grows_into_the_room_the_card_left() {
+        let carded = Stage::of(1280.0, 900.0, true, room());
+        let alone = Stage::of(1280.0, 900.0, false, room());
 
-        assert!((stirred.presence(start, true) - 1.0).abs() < 1e-6);
-        assert!(stirred.presence(leaving_from, true).abs() < 1e-6);
-        assert!(Stirred::default().presence(start, true).abs() < 1e-6);
+        assert!(alone.side > carded.side, "{carded:?} {alone:?}");
+        assert!(!alone.lyrics_beside());
+    }
+
+    #[test]
+    fn the_cover_is_held_to_its_largest_and_never_shrinks_below_the_bars() {
+        let vast = Stage::of(5120.0, 2880.0, false, room());
+        let tiny = Stage::of(300.0, 200.0, true, room());
+
+        assert!((vast.side - theme::LISTENING_COVER_MAX).abs() < 1e-3);
+        assert!((tiny.side - room().cover_at_least).abs() < 1e-3);
+    }
+
+    #[test]
+    fn lyrics_found_stand_on_the_card_whatever_stood_before() {
+        assert_eq!(Card::of(Sought::Found, true), Card::Sheet);
+        assert_eq!(Card::of(Sought::Found, false), Card::Sheet);
+    }
+
+    #[test]
+    fn a_card_left_standing_keeps_its_place_while_the_next_lyrics_are_looked_for() {
+        assert_eq!(Card::of(Sought::LookingQuietly, true), Card::Quiet);
+        assert_eq!(Card::of(Sought::Looking, true), Card::Looking);
+        assert_eq!(Card::of(Sought::Between, true), Card::Quiet);
+    }
+
+    #[test]
+    fn a_song_with_no_card_does_not_raise_one_while_the_next_is_looked_for() {
+        assert_eq!(Card::of(Sought::LookingQuietly, false), Card::Left);
+        assert_eq!(Card::of(Sought::Looking, false), Card::Left);
+        assert_eq!(Card::of(Sought::Between, false), Card::Left);
+    }
+
+    #[test]
+    fn lyrics_missing_or_refused_leave_the_card_out() {
+        assert_eq!(Card::of(Sought::Absent, true), Card::Left);
+        assert!(!Card::Left.stands());
+        assert!(Card::Quiet.stands());
+    }
+
+    #[gpui::test]
+    fn the_card_holds_the_whole_sheet_and_leaves_for_a_song_without_words(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let sung = folder.tone("one.wav", 5);
+        let unsung = folder.tone("two.wav", 6);
+
+        fs::write(
+            folder.path().join("one.lrc"),
+            "[00:00.50]first words\n[00:03.00]second words\n",
+        )
+        .expect("a sidecar beside the track");
+
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, &folder);
+
+        let mut driven = Driven::singing(cx, library, &folder);
+
+        driven.play(&[sung]);
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.open_the_listening_view(cx);
+        });
+        driven.until_drawn("lyric-0");
+        driven.until_drawn("lyric-1");
+
+        assert!(driven.cx.debug_bounds("listening-lyrics").is_some());
+        assert!(driven.cx.debug_bounds("listening-controls").is_some());
+
+        driven.play(&[unsung]);
+        driven.until(|root, cx| matches!(root.lyrics.read(cx).look(), Look::Missing));
+        driven.settle();
+
+        assert!(
+            driven.cx.debug_bounds("listening-lyrics").is_none(),
+            "a song without words kept the card"
+        );
+        assert!(driven.cx.debug_bounds("listening-controls").is_some());
     }
 }

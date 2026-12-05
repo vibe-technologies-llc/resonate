@@ -146,6 +146,15 @@ pub(crate) fn between_songs(state: &PlayerState) -> bool {
 }
 
 #[derive(Clone, Copy)]
+struct Stands {
+    position: Frames,
+    duration: Option<Frames>,
+    rate: SampleRate,
+    looped: Option<LoopDrawn>,
+    playing: bool,
+}
+
+#[derive(Clone, Copy)]
 pub(crate) struct Signal {
     source: Option<StreamSpec>,
 }
@@ -306,23 +315,7 @@ impl RootView {
             .map(|sink| SharedString::from(sink.description.clone()));
 
         let now_playing = self.now_playing_panel(&state, digest.as_deref(), sink, cx);
-        let (played, duration, rate) = match state.current {
-            Some(track) => (
-                shown_position.unwrap_or(track.position),
-                track.duration,
-                track.source.rate,
-            ),
-            None => (Frames::ZERO, None, SampleRate::HZ_44100),
-        };
-        let looped = state.current.as_ref().and_then(LoopDrawn::of);
-        let position = match (self.grabbed_fraction(Handle::Seek), duration) {
-            (Some(fraction), Some(duration)) => along(duration, fraction),
-            _ => played,
-        };
-        let playing = matches!(
-            state.playback,
-            PlaybackState::Playing | PlaybackState::Buffering
-        );
+        let stands = self.where_the_song_stands(&state, shown_position);
 
         div()
             .id("playback-bar")
@@ -353,12 +346,71 @@ impl RootView {
                             .items_center()
                             .gap_1()
                             .pt(px(RAIL_ROOM_UNDER_THE_TRACK))
-                            .child(self.controls(playing, cx))
-                            .child(self.seek_bar(position, duration, rate, looped, cx)),
+                            .child(self.controls(stands.playing, cx))
+                            .child(self.seek_bar(stands, cx)),
                     )
                     .child(self.status(&state, cx)),
             )
             .into_any_element()
+    }
+
+    pub(crate) fn listening_controls(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let model = self.player.read(cx);
+        let state = model.state().clone();
+
+        let stands = self.where_the_song_stands(&state, model.shown_position());
+
+        div()
+            .id("listening-controls")
+            .debug_selector(|| "listening-controls".to_owned())
+            .named_as(Role::Group, words::transport::playback(), "")
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w_full()
+            .gap_3()
+            .child(self.seek_bar(stands, cx))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(self.shuffle_button(state.shuffle, state.smart_shuffle, cx))
+                    .child(self.controls(stands.playing, cx))
+                    .child(self.repeat_button(state.repeat, cx)),
+            )
+            .child(div().flex().justify_center().child(self.volume_bar(
+                state.volume.get(),
+                true,
+                true,
+                cx,
+            )))
+    }
+
+    fn where_the_song_stands(&self, state: &PlayerState, shown: Option<Frames>) -> Stands {
+        let (played, duration, rate) = match state.current {
+            Some(track) => (
+                shown.unwrap_or(track.position),
+                track.duration,
+                track.source.rate,
+            ),
+            None => (Frames::ZERO, None, SampleRate::HZ_44100),
+        };
+        let position = match (self.grabbed_fraction(Handle::Seek), duration) {
+            (Some(fraction), Some(duration)) => along(duration, fraction),
+            _ => played,
+        };
+
+        Stands {
+            position,
+            duration,
+            rate,
+            looped: state.current.as_ref().and_then(LoopDrawn::of),
+            playing: matches!(
+                state.playback,
+                PlaybackState::Playing | PlaybackState::Buffering
+            ),
+        }
     }
 
     fn controls(&self, playing: bool, cx: &mut Context<Self>) -> Div {
@@ -385,16 +437,7 @@ impl RootView {
     }
 
     fn status(&self, state: &PlayerState, cx: &mut Context<Self>) -> Div {
-        let repeat = match state.repeat {
-            RepeatMode::Off | RepeatMode::Queue => Icon::Repeat,
-            RepeatMode::Track => Icon::RepeatTrack,
-        };
         let shuffle = state.shuffle;
-        let cycled = match state.repeat {
-            RepeatMode::Off => RepeatMode::Queue,
-            RepeatMode::Queue => RepeatMode::Track,
-            RepeatMode::Track => RepeatMode::Off,
-        };
         let kept = status_kept(
             f32::from(self.rooms.status.get()),
             StatusWidths {
@@ -423,18 +466,7 @@ impl RootView {
                 cluster.child(self.shuffle_button(shuffle, state.smart_shuffle, cx))
             })
             .when(kept.repeat, |cluster| {
-                cluster.child(self.in_the_standing_ring(
-                    "repeat",
-                    self.toggle(
-                        "repeat",
-                        words::transport::repeat(),
-                        repeat,
-                        repeating(state.repeat),
-                        state.repeat != RepeatMode::Off,
-                    ),
-                    move |this, _, cx| this.send(Command::SetRepeat(cycled), cx),
-                    cx,
-                ))
+                cluster.child(self.repeat_button(state.repeat, cx))
             })
             .when(kept.sleep, |cluster| {
                 cluster.child(self.sleep_button(state.sleeping, cx))
@@ -443,6 +475,31 @@ impl RootView {
                 cluster.child(self.speed_button(state.speed, cx))
             })
             .child(self.volume_bar(state.volume.get(), kept.rail, kept.reading, cx))
+    }
+
+    fn repeat_button(&self, repeat: RepeatMode, cx: &mut Context<Self>) -> Stateful<Div> {
+        let glyph = match repeat {
+            RepeatMode::Off | RepeatMode::Queue => Icon::Repeat,
+            RepeatMode::Track => Icon::RepeatTrack,
+        };
+        let cycled = match repeat {
+            RepeatMode::Off => RepeatMode::Queue,
+            RepeatMode::Queue => RepeatMode::Track,
+            RepeatMode::Track => RepeatMode::Off,
+        };
+
+        self.in_the_standing_ring(
+            "repeat",
+            self.toggle(
+                "repeat",
+                words::transport::repeat(),
+                glyph,
+                repeating(repeat),
+                repeat != RepeatMode::Off,
+            ),
+            move |this, _, cx| this.send(Command::SetRepeat(cycled), cx),
+            cx,
+        )
     }
 
     fn shuffle_button(
@@ -1414,14 +1471,15 @@ impl RootView {
         })
     }
 
-    fn seek_bar(
-        &self,
-        position: Frames,
-        duration: Option<Frames>,
-        rate: SampleRate,
-        looped: Option<LoopDrawn>,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn seek_bar(&self, stands: Stands, cx: &mut Context<Self>) -> Div {
+        let Stands {
+            position,
+            duration,
+            rate,
+            looped,
+            ..
+        } = stands;
+
         let elapsed = format::clock(position, rate);
         let showing_left = self.shows.time_left && duration.is_some();
         let far_end = match duration {

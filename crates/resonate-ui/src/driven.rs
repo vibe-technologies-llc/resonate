@@ -9390,6 +9390,13 @@ mod tests {
             "the shuffle key reordered the album"
         );
 
+        driven.click("shuffle");
+
+        assert!(
+            !shuffled(&mut driven),
+            "the view's own shuffle button reordered the album"
+        );
+
         driven.cx.simulate_keystrokes("escape");
         driven.until(|root, cx| {
             !root.listening_view.read(cx).is_open() && root.player.read(cx).state().shuffle
@@ -9450,27 +9457,16 @@ mod tests {
             "the sidebar still stands beside the listening view"
         );
         assert!(
-            driven.cx.debug_bounds("listening-transport").is_some(),
-            "the transport did not arrive with the view"
+            driven.cx.debug_bounds("listening-controls").is_some(),
+            "the controls did not arrive with the view"
         );
 
-        let began = Instant::now();
-
-        while driven.cx.debug_bounds("listening-transport").is_some() {
-            assert!(began.elapsed() < PATIENCE, "the transport never left");
-
-            driven.cx.executor().advance_clock(FRAME * 6);
-            driven.settle();
-            thread::sleep(FRAME);
-        }
-
-        let middle = driven.centre_of("listening-stage");
-
-        driven.hover(middle);
+        driven.cx.executor().advance_clock(Duration::from_secs(5));
+        driven.settle();
 
         assert!(
-            driven.cx.debug_bounds("listening-transport").is_some(),
-            "moving the pointer did not bring the transport back"
+            driven.cx.debug_bounds("listening-controls").is_some(),
+            "the controls left the view while nothing moved"
         );
 
         driven.cx.simulate_keystrokes("secondary-k");

@@ -19,9 +19,7 @@ pub(crate) const HINT_ARRIVES_OVER: Duration = Duration::from_millis(100);
 
 pub(crate) const TURNS_OVER: Duration = Duration::from_millis(900);
 
-pub(crate) const STIRRED_LINGERS: Duration = Duration::from_millis(2_500);
-
-pub(crate) const LEAVES_OVER: Duration = Duration::from_millis(300);
+pub(crate) const DRIFTS_EVERY: Duration = Duration::from_millis(50);
 
 pub(crate) const LIFT: Pixels = px(4.0);
 
@@ -364,6 +362,10 @@ impl<K: PartialEq, T> Handover<K, T> {
             None => {}
         }
         self.shown = Some((key, what));
+    }
+
+    pub(crate) fn shown(&self) -> Option<&T> {
+        self.shown.as_ref().map(|(_, what)| what)
     }
 
     pub(crate) fn leaving(&self) -> Option<&Leaving<T>> {

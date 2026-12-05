@@ -61,6 +61,10 @@ dependency (tested without a window).
   own; `kept_with_its_marks` asks gpui's `LineWrapper` where it would break and turns the space before
   that word into a newline (same byte length, so a sweep's offsets hold; a run of letters such as CJK
   is left to gpui).
+- **One sheet, drawn in two places.** The lyrics pane and the listening view's card draw the same
+  `lyric_sheet` after the same `follow_the_words` (the clock kept, the model placed and stilled under
+  reduced motion), so the glide, the rise, the sweep and the colour turns are one code;
+  `Presented::OnACard` only leaves out the pane's dissolving edges (`ui.md`'s listening view).
 - **A line goes out once sung; a blank line is a pause.** Synced sets carry starts, not ends, so
   `span_of` guesses: `sung_for` = `SUNG_BEFORE_THE_WORDS` + `SUNG_PER_LETTER` per letter, clamped to
   `SUNG_AT_LEAST`..`LIT_AT_MOST`; the line goes out there only where its voice's next line is at

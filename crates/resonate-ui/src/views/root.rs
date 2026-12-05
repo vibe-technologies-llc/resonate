@@ -159,7 +159,7 @@ const DOWNLOADS_PANEL_GAP: f32 = 8.0;
 
 const DOWNLOADS_TOGGLE_PRESS: Duration = Duration::from_millis(600);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub(crate) enum Magnified {
     Album(AlbumId),
     File(MediaLocation),
