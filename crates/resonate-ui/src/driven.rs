@@ -3038,6 +3038,37 @@ mod tests {
         );
     }
 
+    fn first_lyric_line(root: &RootView, cx: &gpui::App) -> Option<gpui::SharedString> {
+        root.lyrics.read(cx).text().first().cloned()
+    }
+
+    #[gpui::test]
+    fn a_queue_replaced_by_another_whose_song_is_as_long_shows_the_new_songs_lyrics(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let old = [folder.tone("old.wav", 5)];
+        let new = [folder.tone("new.wav", 5)];
+
+        std::fs::write(folder.path().join("old.lrc"), "[00:00.50]the old words\n")
+            .expect("a sidecar beside the old track");
+        std::fs::write(folder.path().join("new.lrc"), "[00:00.50]the new words\n")
+            .expect("a sidecar beside the new track");
+
+        let mut driven = Driven::singing(cx, catalog(), &folder);
+
+        let root = driven.root.clone();
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.set_pane(Pane::Lyrics, cx)));
+        driven.play(&old);
+        driven.until(|root, cx| first_lyric_line(root, cx).as_deref() == Some("the old words"));
+
+        driven.play(&new);
+        driven.until(|root, cx| first_lyric_line(root, cx).as_deref() == Some("the new words"));
+    }
+
     #[gpui::test]
     fn a_track_can_be_taken_out_from_the_queue_menu_but_the_tracks_menu_has_no_remove_command(
         cx: &mut TestAppContext,

@@ -961,11 +961,21 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
 - **Ids.** A file no scan has seen takes its `TrackId` from `unclaimed_id` (down from `u64::MAX`).
   **A catalog file is queued under the catalog's id wherever a catalog exists** (`Host::held_as`;
   `AddTrack`, `OpenUri`, `mpris::claimed_by` and a resumed row ask before minting). **A row's id names
-  that row alone:** `one_id_each` replaces an already-claimed id with a minted one in all
-  `Queue::load` / `Queue::insert` input; the queue mints, not callers (a duplicate id made `Tracks`
-  publish one object path twice). The ids held are the queue's own `Unclaimed` (`Queue::ids`), kept
-  edit by edit (a removed or heard-next row releases its id; load and restore build it afresh), so an
-  insert weighs only what arrives. `stamp_of` hashes location and span, not ids, so a renamed row
+  that row alone:** an already-claimed id is replaced with a minted one in all `Queue::load`,
+  `Queue::restore` and `Queue::insert` input (`one_id_each`, `Replaced::id_for`); the queue mints,
+  not callers (a duplicate id made `Tracks` publish one object path twice). **A replaced queue lends
+  none of its ids to the queue replacing it**: callers mint a fresh queue from `u64::MAX` down
+  (`Unclaimed::beside(&[])`), so a load or restore weighs what arrives against the rows it replaces
+  (`Replaced`): an incoming id is kept where the replaced row holding it is the same row (location
+  and span, so a catalog id or a queue loaded again as it stood keeps its ids), else minted afresh,
+  and every mint walks past the replaced rows' ids; the ids nothing took are released once it lands.
+  A follower keyed on the playing row's `TrackId` (the lyrics pane and card, a `StreamDigest`
+  matched to its row, MPRIS's object paths) therefore sees a new id whenever another song comes in,
+  even one as long as the last
+  (`a_queue_loaded_over_another_gives_none_of_its_rows_an_id_a_replaced_row_held`,
+  `a_queue_resumed_over_another_as_long_names_its_song_by_an_id_the_old_one_never_held`). The ids
+  held are the queue's own `Unclaimed` (`Queue::ids`), kept edit by edit (a removed or heard-next
+  row releases its id; load and restore build it afresh), so an insert weighs only what arrives. `stamp_of` hashes location and span, not ids, so a renamed row
   still stamps as its playlist.
 - **A queue edit costs what it moves.** A row is a `Held`: its `Arc<QueueItem>`, its *place*
   (the load-order count it arrived at: a load or restore numbers its rows from 0, every arrival takes
@@ -1054,11 +1064,11 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   each was loaded, row, frame, shuffled or not); sole caller of `Engine::start(at)` with other than
   `Frames::ZERO`. A frame past the row's end opens it at its start. It opens the row and stops
   (`unbound`): one open, one decoder seek, bind on first `Play`; not a seek (`Seeks` not stepped).
-  Queue ids are not kept: `Queue::restore` claims a row's catalog id (`Resumable::held`), mints the
-  rest. `Resumption::rows` = load order, `Resumption::order` = play order over it
-  (`resonate-core::plays_in`: an order naming each row once stands, else load order); `restore`
-  writes the shuffle flag, not `set_shuffle` (would reshuffle). Volume and repeat are deliberately
-  not kept (a zone's volume is, beside its device: `library.md`). Only bare `resonate` resumes, every
+  Queue ids are not kept: `Queue::restore` claims a row's catalog id (`Resumable::held`) unless a
+  replaced row held it for another song, and mints the rest. `Resumption::rows` = load order,
+  `Resumption::order` = play order over it (`resonate-core::plays_in`: an order naming each row
+  once stands, else load order); `restore` writes the shuffle flag, not `set_shuffle` (would
+  reshuffle). Volume and repeat are deliberately not kept (a zone's volume is, beside its device: `library.md`). Only bare `resonate` resumes, every
   zone the window held coming back with its own queue (the binary's `zoning::restore`); `resume` off
   discards what was kept, zones included. `Keeping` samples the
   `PlayerState` and published queue like a play and answers `Keep::Queue` (`Queued::stamp` moved),

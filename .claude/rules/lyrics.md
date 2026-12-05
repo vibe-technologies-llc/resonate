@@ -124,6 +124,11 @@ dependency (tested without a window).
   the first**: an answer replaces the held one only on a higher `Detail` (order breaks ties); a
   word-timed set ends the walk. **Pane lookup is `LyricsModel::_find`, one task**: a row leaving the
   queue (no `Wanted`) drops it, so a running lookup cannot land the last track's words over none.
+  **The pane follows the row, not the song**: `LyricsModel::follow` asks again only where `Asked`
+  (the playing row's `TrackId`, its length, whether the digest is its own) moves, which holds
+  because the engine never lends a replaced queue's ids to the queue replacing it (`audio.md`,
+  *Ids*), so a new queue whose song is as long as the old one still reads as a new row
+  (`a_queue_replaced_by_another_whose_song_is_as_long_shows_the_new_songs_lyrics`).
 - **A sidecar is checked against its track; an embedded set never is.** `lrc::read` answers a
   `Sheet` with a `Declared` of what `[ti:]`, `[ar:]`, `[length:]` say; `Sidecar` passes over a sheet
   declaring another track. Names fold through core's `folded_letters` and agree where they fold to

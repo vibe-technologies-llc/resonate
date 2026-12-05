@@ -12018,6 +12018,88 @@ fn a_queue_resumed_opens_paused_on_the_row_it_was_left_on_at_that_frame() -> Res
 }
 
 #[test]
+fn a_queue_resumed_over_another_as_long_names_its_song_by_an_id_the_old_one_never_held()
+-> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(16, FRAMES);
+
+    let old = tree.write("old.wav", &source.file);
+    let new = tree.write("new.wav", &source.file);
+    let resumed_on = |path: &Path| Resumption {
+        rows: vec![kept(path)],
+        order: vec![0],
+        row: 0,
+        at: Frames::ZERO,
+        shuffle: false,
+        next: None,
+    };
+
+    let (player, _graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+    player
+        .request(Command::Resume(resumed_on(&old)))?
+        .wait_for(PATIENCE)?;
+
+    let before = player.state().current.expect("the old song open");
+
+    player
+        .request(Command::Resume(resumed_on(&new)))?
+        .wait_for(PATIENCE)?;
+    wait_for(
+        &player,
+        |player| playing_row(player) == Some(MediaLocation::local(&new)),
+        "the new song to be the one open",
+    );
+
+    let after = player.state().current.expect("the new song open");
+
+    assert_eq!(after.duration, before.duration);
+    assert_ne!(
+        after.id, before.id,
+        "the song of a queue that replaced another took the id the old song held"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_queue_loaded_over_another_gives_none_of_its_rows_an_id_the_old_one_held() -> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(16, FRAMES);
+
+    let old = tree.write("old.wav", &source.file);
+    let new = tree.write("new.wav", &source.file);
+
+    let (player, _graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+    player
+        .request(Command::Load {
+            items: vec![track(&old, u64::MAX)],
+            start_at: 0,
+            autoplay: false,
+        })?
+        .wait_for(PATIENCE)?;
+
+    let before: Vec<TrackId> = player.queue().iter().map(|item| item.id).collect();
+
+    player
+        .request(Command::Load {
+            items: vec![track(&new, u64::MAX)],
+            start_at: 0,
+            autoplay: false,
+        })?
+        .wait_for(PATIENCE)?;
+
+    let after: Vec<TrackId> = player.queue().iter().map(|item| item.id).collect();
+
+    assert_eq!(drawn(&player), vec![MediaLocation::local(&new)]);
+    assert!(
+        after.iter().all(|id| !before.contains(id)),
+        "a row of the new queue took an id a row of the old one held"
+    );
+    Ok(())
+}
+
+#[test]
 fn playing_a_resumed_queue_carries_on_from_where_it_was_left() -> Result<()> {
     let tree = Tree::new();
     let source = pcm(16, FRAMES);

@@ -262,6 +262,53 @@ impl Unclaimed {
     }
 }
 
+struct Replaced {
+    rows: AHashMap<TrackId, Arc<QueueItem>>,
+}
+
+impl Replaced {
+    fn of<'a>(rows: impl IntoIterator<Item = &'a Held>, minting: &mut Unclaimed) -> Self {
+        let rows: AHashMap<TrackId, Arc<QueueItem>> = rows
+            .into_iter()
+            .filter_map(|held| {
+                minting
+                    .claim(held.item.id)
+                    .map(|id| (id, Arc::clone(&held.item)))
+            })
+            .collect();
+
+        Self { rows }
+    }
+
+    fn id_for(
+        &mut self,
+        wanted: Option<TrackId>,
+        location: &MediaLocation,
+        span: Option<FrameSpan>,
+        minting: &mut Unclaimed,
+    ) -> TrackId {
+        let Some(wanted) = wanted else {
+            return minting.mint();
+        };
+        let the_same_row = self
+            .rows
+            .get(&wanted)
+            .is_some_and(|row| row.location == *location && row.span == span);
+
+        if the_same_row {
+            self.rows.remove(&wanted);
+            return wanted;
+        }
+        minting.claim(wanted).unwrap_or_else(|| minting.mint())
+    }
+
+    fn release_into(self, minting: &mut Unclaimed) {
+        for id in self.rows.into_keys() {
+            minting.release(id);
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Seat {
     Nowhere,
@@ -550,8 +597,20 @@ impl Queue {
             .collect();
         let mut minting = Unclaimed::beside(kept.iter().map(Arc::as_ref));
 
-        let loaded = one_id_each(items, &mut minting);
+        let mut replaced = Replaced::of(self.order.iter().chain(&self.next), &mut minting);
+
+        let loaded: Vec<Arc<QueueItem>> = items
+            .into_iter()
+            .map(|item| {
+                Arc::new(QueueItem {
+                    id: replaced.id_for(Some(item.id), &item.location, item.span, &mut minting),
+                    ..item
+                })
+            })
+            .collect();
         let count = loaded.len();
+
+        replaced.release_into(&mut minting);
 
         self.places = 0;
         self.forget_the_kin();
@@ -594,6 +653,8 @@ impl Queue {
         let next = resumption.next.filter(|next| next.last() < drawn.len());
         let mut minting = Unclaimed::beside([]);
 
+        let mut replaced = Replaced::of(self.order.iter().chain(&self.next), &mut minting);
+
         self.places = 0;
         self.forget_the_kin();
 
@@ -602,10 +663,7 @@ impl Queue {
             .into_iter()
             .map(|row| {
                 let item = Arc::new(QueueItem {
-                    id: row
-                        .held
-                        .and_then(|held| minting.claim(held))
-                        .unwrap_or_else(|| minting.mint()),
+                    id: replaced.id_for(row.held, &row.location, row.span, &mut minting),
                     location: row.location,
                     span: row.span,
                 });
@@ -613,6 +671,7 @@ impl Queue {
             })
             .collect();
 
+        replaced.release_into(&mut minting);
         self.ids = minting;
         self.shuffle = shuffle;
 
@@ -3017,6 +3076,106 @@ mod tests {
                 .iter()
                 .any(|item| minted.contains(&item.id.get()) && item.id != TrackId::MAX)
         );
+    }
+
+    fn held_ids(queue: &Queue) -> AHashSet<u64> {
+        held_rows(queue).iter().map(|item| item.id.get()).collect()
+    }
+
+    fn minted_for(name: &str, id: u64) -> QueueItem {
+        QueueItem::whole(
+            TrackId::new(id).expect("a minted id"),
+            MediaLocation::local(format!("/music/{name}.flac")),
+        )
+    }
+
+    #[test]
+    fn a_queue_loaded_over_another_gives_none_of_its_rows_an_id_a_replaced_row_held() {
+        let mut queue = Queue::new();
+
+        queue.load(
+            vec![
+                minted_for("old", u64::MAX),
+                minted_for("older", u64::MAX - 1),
+            ],
+            0,
+        );
+
+        let replaced = held_ids(&queue);
+
+        queue.load(
+            vec![
+                minted_for("new", u64::MAX),
+                minted_for("newer", u64::MAX - 1),
+            ],
+            0,
+        );
+
+        let ids = held_ids(&queue);
+
+        assert_eq!(ids.len(), 2);
+        assert!(
+            ids.is_disjoint(&replaced),
+            "a row of the new queue took an id a row of the queue it replaced held"
+        );
+        assert_eq!(queue.ids.taken, ids);
+    }
+
+    #[test]
+    fn a_resumption_over_a_queue_never_gives_its_first_row_the_id_the_replaced_one_held() {
+        let mut queue = Queue::new();
+
+        queue.restore(resumption(vec![kept(1)], vec![0], 0, false));
+
+        let replaced = queue.heard().map(|held| held.item.id);
+
+        queue.restore(resumption(vec![kept(2)], vec![0], 0, false));
+
+        let resumed = queue.heard().map(|held| held.item.id);
+
+        assert!(replaced.is_some() && resumed.is_some());
+        assert_ne!(
+            resumed, replaced,
+            "the resumed row took the id of the row it replaced, so a follower keyed on it sees no change"
+        );
+        assert_eq!(queue.ids.taken, held_ids(&queue));
+    }
+
+    #[test]
+    fn a_row_loaded_again_as_it_was_keeps_its_id_and_a_stranger_carrying_a_replaced_one_does_not() {
+        let mut queue = loaded(2, 0);
+
+        queue.load(vec![item(2), minted_for("stranger", 1)], 0);
+
+        let rows = held_rows(&queue);
+
+        assert_eq!(
+            rows[0].id.get(),
+            2,
+            "a row loaded again as it was lost its id"
+        );
+        assert_ne!(
+            rows[1].id.get(),
+            1,
+            "a stranger took the id a replaced row held"
+        );
+        assert_ne!(rows[1].id.get(), 2);
+    }
+
+    #[test]
+    fn a_resumed_row_naming_the_id_it_already_had_keeps_it() {
+        let mut queue = Queue::new();
+        let held = |number: u64| Resumable {
+            held: TrackId::new(number).ok(),
+            ..kept(number)
+        };
+
+        queue.restore(resumption(vec![held(1), held(2)], vec![0, 1], 0, false));
+        queue.restore(resumption(vec![held(2), held(1)], vec![0, 1], 0, false));
+
+        let ids: Vec<u64> = held_rows(&queue).iter().map(|item| item.id.get()).collect();
+
+        assert_eq!(ids, vec![2, 1]);
     }
 
     #[test]
