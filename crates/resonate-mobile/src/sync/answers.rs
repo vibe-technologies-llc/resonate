@@ -25,7 +25,7 @@ use crate::{
 
 const NEARLY_THE_SAME_MILLISECOND: i64 = 1;
 const ANSWER_ROW: &str = "answer_row";
-const LEARNT_AT: &str = "coalesce(s.measured_alone, s.studied)";
+const LEARNT_AT: &str = "COALESCE(s.measured_alone, s.studied)";
 
 struct Alike {
     id: u64,
