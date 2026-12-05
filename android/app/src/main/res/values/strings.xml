@@ -686,6 +686,11 @@
     <string name="lyrics_earlier">Earlier: the words come a tenth of a second sooner, for lyrics that run late. Kept for this song.</string>
     <string name="lyrics_later">Later: the words come a tenth of a second later, for lyrics that run early. Kept for this song.</string>
     <string name="lyrics_as_written">Put the words back on the lyrics\' own timing</string>
+    <string name="sing_along">Sing along</string>
+    <string name="sing_along_mono">A mono song has no centre to take the voice from</string>
+    <string name="sing_along_surround">A surround song is played as it is</string>
+    <string name="sing_along_not_stereo">Only a stereo output can sing along</string>
+    <string name="sing_along_untouched">This stream reaches the device untouched</string>
     <string name="lyrics_save">Save the lyrics</string>
     <string name="lyrics_save_beside">Beside the song</string>
     <string name="lyrics_save_over">Over a sheet already there</string>

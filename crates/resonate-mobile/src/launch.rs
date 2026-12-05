@@ -151,6 +151,7 @@ impl MobilePlayer {
         }
         watching::keep(&this, ZoneId::FIRST);
         this.restore_zones(&kept, carried_over)?;
+        this.restore_sing_along()?;
         Ok(this)
     }
 }

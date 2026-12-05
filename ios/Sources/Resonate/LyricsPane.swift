@@ -70,6 +70,7 @@ struct LyricsPane: View {
                 }
             }
         }
+        .overlay(alignment: .topTrailing) { singAlong }
         .task(id: track?.id) {
             if let track, !track.isServed { features.loadLyrics(track.id) }
         }
@@ -86,6 +87,12 @@ struct LyricsPane: View {
         .onDisappear {
             visible = false
             stage?.rest()
+        }
+    }
+
+    @ViewBuilder private var singAlong: some View {
+        if let track, !track.isServed, track.id == library.playingTrack?.id {
+            SingAlongControl(compact: compact)
         }
     }
 

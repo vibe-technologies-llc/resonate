@@ -594,6 +594,22 @@ the catalog holds no words for is kept `Wordless`, so its frames ask SQLite once
 fails is not kept: the frame is unlit for that call and the next frame asks again
 (`a_failed_reread_is_asked_again_by_the_next_frame`).
 
+**A zone sings along on its own** (`singing.rs`, `audio.md`'s *A zone sings along*). `set_sing_along(on)`
+sends `Command::SetSingAlong` to the zone shown and keeps the choice in the catalog's `zones` row
+(the `ZONES_KEEP_WHETHER_THEY_SING_ALONG` step: `sing_along`, 0 or 1, none by default), upserting the
+row as `keep_volume` does without touching its name, route or volume (`keep_sing_along`), so the first
+zone, which has no row until something is given, gets one. `MobilePlayer::new` sends it again to each
+zone that kept it once every kept zone is open (`restore_sing_along`, `zones_singing_along`), since
+`OutputSettings::applied_to` carries none of it; a zone added later starts off. The snapshot publishes
+the shown zone's `SingAlongState` as `sing_along` (what was chosen), `sing_along_heard` and
+`sing_along_refused`, a `SingAlongRefusal` (`MonoSource`, `SurroundSource`, `OutputNotStereo`,
+`ReachesTheDeviceUntouched`) the phone words from its own resources, as the desktop's pane words
+`SingAlongRefused`; the boundary makes no sentence of it
+(`a_zone_sings_along_on_its_own_and_the_choice_is_published_for_the_zone_shown`,
+`a_zone_that_sang_along_sings_along_again_after_a_relaunch_and_one_that_did_not_does_not`,
+`a_catalog_of_before_zones_kept_a_zone_sing_nothing_along`,
+`every_reason_the_engine_gives_is_a_reason_the_phones_can_word`).
+
 ## Saving lyrics beside a song or into its tags
 
 `saving_lyrics.rs` is the desktop's *Save the lyrics* and `tag --lyrics` at the boundary, both

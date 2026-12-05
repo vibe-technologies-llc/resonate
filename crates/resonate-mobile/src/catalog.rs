@@ -425,7 +425,12 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     RECORDINGS_ARE_KEYED_BY_THE_WORDS_OF_THEIR_NAMES,
     PEAKS_MEASURED_IN_PLAYING_ARE_KEPT,
     STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC,
+    ZONES_KEEP_WHETHER_THEY_SING_ALONG,
 ];
+
+pub(crate) const ZONES_KEEP_WHETHER_THEY_SING_ALONG: &str = "
+ALTER TABLE zones ADD COLUMN sing_along INTEGER NOT NULL DEFAULT 0 CHECK (sing_along IN (0, 1));
+";
 
 pub(crate) const STUDIES_KEEP_THE_FEEL_OF_THE_MUSIC: &str = "
 ALTER TABLE studies ADD COLUMN felt_under INTEGER;
@@ -2474,6 +2479,54 @@ mod tests {
 
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].volume, Volume::MAX);
+        assert!(refused.is_err());
+
+        drop(opened);
+
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_catalog_of_before_zones_kept_a_zone_sing_nothing_along() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!("resonate-mobile-singing-{unique}.sqlite"));
+        let connection = Connection::open(&path).expect("a database");
+
+        connection
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("the fold");
+        refolding_on(&connection).expect("the refold");
+        for step in &MIGRATIONS[..laid_before(ZONES_KEEP_WHETHER_THEY_SING_ALONG)] {
+            connection.execute_batch(step).expect("an earlier version");
+        }
+        connection
+            .execute_batch("INSERT INTO zones (id, name, route) VALUES (2, 'Kitchen', '')")
+            .expect("a zone of before");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                u32::try_from(laid_before(ZONES_KEEP_WHETHER_THEY_SING_ALONG)).expect("a count"),
+            )
+            .expect("its stamp");
+        drop(connection);
+
+        let opened = Catalog::open(&path).expect("migrated");
+        let refused = opened
+            .0
+            .lock()
+            .execute("UPDATE zones SET sing_along = 2", []);
+
+        assert_eq!(opened.kept_zones().expect("the zones").len(), 1);
+        assert_eq!(opened.zones_singing_along().expect("none"), Vec::new());
         assert!(refused.is_err());
 
         drop(opened);

@@ -686,6 +686,11 @@
     <string name="lyrics_earlier">Plus tôt : les mots viennent un dixième de seconde plus tôt, pour les paroles qui tournent en retard.</string>
     <string name="lyrics_later">Plus tard : les mots viennent un dixième de seconde plus tard, pour les paroles qui courent tôt.</string>
     <string name="lyrics_as_written">Remettez les mots sur le timing des paroles</string>
+    <string name="sing_along">Karaoké</string>
+    <string name="sing_along_mono">Un morceau mono n’a pas de centre d’où retirer la voix</string>
+    <string name="sing_along_surround">Un morceau surround est joué tel quel</string>
+    <string name="sing_along_not_stereo">Seule une sortie stéréo peut passer en karaoké</string>
+    <string name="sing_along_untouched">Ce flux atteint l’appareil intact</string>
     <string name="lyrics_save">Enregistrer les paroles</string>
     <string name="lyrics_save_beside">A côté de la chanson</string>
     <string name="lyrics_save_over">Sur un drap déjà là-bas</string>

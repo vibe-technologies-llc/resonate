@@ -642,6 +642,12 @@
 "lyrics.saved.into-tags" = "Enregistré les paroles dans les étiquettes de la chanson";
 "lyrics.saved.outranked" = "Une feuille lyrique plus riche à côté de la chanson est lue avant ces paroles, donc rien n’a été écrit";
 "lyrics.saved.stands" = "Une feuille lyrique se tient déjà à côté de la chanson, donc elle a été laissée seule : choisissez Sur une feuille déjà là pour la remplacer";
+"lyrics.sing-along" = "Karaoké";
+"lyrics.sing-along.hint" = "Retire la voix au centre d’un morceau stéréo en gardant les graves, pour chanter par-dessus. Gardé pour cette zone.";
+"lyrics.sing-along.mono" = "Un morceau mono n’a pas de centre d’où retirer la voix";
+"lyrics.sing-along.not-stereo" = "Seule une sortie stéréo peut passer en karaoké";
+"lyrics.sing-along.surround" = "Un morceau surround est joué tel quel";
+"lyrics.sing-along.untouched" = "Ce flux atteint l’appareil intact";
 "lyrics.streamed.description" = "Les chansons sont conservées dans votre bibliothèque.";
 "lyrics.streamed.title" = "Pas de mots pour une chanson en streaming";
 "lyrics.timing.from" = "%@, de %@";

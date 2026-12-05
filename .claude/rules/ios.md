@@ -1907,6 +1907,18 @@ and rests the field (`FieldRest.tucking`), as a mode change does. Laying the pan
 height every frame threw its layout away and redirected the glide each frame, so neither an
 animated height nor a resize is used.
 
+**The pane carries a *Sing along* pill for the song playing** (`SingAlongControl`, `SingAlongControl.swift`,
+an overlay at the pane's top trailing corner in both the compact pane of Now Playing and the Lyrics
+page, drawn only for a song that is the one playing and not served, so no layout of the transport area
+or the tuck moves for it). It is a glass capsule button (tinted worn when on, a checkmark added under
+*Differentiate Without Color*, `isToggle` with *On* or *Off* as its value) that reads the shown zone's
+`sing_along` from the snapshot (`Snapshot.singingAlong`, `SingingAlong`, in `ResonateLogic`) and presses
+`setSingAlong` through `Library.request`, so it shows what the engine published and keeps no state of
+its own. A refusal (`SingAlongRefusal`, worded by `SingAlongRefusal.words` from the `lyrics.sing-along.*`
+strings) is said beneath it and is the button's hint, and the pill stays pressable, so a choice made
+on a mono song can still be turned off (`SingingAlongTests`). The boundary keeps the choice per zone
+(`mobile.md`'s *Lyrics*).
+
 **A song is given lyrics by hand** (`LyricWriter`, `ToolViews.swift`): the Lyrics page's *No
 lyrics* state offers *Add lyrics…* and its toolbar menu (*Refresh* while online, then *Add
 lyrics…*) opens the same sheet: a monospaced editor with a

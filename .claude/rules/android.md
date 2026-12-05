@@ -674,6 +674,15 @@ each line's words by their UTF-16 ranges, the edges faded. A drag pauses followi
 and offers *Follow lyrics*; tapping a timed line seeks. Blur is dropped where animations are off
 (`ANIMATOR_DURATION_SCALE` zero) or TalkBack is exploring (`rememberCalm`). A pane with no lyrics scrolls its empty state (`NoLyrics`), since large text makes it taller than the room above the controls and an unscrolled column squeezes its last child, the button; `EmptyState` itself cannot scroll, as many callers put it in a `LazyColumn` item.
 
+**The player's lyrics pane carries the *Sing along* switch** (`SingAlongSwitch`, `SingAlong.kt`, under
+`LyricsView` in `LyricsPane`): a row with a Material switch, toggled as one `Role.Switch` target, that reads the
+shown zone's `sing_along` from the snapshot (`singingAlong`, through `snapshotPart`) and presses
+`setSingAlong` through `LibraryRepository.request`, so the switch shows what the engine published, never
+a state of its own. A refusal (`SingAlongRefusal`, worded by `words` into `sing_along_mono`,
+`sing_along_surround`, `sing_along_not_stereo` and `sing_along_untouched`) is said beneath it while the
+switch stays pressable, so a choice made on a mono song can still be turned off
+(`SingAlongWordsTest`). The choice is kept per zone by the boundary (`mobile.md`'s *Lyrics*).
+
 **The equaliser is one page, the curve drawn and shaped where it is drawn, the phones' shared page**
 (`EqualiserScreen`, `eq.md`'s *The phones*): the boundary's parametric curve, any number of bands up to
 32, through core's `Profile` and the engine's `Equalisation` fallback. The engine holds one curve at a

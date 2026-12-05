@@ -96,7 +96,10 @@ private const val RESTING_SCALE = 0.94f
 
 @Composable
 fun LyricsPane(track: Track, modifier: Modifier = Modifier) {
-    LyricsView(track, MaterialTheme.typography.headlineSmall, modifier)
+    Column(modifier) {
+        LyricsView(track, MaterialTheme.typography.headlineSmall, Modifier.weight(1f).fillMaxWidth())
+        SingAlongSwitch()
+    }
 }
 
 @Composable

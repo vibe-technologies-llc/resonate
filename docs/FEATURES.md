@@ -16,10 +16,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   (`Command::Loop`) and the catalog keeps a place in a song (`Library::add_bookmark`), and the
   desktop offers both on the seek bar and what plays, but the Android boundary passes neither and
   the Compose player draws no loop on its seek bar nor any list of bookmarks
-- [M · 0.20.0] The phones cannot sing along: the engine cancels the centre of a stereo song
-  (`Command::SetSingAlong`) and publishes why it would not (`SingAlongState`), and the desktop
-  switches it from the lyrics pane, but the Android boundary passes neither and the Compose lyrics
-  screen draws no switch
 - [M · blocked: hardware] Android offers no DoP: a marked stream needs the USB bit-perfect mixer at a
   32-bit word (Oboe-rs has no packed 24-bit one) and a DAC that decodes it to prove the markers
   arrive untouched
@@ -36,9 +32,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [M · 0.20.0] The phones have no A-B loop and no bookmarks: the engine and the catalog hold both
   and the desktop offers them, but the iOS boundary passes neither and the SwiftUI player draws no
   loop on its seek bar nor any list of bookmarks
-- [M · 0.20.0] The phones cannot sing along: the engine cancels the centre of a stereo song and
-  says why it would not, and the desktop switches it from the lyrics pane, but the iOS boundary
-  passes neither and the SwiftUI lyrics view draws no switch
 - [L · blocked: xtool] The iOS icon has no appearance variants of its own: Dark, Clear and Tinted
   come from a compiled `Assets.car` (an `AppIcon` set with dark and tinted renditions, or an Icon
   Composer `.icon`, whichever `actool` compiles, which only Xcode has), and xtool 1.24 turns

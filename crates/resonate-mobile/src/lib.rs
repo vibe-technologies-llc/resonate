@@ -60,6 +60,7 @@ mod search;
 mod search_parity;
 mod served;
 mod sharing;
+mod singing;
 mod sounding;
 mod spotify;
 mod stamp;
@@ -321,6 +322,12 @@ pub struct Snapshot {
     pub zones_revision: u64,
     #[uniffi(default)]
     pub heard_elsewhere: Option<HeardElsewhere>,
+    #[uniffi(default)]
+    pub sing_along: bool,
+    #[uniffi(default)]
+    pub sing_along_heard: bool,
+    #[uniffi(default)]
+    pub sing_along_refused: Option<singing::SingAlongRefusal>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -669,6 +676,9 @@ impl MobilePlayer {
             zone: zone.get(),
             zones_revision,
             heard_elsewhere: self.heard_elsewhere(zone),
+            sing_along: state.sing_along.chosen,
+            sing_along_heard: state.sing_along.heard,
+            sing_along_refused: state.sing_along.refused.map(Into::into),
         })
     }
 
