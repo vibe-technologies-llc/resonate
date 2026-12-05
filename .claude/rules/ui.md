@@ -2028,8 +2028,17 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
 - **An empty opened playlist says why and offers the way out** (*Add songs* for a list, *Edit search*
   for a saved query matching nothing; a narrowed playlist says the search matched nothing in it).
 - **The speed control sits beside the sleep control and opens a `Menu`** (`speed_button`,
-  `speed_menu`): the nine `Speed::STEPS` as checked choices, then *Keep the pitch* and *Pitch
-  follows the speed*. At 1× it is a muted glyph (`Icon::Speed`); at another speed the glyph and its
+  `speed_menu`): the seven `Speed::PRESETS` (0.5× to 2× by quarters) as checked choices, then
+  *Custom speed*, a rail (`Handle::Speed`, `Menu::slides_the_speed`, drawn by
+  `RootView::custom_speed`) from 0.5× to 2× in twentieths (`speed_along`, `share_of`,
+  `CUSTOM_SPEED_STEP`) with its reading beside its name, then *Keep the pitch* and *Pitch follows
+  the speed*. The rail previews while held and sets the speed on release, as the seek rail
+  seeks, so a drag reaches the engine once and not on every move; its keys and a
+  reader's value set it at once (`speed_stepped`). `RootView::set_a_custom_speed` rebuilds the
+  open menu around the speed set, so the menu stays and its checks follow. The rail is no row the
+  menu's keys step through (`Entry::is_reachable`); the menu's own ground follows a drag that
+  leaves the rail (`RootView::drag`), since it stands over the window's drag surface. *Play
+  faster* and *Play slower* still step through the nine `Speed::STEPS`. At 1× it is a muted glyph (`Icon::Speed`); at another speed the glyph and its
   reading (`format::speed`: *1.5×*, *0.75×*, the region's decimal mark, `theme::speed_reading`
   wide, weighed by `StatusWidths::speed_reading`) in the accent. Where `SpeedState::held` says a
   speed would not be heard (a party, an audition, a DoP stream) it is drawn faint, opens nothing

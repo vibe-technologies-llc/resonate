@@ -431,6 +431,7 @@ impl RootView {
                 seek: Rail::default(),
                 seek_pointed: None,
                 volume: Rail::default(),
+                speed: Rail::default(),
                 grabbed: None,
                 volume_settled: Task::ready(()),
                 volume_unkept: None,

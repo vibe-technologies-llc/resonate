@@ -2746,6 +2746,54 @@ mod tests {
     }
 
     #[gpui::test]
+    fn the_speed_menu_offers_the_basic_speeds_and_a_custom_rail_whose_speed_is_kept(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let files = [folder.tone("one.wav", 5)];
+        let mut driven = Driven::opened_in(cx, catalog(), &folder);
+
+        let recorded = recording_what_is_stored(&mut driven);
+
+        driven.play(&files);
+
+        assert!(tabbed_onto(&mut driven, "speed"));
+
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+
+        let presets: Vec<String> = resonate_core::Speed::PRESETS
+            .into_iter()
+            .map(crate::format::speed)
+            .collect();
+        let labels = driven.read(|root, _| root.menu.as_ref().map(Menu::labels));
+        let labels = labels.expect("enter opened no menu on the speed control");
+
+        assert_eq!(labels[..presets.len()], presets[..]);
+        assert!(
+            labels
+                .iter()
+                .any(|label| label == words::transport::custom_speed())
+        );
+        assert!(driven.read(|root, _| root.menu.as_ref().is_some_and(Menu::slides)));
+
+        let custom = resonate_core::Speed::from_hundredths(135).expect("a speed in range");
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| root.set_a_custom_speed(custom, cx));
+        });
+        driven.until(|root, cx| root.player.read(cx).state().speed.chosen.speed == custom);
+        stored_through_the_writer(&mut driven, &recorded);
+
+        assert!(
+            driven.read(|root, _| root.menu.as_ref().is_some_and(Menu::slides)),
+            "the speed menu closed under the custom rail"
+        );
+        assert_eq!(speeds_stored(&recorded), vec![custom]);
+    }
+
+    #[gpui::test]
     fn a_speed_chosen_in_a_second_zone_is_never_kept_as_the_first_zones(cx: &mut TestAppContext) {
         let mut driven = Driven::open(cx, catalog());
 

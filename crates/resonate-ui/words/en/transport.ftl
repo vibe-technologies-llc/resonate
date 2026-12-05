@@ -60,3 +60,4 @@ speed-at = Playback speed: { $speed }
 speed-held = Playback speed is held at normal here
 pitch-kept = Keep the pitch
 pitch-tape = Pitch follows the speed
+custom-speed = Custom speed

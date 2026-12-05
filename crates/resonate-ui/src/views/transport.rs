@@ -37,7 +37,7 @@ use crate::{
         looping::LoopDrawn,
         menu::{self, Called, Menu},
         reorder::{self, LiftedTo},
-        root::{Magnified, cover_rounding},
+        root::{Magnified, cover_rounding, share_of, speed_along},
         slider::{Handle, Pointed},
         spoken::{self, Reading, Spoken},
     },
@@ -632,6 +632,44 @@ impl RootView {
         );
 
         menu::opens_a_menu(control, move |_, at, _| speed_menu(at, chosen), cx)
+    }
+
+    pub(crate) fn custom_speed(&self, label: &SharedString, cx: &mut Context<Self>) -> AnyElement {
+        let chosen = self.speed_now(cx).chosen.speed;
+        let shown = self
+            .grabbed_fraction(Handle::Speed)
+            .map_or(chosen, speed_along);
+        let reading = format::speed(shown);
+
+        let said = spoken::listening().then(|| Reading {
+            share: share_of(shown),
+            said: SharedString::from(reading.clone()),
+        });
+
+        div()
+            .flex()
+            .flex_col()
+            .px_2()
+            .pt_1()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .text_size(px(theme::text_sm()))
+                    .text_color(rgb(theme::muted()))
+                    .child(label.clone())
+                    .child(kit::figure(reading).text_color(rgb(theme::text()))),
+            )
+            .child(div().flex().w_full().child(self.rail(
+                Handle::Speed,
+                share_of(shown),
+                None,
+                None,
+                said,
+                cx,
+            )))
+            .into_any_element()
     }
 
     pub(crate) fn queued_row(
@@ -1829,18 +1867,21 @@ fn sleep_menu(at: Point<Pixels>, sleeping: Option<Asleep>) -> Menu {
         })
 }
 
-fn speed_menu(at: Point<Pixels>, chosen: PlaybackSpeed) -> Menu {
+pub(crate) fn speed_menu(at: Point<Pixels>, chosen: PlaybackSpeed) -> Menu {
     let mut menu = Menu::at(at);
 
-    for step in Speed::STEPS {
+    for preset in Speed::PRESETS {
         menu = menu.chooses(
-            format::speed(step),
-            chosen.speed == step,
-            move |this, _, cx| this.set_speed(step, cx),
+            format::speed(preset),
+            chosen.speed == preset,
+            move |this, _, cx| this.set_speed(preset, cx),
         );
     }
 
-    menu = menu.apart();
+    menu = menu
+        .apart()
+        .slides_the_speed(words::transport::custom_speed())
+        .apart();
     for pitch in SpeedPitch::ALL {
         menu = menu.chooses(pitched(pitch), chosen.pitch == pitch, move |this, _, cx| {
             this.set_speed_pitch(pitch, cx);

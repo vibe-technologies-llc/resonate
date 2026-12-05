@@ -60,3 +60,4 @@ speed-at = Vitesse de lecture : { $speed }
 speed-held = La vitesse de lecture reste normale ici
 pitch-kept = Garder la hauteur
 pitch-tape = La hauteur suit la vitesse
+custom-speed = Vitesse personnalisée

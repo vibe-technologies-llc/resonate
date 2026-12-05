@@ -10,8 +10,8 @@ use std::{
 
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, Div, ElementId, Global, MouseButton,
-    MouseDownEvent, Pixels, Point, Role, SharedString, Size, Stateful, Task, Window, anchored,
-    canvas, deferred, div, point, prelude::*, px, rgb,
+    MouseDownEvent, MouseMoveEvent, Pixels, Point, Role, SharedString, Size, Stateful, Task,
+    Window, anchored, canvas, deferred, div, point, prelude::*, px, rgb,
 };
 use resonate_core::{AlbumId, ArtistId, FrameSpan, MediaLocation, PlaylistId, TrackId, titles};
 use resonate_engine::Placement;
@@ -145,11 +145,16 @@ enum Takes {
         entries: Rc<[Entry]>,
         drawn: Rc<Cell<Bounds<Pixels>>>,
     },
+    SlidesTheSpeed,
 }
 
 impl Entry {
     const fn is_apart(&self) -> bool {
         matches!(self.takes, Takes::Nothing)
+    }
+
+    const fn is_reachable(&self) -> bool {
+        matches!(self.takes, Takes::Press(_) | Takes::Opens { .. })
     }
 }
 
@@ -164,7 +169,7 @@ fn stepped(entries: &[Entry], reached: Option<usize>, step: isize) -> Option<usi
     let taking: Vec<usize> = entries
         .iter()
         .enumerate()
-        .filter(|(_, entry)| !entry.is_apart())
+        .filter(|(_, entry)| entry.is_reachable())
         .map(|(at, _)| at)
         .collect();
     let last = taking.len().checked_sub(1)?;
@@ -257,6 +262,27 @@ impl Menu {
 
     pub(crate) const fn awaited(&self) -> Option<Awaited> {
         self.awaiting
+    }
+
+    pub(crate) const fn at_where_opened(&self) -> Point<Pixels> {
+        self.at
+    }
+
+    pub(crate) fn slides(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|entry| matches!(entry.takes, Takes::SlidesTheSpeed))
+    }
+
+    pub(crate) fn slides_the_speed(mut self, label: impl Into<SharedString>) -> Self {
+        self.entries.push(Entry {
+            icon: None,
+            label: label.into(),
+            key: None,
+            chosen: None,
+            takes: Takes::SlidesTheSpeed,
+        });
+        self
     }
 
     pub(crate) fn opened_on(mut self, owner: Option<ElementId>) -> Self {
@@ -623,7 +649,7 @@ impl RootView {
         let entries = menu
             .entries
             .iter()
-            .filter(|entry| !entry.is_apart())
+            .filter(|entry| entry.is_reachable())
             .count();
         let mut panel = menu_panel("menu").track_focus(&self.menu_focus);
 
@@ -632,6 +658,8 @@ impl RootView {
         for (at, entry) in menu.entries.iter().enumerate() {
             panel = panel.child(if entry.is_apart() {
                 apart().into_any_element()
+            } else if matches!(entry.takes, Takes::SlidesTheSpeed) {
+                self.custom_speed(&entry.label, cx)
             } else {
                 offered += 1;
                 self.menu_entry(
@@ -652,6 +680,11 @@ impl RootView {
                 .absolute()
                 .inset_0()
                 .occlude()
+                .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                    if event.pressed_button.is_some() {
+                        this.drag(event.position, event.modifiers, cx);
+                    }
+                }))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _: &MouseDownEvent, _, cx| {

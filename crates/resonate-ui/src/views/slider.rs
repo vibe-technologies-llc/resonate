@@ -16,7 +16,7 @@ use crate::{
         kit::{self, Found as _},
         looping::LoopDrawn,
         menu,
-        root::VOLUME_STEP,
+        root::{VOLUME_STEP, share_of, speed_along, speed_stepped},
         spoken::{self, Reading, Spoken},
     },
     words,
@@ -30,6 +30,7 @@ const LOOP_BAND_SEEN_THROUGH: f32 = 0.35;
 pub(crate) enum Handle {
     Seek,
     Volume,
+    Speed,
 }
 
 impl Handle {
@@ -37,12 +38,13 @@ impl Handle {
         match self {
             Self::Seek => "seek",
             Self::Volume => "volume",
+            Self::Speed => "custom-speed",
         }
     }
 
     fn track_width(self) -> Length {
         match self {
-            Self::Seek => relative(1.0).into(),
+            Self::Seek | Self::Speed => relative(1.0).into(),
             Self::Volume => theme::width(halves_on_whole_pixels(theme::volume_width())).into(),
         }
     }
@@ -51,17 +53,19 @@ impl Handle {
         match self {
             Self::Seek => words::slider::position(),
             Self::Volume => words::slider::volume(),
+            Self::Speed => words::slider::speed(),
         }
     }
 
     const fn fills_its_row(self) -> bool {
-        matches!(self, Self::Seek)
+        matches!(self, Self::Seek | Self::Speed)
     }
 }
 
 fn snapped_by(handle: Handle, snaps: bool, fraction: f32) -> f32 {
     match handle {
         Handle::Volume if snaps => snapped_to_steps(fraction, VOLUME_STEP),
+        Handle::Speed => share_of(speed_along(fraction)),
         Handle::Volume | Handle::Seek => fraction,
     }
 }
@@ -126,6 +130,7 @@ impl RootView {
         match handle {
             Handle::Seek => &self.rails.seek,
             Handle::Volume => &self.rails.volume,
+            Handle::Speed => &self.rails.speed,
         }
     }
 
@@ -155,7 +160,7 @@ impl RootView {
         self.dragged(handle, fraction, cx);
     }
 
-    fn drag(&mut self, at: Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) {
+    pub(crate) fn drag(&mut self, at: Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) {
         let Some(grab) = self.rails.grabbed else {
             return;
         };
@@ -184,6 +189,9 @@ impl RootView {
         if grab.seeks_still(playing) {
             self.seek_to(grab.fraction, cx);
         }
+        if grab.handle == Handle::Speed {
+            self.set_a_custom_speed(speed_along(grab.fraction), cx);
+        }
         cx.notify();
     }
 
@@ -194,7 +202,7 @@ impl RootView {
 
     fn dragged(&mut self, handle: Handle, fraction: f32, cx: &mut Context<Self>) {
         match handle {
-            Handle::Seek => {}
+            Handle::Seek | Handle::Speed => {}
             Handle::Volume => self.set_volume(fraction, cx),
         }
         cx.notify();
@@ -247,6 +255,7 @@ impl RootView {
         match handle {
             Handle::Seek => self.seek_to(share, cx),
             Handle::Volume => self.set_volume(share, cx),
+            Handle::Speed => self.set_a_custom_speed(speed_along(share), cx),
         }
         cx.notify();
     }
@@ -259,6 +268,11 @@ impl RootView {
         match handle {
             Handle::Seek => self.seek_by(sign * seek_step(), cx),
             Handle::Volume => self.volume_by(sign as f32 * VOLUME_STEP, cx),
+            Handle::Speed => {
+                let chosen = self.speed_now(cx).chosen.speed;
+
+                self.set_a_custom_speed(speed_stepped(chosen, toward == Toward::On), cx);
+            }
         }
     }
 

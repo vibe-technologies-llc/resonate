@@ -20,12 +20,31 @@ impl Speed {
         Self(175),
         Self(200),
     ];
+    pub const PRESETS: [Self; 7] = [
+        Self(50),
+        Self(75),
+        Self(100),
+        Self(125),
+        Self(150),
+        Self(175),
+        Self(200),
+    ];
 
     pub const fn from_hundredths(hundredths: u16) -> Option<Self> {
         if hundredths < Self::SLOWEST.0 || hundredths > Self::FASTEST.0 {
             return None;
         }
         Some(Self(hundredths))
+    }
+
+    pub const fn clamped(hundredths: u16) -> Self {
+        if hundredths < Self::SLOWEST.0 {
+            Self::SLOWEST
+        } else if hundredths > Self::FASTEST.0 {
+            Self::FASTEST
+        } else {
+            Self(hundredths)
+        }
     }
 
     pub fn from_rate(rate: f64) -> Option<Self> {
@@ -124,6 +143,19 @@ impl PlaybackSpeed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_presets_are_steps_and_a_hundredths_past_either_end_is_held_to_it() {
+        assert!(
+            Speed::PRESETS
+                .iter()
+                .all(|preset| Speed::STEPS.contains(preset))
+        );
+        assert!(Speed::PRESETS.contains(&Speed::NORMAL));
+        assert_eq!(Speed::clamped(10), Speed::SLOWEST);
+        assert_eq!(Speed::clamped(500), Speed::FASTEST);
+        assert_eq!(Speed::clamped(135).hundredths(), 135);
+    }
 
     #[test]
     fn a_speed_is_held_to_half_to_twice_and_read_to_the_hundredth() {

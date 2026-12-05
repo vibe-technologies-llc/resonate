@@ -1219,8 +1219,8 @@ refused outside 0.5 to 2 as `Error::SpeedOutOfRange`, and `set_pitch_follows_spe
 `SpeedPitch::Tape` or `Kept`; both send to the zone shown (`Command::SetSpeed`, `SetSpeedPitch`) and
 keep the choice at once (`Catalog::keep_speed`, under the zone's `Keeping` lock and only while the
 zone is listed, as `select_zone_output` keeps its route), so a speed outlives the next start as
-the desktop's `speed` key does. `speed_steps()` is `Speed::STEPS`' rates, the desktop's nine, so a
-front end never keeps its own list. The catalog's step 48 (`ZONES_KEEP_THEIR_SPEED`) gave `zones` a
+the desktop's `speed` key does. `speed_steps()` is `Speed::STEPS`' rates, the nine the desktop steps
+faster and slower through, so a front end never keeps its own list. The catalog's step 48 (`ZONES_KEEP_THEIR_SPEED`) gave `zones` a
 `speed` in hundredths (50 to 200, 100 by default) and a `pitch` (0 kept, 1 as a tape, `KeptSpeed`);
 `MobilePlayer::new` starts the first zone's engine at it (`first_zones_speed`) and `zone_opened`
 opens each later zone at its row's (`Opening::speed`)
