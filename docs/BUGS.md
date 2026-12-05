@@ -21,6 +21,12 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Search
 
 ## Sync
+- [S · 0.20.0] A party guest turned out sometimes never reads as turned out: about one run in six
+  of `a_guest_turned_out_of_the_room_is_streamed_nothing_more` waits out its 15 s for
+  `PartyReach::Ended` (the passing runs take 0.4 s or 5.4 s, so something on the way waits about
+  5 s), before and after the party fixes of 0.20.0 alike; the host's `Kick` reaches the server
+  (`Rooms::kick` sends `RoomNotice::Ended`), so the guest's `RoomEnded` is lost or read as a
+  connection lost on some runs
 
 ## Equaliser
 
