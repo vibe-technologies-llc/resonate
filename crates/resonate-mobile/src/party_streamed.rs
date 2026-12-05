@@ -117,6 +117,10 @@ impl Streamed {
     }
 
     fn studied_once_whole(&self, streamed: &PartyStreamed) -> Option<Measure> {
+        if streamed.held_in_part() {
+            return Some(Measure::Unmeasurable);
+        }
+
         while !streamed.arrived_whole_within(WHOLE_LOOKED_FOR_EVERY) {
             if streamed.let_go() || self.has_ended() {
                 return None;

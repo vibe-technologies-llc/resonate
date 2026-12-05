@@ -18,10 +18,11 @@ use resonate_server::{Limits, Server, Store};
 use resonate_sync::{
     DeviceId, Incoming, Outgoing, SpaceId, Token, connect,
     party::{
-        A_READ_WAITS_AT_MOST, Going, HANDED_OVER_WITHIN, LINES_A_PERSON_SAYS_AT_MOST, Mine, Party,
-        PartyChat, PartyCut, PartyFetched, PartyFinder, PartyHanding, PartyNow, PartyOpened,
-        PartyReach, PartyReaction, PartySeat, PartyServed, PartySettings, PartySong, PartyStreamed,
-        PartyWantingASong, SeatHeard, SeatTakenUp, Standing, TIME_TOLD_EVERY,
+        A_READ_WAITS_AT_MOST, Going, HANDED_OVER_WITHIN, LARGEST_SONG_STREAMED,
+        LINES_A_PERSON_SAYS_AT_MOST, Mine, Party, PartyChat, PartyCut, PartyFetched, PartyFinder,
+        PartyHanding, PartyNow, PartyOpened, PartyReach, PartyReaction, PartySeat, PartyServed,
+        PartySettings, PartySong, PartyStreamed, PartyWantingASong, SeatHeard, SeatTakenUp,
+        Standing, TIME_TOLD_EVERY,
     },
     to_the_web, web_address,
     wire::{FromServer, PROTOCOL_VERSION, Refusal, SpaceAsked, ToServer},
@@ -2770,6 +2771,93 @@ async fn a_cut_is_streamed_as_its_whole_file_with_the_span_to_play_and_two_cuts_
         "the second cut of one file fetched its bytes again"
     );
     assert_eq!((two.row(), two.size()), (2, 900_000));
+}
+
+struct AnImage {
+    size: u64,
+    cut: PartyCut,
+}
+
+impl AnImage {
+    fn byte_at(at: u64) -> u8 {
+        (at.wrapping_mul(31) >> 3) as u8
+    }
+
+    fn bytes(from: u64, length: usize) -> Vec<u8> {
+        (from..from + u64::try_from(length).expect("a length"))
+            .map(Self::byte_at)
+            .collect()
+    }
+}
+
+impl PartyServed for AnImage {
+    fn size(&self) -> std::io::Result<u64> {
+        Ok(self.size)
+    }
+
+    fn extension(&self) -> Option<String> {
+        Some("flac".to_owned())
+    }
+
+    fn read_at(&self, offset: u64, into: &mut [u8]) -> std::io::Result<usize> {
+        let taken = into
+            .len()
+            .min(usize::try_from(self.size.saturating_sub(offset)).expect("a length"));
+
+        into[..taken].copy_from_slice(&Self::bytes(offset, taken));
+        Ok(taken)
+    }
+
+    fn cut(&self) -> Option<PartyCut> {
+        Some(self.cut)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cut_of_an_image_past_the_largest_song_streamed_is_held_in_part_around_where_it_is_read()
+{
+    let server = hosted(Limits::default()).await;
+    let size = LARGEST_SONG_STREAMED + 48 * 1024 * 1024;
+    let cut = PartyCut {
+        file: 81,
+        span: FrameSpan::between(Frames(44_100 * 2_400), Frames(44_100 * 2_700)),
+    };
+
+    let songs: Songs = Arc::new(vec![(
+        1,
+        Arc::new(AnImage { size, cut }) as Arc<dyn PartyServed>,
+    )]);
+
+    let (_host, guest) = a_guest_of(server, songs).await;
+    let streamed = streamed_within(&guest, 1, ANSWERS_WITHIN)
+        .await
+        .expect("the cut of a large image is streamed");
+    let reading = streamed.clone();
+    let tail_at = size - 300_000;
+
+    let (head, tail) = tokio::task::spawn_blocking(move || {
+        let mut reader = reading.reader();
+        let mut head = vec![0; 70_000];
+        let mut tail = vec![0; 70_000];
+
+        reader.read_exact(&mut head).expect("the head read");
+        reader.seek(SeekFrom::Start(tail_at)).expect("sought");
+        reader.read_exact(&mut tail).expect("the tail read");
+        (head, tail)
+    })
+    .await
+    .expect("read");
+
+    assert_eq!(streamed.size(), size);
+    assert_eq!(streamed.span(), Some(cut.span));
+    assert!(streamed.held_in_part());
+    assert!(!streamed.whole());
+    assert!(!streamed.arrived_whole_within(Duration::ZERO));
+    assert!(head == AnImage::bytes(0, head.len()), "the head read wrong");
+    assert!(
+        tail == AnImage::bytes(tail_at, tail.len()),
+        "the tail read wrong"
+    );
 }
 
 fn a_service_song(bytes: Vec<u8>, size_told: bool, seekable: bool) -> Arc<dyn PartyServed> {

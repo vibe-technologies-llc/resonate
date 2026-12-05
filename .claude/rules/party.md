@@ -307,9 +307,9 @@ it took the party over, `Party::hand_over`), or whose own copy would not read.
   (`the_rows_of_one_file_share_its_bytes_and_it_is_let_go_once_none_is_kept`,
   `a_cut_is_streamed_as_its_whole_file_with_the_span_to_play_and_two_cuts_of_one_file_share_it`,
   `a_cut_streamed_is_queued_as_its_span_and_heard_as_the_cut_alone`,
-  `a_phone_guest_hears_a_cut_the_host_phone_plays_as_the_cut_alone`). A file past
-  `LARGEST_SONG_STREAMED` is sat out as any song past it, which most whole-album images are
-  (`FEATURES.md`).
+  `a_phone_guest_hears_a_cut_the_host_phone_plays_as_the_cut_alone`). **A file past
+  `LARGEST_SONG_STREAMED` is held in part** (below), so the cut of a whole-album image is heard
+  (`a_cut_of_an_image_past_the_largest_song_streamed_is_held_in_part_around_where_it_is_read`).
 - **A song the host plays in place from a service is fetched once more, once, for every guest**
   (`party/fetched.rs`, `PartyFetched`). **The host's own copy cannot be read through**: the engine's
   decoder holds the only handle on that stream (a `Deadlined` reader over the provider, or the
@@ -354,7 +354,18 @@ it took the party over, `Party::hand_over`), or whose own copy would not read.
   (`a_seek_far_ahead_is_answered_before_the_song_has_all_arrived_and_a_song_not_queued_is_refused`).
   At most `SONGS_STREAMED_AT_MOST` (5) songs are held, each within `LARGEST_SONG_STREAMED` (256 MiB),
   and what leaves the party's window (the host's song, the next three, the guest's own) is let go every
-  look (`PartyStreams::keep_only`). Nothing is written to disk
+  look (`PartyStreams::keep_only`). **A file larger than that is held in part, never refused**
+  (`PartyStreamed::held_in_part`): at most `BLOCKS_HELD_AT_MOST` of its blocks at once, the first and
+  last `BLOCKS_KEPT_AT_EITHER_END` (4) kept since every decoder that opens it reads its head, and the
+  rest fetched from where the reader stands onward only, as far as the bound leaves after
+  `BLOCKS_KEPT_BEHIND_THE_READER` (16) behind it, never round to the start. A block arriving past the
+  bound lets go of the farthest behind the reader first, then the farthest ahead
+  (`let_go_of_the_farthest`), and a read at either end, where every open reads, leaves the fetching
+  where it stood (`moves_the_reader`), so a cut is fetched from where its decoder seeks to and not
+  from the head of the image
+  (`a_file_past_the_largest_is_held_in_part_ahead_of_the_reader_and_at_either_end`,
+  `a_reader_at_either_end_of_a_file_held_in_part_leaves_the_fetching_where_it_was`). Such a file is
+  never whole, so it is neither studied nor `arrived_whole_within`. Nothing is written to disk
   (`a_guest_holding_no_copy_hears_the_song_streamed_from_the_host_and_the_next_fetched_ahead`,
   `a_guest_the_host_cannot_reach_directly_hears_the_song_through_the_servers_relay`).
 - **On the desktop a streamed song is a song played in place** (`party_streamed.rs`):
@@ -371,7 +382,7 @@ it took the party over, `Party::hand_over`), or whose own copy would not read.
 - **A streamed song is studied once it is whole, from memory.** A guest never opens a song played in place
   a second time to study it (`audio.md`), since a second fetch costs the network; a streamed song
   once every block has arrived costs none, and a cut is studied over its span alone. So each row handed to `queued` gets one `resonate-party-study`
-  thread, which waits for `PartyStreamed::arrived_whole_within` (never reading a block before it
+  thread, which (for a song not held in part, which is kept unmeasurable) waits for `PartyStreamed::arrived_whole_within` (never reading a block before it
   lands, so it never makes the fetcher favour it over the song playing), waits out Game Mode
   (`gaming::wait`), then runs `resonate_analysis::study` as a background watch over the bytes held,
   through a `Sources` of that song alone (`OneStreamed`). A song let go before it arrives whole, or a

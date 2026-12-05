@@ -63,6 +63,17 @@ pub(super) const BLOCKS_ASKED_AT_ONCE: u64 = 4;
 
 const _: () = assert!(BLOCK_BYTES * BLOCKS_ASKED_AT_ONCE <= LARGEST_RANGE_SERVED as u64);
 
+const BLOCKS_HELD_AT_MOST: u64 = LARGEST_SONG_STREAMED / BLOCK_BYTES;
+
+const BLOCKS_KEPT_AT_EITHER_END: u64 = 4;
+
+const BLOCKS_KEPT_BEHIND_THE_READER: u64 = 16;
+
+const _: () = assert!(
+    2 * BLOCKS_KEPT_AT_EITHER_END + BLOCKS_KEPT_BEHIND_THE_READER + BLOCKS_ASKED_AT_ONCE
+        < BLOCKS_HELD_AT_MOST
+);
+
 const SERVING_LEARNT_WITHIN: Duration = Duration::from_secs(5);
 
 const SERVED_BY_KEPT_AT_MOST: usize = 16;
@@ -639,6 +650,7 @@ pub(super) struct Song {
     extension: Option<String>,
     file: Option<u64>,
     from_a_guest: Option<Learnt>,
+    held_at_most: u64,
     pub(super) held: Mutex<Held>,
     pub(super) arrived: Condvar,
 }
@@ -654,6 +666,7 @@ impl Song {
             extension,
             file,
             from_a_guest: None,
+            held_at_most: BLOCKS_HELD_AT_MOST,
             held: Mutex::new(Held {
                 blocks: BTreeMap::new(),
                 cursor: 0,
@@ -699,15 +712,42 @@ impl Song {
         u64::try_from(held.blocks.len()).unwrap_or(u64::MAX) >= blocks_in(self.size)
     }
 
+    fn in_part(&self) -> bool {
+        blocks_in(self.size) > self.held_at_most
+    }
+
+    fn at_either_end(&self, index: u64) -> bool {
+        index < BLOCKS_KEPT_AT_EITHER_END
+            || index >= blocks_in(self.size).saturating_sub(BLOCKS_KEPT_AT_EITHER_END)
+    }
+
+    fn read_ahead(&self) -> u64 {
+        self.held_at_most
+            .saturating_sub(2 * BLOCKS_KEPT_AT_EITHER_END + BLOCKS_KEPT_BEHIND_THE_READER)
+            .max(1)
+    }
+
+    fn moves_the_reader(&self, held: &Held, offset: u64) -> bool {
+        !self.in_part()
+            || !self.at_either_end(offset / BLOCK_BYTES)
+            || Self::block_of(held, offset).is_none()
+    }
+
     pub(super) fn wanted(&self, held: &Held) -> Option<(u64, u32)> {
         let count = blocks_in(self.size);
         let from = (held.cursor / BLOCK_BYTES).min(count);
+        let missing = |index: &u64| !held.blocks.contains_key(index);
 
-        let first = (from..count)
-            .chain(0..from)
-            .find(|index| !held.blocks.contains_key(index))?;
-        let run = (first..count)
-            .take_while(|index| !held.blocks.contains_key(index))
+        let (first, until) = if self.in_part() {
+            let until = from.saturating_add(self.read_ahead()).min(count);
+
+            ((from..until).find(missing)?, until)
+        } else {
+            ((from..count).chain(0..from).find(missing)?, count)
+        };
+
+        let run = (first..until)
+            .take_while(missing)
             .take(usize::try_from(BLOCKS_ASKED_AT_ONCE).unwrap_or(1))
             .count();
         let offset = first * BLOCK_BYTES;
@@ -727,16 +767,44 @@ impl Song {
             .chunks(usize::try_from(BLOCK_BYTES).unwrap_or(usize::MAX))
             .enumerate()
         {
-            let index = offset / BLOCK_BYTES + u64::try_from(at).unwrap_or(0);
+            let index = (offset / BLOCK_BYTES).saturating_add(u64::try_from(at).unwrap_or(0));
+            let begins = index.saturating_mul(BLOCK_BYTES);
             let whole_block =
-                (index * BLOCK_BYTES + BLOCK_BYTES).min(self.size) - index * BLOCK_BYTES;
+                begins.saturating_add(BLOCK_BYTES).min(self.size) - begins.min(self.size);
 
             if u64::try_from(block.len()).unwrap_or(0) == whole_block {
                 held.blocks.insert(index, Arc::from(block));
             }
         }
+        if self.in_part() {
+            self.let_go_of_the_farthest(&mut held);
+        }
         drop(held);
         self.arrived.notify_all();
+    }
+
+    fn let_go_of_the_farthest(&self, held: &mut Held) {
+        let at = held.cursor / BLOCK_BYTES;
+
+        while u64::try_from(held.blocks.len()).unwrap_or(u64::MAX) > self.held_at_most {
+            let behind = held
+                .blocks
+                .keys()
+                .copied()
+                .find(|index| *index < at && !self.at_either_end(*index));
+            let ahead = held
+                .blocks
+                .keys()
+                .rev()
+                .copied()
+                .find(|index| *index > at && !self.at_either_end(*index));
+
+            let Some(farthest) = behind.or(ahead) else {
+                return;
+            };
+
+            held.blocks.remove(&farthest);
+        }
     }
 
     pub(super) fn give_up(&self) {
@@ -1284,15 +1352,6 @@ impl Streaming {
             Err(_) => return None,
         };
 
-        if header.size > LARGEST_SONG_STREAMED {
-            tracing::debug!(
-                size = header.size,
-                row,
-                "a party's song is past the largest one streamed"
-            );
-            return None;
-        }
-
         let span = header.cut.map(|cut| cut.span);
         let song = self.held_for(row, header, from_a_guest)?;
 
@@ -1626,33 +1685,41 @@ impl Streaming {
         let host = self.learnt();
         let songs = self.songs.lock();
 
-        let open: Vec<(&Arc<Song>, bool, Option<Instant>, Learnt)> = songs
+        let open: Vec<Open<'_>> = songs
             .iter()
             .filter_map(|song| {
                 let learnt = song.from_a_guest.clone().or_else(|| host.clone())?;
                 let held = song.held.lock();
 
-                (!held.given_up && !song.whole(&held)).then_some((
+                if held.given_up {
+                    return None;
+                }
+
+                Some(Open {
                     song,
-                    held.waited,
-                    held.read_at,
+                    waited: held.waited,
+                    read_at: held.read_at,
                     learnt,
-                ))
+                    wanted: song.wanted(&held)?,
+                })
             })
             .collect();
-        let (chosen, learnt) = open
+        let chosen = open
             .iter()
-            .find(|(_, waited, _, _)| *waited)
+            .find(|open| open.waited)
             .or_else(|| {
                 open.iter()
-                    .filter(|(_, _, read_at, _)| read_at.is_some())
-                    .max_by_key(|(_, _, read_at, _)| *read_at)
+                    .filter(|open| open.read_at.is_some())
+                    .max_by_key(|open| open.read_at)
             })
-            .or_else(|| open.first())
-            .map(|(song, _, _, learnt)| (Arc::clone(song), learnt.clone()))?;
-        let wanted = chosen.wanted(&chosen.held.lock())?;
+            .or_else(|| open.first())?;
 
-        Some((chosen, wanted.0, wanted.1, learnt))
+        Some((
+            Arc::clone(chosen.song),
+            chosen.wanted.0,
+            chosen.wanted.1,
+            chosen.learnt.clone(),
+        ))
     }
 
     async fn fetch(self: Arc<Self>) {
@@ -1701,6 +1768,14 @@ impl Streaming {
         }
         self.fetching.store(false, Ordering::Release);
     }
+}
+
+struct Open<'a> {
+    song: &'a Arc<Song>,
+    waited: bool,
+    read_at: Option<Instant>,
+    learnt: Learnt,
+    wanted: (u64, u32),
 }
 
 const fn asked_again(refusal: PartyRefusal, learnt: &Learnt) -> bool {
@@ -1887,11 +1962,19 @@ impl PartyStreamed {
         self.song.whole(&self.song.held.lock())
     }
 
+    pub fn held_in_part(&self) -> bool {
+        self.song.in_part()
+    }
+
     pub fn let_go(&self) -> bool {
         self.song.held.lock().given_up
     }
 
     pub fn arrived_whole_within(&self, within: Duration) -> bool {
+        if self.song.in_part() {
+            return false;
+        }
+
         let deadline = Instant::now() + within;
         let mut held = self.song.held.lock();
 
@@ -1938,7 +2021,9 @@ impl Read for StreamedReader {
         let deadline = Instant::now() + A_READ_WAITS_AT_MOST;
         let mut held = self.song.held.lock();
 
-        held.cursor = self.at;
+        if self.song.moves_the_reader(&held, self.at) {
+            held.cursor = self.at;
+        }
         held.read_at = Some(Instant::now());
 
         let (block, within) = loop {
@@ -2328,6 +2413,94 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(5));
 
         letting_go.join().unwrap();
+    }
+
+    fn a_file_held_in_part(blocks: u64, held_at_most: u64) -> Song {
+        Song {
+            held_at_most,
+            ..Song::arriving(BLOCK_BYTES * blocks, Some("flac".to_owned()), Some(9))
+        }
+        .for_row(1, None)
+    }
+
+    fn blocks(from: u64, until: u64) -> Vec<u8> {
+        vec![5; usize::try_from(BLOCK_BYTES * (until - from)).unwrap()]
+    }
+
+    fn held_blocks(song: &Song) -> Vec<u64> {
+        song.held.lock().blocks.keys().copied().collect()
+    }
+
+    #[test]
+    fn a_file_past_the_largest_is_held_in_part_ahead_of_the_reader_and_at_either_end() {
+        let song = a_file_held_in_part(100, 32);
+        let ahead = song.read_ahead();
+
+        assert!(song.in_part());
+        assert!(!a_song(BLOCK_BYTES * BLOCKS_HELD_AT_MOST).in_part());
+        assert_eq!(ahead, 8);
+
+        song.hold(0, &blocks(0, 4));
+        song.hold(BLOCK_BYTES * 96, &blocks(96, 100));
+        for from in [40, 50, 60] {
+            song.held.lock().cursor = BLOCK_BYTES * from;
+            loop {
+                let wanted = song.wanted(&song.held.lock());
+                let Some((offset, length)) = wanted else {
+                    break;
+                };
+
+                song.hold(offset, &vec![5; usize::try_from(length).unwrap()]);
+            }
+        }
+
+        assert_eq!(held_blocks(&song).len(), 32);
+
+        song.held.lock().cursor = BLOCK_BYTES * 70;
+
+        assert_eq!(
+            song.wanted(&song.held.lock()),
+            Some((
+                BLOCK_BYTES * 70,
+                u32::try_from(BLOCK_BYTES * BLOCKS_ASKED_AT_ONCE).unwrap()
+            ))
+        );
+
+        song.hold(BLOCK_BYTES * 70, &blocks(70, 74));
+
+        let held = held_blocks(&song);
+
+        assert_eq!(held.len(), 32);
+        assert!(!held.contains(&40) && !held.contains(&43));
+        assert!(held.contains(&44) && held.contains(&73));
+        assert!([0, 3, 96, 99].iter().all(|end| held.contains(end)));
+        assert_eq!(
+            song.wanted(&song.held.lock()).map(|(offset, _)| offset),
+            Some(BLOCK_BYTES * 74)
+        );
+        assert!(!song.whole(&song.held.lock()));
+    }
+
+    #[test]
+    fn a_reader_at_either_end_of_a_file_held_in_part_leaves_the_fetching_where_it_was() {
+        let song = Arc::new(a_file_held_in_part(100, 32));
+        let (asked, _hearing) = unbounded_channel();
+
+        let streamed = PartyStreamed {
+            song: Arc::clone(&song),
+            row: 1,
+            span: None,
+            streaming: Arc::new(Streaming::new(asked, false)),
+        };
+        let mut head = [0; 16];
+
+        song.hold(0, &blocks(0, 4));
+        song.held.lock().cursor = BLOCK_BYTES * 50;
+        streamed.reader().read_exact(&mut head).unwrap();
+
+        assert_eq!(song.held.lock().cursor, BLOCK_BYTES * 50);
+        assert!(streamed.held_in_part());
+        assert!(!streamed.arrived_whole_within(Duration::from_secs(10)));
     }
 
     #[test]
