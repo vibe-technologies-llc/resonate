@@ -533,6 +533,7 @@ impl RootView {
             .apart()
             .shares(track.id)
             .offers_the_file(&track.location, names)
+            .apart()
             .saves_the_lyrics(lyric_sheet_of(track).into_iter().collect())
             .tags_the_tempo_and_key(lyric_sheet_of(track).into_iter().collect())
             .when_some(recompressible, |menu, (track, title)| {
@@ -545,45 +546,44 @@ impl RootView {
                 )
             })
             .when_some(placeable, |menu, track| {
-                menu.apart()
-                    .nests(Icon::Globe, words::menu::identify(), move |menu| {
-                        menu.does(
-                            Icon::Globe,
-                            words::browser::look_it_up(),
-                            move |this, _, cx| {
-                                let title = looked_up.clone();
+                menu.nests(Icon::Globe, words::menu::identify(), move |menu| {
+                    menu.does(
+                        Icon::Globe,
+                        words::browser::look_it_up(),
+                        move |this, _, cx| {
+                            let title = looked_up.clone();
 
-                                this.library.update(cx, |library, cx| {
-                                    library.look_up_the_song(track, title, cx);
-                                });
-                            },
-                        )
-                        .does(
-                            Icon::Undo,
-                            words::browser::refresh_what_was_fetched(),
-                            move |this, _, cx| {
-                                let title = refreshed.clone();
+                            this.library.update(cx, |library, cx| {
+                                library.look_up_the_song(track, title, cx);
+                            });
+                        },
+                    )
+                    .does(
+                        Icon::Undo,
+                        words::browser::refresh_what_was_fetched(),
+                        move |this, _, cx| {
+                            let title = refreshed.clone();
 
-                                this.library.update(cx, |library, cx| {
-                                    library.refresh_the_song(track, title, cx);
-                                });
-                            },
-                        )
-                        .does(
-                            Icon::Rename,
-                            words::matching::match_the_song(),
-                            move |this, window, cx| {
-                                this.ask_to_match(track, matched.clone(), window, cx);
-                            },
-                        )
-                        .does(
-                            Icon::Disc,
-                            words::browser::place_on(),
-                            move |this, _, cx| {
-                                this.offer_releases_to_place_on(track, at, cx);
-                            },
-                        )
-                    })
+                            this.library.update(cx, |library, cx| {
+                                library.refresh_the_song(track, title, cx);
+                            });
+                        },
+                    )
+                    .does(
+                        Icon::Rename,
+                        words::matching::match_the_song(),
+                        move |this, window, cx| {
+                            this.ask_to_match(track, matched.clone(), window, cx);
+                        },
+                    )
+                    .does(
+                        Icon::Disc,
+                        words::browser::place_on(),
+                        move |this, _, cx| {
+                            this.offer_releases_to_place_on(track, at, cx);
+                        },
+                    )
+                })
             })
             .apart()
             .when_some(in_the_queue, |menu, (location, span)| {

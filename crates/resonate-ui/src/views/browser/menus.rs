@@ -386,29 +386,29 @@ pub(crate) fn unheld_album_menu(
     let mut menu = Menu::at(at);
 
     if can_ask {
-        let opening = group.clone();
+        if !fetching {
+            let wanted = group.clone();
+            let chosen_pressing = pressing;
 
+            menu = menu
+                .does(
+                    Icon::Download,
+                    words::menu::download_album(),
+                    move |this, _, cx| {
+                        this.library.update(cx, |library, cx| {
+                            library.want_album(wanted.clone(), chosen_pressing.clone(), cx);
+                        });
+                    },
+                )
+                .apart();
+        }
         menu = menu.does(
             Icon::Albums,
             words::menu::open_album(),
             move |this, _, cx| {
-                this.open_album_not_held(opening.clone(), cx);
+                this.open_album_not_held(group.clone(), cx);
             },
         );
-        if !fetching {
-            let wanted = group;
-            let chosen_pressing = pressing;
-
-            menu = menu.does(
-                Icon::Download,
-                words::menu::download_album(),
-                move |this, _, cx| {
-                    this.library.update(cx, |library, cx| {
-                        library.want_album(wanted.clone(), chosen_pressing.clone(), cx);
-                    });
-                },
-            );
-        }
     }
 
     let mut copy = vec![(words::menu::copy_album(), title)];
@@ -624,6 +624,7 @@ pub(super) fn chosen_tracks_menu(
         .apart()
         .shares_each(sharing)
         .offers_the_files(paths)
+        .apart()
         .saves_the_lyrics(sheeted.clone())
         .tags_the_tempo_and_key(sheeted)
         .apart()

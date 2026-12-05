@@ -1127,6 +1127,11 @@ impl RootView {
                                                         );
                                                     },
                                                 )
+                                                .apart()
+                                                .holds(move || Held::of(Arc::clone(&put)))
+                                                .when_some(scanned, |menu, track| {
+                                                    menu.favours(Favoured::Track(track), favourite)
+                                                })
                                                 .when_some(
                                                     explored_offer.clone(),
                                                     |menu, offer| {
@@ -1139,11 +1144,6 @@ impl RootView {
                                                         )
                                                     },
                                                 )
-                                                .apart()
-                                                .holds(move || Held::of(Arc::clone(&put)))
-                                                .when_some(scanned, |menu, track| {
-                                                    menu.favours(Favoured::Track(track), favourite)
-                                                })
                                                 .reaches(scanned, album, artist_id)
                                                 .apart()
                                                 .when_some(scanned, Menu::shares)

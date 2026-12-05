@@ -617,7 +617,7 @@ impl RootView {
                 },
             );
         match self.switcher.can_remove() {
-            true => menu.does(
+            true => menu.apart().does(
                 Icon::Delete,
                 words::zones::remove_the_zone(),
                 move |this, _, cx| {

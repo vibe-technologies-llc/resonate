@@ -1268,6 +1268,7 @@ impl RootView {
         };
 
         let menued = Arc::clone(&holding);
+        let queued_from_the_menu = Arc::clone(&queueing);
         let playing = held.clone();
         let album = drawn.album;
         let artist_id = drawn.artist_id;
@@ -1426,8 +1427,10 @@ impl RootView {
                     },
                 };
 
+                let queued = Arc::clone(&queued_from_the_menu);
+
                 Menu::at(at)
-                    .under(Icon::Play, words::menu::play(), "enter", {
+                    .queues(move || Arc::clone(&queued), {
                         let rows = Arc::clone(&playing);
 
                         move |this, _, cx| {
@@ -2272,7 +2275,10 @@ pub(crate) fn playlist_menu(
                 this.library
                     .update(cx, |library, cx| library.duplicate_playlist(id, cx));
             },
-        )
+        );
+
+    synced_entries(menu, id, this, cx)
+        .apart()
         .does(
             Icon::Search,
             words::replacing::replace_lossy_songs(),
@@ -2288,16 +2294,12 @@ pub(crate) fn playlist_menu(
         )
         .does(Icon::Export, words::menu::export(), move |this, _, cx| {
             this.export_playlist(id, cx);
-        });
-
-    synced_entries(menu, id, this, cx).apart().does(
-        Icon::Discard,
-        words::menu::discard(),
-        move |this, _, cx| {
+        })
+        .apart()
+        .does(Icon::Discard, words::menu::discard(), move |this, _, cx| {
             this.library
                 .update(cx, |library, cx| library.drop_playlist(id, cx));
-        },
-    )
+        })
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

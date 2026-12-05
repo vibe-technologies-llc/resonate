@@ -798,11 +798,19 @@ fn a_found_album_menu_opens_its_unheld_album_page_with_a_download_album_action(
         .read(|root, _| root.menu.as_ref().map(Menu::labels))
         .expect("found album right click opened no menu");
 
-    assert!(labels.contains(&words::menu::open_album().to_owned()));
-    assert!(labels.contains(&words::menu::download_album().to_owned()));
+    let opening = labels
+        .iter()
+        .position(|label| label == words::menu::open_album())
+        .expect("the menu offers to open the album");
+    let downloading = labels
+        .iter()
+        .position(|label| label == words::menu::download_album())
+        .expect("the menu offers to download the album");
+
+    assert!(downloading < opening);
     assert!(labels.contains(&words::menu::copy_album().to_owned()));
 
-    driven.click("menu-entry-0");
+    driven.click(Box::leak(format!("menu-entry-{opening}").into_boxed_str()));
     driven.until(|root, cx| matches!(root.library.read(cx).selection(), Selection::Album(_)));
     driven.until(|root, cx| {
         let Selection::Album(id) = root.library.read(cx).selection() else {
