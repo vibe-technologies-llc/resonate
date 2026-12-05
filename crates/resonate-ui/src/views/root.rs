@@ -48,7 +48,7 @@ use resonate_library::{
 };
 
 use self::downloading::DownloadsPanel;
-pub(crate) use self::pacing::Pace;
+pub(crate) use self::pacing::{Pace, share_of, speed_along, speed_stepped};
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
     WindowSize,
@@ -549,6 +549,7 @@ pub(crate) struct Rails {
     pub(crate) seek: Rail,
     pub(crate) seek_pointed: Option<f32>,
     pub(crate) volume: Rail,
+    pub(crate) speed: Rail,
     pub(crate) grabbed: Option<Grab>,
     pub(crate) volume_settled: Task<()>,
     pub(crate) volume_unkept: Option<(ZoneId, Volume)>,
