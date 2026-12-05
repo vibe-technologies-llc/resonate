@@ -353,6 +353,10 @@ impl Serving {
         self.served = served;
         self.wanted = wanted;
     }
+
+    fn window(&self) -> Vec<u64> {
+        self.wanted.iter().map(|(row, _)| *row).collect()
+    }
 }
 
 fn served_rows(
@@ -380,6 +384,7 @@ fn held_here(rows: &[(u64, u64)], now: Option<&PartyNow>) -> Vec<(u64, u64)> {
 fn hosted<S: PartySeat>(party: &Party, seat: &S, stop: &AtomicBool, mut rows: Vec<(u64, u64)>) {
     let mut told: Option<(PartyNow, u64)> = None;
     let mut serving = Serving::default();
+    let streams = party.streams();
 
     while !stop.load(Ordering::Acquire) {
         thread::sleep(LOOK_EVERY);
@@ -391,6 +396,7 @@ fn hosted<S: PartySeat>(party: &Party, seat: &S, stop: &AtomicBool, mut rows: Ve
         let (song, next) = seat.songs_up_next();
 
         serving.follow(party, seat, served_rows(&rows, song.as_ref(), &next));
+        streams.keep_only(&serving.window());
 
         let Some(anchor) = party.to_server(heard.at_nanos) else {
             continue;

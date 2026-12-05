@@ -573,7 +573,20 @@ host's. **The seat turns from following to hosting without moving the queue**: `
 `Guested::TookOver` with the rows it followed (seat stamp to the old host's row), `hosted` names each
 song by the old host's row (`as_the_party_knows`), so no guest takes the song up again, and the songs
 the old host had next are found here and kept ahead (`inherit`, `hosted_after`) before the first `Now`;
-the new host's own queue is not put back. The new host keeps the chat; its own line ids carry on from
+the new host's own queue is not put back. **A song half-arrived as the seat takes over keeps
+arriving from the old host**, the one seat holding those bytes (another guest's copy is another
+file): `Streaming::host_now` keeps the old host's serving (`handed_from`) and the fetcher runs on for
+the songs held, under the ticket the old host minted. The old host keeps that ticket while it hands
+the party to that member, whose session ending to come back as host reads as the member leaving
+(`forget_the_member`), and goes on serving its window from its own endpoint while its party lives
+after `PartyReach::HandedOver` (the window keeps it until left; `resonate party` leaves at once). It
+leaves the room as it hears the new host, so on its `RoomLeft` a connection through the relay is
+closed and every song not yet whole from it let go at once, as when a serving guest leaves, while a
+direct one is kept (`reached_directly_after_handing_on`); a refusal or a connection lost after that
+lets the song go. The new host lets go each look of what leaves its own window
+(`PartyStreams::keep_only` over `Serving::window`)
+(`a_guest_taking_the_party_over_keeps_fetching_the_song_half_arrived_from_the_first_host`,
+`a_song_half_arrived_through_the_relay_is_let_go_as_soon_as_the_first_host_leaves_the_room`). The new host keeps the chat; its own line ids carry on from
 its random start. The window asks twice (*Make host*, then *Press again to hand over*,
 `PartyPane::handing_armed`), Android likewise (`rememberSecondPress`), iOS confirms in a dialog; each
 says the handing under who is here. An older guest build that is not the one handed to ignores the new

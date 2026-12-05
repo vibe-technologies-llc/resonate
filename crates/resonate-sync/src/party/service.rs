@@ -1132,7 +1132,9 @@ impl Running {
         self.held_by.retain(|(held, _)| *held != member);
         self.brokered
             .retain(|pair| pair.needing != member && pair.serving != member);
-        self.streaming.forget_member(member);
+        if self.shown.read().handing != Some(PartyHanding::To(member)) {
+            self.streaming.forget_member(member);
+        }
     }
 
     fn relayed_from_here(&mut self) {
@@ -1483,6 +1485,9 @@ impl Running {
         let mut shown = self.shown.write();
         if shown.handing == Some(PartyHanding::To(member)) {
             shown.handing = Some(PartyHanding::NotTaken(member));
+            if !self.members.contains(&member) {
+                self.streaming.forget_member(member);
+            }
         }
     }
 

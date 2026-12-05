@@ -835,6 +835,7 @@ pub(crate) struct Streaming {
     runtime: Mutex<Option<Handle>>,
     asked: UnboundedSender<Asked>,
     learnt: Mutex<Option<Learnt>>,
+    handed_from: Mutex<Option<Learnt>>,
     learning: Condvar,
     served_by: Mutex<VecDeque<(u64, Option<Learnt>)>>,
     told_who_serves: Notify,
@@ -866,6 +867,7 @@ impl Streaming {
             runtime: Mutex::new(None),
             asked,
             learnt: Mutex::new(None),
+            handed_from: Mutex::new(None),
             learning: Condvar::new(),
             served_by: Mutex::new(VecDeque::new()),
             told_who_serves: Notify::new(),
@@ -1056,8 +1058,12 @@ impl Streaming {
     pub(crate) fn host_now(&self) {
         self.forget_what_was_brokered();
         self.hosting.store(true, Ordering::Release);
-        *self.learnt.lock() = None;
+        *self.handed_from.lock() = self.learnt.lock().take().map(|host| Learnt {
+            a_guest: true,
+            ..host
+        });
         self.learning.notify_all();
+        self.wake.notify_one();
     }
 
     pub(crate) fn admit(&self, members: impl IntoIterator<Item = DeviceId>) {
@@ -1169,6 +1175,10 @@ impl Streaming {
     }
 
     pub(crate) fn forget_member(&self, member: DeviceId) {
+        if self.reached_directly_after_handing_on(member) {
+            return;
+        }
+
         self.served.forget(member);
         self.served_by
             .lock()
@@ -1192,6 +1202,43 @@ impl Streaming {
         {
             connection.close(0_u32.into(), &[]);
         }
+    }
+
+    fn reached_directly_after_handing_on(&self, member: DeviceId) -> bool {
+        if self
+            .handed_from
+            .lock()
+            .as_ref()
+            .is_none_or(|old| old.member != member)
+        {
+            return false;
+        }
+
+        let slot = self.connections.lock().get(&member).cloned();
+        let relay = self.peer().map(|peer| Arc::clone(&peer.reflector));
+        let direct = slot.is_some_and(|slot| {
+            slot.try_lock().is_ok_and(|held| {
+                held.as_ref().is_some_and(|connection| {
+                    connection.close_reason().is_none()
+                        && relay.as_ref().is_none_or(|relay| {
+                            relay.relay().device_at(connection.remote_address()) != Some(member)
+                        })
+                })
+            })
+        });
+
+        if !direct {
+            *self.handed_from.lock() = None;
+            self.songs.lock().retain(|song| {
+                let unfinished = song.from_a_guest.is_none() && !song.whole(&song.held.lock());
+
+                if unfinished {
+                    song.give_up();
+                }
+                !unfinished
+            });
+        }
+        direct
     }
 
     pub(crate) fn keep_members(&self, members: &[DeviceId]) {
@@ -1682,7 +1729,11 @@ impl Streaming {
     }
 
     fn next_work(&self) -> Option<(Arc<Song>, u64, u32, Learnt)> {
-        let host = self.learnt();
+        let host = if self.is_hosting() {
+            self.handed_from.lock().clone()
+        } else {
+            self.learnt()
+        };
         let songs = self.songs.lock();
 
         let open: Vec<Open<'_>> = songs
@@ -1724,10 +1775,6 @@ impl Streaming {
 
     async fn fetch(self: Arc<Self>) {
         loop {
-            if self.hosting.load(Ordering::Acquire) {
-                break;
-            }
-
             let Some((song, offset, length, learnt)) = self.next_work() else {
                 let _ = timeout(FETCHER_LOOKS_EVERY, self.wake.notified()).await;
 
@@ -1766,7 +1813,6 @@ impl Streaming {
                 }
             }
         }
-        self.fetching.store(false, Ordering::Release);
     }
 }
 

@@ -106,9 +106,11 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are fixed, and the callback is typed by them
 
 ## Sync and together
-- [S · 0.20.0] A guest that takes a party over stops fetching the songs streamed to it (the fetcher
-  ends as the seat hosts), so one not yet whole breaks off where its bytes end, though the old host
-  still holds it and could be pointed to as another guest is
+- [M · 0.20.0] A guest that takes a party over keeps a half-arrived song coming only from the old
+  host and only over a direct connection: one carried through the room's relay, or served by another
+  guest (whose tickets go with the host that vouched them), is let go mid-song, since the old host
+  leaves the room once it hears the new host; the old host could stay in the room, silent, while it
+  still serves, and a serving guest keep its tickets across the change
 - [S · 0.20.0] A song streamed from another guest's copy is still said to be the host's
   (`in-step-streamed`, the phones' *In step with the host, hearing the host's copy*): `PartyFollowed`
   says only that the song is streamed, not from whom
