@@ -143,7 +143,8 @@ nothing of another guest.
 - **Two seats behind address translation are punched together, as personal sync's devices are**
   (`sync.md`'s *Peers*): the room introduces, each seat learns its public address by STUN, both send
   toward each other at once, and the guest's connection is the one used. A front end hands the party
-  the STUN server its sync names (`Party::learn_the_public_address_from`, the desktop's `sync-stun`;
+  the STUN server its sync names (`Party::learn_the_public_address_from`, the desktop's `sync-stun`, the phones' sync STUN setting
+  as `party_seated` seats the party;
   blank asks none), and the seat asks it out of the party endpoint's own port through its
   `Reflector`, keeping the answer, or the silence, for `PUBLIC_ADDRESS_KEPT_FOR` (30 s) so every
   punch in that window shares one lookup; the name is resolved as personal sync resolves it

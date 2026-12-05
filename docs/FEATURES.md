@@ -111,8 +111,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.20.0] A song streamed to a phone guest shows the host's title, artist, album and length but
   no cover or lyrics: the phones' cover and lyric panes read the catalog or a service, never a streamed
   row's head, as the desktop's probe does
-- [S · 0.20.0] A phone's party never learns its public address from the STUN server its sync names
-  (`Party::learn_the_public_address_from`), so a phone behind address translation is never punched to
 
 ## Formats
 - [M · blocked: ape-decoder] A 32-bit stereo Monkey's Audio, integer or float, is refused:

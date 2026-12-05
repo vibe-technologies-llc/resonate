@@ -958,6 +958,8 @@ impl MobilePlayer {
     fn party_seated(&self, party: Party) -> Result<()> {
         self.party_leave();
 
+        party.learn_the_public_address_from(self.syncing.reaching.lock().stun.clone());
+
         let zone = self.playing.shown();
         let player = self.playing.player_of(zone)?;
         let seat = PhoneSeat {
