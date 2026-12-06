@@ -716,6 +716,50 @@ mod driven {
         driven.until(|root, cx| root.player.read(cx).queue().len() == 2);
     }
 
+    #[gpui::test]
+    fn letters_typed_at_the_queue_lapse_on_their_own_once_nothing_more_is_typed(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let mut driven = queue_open(cx, &folder, &["alpha", "bravo", "charlie"]);
+
+        driven.cx.simulate_keystrokes("c->c");
+        driven.until(|root, cx| root.reach(cx).cloned() == Some(Reach::at(Shift::Queue, 2)));
+
+        let pill_while_typed = driven.read(|root, _| root.type_ahead_pill().is_some());
+
+        std::thread::sleep(crate::views::typing::HELD_FOR);
+        driven
+            .cx
+            .executor()
+            .advance_clock(crate::views::typing::HELD_FOR);
+        driven.settle();
+
+        let pill_once_lapsed = driven.read(|root, _| root.type_ahead_pill().is_some());
+
+        assert!(pill_while_typed, "a letter typed at the queue drew no pill");
+        assert!(
+            !pill_once_lapsed,
+            "the letters stood after nothing more was typed"
+        );
+        assert_eq!(reach(&mut driven), Some(Reach::at(Shift::Queue, 2)));
+    }
+
+    #[gpui::test]
+    fn a_space_typed_straight_after_a_letter_joins_the_letters_rather_than_pausing(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let mut driven = queue_open(cx, &folder, &["alpha", "bravo", "charlie"]);
+
+        driven.cx.simulate_keystrokes("c->c space");
+        driven.settle();
+
+        let typed = driven.read(|root, _| root.typing.ahead.typed().map(str::to_owned));
+
+        assert_eq!(typed.as_deref(), Some("c "));
+    }
+
     fn nothing_behind_the_sheet_answers(driven: &mut Driven, rows: usize) {
         nothing_behind_the_sheet_answers_to(
             driven,

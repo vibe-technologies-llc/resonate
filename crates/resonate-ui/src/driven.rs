@@ -2261,6 +2261,46 @@ mod tests {
         assert_eq!(window_sizes_stored(&recorded), vec![kept]);
     }
 
+    fn tab_remembered(driven: &mut Driven, remember: bool) {
+        let root = driven.root.clone();
+
+        driven.cx.update(|window, cx| {
+            root.update(cx, |root, cx| root.remember_tab(remember, window, cx));
+        });
+        driven.settle();
+    }
+
+    #[gpui::test]
+    fn a_tab_chosen_is_kept_while_tabs_are_remembered_and_forgotten_once_they_are_not(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(cx, catalog());
+
+        let recorded = recording_what_is_stored(&mut driven);
+
+        tab_remembered(&mut driven, true);
+        driven.click("tab-albums");
+        tab_remembered(&mut driven, false);
+        driven.click("tab-artists");
+        stored_through_the_writer(&mut driven, &recorded);
+
+        let tabs: Vec<Option<Pane>> = recorded
+            .lock()
+            .iter()
+            .filter_map(|change| match change {
+                crate::settings::SettingChange::Store(crate::settings::Setting::LastTab(tab)) => {
+                    Some(Some(*tab))
+                }
+                crate::settings::SettingChange::Forget(resonate_core::ConfigKey::LastTab) => {
+                    Some(None)
+                }
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(tabs, vec![Some(Pane::Tracks), Some(Pane::Albums), None]);
+    }
+
     #[gpui::test]
     fn a_queue_selection_is_let_go_of_when_another_zone_is_shown(cx: &mut TestAppContext) {
         let mut driven = Driven::open(cx, catalog());
@@ -3960,6 +4000,122 @@ mod tests {
         assert_eq!(queued, every);
     }
 
+    #[gpui::test]
+    fn a_whole_read_asked_for_again_before_it_lands_queues_only_what_was_asked_last(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+
+        folder.tagged(
+            "01.wav",
+            1,
+            &[
+                (b"INAM", "Slow Water"),
+                (b"IPRD", "Low Tide"),
+                (b"IART", "Example Band"),
+            ],
+        );
+        folder.tagged(
+            "02.wav",
+            1,
+            &[
+                (b"INAM", "Money"),
+                (b"IPRD", "High Tide"),
+                (b"IART", "Example Band"),
+            ],
+        );
+
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let tracks = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks");
+        let album_of = |title: &str| {
+            let track = tracks
+                .iter()
+                .find(|track| track.title == title)
+                .expect("a scanned track of that title");
+
+            (
+                track.id,
+                crate::Selection::Album(track.album_id.expect("an album the tags named")),
+            )
+        };
+        let (_, low_tide) = album_of("Slow Water");
+        let (money, high_tide) = album_of("Money");
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        let root = driven.root.clone();
+
+        driven.cx.update(|window, cx| {
+            root.update(cx, |root, cx| {
+                root.plays_everything_in(low_tide, Placement::Queued, false, window, cx);
+                root.plays_everything_in(high_tide, Placement::Queued, false, window, cx);
+            });
+        });
+        driven.until(|root, cx| !root.player.read(cx).queue().is_empty());
+        thread::sleep(PATIENCE / 20);
+        driven.settle();
+
+        assert_eq!(driven.queue(), [money]);
+    }
+
+    fn announced_to_a_reader(driven: &mut Driven) -> Option<String> {
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                crate::views::spoken::listened_to(true);
+                root.keep_the_announcements(cx);
+
+                let said = root
+                    .announcement()
+                    .as_ref()
+                    .and_then(crate::views::spoken::node_of)
+                    .and_then(|node| node.label().map(str::to_owned));
+
+                crate::views::spoken::listened_to(false);
+                said
+            })
+        })
+    }
+
+    #[gpui::test]
+    fn a_reader_is_told_how_many_songs_a_search_matched_and_nothing_once_it_stops_listening(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let library = scanned_catalog(&folder, &["Slow Water", "Money", "Time"]);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.click("tab-tracks");
+        driven.focus(|root| &root.typed.search);
+        driven.cx.simulate_input("time");
+        driven.until(|root, cx| !root.library.read(cx).is_reading_the_search());
+
+        let matched = driven.read(|root, cx| root.matches_said(cx).map(|said| said.to_string()));
+        let told = announced_to_a_reader(&mut driven);
+
+        let root = driven.root.clone();
+        let standing_unheard = driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                root.keep_the_announcements(cx);
+                root.announcement().is_some()
+            })
+        });
+
+        assert!(matched.is_some(), "a search in front said no count");
+        assert_eq!(told, matched);
+        assert!(
+            !standing_unheard,
+            "an announcement stood once no reader listened"
+        );
+    }
+
     fn a_playlist_picked_for(root: &RootView, cx: &gpui::App) -> bool {
         root.sheets.read(cx).adding().is_some()
     }
@@ -4835,6 +4991,36 @@ mod tests {
             root.open_the_settings_page(page, cx);
         });
         driven.settle();
+    }
+
+    #[gpui::test]
+    fn the_settings_filter_is_lit_while_it_holds_the_caret_and_not_once_it_lets_go(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(cx, catalog());
+
+        showing_settings(&mut driven, SettingsCategory::Appearance);
+
+        let lit_at_rest = driven.read(|root, _| root.finding_holds_the_caret);
+
+        driven.focus_on(|root, cx| root.settings_fields.read(cx).finding.clone());
+
+        let lit_holding_it = driven.read(|root, _| root.finding_holds_the_caret);
+
+        let root = driven.root.clone();
+
+        driven.cx.update(|window, cx| {
+            let focus = root.read(cx).focus.clone();
+
+            window.focus(&focus, cx);
+        });
+        driven.settle();
+
+        let lit_once_let_go = driven.read(|root, _| root.finding_holds_the_caret);
+
+        assert!(!lit_at_rest);
+        assert!(lit_holding_it);
+        assert!(!lit_once_let_go);
     }
 
     #[gpui::test]
