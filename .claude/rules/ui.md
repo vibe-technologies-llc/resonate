@@ -2650,6 +2650,17 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `POLLS_PER_REREAD_WHILE_ASKING` (5) ticks that moved, and at the very tick a song lands while a
   press waits to play it, `Downloads::awaits_at`:
   `a_landing_a_press_waits_on_is_read_at_the_tick_it_is_seen_and_any_other_waits_its_turn`).
+  **A download that landed leaves on its own; one that failed stays.** `Downloads::followed` stamps
+  a download turning `Downloaded` with its `Landing`; each shelves read calls
+  `let_what_landed_leave`, which waits `LANDED_STAYS_FOR` (5 s: long enough to read *Downloaded*
+  and press its play mark), marks every landing up to that one leaving (`begin_leaving`, the row
+  drawn through `motion::faded_out`) and drops them `LEAVES_OVER` later (`drop_what_left`, at once
+  under reduced motion). The sidebar's row is drawn only while the list holds anything or a keep
+  pass runs, so it goes with the last of them. `GaveUp`, `NoProvider` and `Unwanted` are never
+  stamped: a failure stays until it is dismissed, cleared or asked again, since it is the one
+  ending the listener has something to do about
+  (`a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own`,
+  `a_download_that_landed_leaves_on_its_own_and_one_given_up_or_landed_since_stays`).
   **The list outlives the window**:
   `Downloads::restored` relists every want still underway
   (`what_was_still_underway_comes_back_after_a_restart_and_nothing_finished_does`).

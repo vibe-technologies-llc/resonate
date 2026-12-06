@@ -7,7 +7,9 @@ use resonate_library::{Found, Issued, Mbid, RecordingRelease, Want};
 
 use crate::words;
 
-pub(crate) const PLAYED_IF_LANDED_WITHIN: Duration = Duration::from_secs(30);
+pub(crate) const LANDED_STAYS_FOR: Duration = Duration::from_secs(5);
+
+const PLAYED_IF_LANDED_WITHIN: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fetching {
@@ -250,17 +252,32 @@ impl WantStanding {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stay {
+    Standing,
+    Landed(Landing),
+    Leaving,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Landing(u64);
+
 #[derive(Clone, Debug)]
 pub struct Download {
     pub found: Found,
     want: Option<WantId>,
     queued: SystemTime,
     fetching: Fetching,
+    stay: Stay,
 }
 
 impl Download {
     pub const fn want(&self) -> Option<WantId> {
         self.want
+    }
+
+    pub(crate) fn is_leaving(&self) -> bool {
+        self.stay == Stay::Leaving
     }
 
     pub(crate) fn fetching_while(&self, polling: &Polling) -> Fetching {
@@ -285,6 +302,7 @@ pub(crate) struct Arrival {
 pub(crate) struct Downloads {
     held: Vec<Download>,
     awaited: Option<Awaited>,
+    landings: u64,
 }
 
 impl Downloads {
@@ -309,6 +327,7 @@ impl Downloads {
             want: None,
             queued: now,
             fetching: Fetching::Landing,
+            stay: Stay::Standing,
         });
     }
 
@@ -352,9 +371,42 @@ impl Downloads {
             if fetching != download.fetching {
                 download.fetching = fetching;
                 moved = true;
+                if fetching == Fetching::Downloaded {
+                    self.landings += 1;
+                    download.stay = Stay::Landed(Landing(self.landings));
+                }
             }
         }
         moved
+    }
+
+    pub(crate) fn last_landing(&self) -> Option<Landing> {
+        self.held
+            .iter()
+            .filter_map(|download| match download.stay {
+                Stay::Landed(landing) => Some(landing),
+                Stay::Standing | Stay::Leaving => None,
+            })
+            .max()
+    }
+
+    pub(crate) fn begin_leaving(&mut self, up_to: Landing) -> bool {
+        let mut leaving = false;
+
+        for download in &mut self.held {
+            if matches!(download.stay, Stay::Landed(landing) if landing <= up_to) {
+                download.stay = Stay::Leaving;
+                leaving = true;
+            }
+        }
+        leaving
+    }
+
+    pub(crate) fn drop_what_left(&mut self) -> bool {
+        let before = self.held.len();
+
+        self.held.retain(|download| !download.is_leaving());
+        self.held.len() != before
     }
 
     pub(crate) fn play_once_landed(&mut self, recording: Mbid, zone: ZoneId, pressed: Instant) {
@@ -418,6 +470,7 @@ impl Downloads {
                 want: Some(each.want),
                 queued: each.queued,
                 fetching: each.fetching,
+                stay: Stay::Standing,
             });
         }
     }
@@ -510,6 +563,7 @@ mod tests {
 
     const SLOW_WATER: &str = "83d91898-7763-47d7-b03b-b92132375c47";
     const THIRD_LIGHT: &str = "b84ee12a-09ef-421b-82de-0441a926375b";
+    const LATE_TIDE: &str = "5f2c1d0e-6a7b-4c8d-9e0f-1a2b3c4d5e6f";
 
     fn found(recording: &str) -> Found {
         Found {
@@ -585,6 +639,52 @@ mod tests {
             album: None,
             replacing: false,
         }
+    }
+
+    #[test]
+    fn a_download_that_landed_leaves_on_its_own_and_one_given_up_or_landed_since_stays() {
+        let now = SystemTime::now();
+        let later = now + Duration::from_secs(1);
+        let mut downloads = Downloads::default();
+
+        for (recording, id) in [(SLOW_WATER, want(1)), (THIRD_LIGHT, want(2))] {
+            let found = found(recording);
+            let named = found.recording.clone();
+
+            downloads.landing(found, now);
+            downloads.wanted(&named, id, Fetcher::AProvider);
+        }
+
+        let nothing_landed = downloads.last_landing();
+
+        downloads.followed(&AHashMap::from_iter([
+            (want(1), standing(now, 0, true)),
+            (want(2), standing(later, TRIES_BEFORE_GIVING_UP, false)),
+        ]));
+
+        let first = downloads.last_landing().expect("a landing to leave");
+
+        downloads.landing(found(LATE_TIDE), now);
+        downloads.wanted(&found(LATE_TIDE).recording, want(3), Fetcher::AProvider);
+        downloads.followed(&AHashMap::from_iter([(want(3), standing(now, 0, true))]));
+
+        let second = downloads.last_landing().expect("a later landing");
+        let began = downloads.begin_leaving(first);
+        let leaving: Vec<bool> = downloads.all().iter().map(Download::is_leaving).collect();
+        let began_again = downloads.begin_leaving(first);
+        let left = downloads.drop_what_left();
+
+        assert_eq!(nothing_landed, None);
+        assert!(second > first);
+        assert!(began && !began_again);
+        assert_eq!(leaving, [true, false, false]);
+        assert!(left);
+        assert_eq!(
+            fetching(&downloads, None),
+            vec![Fetching::GaveUp, Fetching::Downloaded],
+            "a download that gave up left, or one landed since left with the first"
+        );
+        assert_eq!(downloads.last_landing(), Some(second));
     }
 
     #[test]

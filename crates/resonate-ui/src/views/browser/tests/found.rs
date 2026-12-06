@@ -15,9 +15,11 @@ use super::{
 };
 use crate::{
     Supplying,
+    downloads::{Download, Fetching, LANDED_STAYS_FOR},
     driven::{Driven, Folder, Reaching},
     icons::Icon,
     models::Selection,
+    motion,
     views::{
         browser::{ArtistShows, DiscographyFilter},
         menu::Menu,
@@ -232,6 +234,80 @@ fn a_found_song_pressed_lands_once_as_the_held_track_and_plays(cx: &mut TestAppC
         vec![None],
         "the one ask began from what the search found, before the release was read"
     );
+}
+
+#[gpui::test]
+fn a_download_that_landed_leaves_the_sidebar_and_the_panel_on_its_own(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let music = Folder::new();
+    let file = folder.tone("delivered.wav", 1);
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new()),
+        register: Arc::new(move |_: &Supplying<'_>| {
+            Providers::none().and(Arc::new(Delivers {
+                source: SourceId::new("shop").expect("a source name"),
+                file: file.clone(),
+                positions: Arc::default(),
+            }))
+        }),
+    };
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let music_folder = music.path().to_path_buf();
+
+    driven.cx.update(|_, cx| {
+        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+            global.music_folder = Some(music_folder);
+        });
+    });
+
+    typed(&mut driven, "Lantern Tonight");
+    driven.until(|root, cx| !root.library.read(cx).found().is_empty());
+    driven.click("unheld-title-0");
+    driven.until(|root, cx| {
+        let library = root.library.read(cx);
+        library
+            .downloads()
+            .first()
+            .is_some_and(|download| library.fetching(download) == Fetching::Downloaded)
+    });
+    driven.click("downloads");
+    driven.settle();
+
+    let shown_once_landed = driven.cx.debug_bounds("download-0").is_some();
+
+    driven.cx.executor().advance_clock(LANDED_STAYS_FOR);
+    driven.settle();
+
+    let leaving = driven.read(|root, cx| {
+        root.library
+            .read(cx)
+            .downloads()
+            .first()
+            .is_some_and(Download::is_leaving)
+    });
+    let drawn_as_it_leaves = driven.cx.debug_bounds("download-0").is_some();
+
+    driven.cx.executor().advance_clock(motion::LEAVES_OVER);
+    driven.settle();
+
+    let (left, kept) = driven.read(|root, cx| {
+        let library = root.library.read(cx);
+        (library.downloads().is_empty(), library.listing().len())
+    });
+
+    assert!(shown_once_landed, "a landed download was gone at once");
+    assert!(leaving, "a landed download stayed past its moment");
+    assert!(drawn_as_it_leaves, "a leaving download was not drawn out");
+    assert!(left, "a landed download never left the list");
+    assert!(driven.cx.debug_bounds("download-0").is_none());
+    assert!(
+        driven.cx.debug_bounds("downloads").is_none(),
+        "the sidebar's row stood with nothing left to follow"
+    );
+    assert_eq!(kept, 1, "the song that left the list was not kept");
 }
 
 fn a_found_song_streamed_by(cx: &mut TestAppContext, then: Then) -> (Driven, Streams, Folder) {

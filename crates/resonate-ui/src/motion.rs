@@ -17,6 +17,8 @@ pub(crate) const HANDS_OVER: Duration = Duration::from_millis(280);
 
 pub(crate) const HINT_ARRIVES_OVER: Duration = Duration::from_millis(100);
 
+pub(crate) const LEAVES_OVER: Duration = Duration::from_millis(220);
+
 pub(crate) const TURNS_OVER: Duration = Duration::from_millis(900);
 
 pub(crate) const DRIFTS_EVERY: Duration = Duration::from_millis(50);
@@ -120,6 +122,17 @@ pub(crate) fn faded_in<E: IntoElement + Styled + 'static>(
         key,
         Animation::new(over).with_easing(settling),
         |arriving, share| arriving.opacity(share),
+    )
+}
+
+pub(crate) fn faded_out<E: IntoElement + Styled + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+) -> AnimationElement<E> {
+    element.with_animation(
+        key,
+        Animation::new(LEAVES_OVER).with_easing(smooth),
+        |leaving, share| leaving.opacity(1.0 - share),
     )
 }
 

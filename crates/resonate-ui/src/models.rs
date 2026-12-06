@@ -91,7 +91,7 @@ pub use self::{
 use crate::{
     ResonateApp,
     asking::Underway,
-    downloads::{Arrival, Downloads, Unfinished, WantStanding},
+    downloads::{Arrival, Downloads, Landing, Unfinished, WantStanding},
     format,
     held::Rows,
     keys,
@@ -1049,6 +1049,7 @@ struct Delivered {
     downloads: Downloads,
     restored: bool,
     to_file: Option<ToFile>,
+    leaving_up_to: Option<Landing>,
 }
 
 struct Versions {
@@ -1449,6 +1450,7 @@ impl LibraryModel {
                 downloads: Downloads::default(),
                 restored: false,
                 to_file: None,
+                leaving_up_to: None,
             },
             versions: Versions {
                 chosen: AHashSet::new(),

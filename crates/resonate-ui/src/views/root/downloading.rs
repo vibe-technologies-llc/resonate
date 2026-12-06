@@ -181,7 +181,15 @@ impl RootView {
             .when_some(keeping, |list, left| list.child(self.keep_row(left, cx)));
 
         for (at, (download, fetching)) in rows.into_iter().enumerate() {
-            list = list.child(self.download_row(at, &download, fetching, cx));
+            let row = self.download_row(at, &download, fetching, cx);
+
+            list = if download.is_leaving() {
+                let leaves = listing::keyed_by("download-leaves", &download.found.recording);
+
+                list.child(motion::faded_out(row, leaves))
+            } else {
+                list.child(row)
+            };
         }
 
         let resting = px(theme::transport_height() + DOWNLOADS_PANEL_GAP);

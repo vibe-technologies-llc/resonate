@@ -227,6 +227,7 @@ impl LibraryModel {
                 self.take_down_what_moved();
                 self.warm_the_covers(cx);
                 if shelved {
+                    self.let_what_landed_leave(cx);
                     self.ask_when_due(cx);
                     self.read_the_files_again(cx);
                 }
