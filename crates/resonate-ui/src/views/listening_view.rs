@@ -593,7 +593,7 @@ impl RootView {
             let model = self.player.read(cx);
             (model.state().clone(), model.digest())
         };
-        let idle = self.shows_nothing(&state);
+        let idle = self.shows_nothing(&state, cx);
 
         let (stage, backdrop) = if idle {
             let stage = kit::empty(

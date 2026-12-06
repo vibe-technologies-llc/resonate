@@ -1,10 +1,4 @@
-use std::{
-    cell::{Cell, RefCell},
-    future,
-    rc::Rc,
-    sync::Arc,
-    time::SystemTime,
-};
+use std::{cell::Cell, future, rc::Rc, sync::Arc, time::SystemTime};
 
 use gpui::{Context, ScrollHandle, Task, Window, prelude::*, px};
 use resonate_core::ZoneId;
@@ -40,6 +34,7 @@ use crate::{
         matching::MatchSheet,
         menu::{ContextMenu, ReadForAMenu},
         missing::MissingPane,
+        now_playing::NowPlaying,
         part::Parts,
         party::PartyPane,
         playlists::PlaylistsDrawn,
@@ -406,9 +401,7 @@ impl RootView {
             pointer_inside: true,
             drawn_at: SystemTime::now(),
             scale: Scale::ONE,
-            resolved: RefCell::new(None),
-            shown_cover: RefCell::new(None),
-            handovers: RefCell::default(),
+            now_playing: cx.new(|_| NowPlaying::default()),
             focus,
             parts: Parts::of(&cx.entity(), cx),
             window_scrolls: WindowScrolls {

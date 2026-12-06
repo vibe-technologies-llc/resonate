@@ -25,7 +25,7 @@ mod typing_ahead;
 mod wayback;
 
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -91,6 +91,7 @@ use crate::{
         matching::MatchSheet,
         menu::{self, ContextMenu},
         missing::MissingPane,
+        now_playing::NowPlaying,
         part::Parts,
         party::PartyPane,
         playlists::PlaylistsDrawn,
@@ -105,7 +106,6 @@ use crate::{
         spoken::{self},
         statistics::StatisticsPane,
         suggestions::SuggestionsPane,
-        transport::{Handovers, Resolved, ShownCover},
         typing::TypeAhead,
         visualiser::Visualiser,
         zones::ZoneSwitcher,
@@ -652,9 +652,7 @@ pub struct RootView {
     pointer_inside: bool,
     drawn_at: SystemTime,
     scale: Scale,
-    pub(crate) resolved: RefCell<Option<Resolved>>,
-    pub(crate) shown_cover: RefCell<Option<ShownCover>>,
-    pub(crate) handovers: RefCell<Handovers>,
+    pub(crate) now_playing: Entity<NowPlaying>,
     pub(crate) focus: FocusHandle,
     pub(crate) parts: Parts,
     pub(crate) window_scrolls: WindowScrolls,

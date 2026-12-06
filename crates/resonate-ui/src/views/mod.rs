@@ -25,6 +25,7 @@ mod matching;
 pub(crate) mod menu;
 mod missing;
 mod mosaic;
+mod now_playing;
 mod part;
 mod party;
 mod party_offer;

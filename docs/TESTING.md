@@ -192,10 +192,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   and settings panes (the settings' fields and its own state), the browse panes' scrolls, orders,
   reach and what they draw around their rows and on the record card (`BrowsePanes`), the Match
   sheet (`MatchSheet`), the downloads panel (`DownloadsPanel`), Wrapped, sharing and the offers
-  (`Social`), the zone switcher (`ZoneSwitcher`), the context menu (`ContextMenu`) and the sheets
-  that ask the listener something (`Sheets`) are entities owning their state and subscriptions
-  (`ui.md`), but `RootView` still has 67 fields (49 more in its eight groups), with `RootView::new`
-  447 lines making 33 subscriptions.
+  (`Social`), the zone switcher (`ZoneSwitcher`), the context menu (`ContextMenu`), the sheets
+  that ask the listener something (`Sheets`) and the now-playing panel (`NowPlaying`) are entities
+  owning their state and subscriptions (`ui.md`), but `RootView` still has 65 fields (49 more in its
+  eight groups), with `RootView::new` 445 lines making 33 subscriptions.
   Each wants a driven test pinning it before it moves, as the panes moved so far got, and a pane's
   drawing stays on the root while its controls live in the root's focus ring
 - [M · blocked: jxl-oxide reading jxl-encoder's ANS-coded output] The vault builds two JPEG XL

@@ -64,7 +64,9 @@ share; `blended` lerps two colours.
 
 A skip hands the panel over, not redraws it. `Handover` keeps shown and leaving, with a serial
 bumped per change for animation keys; drops the leaving once `HANDS_OVER` is out
-(`a_skip_keeps_the_last_song_beneath_until_the_handover_is_out`).
+(`a_skip_keeps_the_last_song_beneath_until_the_handover_is_out`,
+`a_skip_hands_the_panel_over_from_the_song_left_and_lets_it_go_once_the_handover_is_out`). What the
+panel keeps between frames is the `NowPlaying` entity's (`ui.md`).
 
 - **One pace**: words and cover share `HANDS_OVER`; `arriving_opacity` is `smooth`,
   `leaving_opacity` its mirror (`the_leaving_song_goes_at_the_pace_the_arriving_one_comes`), since a
@@ -78,7 +80,8 @@ bumped per change for animation keys; drops the leaving once `HANDS_OVER` is out
 - **Cover**: keyed by what it pictures. Leaving face stays opaque beneath, arriving fades in over
   it: a true crossfade because a cover is opaque.
 - **A zone switch is a song change**: the panel hands over from the shown zone's song to the other's
-  as a skip does; nothing else moves.
+  as a skip does; nothing else moves
+  (`a_zone_switch_hands_the_panel_over_and_titles_the_window_by_the_zone_shown`).
 - **Signal path held between songs**: the engine publishes no current track while the next row
   opens; dropping the path then made the centred title and by-line fall half a line and rise again.
 - **The first song arrives from idle**: with no song resolved before (a first queue, or one after a

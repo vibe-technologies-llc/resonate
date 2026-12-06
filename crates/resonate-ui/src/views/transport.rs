@@ -10,8 +10,7 @@ use gpui::{
     SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rems, rgb,
 };
 use resonate_core::{
-    AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, QueueStamp, SampleRate, Speed,
-    SpeedPitch, StreamSpec, TrackId,
+    AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, SampleRate, Speed, SpeedPitch, TrackId,
 };
 use resonate_engine::{
     Asleep, Command, Placement, PlaybackState, PlayerState, QueueItem, RepeatMode, ShuffleStyle,
@@ -25,8 +24,8 @@ use crate::{
     clipboard, format,
     icons::{self, Icon},
     keymap::{self, KeyAction},
-    models::{Notice, Picture},
-    motion::{self, HANDS_OVER, Handover},
+    models::Notice,
+    motion::{self, HANDS_OVER},
     theme, toast,
     views::{
         Pane,
@@ -36,6 +35,7 @@ use crate::{
         listing::Pictured,
         looping::LoopDrawn,
         menu::{self, Called, Menu},
+        now_playing::{Face, Handing, Kept, Resolving, Signal},
         reorder::{self, LiftedTo},
         root::{Magnified, cover_rounding, share_of, speed_along},
         slider::{Handle, Pointed},
@@ -104,47 +104,6 @@ pub(crate) struct Playing {
     pub(crate) heard: Option<Heard>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Resolving {
-    track: TrackId,
-    row: Option<usize>,
-    queue: QueueStamp,
-    reads: u64,
-    catalog: u64,
-    tagged: bool,
-}
-
-pub(crate) struct Resolved {
-    at: Resolving,
-    named: Option<u64>,
-    playing: Rc<Playing>,
-}
-
-impl Resolving {
-    fn differs_only_in_the_catalog_from(self, now: Self) -> bool {
-        Self {
-            catalog: now.catalog,
-            ..self
-        } == now
-    }
-}
-
-pub(crate) struct ShownCover {
-    art: Picture,
-    magnified: Magnified,
-    waiting_since: Option<Instant>,
-}
-
-const COVER_HELD_FOR: Duration = Duration::from_millis(400);
-
-fn between_songs(state: &PlayerState) -> bool {
-    state.current.is_none()
-        && matches!(
-            state.playback,
-            PlaybackState::Buffering | PlaybackState::Paused
-        )
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Clocks {
     Beside,
@@ -158,37 +117,6 @@ struct Stands {
     rate: SampleRate,
     looped: Option<LoopDrawn>,
     playing: bool,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct Signal {
-    source: Option<StreamSpec>,
-}
-
-#[derive(PartialEq)]
-struct ShownSong {
-    title: SharedString,
-    artist: SharedString,
-    album: Option<SharedString>,
-}
-
-impl ShownSong {
-    fn of(playing: &Playing) -> Self {
-        Self {
-            title: playing.title.clone(),
-            artist: playing.artist.clone(),
-            album: playing.album.clone(),
-        }
-    }
-}
-
-type Face = Option<(Picture, Magnified)>;
-
-#[derive(Default)]
-pub(crate) struct Handovers {
-    song: Handover<ShownSong, (Rc<Playing>, bool)>,
-    cover: Handover<Option<Magnified>, Face>,
-    signal: Option<Signal>,
 }
 
 pub(crate) fn handed_over<E: IntoElement + Styled + 'static>(
@@ -702,22 +630,13 @@ impl RootView {
         let now = Instant::now();
 
         let cover = self.now_playing_cover(&playing.cover, now, cx);
-        let idle = self.shows_nothing(state);
-        let signal = self.held_signal(state, idle);
-        let (serial, leaving) = {
-            let mut handovers = self.handovers.borrow_mut();
-
-            handovers
-                .song
-                .show(ShownSong::of(&playing), (Rc::clone(&playing), idle), now);
+        let idle = self.shows_nothing(state, cx);
+        let (signal, Handing { serial, leaving }) = self.now_playing.update(cx, |panel, _| {
             (
-                handovers.song.serial(),
-                handovers
-                    .song
-                    .leaving()
-                    .map(|leaving| (Rc::clone(&leaving.what.0), leaving.what.1)),
+                panel.held_signal(state, idle),
+                panel.hand_over_the_song(&playing, idle, now),
             )
-        };
+        });
         let handing = leaving.is_some();
 
         let words = div()
@@ -798,22 +717,6 @@ impl RootView {
                 self.rooms.playing.get(),
                 cx,
             ))
-    }
-
-    fn held_signal(&self, state: &PlayerState, idle: bool) -> Option<Signal> {
-        let mut handovers = self.handovers.borrow_mut();
-
-        match state.current {
-            Some(track) => {
-                handovers.signal = Some(Signal {
-                    source: Some(track.source),
-                });
-            }
-            None if idle => handovers.signal = None,
-            None => {}
-        }
-
-        handovers.signal
     }
 
     fn played_title(&self, playing: &Playing, idle: bool, cx: &mut Context<Self>) -> Div {
@@ -1131,23 +1034,12 @@ impl RootView {
             .pictured()
             .is_some_and(|pictured| !self.is_pictureless(pictured, Drawn::NowPlaying, cx));
 
-        let drawn = self.held_through_a_change(drawn, expected);
-        let (serial, leaving) = {
-            let mut handovers = self.handovers.borrow_mut();
+        let (drawn, Handing { serial, leaving }) = self.now_playing.update(cx, |panel, _| {
+            let drawn = panel.held_through_a_change(drawn, expected);
+            let handed = panel.hand_over_the_cover(drawn.clone(), now);
 
-            handovers.cover.show(
-                drawn.as_ref().map(|(_, magnified)| magnified.clone()),
-                drawn.clone(),
-                now,
-            );
-            (
-                handovers.cover.serial(),
-                handovers
-                    .cover
-                    .leaving()
-                    .map(|leaving| leaving.what.clone()),
-            )
-        };
+            (drawn, handed)
+        });
         let handing = leaving.is_some();
 
         let faces = |frame: Div| {
@@ -1185,36 +1077,6 @@ impl RootView {
             cx,
         )
         .into_any_element()
-    }
-
-    fn held_through_a_change(
-        &self,
-        drawn: Option<(Picture, Magnified)>,
-        expected: bool,
-    ) -> Option<(Picture, Magnified)> {
-        let mut shown = self.shown_cover.borrow_mut();
-
-        if let Some((art, magnified)) = drawn {
-            *shown = Some(ShownCover {
-                art: art.clone(),
-                magnified: magnified.clone(),
-                waiting_since: None,
-            });
-            return Some((art, magnified));
-        }
-        if !expected {
-            *shown = None;
-            return None;
-        }
-
-        let held = shown.as_mut()?;
-        let waiting_since = *held.waiting_since.get_or_insert_with(Instant::now);
-
-        if waiting_since.elapsed() < COVER_HELD_FOR {
-            return Some((held.art.clone(), held.magnified.clone()));
-        }
-        *shown = None;
-        None
     }
 
     pub(crate) fn playing_now(&self, cx: &mut Context<Self>) -> PlayingNow {
@@ -1255,7 +1117,7 @@ impl RootView {
         let state = model.state().clone();
 
         let digest = model.digest();
-        let title = if self.shows_nothing(&state) {
+        let title = if self.shows_nothing(&state, cx) {
             SharedString::new_static(crate::app::WINDOW_TITLE)
         } else {
             let playing = self.playing(&state, digest.as_deref(), cx);
@@ -1274,13 +1136,10 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Rc<Playing> {
         let Some(current) = state.current else {
-            if let Some(held) = self.held_between_songs(state) {
-                return held;
-            }
-            if !between_songs(state) {
-                self.resolved.take();
-            }
-            return Rc::new(nothing_playing());
+            return self
+                .now_playing
+                .update(cx, |panel, _| panel.held_or_let_go(state))
+                .unwrap_or_else(|| Rc::new(nothing_playing()));
         };
         let at = Resolving {
             track: current.id,
@@ -1291,46 +1150,35 @@ impl RootView {
             tagged: digest.is_some_and(|digest| digest.track == current.id),
         };
 
-        let moved = match self.resolved.borrow().as_ref() {
-            Some(resolved) if resolved.at == at => return Rc::clone(&resolved.playing),
-            Some(resolved) => resolved
-                .named
-                .filter(|_| resolved.at.differs_only_in_the_catalog_from(at)),
-            None => None,
+        let moved = match self.now_playing.read(cx).kept(at) {
+            Kept::Standing(playing) => return playing,
+            Kept::NamedAs(named) => Some(named),
+            Kept::Nothing => None,
         };
         let named = self.named_stamp(state, cx);
 
         if let Some(named) = named
             && moved == Some(named)
-            && let Some(resolved) = self.resolved.borrow_mut().as_mut()
+            && let Some(playing) = self.now_playing.update(cx, |panel, _| panel.restamped(at))
         {
-            resolved.at = at;
-            return Rc::clone(&resolved.playing);
+            return playing;
         }
 
         let playing = Rc::new(self.resolve(state, digest, cx));
+        let kept = Rc::clone(&playing);
 
-        *self.resolved.borrow_mut() = Some(Resolved {
-            at,
-            named,
-            playing: Rc::clone(&playing),
-        });
-
+        self.now_playing
+            .update(cx, |panel, _| panel.resolved(at, named, kept));
         playing
     }
 
-    pub(crate) fn shows_nothing(&self, state: &PlayerState) -> bool {
-        state.current.is_none() && self.held_between_songs(state).is_none()
-    }
-
-    fn held_between_songs(&self, state: &PlayerState) -> Option<Rc<Playing>> {
-        if !between_songs(state) {
-            return None;
-        }
-        self.resolved
-            .borrow()
-            .as_ref()
-            .map(|held| Rc::clone(&held.playing))
+    pub(crate) fn shows_nothing(&self, state: &PlayerState, cx: &App) -> bool {
+        state.current.is_none()
+            && self
+                .now_playing
+                .read(cx)
+                .held_between_songs(state)
+                .is_none()
     }
 
     fn named_stamp(&self, state: &PlayerState, cx: &mut Context<Self>) -> Option<u64> {
@@ -2125,7 +1973,7 @@ mod tests {
     use std::{path::PathBuf, thread};
 
     use gpui::TestAppContext;
-    use resonate_core::{ChannelLayout, SampleFormat, ZoneId};
+    use resonate_core::{ChannelLayout, SampleFormat, StreamSpec, ZoneId};
     use resonate_engine::TrackState;
     use resonate_library::{Library, Raster};
 
@@ -2133,7 +1981,7 @@ mod tests {
     use crate::{
         driven::{Driven, Folder},
         models::picture_of,
-        views::spoken::node_of,
+        views::{now_playing::COVER_HELD_FOR, spoken::node_of},
     };
 
     #[test]
@@ -2269,15 +2117,15 @@ mod tests {
         }
     }
 
-    fn the_panel(root: &RootView, _: &App) -> Panel {
-        let handovers = root.handovers.borrow();
+    fn the_panel(root: &RootView, cx: &App) -> Panel {
+        let panel = root.now_playing.read(cx);
         let said = |(playing, idle): &(Rc<Playing>, bool)| (playing.title.to_string(), *idle);
 
         Panel {
-            shown: handovers.song.shown().map(said),
-            leaving: handovers.song.leaving().map(|leaving| said(&leaving.what)),
-            handed_over: handovers.song.serial(),
-            signal_held: handovers.signal.is_some(),
+            shown: panel.song_shown().map(said),
+            leaving: panel.song_leaving().map(said),
+            handed_over: panel.songs_handed_over(),
+            signal_held: panel.holds_a_signal(),
         }
     }
 
@@ -2285,10 +2133,11 @@ mod tests {
         let root = driven.root.clone();
 
         driven.cx.update(|_, cx| {
-            root.update(cx, |root, _| {
-                root.held_through_a_change(drawn, expected)
-                    .map(|(_, magnified)| magnified)
-            })
+            root.read(cx)
+                .now_playing
+                .clone()
+                .update(cx, |panel, _| panel.held_through_a_change(drawn, expected))
+                .map(|(_, magnified)| magnified)
         })
     }
 

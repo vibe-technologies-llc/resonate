@@ -188,6 +188,22 @@ the root's list:
   which `set_pane` ends and the search and the track rows read, is the navigation's and asks
   nothing; and the name fields stay in `Typed` with the subscriptions their enter speaks through,
   since `RootView::text_fields` lists them and `name_given` and `bookmark_named` act on the root.
+- `NowPlaying` (`views/now_playing.rs`, `RootView::now_playing`): what the now-playing panel keeps
+  between frames. The song last resolved under its `Resolving` key (`NowPlaying::kept`, answering a
+  `Kept`, then `restamped` or `resolved`), held while the next row opens and let go once the panel
+  reads idle (`held_between_songs`, `held_or_let_go`); the cover held through a change
+  (`held_through_a_change`); the song's and the cover's `Handover`s (`hand_over_the_song`,
+  `hand_over_the_cover`, each answering a `Handing` of the serial and the leaving copy); and the
+  signal path held between songs (`held_signal`). Every change is made as the root reads what plays,
+  while it draws or a gesture asks `RootView::playing_now`, and none is a task's, so nothing notifies
+  and the root does not observe it; the state needs no `RefCell`, since the root reaches it through
+  `Entity::update`. Resolving stays the root's (`RootView::playing`, `resolve`, `named_stamp`), since
+  it reads the player, the library and the server, and so does the idle test
+  (`RootView::shows_nothing`), which asks the entity. The window's title stays the root's (`titled`,
+  `name_the_window`): it is the window's, set through the `Window`, and reads the panel's song only.
+  The panel is the window's, not a zone's: `show_zone` leaves it as it is and the next frame hands it
+  over from the zone left to the zone shown, as a skip does
+  (`a_zone_switch_hands_the_panel_over_and_titles_the_window_by_the_zone_shown`).
 - `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
   task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
   from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
@@ -1829,18 +1845,20 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     (`the_signal_path_is_as_wide_as_what_it_says_rather_than_the_panel`).
   - **A skip never blanks the panel.** While the next row opens the engine publishes no current track
     (`Buffering`, or `Paused`: `between_songs`): `RootView::playing` answers the song last resolved,
-    `name_the_window` keeps its title, `held_through_a_change` draws the last cover
-    (`RootView::shown_cover`) up to `COVER_HELD_FOR`, `held_signal` holds the signal path. **Only a
+    `name_the_window` keeps its title, `NowPlaying::held_through_a_change` draws the last cover up to
+    `COVER_HELD_FOR`, `NowPlaying::held_signal` holds the signal path
+    (`the_song_and_its_signal_path_are_held_while_the_next_opens_and_let_go_at_a_stop`). **Only a
     song resolved before is held**: `RootView::shows_nothing` is the one idle test (the panel, the
     window's title, the signal path and the listening view), true with no current track unless
-    `held_between_songs` has a song to hold, and `playing` forgets the last song once the panel
-    reads idle, so a queue's first song opening, from nothing or after a stop, draws the panel idle
-    and arrives as from idle
+    `NowPlaying::held_between_songs` has a song to hold, and `playing` forgets the last song once the
+    panel reads idle (`held_or_let_go`), so a queue's first song opening, from nothing or after a
+    stop, draws the panel idle and arrives as from idle
     (`a_queues_first_song_opening_leaves_the_panel_idle_and_arrives_as_from_idle`,
     `a_song_opening_after_another_holds_the_last_and_after_a_stop_opens_idle`). **The last
     cover is held only while the next song's picture is still unknown**: once the caches hold it as
     absent (`RootView::is_pictureless`: `cover_is_absent`, `art_is_absent`, both `Recent::peek`) the
-    held cover is let go at once and the disc crossfades in, not after `COVER_HELD_FOR`.
+    held cover is let go at once and the disc crossfades in, not after `COVER_HELD_FOR`
+    (`the_last_cover_is_held_while_the_next_is_unknown_until_it_is_known_absent_or_the_hold_is_out`).
   - **Title, artist, album are three elements**, each opening its page via `RootView::opens`:
     title/album scope the tracks pane to `Selection::Album`, artist to `Selection::Artist`. A scope
     whose album/artist the catalog no longer holds (`Browsed::gone`) becomes `Selection::Everything`
@@ -3713,11 +3731,12 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
 - **The playing row is indexed, not searched for, and resolved once per pane.**
   `RootView::queued_row` indexes the published queue by `PlayerState::queue_position` and weighs the id
   found against `state.current`. One `Playing` carries all the playback bar draws (title, artist,
-  album, codec, a `Cover` of album id and picture-source file). It is kept in `Resolved` under a
-  `Resolving` key holding the catalog's `revision`; where only the revision moved, the row is weighed
+  album, codec, a `Cover` of album id and picture-source file). It is kept in the `NowPlaying` entity
+  (`Resolved`) under a `Resolving` key holding the catalog's `revision`; where only the revision moved, the row is weighed
   by `LibraryModel::scanned_playing_stamp` (a hash of what the bar shows, read borrowed) and the held
   `Playing` stands where the stamp is the one it was resolved under, so a page read or a reload copies
-  no title (`the_playing_row_is_stamped_alike_across_a_revision_that_left_it_and_apart_once_favoured`).
+  no title (`the_playing_row_is_stamped_alike_across_a_revision_that_left_it_and_apart_once_favoured`,
+  `the_song_resolved_stands_across_a_read_that_left_it_and_is_resolved_again_once_favoured`).
 - **A playlist edit re-reads the playlists and nothing else; so do a scan and a counted play.**
   `LibraryModel::reload_playlists` takes the `ThePlaylists` read; `reload` re-reads the opened playlist
   beside the listing (a scan runs it every `POLLS_PER_RELOAD` (20) polls and at the end; a counted play
