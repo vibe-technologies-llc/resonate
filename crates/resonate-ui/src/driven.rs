@@ -10199,4 +10199,29 @@ mod tests {
         assert!(!listening(&mut driven), "the palette left the view open");
         assert!(driven.cx.debug_bounds("tab-albums").is_some());
     }
+
+    #[gpui::test]
+    fn a_press_during_a_song_change_reaches_the_arriving_song_alone(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let album = an_album_of_three(&folder);
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.play(&album);
+        driven.until_drawn("listening-view");
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(Command::Next, cx);
+        });
+        driven.until(|root, cx| root.player.read(cx).state().queue_position == Some(1));
+        driven.until_drawn("now-playing-leaving");
+        driven.click("listening-view");
+
+        assert!(
+            listening(&mut driven),
+            "the leaving song's button took the press too and closed the view again"
+        );
+    }
 }

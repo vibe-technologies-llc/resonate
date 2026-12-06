@@ -70,7 +70,11 @@ bumped per change for animation keys; drops the leaving once `HANDS_OVER` is out
   `leaving_opacity` its mirror (`the_leaving_song_goes_at_the_pace_the_arriving_one_comes`), since a
   staggered text pair beside an eased cover read as two changes.
 - **Words**: keyed by title, artist, album. Leaving song beneath, same place, own id, fades out;
-  arriving on top, keeps the presses, fades in. Nothing slides.
+  arriving on top, keeps the presses, fades in. Nothing slides. The leaving copy is drawn with its
+  buttons, so `a_shield_over_the_presses` lies over it and blocks every press and hover but the
+  scroll: both copies stand in one place and gpui hands a press to every hitbox under it, so without
+  it a press in the handover's span would reach both, the listening view's button opening and
+  closing the view at once (`a_press_during_a_song_change_reaches_the_arriving_song_alone`).
 - **Cover**: keyed by what it pictures. Leaving face stays opaque beneath, arriving fades in over
   it: a true crossfade because a cover is opaque.
 - **A zone switch is a song change**: the panel hands over from the shown zone's song to the other's

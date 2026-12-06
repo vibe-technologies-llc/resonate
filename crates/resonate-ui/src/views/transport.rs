@@ -204,6 +204,10 @@ pub(crate) fn handed_over<E: IntoElement + Styled + 'static>(
     )
 }
 
+fn a_shield_over_the_presses() -> Div {
+    div().absolute().inset_0().block_mouse_except_scroll()
+}
+
 fn face(face: Face) -> Div {
     let drawn = div()
         .size_full()
@@ -725,11 +729,13 @@ impl RootView {
                 words.child(handed_over(
                     div()
                         .id("now-playing-leaving")
+                        .debug_selector(|| "now-playing-leaving".to_owned())
                         .absolute()
                         .top_0()
                         .left_0()
                         .right_0()
-                        .child(self.now_playing_words(&left, was_idle, cx)),
+                        .child(self.now_playing_words(&left, was_idle, cx))
+                        .child(a_shield_over_the_presses()),
                     ("now-playing-leaving", serial),
                     true,
                     motion::leaving_opacity,
