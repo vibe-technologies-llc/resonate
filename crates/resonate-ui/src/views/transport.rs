@@ -114,6 +114,12 @@ enum Clocks {
 }
 
 #[derive(Clone, Copy)]
+enum VolumeBar {
+    Beside { rail: bool, reading: bool },
+    Centred,
+}
+
+#[derive(Clone, Copy)]
 struct Stands {
     position: Frames,
     duration: Option<Frames>,
@@ -330,13 +336,7 @@ impl RootView {
                     .child(self.controls(stands.playing, inks, cx))
                     .child(self.repeat_button(state.repeat, inks, cx)),
             )
-            .child(
-                div()
-                    .flex_in_reading_order()
-                    .justify_center()
-                    .end_padding(VOLUME_STANDS_OFF)
-                    .child(self.volume_bar(state.volume.get(), true, false, inks, cx)),
-            )
+            .child(self.volume_bar(state.volume.get(), VolumeBar::Centred, inks, cx))
     }
 
     fn where_the_song_stands(&self, state: &PlayerState, shown: Option<Frames>) -> Stands {
@@ -425,7 +425,15 @@ impl RootView {
             .when(kept.speed, |cluster| {
                 cluster.child(self.speed_button(state.speed, cx))
             })
-            .child(self.volume_bar(state.volume.get(), kept.rail, kept.reading, inks, cx))
+            .child(self.volume_bar(
+                state.volume.get(),
+                VolumeBar::Beside {
+                    rail: kept.rail,
+                    reading: kept.reading,
+                },
+                inks,
+                cx,
+            ))
     }
 
     fn repeat_button(
@@ -1288,8 +1296,7 @@ impl RootView {
     fn volume_bar(
         &self,
         level: f32,
-        rail: bool,
-        reading: bool,
+        shown: VolumeBar,
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -1317,7 +1324,51 @@ impl RootView {
             .said(),
         };
 
-        div()
+        let icon = self.in_the_standing_ring(
+            "volume-icon",
+            div()
+                .id("volume-icon")
+                .flex_in_reading_order()
+                .items_center()
+                .cursor_pointer()
+                .group(VOLUME_ICON_GROUP)
+                .child(motion::popped(
+                    icons::lit_on_hover(
+                        icons::icon(
+                            if muted { Icon::Muted } else { Icon::Volume },
+                            theme::toggle_icon(),
+                            if muted { theme::accent() } else { inks.quiet },
+                        ),
+                        VOLUME_ICON_GROUP,
+                    ),
+                    "glyph",
+                    muted,
+                ))
+                .named_as(Role::Button, words::transport::mute(), &hint)
+                .thrown(muted)
+                .names(hint),
+            |this, _, cx| {
+                cx.stop_propagation();
+                this.toggle_mute(cx);
+            },
+            cx,
+        );
+
+        let rail = |this: &Self, cx: &mut Context<Self>| {
+            this.rail(
+                Handle::Volume,
+                level,
+                None,
+                None,
+                spoken::listening().then(|| Reading {
+                    share: level,
+                    said: volume_reading(level, muted),
+                }),
+                cx,
+            )
+        };
+
+        let bar = div()
             .id("volume-bar")
             .when(wheeled, |bar| {
                 bar.on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
@@ -1326,61 +1377,42 @@ impl RootView {
                 }))
             })
             .flex_in_reading_order()
-            .flex_none()
-            .items_center()
-            .gap_2()
-            .start_margin(VOLUME_STANDS_OFF)
-            .child(
-                self.in_the_standing_ring(
-                    "volume-icon",
+            .items_center();
+
+        match shown {
+            VolumeBar::Beside {
+                rail: with_rail,
+                reading,
+            } => bar
+                .flex_none()
+                .gap_2()
+                .start_margin(VOLUME_STANDS_OFF)
+                .child(icon)
+                .when(with_rail, |bar| bar.child(rail(self, cx)))
+                .when(reading, |bar| {
+                    bar.child(
+                        kit::figure(volume_reading(level, muted))
+                            .w(px(theme::volume_reading()))
+                            .text_at_the_end(),
+                    )
+                }),
+            VolumeBar::Centred => bar
+                .w_full()
+                .child(
                     div()
-                        .id("volume-icon")
                         .flex_in_reading_order()
-                        .items_center()
-                        .cursor_pointer()
-                        .group(VOLUME_ICON_GROUP)
-                        .child(motion::popped(
-                            icons::lit_on_hover(
-                                icons::icon(
-                                    if muted { Icon::Muted } else { Icon::Volume },
-                                    theme::toggle_icon(),
-                                    if muted { theme::accent() } else { inks.quiet },
-                                ),
-                                VOLUME_ICON_GROUP,
-                            ),
-                            "glyph",
-                            muted,
-                        ))
-                        .named_as(Role::Button, words::transport::mute(), &hint)
-                        .thrown(muted)
-                        .names(hint),
-                    |this, _, cx| {
-                        cx.stop_propagation();
-                        this.toggle_mute(cx);
-                    },
-                    cx,
-                ),
-            )
-            .when(rail, |bar| {
-                bar.child(self.rail(
-                    Handle::Volume,
-                    level,
-                    None,
-                    None,
-                    spoken::listening().then(|| Reading {
-                        share: level,
-                        said: volume_reading(level, muted),
-                    }),
-                    cx,
-                ))
-            })
-            .when(reading, |bar| {
-                bar.child(
-                    kit::figure(volume_reading(level, muted))
-                        .w(px(theme::volume_reading()))
-                        .text_at_the_end(),
+                        .flex_1()
+                        .justify_at_the_end()
+                        .child(
+                            div()
+                                .flex_in_reading_order()
+                                .end_padding(VOLUME_STANDS_OFF)
+                                .child(icon),
+                        ),
                 )
-            })
+                .child(rail(self, cx))
+                .child(div().flex_1()),
+        }
     }
 
     fn pointed_on_the_seek_rail(

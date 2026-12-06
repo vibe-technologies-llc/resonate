@@ -810,9 +810,12 @@ so `editing` sees it.
   - **The controls are the bar's own pieces, always shown**: `listening_controls` (`transport.rs`,
     the *Playback* group `listening-controls`) is the seek bar, then shuffle, previous, play, next
     and repeat as one centred cluster (set apart at the column's edges they stood half a screen
-    from the play key on a wide column), then the volume, centred under it, its speaker and rail
-    alone, with no percentage beside them (`VOLUME_STANDS_OFF`, its margin in the bar, is balanced
-    by as much padding), each the same
+    from the play key on a wide column), then the volume, its rail on the column's axis under the play key
+    with the speaker standing just outside it at the start and an empty slot as wide as the
+    speaker balancing it at the end (`VolumeBar::Centred`: two `flex_1` sides around the rail, so
+    the rail is centred whatever the speaker's width; the bar's `VolumeBar::Beside` keeps its
+    speaker, rail and reading as one cluster, `the_listening_views_volume_rail_stands_on_the_axis_of_its_controls`),
+    no percentage beside it, each the same
     function the bar draws (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`,
     `volume_bar`), so grabbing a rail, `refuses_to_shuffle` and what a reader hears are the bar's.
     The seek rail's track is the cover's width exactly: `Clocks::Under` (the bar sets its times

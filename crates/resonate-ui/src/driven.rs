@@ -10300,6 +10300,34 @@ mod tests {
     }
 
     #[gpui::test]
+    fn the_listening_views_volume_rail_stands_on_the_axis_of_its_controls(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let album = an_album_of_three(&folder);
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.play(&album);
+        driven.until_drawn("listening-view");
+        driven.click("listening-view");
+
+        let controls = driven
+            .cx
+            .debug_bounds("listening-controls")
+            .expect("the controls");
+        let rail = driven.cx.debug_bounds("volume").expect("the volume rail");
+
+        assert!(
+            (f32::from(rail.center().x) - f32::from(controls.center().x)).abs() <= 1.0,
+            "the volume rail stands off the controls' axis: rail {:?}, controls {:?}",
+            rail,
+            controls
+        );
+    }
+
+    #[gpui::test]
     fn a_press_during_a_song_change_reaches_the_arriving_song_alone(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let album = an_album_of_three(&folder);
