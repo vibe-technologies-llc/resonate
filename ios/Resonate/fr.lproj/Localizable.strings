@@ -803,7 +803,7 @@
 "party.connection.too-old" = "Le serveur est trop vieux pour tenir les parties";
 "party.connection.turned-away" = "Le serveur a détourné ce lien";
 "party.end" = "Mettre fin à la fête";
-"party.explained" = "Écoutez avec d’autres personnes, à l’étape. Ils se joignent par un lien et entendent ce que vous jouez, chacun de leur propre copie.";
+"party.explained" = "Écoutez avec d’autres personnes, en même temps. Ils se joignent par un lien et entendent ce que vous jouez, chacun depuis sa propre copie ou son service, et depuis la vôtre s’il n’a ni l’une ni l’autre.";
 "party.following.cannot-start-mid-song" = "Cette chanson ne peut pas commencer par ici, alors vous vous joignez à la prochaine";
 "party.following.finding" = "Je cherche cette chanson";
 "party.following.host-paused" = "L’hôte s’est arrêté";
