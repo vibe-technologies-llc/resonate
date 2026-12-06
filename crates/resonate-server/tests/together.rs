@@ -2660,6 +2660,105 @@ async fn a_guest_other_than_the_taker_keeps_the_song_half_arrived_through_the_re
     another_guest_takes_the_party_over_from_a_host_streaming_to_a_guest(true).await;
 }
 
+async fn a_taker_holding_nothing_beside_a_guest_streaming_a_slow_song(
+    through_the_relay_alone: bool,
+) -> (SlowSongStreamed, Going) {
+    let hosted = a_slow_song_hosted(A_SLOWER_READ_TAKES).await;
+
+    let taker = a_guest_named_holding(
+        hosted.server,
+        &hosted.hosted.shown().code,
+        "Taker",
+        Songs::default(),
+        as_it_is,
+    );
+
+    until("the taker to follow the first host", || {
+        the_host_among(taker.party()).as_deref() == Some("Host")
+    })
+    .await;
+
+    let streaming = streamed_by_a_guest(hosted, through_the_relay_alone).await;
+
+    streaming.handed_to(&taker).await;
+    until("the guest to follow the new host", || {
+        the_host_among(streaming.going.party()).as_deref() == Some("Taker")
+    })
+    .await;
+
+    (streaming, taker)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_fetching_from_the_first_host_after_a_takeover_is_told_the_copy_is_the_first_hosts_by_name()
+ {
+    let (streaming, _taker) =
+        a_taker_holding_nothing_beside_a_guest_streaming_a_slow_song(false).await;
+
+    until(
+        "the guest to be told the copy is the first host's, by name",
+        || {
+            streaming.going.followed().streamed
+                == Some(PartyCopy::OfAGuest {
+                    name: Some("Host".to_owned()),
+                })
+        },
+    )
+    .await;
+
+    assert!(
+        !streaming.streamed.whole(),
+        "the song arrived whole before the guest was told whose copy it hears"
+    );
+}
+
+async fn the_party_changes_hands_twice_while_a_guest_fetches_from_the_first_host(
+    through_the_relay_alone: bool,
+) {
+    let (streaming, taker) =
+        a_taker_holding_nothing_beside_a_guest_streaming_a_slow_song(through_the_relay_alone).await;
+
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    taker.party().hand_over(streaming.going.shown().me);
+    until("the guest to host", || streaming.going.shown().hosting).await;
+    until("the first taker to know it handed the party over", || {
+        taker.shown().reach == PartyReach::HandedOver
+    })
+    .await;
+
+    assert!(
+        !streaming.streamed.whole(),
+        "the song arrived whole before the second handing"
+    );
+
+    until(
+        "the song to arrive whole from the first host across both handings",
+        || streaming.streamed.whole(),
+    )
+    .await;
+
+    assert!(!streaming.streamed.let_go());
+    assert!(streaming.first_host_in_the_room());
+    assert_eq!(
+        heard(streaming.streamed.clone()).await,
+        streaming.slow.bytes
+    );
+
+    streaming
+        .left_by_the_first_host_once_nothing_more_is_asked_of_it()
+        .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_from_the_first_host_keeps_arriving_across_two_quick_handings() {
+    the_party_changes_hands_twice_while_a_guest_fetches_from_the_first_host(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_from_the_first_host_keeps_arriving_through_the_relay_across_two_quick_handings() {
+    the_party_changes_hands_twice_while_a_guest_fetches_from_the_first_host(true).await;
+}
+
 struct AnotherGuestsSlowSong {
     hosted: Going,
     serving: Going,
@@ -2753,6 +2852,10 @@ async fn the_guest_serving_another_takes_the_party_over(through_the_relay_alone:
     .await;
     until("the guest it serves to follow it as the host", || {
         the_host_among(streaming.going.party()).as_deref() == Some("Serving")
+    })
+    .await;
+    until("the guest to be told the copy is now the host's", || {
+        streaming.going.followed().streamed == Some(PartyCopy::OfTheHost)
     })
     .await;
     until("the song to arrive whole from the new host", || {

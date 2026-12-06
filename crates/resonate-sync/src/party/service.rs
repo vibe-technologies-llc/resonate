@@ -1637,7 +1637,7 @@ impl Running {
 
     async fn served_silently(
         &mut self,
-        new_host: DeviceId,
+        mut new_host: DeviceId,
         send: &mut Outgoing,
         frames: &mut mpsc::UnboundedReceiver<Vec<u8>>,
         hearing: &mut mpsc::UnboundedReceiver<Asked>,
@@ -1660,7 +1660,7 @@ impl Running {
                     let Some(frame) = frame else {
                         return handed_over;
                     };
-                    if !self.heard_in_silence(&frame, new_host) {
+                    if !self.heard_in_silence(&frame, &mut new_host) {
                         return handed_over;
                     }
                 }
@@ -1678,12 +1678,16 @@ impl Running {
         }
     }
 
-    fn heard_in_silence(&mut self, frame: &[u8], new_host: DeviceId) -> bool {
+    fn heard_in_silence(&mut self, frame: &[u8], new_host: &mut DeviceId) -> bool {
         match FromServer::decoded(frame) {
             Ok(FromServer::RoomLeft { member }) => {
                 self.members.retain(|one| *one != member);
                 self.streaming.forget_member(member);
-                member != new_host
+                member != *new_host
+            }
+            Ok(FromServer::RoomHeard { from, .. }) => {
+                *new_host = from;
+                true
             }
             Ok(FromServer::RoomEnded) => false,
             Ok(FromServer::RoomRelaying) => {

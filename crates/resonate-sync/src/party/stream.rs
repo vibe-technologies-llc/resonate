@@ -666,6 +666,12 @@ struct Learnt {
     a_guest: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Copied {
+    pub(crate) seat: Option<DeviceId>,
+    pub(crate) asked_of_a_guest: bool,
+}
+
 pub(super) struct Held {
     pub(super) blocks: BTreeMap<u64, Arc<[u8]>>,
     pub(super) cursor: u64,
@@ -723,10 +729,19 @@ impl Song {
     }
 
     fn arriving_from_the_host(&self, host: DeviceId) -> bool {
-        self.from_a_guest.is_none() && self.copy_of == Some(host) && {
-            let held = self.held.lock();
+        self.from_a_guest.is_none() && self.copy_of == Some(host) && !self.settled()
+    }
 
-            !held.given_up && !self.whole(&held)
+    fn settled(&self) -> bool {
+        let held = self.held.lock();
+
+        held.given_up || self.whole(&held)
+    }
+
+    fn copied(&self) -> Copied {
+        Copied {
+            seat: self.copy_of,
+            asked_of_a_guest: self.from_a_guest.is_some(),
         }
     }
 
@@ -876,7 +891,7 @@ pub(crate) struct Streaming {
     runtime: Mutex<Option<Handle>>,
     asked: UnboundedSender<Asked>,
     learnt: Mutex<Option<Learnt>>,
-    handed_from: Mutex<Option<Learnt>>,
+    handed_from: Mutex<Vec<Learnt>>,
     vouching_here_since: Mutex<Option<Instant>>,
     learning: Condvar,
     served_by: Mutex<VecDeque<(u64, Option<Learnt>)>>,
@@ -909,7 +924,7 @@ impl Streaming {
             runtime: Mutex::new(None),
             asked,
             learnt: Mutex::new(None),
-            handed_from: Mutex::new(None),
+            handed_from: Mutex::new(Vec::new()),
             vouching_here_since: Mutex::new(None),
             learning: Condvar::new(),
             served_by: Mutex::new(VecDeque::new()),
@@ -1128,16 +1143,23 @@ impl Streaming {
     }
 
     fn handed_on_from(&self, host: Learnt) {
-        let before = self.handed_from.lock().replace(Learnt {
+        let before: Vec<DeviceId> = self
+            .handed_from
+            .lock()
+            .iter()
+            .map(|before| before.member)
+            .collect();
+        let still_arriving: Vec<DeviceId> = before
+            .into_iter()
+            .filter(|before| *before != host.member && self.arriving_from_the_host(*before))
+            .collect();
+        let mut handed_from = self.handed_from.lock();
+
+        handed_from.retain(|before| still_arriving.contains(&before.member));
+        handed_from.push(Learnt {
             a_guest: true,
             ..host
         });
-
-        if let Some(before) = before
-            && before.member != host.member
-        {
-            self.let_go_of_what_the_host_had_not_sent(before.member);
-        }
     }
 
     fn arriving_from_the_host(&self, host: DeviceId) -> bool {
@@ -1145,6 +1167,18 @@ impl Streaming {
             .lock()
             .iter()
             .any(|song| song.arriving_from_the_host(host))
+    }
+
+    fn let_go_of_a_host_handed_from_once_nothing_arrives(&self, song: &Song) {
+        if let Some(host) = song.copy_of
+            && song.from_a_guest.is_none()
+            && song.settled()
+            && !self.arriving_from_the_host(host)
+        {
+            self.handed_from
+                .lock()
+                .retain(|handed_from| handed_from.member != host);
+        }
     }
 
     fn let_go_of_what_the_host_had_not_sent(&self, host: DeviceId) {
@@ -1273,7 +1307,12 @@ impl Streaming {
     pub(crate) fn paired(&self) -> Vec<DeviceId> {
         let mut paired = self.served.members();
         let fetched_from: Vec<DeviceId> = self.fetched_from.lock().iter().copied().collect();
-        let handed_from = self.handed_from.lock().as_ref().map(|host| host.member);
+        let handed_from: Vec<DeviceId> = self
+            .handed_from
+            .lock()
+            .iter()
+            .map(|host| host.member)
+            .collect();
 
         for member in fetched_from.into_iter().chain(handed_from) {
             if !paired.contains(&member) {
@@ -1338,11 +1377,11 @@ impl Streaming {
     }
 
     fn reached_directly_after_handing_on(&self, member: DeviceId) -> bool {
-        if self
+        if !self
             .handed_from
             .lock()
-            .as_ref()
-            .is_none_or(|old| old.member != member)
+            .iter()
+            .any(|old| old.member == member)
         {
             return false;
         }
@@ -1361,7 +1400,7 @@ impl Streaming {
         });
 
         if !direct {
-            *self.handed_from.lock() = None;
+            self.handed_from.lock().retain(|old| old.member != member);
             self.let_go_of_what_the_host_had_not_sent(member);
         }
         direct
@@ -1642,9 +1681,8 @@ impl Streaming {
         self.song(row).is_some()
     }
 
-    fn served_from(&self, row: u64) -> Option<Option<DeviceId>> {
-        self.song(row)
-            .map(|(song, _)| song.from_a_guest.as_ref().map(|guest| guest.member))
+    fn served_from(&self, row: u64) -> Option<Copied> {
+        self.song(row).map(|(song, _)| song.copied())
     }
 
     pub(crate) fn keep_only(&self, rows: &[u64]) {
@@ -1856,7 +1894,7 @@ impl Streaming {
         let hosts: Vec<Learnt> = self
             .learnt()
             .into_iter()
-            .chain(self.handed_from.lock().clone())
+            .chain(self.handed_from.lock().iter().cloned())
             .collect();
         let songs = self.songs.lock();
 
@@ -1946,6 +1984,7 @@ impl Streaming {
                     }
                 }
             }
+            self.let_go_of_a_host_handed_from_once_nothing_arrives(&song);
         }
     }
 }
@@ -2088,7 +2127,7 @@ impl PartyStreams {
         self.streaming.holds(row)
     }
 
-    pub(crate) fn served_from(&self, row: u64) -> Option<Option<DeviceId>> {
+    pub(crate) fn served_from(&self, row: u64) -> Option<Copied> {
         self.streaming.served_from(row)
     }
 
@@ -2811,6 +2850,61 @@ mod tests {
             PartyRefusal::of(&io::Error::from(io::ErrorKind::NotFound)),
             PartyRefusal::Unreadable
         );
+    }
+
+    #[test]
+    fn every_host_a_song_still_arrives_from_is_kept_across_handings_until_its_song_is_whole() {
+        const SECOND_HOST: DeviceId = DeviceId([8; 16]);
+        const THIRD_HOST: DeviceId = DeviceId([9; 16]);
+
+        let (streaming, _hearing) = {
+            let (asked, hearing) = unbounded_channel();
+            (Arc::new(Streaming::new(asked, false)), hearing)
+        };
+        let header = || Header {
+            size: BLOCK_BYTES * 2,
+            extension: Some("flac".to_owned()),
+            cut: None,
+        };
+        let serving = || PartyServing {
+            ticket: Token([3; 32]),
+            candidates: Vec::new(),
+            relayed: false,
+        };
+        let handed_from = || -> Vec<DeviceId> {
+            streaming
+                .handed_from
+                .lock()
+                .iter()
+                .map(|host| host.member)
+                .collect()
+        };
+
+        streaming.learn(HOST, serving());
+
+        let first = streaming.held_for(1, header(), HOST, None).unwrap();
+
+        streaming.hosted_by_another();
+        streaming.learn(SECOND_HOST, serving());
+
+        let second = streaming.held_for(2, header(), SECOND_HOST, None).unwrap();
+
+        streaming.hosted_by_another();
+
+        assert_eq!(handed_from(), vec![HOST, SECOND_HOST]);
+        assert!(!first.held.lock().given_up);
+        assert!(!second.held.lock().given_up);
+
+        first.hold(0, &vec![0; usize::try_from(BLOCK_BYTES * 2).unwrap()]);
+        streaming.let_go_of_a_host_handed_from_once_nothing_arrives(&first);
+
+        assert_eq!(handed_from(), vec![SECOND_HOST]);
+        assert!(streaming.holds(1));
+
+        streaming.learn(THIRD_HOST, serving());
+        streaming.host_now();
+
+        assert_eq!(handed_from(), vec![SECOND_HOST, THIRD_HOST]);
     }
 
     #[test]

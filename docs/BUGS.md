@@ -21,10 +21,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Search
 
 ## Sync
-- [S · 0.21.0] After a takeover, a guest still fetching a song from the old host shows it as the
-  host's copy (`PartyCopy::OfTheHost`), though the host is now another; and with one handed-from
-  slot, songs still arriving from a first host are let go when the party changes hands twice in
-  quick succession
 
 ## Equaliser
 

@@ -382,10 +382,17 @@ it took the party over, `Party::hand_over`), or whose own copy would not read.
   it carries reach the lyrics pane the same way, with the title and artist the lyric services are
   asked by (`a_streamed_song_shows_its_tags_cover_and_carried_lyrics_as_a_song_played_in_place`). The
   library never holds it. `PartyFollowed::streamed` says whose copy the song heard is, a
-  `PartyCopy`: `OfTheHost`, or `OfAGuest` with the name the room gives that guest, none where it gives
-  none or a blank one (`PartyCopy::served_by`,
+  `PartyCopy` read from the seat the song is fetched from (`Copied`, its `copy_of`) against the host
+  the room names now: `OfTheHost` where that seat hosts, else `OfAGuest` with the name the room gives
+  the seat, none where it gives none or a blank one; so after a takeover a song still arriving from the
+  old host is the old host's copy by name, a member like any other now, and one arriving from the guest
+  that took the party over is the host's. Where the room names no host yet, a song asked of a guest is
+  a guest's and any other the host's (`PartyCopy::served_by`,
   `a_guest_hearing_another_guests_copy_is_told_whose_it_is`,
-  `a_copy_is_the_hosts_or_a_guests_named_only_where_the_room_names_it`), and the terminal says so
+  `a_copy_is_the_hosts_or_a_guests_named_only_where_the_room_names_it`,
+  `a_copy_is_named_by_whose_it_is_once_the_party_has_changed_hands`,
+  `a_guest_fetching_from_the_first_host_after_a_takeover_is_told_the_copy_is_the_first_hosts_by_name`,
+  `a_guest_served_by_the_guest_taking_the_party_over_keeps_the_song_half_arrived`), and the terminal says so
   (`in-step-streamed`, `in-step-streamed-from` naming the guest, `in-step-streamed-from-a-guest`
   where it is nameless:
   `a_song_heard_in_step_is_said_to_be_the_copy_of_whoever_streams_it`). The window does not say
@@ -438,7 +445,8 @@ song's (`a_streamed_rows_picture_is_revised_with_each_party_so_a_row_number_neve
 `a_streamed_row_carrying_nothing_or_unreadable_shows_none_and_is_asked_again`). The study is the
   desktop's thread and pass, with no Game Mode to wait out. `ListeningParty.following` is
   `PartyFollowing::InStepStreamed` while the song heard is the host's copy and
-  `InStepStreamedFromAGuest` while it is another guest's, whose name `ListeningParty.streamed_by`
+  `InStepStreamedFromAGuest` while it is another member's (a guest's, or the old host's after a
+  takeover), whose name `ListeningParty.streamed_by`
   carries where the room gives one, which Android's and iOS's party pages say (*In step with the
   host, hearing the host's copy*, *hearing Ada's copy*, *hearing another guest's copy*:
   `a_song_heard_from_another_guests_copy_is_said_to_be_theirs_by_name_where_the_room_names_them`,
@@ -596,12 +604,16 @@ arriving from the seat sending it**, to the taker and to every other guest alike
 room's relay (another seat's copy is another file, so the song is never asked of anyone else). **A
 song keeps whose copy it is** (`copy_of`: the guest's, or the host's it was asked of), and the fetcher
 asks that seat alone: a guest's under its ticket, the host's under the serving of the host now or of
-the host it was handed from (`handed_from`, read as a guest's: a refusal or a connection lost lets the
-song go). The taker keeps the old host's serving as it takes over (`Streaming::host_now`), and every
-other guest as it hears the new host (`Streaming::hosted_by_another`) where a song from the old host is
-still arriving (`arriving_from_the_host`), opening its relay toward the old host and admitting it
-there (`paired`), since the server now carries the two as guests (`server.md`); a later change of host
-lets go of what the host before that had not yet sent. The old host keeps each ticket it minted while
+a host it was handed from (`handed_from`, every such seat a song still arrives from, each read as a
+guest's: a refusal or a connection lost lets the song go). The taker keeps the old host's serving as it
+takes over (`Streaming::host_now`), and every other guest as it hears the new host
+(`Streaming::hosted_by_another`) where a song from the old host is still arriving
+(`arriving_from_the_host`), opening its relay toward the old host and admitting it there (`paired`),
+since the server now carries the two as guests (`server.md`). **A party changing hands again keeps
+what the first host is still sending**: a later change of host adds the host before it to
+`handed_from` beside the earlier ones rather than in their place (`handed_on_from`), and a seat leaves
+the list once nothing from it is still arriving, each of its songs whole or let go
+(`let_go_of_a_host_handed_from_once_nothing_arrives`), or as it leaves the room. The old host keeps each ticket it minted while
 its member is in the room (the one it hands to across a lost session too, `forget_the_member`), and
 goes on serving its window from its own endpoint while its party lives after `PartyReach::HandedOver`
 (the window keeps it until left; `resonate party` leaves at once, and never hands a party on). **The
@@ -613,9 +625,11 @@ token, opens its relay toward every member it holds a ticket for (`Streaming::ha
 `Chatted`, not the `Now` its seat goes on telling, no chat, no ping) and only carries the relay's
 datagrams, so the members it serves still reach it through the relay. No seat takes it for the host
 again: a member hears only the host's frames (`server.md`), and the new host, which alone hears it,
-would otherwise read a `Now` of it as its own handing taken. It leaves once no range has been asked of
-it for `SERVED_ON_UNTIL_UNASKED_FOR`, as the new host leaves, as the room ends or turns it out, or as
-its connection is lost, and never comes back. It is asking that keeps it, not a ticket held, since a
+would otherwise read a `Now` of it as its own handing taken. Since it too hears only the host's
+frames, whoever it hears from is the host now (`heard_in_silence`), so the party handed on once more
+keeps it serving. It leaves once no range has been asked of it for `SERVED_ON_UNTIL_UNASKED_FOR`, as
+the host now leaves, as the room ends or turns it out, or as its connection is lost, and never comes
+back. It is asking that keeps it, not a ticket held, since a
 guest that streamed once holds one for the party's life: an old host nobody asked lately leaves as it
 hears the new host. On its `RoomLeft` a member fetching from it closes a connection through the relay
 and lets go every song not yet whole from it, as when a serving guest leaves, while a direct one is
@@ -641,7 +655,9 @@ out like any other
 `a_guest_served_through_the_relay_by_the_guest_taking_the_party_over_keeps_the_song_half_arrived`,
 `the_first_host_leaves_the_room_once_the_new_hosts_window_lets_go_of_the_song_it_served`,
 `the_first_host_leaves_the_room_as_it_hears_the_new_host_once_no_member_asks_it_for_anything`,
-`the_first_host_silent_in_the_room_is_taken_as_the_host_by_nobody`). The new host keeps the chat; its own line ids carry on from
+`the_first_host_silent_in_the_room_is_taken_as_the_host_by_nobody`,
+`a_song_from_the_first_host_keeps_arriving_across_two_quick_handings`,
+`a_song_from_the_first_host_keeps_arriving_through_the_relay_across_two_quick_handings`). The new host keeps the chat; its own line ids carry on from
 its random start. The window asks twice (*Make host*, then *Press again to hand over*,
 `PartyPane::handing_armed`), Android likewise (`rememberSecondPress`), iOS confirms in a dialog; each
 says the handing under who is here. An older guest build that is not the one handed to ignores the new

@@ -17,7 +17,7 @@ use crate::{
         follow::{Doing, Follow, Mine, Seen, Standing},
         said::{PartyNow, PartySong},
         service::{Party, PartyPerson, PartyReach, PartyShown},
-        stream::{PartyServed, PartyStreamed, PartyStreams},
+        stream::{Copied, PartyServed, PartyStreamed, PartyStreams},
     },
 };
 
@@ -112,14 +112,31 @@ pub enum PartyCopy {
 }
 
 impl PartyCopy {
-    fn served_by(guest: Option<DeviceId>, people: &[PartyPerson]) -> Self {
-        guest.map_or(Self::OfTheHost, |member| Self::OfAGuest {
-            name: people
-                .iter()
-                .find(|person| person.member == member)
-                .map(|person| person.name.clone())
-                .filter(|name| !name.trim().is_empty()),
-        })
+    fn served_by(copied: Copied, people: &[PartyPerson]) -> Self {
+        let host = people
+            .iter()
+            .find(|person| person.host)
+            .map(|person| person.member);
+        let of_the_host = match (copied.seat, host) {
+            (Some(seat), Some(host)) => seat == host,
+            (None, _) | (_, None) => !copied.asked_of_a_guest,
+        };
+
+        if of_the_host {
+            return Self::OfTheHost;
+        }
+
+        Self::OfAGuest {
+            name: copied.seat.and_then(|seat| Self::named(seat, people)),
+        }
+    }
+
+    fn named(member: DeviceId, people: &[PartyPerson]) -> Option<String> {
+        people
+            .iter()
+            .find(|person| person.member == member)
+            .map(|person| person.name.clone())
+            .filter(|name| !name.trim().is_empty())
     }
 }
 
@@ -652,7 +669,7 @@ where
             song: now.and_then(|now| now.song),
             streamed: mine_row
                 .and_then(|row| streams.served_from(row))
-                .map(|guest| PartyCopy::served_by(guest, &shown.people)),
+                .map(|copied| PartyCopy::served_by(copied, &shown.people)),
         };
     }
 
@@ -1105,29 +1122,77 @@ mod tests {
         assert_eq!(standing_on(&seat, &mut follow, &rows, 1), Standing::InStep);
     }
 
-    #[test]
-    fn a_copy_is_the_hosts_or_a_guests_named_only_where_the_room_names_it() {
-        let person = |of: u8, name: &str| PartyPerson {
+    fn copied(seat: Option<u8>, asked_of_a_guest: bool) -> Copied {
+        Copied {
+            seat: seat.map(|of| DeviceId([of; 16])),
+            asked_of_a_guest,
+        }
+    }
+
+    fn person(of: u8, name: &str, host: bool) -> PartyPerson {
+        PartyPerson {
             member: DeviceId([of; 16]),
             name: name.to_owned(),
-            host: false,
+            host,
             me: false,
-        };
-        let people = [person(1, "Ada"), person(2, "  ")];
+        }
+    }
 
-        assert_eq!(PartyCopy::served_by(None, &people), PartyCopy::OfTheHost);
+    #[test]
+    fn a_copy_is_the_hosts_or_a_guests_named_only_where_the_room_names_it() {
+        let people = [
+            person(1, "Ada", false),
+            person(2, "  ", false),
+            person(4, "Host", true),
+        ];
+
         assert_eq!(
-            PartyCopy::served_by(Some(DeviceId([1; 16])), &people),
+            PartyCopy::served_by(copied(None, false), &people),
+            PartyCopy::OfTheHost
+        );
+        assert_eq!(
+            PartyCopy::served_by(copied(Some(4), false), &people),
+            PartyCopy::OfTheHost
+        );
+        assert_eq!(
+            PartyCopy::served_by(copied(Some(1), true), &people),
             PartyCopy::OfAGuest {
                 name: Some("Ada".to_owned())
             }
         );
         for nameless in [2, 3] {
             assert_eq!(
-                PartyCopy::served_by(Some(DeviceId([nameless; 16])), &people),
+                PartyCopy::served_by(copied(Some(nameless), true), &people),
                 PartyCopy::OfAGuest { name: None }
             );
         }
+    }
+
+    #[test]
+    fn a_copy_is_named_by_whose_it_is_once_the_party_has_changed_hands() {
+        let handed_on = [person(1, "Ada", true), person(4, "Host", false)];
+        let nobody_hosting = [person(1, "Ada", false), person(4, "Host", false)];
+
+        assert_eq!(
+            PartyCopy::served_by(copied(Some(4), false), &handed_on),
+            PartyCopy::OfAGuest {
+                name: Some("Host".to_owned())
+            }
+        );
+        assert_eq!(
+            PartyCopy::served_by(copied(Some(1), true), &handed_on),
+            PartyCopy::OfTheHost
+        );
+        assert_eq!(
+            PartyCopy::served_by(copied(Some(4), false), &nobody_hosting),
+            PartyCopy::OfTheHost
+        );
+        assert_eq!(
+            PartyCopy::served_by(copied(Some(1), true), &nobody_hosting),
+            PartyCopy::OfAGuest {
+                name: Some("Ada".to_owned())
+            }
+        );
     }
 
     #[test]
