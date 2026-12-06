@@ -36,6 +36,7 @@ use tokio::{
 };
 
 const ANSWERS_WITHIN: Duration = Duration::from_secs(10);
+const AN_ENDED_PARTY_ANSWERS_WITHIN: Duration = Duration::from_secs(1);
 const SEALED: [u8; 32] = [7; 32];
 
 const ROOM: SpaceId = SpaceId([1; 16]);
@@ -3303,6 +3304,12 @@ async fn a_guest_turned_out_of_the_room_is_streamed_nothing_more() {
     ]);
 
     let (hosted_party, _row) = a_host_playing(server, songs);
+
+    until("the host to reach the server", || {
+        hosted_party.shown().reach == PartyReach::Here
+    })
+    .await;
+
     let guest =
         Party::join(party_settings(server, "Guest"), &hosted_party.shown().code).expect("joins");
 
@@ -3335,11 +3342,17 @@ async fn a_guest_turned_out_of_the_room_is_streamed_nothing_more() {
     .await;
 
     let asked = streams.clone();
+    let asked_at = Instant::now();
     let after = tokio::task::spawn_blocking(move || asked.streamed(2))
         .await
         .expect("asked");
+    let answered_in = asked_at.elapsed();
 
     assert!(after.is_none(), "a guest turned out was still streamed");
+    assert!(
+        answered_in < AN_ENDED_PARTY_ANSWERS_WITHIN,
+        "a guest whose party was over waited {answered_in:?} for a host that will not answer"
+    );
 }
 
 struct CutOf {

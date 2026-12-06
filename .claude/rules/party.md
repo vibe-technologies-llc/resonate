@@ -133,7 +133,14 @@ it took the party over, `Party::hand_over`), or whose own copy would not read.
   (`a_guest_turned_out_of_the_room_is_streamed_nothing_more`). A guest waits
   `SERVING_LEARNT_WITHIN` (5 s) for it once; a host that never answers (a build without streaming
   refuses tags 8 and 9 as any unknown tag) is not waited on again until a `Serving` arrives, so a
-  guest of an older host sits the song out as before, a few seconds later at most.
+  guest of an older host sits the song out as before, a few seconds later at most. **A party over
+  waits on nobody**: a session ending for good (turned out, the room ended, no such party) marks the
+  streams over (`Streaming::end`) before it shows the end, and leaving does too (`Streaming::stop`),
+  so an ask already waiting for a `Serving` lets go at once and a later one answers none without
+  asking, rather than a finder thread outliving the party by those 5 s
+  (`an_ask_waiting_on_the_host_lets_go_as_the_party_ends_or_is_left_and_none_waits_after`). A party
+  that ended still hands back a song it already holds
+  (`a_party_over_still_hands_back_a_song_it_already_holds`); leaving lets every song go.
 - **The connection is QUIC, the peers' machinery under the party's key** (`sync.md`'s *Peers*):
   the party's own endpoint on a dual-stack socket (`peer_socket`) wrapped in a `Reflector`, a
   certificate from a seed the party key derives (`peer`, under the party's salt;

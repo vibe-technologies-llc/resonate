@@ -887,6 +887,7 @@ pub(crate) struct Streaming {
     waited_in_vain: AtomicBool,
     brokered_in_vain: AtomicBool,
     relayed_here: AtomicBool,
+    over: AtomicBool,
     peer: Mutex<Option<Arc<Peer>>>,
     runtime: Mutex<Option<Handle>>,
     asked: UnboundedSender<Asked>,
@@ -920,6 +921,7 @@ impl Streaming {
             waited_in_vain: AtomicBool::new(false),
             brokered_in_vain: AtomicBool::new(false),
             relayed_here: AtomicBool::new(false),
+            over: AtomicBool::new(false),
             peer: Mutex::new(None),
             runtime: Mutex::new(None),
             asked,
@@ -1522,6 +1524,9 @@ impl Streaming {
         if let Some((song, span)) = self.song(row) {
             return Some(self.handed(song, row, span));
         }
+        if self.is_over() {
+            return None;
+        }
 
         self.want();
 
@@ -1529,13 +1534,16 @@ impl Streaming {
             let mut learnt = self.learnt.lock();
             let deadline = Instant::now() + SERVING_LEARNT_WITHIN;
 
-            while learnt.is_none() && !self.waited_in_vain.load(Ordering::Acquire) {
+            while learnt.is_none()
+                && !self.waited_in_vain.load(Ordering::Acquire)
+                && !self.is_over()
+            {
                 if self.learning.wait_until(&mut learnt, deadline).timed_out() {
                     self.waited_in_vain.store(true, Ordering::Release);
                     break;
                 }
             }
-            learnt.clone()
+            learnt.clone().filter(|_| !self.is_over())
         }?;
         let runtime = self.runtime.lock().clone()?;
         let (answer, answered) = handed::channel();
@@ -1715,7 +1723,19 @@ impl Streaming {
         for song in self.songs.lock().drain(..) {
             song.give_up();
         }
+        self.end();
+    }
+
+    pub(crate) fn end(&self) {
+        let waiting_to_learn = self.learnt.lock();
+
+        self.over.store(true, Ordering::Release);
+        drop(waiting_to_learn);
         self.learning.notify_all();
+    }
+
+    fn is_over(&self) -> bool {
+        self.over.load(Ordering::Acquire)
     }
 
     fn slot_of(&self, member: DeviceId) -> Arc<Dialling<Option<Connection>>> {
@@ -2850,6 +2870,48 @@ mod tests {
             PartyRefusal::of(&io::Error::from(io::ErrorKind::NotFound)),
             PartyRefusal::Unreadable
         );
+    }
+
+    #[test]
+    fn an_ask_waiting_on_the_host_lets_go_as_the_party_ends_or_is_left_and_none_waits_after() {
+        let endings: [fn(&Streaming); 2] = [Streaming::end, Streaming::stop];
+
+        for ending in endings {
+            let (asked, mut hearing) = unbounded_channel();
+            let streaming = Arc::new(Streaming::new(asked, false));
+            let asking = Arc::clone(&streaming);
+            let started = Instant::now();
+            let waiting = thread::spawn(move || asking.streamed(1).is_none());
+            let first_ask = hearing.blocking_recv();
+
+            ending(&streaming);
+
+            let let_go = waiting.join().unwrap();
+            let after = streaming.streamed(2);
+
+            assert!(matches!(first_ask, Some(Asked::WouldStream)));
+            assert!(let_go);
+            assert!(after.is_none());
+            assert!(started.elapsed() < SERVING_LEARNT_WITHIN);
+            assert!(hearing.try_recv().is_err());
+        }
+    }
+
+    #[test]
+    fn a_party_over_still_hands_back_a_song_it_already_holds() {
+        let (asked, _hearing) = unbounded_channel();
+        let streaming = Arc::new(Streaming::new(asked, false));
+        let header = Header {
+            size: BLOCK_BYTES * 2,
+            extension: Some("flac".to_owned()),
+            cut: None,
+        };
+
+        streaming.held_for(3, header, HOST, None).unwrap();
+        streaming.end();
+
+        assert!(streaming.streamed(3).is_some());
+        assert!(streaming.streamed(4).is_none());
     }
 
     #[test]

@@ -670,6 +670,7 @@ impl Running {
                     if let Some(task) = utc_task {
                         task.abort();
                     }
+                    self.streaming.end();
                     self.shown.write().reach = reach;
                     self.wait_until_left(&mut hearing).await;
                     return;

@@ -110,10 +110,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   (`resonate-ui`'s `driven.rs`) fails about one whole-crate run in four while other builds load the
   machine, and passes alone every time (10 of 10) and in quiet whole runs; what it waits on is not
   yet known
-- [S · 0.21.0] About one run in five of `a_guest_turned_out_of_the_room_is_streamed_nothing_more`
-  takes 5.4 s rather than 0.4 s, and the wait is not the party's: the guest reads `Ended` about
-  20 ms after the turn-out and both parties drop within 0.15 s every time, so the 5 s come after the
-  test's body, something left running holding up the test runtime's shutdown
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
   (`sway`, `weston`, `mutter`, `cage`, `labwc`) is installed here, so another's data-device and
   drag-icon behaviour is untried
