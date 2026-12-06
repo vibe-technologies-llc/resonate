@@ -18,10 +18,11 @@ struct StatusMessage: Equatable {
         case failure
     }
 
-    enum Offer {
+    enum Offer: Equatable {
         case openCatalog
         case restoreQueueRow
         case restoreEqualiser
+        case openWrapped(Int64)
     }
 
     let text: String
@@ -2292,6 +2293,10 @@ final class Library {
         show(message, as: .notice)
     }
 
+    func offer(_ message: String, _ offer: StatusMessage.Offer) {
+        show(message, as: .notice, offering: offer)
+    }
+
     func noticeUnasked(_ message: String) {
         guard Self.unaskedNoticeSettings.bool(forKey: Self.unaskedNoticesKey) else { return }
         notice(message)
@@ -2324,6 +2329,9 @@ final class Library {
         case .openCatalog: openAgain()
         case .restoreQueueRow: restoreQueueRow()
         case .restoreEqualiser: restoreEqualiser()
+        case .openWrapped(let year):
+            dismissStatus()
+            features.wrappedReminding.open(year)
         }
     }
 

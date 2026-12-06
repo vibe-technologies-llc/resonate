@@ -1840,6 +1840,8 @@
 "wrapped.copy-summary" = "Copy summary";
 "wrapped.deck.place" = "%1$lld of %2$lld";
 "wrapped.next" = "Next";
+"wrapped.reminder.open" = "Open Wrapped";
+"wrapped.reminder.ready" = "Your %@ in Resonate Wrapped is ready";
 "wrapped.share-card" = "Share card";
 "wrapped.share.title" = "Your %@ on Resonate";
 "wrapped.year.label" = "Year, %@";

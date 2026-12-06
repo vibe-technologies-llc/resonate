@@ -1840,6 +1840,8 @@
 "wrapped.copy-summary" = "העתקת הסיכום";
 "wrapped.deck.place" = "%1$lld מתוך %2$lld";
 "wrapped.next" = "הבא";
+"wrapped.reminder.open" = "פתיחת Wrapped";
+"wrapped.reminder.ready" = "שנת %@ שלך מוכנה ב-Resonate Wrapped";
 "wrapped.share-card" = "שיתוף כרטיס";
 "wrapped.share.title" = "הסיכום שלך ב-Resonate: %@";
 "wrapped.year.label" = "שנה, %@";

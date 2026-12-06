@@ -2657,7 +2657,14 @@ and the typed name is `shared-name` beside the device name; a guest hearing the 
 another guest's, is told whose under the song (`inStepStreamed`, `inStepStreamedFromAGuest` with
 `ListeningParty.streamedBy`, `PartyWords.following`; `party.md`); its code is drawn on `Work.aside`. Wrapped's
 card is rendered at 3× only when it is shared (`WrappedCardShare`, `Transferable`), its preview at scale 1
-after the deck has settled, never in the deck's presentation. A link opened at launch waits for the first
+after the deck has settled, never in the deck's presentation. December recalls the year once (`WrappedReminding`, begun by
+`RootView`'s task): past five seconds it asks `year_to_remind_of` with the year kept as `wrapped-reminded`
+in `library-features`, waits a second at a time for the app in the foreground, no status standing,
+nothing in front (`Navigation`'s `presenting`) and no deck showing (each `WrappedDeck` reports its year),
+then keeps the year and tells the status banner *Your 2026 in Resonate Wrapped is ready* with the offer
+`openWrapped`, whose *Open Wrapped* reads the year and opens the deck over the tabs; where a deck already
+shows that year the year is kept and nothing told. The key, the quiet moment and the step are
+`WrappedReminder` in `ResonateLogic` (`WrappedReminderTests`). A link opened at launch waits for the first
 `sync_start`, since a shared list needs sync running. While sync is off `shared_playlists` answers nothing,
 so a followed list shows edit controls and an edit answers `PlaylistFollowed` (`shared-playlists.md`,
 `party.md`).

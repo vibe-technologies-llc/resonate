@@ -183,6 +183,11 @@ final class Navigation {
         }
     }
 
+    var presenting: Bool {
+        nowPlaying || choosingFolder || sleepTimer || zones || marks || listening || tagging != nil
+            || versioning != nil || choosingVariant != nil || deleting != nil || addingToPlaylist != nil
+    }
+
     var kept: KeptNavigation {
         KeptNavigation(tab: tab, paths: paths.filter { !$0.value.isEmpty }, shelf: libraryShelf)
     }
@@ -291,6 +296,7 @@ struct RootView: View {
         }
         .background { NavigationKeeper() }
         .task { await PlayerWarmup.warm() }
+        .task { await library.features.wrappedReminding.remind { navigation.presenting } }
         .tint(AppearanceState.shared.tint)
         .modifier(PlayerAccessory(loaded: library.loaded, zoom: player))
         .safeAreaInset(edge: .top) { StatusBanner() }
@@ -299,6 +305,11 @@ struct RootView: View {
                 .tint(AppearanceState.shared.tint)
                 .navigationTransition(.zoom(sourceID: PlayerTransition.source, in: player))
                 .environment(navigation)
+        }
+        .fullScreenCover(isPresented: wrappedOffered) {
+            if let year = library.features.wrappedReminding.offered {
+                WrappedDeck(year: year)
+            }
         }
         .modifier(DeleteSongsConfirmation(insidePlayer: false))
         .modifier(PlaylistPickerHost(insidePlayer: false))
@@ -360,6 +371,14 @@ struct RootView: View {
             library.features.sharing = nil
         }
         .environment(navigation)
+    }
+
+    private var wrappedOffered: Binding<Bool> {
+        let reminding = library.features.wrappedReminding
+        return Binding(
+            get: { reminding.offered != nil },
+            set: { if !$0 { reminding.offered = nil } }
+        )
     }
 
     private func open(_ url: URL) {
@@ -777,6 +796,7 @@ extension StatusMessage.Offer {
         switch self {
         case .openCatalog: said("common.try-again")
         case .restoreQueueRow, .restoreEqualiser: said("common.undo")
+        case .openWrapped: said("wrapped.reminder.open")
         }
     }
 }

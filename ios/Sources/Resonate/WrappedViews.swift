@@ -48,6 +48,8 @@ struct WrappedDeck: View {
             .task(id: asked) { await read() }
         }
         .tint(AppearanceState.shared.tint)
+        .onChange(of: shown.year, initial: true) { _, year in library.features.wrappedReminding.deckShown(year) }
+        .onDisappear { library.features.wrappedReminding.deckClosed(shown.year) }
     }
 
     private var turns: some View {

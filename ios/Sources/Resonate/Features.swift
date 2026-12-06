@@ -56,6 +56,7 @@ final class Features {
     @ObservationIgnored lazy var listeningTest = ListeningTestState(library: library)
     @ObservationIgnored lazy var together = TogetherState(library: library)
     @ObservationIgnored lazy var newReleases = NewReleasesState(library: library)
+    @ObservationIgnored lazy var wrappedReminding = WrappedReminding(library: library)
     @ObservationIgnored private lazy var transfers = BackgroundHold(
         name: said("sync.background.fetching"),
         continued: BackgroundHold.transfers,
