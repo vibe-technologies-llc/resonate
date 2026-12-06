@@ -7,3 +7,4 @@ add-a-key = Add a key that does “{ $action }”
 put-back-the-keys = Put back the keys “{ $action }” was built with
 keys-collide = { $chord } already does “{ $other }” there, so “{ $action }” was not given it
 not-a-key = { $chord } cannot be bound: a binding is one key and the keys held with it
+show-every-key = Show every key

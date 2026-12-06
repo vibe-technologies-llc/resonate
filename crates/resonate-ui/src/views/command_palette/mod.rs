@@ -556,6 +556,7 @@ impl RootView {
                 self.open_the_downloads(cx);
             }
             PaletteAction::OpenWrapped => self.open_wrapped(cx),
+            PaletteAction::OpenShortcuts => self.open_the_shortcuts(cx),
             PaletteAction::OpenSettings(category, page) => {
                 self.set_pane(Pane::Settings, cx);
                 self.open_the_place(category, page, cx);
@@ -1257,7 +1258,13 @@ mod tests {
     use resonate_core::Theme;
     use resonate_library::Library;
 
-    use crate::{driven::Driven, theme, views::root::Pane};
+    use crate::{
+        driven::Driven,
+        keymap::{self, KeyAction},
+        theme,
+        views::{root::Pane, sheets},
+        words,
+    };
 
     #[gpui::test]
     fn command_palette_opens_on_ctrl_k_navigates_to_pane_and_closes(cx: &mut TestAppContext) {
@@ -1277,6 +1284,51 @@ mod tests {
         assert!(driven.read(|root, cx| {
             !root.command_palette.read(cx).is_open() && root.pane == Pane::Lyrics
         }));
+    }
+
+    #[gpui::test]
+    fn the_palette_offers_the_keys_and_leaves_them_standing_and_focused_for_escape(
+        cx: &mut TestAppContext,
+    ) {
+        let library = Arc::new(Library::open_in_memory().expect("an in-memory catalog"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.cx.simulate_keystrokes("secondary-k");
+        driven.settle();
+        driven.cx.simulate_input("keyboard shortcuts");
+        driven.settle();
+
+        let root = driven.root.clone();
+        let entry = driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                root.command_palette_entries(cx)
+                    .into_iter()
+                    .find(|entry| entry.title.as_ref() == words::shortcuts::heading())
+            })
+        });
+
+        assert_eq!(
+            entry.and_then(|entry| entry.shortcut),
+            keymap::shown(KeyAction::Shortcuts)
+        );
+
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+
+        assert!(
+            driven.read(|root, cx| root.shortcuts_open && !root.command_palette.read(cx).is_open())
+        );
+        assert!(driven.cx.update(|window, cx| {
+            root.read(cx)
+                .sheet_panels
+                .handle(sheets::SHORTCUTS_PANEL)
+                .is_some_and(|panel| panel.contains_focused(window, cx))
+        }));
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        assert!(driven.read(|root, _| !root.shortcuts_open));
     }
 
     #[gpui::test]

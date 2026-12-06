@@ -82,6 +82,7 @@ play-that-song = play that song
 cancel = Cancel
 delete = Delete
 listen-hint = Listen for a song on the desktop or a microphone — { $keys }
+keyboard-shortcuts-hint = Keyboard shortcuts — { $keys }
 clear-search-hint = Clear the search — { $keys }
 keep-the-track-hint = Keep the song — { $keys }
 about-albums = Every album the library has scanned

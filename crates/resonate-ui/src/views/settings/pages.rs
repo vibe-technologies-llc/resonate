@@ -901,6 +901,23 @@ fn a_key_added_to_a_command_of_the_palette_fires_it_from_then_on(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn the_keys_page_opens_the_list_of_every_key_and_escape_puts_it_away(cx: &mut TestAppContext) {
+    let mut pane = Pane::open(cx);
+
+    pane.page(Page::Keys);
+    pane.reach("keys-show-every-key");
+    pane.driven.click("keys-show-every-key");
+    pane.driven.settle();
+
+    assert!(pane.driven.read(|root, _| root.shortcuts_open));
+
+    pane.driven.cx.simulate_keystrokes("escape");
+    pane.driven.settle();
+
+    assert!(pane.driven.read(|root, _| !root.shortcuts_open));
+}
+
+#[gpui::test]
 fn a_key_another_action_answers_to_is_refused_by_name_and_nothing_is_bound(
     cx: &mut TestAppContext,
 ) {

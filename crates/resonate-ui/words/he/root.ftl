@@ -82,6 +82,7 @@ play-that-song = לנגן את השיר הזה
 cancel = ביטול
 delete = מחיקה
 listen-hint = האזנה לשיר בשמע המחשב או במיקרופון — { $keys }
+keyboard-shortcuts-hint = קיצורי מקלדת — { $keys }
 clear-search-hint = ניקוי החיפוש — { $keys }
 keep-the-track-hint = שמירת השיר — { $keys }
 about-albums = כל אלבום שהספרייה סרקה

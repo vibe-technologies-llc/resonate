@@ -39,7 +39,7 @@ use crate::{
     bus_heard::{Heard, Told},
     drawing::Drawer,
     format, icons,
-    keymap::{Entry, KeyAction, Where},
+    keymap::{Entry, KeyAction, Pressed, Where},
     listening::Listens,
     measure::Measures,
     models::{
@@ -1103,7 +1103,7 @@ fn answering_away_from_a_field(system: OperatingSystem) -> Vec<Entry> {
         Entry::of(
             KeyAction::Shortcuts,
             chord!(shortcuts).on(system),
-            ShowShortcuts,
+            Pressed(KeyAction::Shortcuts),
             away,
         ),
     ]

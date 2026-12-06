@@ -7,9 +7,9 @@ use resonate_core::PlaylistId;
 
 use super::{PINNED_INSET, Pane, RootView, Section, WORDMARK_CAPITALS_CENTRED_BY};
 use crate::{
-    ResonateApp,
+    KeyAction, ResonateApp,
     icons::{self, Icon},
-    theme,
+    keymap, theme,
     views::{
         chrome,
         hint::{self, Names},
@@ -329,7 +329,14 @@ impl RootView {
             .when_some(self.remote_playback(window, cx), |column, panel| {
                 column.child(panel)
             })
-            .child(self.pane_row(Pane::Settings, None, cx));
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .items_center()
+                    .gap_1()
+                    .child(self.pane_row(Pane::Settings, None, cx).flex_1())
+                    .child(self.keyboard_shortcuts_button(cx)),
+            );
 
         div()
             .id("sidebar")
@@ -367,6 +374,19 @@ impl RootView {
             )
             .child(foot)
             .child(self.float_remote_when_categories_scroll(window, cx))
+    }
+
+    fn keyboard_shortcuts_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.in_the_standing_ring(
+            "keyboard-shortcuts",
+            kit::icon_button(
+                "keyboard-shortcuts",
+                Icon::Keyboard,
+                words::root::keyboard_shortcuts_hint(keymap::hinted(KeyAction::Shortcuts)),
+            ),
+            |this, _, cx| this.open_the_shortcuts(cx),
+            cx,
+        )
     }
 
     pub(super) fn pinned_rows(&self, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {

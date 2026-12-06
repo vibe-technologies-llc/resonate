@@ -3,9 +3,9 @@ use gpui::{App, Menu, MenuItem, OsAction, SystemMenuType};
 use crate::{
     app::{
         About, CloseTheWindow, CycleRepeat, FocusFilter, FocusSearch, Hide, HideOthers, Listen,
-        Minimise, Next, OpenCommandPalette, Previous, Quit, ShowAll, Stop, ToggleFullScreen,
-        ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, VolumeDown,
-        VolumeUp, WINDOW_TITLE, Zoom,
+        Minimise, Next, OpenCommandPalette, Previous, Quit, ShowAll, ShowShortcuts, Stop,
+        ToggleFullScreen, ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue,
+        ToggleShuffle, VolumeDown, VolumeUp, WINDOW_TITLE, Zoom,
     },
     views::field::{CopySelection, CutSelection, PasteClipboard, Redo, SelectEverything, Undo},
     words,
@@ -91,6 +91,8 @@ fn viewing() -> Menu {
         MenuItem::separator(),
         MenuItem::action(words::app_menu::listening_view(), ToggleListeningView),
         MenuItem::action(words::app_menu::full_screen(), ToggleFullScreen),
+        MenuItem::separator(),
+        MenuItem::action(words::shortcuts::heading(), ShowShortcuts),
     ])
 }
 
@@ -109,7 +111,7 @@ mod tests {
 
     use super::menus;
     use crate::{
-        app::{self, Next, TogglePlayPause, WINDOW_CONTEXT},
+        app::{self, Next, ShowShortcuts, TogglePlayPause, WINDOW_CONTEXT},
         keymap::{self, KeyAction, Rebinding},
         words,
     };
@@ -240,6 +242,35 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn the_view_menu_lists_the_keys_and_shows_one_only_where_the_listener_gave_it_a_steering_key() {
+        let view = menus()
+            .into_iter()
+            .find(|menu| menu.name == words::app_menu::view())
+            .expect("a view menu");
+        let asked: Vec<&'static str> = view
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                MenuItem::Action { action, .. } => Some(action.name()),
+                MenuItem::Separator | MenuItem::Submenu(_) | MenuItem::SystemMenu(_) => None,
+            })
+            .collect();
+
+        assert!(asked.contains(&ShowShortcuts.name()));
+
+        let as_built = Keymap::new(app::bindings(OperatingSystem::Mac));
+        let steering = rebound_on_a_mac(&[("shortcuts", &["secondary-/"])]);
+        let bare = rebound_on_a_mac(&[("shortcuts", &["f1"])]);
+
+        assert_eq!(shown_beside(&as_built, &ShowShortcuts), None);
+        assert_eq!(
+            shown_beside(&steering, &ShowShortcuts).as_deref(),
+            Some("cmd-/")
+        );
+        assert_eq!(shown_beside(&bare, &ShowShortcuts), None);
     }
 
     #[test]

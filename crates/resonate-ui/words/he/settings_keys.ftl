@@ -7,3 +7,4 @@ add-a-key = הוספת מקש שמבצע “{ $action }”
 put-back-the-keys = החזרת המקשים של “{ $action }” למה שנבנו איתו
 keys-collide = { $chord } כבר מבצע שם “{ $other }”, ולכן “{ $action }” לא קיבל אותו
 not-a-key = אי אפשר לשייך את { $chord }: שיוך הוא מקש אחד והמקשים שנלחצים איתו
+show-every-key = הצגת כל המקשים

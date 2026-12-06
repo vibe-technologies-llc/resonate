@@ -34,12 +34,33 @@ impl RootView {
     pub(super) fn key_bindings_group(&mut self, cx: &mut Context<Self>) -> Rows {
         let system = cx.platform_info().os;
         let rebinding = cx.global::<ResonateApp>().keys.clone();
-        let mut rows = kit::rows();
+        let mut rows = kit::rows().child(self.every_key_shown(cx));
 
         for action in KeyAction::ALL {
             rows = rows.child(self.key_row(action, &rebinding, system, cx));
         }
         rows.note(words::settings_keys::note())
+    }
+
+    fn every_key_shown(&self, cx: &mut Context<Self>) -> Div {
+        let id = "keys-show-every-key";
+
+        kit::row(
+            words::shortcuts::heading(),
+            "",
+            self.in_the_ring_at(
+                id,
+                kit::button(
+                    id,
+                    Some(Icon::Keyboard),
+                    words::settings_keys::show_every_key(),
+                    words::settings_keys::show_every_key(),
+                    Tone::Outlined,
+                ),
+                |this, _, cx| this.open_the_shortcuts(cx),
+                cx,
+            ),
+        )
     }
 
     fn key_row(

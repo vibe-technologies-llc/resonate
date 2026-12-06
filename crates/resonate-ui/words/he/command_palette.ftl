@@ -104,6 +104,7 @@ kw-scan = סריקה רענון תיקיות ספרייה rescan
 kw-enrich = מידע העשרה תגיות עטיפות בירור musicbrainz metadata
 kw-downloads = הורדות תור התקדמות downloads
 kw-wrapped = שנה סיכום סקירה סטטיסטיקה wrapped
+kw-keyboard-shortcuts = מקשים מקלדת קיצורים עזרה keys keyboard shortcuts
 state-on = מופעל
 state-off = כבוי
 state-muted = מושתק

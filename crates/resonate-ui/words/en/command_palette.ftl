@@ -104,6 +104,7 @@ kw-scan = rescan refresh folders library scan
 kw-enrich = musicbrainz metadata tags covers lookup enrich
 kw-downloads = fetches queue progress downloads
 kw-wrapped = year review summary stats wrapped
+kw-keyboard-shortcuts = keys keyboard shortcuts hotkeys bindings cheatsheet help
 state-on = On
 state-off = Off
 state-muted = Muted

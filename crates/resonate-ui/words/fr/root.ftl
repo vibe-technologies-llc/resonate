@@ -82,6 +82,7 @@ play-that-song = jouer cette chanson
 cancel = Annuler
 delete = Supprimer
 listen-hint = Écoutez une chanson sur le bureau ou un microphone — { $keys }
+keyboard-shortcuts-hint = Raccourcis clavier — { $keys }
 clear-search-hint = Effacer la recherche — { $keys }
 keep-the-track-hint = Gardez la chanson — { $keys }
 about-albums = Chaque album que la bibliothèque a scanné

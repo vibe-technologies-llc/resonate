@@ -172,6 +172,7 @@ pub(crate) enum CommandKey {
     EnrichLibrary,
     OpenDownloads,
     OpenWrapped,
+    OpenShortcuts,
 }
 
 #[derive(Clone, Debug)]
@@ -230,6 +231,7 @@ pub(crate) enum PaletteAction {
     EnrichLibrary,
     OpenDownloads,
     OpenWrapped,
+    OpenShortcuts,
     OpenSettings(Category, Option<Page>),
     OpenPlaylist(PlaylistId),
     OpenArtist(ArtistId),
@@ -785,6 +787,19 @@ fn add_navigation_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Co
         shortcut: keymap::shown(KeyAction::Search),
         action: PaletteAction::FocusSearch,
         mru_key: Some(CommandKey::FocusSearch),
+        show_when_empty: false,
+    });
+
+    list.push(Candidate {
+        section: SectionKind::Navigation,
+        leading: Leading::Icon(Icon::Keyboard),
+        title: SharedString::new_static(words::shortcuts::heading()),
+        subtitle: None,
+        keywords: words::command_palette::kw_keyboard_shortcuts().to_owned(),
+        status: None,
+        shortcut: keymap::shown(KeyAction::Shortcuts),
+        action: PaletteAction::OpenShortcuts,
+        mru_key: Some(CommandKey::OpenShortcuts),
         show_when_empty: false,
     });
 

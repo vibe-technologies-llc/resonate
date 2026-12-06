@@ -7,3 +7,4 @@ add-a-key = Ajouter une touche qui fait « { $action } »
 put-back-the-keys = Rendre à « { $action } » ses touches d’origine
 keys-collide = { $chord } fait déjà « { $other } » à cet endroit, et n’a donc pas été donnée à « { $action } »
 not-a-key = { $chord } ne peut pas être associée : une association est une touche et les touches tenues avec elle
+show-every-key = Afficher toutes les touches

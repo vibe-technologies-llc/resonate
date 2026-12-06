@@ -269,6 +269,11 @@ impl RootView {
         cx.notify();
     }
 
+    pub(crate) fn open_the_shortcuts(&mut self, cx: &mut Context<Self>) {
+        self.shortcuts_open = true;
+        cx.notify();
+    }
+
     pub(crate) fn close_the_shortcuts(&mut self, cx: &mut Context<Self>) {
         self.shortcuts_open = false;
         cx.notify();
@@ -357,12 +362,12 @@ fn row_drawn(row: Row) -> Div {
 mod tests {
     use std::sync::Arc;
 
-    use gpui::{Keymap, OperatingSystem, TestAppContext};
+    use gpui::{Action as _, Keymap, OperatingSystem, TestAppContext};
     use resonate_library::Library;
 
     use super::{Group, in_force, what_it_does};
     use crate::{
-        app::{self, Next},
+        app::{self, Next, ShowShortcuts},
         driven::Driven,
         keymap::{self, Rebinding, Where, spelt},
         keys, words,
@@ -448,6 +453,40 @@ mod tests {
         let mut driven = Driven::open(cx, library);
 
         driven.cx.simulate_keystrokes("?");
+        driven.settle();
+
+        assert!(driven.read(|root, _| root.shortcuts_open));
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        assert!(driven.read(|root, _| !root.shortcuts_open));
+    }
+
+    #[gpui::test]
+    fn the_sidebars_button_opens_the_keys_and_escape_puts_them_away(cx: &mut TestAppContext) {
+        let library = Arc::new(Library::open_in_memory().expect("an in-memory catalog"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.click("keyboard-shortcuts");
+        driven.settle();
+
+        assert!(driven.read(|root, _| root.shortcuts_open));
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        assert!(driven.read(|root, _| !root.shortcuts_open));
+    }
+
+    #[gpui::test]
+    fn the_menus_item_opens_the_keys_though_no_key_of_a_field_is_taken(cx: &mut TestAppContext) {
+        let library = Arc::new(Library::open_in_memory().expect("an in-memory catalog"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.cx.update(|window, cx| {
+            window.dispatch_action(ShowShortcuts.boxed_clone(), cx);
+        });
         driven.settle();
 
         assert!(driven.read(|root, _| root.shortcuts_open));

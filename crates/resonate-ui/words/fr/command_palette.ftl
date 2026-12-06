@@ -104,6 +104,7 @@ kw-scan = analyser actualiser dossiers bibliotheque scan
 kw-enrich = musicbrainz metadonnees tags pochettes enrichir
 kw-downloads = telechargements file progression
 kw-wrapped = bilan annee statistiques resume wrapped
+kw-keyboard-shortcuts = touches clavier raccourcis keys shortcuts aide
 state-on = Activé
 state-off = Désactivé
 state-muted = Muet

@@ -310,7 +310,7 @@ so `editing` sees it.
   `a_key_rebound_is_the_one_the_menu_shows_beside_its_item`): *Resonate* (About, Settings…, Services, Hide, Hide others, Show
   all, Quit), *Edit* (Undo, Redo, Cut, Copy, Paste, Select all, as `OsAction`s over the field's
   actions, so the system's own panels take ⌘V), *Playback* (Play or pause, Stop, Next, Previous, Shuffle,
-  Repeat, Louder, Quieter, Mute), *View* (Queue, Search, Listen, Listening view, Full screen) and *Window*
+  Repeat, Louder, Quieter, Mute), *View* (Command palette, Queue, Search, Listen, Listening view, Full screen, Keyboard shortcuts) and *Window*
   (Minimise, Zoom, Close), its words `words/en/app_menu.ftl`. `Hide`, `HideOthers` and `ShowAll`
   are answered by the app (`cx.on_action`), `About` (the About category), `Minimise`, `Zoom`,
   `CloseTheWindow` and `ToggleFullScreen` by `RootView` beside `Quit`. **A menu item fires
@@ -323,7 +323,11 @@ so `editing` sees it.
   never `PlayPauseUnlessTyping`'s `space`; every item of *Edit* and *Playback* shows a key on a Mac
   (`every_item_of_the_playback_and_edit_menus_shows_a_key_on_a_mac`); and no action in the menu is
   bound to a key without Command or Control
-  (`a_key_the_menu_shows_beside_an_item_is_never_one_a_listener_types`). The *Window* menu is
+  (`a_key_the_menu_shows_beside_an_item_is_never_one_a_listener_types`). *Keyboard shortcuts* is
+  `ShowShortcuts`, whose default `?` is bare, so the default entry fires `Pressed(KeyAction::Shortcuts)`,
+  the twin the menu never shows, and `ShowShortcuts` itself is bound only where the listener gave
+  `shortcuts` a key held with Command or Control, which a Mac then shows beside the item
+  (`the_view_menu_lists_the_keys_and_shows_one_only_where_the_listener_gave_it_a_steering_key`). The *Window* menu is
   found by gpui under the literal name `Window`
   (`the_menu_a_mac_lists_its_windows_under_is_named_as_gpui_looks_for_it`), so a language that
   renames it loses the system's window list. A language chosen in the pane lays the menus out
@@ -661,6 +665,16 @@ so `editing` sees it.
   (`every_key_bound_is_drawn_under_where_it_answers_and_what_it_does_on_every_system`,
   `the_list_and_the_menus_read_one_keymap_so_a_rebinding_reaches_both`). Escape, a press outside,
   its close button or `?` again put it away; while it stands it is `something_stands_over_the_pane`.
+  **`?` is never the only way in**: the palette's *Keyboard shortcuts* (`PaletteAction::OpenShortcuts`,
+  its keycap `keymap::shown(KeyAction::Shortcuts)`), the *View* menu's item, a keyboard button beside
+  the sidebar's *Settings* row (`keyboard_shortcuts_button`, `Icon::Keyboard`, hinted with the key
+  in force, the only control a Linux or Windows window draws for it, since the menu bar is a Mac's)
+  and the *Show every key* button heading the settings pane's *Keys* page (`every_key_shown`). The
+  button and the palette `open_the_shortcuts`, which only opens, where `?` and the menu toggle
+  (`show_the_shortcuts`)
+  (`the_palette_offers_the_keys_and_leaves_them_standing_and_focused_for_escape`,
+  `the_sidebars_button_opens_the_keys_and_escape_puts_them_away`,
+  `the_keys_page_opens_the_list_of_every_key_and_escape_puts_it_away`).
   - Escape blurs and clears, closing the naming row before clearing a search; a press outside blurs
     via `on_mouse_down_out`. `ctrl-f` takes focus deliberately (no predicate) and selects what is
     there.
