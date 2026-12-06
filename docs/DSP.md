@@ -67,11 +67,12 @@ resampler has a report of its own, `docs/RESAMPLING.md`, which is the lab's `res
 
   ![What crosses to the other ear, 48 kHz](dsp/crossfeed-crossed-48.svg)
 
-- **The sing-along cancels the centre and keeps its bass**: a centred source at 1 kHz is 67.8 to
-  67.9 dB down at every rate and one at 50 Hz 0.09 dB down, under the crossover's 150 Hz. A
-  hard-panned source keeps its own channel flat across the band, and lands at its own level
-  in the other channel, inverted above the crossover, so a wide or anti-phase mix can rise past
-  full scale (7.4 dBFS from the generated inputs) for the true-peak guard to take (`audio.md`).
+- **The sing-along cancels the centre and keeps its bass and its stereo image**: a centred source
+  at 1 kHz is 158.7 to 159.5 dB down at every rate and one at 50 Hz is untouched, under the
+  crossover's 150 Hz. A hard-panned source keeps its own channel flat across the band and leaves
+  the other silent (−600 dB), since only what both channels hold alike is taken out of each: no
+  channel is inverted into the other, so the loudest the generated inputs reach is 1.9 to 2.3 dBFS
+  where taking the side signal reached 7.4 (`audio.md`).
 
   ![What sings along, 48 kHz](dsp/sing-along-48.svg)
 
@@ -347,25 +348,25 @@ The tables the lab prints. Resonate's stages are in bold.
 
 | Setting | A centred source at 50 Hz (dB) | A centred source at 1 kHz (dB) | A hard-panned source's own channel, spread 20 Hz–20 kHz (dB) | A hard-panned source in the other channel at 1 kHz (dB) |
 | --- | ---: | ---: | ---: | ---: |
-| **Sing-along** | -0.09 | -67.8 | 0.00 | -0.00 |
+| **Sing-along** | 0.00 | -158.7 | 0.00 | -600.0 |
 
 #### Sing-along, 48 kHz
 
 | Setting | A centred source at 50 Hz (dB) | A centred source at 1 kHz (dB) | A hard-panned source's own channel, spread 20 Hz–20 kHz (dB) | A hard-panned source in the other channel at 1 kHz (dB) |
 | --- | ---: | ---: | ---: | ---: |
-| **Sing-along** | -0.09 | -67.9 | 0.00 | -0.00 |
+| **Sing-along** | -0.00 | -159.5 | 0.00 | -600.0 |
 
 #### Sing-along, 96 kHz
 
 | Setting | A centred source at 50 Hz (dB) | A centred source at 1 kHz (dB) | A hard-panned source's own channel, spread 20 Hz–20 kHz (dB) | A hard-panned source in the other channel at 1 kHz (dB) |
 | --- | ---: | ---: | ---: | ---: |
-| **Sing-along** | -0.09 | -67.9 | 0.00 | -0.00 |
+| **Sing-along** | -0.00 | -159.5 | 0.00 | -600.0 |
 
 #### Sing-along, 192 kHz
 
 | Setting | A centred source at 50 Hz (dB) | A centred source at 1 kHz (dB) | A hard-panned source's own channel, spread 20 Hz–20 kHz (dB) | A hard-panned source in the other channel at 1 kHz (dB) |
 | --- | ---: | ---: | ---: | ---: |
-| **Sing-along** | -0.09 | -67.9 | 0.00 | -0.00 |
+| **Sing-along** | -0.00 | -159.5 | 0.00 | -600.0 |
 
 ### Convolver
 
@@ -481,7 +482,7 @@ The tables the lab prints. Resonate's stages are in bold.
 | **crossfeed: Crossfeed light** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 | **crossfeed: Crossfeed moderate** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 | **crossfeed: Crossfeed strong** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
-| **sing-along: Sing-along** | 0 | 0 | −∞ | 7.38 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
+| **sing-along: Sing-along** | 0 | 0 | −∞ | 2.10 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 | **convolve: Unit impulse** | 0 | 0 | −∞ | -0.08 | -600.0 | -600.0 | 0 | −∞ | −∞ | 1024 |
 | **convolve: Decaying noise, 1 s** | 0 | 0 | −∞ | 35.70 | -600.0 | -600.0 | 0 | −∞ | −∞ | 45123 |
 | **convolve: Stereo pair, 0.1 s** | 0 | 0 | −∞ | 32.38 | -600.0 | -600.0 | 0 | −∞ | −∞ | 5435 |
@@ -546,7 +547,7 @@ The tables the lab prints. Resonate's stages are in bold.
 | **crossfeed: Crossfeed light** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 | **crossfeed: Crossfeed moderate** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 | **crossfeed: Crossfeed strong** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
-| **sing-along: Sing-along** | 0 | 0 | −∞ | 7.37 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
+| **sing-along: Sing-along** | 0 | 0 | −∞ | 1.89 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 | **convolve: Unit impulse** | 0 | 0 | −∞ | 0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 1024 |
 | **convolve: Decaying noise, 1 s** | 0 | 0 | −∞ | 35.30 | -600.0 | -600.0 | 0 | −∞ | −∞ | 49023 |
 | **convolve: Stereo pair, 0.1 s** | 0 | 0 | −∞ | 32.57 | -600.0 | -600.0 | 0 | −∞ | −∞ | 5826 |
@@ -595,7 +596,7 @@ The tables the lab prints. Resonate's stages are in bold.
 | **crossfeed: Crossfeed light** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 | **crossfeed: Crossfeed moderate** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 | **crossfeed: Crossfeed strong** | 0 | 0 | −∞ | -0.00 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
-| **sing-along: Sing-along** | 0 | 0 | −∞ | 6.74 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
+| **sing-along: Sing-along** | 0 | 0 | −∞ | 2.31 | -600.0 | -600.0 | 0 | −∞ | −∞ | 0 |
 
 #### Generated inputs, every stage and chain, 44.1 kHz to 48 kHz
 

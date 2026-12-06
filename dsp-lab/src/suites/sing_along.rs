@@ -48,9 +48,9 @@ pub const PANNED_SPREAD: Metric = Metric::new(
 pub const PANNED_ACROSS_VOICE: Metric = Metric::new(
     "panned-across-1-khz-db",
     "A hard-panned source in the other channel at 1 kHz (dB)",
-    Better::Same,
-    Tolerance::FINE_DECIBELS,
-    Shown::Digits(2),
+    Better::Lower,
+    Tolerance::DECIBELS,
+    Shown::Digits(1),
 );
 
 const METRICS: [&Metric; 4] = [
@@ -79,7 +79,7 @@ impl Suite for SingingAlong {
     }
 
     fn about(&self) -> &'static str {
-        "the centre cancelled above the crossover and kept under it, and a hard-panned source kept in its own channel"
+        "the centre cancelled above the crossover and kept under it, and a hard-panned source kept in its own channel and out of the other"
     }
 
     fn subjects(&self) -> Result<Vec<Box<dyn Subject>>> {
@@ -190,6 +190,6 @@ mod tests {
         assert!(heard.value(&CENTRE_VOICE) < -40.0);
         assert!(heard.value(&CENTRE_BASS).abs() < 0.5);
         assert!(heard.value(&PANNED_SPREAD) < 0.01);
-        assert!(heard.value(&PANNED_ACROSS_VOICE).abs() < 0.1);
+        assert!(heard.value(&PANNED_ACROSS_VOICE) < -100.0);
     }
 }

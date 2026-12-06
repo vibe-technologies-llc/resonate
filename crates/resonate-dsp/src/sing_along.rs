@@ -1,92 +1,29 @@
-use std::f64::consts::{FRAC_1_SQRT_2, TAU};
+use std::{f64::consts::PI, sync::Arc};
 
-use resonate_core::{ChannelLayout, SampleRate, StreamSpec, eq::Biquad};
+use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex};
+use resonate_core::{ChannelLayout, SampleRate, StreamSpec};
 
-use crate::{Error, ProcessCount, Processor, Result, fused::multiply_add};
+use crate::{Error, ProcessCount, Processor, Result};
 
 pub const CROSSOVER_HZ: f64 = 150.0;
-const BUTTERWORTH_Q: f64 = FRAC_1_SQRT_2;
+const CROSSOVER_SPANS_A_RATIO_OF: f64 = 1.35;
+const FRAME_AT_48_KHZ: usize = 4_096;
+const HOPS_A_FRAME: usize = 4;
+const SYNTHESIS_GAIN: f64 = 2.0 / HOPS_A_FRAME as f64;
+const HEARD_OVER_SECONDS: f64 = 0.1;
+const NEIGHBOURS_WEIGHED: [f64; 7] = [1.0, 2.0, 3.0, 4.0, 3.0, 2.0, 1.0];
+const NEIGHBOURS_REACH: usize = NEIGHBOURS_WEIGHED.len() / 2;
+const OFF_CENTRE_STEEPNESS: i32 = 6;
+const COHERENCE_STEEPNESS: i32 = 4;
+const UNDECIDED_SHARE: f64 = 1e-9;
+const SILENT_POWER: f64 = 1e-30;
 const DENORMAL_FLOOR: f64 = 1e-30;
 const CHANNELS: usize = 2;
-const SECTIONS_A_BAND: usize = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Side {
-    Low,
-    High,
-}
-
-fn butterworth(side: Side, rate: SampleRate) -> Biquad {
-    let angle = TAU * CROSSOVER_HZ / f64::from(rate.hz());
-    let (sine, cosine) = angle.sin_cos();
-    let alpha = sine / (2.0 * BUTTERWORTH_Q);
-    let below = 1.0 + alpha;
-
-    let (outer, middle) = match side {
-        Side::Low => ((1.0 - cosine) / 2.0, 1.0 - cosine),
-        Side::High => ((1.0 + cosine) / 2.0, -(1.0 + cosine)),
-    };
-
-    Biquad {
-        b0: outer / below,
-        b1: middle / below,
-        b2: outer / below,
-        a1: -2.0 * cosine / below,
-        a2: (1.0 - alpha) / below,
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Section {
-    behind_in: f64,
-    further_behind_in: f64,
-    behind_out: f64,
-    further_behind_out: f64,
-}
-
-impl Section {
-    fn run(&mut self, filter: &Biquad, sample: f64) -> f64 {
-        let fed_forward = multiply_add(
-            filter.b2,
-            self.further_behind_in,
-            multiply_add(filter.b1, self.behind_in, filter.b0 * sample),
-        );
-        let settled = multiply_add(-filter.a2, self.further_behind_out, fed_forward);
-        let out = usable(multiply_add(-filter.a1, self.behind_out, settled));
-
-        self.further_behind_in = self.behind_in;
-        self.behind_in = sample;
-        self.further_behind_out = self.behind_out;
-        self.behind_out = out;
-        out
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Band {
-    filter: Biquad,
-    sections: [Section; SECTIONS_A_BAND],
-}
-
-impl Band {
-    fn of(side: Side, rate: SampleRate) -> Self {
-        Self {
-            filter: butterworth(side, rate),
-            sections: [Section::default(); SECTIONS_A_BAND],
-        }
-    }
-
-    fn run(&mut self, sample: f64) -> f64 {
-        let filter = self.filter;
-
-        self.sections
-            .iter_mut()
-            .fold(sample, |carried, section| section.run(&filter, carried))
-    }
-
-    fn clear(&mut self) {
-        self.sections = [Section::default(); SECTIONS_A_BAND];
-    }
+fn frame_size_at(rate: SampleRate) -> usize {
+    ((FRAME_AT_48_KHZ as f64 * f64::from(rate.hz()) / 48_000.0).round() as usize)
+        .next_power_of_two()
+        .max(HOPS_A_FRAME * 2)
 }
 
 fn usable(value: f64) -> f64 {
@@ -97,23 +34,348 @@ fn usable(value: f64) -> f64 {
     }
 }
 
+fn sine_window(size: usize) -> Vec<f64> {
+    (0..size)
+        .map(|n| (PI * (n as f64 + 0.5) / size as f64).sin())
+        .collect()
+}
+
+fn share_cancelled_at(hertz: f64) -> f64 {
+    let lowest = CROSSOVER_HZ / CROSSOVER_SPANS_A_RATIO_OF;
+    let across = (hertz.max(f64::MIN_POSITIVE) / lowest).ln()
+        / (CROSSOVER_SPANS_A_RATIO_OF * CROSSOVER_SPANS_A_RATIO_OF).ln();
+
+    0.5 - 0.5 * (PI * across.clamp(0.0, 1.0)).cos()
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Heard {
+    left: f64,
+    right: f64,
+    between: Complex<f64>,
+}
+
+impl Heard {
+    fn of(left: Complex<f64>, right: Complex<f64>) -> Self {
+        Self {
+            left: left.norm_sqr(),
+            right: right.norm_sqr(),
+            between: left * right.conj(),
+        }
+    }
+
+    fn eased_towards(self, now: Self, step: f64) -> Self {
+        let eased = |was: f64, is: f64| usable(was + (is - was) * step);
+
+        Self {
+            left: eased(self.left, now.left),
+            right: eased(self.right, now.right),
+            between: Complex::new(
+                eased(self.between.re, now.between.re),
+                eased(self.between.im, now.between.im),
+            ),
+        }
+    }
+
+    fn weighed(self, weight: f64) -> Self {
+        Self {
+            left: self.left * weight,
+            right: self.right * weight,
+            between: self.between * weight,
+        }
+    }
+
+    fn plus(self, other: Self) -> Self {
+        Self {
+            left: self.left + other.left,
+            right: self.right + other.right,
+            between: self.between + other.between,
+        }
+    }
+
+    fn centre_weights(self) -> [f64; CHANNELS] {
+        let total = self.left + self.right;
+        let lesser = self.left.min(self.right);
+        let together = self.between.re;
+
+        if !(total > SILENT_POWER && together > 0.0 && lesser > 0.0) {
+            return [0.0; CHANNELS];
+        }
+
+        let centred = together.min(lesser);
+        let only_left = self.left - centred;
+        let only_right = self.right - centred;
+        let undecided = UNDECIDED_SHARE * centred * total;
+
+        let whole = centred * (only_left + only_right) + only_left * only_right + 2.0 * undecided;
+
+        if whole <= 0.0 {
+            return [0.0; CHANNELS];
+        }
+
+        let taken = self.share_taken_as_the_centre(lesser, together);
+        let weight = |other_alone: f64| (centred * other_alone + undecided) / whole * taken;
+
+        [weight(only_right), weight(only_left)]
+    }
+
+    fn share_taken_as_the_centre(self, lesser: f64, together: f64) -> f64 {
+        if together <= lesser {
+            return 1.0;
+        }
+
+        let panned = (lesser / together).powi(OFF_CENTRE_STEEPNESS);
+        let coherence = (self.between.norm_sqr() / (self.left * self.right)).min(1.0);
+
+        1.0 - (1.0 - panned) * coherence.powi(COHERENCE_STEEPNESS)
+    }
+}
+
+struct Ear {
+    history: Vec<f64>,
+    accumulated: Vec<f64>,
+    spectrum: Vec<Complex<f64>>,
+}
+
+impl Ear {
+    fn sized(size: usize, bins: usize) -> Self {
+        Self {
+            history: vec![0.0; size],
+            accumulated: vec![0.0; size],
+            spectrum: vec![Complex::default(); bins],
+        }
+    }
+
+    fn clear(&mut self) {
+        self.history.fill(0.0);
+        self.accumulated.fill(0.0);
+        self.spectrum.fill(Complex::default());
+    }
+}
+
 pub struct SingAlong {
-    low_left: Band,
-    low_right: Band,
-    high_apart: Band,
+    size: usize,
+    hop: usize,
+    window: Vec<f64>,
+    cancelled: Vec<f64>,
+    forward: Option<Arc<dyn RealToComplex<f64>>>,
+    inverse: Option<Arc<dyn ComplexToReal<f64>>>,
+    forward_scratch: Vec<Complex<f64>>,
+    inverse_scratch: Vec<Complex<f64>>,
+    frame: Vec<f64>,
+    ears: [Ear; CHANNELS],
+    heard: Vec<Heard>,
+    weights: Vec<[f64; CHANNELS]>,
+    step: f64,
+    filled: usize,
+    taken: u64,
+    emitted: u64,
+    preroll: u64,
 }
 
 impl SingAlong {
-    pub fn new() -> Self {
-        Self::at(SampleRate::HZ_48000)
+    pub fn frames_out_at_most(rate: SampleRate, frames_in: usize) -> usize {
+        frames_in + frame_size_at(rate) / HOPS_A_FRAME
     }
 
-    fn at(rate: SampleRate) -> Self {
+    pub fn new() -> Self {
         Self {
-            low_left: Band::of(Side::Low, rate),
-            low_right: Band::of(Side::Low, rate),
-            high_apart: Band::of(Side::High, rate),
+            size: 0,
+            hop: 0,
+            window: Vec::new(),
+            cancelled: Vec::new(),
+            forward: None,
+            inverse: None,
+            forward_scratch: Vec::new(),
+            inverse_scratch: Vec::new(),
+            frame: Vec::new(),
+            ears: [Ear::sized(0, 0), Ear::sized(0, 0)],
+            heard: Vec::new(),
+            weights: Vec::new(),
+            step: 1.0,
+            filled: 0,
+            taken: 0,
+            emitted: 0,
+            preroll: 0,
         }
+    }
+
+    const fn least_held(&self) -> usize {
+        self.size - self.hop
+    }
+
+    fn push(&mut self, frame: [f64; CHANNELS], output: &mut [f64], produced: &mut usize) {
+        let at = self.size - self.hop + self.filled;
+
+        for (ear, sample) in self.ears.iter_mut().zip(frame) {
+            if let Some(slot) = ear.history.get_mut(at) {
+                *slot = usable(sample);
+            }
+        }
+        self.filled += 1;
+        if self.filled == self.hop {
+            self.run_a_hop(output, produced);
+        }
+    }
+
+    fn run_a_hop(&mut self, output: &mut [f64], produced: &mut usize) {
+        self.filled = 0;
+        self.analyse();
+        self.listen();
+        self.weigh();
+        self.cancel_the_centre();
+        self.synthesise();
+
+        for offset in 0..self.hop {
+            self.taken_out(offset, output, produced);
+        }
+
+        let hop = self.hop;
+
+        for ear in &mut self.ears {
+            ear.history.copy_within(hop.., 0);
+            ear.accumulated.copy_within(hop.., 0);
+
+            let size = ear.accumulated.len();
+
+            if let Some(vacated) = ear.accumulated.get_mut(size - hop..) {
+                vacated.fill(0.0);
+            }
+        }
+    }
+
+    fn analyse(&mut self) {
+        for ear in &mut self.ears {
+            for ((slot, sample), weight) in
+                self.frame.iter_mut().zip(&ear.history).zip(&self.window)
+            {
+                *slot = sample * weight;
+            }
+
+            let transformed = self.forward.as_ref().is_some_and(|forward| {
+                forward
+                    .process_with_scratch(
+                        &mut self.frame,
+                        &mut ear.spectrum,
+                        &mut self.forward_scratch,
+                    )
+                    .is_ok()
+            });
+
+            if !transformed {
+                ear.spectrum.fill(Complex::default());
+            }
+        }
+    }
+
+    fn listen(&mut self) {
+        let [left, right] = &self.ears;
+        let step = self.step;
+
+        for ((heard, left), right) in self
+            .heard
+            .iter_mut()
+            .zip(&left.spectrum)
+            .zip(&right.spectrum)
+        {
+            *heard = heard.eased_towards(Heard::of(*left, *right), step);
+        }
+    }
+
+    fn weigh(&mut self) {
+        let last = self.heard.len().saturating_sub(1);
+
+        for (bin, (weights, cancelled)) in self.weights.iter_mut().zip(&self.cancelled).enumerate()
+        {
+            if *cancelled <= 0.0 {
+                *weights = [0.0; CHANNELS];
+                continue;
+            }
+
+            let heard = NEIGHBOURS_WEIGHED
+                .iter()
+                .enumerate()
+                .filter_map(|(offset, weight)| {
+                    let at = (bin + offset).saturating_sub(NEIGHBOURS_REACH).min(last);
+
+                    self.heard.get(at).map(|heard| heard.weighed(*weight))
+                })
+                .fold(Heard::default(), Heard::plus);
+
+            *weights = heard.centre_weights().map(|weight| weight * cancelled);
+        }
+    }
+
+    fn cancel_the_centre(&mut self) {
+        let [left, right] = &mut self.ears;
+
+        for ((left, right), [to_left, to_right]) in left
+            .spectrum
+            .iter_mut()
+            .zip(right.spectrum.iter_mut())
+            .zip(&self.weights)
+        {
+            let centre = *left * *to_left + *right * *to_right;
+
+            *left -= centre;
+            *right -= centre;
+        }
+    }
+
+    fn synthesise(&mut self) {
+        let scale = SYNTHESIS_GAIN / self.size as f64;
+
+        for ear in &mut self.ears {
+            if let Some(first) = ear.spectrum.first_mut() {
+                first.im = 0.0;
+            }
+            if let Some(last) = ear.spectrum.last_mut() {
+                last.im = 0.0;
+            }
+
+            let transformed = self.inverse.as_ref().is_some_and(|inverse| {
+                inverse
+                    .process_with_scratch(
+                        &mut ear.spectrum,
+                        &mut self.frame,
+                        &mut self.inverse_scratch,
+                    )
+                    .is_ok()
+            });
+
+            if !transformed {
+                self.frame.fill(0.0);
+            }
+
+            for ((into, value), weight) in ear
+                .accumulated
+                .iter_mut()
+                .zip(&self.frame)
+                .zip(&self.window)
+            {
+                *into = usable(*into + value * weight * scale);
+            }
+        }
+    }
+
+    fn taken_out(&mut self, offset: usize, output: &mut [f64], produced: &mut usize) {
+        if self.preroll > 0 {
+            self.preroll -= 1;
+            return;
+        }
+        if self.emitted >= self.taken {
+            return;
+        }
+
+        let Some(slot) = output.get_mut(*produced * CHANNELS..(*produced + 1) * CHANNELS) else {
+            return;
+        };
+
+        for (sample, ear) in slot.iter_mut().zip(&self.ears) {
+            *sample = ear.accumulated.get(offset).copied().unwrap_or_default();
+        }
+        *produced += 1;
+        self.emitted += 1;
     }
 }
 
@@ -131,22 +393,70 @@ impl Processor for SingAlong {
                 actual: spec.channel_count(),
             });
         }
-        *self = Self::at(spec.rate);
-        Ok(max_frames_in)
+
+        let rate = f64::from(spec.rate.hz());
+        let size = frame_size_at(spec.rate);
+        let hop = size / HOPS_A_FRAME;
+        let bins = size / 2 + 1;
+
+        let mut planner = RealFftPlanner::<f64>::new();
+
+        let forward = planner.plan_fft_forward(size);
+        let inverse = planner.plan_fft_inverse(size);
+
+        self.size = size;
+        self.hop = hop;
+        self.window = sine_window(size);
+        self.cancelled = (0..bins)
+            .map(|bin| share_cancelled_at(bin as f64 * rate / size as f64))
+            .collect();
+        self.forward_scratch = forward.make_scratch_vec();
+        self.inverse_scratch = inverse.make_scratch_vec();
+        self.forward = Some(forward);
+        self.inverse = Some(inverse);
+        self.frame = vec![0.0; size];
+        self.ears = [Ear::sized(size, bins), Ear::sized(size, bins)];
+        self.heard = vec![Heard::default(); bins];
+        self.weights = vec![[0.0; CHANNELS]; bins];
+        self.step = 1.0 - (-(hop as f64) / (HEARD_OVER_SECONDS * rate)).exp();
+        self.reset();
+        Ok(self.max_output_frames(max_frames_in))
+    }
+
+    fn max_output_frames(&self, frames_in: usize) -> usize {
+        frames_in + self.hop
+    }
+
+    fn max_flush_frames(&self) -> usize {
+        self.size
     }
 
     fn reset(&mut self) {
-        for band in [
-            &mut self.low_left,
-            &mut self.low_right,
-            &mut self.high_apart,
-        ] {
-            band.clear();
+        for ear in &mut self.ears {
+            ear.clear();
         }
+        self.heard.fill(Heard::default());
+        self.weights.fill([0.0; CHANNELS]);
+        self.filled = 0;
+        self.taken = 0;
+        self.emitted = 0;
+        self.preroll = self.least_held() as u64;
     }
 
     fn latency_frames(&self) -> f64 {
-        0.0
+        self.least_held() as f64
+    }
+
+    fn frames_held(&self) -> usize {
+        self.taken.saturating_sub(self.emitted) as usize
+    }
+
+    fn frames_short_of_its_latency(&self) -> usize {
+        self.least_held().saturating_sub(self.frames_held())
+    }
+
+    fn frames_past_its_latency(&self) -> usize {
+        self.frames_held().saturating_sub(self.least_held())
     }
 
     fn is_transparent(&self) -> bool {
@@ -155,55 +465,68 @@ impl Processor for SingAlong {
 
     fn process(&mut self, input: &[f64], output: &mut [f64]) -> ProcessCount {
         let (heard, _) = input.as_chunks::<CHANNELS>();
-        let (written, _) = output.as_chunks_mut::<CHANNELS>();
+        let mut produced = 0;
 
-        let frames = heard.len().min(written.len());
-
-        for (&[left, right], out) in heard.iter().zip(written.iter_mut()) {
-            let (left, right) = (usable(left), usable(right));
-
-            let apart = self.high_apart.run(left - right);
-
-            *out = [
-                self.low_left.run(left) + apart,
-                self.low_right.run(right) - apart,
-            ];
+        for frame in heard {
+            self.taken += 1;
+            self.push(*frame, output, &mut produced);
         }
         ProcessCount {
-            frames_in: frames,
-            frames_out: frames,
+            frames_in: heard.len(),
+            frames_out: produced,
         }
     }
 
-    fn flush(&mut self, _output: &mut [f64]) -> usize {
-        0
+    fn flush(&mut self, output: &mut [f64]) -> usize {
+        let mut produced = 0;
+        let mut guard = self.size * 2;
+
+        while self.emitted < self.taken && guard > 0 {
+            self.push([0.0; CHANNELS], output, &mut produced);
+            guard -= 1;
+        }
+        produced
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::f64::consts::TAU;
+
     use resonate_core::SampleFormat;
 
     use super::*;
 
     const RATE: SampleRate = SampleRate::HZ_48000;
     const SECONDS: usize = 2;
+    const SEED: u64 = 0x5EED_0FA0_C01A_D00D;
 
-    fn sung(rate: SampleRate, input: &[f64]) -> Vec<f64> {
+    fn prepared(rate: SampleRate, frames: usize) -> SingAlong {
         let mut stage = SingAlong::new();
 
         stage
             .prepare(
                 StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::F32),
-                input.len(),
+                frames,
             )
             .expect("a stage");
+        stage
+    }
 
-        let mut out = vec![0.0; input.len()];
+    fn sung(rate: SampleRate, input: &[f64]) -> Vec<f64> {
+        let frames = input.len() / CHANNELS;
+        let mut stage = prepared(rate, frames);
+
+        let mut out = vec![0.0; stage.max_output_frames(frames) * CHANNELS];
+        let mut tail = vec![0.0; stage.max_flush_frames() * CHANNELS];
 
         let counted = stage.process(input, &mut out);
+        let flushed = stage.flush(&mut tail);
 
-        assert_eq!(counted.frames_out * CHANNELS, input.len());
+        out.truncate(counted.frames_out * CHANNELS);
+        out.extend_from_slice(&tail[..flushed * CHANNELS]);
+
+        assert_eq!(out.len(), input.len());
         out
     }
 
@@ -218,48 +541,57 @@ mod tests {
             .collect()
     }
 
-    fn level(signal: &[f64], channel: usize) -> f64 {
-        let (frames, _) = signal.as_chunks::<CHANNELS>();
+    fn noise(frames: usize, seed: u64) -> Vec<f64> {
+        let mut state = seed;
 
-        let settled = &frames[frames.len() / 2..];
-        let power = settled
-            .iter()
-            .map(|frame| frame[channel] * frame[channel])
-            .sum::<f64>()
-            / settled.len() as f64;
+        (0..frames)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                (state >> 11) as f64 / (1_u64 << 53) as f64 - 0.5
+            })
+            .collect()
+    }
 
-        (power * 2.0).sqrt()
+    fn interleaved(left: &[f64], right: &[f64]) -> Vec<f64> {
+        left.iter().zip(right).flat_map(|(l, r)| [*l, *r]).collect()
+    }
+
+    fn channel(signal: &[f64], of: usize) -> Vec<f64> {
+        signal.iter().skip(of).step_by(CHANNELS).copied().collect()
+    }
+
+    fn settled_power(samples: &[f64]) -> f64 {
+        let settled = &samples[samples.len() / 4..samples.len() * 3 / 4];
+
+        settled.iter().map(|sample| sample * sample).sum::<f64>() / settled.len() as f64
+    }
+
+    fn level(signal: &[f64], of: usize) -> f64 {
+        (settled_power(&channel(signal, of)) * 2.0).sqrt()
     }
 
     fn decibels(amplitude: f64) -> f64 {
         20.0 * amplitude.log10()
     }
 
-    fn summed_band_level(hz: f64, rate: SampleRate) -> f64 {
-        let mut low = Band::of(Side::Low, rate);
-        let mut high = Band::of(Side::High, rate);
+    fn power_decibels(power: f64) -> f64 {
+        10.0 * power.log10()
+    }
 
-        let frames = rate.hz() as usize * SECONDS;
-        let summed: Vec<f64> = (0..frames)
-            .map(|at| {
-                let sample = (TAU * hz * at as f64 / f64::from(rate.hz())).sin();
-                low.run(sample) + high.run(sample)
-            })
-            .collect();
-
-        summed[frames / 2..]
-            .iter()
-            .fold(0.0, |loudest, sample| sample.abs().max(loudest))
+    fn difference(heard: &[f64], meant: &[f64]) -> Vec<f64> {
+        heard.iter().zip(meant).map(|(a, b)| a - b).collect()
     }
 
     #[test]
     fn a_centred_voice_above_the_crossover_is_cancelled_by_more_than_forty_decibels() {
         for rate in [SampleRate::HZ_44100, RATE, SampleRate::HZ_192000] {
-            for hz in [1_000.0, 3_000.0, 8_000.0] {
+            for hz in [300.0, 1_000.0, 3_000.0, 8_000.0] {
                 let out = sung(rate, &tone(hz, rate, [0.5, 0.5]));
 
-                for channel in 0..CHANNELS {
-                    let left_over = decibels(level(&out, channel) / 0.5);
+                for of in 0..CHANNELS {
+                    let left_over = decibels(level(&out, of) / 0.5);
 
                     assert!(left_over < -40.0, "{hz} Hz at {rate}: {left_over} dB");
                 }
@@ -268,14 +600,20 @@ mod tests {
     }
 
     #[test]
-    fn a_hard_panned_tone_keeps_its_level_in_its_own_channel() {
-        for hz in [1_000.0, 3_000.0, 8_000.0] {
+    fn a_hard_panned_tone_keeps_its_level_and_its_place_and_leaves_the_other_channel_silent() {
+        for hz in [60.0, 1_000.0, 3_000.0, 8_000.0] {
             for (panned, own) in [([0.5, 0.0], 0), ([0.0, 0.5], 1)] {
-                let out = sung(RATE, &tone(hz, RATE, panned));
+                let input = tone(hz, RATE, panned);
+
+                let out = sung(RATE, &input);
 
                 let kept = decibels(level(&out, own) / 0.5);
+                let strayed = level(&out, 1 - own);
+                let moved = settled_power(&difference(&out, &input));
 
-                assert!(kept.abs() < 0.05, "{hz} Hz: {kept} dB");
+                assert!(kept.abs() < 0.01, "{hz} Hz: {kept} dB");
+                assert!(strayed < 1e-9, "{hz} Hz: {strayed}");
+                assert!(moved < 1e-18, "{hz} Hz: {moved}");
             }
         }
     }
@@ -286,8 +624,8 @@ mod tests {
             for hz in [40.0, 60.0, 70.0] {
                 let out = sung(rate, &tone(hz, rate, [0.5, 0.5]));
 
-                for channel in 0..CHANNELS {
-                    let kept = decibels(level(&out, channel) / 0.5);
+                for of in 0..CHANNELS {
+                    let kept = decibels(level(&out, of) / 0.5);
 
                     assert!(kept.abs() < 0.5, "{hz} Hz at {rate}: {kept} dB");
                 }
@@ -296,26 +634,95 @@ mod tests {
     }
 
     #[test]
-    fn the_two_bands_of_the_crossover_sum_flat() {
-        for rate in [SampleRate::HZ_44100, RATE, SampleRate::HZ_192000] {
-            for hz in [30.0, 100.0, CROSSOVER_HZ, 200.0, 400.0, 1_000.0, 10_000.0] {
-                let summed = decibels(summed_band_level(hz, rate));
+    fn a_source_panned_six_decibels_off_the_centre_keeps_its_level_within_half_a_decibel() {
+        for hz in [500.0, 2_000.0] {
+            let out = sung(RATE, &tone(hz, RATE, [0.5, 0.25]));
 
-                assert!(summed.abs() < 0.01, "{hz} Hz at {rate}: {summed} dB");
+            for (of, meant) in [(0, 0.5), (1, 0.25)] {
+                let kept = decibels(level(&out, of) / meant);
+
+                assert!(kept.abs() < 0.5, "{hz} Hz, channel {of}: {kept} dB");
             }
         }
     }
 
     #[test]
-    fn the_bands_meet_at_the_crossover_six_decibels_down_and_in_phase() {
-        let low = butterworth(Side::Low, RATE);
-        let high = butterworth(Side::High, RATE);
+    fn a_centred_voice_is_cancelled_and_a_hard_panned_one_beside_it_is_kept_in_its_place() {
+        let frames = RATE.hz() as usize * SECONDS * 2;
+        let voice = noise(frames, SEED);
+        let guitar = noise(frames, SEED.rotate_left(17));
+        let silence = vec![0.0; frames];
 
-        let low_db = 2.0 * low.magnitude_db(CROSSOVER_HZ, RATE);
-        let high_db = 2.0 * high.magnitude_db(CROSSOVER_HZ, RATE);
+        let mixed: Vec<f64> = voice.iter().zip(&guitar).map(|(v, g)| v + g).collect();
 
-        assert!((low_db + 6.02).abs() < 0.01, "{low_db}");
-        assert!((high_db + 6.02).abs() < 0.01, "{high_db}");
+        let out = sung(RATE, &interleaved(&mixed, &voice));
+
+        let left = channel(&out, 0);
+        let right = channel(&out, 1);
+
+        let voice_left_in_the_right = power_decibels(settled_power(&right) / settled_power(&voice));
+        let guitar_moved =
+            power_decibels(settled_power(&difference(&left, &guitar)) / settled_power(&guitar));
+        let guitar_kept = power_decibels(settled_power(&left) / settled_power(&guitar));
+        let alone = sung(RATE, &interleaved(&guitar, &silence));
+
+        let untouched = power_decibels(
+            settled_power(&difference(&channel(&alone, 0), &guitar)) / settled_power(&guitar),
+        );
+
+        assert!(
+            voice_left_in_the_right < -12.0,
+            "{voice_left_in_the_right} dB"
+        );
+        assert!(guitar_moved < -12.0, "{guitar_moved} dB");
+        assert!(guitar_kept.abs() < 1.0, "{guitar_kept} dB");
+        assert!(untouched < -200.0, "{untouched} dB");
+    }
+
+    #[test]
+    fn a_wide_pair_of_unrelated_sources_is_left_much_as_it_was() {
+        let frames = RATE.hz() as usize * SECONDS * 2;
+        let left = noise(frames, SEED);
+        let right = noise(frames, SEED.rotate_left(29));
+
+        let input = interleaved(&left, &right);
+
+        let out = sung(RATE, &input);
+
+        let changed =
+            power_decibels(settled_power(&difference(&out, &input)) / settled_power(&input));
+
+        assert!(changed < -14.0, "{changed} dB");
+    }
+
+    #[test]
+    fn what_it_hands_on_lines_up_with_what_it_took() {
+        let mut stage = prepared(RATE, 512);
+        let input = tone(1_000.0, RATE, [0.5, 0.0]);
+
+        let mut heard = Vec::new();
+        let mut taken = 0;
+        let mut scratch = vec![0.0; stage.max_output_frames(512) * CHANNELS];
+
+        for block in input.chunks(512 * CHANNELS) {
+            let counted = stage.process(block, &mut scratch);
+
+            taken += counted.frames_in;
+            heard.extend_from_slice(&scratch[..counted.frames_out * CHANNELS]);
+
+            assert_eq!(stage.frames_held(), taken - heard.len() / CHANNELS);
+            assert!(stage.frames_held() < stage.max_flush_frames());
+        }
+
+        let mut tail = vec![0.0; stage.max_flush_frames() * CHANNELS];
+
+        let flushed = stage.flush(&mut tail);
+
+        heard.extend_from_slice(&tail[..flushed * CHANNELS]);
+
+        assert_eq!(heard.len(), input.len());
+        assert_eq!(stage.frames_held(), 0);
+        assert!(heard.iter().zip(&input).all(|(a, b)| (a - b).abs() < 1e-12));
     }
 
     #[test]
@@ -332,47 +739,57 @@ mod tests {
     #[test]
     fn a_sample_that_is_not_a_number_or_infinite_leaves_nothing_behind() {
         for corrupt in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            let mut stage = SingAlong::new();
+            let mut stage = prepared(RATE, 20_000);
 
-            stage
-                .prepare(
-                    StreamSpec::new(RATE, ChannelLayout::Stereo, SampleFormat::F32),
-                    1_000,
-                )
-                .expect("a stage");
+            let mut out = vec![0.0; stage.max_output_frames(20_000) * CHANNELS];
 
-            let mut out = vec![0.0; 2_000];
+            let counted = stage.process(&[corrupt; 40_000], &mut out);
 
-            stage.process(&[corrupt; 2_000], &mut out);
+            assert!(
+                out[..counted.frames_out * CHANNELS]
+                    .iter()
+                    .all(|sample| sample.is_finite())
+            );
 
-            assert!(out.iter().all(|sample| sample.is_finite()));
+            let counted = stage.process(&[0.0; 40_000], &mut out);
 
-            stage.process(&[0.0; 2_000], &mut out);
-
-            assert!(out.iter().all(|sample| *sample == 0.0), "{corrupt} rang on");
+            assert!(
+                out[..counted.frames_out * CHANNELS]
+                    .iter()
+                    .all(|sample| *sample == 0.0),
+                "{corrupt} rang on"
+            );
         }
     }
 
     #[test]
     fn reset_forgets_what_was_heard() {
-        let mut stage = SingAlong::new();
+        let mut stage = prepared(RATE, 20_000);
 
-        stage
-            .prepare(
-                StreamSpec::new(RATE, ChannelLayout::Stereo, SampleFormat::F32),
-                1_000,
-            )
-            .expect("a stage");
+        let mut out = vec![0.0; stage.max_output_frames(20_000) * CHANNELS];
 
-        let mut out = vec![0.0; 2_000];
-
-        stage.process(&tone(60.0, RATE, [1.0, 0.0])[..2_000], &mut out);
+        stage.process(&tone(1_000.0, RATE, [1.0, 0.3])[..40_000], &mut out);
         stage.reset();
 
-        let mut quiet = vec![1.0; 2_000];
+        assert_eq!(stage.frames_held(), 0);
 
-        stage.process(&[0.0; 2_000], &mut quiet);
+        let mut quiet = vec![1.0; stage.max_output_frames(20_000) * CHANNELS];
 
-        assert!(quiet.iter().all(|sample| *sample == 0.0));
+        let counted = stage.process(&[0.0; 40_000], &mut quiet);
+
+        assert!(
+            quiet[..counted.frames_out * CHANNELS]
+                .iter()
+                .all(|sample| *sample == 0.0)
+        );
+    }
+
+    #[test]
+    fn the_crossover_keeps_the_bass_cancels_above_it_and_meets_halfway_at_its_frequency() {
+        assert_eq!(share_cancelled_at(0.0), 0.0);
+        assert_eq!(share_cancelled_at(100.0), 0.0);
+        assert!((share_cancelled_at(CROSSOVER_HZ) - 0.5).abs() < 1e-12);
+        assert_eq!(share_cancelled_at(250.0), 1.0);
+        assert_eq!(share_cancelled_at(20_000.0), 1.0);
     }
 }

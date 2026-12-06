@@ -413,9 +413,14 @@ impl OutputPlan {
             Some(_) => Restore::frames_out_at_most(source_rate, paced),
             None => paced,
         };
+        let sung = if self.sing_along {
+            SingAlong::frames_out_at_most(source_rate, restored)
+        } else {
+            restored
+        };
         match self.resample {
-            Some((from, to)) => Resampler::frames_out_at_most(from, to, restored),
-            None => restored,
+            Some((from, to)) => Resampler::frames_out_at_most(from, to, sung),
+            None => sung,
         }
     }
 
@@ -1402,6 +1407,10 @@ mod tests {
             restoration: Restoration::Extend,
             ..EngineConfig::default()
         };
+        let singing_along_restored = EngineConfig {
+            sing_along: true,
+            ..extending.clone()
+        };
         let rates = [
             SampleRate::HZ_8000,
             SampleRate::HZ_22050,
@@ -1422,6 +1431,7 @@ mod tests {
                 for (decoded, config) in [
                     (Decoded::samples(source), EngineConfig::default()),
                     (lossy, extending.clone()),
+                    (lossy, singing_along_restored.clone()),
                 ] {
                     let planned = plan_output(decoded, &sink, &config, AppliedGain::default());
                     let chain = planned
@@ -1431,8 +1441,9 @@ mod tests {
                     assert_eq!(
                         planned.frames_a_block_becomes(BLOCK),
                         chain.max_process_frames(),
-                        "{from} onto {to}, restored: {}",
-                        planned.restoration.is_some()
+                        "{from} onto {to}, restored: {}, sung along: {}",
+                        planned.restoration.is_some(),
+                        planned.sing_along
                     );
                 }
             }

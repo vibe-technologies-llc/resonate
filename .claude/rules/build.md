@@ -402,7 +402,7 @@ Linux sound server or GUI libraries are needed.
   never from a cut that would itself ring past the ceiling. `remix` is every matrix heard
   tone by tone against `Remix::gain`. `crossfeed` covers the direct and crossed paths, the crossed
   delay and a centred source's spread. `sing-along` is a centred source at 50 Hz and 1 kHz and a
-  hard-panned one in its own channel and the other. `convolve` is against direct convolution at the response's
+  hard-panned one in its own channel and what of it reaches the other. `convolve` is against direct convolution at the response's
   rate and redrawn. `restore` covers repair and extension on noise walled at 16 kHz. `chain` is
   eleven planned chains, from bit-perfect to room correction, with THD, THD+N, A-weighted dynamic
   range, SMPTE IMD, the response's spread, the gain asked and heard, latency and a null where the
@@ -423,8 +423,8 @@ Linux sound server or GUI libraries are needed.
   counts harmonics 2 to 10, and THD+N everything from 20 Hz to 20 kHz but the fundamental. A tone
   fed to one channel is read on that channel alone (`heard_where_fed`), since a downmix leaves the
   other near silent.
-- **A claimed latency is not where the samples land.** The true-peak guard, the resampler and
-  restoration hold their delay back and hand the samples on aligned (measured 0). The convolver
+- **A claimed latency is not where the samples land.** The true-peak guard, the resampler,
+  restoration and the sing-along hold their delay back and hand the samples on aligned (measured 0). The convolver
   hands them on a partition late (measured as claimed). So every null is aligned by the delay an
   impulse measures (`held_back`), never by the claim, and both are tabled.
 - **Readings become a baseline.** `measure --tsv FILE` writes every reading as `suite`, rates,

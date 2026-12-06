@@ -1333,18 +1333,38 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   channels, and comes before the resampler (fewer frames at the source's rate) and before the
   convolver and crossfeed, which would put one channel into the other or correct each ear apart, so
   it cancels the centre of the pair the song was mixed as.
-- **A zone sings along: the centre of a stereo song cancelled above a crossover, its bass kept.**
-  `SingAlong` (`resonate-dsp`) is a fourth-order Linkwitz-Riley crossover at `CROSSOVER_HZ` (150 Hz,
-  two cascaded Butterworth sections a band, f64, latency 0): each channel's low band is kept and
-  the side's high band, `L − R`, is added to the left and taken from the right, so a source centred
-  above the crossover cancels exactly (more than 60 dB in the lab), a centred source under it passes
-  within 0.5 dB up to about 74 Hz, and the two bands sum to an allpass, so a hard-panned source keeps
-  its level in its own channel and is heard, inverted and above the crossover, in the other: a wide
-  or anti-phase mix can rise by up to 6 dB, which the true-peak guard takes
+- **A zone sings along: what both channels hold alike is taken out of each, above a crossover, so
+  the bass, the sides and the stereo image are kept.** `SingAlong` (`resonate-dsp`) works on a
+  short-time spectrum (a sine window both ways, four hops a frame, 4 096 frames at 48 kHz and the
+  next power of two over that length at any rate). Per bin it keeps each channel's power and the
+  cross-spectrum, eased over `HEARD_OVER_SECONDS` (0.1 s) and summed over the `NEIGHBOURS_WEIGHED`
+  bins around it, and reads the bin as a centre `C` heard in both channels plus a part heard in
+  each alone, uncorrelated with it: the centre's power is the cross-spectrum's real part held under
+  the quieter channel's power, and `Heard::centre_weights` is the least-squares estimate of `C`
+  from both channels (`C·(P_R·L + P_L·R) / (C·(P_L + P_R) + P_L·P_R)`), taken out of each. Taking
+  the side signal instead (`L − R` into the left, inverted into the right) cancels the centre as
+  exactly but puts every instrument of one channel into the other inverted, so the mix sounds
+  hollow and out of phase and a wide mix rises by up to 6 dB. **A coherent source off the
+  centre is not the centre**: where the cross-spectrum's real part exceeds the quieter channel's
+  power, the bin holds one source panned away, and `share_taken_as_the_centre` takes it by the
+  amplitude ratio to the negative `OFF_CENTRE_STEEPNESS` (a source 1 dB off the centre half cancelled, one 3 dB
+  off an eighth), weighed by the bin's coherence to the `COHERENCE_STEEPNESS`, so a
+  centre with an unrelated source beside it is still cancelled. Under `CROSSOVER_HZ` (150 Hz, a
+  raised-cosine ramp in log frequency across 1.35 times either side of it) nothing is taken.
+  A centred tone cancels exactly (about 159 dB in the lab), a centred bass passes untouched, a
+  hard-panned source passes bit for bit with the other channel left silent, a source 6 dB off the
+  centre keeps its level within 0.5 dB, and a centred noise beside a hard-panned one is cancelled
+  by about 14 dB with the panned one kept in place
   (`a_centred_voice_above_the_crossover_is_cancelled_by_more_than_forty_decibels`,
-  `a_hard_panned_tone_keeps_its_level_in_its_own_channel`,
+  `a_hard_panned_tone_keeps_its_level_and_its_place_and_leaves_the_other_channel_silent`,
   `a_centred_bass_tone_under_the_crossover_keeps_its_level_within_half_a_decibel`,
-  `the_two_bands_of_the_crossover_sum_flat`). `prepare` refuses any layout but two channels
+  `a_source_panned_six_decibels_off_the_centre_keeps_its_level_within_half_a_decibel`,
+  `a_centred_voice_is_cancelled_and_a_hard_panned_one_beside_it_is_kept_in_its_place`,
+  `a_wide_pair_of_unrelated_sources_is_left_much_as_it_was`). It holds its latency as `Restore`
+  does, all held and handed on aligned a hop at a time (frame less hop, 64 ms at 48 kHz), so
+  `frames_held` is what was taken and not handed on and `SingAlong::frames_out_at_most` is a hop
+  past the block, which `frames_a_block_becomes` counts
+  (`what_it_hands_on_lines_up_with_what_it_took`). `prepare` refuses any layout but two channels
   (`ChannelMismatch`). `EngineConfig::sing_along` is what the zone asked; `Command::SetSingAlong` is
   `Within::TheZone` and rebinds through `rebind_where_the_plan_moves(ReadBy::PlanAlone)` as crossfeed
   does. `plan_for` pushes it only where the source and the stream are both a pair, so it never
