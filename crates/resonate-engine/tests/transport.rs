@@ -18,7 +18,9 @@ use std::{
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use parking_lot::Mutex;
 use resonate_audio::Downstream;
-use resonate_codec::{Error as CodecError, Placement as SpeakerPlacement, Result as CodecResult};
+use resonate_codec::{
+    Arriving, Error as CodecError, Placement as SpeakerPlacement, Result as CodecResult,
+};
 use resonate_core::{
     ChannelLayout, Decibels, FrameSpan, Frames, Gain, MeasuredGain, MediaLocation, PlaybackSpeed,
     Ratio, SampleFormat, SampleRate, Span, Speed, StreamSpec, TrackHints, TrackId, Volume,
@@ -4914,6 +4916,175 @@ fn a_stream_that_cannot_seek_refuses_a_seek_and_keeps_its_stream_until_it_can() 
         |_| graph.lock().opens == 2,
         "the stream owed a rebuild to be rebuilt once it could seek",
     );
+    Ok(())
+}
+
+struct StillArriving {
+    source: SourceId,
+    arriving: Arc<Arriving>,
+}
+
+impl MediaProvider for StillArriving {
+    fn source(&self) -> &SourceId {
+        &self.source
+    }
+
+    fn open(&self, _: &MediaLocation) -> CodecResult<Media> {
+        Ok(self.arriving.media())
+    }
+}
+
+const ARRIVING_FRAMES: usize = 8 * FRAMES;
+
+fn a_song_arriving() -> (Arc<Arriving>, Arc<Sources>, MediaLocation) {
+    let named = SourceId::new("arriving").expect("a lowercase name");
+    let arriving = Arc::new(Arriving::begin(None, None).expect("a temporary folder with room"));
+
+    let sources = Sources::local().and(Arc::new(StillArriving {
+        source: named.clone(),
+        arriving: Arc::clone(&arriving),
+    }));
+
+    (arriving, Arc::new(sources), MediaLocation::new(named, "1"))
+}
+
+#[test]
+fn a_song_still_arriving_plays_on_byte_for_byte_as_it_lands_and_its_row_follows_where_it_is_kept()
+-> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(16, ARRIVING_FRAMES);
+    let header = source.file.len() - source.stream.len();
+
+    let arrived = header + source.stream.len() / 2;
+    let (arriving, sources, from) = a_song_arriving();
+    let (player, graph) = player_over(
+        vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])],
+        sources,
+    )?;
+
+    arriving
+        .take(&source.file[..arrived])
+        .expect("the first half is taken");
+    player.send(Command::Load {
+        items: vec![item_at(from.clone(), 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, playing, "what has arrived to play");
+
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+    let heard_before_it_landed = source.stream.len() / 4;
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| graph.played.len() >= heard_before_it_landed,
+        "the song to be heard while it arrives",
+    );
+
+    assert!(!arriving.is_whole());
+
+    let kept = MediaLocation::local(tree.write("kept.wav", &source.file));
+
+    arriving
+        .take(&source.file[arrived..])
+        .expect("the rest is taken");
+    arriving.ended();
+    player
+        .request(Command::Relocate(vec![(from, kept.clone())]))?
+        .wait_for(PATIENCE)?;
+
+    let wanted = source.stream.len();
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| graph.played.len() >= wanted,
+        "the whole song to reach the graph",
+    );
+
+    let graph = graph.lock();
+
+    assert!(
+        graph.played == source.stream,
+        "the song skipped, repeated or fell silent as it landed"
+    );
+    assert_eq!(
+        graph.opens, 1,
+        "the stream was opened again as the song landed"
+    );
+    assert_eq!(drawn(&player), vec![kept]);
+    assert!(
+        !player
+            .events()
+            .try_iter()
+            .any(|event| matches!(event, Event::Failed { .. })),
+        "a song that landed as it played was failed"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_song_whose_arrival_stops_as_it_plays_fails_as_unreadable_and_the_queue_plays_on() -> Result<()>
+{
+    let tree = Tree::new();
+    let source = pcm(16, ARRIVING_FRAMES);
+    let header = source.file.len() - source.stream.len();
+
+    let arrived = header + source.stream.len() / 2;
+    let next = tree.write("next.wav", &pcm(16, FRAMES).file);
+    let (arriving, sources, from) = a_song_arriving();
+    let (player, graph) = player_over(
+        vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])],
+        sources,
+    )?;
+
+    arriving
+        .take(&source.file[..arrived])
+        .expect("the first half is taken");
+    player.send(Command::Load {
+        items: vec![item_at(from.clone(), 1), track(&next, 2)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, playing, "what has arrived to play");
+
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| graph.played.len() >= source.stream.len() / 4,
+        "the song to be heard while it arrives",
+    );
+    arriving.stopped(std::io::ErrorKind::ConnectionReset);
+
+    let mut failure = None;
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| {
+            failure = failure.take().or_else(|| {
+                player.events().try_iter().find_map(|event| match event {
+                    Event::Failed { track, error } => Some((track, error)),
+                    _ => None,
+                })
+            });
+            failure.is_some() && plays(player, 2)
+        },
+        "the song to fail and the next to play",
+    );
+
+    let (track, error) = failure.expect("the failure that was waited for");
+
+    assert_eq!(track.get(), 1);
+    assert_eq!(error.cause(), Cause::Unreadable);
+    assert_eq!(error.location(), Some(&from));
     Ok(())
 }
 

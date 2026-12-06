@@ -266,7 +266,12 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `a_song_whose_arrival_stops_part_way_plays_what_arrived_and_then_fails`). It is admitted by the
   room on its volume like any spool (`ROOM_AN_ARRIVAL_NEEDS`, 512 MiB, its length being unknown)
   and refuses bytes past its ceiling. The library feeds one from a delivery being downloaded
-  (`providers.md`).
+  (`providers.md`). **Its row follows where the song is kept and the decoder never notices**:
+  `Command::Relocate` renames the row while the open decoder reads on from the spool it has, so a
+  song landing mid-play is heard byte for byte with one open and no gap, and one whose arrival
+  stops fails as `Cause::Unreadable` with the queue playing on
+  (`a_song_still_arriving_plays_on_byte_for_byte_as_it_lands_and_its_row_follows_where_it_is_kept`,
+  `a_song_whose_arrival_stops_as_it_plays_fails_as_unreadable_and_the_queue_plays_on`).
 - **Until it can seek, a track keeps its stream.** A rebuild discards ring and carry and seeks the
   decoder back, impossible for such a track. `Engine::seek` refuses with `codec::Error::NotSeekable`
   (`Cause::CannotSeek`) except a seek to its start; a stream-rebuilding setting goes through
