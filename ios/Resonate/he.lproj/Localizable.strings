@@ -34,7 +34,7 @@
 "appearance.accent.detail" = "צובע את Resonate ואת הסמל שלו במסך הבית.";
 "appearance.accent.footer" = "Resonate שומר על הצבעים והסמל שלו. כל צבע הדגשה אחר צובע מחדש את הסמל, כמו בגרסת המחשב.";
 "appearance.background" = "רקע";
-"appearance.background.footer" = "שדה איטי בצבע ההדגשה מאחורי כל דף, המצויר כפי ש״מתנגן עכשיו״ מצייר את זה של העטיפה. הפחתת תנועה משאירה אותו דומם, ומצב צריכת חשמל נמוכה מאט אותו.";
+"appearance.background.footer" = "שדה איטי בצבע ההדגשה מאחורי כל דף, המצויר כפי ש“מתנגן עכשיו” מצייר את זה של העטיפה. הפחתת תנועה משאירה אותו דומם, ומצב צריכת חשמל נמוכה מאט אותו.";
 "appearance.background.moving" = "זורם";
 "appearance.background.reset" = "איפוס לברירת המחדל";
 "appearance.background.strength" = "עוצמה";
@@ -44,9 +44,9 @@
 "appearance.icon.refused" = "לא ניתן היה להחליף את הסמל: %@";
 "appearance.now-playing" = "מתנגן עכשיו";
 "appearance.now-playing.darker" = "כהה יותר";
-"appearance.now-playing.footer" = "עד כמה כהים או עזים צבעי העטיפה מאחורי ״מתנגן עכשיו״, המילים והוויזואלייזר.";
+"appearance.now-playing.footer" = "עד כמה כהים או עזים צבעי העטיפה מאחורי “מתנגן עכשיו”, המילים והוויזואלייזר.";
 "appearance.now-playing.intensity" = "עוצמה";
-"appearance.now-playing.intensity.label" = "עוצמת ״מתנגן עכשיו״";
+"appearance.now-playing.intensity.label" = "עוצמת “מתנגן עכשיו”";
 "appearance.now-playing.reset" = "איפוס לברירת המחדל";
 "appearance.now-playing.vibrant" = "עז";
 "artist.empty" = "אין עדיין בספרייה שלך מוזיקה של האמן הזה.";
@@ -98,13 +98,13 @@
 "downloads.background.title" = "הורדת שירים";
 "downloads.clear-finished" = "ניקוי שהסתיימו";
 "downloads.downloading" = "בהורדה";
-"downloads.empty.detail" = "שירים שהורדו מחיפוש מקוון או מ״שמירה לאחר כך״ מופיעים כאן.";
+"downloads.empty.detail" = "שירים שהורדו מחיפוש מקוון או מ“שמירה לאחר כך” מופיעים כאן.";
 "downloads.empty.title" = "אין הורדות";
 "downloads.folder.choose" = "בחירת תיקיית מוזיקה";
 "downloads.folder.forget" = "בקשת תיקייה בכל פעם";
 "downloads.folder.none-writable" = "יש להוסיף קודם תיקיית מוזיקה עם הרשאת כתיבה.";
 "downloads.folder.remember" = "שמירת התיקייה הזו";
-"downloads.folder.remember.footer" = "הורדות עתידיות יישמרו ישירות בתיקייה הזו. במסך ״הורדות״ אפשר לבחור שוב.";
+"downloads.folder.remember.footer" = "הורדות עתידיות יישמרו ישירות בתיקייה הזו. במסך “הורדות” אפשר לבחור שוב.";
 "downloads.folder.saved-to" = "מיקום השמירה";
 "downloads.folder.title.one" = "הורדת %@";
 "downloads.job.cancelled" = "בוטלה";
@@ -144,7 +144,7 @@
 "driven.refusal.untrusted" = "המכשיר הזה אינו מאפשר לאחרים לעשות זאת";
 "driven.refused" = "המכשיר %@ אינו מאפשר לאחרים לשלוט בו, או שאי אפשר לשלוט בו.";
 "driven.unpaired" = "המכשיר הזה כבר אינו מצומד";
-"driven.unpaired.detail" = "יש לבצע את הצימוד שוב מ״סנכרון מכשירים״.";
+"driven.unpaired.detail" = "יש לבצע את הצימוד שוב מ“סנכרון מכשירים”.";
 "edits.discard" = "ביטול השינויים";
 "edits.discard.question" = "לבטל את השינויים?";
 "edits.keep" = "המשך עריכה";
@@ -308,14 +308,14 @@
 "filter.title" = "סינון ומיון";
 "filter.unplayed-only" = "שלא הושמעו בלבד";
 "folders.add" = "הוספת תיקיית מוזיקה";
-"folders.add.detail" = "מתן גישה ל-Resonate לתיקייה ב״קבצים״";
+"folders.add.detail" = "מתן גישה ל-Resonate לתיקייה באפליקציית “קבצים”";
 "folders.failure.already-added" = "התיקייה הזו כבר בספרייה שלך";
 "folders.failure.outside" = "השיר הזה אינו בתוך תיקיית מוזיקה שנבחרה";
 "folders.failure.overlapping" = "התיקייה %@ מכילה תיקייה שכבר בספרייה שלך, או נמצאת בתוכה";
 "folders.failure.refused" = "לא ניתן היה ליצור את %@";
 "folders.failure.unknown" = "תיקיית המוזיקה הזו כבר אינה זמינה";
 "folders.failure.unreadable" = "לא ניתן היה לקרוא את %@";
-"folders.footer" = "המוזיקה נקראת דרך התיקיות שניתנה אליהן גישה. שירים שהוכנסו לתיקייה של Resonate באפליקציית ״קבצים״ נקראים מ״ב-iPhone הזה״.";
+"folders.footer" = "המוזיקה נקראת דרך התיקיות שניתנה אליהן גישה. שירים שהוכנסו לתיקייה של Resonate באפליקציית “קבצים” נקראים מהמיקום “ב-iPhone הזה”.";
 "folders.local" = "ב-iPhone הזה";
 "folders.remove-access" = "הסרת הגישה";
 "folders.remove.message" = "קובצי המוזיקה נשארים במקומם. השירים שבתיקייה יוסתרו עד שהיא תתווסף שוב.";
@@ -641,7 +641,7 @@
 "lyrics.saved.beside" = "המילים נשמרו לצד השיר";
 "lyrics.saved.into-tags" = "המילים נשמרו בתגיות השיר";
 "lyrics.saved.outranked" = "קובץ מילים עשיר יותר לצד השיר נקרא לפני המילים האלה, ולכן לא נכתב דבר";
-"lyrics.saved.stands" = "קובץ מילים כבר נמצא לצד השיר, ולכן הושאר כפי שהוא: יש לבחור ב״במקום קובץ שכבר קיים״ כדי להחליף אותו";
+"lyrics.saved.stands" = "קובץ מילים כבר נמצא לצד השיר, ולכן הושאר כפי שהוא: יש לבחור באפשרות “במקום קובץ שכבר קיים” כדי להחליף אותו";
 "lyrics.sing-along" = "קריוקי";
 "lyrics.sing-along.hint" = "מסיר את הקול שבמרכז שיר סטריאו ומשאיר את הבס, כדי לשיר מעליו. נשמר לאזור הזה.";
 "lyrics.sing-along.mono" = "בשיר מונו אין מרכז שממנו אפשר להסיר את הקול";
@@ -743,7 +743,7 @@
 "online.start.title" = "חיפוש מקוון";
 "order.ascending" = "%@, בסדר עולה";
 "order.descending" = "%@, בסדר יורד";
-"organise.confirm.message" = "הקבצים יועברו בתוך %@, כל אחד עם המילים שלו לצדו. המועדפים, ההשמעות ורשימות ההשמעה עוברים איתם, ו״כלי הספרייה״ יכולים להחזיר אותם.";
+"organise.confirm.message" = "הקבצים יועברו בתוך %@, כל אחד עם המילים שלו לצדו. המועדפים, ההשמעות ורשימות ההשמעה עוברים איתם, ו“כלי הספרייה” יכולים להחזיר אותם.";
 "organise.in-place" = "כבר במקום";
 "organise.layout" = "מבנה";
 "organise.layout.fields" = "שדות: {albumartist} {artist} {album} {title} {year} {disc} {track} {ext}. לוכסנים יוצרים תיקיות; {disc} נכתב רק באלבומים של יותר מדיסק אחד.";
@@ -884,7 +884,7 @@
 "player.next.input.skip" = "דילוג";
 "player.next.input.song" = "השיר הבא";
 "player.nothing-playing" = "שום דבר לא מתנגן";
-"player.open" = "פתיחת ״מתנגן עכשיו״";
+"player.open" = "פתיחת “מתנגן עכשיו”";
 "player.output" = "פלט";
 "player.pause" = "השהיה";
 "player.play" = "ניגון";
@@ -905,7 +905,7 @@
 "player.queue.continue-playing" = "המשך ניגון";
 "player.queue.empty" = "התור שלך ריק";
 "player.queue.history" = "היסטוריה";
-"player.queue.move-to-next" = "העברה אל ״מנוגן בהמשך״";
+"player.queue.move-to-next" = "העברה אל “מנוגן בהמשך”";
 "player.queue.nothing-more" = "אין עוד מה לנגן";
 "player.queue.now-playing" = "מתנגן עכשיו";
 "player.queue.playing-next" = "מנוגן בהמשך";
@@ -1037,8 +1037,8 @@
 "playback.fresh-first.detail" = "מה שלא נשמע לאחרונה מושמע לפני מה שנשמע";
 "playback.repeating" = "חזרה";
 "playback.skip-repeats.off" = "כבוי, דילוג ממשיך לחזור על השיר שאליו הוא מגיע";
-"playback.previous" = "הכפתור ״הקודם״";
-"playback.previous-restarts.off" = "כבוי, ״הקודם״ תמיד חוזר שיר אחד אחורה";
+"playback.previous" = "הכפתור “הקודם”";
+"playback.previous-restarts.off" = "כבוי, “הקודם” תמיד חוזר שיר אחד אחורה";
 "processing.true-peak" = "מניעת חיתוך של שיא אמיתי";
 "processing.volume" = "עוצמת הנגן";
 "providers.asked" = "נשאל לכל שיר";
@@ -1240,7 +1240,7 @@
 "settings.accent.title" = "צבע הדגשה";
 "settings.background.flowing" = "זורם";
 "settings.background.inner.flowing" = "זורם";
-"settings.background.inner.now-playing-intensity" = "עוצמת ״מתנגן עכשיו״";
+"settings.background.inner.now-playing-intensity" = "עוצמת “מתנגן עכשיו”";
 "settings.background.inner.resonate-background" = "רקע Resonate";
 "settings.background.inner.strength" = "עוצמה";
 "settings.background.inner.wallpaper" = "טפט";
@@ -1396,7 +1396,7 @@
 "settings.search-history.summary" = "חיפושים אחרונים";
 "settings.search-history.title" = "היסטוריית חיפוש";
 "settings.search.none" = "אין הגדרות שתואמות את “%@”";
-"settings.search.none.detail" = "אפשר לנסות ״שמע״, ״תיקיות״ או את שם השירות.";
+"settings.search.none.detail" = "אפשר לנסות “שמע”, “תיקיות” או את שם השירות.";
 "settings.server.inner.browse" = "עיון";
 "settings.server.inner.emby" = "Emby";
 "settings.server.inner.navidrome" = "Navidrome";
@@ -1500,7 +1500,7 @@
 "song.play-next" = "ניגון בהמשך";
 "song.save-for-later" = "שמירה לאחר כך";
 "songs.empty.choose-folder" = "בחירת תיקיית מוזיקה";
-"songs.empty.detail" = "יש לבחור את התיקייה שבה המוזיקה נמצאת, או להכניס שירים לתיקייה של Resonate באפליקציית ״קבצים״. הקבצים שלך נשארים במקומם.";
+"songs.empty.detail" = "יש לבחור את התיקייה שבה המוזיקה נמצאת, או להכניס שירים לתיקייה של Resonate באפליקציית “קבצים”. הקבצים שלך נשארים במקומם.";
 "songs.empty.title" = "הוספת מוזיקה";
 "songs.filtered.none" = "אין שירים שתואמים את המסננים האלה";
 "songs.filtered.none.detail" = "אפשר לשנות או לאפס את המסננים כדי לראות את שאר הספרייה.";
@@ -1598,7 +1598,7 @@
 "sync.landing.away" = "לא ניתן להגיע לתיקייה שאליה מגיעים שירים מהמכשירים שלך; הם ימתינו עד שיהיה אפשר";
 "sync.landing.nowhere" = "יש להוסיף תיקיית מוזיקה עם הרשאת כתיבה כדי לשמור שירים מהמכשירים שלך";
 "sync.local-network.refused" = "מכשירים בקרבת מקום דורשים גישה לרשת מקומית";
-"sync.local-network.refused.detail" = "בלעדיה ה-iPhone הזה לא יכול למצוא את המכשירים שלך ברשת הזו. יש להפעיל את ״רשת מקומית״ עבור Resonate בהגדרות.";
+"sync.local-network.refused.detail" = "בלעדיה ה-iPhone הזה לא יכול למצוא את המכשירים שלך ברשת הזו. יש להפעיל את “רשת מקומית” עבור Resonate בהגדרות.";
 "sync.now" = "סנכרון עכשיו";
 "sync.offline.footer" = "התכונות המקוונות כבויות. יש להפעיל אותן בהגדרות, או לסנכרן רק עם מכשירים באותה רשת.";
 "sync.only-nearby" = "סנכרון ברשת הזו בלבד";
@@ -1627,7 +1627,7 @@
 "sync.pairing.shows" = "הצגת הקוד";
 "sync.pairing.tap-to-show" = "הקשה להצגה";
 "sync.pairing.this-code" = "הקוד של ה-iPhone הזה";
-"sync.pairing.this-code.footer" = "במכשיר האחר יש לפתוח את ״סנכרון מכשירים״ ולהזין את הקוד הזה. כדי לבצע צימוד עם מחשב, יש לסרוק באפליקציית המצלמה את קוד ה-QR שתחת ״הגדרות ‹ סנכרון״ שלו.";
+"sync.pairing.this-code.footer" = "במכשיר האחר יש לפתוח את “סנכרון מכשירים” ולהזין את הקוד הזה. כדי לבצע צימוד עם מחשב, יש לסרוק באפליקציית המצלמה את קוד ה-QR שתחת “הגדרות ‹ סנכרון” שלו.";
 "sync.pairing.title" = "הוספת מכשיר";
 "sync.playlist.nothing-lacking" = "אצל %@ אין שום דבר שחסר ברשימת ההשמעה הזו";
 "sync.progress.hint" = "פתיחת סנכרון המכשירים";
@@ -1678,7 +1678,7 @@
 "musicbrainz.copy.progress" = "%1$@ מתוך %2$@ GB";
 "musicbrainz.copy.keep.on" = "עותק מובא ממחשב שמחזיק אחד, בערך 10 GB, ועוקב אחרי השינויים שהמחשב הזה מחיל.";
 "musicbrainz.copy.keep.off" = "הבירורים פונים למכשיר שמחזיק עותק, או לאינטרנט.";
-"musicbrainz.copy.keep.footer" = "עותק עונה לבירורים ב-iPhone הזה בלי אינטרנט וחוסך את השרתים של MusicBrainz. הוא מובא רק במקום שמותר בו להעביר נתונים, ב-Wi-Fi או בנתונים סלולריים שהותרו תחת ״שירים לסנכרון״, וכשיש מקום.";
+"musicbrainz.copy.keep.footer" = "עותק עונה לבירורים ב-iPhone הזה בלי אינטרנט וחוסך את השרתים של MusicBrainz. הוא מובא רק במקום שמותר בו להעביר נתונים, ב-Wi-Fi או בנתונים סלולריים שהותרו תחת “שירים לסנכרון”, וכשיש מקום.";
 "musicbrainz.copy.remove.confirm.message" = "הבירורים יפנו שוב למכשירים האחרים שלך ולאינטרנט. המתג יכבה, ולכן העותק לא יובא שוב עד שהמתג יופעל מחדש.";
 "musicbrainz.copy.keep" = "הבאת עותק מהמכשירים האחרים שלי";
 "musicbrainz.copy.looking" = "מחפש מכשיר שמחזיק עותק";
@@ -1745,7 +1745,7 @@
 "tags.nothing" = "אין מה לשנות";
 "tags.numbers" = "מספרים";
 "tags.reading" = "קריאת התגיות";
-"tags.several.footer" = "שדות שנשארו כמות שהם נשארים כפי שיש לכל שיר; שדה המסומן ״מעורב״ משתנה רק אחרי שמקלידים בו.";
+"tags.several.footer" = "שדות שנשארו כמות שהם נשארים כפי שיש לכל שיר; שדה המסומן “מעורב” משתנה רק אחרי שמקלידים בו.";
 "tags.unwritable" = "אי אפשר לכתוב תגיות בקובץ מסוג כזה.";
 "tags.will-clear" = "יימחק";
 "tally.lost" = "לא ניתן היה לשמור את %@";
@@ -1880,7 +1880,7 @@
 "zones.renderers.find.detail" = "סטרימרים, מגברים ומקלטי Cast ברשת הזו, כפלטים לאזור";
 "zones.renderers.found" = "%lld נמצאו ברשת הזו";
 "zones.renderers.none" = "עדיין לא ענה נגן או מקלט.";
-"zones.renderers.off" = "יש להפעיל את ״חיפוש נגני רשת״, או להוסיף נגן לפי הכתובת שלו, כדי להגיע לנגנים ולמקלטים.";
+"zones.renderers.off" = "יש להפעיל את “חיפוש נגני רשת”, או להוסיף נגן לפי הכתובת שלו, כדי להגיע לנגנים ולמקלטים.";
 "zones.title" = "אזורים";
 "providers.jellyfin.cancel" = "ביטול ההתחברות";
 "providers.jellyfin.code" = "יש לאשר את הקוד %@ באפליקציית Jellyfin שמחוברים אליה (הגדרות, Quick Connect)";
@@ -1899,7 +1899,7 @@
 "versions.play-own-copy" = "ניגון העותק שלך שוב";
 "playlist.find-higher" = "חיפוש גרסאות באיכות גבוהה יותר";
 "higher.title" = "גרסאות באיכות גבוהה יותר של %@";
-"higher.detail" = "יש לסמן את הגרסאות לשמירה. כל אחת נשמרת לצד השיר שלה ומנוגנת כשלוחצים על השיר; גרסה בשירות מורדת קודם. שום דבר לא נמחק, ובתפריט השיר אפשר לחזור למקור תחת ״גרסאות״.";
+"higher.detail" = "יש לסמן את הגרסאות לשמירה. כל אחת נשמרת לצד השיר שלה ומנוגנת כשלוחצים על השיר; גרסה בשירות מורדת קודם. שום דבר לא נמחק, ובתפריט השיר אפשר לחזור למקור תחת “גרסאות”.";
 "higher.found" = "%1$@; %2$@";
 "higher.chosen" = "%1$@; כבר מנוגנת %2$@";
 "higher.waiting" = "%@; ממתין להורדת הגרסה שלו";
@@ -1918,7 +1918,7 @@
 "variants.detail" = "הגרסה המסומנת מנוגנת כשלוחצים על השיר.";
 "variants.reading" = "קריאת הגרסאות שנשמרו";
 "variants.default" = "מנוגן בלחיצה";
-"widget.description" = "פתיחת ״מתנגן עכשיו״, ערבוב הספרייה או חיפוש מוזיקה.";
+"widget.description" = "פתיחת “מתנגן עכשיו”, ערבוב הספרייה או חיפוש מוזיקה.";
 "widget.now-playing" = "מתנגן עכשיו";
 "widget.shuffle" = "ערבוב הספרייה";
 "widget.title" = "קיצורי נגינה";
