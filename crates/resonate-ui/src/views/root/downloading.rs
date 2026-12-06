@@ -2,7 +2,7 @@ use std::{slice, time::Instant};
 
 use gpui::{
     AnimationElement, Context, Div, Role, ScrollHandle, SharedString, Stateful, div, prelude::*,
-    px, rgb,
+    px, rems, rgb,
 };
 use resonate_core::{TrackId, ZoneId};
 
@@ -16,7 +16,7 @@ use crate::{
     views::{
         browser::{self},
         hint::Names,
-        kit::{self, Casts as _, EndsInAnEllipsis},
+        kit::{self, Casts as _, EndsInAnEllipsis, Reading as _},
         listing::{self},
         scrollbar::Scrollbars,
         spoken::{self, Spoken},
@@ -103,7 +103,7 @@ impl RootView {
             .debug_selector(|| "downloads".to_owned())
             .named_as(Role::Button, &said, hint)
             .thrown(open)
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2p5()
             .h(px(theme::sidebar_row()))
@@ -191,7 +191,7 @@ impl RootView {
                 .id("downloads-panel")
                 .named_as(Role::Dialog, words::root::downloads_panel_label(), "")
                 .absolute()
-                .left(px(theme::sidebar_width() + DOWNLOADS_PANEL_GAP))
+                .inset_at_the_start(px(theme::sidebar_width() + DOWNLOADS_PANEL_GAP))
                 .bottom(resting)
                 .w(px(theme::downloads_width()))
                 .flex()
@@ -211,15 +211,15 @@ impl RootView {
                 }))
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .justify_between()
                         .gap_2()
-                        .pl_2()
+                        .start_padding(rems(0.5))
                         .child(kit::eyebrow(words::root::downloads()))
                         .child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .items_center()
                                 .gap_1()
                                 .when(finished, |actions| {
@@ -271,7 +271,7 @@ impl RootView {
     pub(super) fn keep_row(&self, left: u64, cx: &mut Context<Self>) -> Div {
         let said = downloads::keeping_said(left);
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .px_2()
@@ -399,7 +399,7 @@ impl RootView {
         };
 
         let actions = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_0p5()
@@ -474,11 +474,11 @@ impl RootView {
             .id(listing::keyed_by("download", &recording))
             .debug_selector(move || format!("download-{at}"))
             .listed_as(spoken_row)
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
-            .pl_3()
-            .pr_1()
+            .start_padding(rems(0.75))
+            .end_padding(rems(0.25))
             .py_1p5()
             .rounded_md()
             .child(text)

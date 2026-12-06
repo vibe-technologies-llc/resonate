@@ -106,6 +106,7 @@ trash = { version = "5.4.0", default-features = false, features = ["coinit_apart
 rtrb = { version = "0.4.1", default-features = false, features = ["std"] }
 smallvec = { version = "1.16.6", default-features = false, features = ["union", "const_generics"] }
 unicode-segmentation = { version = "1.13.3", default-features = false }
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["hardcoded-data"] }
 unicode-width = { version = "0.2.3", default-features = false }
 win-resource-builder = { version = "0.2.0", default-features = false }
 unicode-normalization = { version = "0.1.26", default-features = false, features = ["std"] }

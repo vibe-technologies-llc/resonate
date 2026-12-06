@@ -12,7 +12,7 @@ use crate::{
     icons::{self, Icon},
     theme,
     views::{
-        kit::{self, Casts as _, EndsInAnEllipsis},
+        kit::{self, Casts as _, EndsInAnEllipsis, Reading as _},
         listing::Pictured,
         root::{RootView, framed_cover},
         scrollbar::Scrollbars,
@@ -435,7 +435,7 @@ impl RootView {
         }
 
         let mut controls = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .h(px(theme::row_control()))
@@ -527,7 +527,7 @@ impl RootView {
             .border_color(rgb(theme::soft_edge()))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .child(icons::icon(mark, theme::menu_icon(), colour))
@@ -536,7 +536,7 @@ impl RootView {
             )
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2p5()
                     .child(cover)
@@ -544,7 +544,7 @@ impl RootView {
             )
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_between()
                     .h(px(theme::row_control()))
@@ -552,7 +552,7 @@ impl RootView {
                     .gap_1()
                     .child(
                         kit::figure(place)
-                            .flex()
+                            .flex_in_reading_order()
                             .items_center()
                             .h(px(theme::row_control())),
                     )

@@ -11,7 +11,11 @@ use crate::{
     ResonateApp, RootView,
     icons::{self, Icon},
     theme,
-    views::{hint::Names, spoken::Spoken},
+    views::{
+        hint::Names,
+        kit::{Reading as _, Side},
+        spoken::Spoken,
+    },
     words,
 };
 
@@ -142,11 +146,11 @@ impl RootView {
         };
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_1()
-            .mr(-theme::width(mark_inset()))
+            .margin_on(Side::end(), -theme::width(mark_inset()))
             .when(offered.minimize && shown.minimise, |row| {
                 row.child(window_control(Control::Minimise))
             })
@@ -161,7 +165,7 @@ fn window_control(control: Control) -> Stateful<Div> {
     div()
         .id(control.id())
         .group(CONTROL_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()

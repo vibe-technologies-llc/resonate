@@ -8,7 +8,7 @@ use super::{Chooses, Plays, ROW_CONTROLS, controls_width, tracks::queueing};
 use crate::{
     held::Rows,
     theme,
-    views::{kit, playlists::ROW_GROUP, root::RootView},
+    views::{kit, kit::Reading as _, playlists::ROW_GROUP, root::RootView},
     words,
 };
 
@@ -83,7 +83,7 @@ impl RootView {
         div()
             .id(id)
             .track_focus(&within)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_0p5()
@@ -113,15 +113,19 @@ pub(crate) fn controls_place() -> Div {
 
 pub(super) fn controls_place_of(controls: usize) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
-        .justify_end()
+        .justify_at_the_end()
         .w(px(controls_width(controls)))
 }
 
 pub(crate) fn trailing_controls() -> Div {
-    div().flex().flex_none().items_center().gap_0p5()
+    div()
+        .flex_in_reading_order()
+        .flex_none()
+        .items_center()
+        .gap_0p5()
 }
 
 pub(crate) fn reached_ring() -> Div {

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use gpui::{
     AnyElement, App, Bounds, Canvas, Context, Corners, Div, Entity, Pixels, Point, Render,
     SharedString, Subscription, Task, Window, canvas, div, fill, linear_color_stop,
-    linear_gradient, point, prelude::*, px, rgb,
+    linear_gradient, point, prelude::*, px, rems, rgb,
 };
 use resonate_core::{Frames, SampleRate, Spectral, SpectrumBands, SpectrumTilt};
 use resonate_engine::{Caught, PlaybackState, Tap, Tapped};
@@ -18,7 +18,7 @@ use crate::{
     theme,
     views::{
         hint::{self, Names},
-        kit::{self, Tone},
+        kit::{self, Reading as _, Tone},
         plot,
         root::RootView,
         settings::marked_at,
@@ -557,8 +557,8 @@ fn stereo_readings(metered: Metered) -> Div {
     div()
         .absolute()
         .top_2()
-        .left_3()
-        .flex()
+        .inset_at_the_start(rems(0.75))
+        .flex_in_reading_order()
         .gap_3()
         .child(
             div()

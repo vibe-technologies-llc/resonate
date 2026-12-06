@@ -17,7 +17,7 @@ use crate::{
     recent::Recent,
     theme, toast,
     views::{
-        kit::{self, Casts as _},
+        kit::{self, Casts as _, Reading as _},
         lyrics::{Followed, Presented},
         root::{Magnified, RootView},
         spoken::Spoken,
@@ -586,7 +586,6 @@ impl RootView {
         let viewport = window.viewport_size();
         let now = Instant::now();
         let reduced = cx.reduce_motion();
-        let right_to_left = resonate_words::spoken().is_right_to_left();
 
         self.drift_later(reduced, cx);
 
@@ -616,7 +615,7 @@ impl RootView {
                 .is_none_or(|pictured| self.is_pictureless(pictured, Drawn::OnThePage, cx));
 
             let backdrop = self.backdrop_of(drawn.as_ref(), pictureless, cx);
-            let stage = self.listening_stage(&playing, drawn, viewport, right_to_left, now, cx);
+            let stage = self.listening_stage(&playing, drawn, viewport, now, cx);
 
             (stage, backdrop)
         };
@@ -672,7 +671,6 @@ impl RootView {
         playing: &Playing,
         drawn: Option<(Picture, Magnified)>,
         viewport: Size<Pixels>,
-        right_to_left: bool,
         now: Instant,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -698,17 +696,13 @@ impl RootView {
 
         div()
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_h(px(0.0))
             .w_full()
             .p(px(STAGE_INSET))
             .gap(px(STAGE_GAP))
             .when(stage.stacked, Styled::flex_col)
-            .when(
-                stage.lyrics_beside() && right_to_left,
-                Styled::flex_row_reverse,
-            )
             .when(!stage.carded, |alone| alone.items_center().justify_center())
             .when(stage.stacked, Styled::items_center)
             .child(column)
@@ -756,7 +750,7 @@ impl RootView {
         let body = match (card, followed) {
             (Card::Sheet, Some(followed)) => self.lyric_sheet(followed, Presented::OnACard, cx),
             (Card::Looking, _) => div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_1()
                 .items_center()
                 .justify_center()
@@ -911,7 +905,7 @@ fn listening_face(face: Option<Picture>, side: Pixels) -> Div {
         .size(side)
         .rounded(rounding)
         .overflow_hidden()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_center();
 

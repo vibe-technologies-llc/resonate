@@ -14,7 +14,7 @@ use crate::{
     icons::{self, Icon},
     theme,
     views::{
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         root::RootView,
     },
     words,
@@ -610,7 +610,7 @@ impl Render for Ghost {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         div().pl(self.under.x).pt(self.under.y).child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .gap_2()
                 .max_w(theme::width(theme::ghost_width()))
@@ -657,7 +657,7 @@ pub(crate) fn marked<E: Styled + FluentBuilder>(listed: E, reached: bool) -> E {
     };
 
     listed
-        .border_l_2()
+        .start_border(px(2.0))
         .border_color(edge)
         .when(reached, |row| row.bg(theme::tinted(theme::accent(), 0x0f)))
 }
@@ -826,7 +826,7 @@ impl RootView {
             .and_then(|bounds| step.landing(bounds, held))
         else {
             return div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .justify_center()

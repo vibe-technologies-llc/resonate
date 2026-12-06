@@ -9,7 +9,7 @@ use crate::{
     ConfigKey, ResonateApp, Setting, Tabs, WindowButtons, WindowSize, theme,
     views::{
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         root::{Pane, RootView},
         settings::{Choice, Rows, find::Category, note, switch_row},
         spoken::Spoken,
@@ -217,14 +217,14 @@ impl RootView {
     pub(super) fn colour_group(&mut self, cx: &mut Context<Self>) -> Rows {
         let worn = theme::worn();
         let following = theme::chosen().follows.scheme;
-        let mut shelf = div().flex().flex_wrap().gap_2();
+        let mut shelf = div().flex_in_reading_order().flex_wrap().gap_2();
 
         for palette in Theme::ALL {
             shelf = shelf.child(self.palette(palette, worn, cx));
         }
 
         let mut accents = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_center()
             .gap_2()

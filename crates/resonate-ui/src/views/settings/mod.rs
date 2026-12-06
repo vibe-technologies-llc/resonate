@@ -32,7 +32,7 @@ pub(crate) use abx::{ListeningTest, Setup};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, MouseButton,
     Pixels, Point, Role, SharedString, Stateful, Window, canvas, div, prelude::*, px, relative,
-    rgb,
+    rems, rgb,
 };
 use resonate_core::{Appearance, Following, HeadYaw, SpeakerAngle, SpeakerElevation};
 use resonate_library::{DEFAULT_LAYOUT, HistoryKept};
@@ -66,7 +66,7 @@ use crate::{
         field::Field,
         focus::{self, by_the_pointer},
         hint::{self, Names},
-        kit::{self, EndsInAnEllipsis as _, Press, Tone},
+        kit::{self, EndsInAnEllipsis as _, Press, Reading as _, Tone},
         root::RootView,
         scrollbar::Scrollbars,
         settings::{
@@ -141,7 +141,7 @@ impl RootView {
             .child(self.settings_heading(&narrowing, category, page, cx))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_h(px(0.0))
                     .child(
@@ -217,7 +217,7 @@ impl RootView {
                         .gap_1()
                         .child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .items_center()
                                 .min_h(px(theme::way_back_height()))
                                 .child(above),
@@ -269,7 +269,7 @@ impl RootView {
             .id("clear-the-filter")
             .said_as(Role::Button, words::settings_pane::clear_the_filter_hint())
             .group("clear-filter")
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -312,10 +312,10 @@ impl RootView {
             .flex_none()
             .gap_0p5()
             .p_2()
-            .pr_4()
+            .end_padding(rems(1.0))
             .w(theme::width(theme::settings_rail()))
             .bg(rgb(theme::surface()))
-            .border_r_1()
+            .end_border(px(1.0))
             .border_color(rgb(theme::border()))
             .overflow_y_scroll()
             .track_scroll(&self.settings_pane.read(cx).shown.rail_scroll)
@@ -338,7 +338,7 @@ impl RootView {
                         .debug_selector(|| format!("category-{}", category.label()))
                         .named_as(Role::Tab, category.label(), category.about())
                         .chosen(selected)
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_2p5()
                         .h(px(theme::sidebar_row()))
@@ -423,11 +423,11 @@ impl RootView {
                 ));
             }
             for ((category, page), groups) in places {
-                let mut place = div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .child(div().flex().child(self.place_link(category, page, cx)));
+                let mut place = div().flex().flex_col().gap_3().child(
+                    div()
+                        .flex_in_reading_order()
+                        .child(self.place_link(category, page, cx)),
+                );
 
                 for group in groups {
                     place = place.child(self.group(group, standing, cx));
@@ -739,22 +739,25 @@ impl RootView {
     }
 
     fn reset(&self, category: Category, cx: &mut Context<Self>) -> Div {
-        div().flex().justify_end().child(self.in_the_ring(
-            "reset-the-category",
-            kit::button(
+        div()
+            .flex_in_reading_order()
+            .justify_at_the_end()
+            .child(self.in_the_ring(
                 "reset-the-category",
-                Some(Icon::Undo),
-                words::settings_pane::reset_the_category(category.label().to_lowercase()),
-                words::settings_pane::reset_hint(),
-                Tone::Ghost,
-            ),
-            move |this, _, cx| {
-                for group in category.groups().filter(|group| can_be_put_back(*group)) {
-                    this.put_back(group, cx);
-                }
-            },
-            cx,
-        ))
+                kit::button(
+                    "reset-the-category",
+                    Some(Icon::Undo),
+                    words::settings_pane::reset_the_category(category.label().to_lowercase()),
+                    words::settings_pane::reset_hint(),
+                    Tone::Ghost,
+                ),
+                move |this, _, cx| {
+                    for group in category.groups().filter(|group| can_be_put_back(*group)) {
+                        this.put_back(group, cx);
+                    }
+                },
+                cx,
+            ))
     }
 
     pub(crate) fn put_back(&mut self, group: Group, cx: &mut Context<Self>) {
@@ -1211,7 +1214,7 @@ impl RootView {
         let held = Rc::clone(&corner);
         let control = control.relative().child(
             canvas(
-                move |bounds, _, _| held.set(bounds.bottom_left()),
+                move |bounds, _, _| held.set(kit::foot_at_the_start(bounds)),
                 |_, (), _, _| {},
             )
             .absolute()
@@ -1284,7 +1287,7 @@ impl RootView {
             .flex()
             .flex_col()
             .gap_2()
-            .child(div().flex().child(row))
+            .child(div().flex_in_reading_order().child(row))
             .child(note(said_under(held)))
     }
 
@@ -1398,7 +1401,7 @@ fn reading(label: impl Into<SharedString>, value: impl Into<SharedString>) -> St
     div()
         .id(label.clone())
         .read_plainly_as(|| spoken::joined([label.as_ref(), value.as_ref()]))
-        .flex()
+        .flex_in_reading_order()
         .items_start()
         .justify_between()
         .gap_4()
@@ -1409,7 +1412,7 @@ fn reading(label: impl Into<SharedString>, value: impl Into<SharedString>) -> St
                 .min_w(px(0.0))
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::muted()))
-                .text_right()
+                .text_at_the_end()
                 .child(value),
         )
 }

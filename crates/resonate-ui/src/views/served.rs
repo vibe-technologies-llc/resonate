@@ -17,7 +17,7 @@ use crate::{
         browser::controls_width,
         field::{Field, Submitted},
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _, Tone},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         listing,
         menu::Menu,
         root::{RootView, framed_cover, row},
@@ -337,15 +337,18 @@ impl RootView {
         let offered = titles.to_vec();
         let shown = titles.get(chosen).cloned().unwrap_or_default();
 
-        div().flex().flex_none().child(self.in_the_pane_ring_at(
-            kit::pick("served-service", shown, words::served::choose_among_hint()),
-            move |this, at, cx| {
-                let menu = services_menu(at, &offered, chosen);
+        div()
+            .flex_in_reading_order()
+            .flex_none()
+            .child(self.in_the_pane_ring_at(
+                kit::pick("served-service", shown, words::served::choose_among_hint()),
+                move |this, at, cx| {
+                    let menu = services_menu(at, &offered, chosen);
 
-                this.open_a_menu(menu, cx);
-            },
-            cx,
-        ))
+                    this.open_a_menu(menu, cx);
+                },
+                cx,
+            ))
     }
 
     fn choose_a_service(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -445,7 +448,7 @@ impl RootView {
         let open = div()
             .id(("server-row", index))
             .debug_selector(move || format!("server-row-{index}"))
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .h_full()
@@ -471,7 +474,7 @@ impl RootView {
                     .flex_1()
                     .min_w(px(0.0))
                     .child(
-                        div().flex().items_center().gap_2().child(
+                        div().flex_in_reading_order().items_center().gap_2().child(
                             div()
                                 .min_w(px(0.0))
                                 .truncate()
@@ -568,10 +571,10 @@ impl RootView {
             .children(keep);
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
-            .justify_end()
+            .justify_at_the_end()
             .w(px(controls_width(SERVER_CONTROLS)))
             .child(controls.when(plays, |controls| {
                 controls

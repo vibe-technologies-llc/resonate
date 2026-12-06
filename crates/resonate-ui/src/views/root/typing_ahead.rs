@@ -11,7 +11,7 @@ use crate::{
     toast::{self},
     views::{
         field::Field,
-        kit::{self, Casts as _},
+        kit::{self, Casts as _, Reading as _},
         queue::Named,
         reorder::Shift,
         typing::{self, jumped},
@@ -303,11 +303,11 @@ impl RootView {
                 .left_0()
                 .right_0()
                 .bottom(px(theme::transport_height() + theme::type_ahead_lift()))
-                .flex()
+                .flex_in_reading_order()
                 .justify_center()
                 .child(motion::lifted_in(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_2()
                         .px_3()

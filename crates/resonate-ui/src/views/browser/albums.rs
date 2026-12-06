@@ -1,6 +1,6 @@
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, Pixels, SharedString,
-    Stateful, div, prelude::*, px, rgb, uniform_list,
+    Stateful, div, prelude::*, px, rems, rgb, uniform_list,
 };
 use resonate_core::ArtistId;
 use resonate_engine::Placement;
@@ -20,7 +20,7 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{Casts as _, EndsInAnEllipsis},
+        kit::{Casts as _, EndsInAnEllipsis, Reading as _},
         listing,
         listing::Pictured,
         menu,
@@ -132,7 +132,7 @@ impl RootView {
                 pane.child(
                     div()
                         .relative()
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_1()
                         .min_h(px(0.0))
                         .mt_5()
@@ -165,9 +165,10 @@ impl RootView {
 
                                                 drawn.push(
                                                     div()
-                                                        .flex()
+                                                        .flex_in_reading_order()
                                                         .gap(px(theme::grid_gap()))
                                                         .px_6()
+                                                        .w_full()
                                                         .h(px(this.grid_row()))
                                                         .children(cells),
                                                 );
@@ -282,7 +283,7 @@ impl RootView {
             .map(|beside| artist_room_beside(side, beside, cx));
 
         let under = div()
-            .flex()
+            .flex_in_reading_order()
             .min_w(px(0.0))
             .text_size(px(theme::text_xs()))
             .text_color(rgb(theme::muted()))
@@ -353,7 +354,7 @@ impl RootView {
                         )
                         .absolute()
                         .top_1()
-                        .right_1()
+                        .inset_at_the_end(rems(0.25))
                         .rounded_md()
                         .bg(kit::cover_veil()),
                     )
@@ -364,7 +365,7 @@ impl RootView {
                         )
                         .absolute()
                         .bottom_2()
-                        .right_2()
+                        .inset_at_the_end(rems(0.5))
                         .opacity(0.0)
                         .group_hover(CELL_GROUP, |mark| mark.opacity(1.0))
                         .on_click(cx.listener(

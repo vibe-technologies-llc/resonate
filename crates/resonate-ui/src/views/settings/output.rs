@@ -16,6 +16,7 @@ use crate::{
         focus::{self, by_the_pointer},
         hint::Names,
         kit,
+        kit::Reading as _,
         root::RootView,
         settings::{Choice, Rows, note, switch_row},
         spoken,
@@ -724,7 +725,7 @@ impl RootView {
         .flatten()
         .collect();
         let named = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_center()
             .gap_x_2()

@@ -135,11 +135,13 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   lyric text (LRCLIB's text search finds none)
 
 ## Language
-- [M · 0.21.0] Right-to-left languages: Hebrew speaks only in the command line, its man pages, the
-  desktop entry, the metainfo and the small crates' words; the window's catalog (`resonate-ui`), the
-  binary's and the phones' (`resonate-mobile`, Android's `values-he` and iOS's `he.lproj`, each with
-  its platform's list of languages) are still English, the remaining desktop controls and panes are
-  not mirrored, and mixed-direction text and navigation are unverified on each platform
+- [M · 0.21.0] Right-to-left languages: the window's catalog (`resonate-ui`), the binary's and the
+  phones' (`resonate-mobile`, Android's `values-he` and iOS's `he.lproj`, each with its platform's
+  list of languages) are still English; the iPhone's mirroring and its lyric lines are unseen on a
+  device, and Windows's and macOS's ordering of mixed-direction runs unseen on either; gpui places
+  a tooltip at the pointer whatever the direction, a field's `left` and `right` move the caret in
+  the text's logical order, and a strip that scrolls across stays left to right, since its scroll
+  reaches only rightward overflow
 
 ## Listening history
 

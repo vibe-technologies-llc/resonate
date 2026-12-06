@@ -18,7 +18,7 @@ use crate::{
     theme,
     views::{
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _, Press, Tone},
+        kit::{self, EndsInAnEllipsis as _, Press, Reading as _, Tone},
         root::RootView,
         scrollbar::Scrollbars,
         sheets,
@@ -327,7 +327,7 @@ fn rail(share: f32) -> Div {
 
 fn stage_tile(drawn: impl IntoElement) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -344,7 +344,7 @@ fn tile_mark(mark: Icon, shade: u32) -> gpui::Svg {
 
 fn staged(tile: Div, words: Div) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_4()
         .child(tile)
@@ -360,7 +360,7 @@ fn recording(hearing: &Hearing, said: String, length: Duration, nth: u8) -> Div 
             .gap_2()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_between()
                     .gap_3()
@@ -481,7 +481,7 @@ fn earlier_row(at: usize, heard: &Heard) -> Stateful<Div> {
         .id(("listen-earlier", at))
         .named_as(Role::Button, &said, words::listen::earlier_hint())
         .group(EARLIER_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2()
@@ -839,7 +839,7 @@ impl RootView {
             .when(listening, |sources| sources.opacity(kit::GREYED))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_between()
                     .gap_3()
@@ -861,7 +861,7 @@ impl RootView {
     ) -> AnyElement {
         if unheard {
             return div()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .gap_2()
                 .child(icons::icon(
@@ -955,7 +955,7 @@ impl RootView {
                 words::listen::keep_listening_hint(),
             )
             .thrown(keeps)
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .justify_between()
             .gap_3()

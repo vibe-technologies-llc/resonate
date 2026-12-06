@@ -2,7 +2,8 @@ use std::{borrow::Cow, cell::Cell, rc::Rc, time::SystemTime};
 
 use gpui::{
     AnyElement, Bounds, Canvas, Context, Div, FontWeight, Pixels, Point, ScrollHandle,
-    SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rgb,
+    SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rems,
+    rgb,
 };
 use resonate_core::{AppliedGain, Decibels, Feel, Frames, SampleRate};
 use resonate_engine::{
@@ -16,7 +17,7 @@ use crate::{
     icons::Icon,
     theme,
     views::{
-        kit::{self, EndsInAnEllipsis, Tone},
+        kit::{self, EndsInAnEllipsis, Reading as _, Tone},
         plot,
         root::RootView,
         scrollbar::Scrollbars,
@@ -632,7 +633,7 @@ fn graph(digest: &StreamDigest, series: &[BitRate]) -> Div {
         )
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .justify_between()
                 .child(kit::figure(format::clock(digest.profiled_from, rate)))
                 .child(kit::figure(
@@ -712,7 +713,7 @@ fn container(layout: &BoxLayout) -> Div {
 
 fn atom(entry: TopLevelBox) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .py_1()
@@ -831,7 +832,7 @@ fn part() -> Div {
         .flex()
         .flex_col()
         .min_w(px(0.0))
-        .pl(px(PART_MARGIN))
+        .start_padding(px(PART_MARGIN))
         .py_3()
         .border_t_1()
         .border_color(rgb(theme::border()))
@@ -840,14 +841,14 @@ fn part() -> Div {
 fn margin() -> Div {
     div()
         .absolute()
-        .left_0()
+        .inset_at_the_start(px(0.0))
         .top(px(A_PART_IS_NAMED_BESIDE_ITS_FIRST_ROW))
         .w(px(PART_MARGIN))
         .flex()
         .flex_col()
-        .items_start()
+        .items_at_the_start()
         .gap_1()
-        .pr_4()
+        .end_padding(rems(1.0))
 }
 
 pub(crate) fn beside(cards: Vec<AnyElement>) -> Div {
@@ -862,7 +863,12 @@ pub(crate) fn beside(cards: Vec<AnyElement>) -> Div {
         }
     }
 
-    div().flex().flex_wrap().gap_3().child(left).child(right)
+    div()
+        .flex_in_reading_order()
+        .flex_wrap()
+        .gap_3()
+        .child(left)
+        .child(right)
 }
 
 fn column() -> Div {
@@ -912,7 +918,7 @@ fn property(name: &'static str, value: SharedString, ruled: bool) -> Div {
     };
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_between()
         .gap_4()

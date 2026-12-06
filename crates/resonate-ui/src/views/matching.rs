@@ -16,6 +16,7 @@ use crate::{
     views::{
         field::{Field, Submitted},
         kit,
+        kit::Reading as _,
         root::RootView,
         scrollbar::Scrollbars,
         sheets,
@@ -345,7 +346,7 @@ impl RootView {
             .text_color(rgb(theme::muted()))
             .child(words::matching::matching_saying());
         let searching = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(Self::typed_into(&words, "matching-words"))
@@ -382,7 +383,7 @@ impl RootView {
             .text_color(rgb(theme::text()))
             .child(words::matching::isrc_heading());
         let coding = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(Self::typed_into(&isrc, "isrc-field"))

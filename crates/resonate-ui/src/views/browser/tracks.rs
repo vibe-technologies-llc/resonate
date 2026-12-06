@@ -22,7 +22,7 @@ use crate::{
     theme,
     views::{
         kit,
-        kit::EndsInAnEllipsis,
+        kit::{EndsInAnEllipsis, Reading as _},
         listing,
         listing::Pictured,
         menu,
@@ -653,7 +653,7 @@ fn disc_heading(disc: u32, media: &[HeldMedium]) -> Div {
 pub(crate) fn run_heading(named: impl IntoElement) -> Div {
     row(false).child(
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .border_b_1()

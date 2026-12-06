@@ -16,13 +16,13 @@ use crate::{
         NextPane, OpenCommandPalette, OpenTheMenu, OrderAbove, OrderBelow, OrderFirst, OrderLast,
         PaletteAbove, PaletteBelow, PalettePageAbove, PalettePageBelow, PasteAway, Pause,
         PlayPauseUnlessTyping, PlayReached, PressControl, Previous, PreviousPane, Quit, RailBack,
-        RailOn, RaiseRow, ReachAbove, ReachBelow, ReachEverything, ReachFirst, ReachLast,
-        ReachNext, ReachPageAbove, ReachPageBelow, ReachPrevious, ReadTheFirstWay, ReadTheOtherWay,
-        RedoEdit, ScanTheLibrary, SeekAStep, SeekAStepBack, SeekBackward, SeekForward,
-        SeekFurtherBackward, SeekFurtherForward, SetTheSleepTimer, ShowShortcuts, ShowThePane,
-        StartTheLoopEarlier, StartTheLoopLater, Stop, SwitchTheEqualiser, TabOnward, TakeTheOrder,
-        ToggleFullScreen, ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue,
-        ToggleShuffle, UndoEdit, VolumeDown, VolumeUp, WidenAbove, WidenBelow, Zoom,
+        RailLeft, RailOn, RailRight, RaiseRow, ReachAbove, ReachBelow, ReachEverything, ReachFirst,
+        ReachLast, ReachNext, ReachPageAbove, ReachPageBelow, ReachPrevious, ReadTheFirstWay,
+        ReadTheOtherWay, RedoEdit, ScanTheLibrary, SeekAStep, SeekAStepBack, SeekBackward,
+        SeekForward, SeekFurtherBackward, SeekFurtherForward, SetTheSleepTimer, ShowShortcuts,
+        ShowThePane, StartTheLoopEarlier, StartTheLoopLater, Stop, SwitchTheEqualiser, TabOnward,
+        TakeTheOrder, ToggleFullScreen, ToggleListeningView, ToggleMute, TogglePlayPause,
+        ToggleQueue, ToggleShuffle, UndoEdit, VolumeDown, VolumeUp, WidenAbove, WidenBelow, Zoom,
     },
     icons::Icon,
     keymap::{Pressed, Where},
@@ -36,6 +36,7 @@ use crate::{
             SelectToEnd, SelectToStart, SelectWordLeft, SelectWordRight, Submit, Undo,
         },
         kit,
+        kit::Reading as _,
         root::RootView,
         sheets,
         spoken::Spoken,
@@ -143,6 +144,8 @@ pub(crate) fn what_it_does(action: &dyn Action) -> Option<&'static str> {
         BandWider => band_wider,
         RailOn => step_on,
         RailBack => step_back,
+        RailRight => step_on,
+        RailLeft => step_back,
         OrderAbove => order_above,
         OrderBelow => order_below,
         OrderFirst => order_first,
@@ -329,7 +332,7 @@ fn group_drawn(group: Group) -> Div {
 
 fn row_drawn(row: Row) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_between()
         .gap_3()
@@ -342,9 +345,9 @@ fn row_drawn(row: Row) -> Div {
         )
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_wrap()
-                .justify_end()
+                .justify_at_the_end()
                 .gap_1()
                 .children(row.keys.into_iter().map(SharedString::from).map(keycap)),
         )

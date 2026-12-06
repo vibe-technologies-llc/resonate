@@ -5,7 +5,7 @@ use gpui::{
 
 use crate::{
     theme,
-    views::{root::RootView, spoken},
+    views::{kit::Reading as _, root::RootView, spoken},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +34,7 @@ impl Region {
         let holder = div().size_full();
         match self {
             Self::Header | Self::Transport | Self::Pane => holder.flex().flex_col(),
-            Self::Sidebar => holder.flex(),
+            Self::Sidebar => holder.flex_in_reading_order(),
         }
         .child(drawn)
         .into_any_element()

@@ -7,7 +7,7 @@ use std::{
 use gpui::{
     Animation, AnimationElement, AnimationExt as _, AnyElement, App, Context, Corners, Div,
     ElementId, FontWeight, MouseButton, ObjectFit, Pixels, Point, Role, ScrollDelta, ScrollEvent,
-    SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rgb,
+    SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rems, rgb,
 };
 use resonate_core::{
     AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, QueueStamp, SampleRate, Speed,
@@ -32,7 +32,7 @@ use crate::{
         Pane,
         gives_way::{SignalWidths, StatusWidths, signal_kept, status_kept},
         hint::Names,
-        kit::{self, Found as _, KeepsItsWidth, Press},
+        kit::{self, Found as _, KeepsItsWidth, Press, Reading as _},
         listing::Pictured,
         looping::LoopDrawn,
         menu::{self, Called, Menu},
@@ -205,7 +205,11 @@ pub(crate) fn handed_over<E: IntoElement + Styled + 'static>(
 }
 
 fn face(face: Face) -> Div {
-    let drawn = div().size_full().flex().items_center().justify_center();
+    let drawn = div()
+        .size_full()
+        .flex_in_reading_order()
+        .items_center()
+        .justify_center();
     match face {
         Some((art, _)) => drawn.child(
             img(art)
@@ -336,7 +340,7 @@ impl RootView {
             .bg(rgb(theme::surface()))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_6()
                     .h(px(theme::transport_height()))
@@ -385,12 +389,12 @@ impl RootView {
                     .child(self.controls(stands.playing, cx))
                     .child(self.repeat_button(state.repeat, cx)),
             )
-            .child(div().flex().justify_center().child(self.volume_bar(
-                state.volume.get(),
-                true,
-                true,
-                cx,
-            )))
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .justify_center()
+                    .child(self.volume_bar(state.volume.get(), true, true, cx)),
+            )
     }
 
     fn where_the_song_stands(&self, state: &PlayerState, shown: Option<Frames>) -> Stands {
@@ -457,14 +461,14 @@ impl RootView {
         );
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .relative()
             .flex_1()
             .flex_basis(px(0.0))
             .min_w(px(SIDE_AT_LEAST))
             .overflow_hidden()
             .items_center()
-            .justify_end()
+            .justify_at_the_end()
             .gap_1()
             .child(kit::measures_its_width(self.rooms.status.clone()))
             .child(self.queue_button(cx))
@@ -551,7 +555,7 @@ impl RootView {
         let control = div()
             .id("sleep")
             .group(CONTROL_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -597,7 +601,7 @@ impl RootView {
         let control = div()
             .id("speed")
             .group(CONTROL_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -653,7 +657,7 @@ impl RootView {
             .pt_1()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_between()
                     .text_size(px(theme::text_sm()))
@@ -661,7 +665,7 @@ impl RootView {
                     .child(label.clone())
                     .child(kit::figure(reading).text_color(rgb(theme::text()))),
             )
-            .child(div().flex().w_full().child(self.rail(
+            .child(div().flex_in_reading_order().w_full().child(self.rail(
                 Handle::Speed,
                 share_of(shown),
                 None,
@@ -746,10 +750,11 @@ impl RootView {
 
         div()
             .id("now-playing")
+            .debug_selector(|| "now-playing".to_owned())
             .when_some(spoken_as, |panel, said| {
                 panel.named_as(Role::Group, &said, "")
             })
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .flex_basis(px(0.0))
             .min_w(px(SIDE_AT_LEAST))
@@ -824,7 +829,7 @@ impl RootView {
         let beside = if idle { 1.0 } else { 2.0 };
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap(px(TITLE_GAP))
             .min_w(px(0.0))
@@ -939,7 +944,7 @@ impl RootView {
         let font = theme::ui(FontWeight::NORMAL);
 
         let line = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .min_w(px(0.0))
             .text_size(size)
@@ -1021,8 +1026,8 @@ impl RootView {
             .id("signal-path")
             .debug_selector(|| "signal-path".to_owned())
             .group(SIGNAL_GROUP)
-            .flex()
-            .self_start()
+            .flex_in_reading_order()
+            .self_at_the_start()
             .items_center()
             .gap_1p5()
             .mt_0p5()
@@ -1104,7 +1109,7 @@ impl RootView {
     fn now_playing_cover(&self, cover: &Cover, now: Instant, cx: &mut Context<Self>) -> AnyElement {
         let frame = div()
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .size(px(theme::now_playing_cover()))
             .rounded(px(cover_rounding(theme::now_playing_cover())))
@@ -1438,17 +1443,17 @@ impl RootView {
                     this.volume_by(notches_turned(event.delta) * VOLUME_A_NOTCH, cx);
                 }))
             })
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2()
-            .ml_2()
+            .start_margin(rems(0.5))
             .child(
                 self.in_the_standing_ring(
                     "volume-icon",
                     div()
                         .id("volume-icon")
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .cursor_pointer()
                         .group(VOLUME_ICON_GROUP)
@@ -1495,7 +1500,7 @@ impl RootView {
                 bar.child(
                     kit::figure(volume_reading(level, muted))
                         .w(px(theme::volume_reading()))
-                        .text_right(),
+                        .text_at_the_end(),
                 )
             })
     }
@@ -1597,8 +1602,9 @@ impl RootView {
     ) -> Stateful<Div> {
         let stepped = div()
             .id(id)
+            .debug_selector(move || id.to_owned())
             .group(CONTROL_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -1629,7 +1635,7 @@ impl RootView {
 
         let button = div()
             .id("play")
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -1689,7 +1695,7 @@ impl RootView {
             .id(id)
             .debug_selector(move || id.to_owned())
             .group(CONTROL_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -1704,7 +1710,7 @@ impl RootView {
                     .left_0()
                     .right_0()
                     .bottom(px(TOGGLE_DOT_INSET))
-                    .flex()
+                    .flex_in_reading_order()
                     .justify_center()
                     .child(
                         div()

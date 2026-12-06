@@ -9,11 +9,11 @@ use resonate_core::TrackId;
 
 use crate::{
     RootView,
-    app::{CONTROL_CONTEXT, RAIL_CONTEXT, RailBack, RailOn, seek_step},
+    app::{CONTROL_CONTEXT, RAIL_CONTEXT, RailBack, RailLeft, RailOn, RailRight, seek_step},
     theme,
     views::{
         focus,
-        kit::{self, Found as _},
+        kit::{self, Found as _, Reading as _, Side},
         looping::LoopDrawn,
         menu,
         root::{VOLUME_STEP, share_of, speed_along, speed_stepped},
@@ -59,6 +59,28 @@ impl Handle {
 
     const fn fills_its_row(self) -> bool {
         matches!(self, Self::Seek | Self::Speed)
+    }
+
+    fn runs_from(self) -> Side {
+        match self {
+            Self::Seek => Side::Left,
+            Self::Volume | Self::Speed => Side::start(),
+        }
+    }
+
+    fn along(self, across: f32) -> f32 {
+        match self.runs_from() {
+            Side::Left => across,
+            Side::Right => 1.0 - across,
+        }
+    }
+
+    fn toward_the(self, arrow: Side) -> Toward {
+        if arrow == self.runs_from() {
+            Toward::Back
+        } else {
+            Toward::On
+        }
     }
 }
 
@@ -145,7 +167,7 @@ impl RootView {
         let Some(fraction) = self
             .rail_of(handle)
             .fraction_at(at)
-            .map(|fraction| snapped_by(handle, snaps, fraction))
+            .map(|across| snapped_by(handle, snaps, handle.along(across)))
         else {
             return;
         };
@@ -164,11 +186,13 @@ impl RootView {
         let Some(grab) = self.rails.grabbed else {
             return;
         };
-        let Some(fraction) = self
-            .rail_of(grab.handle)
-            .fraction_at(at)
-            .map(|fraction| snapped_by(grab.handle, grab.snaps || modifiers.shift, fraction))
-        else {
+        let Some(fraction) = self.rail_of(grab.handle).fraction_at(at).map(|across| {
+            snapped_by(
+                grab.handle,
+                grab.snaps || modifiers.shift,
+                grab.handle.along(across),
+            )
+        }) else {
             return;
         };
 
@@ -308,6 +332,12 @@ impl RootView {
             .on_action(cx.listener(move |this, _: &RailBack, _, cx| {
                 this.step_the_rail(handle, Toward::Back, cx);
             }))
+            .on_action(cx.listener(move |this, _: &RailRight, _, cx| {
+                this.step_the_rail(handle, handle.toward_the(Side::Right), cx);
+            }))
+            .on_action(cx.listener(move |this, _: &RailLeft, _, cx| {
+                this.step_the_rail(handle, handle.toward_the(Side::Left), cx);
+            }))
             .when_some(reading, |rail, reading| {
                 let on = cx.entity().downgrade();
                 let back = on.clone();
@@ -384,6 +414,9 @@ impl RootView {
                     .children(looped.map(loop_band))
                     .child(
                         div()
+                            .absolute()
+                            .top_0()
+                            .inset_on(handle.runs_from(), px(0.0))
                             .h_full()
                             .w(relative(filled))
                             .rounded_full()
@@ -391,7 +424,7 @@ impl RootView {
                             .group_hover(RAIL_GROUP, |filled| filled.bg(rgb(theme::accent())))
                             .when(held, |filled| filled.bg(rgb(theme::accent()))),
                     )
-                    .child(thumb(filled, held))
+                    .child(thumb(filled, held, handle.runs_from()))
                     .children(pointed.map(|pointed| bubble(&pointed)))
                     .child(canvas(
                         move |bounds, _, _| painted.set(bounds),
@@ -459,11 +492,11 @@ fn bubble(pointed: &Pointed) -> Div {
         )
 }
 
-fn thumb(filled: f32, held: bool) -> Div {
+fn thumb(filled: f32, held: bool, from: Side) -> Div {
     div()
         .absolute()
-        .left(relative(filled))
-        .ml(theme::width(-theme::RAIL_THUMB / 2.0))
+        .inset_on(from, relative(filled))
+        .margin_on(from, theme::width(-theme::RAIL_THUMB / 2.0))
         .top(theme::width((theme::RAIL_TRACK - theme::RAIL_THUMB) / 2.0))
         .size(theme::width(theme::RAIL_THUMB))
         .rounded_full()

@@ -4,7 +4,8 @@ use std::{ops::Range, rc::Rc, sync::Arc};
 
 use gpui::{
     AnyElement, App, Context, Div, ElementId, Entity, FontWeight, ScrollHandle, SharedString,
-    Stateful, Subscription, Task, UniformListScrollHandle, div, prelude::*, px, rgb, uniform_list,
+    Stateful, Subscription, Task, UniformListScrollHandle, div, prelude::*, px, rems, rgb,
+    uniform_list,
 };
 use resonate_core::AlbumId;
 use resonate_engine::Placement;
@@ -21,7 +22,7 @@ use crate::{
     views::{
         browser::{self, Chooses, Plays, Rowed, TRACK_CONTROLS},
         hint::Names,
-        kit::{self, Casts as _, EndsInAnEllipsis, Press, Tone},
+        kit::{self, Casts as _, EndsInAnEllipsis, Press, Reading as _, Tone},
         listing,
         mosaic::{self, Mosaic},
         pointed::{self, LitUnderThePointer as _},
@@ -252,7 +253,7 @@ impl RootView {
                         .child(kit::group_title(kind.name()).flex_none())
                         .child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .flex_wrap()
                                 .content_start()
                                 .gap(px(theme::grid_gap()))
@@ -310,7 +311,7 @@ impl RootView {
             .child(kit::group_title(words::suggestions::new_releases()).flex_none())
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_wrap()
                     .content_start()
                     .gap(px(theme::grid_gap()))
@@ -369,8 +370,8 @@ impl RootView {
                         div()
                             .absolute()
                             .top_1()
-                            .right_1()
-                            .flex()
+                            .inset_at_the_end(rems(0.25))
+                            .flex_in_reading_order()
                             .rounded_md()
                             .bg(kit::cover_veil())
                             .opacity(0.0)
@@ -389,7 +390,7 @@ impl RootView {
                         )
                         .absolute()
                         .bottom_2()
-                        .right_2()
+                        .inset_at_the_end(rems(0.5))
                         .opacity(0.0)
                         .group_hover(SUGGESTION_CELL, |mark| mark.opacity(1.0))
                         .on_click(cx.listener(

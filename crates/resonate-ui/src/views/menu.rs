@@ -24,7 +24,7 @@ use crate::{
     motion, theme,
     views::{
         better,
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Side},
         looping::Marks,
         playlists::{Held, PlaylistSynced},
         reorder::Shift,
@@ -700,6 +700,7 @@ impl RootView {
                 .child(
                     deferred(
                         anchored()
+                            .anchor(kit::opening_corner())
                             .position(menu.at)
                             .snap_to_window_with_margin(px(8.0))
                             .child(motion::lifted_in(panel, "menu-arrives")),
@@ -752,7 +753,7 @@ impl RootView {
         Some(
             deferred(
                 anchored()
-                    .position(beside_its_row(drawn.get(), room))
+                    .position(beside_its_row(drawn.get(), room, Side::end()))
                     .snap_to_window_with_margin(px(8.0))
                     .child(motion::lifted_in(panel, "menu-beneath-arrives")),
             )
@@ -789,7 +790,7 @@ impl RootView {
             .focused_while(reached)
             .group(MENU_GROUP)
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2p5()
             .h(px(theme::menu_row()))
@@ -894,14 +895,20 @@ impl Row {
     }
 }
 
-fn beside_its_row(row: Bounds<Pixels>, room: Size<Pixels>) -> Point<Pixels> {
+fn beside_its_row(row: Bounds<Pixels>, room: Size<Pixels>, toward: Side) -> Point<Pixels> {
     let wide = px(theme::menu_width());
     let gap = px(BESIDE_ITS_ROW);
 
-    let x = if row.right() + gap + wide <= room.width {
-        row.right() + gap
-    } else {
-        row.left() - gap - wide
+    let on_the_right = row.right() + gap;
+    let on_the_left = row.left() - gap - wide;
+    let right_has_room = on_the_right + wide <= room.width;
+    let left_has_room = on_the_left >= px(0.0);
+
+    let x = match toward {
+        Side::Right if right_has_room => on_the_right,
+        Side::Left if left_has_room => on_the_left,
+        Side::Right => on_the_left,
+        Side::Left => on_the_right,
     };
 
     point(x, row.top() - px(PANEL_PADDING))
@@ -957,7 +964,10 @@ pub(crate) fn offered_at_the_reach(
         .filter(|kept| kept.reach == reach)
         .map(|kept| (kept.drawn, Rc::clone(&kept.offers)))?;
     let at = point(
-        drawn.left() + px(OPENED_IN_FROM_THE_ROWS_EDGE),
+        match Side::start() {
+            Side::Left => drawn.left() + px(OPENED_IN_FROM_THE_ROWS_EDGE),
+            Side::Right => drawn.right() - px(OPENED_IN_FROM_THE_ROWS_EDGE),
+        },
         drawn.center().y,
     );
 
@@ -1605,13 +1615,23 @@ mod tests {
         let wide = gpui::size(px(1200.0), px(800.0));
         let narrow = gpui::size(px(500.0), px(800.0));
 
+        let far_row = Bounds::new(point(px(520.0), px(50.0)), gpui::size(px(236.0), px(30.0)));
+
         assert_eq!(
-            beside_its_row(row, wide),
+            beside_its_row(row, wide, Side::Right),
             point(px(100.0 + 236.0 + BESIDE_ITS_ROW), px(50.0 - PANEL_PADDING))
         );
         assert_eq!(
-            beside_its_row(row, narrow).x,
+            beside_its_row(row, narrow, Side::Right).x,
             px(100.0 - BESIDE_ITS_ROW - theme::menu_width())
+        );
+        assert_eq!(
+            beside_its_row(far_row, wide, Side::Left).x,
+            px(520.0 - BESIDE_ITS_ROW - theme::menu_width())
+        );
+        assert_eq!(
+            beside_its_row(row, wide, Side::Left).x,
+            px(100.0 + 236.0 + BESIDE_ITS_ROW)
         );
     }
 

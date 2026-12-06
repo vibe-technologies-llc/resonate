@@ -18,7 +18,7 @@ use crate::{
     views::{
         field::{Field, Submitted},
         hint::Names as _,
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         menu::{self, Menu},
         root::RootView,
         spoken::Spoken as _,
@@ -694,7 +694,7 @@ impl RootView {
             .id(SWITCHER)
             .debug_selector(|| SWITCHER.to_owned())
             .group(SWITCHER_GROUP)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()

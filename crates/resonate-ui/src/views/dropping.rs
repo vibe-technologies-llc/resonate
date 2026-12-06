@@ -20,7 +20,7 @@ use crate::{
     icons::{self, Icon},
     motion, theme, toast,
     views::{
-        kit::{self, Casts as _, EndsInAnEllipsis as _},
+        kit::{self, Casts as _, EndsInAnEllipsis as _, Reading as _},
         root::RootView,
         settings::Category,
     },
@@ -611,7 +611,7 @@ impl RootView {
             .casting(kit::Cast::Long)
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_3()
                     .child(icons::icon(
@@ -649,7 +649,7 @@ impl RootView {
             div()
                 .absolute()
                 .inset_0()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .justify_center()
                 .bg(rgba(theme::scrim()))
@@ -694,7 +694,7 @@ impl RootView {
                 .left_0()
                 .right_0()
                 .bottom(resting)
-                .flex()
+                .flex_in_reading_order()
                 .justify_center()
                 .child(
                     div()
@@ -711,7 +711,7 @@ impl RootView {
                         .casting(kit::Cast::Slight)
                         .child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .items_center()
                                 .gap_2()
                                 .child(icons::icon(
@@ -750,7 +750,7 @@ impl RootView {
 
 fn destination(folder: &Path, ink: u32) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_2()
         .px_3()
@@ -780,7 +780,7 @@ fn dropped_row(dropped: &Dropped) -> Div {
     };
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_2()
         .child(icons::icon(icon, theme::root_icon(), ink))

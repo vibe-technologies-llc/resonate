@@ -9,7 +9,7 @@ use crate::{
     icons::Icon,
     models::StoredFile,
     views::{
-        kit::{self, Press},
+        kit::{self, Press, Reading as _},
         root::{Deleting, RootView},
         settings::{Armed, Choice, Rows, action, note, progress},
     },
@@ -286,7 +286,7 @@ impl RootView {
         );
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(kit::format_badge(stored.file.codec, stored.file.spec))

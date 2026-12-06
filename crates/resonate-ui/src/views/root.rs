@@ -86,7 +86,7 @@ use crate::{
         focus::Controls,
         hint::{self},
         inspector::InspectorPane,
-        kit::{self},
+        kit::{self, Arrow, Reading as _},
         listening_view::ListeningView,
         listing::{self},
         looping::Marks,
@@ -695,7 +695,7 @@ fn token_notice(held: resonate_library::Result<TokenHeld>) -> Notice {
 
 pub(crate) fn framed_cover(art: Option<Picture>, side: f32) -> Div {
     let frame = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -734,6 +734,30 @@ impl Focusable for RootView {
 }
 
 impl RootView {
+    fn arrowed(&mut self, arrow: Arrow, cx: &mut Context<Self>) {
+        let moved_in_the_menu = if arrow.onward() {
+            self.step_into_the_menu(cx)
+        } else {
+            self.back_out_of_the_menu(cx)
+        };
+
+        if moved_in_the_menu
+            || self.turn_the_slide(arrow.step() as isize, cx)
+            || self.something_stands_in_front(cx)
+        {
+            return;
+        }
+
+        let (along_the_strip, seconds) = match arrow {
+            Arrow::Right => (Step::Below, seek_step()),
+            Arrow::Left => (Step::Above, -seek_step()),
+        };
+
+        if !self.reach_along_the_strip(along_the_strip, cx) {
+            self.seek_by(seconds, cx);
+        }
+    }
+
     fn follow_the_scale(&mut self, window: &Window, cx: &mut Context<Self>) {
         let scale = Scale::of(window.scale_factor());
 
@@ -751,8 +775,6 @@ impl RootView {
 
 impl Render for RootView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let right_to_left = resonate_words::spoken().is_right_to_left();
-
         spoken::listened_to(window.is_a11y_active());
         self.hand_the_reader_the_menu(window, cx);
         self.keep_the_focus_with_the_sheets(window, cx);
@@ -790,7 +812,7 @@ impl Render for RootView {
             .font_family(theme::ui_face())
             .text_size(px(theme::text_base()))
             .text_color(rgb(theme::text()))
-            .when(right_to_left, |app| app.text_right())
+            .text_at_the_start()
             .when(mouse_navigation, |app| {
                 app.on_mouse_down(
                     MouseButton::Navigate(NavigationDirection::Back),
@@ -812,26 +834,10 @@ impl Render for RootView {
             .on_action(cx.listener(|this, _: &Next, _, cx| this.send(Command::Next, cx)))
             .on_action(cx.listener(|this, _: &Previous, _, cx| this.send(Command::Previous, cx)))
             .on_action(cx.listener(|this, _: &SeekForward, _, cx| {
-                if this.step_into_the_menu(cx)
-                    || this.turn_the_slide(1, cx)
-                    || this.something_stands_in_front(cx)
-                {
-                    return;
-                }
-                if !this.reach_along_the_strip(Step::Below, cx) {
-                    this.seek_by(seek_step(), cx);
-                }
+                this.arrowed(Arrow::Right, cx);
             }))
             .on_action(cx.listener(|this, _: &SeekBackward, _, cx| {
-                if this.back_out_of_the_menu(cx)
-                    || this.turn_the_slide(-1, cx)
-                    || this.something_stands_in_front(cx)
-                {
-                    return;
-                }
-                if !this.reach_along_the_strip(Step::Above, cx) {
-                    this.seek_by(-seek_step(), cx);
-                }
+                this.arrowed(Arrow::Left, cx);
             }))
             .on_action(cx.listener(|this, _: &SeekFurtherForward, _, cx| {
                 this.seek_by(seek_further(), cx);
@@ -1009,8 +1015,7 @@ impl Render for RootView {
                 app.child(self.parts.header())
                     .child(
                         div()
-                            .flex()
-                            .when(right_to_left, Styled::flex_row_reverse)
+                            .flex_in_reading_order()
                             .flex_1()
                             .min_h(px(0.0))
                             .child(self.parts.sidebar())
@@ -1292,7 +1297,7 @@ fn stepped_pane(from: Pane, step: Step, tabs: Tabs, serving: bool) -> Pane {
 
 pub(crate) fn row(selected: bool) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .items_center()
         .gap(px(listing::COLUMN_GAP))
@@ -1311,7 +1316,6 @@ pub(crate) fn empty(icon: Icon, message: &'static str, more: Option<&'static str
 }
 
 fn chosen_ground(chosen: bool) -> impl IntoElement {
-    let right_to_left = resonate_words::spoken().is_right_to_left();
     motion::flips(
         div()
             .absolute()
@@ -1327,8 +1331,7 @@ fn chosen_ground(chosen: bool) -> impl IntoElement {
             ground.opacity(at).child(
                 div()
                     .absolute()
-                    .when(right_to_left, Styled::right_0)
-                    .when(!right_to_left, Styled::left_0)
+                    .inset_at_the_start(px(0.0))
                     .top(px((theme::sidebar_row() - grown) / 2.0))
                     .w(px(2.0))
                     .h(px(grown))

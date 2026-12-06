@@ -1,7 +1,7 @@
 use ahash::AHashSet;
 use gpui::{
     AnyElement, Context, Div, MouseButton, Role, SharedString, Stateful, Window, div, prelude::*,
-    px, rgb,
+    px, rems, rgb,
 };
 use resonate_core::PlaylistId;
 
@@ -13,7 +13,7 @@ use crate::{
     views::{
         chrome,
         hint::{self, Names},
-        kit::{self, EndsInAnEllipsis},
+        kit::{self, EndsInAnEllipsis, Reading as _},
         menu::{self, Menu},
         reorder::{self, LiftedTo},
         scrollbar::Scrollbars,
@@ -29,7 +29,7 @@ impl RootView {
         let corners = chrome::rounded_within_the_frame(window);
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_4()
@@ -44,7 +44,7 @@ impl RootView {
             .child(self.wordmark(window))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .items_center()
                     .justify_center()
@@ -67,12 +67,17 @@ impl RootView {
             )
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .gap_2()
                     .w(px(theme::sidebar_width() - 32.0))
-                    .justify_end()
+                    .justify_at_the_end()
+                    .when(kit::right_to_left(), |bar| {
+                        bar.when_some(chrome::room_for_the_traffic_lights(window), |bar, room| {
+                            bar.pl(room)
+                        })
+                    })
                     .child(match self.naming_a_bookmark {
                         Some(_) => self.bookmark_naming_field(cx),
                         None => self.zone_switcher(cx),
@@ -85,17 +90,19 @@ impl RootView {
 
     pub(super) fn wordmark(&self, window: &Window) -> Div {
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2()
             .w(px(theme::sidebar_width() - 32.0))
-            .when_some(chrome::room_for_the_traffic_lights(window), |mark, room| {
-                mark.pl(room).overflow_hidden()
+            .when(!kit::right_to_left(), |mark| {
+                mark.when_some(chrome::room_for_the_traffic_lights(window), |mark, room| {
+                    mark.pl(room).overflow_hidden()
+                })
             })
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_center()
                     .size(px(theme::wordmark_mark()))
@@ -124,7 +131,7 @@ impl RootView {
 
         let box_of_words = div()
             .id("search")
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .max_w(px(theme::search_width()))
             .items_center()
@@ -225,7 +232,7 @@ impl RootView {
         div()
             .id("clear-search")
             .group("clear")
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -247,7 +254,6 @@ impl RootView {
     }
 
     pub(super) fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
-        let right_to_left = resonate_words::spoken().is_right_to_left();
         let library = self.library.read(cx);
         let albums = library.albums_counted() as usize;
         let artists = library.artists_counted() as usize;
@@ -333,8 +339,7 @@ impl RootView {
             .flex_none()
             .flex_col()
             .w(px(theme::sidebar_width()))
-            .when(right_to_left, Styled::border_l_1)
-            .when(!right_to_left, Styled::border_r_1)
+            .end_border(px(1.0))
             .border_color(rgb(theme::border()))
             .bg(rgb(theme::surface()))
             .child(
@@ -388,11 +393,11 @@ impl RootView {
                 div()
                     .id(("pinned-playlist", id.get() as usize))
                     .debug_selector(move || format!("pinned-playlist-{}", id.get()))
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .h(px(theme::pinned_row()))
-                    .pl(px(PINNED_INSET + theme::pane_icon()))
-                    .pr_3()
+                    .start_padding(px(PINNED_INSET + theme::pane_icon()))
+                    .end_padding(rems(0.75))
                     .rounded_md()
                     .cursor_pointer()
                     .text_size(px(theme::text_xs()))

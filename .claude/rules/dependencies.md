@@ -275,6 +275,9 @@ here, add it there.
   (`resonate-lyrics` on Unix: a sidecar opened without blocking, kept only as a regular file).
 - **`unicode-width`**: `Table` and the readout (CJK = two columns). `unicode-segmentation` is
   `resonate-ui`'s, text editing.
+- **`unicode-bidi`** (`hardcoded-data` alone; already in the tree under gpui's text system):
+  `resonate-ui`'s, the first strong direction a line or a field's text reads in (`ui.md`'s
+  *Right to left*).
 - **`jxl-encoder`** (`std`, `jpeg-reencoding`; no `butteraugli-loop`): `resonate-vault`'s alone, the
   JPEG-to-JXL transcode with its `jbrd` reconstruction data (`vault.md`). Pure Rust (`zenjpeg`,
   `brotli`, `archmage`); licensed AGPL-3.0-only OR commercial, taken under the AGPL, which this project

@@ -2,7 +2,7 @@ use std::{env, path::PathBuf, rc::Rc, sync::Arc, time::SystemTime};
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, MouseButton,
-    PathPromptOptions, Pixels, Point, Role, SharedString, Stateful, div, prelude::*, px, rgb,
+    PathPromptOptions, Pixels, Point, Role, SharedString, Stateful, div, prelude::*, px, rems, rgb,
     uniform_list,
 };
 use resonate_core::{AlbumId, FrameSpan, MediaLocation, PlaylistId, Span};
@@ -20,7 +20,7 @@ use crate::{
     views::{
         browser,
         hint::{self, Names},
-        kit::{self, Casts as _, EndsInAnEllipsis, Tone},
+        kit::{self, Casts as _, EndsInAnEllipsis, Reading as _, Tone},
         listing::{self, Pictured},
         menu::{self, Called, Menu, Offers},
         mosaic::{self, Mosaic},
@@ -340,7 +340,7 @@ impl RootView {
 
     fn first_playlist_offers(&self, cx: &mut Context<Self>) -> Div {
         div()
-            .flex()
+            .flex_in_reading_order()
             .gap_2()
             .child(self.in_the_pane_ring(
                 kit::button(
@@ -383,7 +383,7 @@ impl RootView {
 
         div()
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_h(px(0.0))
             .pt_5()
@@ -413,9 +413,10 @@ impl RootView {
                                             )
                                         });
                                     div()
-                                        .flex()
+                                        .flex_in_reading_order()
                                         .gap(px(theme::grid_gap()))
                                         .px_6()
+                                        .w_full()
                                         .h(px(tall))
                                         .children(cells)
                                 })
@@ -561,7 +562,7 @@ impl RootView {
             .border_color(rgb(theme::border()))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_3()
                     .child(kit::eyebrow(label).w(theme::width(theme::field_label())))
@@ -698,7 +699,7 @@ impl RootView {
                 div()
                     .id("playlist-rows")
                     .relative()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_h(px(0.0)),
                 scroll,
@@ -726,7 +727,13 @@ impl RootView {
                     cx,
                 ))
             })
-            .child(div().flex().flex_1().min_h(px(0.0)).child(listed))
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .flex_1()
+                    .min_h(px(0.0))
+                    .child(listed),
+            )
             .into_any_element()
     }
 
@@ -1047,7 +1054,7 @@ impl RootView {
 
         let name_selector = div()
             .group("playlist-title")
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .min_w(px(0.0))
@@ -1106,7 +1113,7 @@ impl RootView {
             .child(actions);
 
         kit::heading()
-            .child(div().flex().child(self.in_the_pane_ring(
+            .child(div().flex_in_reading_order().child(self.in_the_pane_ring(
                 kit::way_back(
                     words::playlists::all_playlists(),
                     words::playlists::playlists(),
@@ -1546,7 +1553,7 @@ impl RootView {
                 })
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_3()
                         .child(kit::eyebrow(if shown > 0 {
@@ -1779,7 +1786,7 @@ impl RootView {
                     .gap_0p5()
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .items_center()
                             .gap_2()
                             .child(
@@ -1987,7 +1994,7 @@ impl RootView {
                             })
                             .absolute()
                             .top_1()
-                            .right_1()
+                            .inset_at_the_end(rems(0.25))
                             .rounded_md()
                             .bg(kit::cover_veil()),
                     )
@@ -1996,7 +2003,7 @@ impl RootView {
                             self.play_on_the_art(id, cx)
                                 .absolute()
                                 .bottom_2()
-                                .right_2()
+                                .inset_at_the_end(rems(0.5))
                                 .opacity(0.0)
                                 .group_hover(PLAYLIST_CELL, |mark| mark.opacity(1.0)),
                         )
@@ -2010,7 +2017,7 @@ impl RootView {
                     .min_w(px(0.0))
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .items_center()
                             .gap_1p5()
                             .min_w(px(0.0))

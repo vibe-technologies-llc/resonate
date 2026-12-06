@@ -23,7 +23,7 @@ use crate::{
     views::{
         browser::portrait_frame,
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         listing::Pictured,
         reorder::{self, Listed, Shift},
         root::{RootView, empty, framed_cover, tall_row},
@@ -828,7 +828,7 @@ impl RootView {
 
         let named = match opens {
             Some((selection, saying)) => div()
-                .flex()
+                .flex_in_reading_order()
                 .min_w(px(0.0))
                 .text_color(rgb(theme::text()))
                 .child(self.opens((kind.id, rank), name, saying, Some(selection), cx))
@@ -863,7 +863,7 @@ impl RootView {
                 kit::figure(format::heard_for(held.listened))
                     .flex_none()
                     .w(px(theme::row_length()))
-                    .text_right(),
+                    .text_at_the_end(),
             )
     }
 }
@@ -911,7 +911,7 @@ fn side_by_side(wide: bool, one: impl IntoElement, other: impl IntoElement) -> D
     };
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .gap_3()
         .when(!wide, |row| row.flex_col())
@@ -952,7 +952,7 @@ fn the_headline(wide: bool, counts: Statistics, habits: &Habits, days_spanned: u
     };
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .gap_6()
         .pb_2()
@@ -1341,7 +1341,9 @@ fn the_sound_heard(wide: bool, habits: &Habits) -> Option<Div> {
 
     match (genres, sound) {
         (Some(genres), Some(sound)) => Some(side_by_side(wide, genres, sound)),
-        (Some(alone), None) | (None, Some(alone)) => Some(div().flex().child(alone)),
+        (Some(alone), None) | (None, Some(alone)) => {
+            Some(div().flex_in_reading_order().child(alone))
+        }
         (None, None) => None,
     }
 }
@@ -1396,7 +1398,7 @@ fn genres_heard(genres: &[Ranked]) -> Div {
                 .gap_1()
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_2()
                         .text_size(px(theme::text_sm()))
@@ -1423,7 +1425,7 @@ fn genres_heard(genres: &[Ranked]) -> Div {
 fn sound_heard(shares: FormatShares) -> Div {
     let parts = SoundShares::of(shares).parts();
     let lead = div()
-        .flex()
+        .flex_in_reading_order()
         .items_baseline()
         .gap_2()
         .child(
@@ -1434,7 +1436,7 @@ fn sound_heard(shares: FormatShares) -> Div {
         )
         .child(kit::figure(words::statistics::of_it_lossless()).text_color(rgb(theme::muted())));
     let stacked = div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .h(px(theme::meter_height()))
         .rounded_full()
@@ -1456,7 +1458,7 @@ fn sound_heard(shares: FormatShares) -> Div {
                 div()
                     .id(("sound-heard", at))
                     .read_plainly(&format!("{named}: {reading}"))
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .text_size(px(theme::text_sm()))
@@ -1502,7 +1504,7 @@ fn number_one(
     div()
         .id(id)
         .read_plainly(&format!("{named}: {name}, {line}, {heard}"))
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .min_w(px(0.0))

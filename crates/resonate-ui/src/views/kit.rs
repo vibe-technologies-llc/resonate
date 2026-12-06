@@ -3,7 +3,7 @@ use std::{cell::Cell, rc::Rc};
 use gpui::{
     AnyElement, App, BoxShadow, Div, ElementId, Font, FontWeight, MouseButton, Pixels, Rgba, Role,
     ScrollHandle, SharedString, Stateful, TruncateFrom, canvas, div, point, prelude::*, px,
-    relative, rgb, rgba,
+    relative, rems, rgb, rgba,
 };
 use resonate_core::{Appearance, StreamSpec};
 use resonate_library::Codec;
@@ -20,6 +20,10 @@ use crate::{
         spoken::{Spelt, Spoken},
     },
 };
+
+mod reading;
+
+pub(crate) use reading::{Arrow, Reading, Side, foot_at_the_start, opening_corner, right_to_left};
 
 const BUTTON_GROUP: &str = "button";
 
@@ -165,7 +169,7 @@ const PLAY_MARK_ON_THE_ART: f32 = 0.45;
 pub(crate) fn play_on_the_art(id: impl Into<ElementId>, hint: &'static str) -> Stateful<Div> {
     div()
         .id(id)
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_center()
         .size(px(PLAY_ON_THE_ART))
@@ -249,7 +253,7 @@ pub(crate) fn title(text: impl IntoElement + Spelt) -> Stateful<Div> {
 
 pub(crate) fn linked_title(link: Stateful<Div>) -> Div {
     title_face()
-        .flex()
+        .flex_in_reading_order()
         .min_w(px(0.0))
         .child(link.keeps_its_width())
 }
@@ -268,7 +272,7 @@ pub(crate) fn subtitle(text: impl IntoElement) -> Div {
 
 pub(crate) fn linked_subtitle(link: Stateful<Div>) -> Div {
     subtitle_face()
-        .flex()
+        .flex_in_reading_order()
         .min_w(px(0.0))
         .child(link.keeps_its_width())
 }
@@ -410,7 +414,7 @@ pub(crate) fn button_when(
         .named_as(Role::Button, &label, &saying)
         .when(!press.takes(), Spoken::greyed_for_a_reader)
         .group(BUTTON_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_1p5()
@@ -561,7 +565,7 @@ fn marked(
         .said_as(Role::Button, &saying)
         .when(!press.takes(), Spoken::greyed_for_a_reader)
         .group(BUTTON_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -594,14 +598,14 @@ pub(crate) fn pick(
         .id(id.clone())
         .found_as(&id)
         .named_as(Role::ComboBox, &label, &saying)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_1p5()
         .max_w_full()
         .h(px(theme::pill_height()))
-        .pl_2p5()
-        .pr_1p5()
+        .start_padding(rems(0.625))
+        .end_padding(rems(0.375))
         .rounded_md()
         .bg(rgb(theme::raised()))
         .border_1()
@@ -639,7 +643,7 @@ pub(crate) fn radio_row(
         .id(id.clone())
         .found_as(&id)
         .chosen_among(&label, String::new, chosen)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2p5()
@@ -678,7 +682,7 @@ pub(crate) fn checked_row(
         .chosen_among(&label, String::new, held)
         .focused_while(held)
         .group(CHECKED_ROW_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2p5()
@@ -753,7 +757,7 @@ pub(crate) fn direction_row(
         .focused_while(chosen)
         .group(DIRECTION_ROW_GROUP)
         .relative()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2()
@@ -818,7 +822,7 @@ pub(crate) fn checkbox_when(
     let id = id.into();
     let label = label.into();
     let square = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -843,7 +847,7 @@ pub(crate) fn checkbox_when(
         .named_as(Role::CheckBox, &label, "")
         .thrown(ticked)
         .when(!press.takes(), Spoken::greyed_for_a_reader)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2()
@@ -877,7 +881,7 @@ pub(crate) fn checkbox_when(
 
 pub(crate) fn stepper() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_0p5()
@@ -898,7 +902,7 @@ pub(crate) fn step(
 
 pub(crate) fn stepper_reading(text: impl Into<SharedString>) -> Div {
     figure(text)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -963,7 +967,7 @@ pub(crate) fn codec_badge(codec: Codec) -> Div {
 
 pub(crate) fn format_badge(codec: Codec, spec: StreamSpec) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_1p5()
@@ -993,7 +997,7 @@ const SECTION_HEADER_PADDING: f32 = 17.0;
 
 pub(crate) fn section_header() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2()
@@ -1145,7 +1149,7 @@ pub(crate) fn group(heading: impl IntoElement, rows: impl IntoElement) -> Div {
 
 pub(crate) fn group_heading() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2()
@@ -1173,15 +1177,15 @@ pub(crate) fn row(
     control: impl IntoElement,
 ) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_4()
         .child(told(name, under))
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
-                .justify_end()
+                .justify_at_the_end()
                 .max_w(relative(ROW_CONTROL_SHARE))
                 .child(control),
         )
@@ -1241,7 +1245,7 @@ pub(crate) fn switch_row(
         .id(id.clone())
         .named_as(Role::Switch, &label, &under)
         .thrown(on)
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_between()
         .gap_4()
@@ -1267,7 +1271,7 @@ pub(crate) fn nav_row(
         .found_as(&id)
         .named_as(Role::Link, &name, &under)
         .group(NAV_ROW_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .bleeds()
@@ -1277,7 +1281,7 @@ pub(crate) fn nav_row(
         .names(under.clone())
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .justify_center()
@@ -1309,7 +1313,7 @@ pub(crate) fn place_link(
         .found_as(&id)
         .named_as(Role::Link, &label, &saying)
         .group(NAV_ROW_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_1()
@@ -1338,7 +1342,7 @@ pub(crate) fn framed_field(id: impl Into<ElementId>, lit: bool) -> Stateful<Div>
     div()
         .id(id.clone())
         .found_as(&id)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_2()
@@ -1361,7 +1365,7 @@ pub(crate) fn framed_field(id: impl Into<ElementId>, lit: bool) -> Stateful<Div>
 
 pub(crate) fn segmented() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .flex_wrap()
         .p_0p5()
@@ -1385,7 +1389,7 @@ pub(crate) fn segment(
         .found_as(&id)
         .named_as(Role::RadioButton, &label, "")
         .thrown(chosen)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -1421,7 +1425,7 @@ pub(crate) fn segment(
 
 pub(crate) fn tab_strip() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .flex_wrap()
         .items_end()
@@ -1443,7 +1447,7 @@ pub(crate) fn tab(
         .named_as(Role::RadioButton, &label, "")
         .thrown(chosen)
         .relative()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .pt_1()
@@ -1494,7 +1498,7 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool) -> Stateful<Div> {
             div()
                 .absolute()
                 .inset_0()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .p_0p5()
                 .rounded_full(),
@@ -1533,7 +1537,7 @@ pub(crate) fn preview(dressed: Appearance) -> Div {
     let sample = theme::sample(dressed);
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .h(theme::width(theme::theme_swatch_strip()))
         .overflow_hidden()
         .rounded_md()
@@ -1572,7 +1576,7 @@ pub(crate) fn dot_swatch(
         .id(id.clone())
         .found_as(&id)
         .chosen_among(label, String::new, chosen)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -1604,7 +1608,7 @@ pub(crate) fn choice_row(
         .id(id.clone())
         .found_as(&id)
         .chosen_among(label, saying, chosen)
-        .flex()
+        .flex_in_reading_order()
         .items_start()
         .gap_3()
         .bleeds()
@@ -1619,7 +1623,7 @@ pub(crate) fn choice_row(
 pub(crate) fn radio(chosen: bool) -> impl IntoElement {
     motion::flips(
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_center()
@@ -1646,7 +1650,7 @@ pub(crate) fn radio(chosen: bool) -> impl IntoElement {
 
 pub(crate) fn level_with_the_choice(mark: impl IntoElement) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .h(px(theme::text_sm() * CHOICE_LEADING))
@@ -1678,7 +1682,11 @@ pub(crate) fn detail(text: impl Into<SharedString>) -> Div {
 
 pub(crate) fn details(parts: impl IntoIterator<Item = Div>) -> Div {
     parts.into_iter().enumerate().fold(
-        div().flex().flex_wrap().items_center().gap_x_1p5(),
+        div()
+            .flex_in_reading_order()
+            .flex_wrap()
+            .items_center()
+            .gap_x_1p5(),
         |line, (at, part)| {
             line.when(at > 0, |line| line.child(detail(DETAIL_SEPARATOR)))
                 .child(part)
@@ -1705,9 +1713,12 @@ pub(crate) fn ledger(across: usize, cells: Vec<AnyElement>) -> Div {
     let mut below_the_first = false;
 
     while cells.peek().is_some() {
-        let mut line = div().flex().w_full().when(below_the_first, |line| {
-            line.border_t_1().border_color(rgb(theme::border()))
-        });
+        let mut line = div()
+            .flex_in_reading_order()
+            .w_full()
+            .when(below_the_first, |line| {
+                line.border_t_1().border_color(rgb(theme::border()))
+            });
 
         for place in 0..across {
             line = line.child(
@@ -1718,7 +1729,8 @@ pub(crate) fn ledger(across: usize, cells: Vec<AnyElement>) -> Div {
                     .min_w(px(0.0))
                     .p_4()
                     .when(place > 0, |cell| {
-                        cell.border_l_1().border_color(rgb(theme::border()))
+                        cell.start_border(px(1.0))
+                            .border_color(rgb(theme::border()))
                     })
                     .children(cells.next()),
             );
@@ -1759,7 +1771,7 @@ pub(crate) fn over_a_scrim(card: impl IntoElement) -> Div {
     div()
         .absolute()
         .inset_0()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_center()
         .bg(rgba(theme::scrim()))
@@ -1776,7 +1788,7 @@ pub(crate) fn sheet_heading(
     let title = title.into();
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_2()
         .child(icons::icon(mark, SHEET_MARK, shade))
@@ -1797,10 +1809,10 @@ pub(crate) fn sheet_heading(
 
 pub(crate) fn sheet_actions() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_wrap()
         .items_center()
-        .justify_end()
+        .justify_at_the_end()
         .gap_2()
 }
 
@@ -1846,15 +1858,15 @@ pub(crate) fn way_back(
         .id(id.clone())
         .found_as(&id)
         .group(WAY_BACK_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .gap_1()
         .max_w_full()
         .h(px(theme::way_back_height()))
-        .pl_1()
-        .pr_2p5()
-        .ml(px(-6.0))
+        .start_padding(rems(0.25))
+        .end_padding(rems(0.625))
+        .start_margin(px(-6.0))
         .rounded_md()
         .text_size(px(theme::text_sm()))
         .font_weight(FontWeight::MEDIUM)
@@ -1883,7 +1895,7 @@ pub(crate) const HERO_GAP: f32 = 24.0;
 pub(crate) fn hero(row: Rc<Cell<Pixels>>) -> Div {
     div()
         .relative()
-        .flex()
+        .flex_in_reading_order()
         .items_end()
         .gap(px(HERO_GAP))
         .child(measures_its_width(row))
@@ -1973,7 +1985,7 @@ pub(crate) fn hero_words_within(row: Pixels) -> Pixels {
 pub(crate) fn hero_art(art: impl IntoElement) -> Div {
     div()
         .debug_selector(|| HERO_ART.to_owned())
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .size(px(hero_side()))
         .child(art)
@@ -2057,34 +2069,42 @@ pub(crate) fn moved_into(
 }
 
 pub(crate) fn action_row() -> Div {
-    div().flex().flex_wrap().items_center().gap_1p5()
+    div()
+        .flex_in_reading_order()
+        .flex_wrap()
+        .items_center()
+        .gap_1p5()
 }
 
 pub(crate) fn wraps_within(room: Pixels) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_wrap()
         .when(room > px(0.0), |row| row.w(room))
 }
 
 pub(crate) fn heading_row() -> Div {
-    div().flex().flex_wrap().items_end().gap_4()
+    div()
+        .flex_in_reading_order()
+        .flex_wrap()
+        .items_end()
+        .gap_4()
 }
 
 pub(crate) fn actions() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .flex_wrap()
         .items_center()
-        .justify_end()
+        .justify_at_the_end()
         .gap_1p5()
         .max_w_full()
 }
 
 pub(crate) fn column_header() -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .items_center()
         .gap(px(listing::COLUMN_GAP))
@@ -2140,7 +2160,7 @@ const EMPTY_WORDS_AT_MOST: f32 = 420.0;
 
 pub(crate) fn empty_mark(icon: Icon, shade: u32) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -2201,7 +2221,7 @@ pub(crate) fn avatar_at(name: &str, lit: bool, side: f32, letter: f32) -> Div {
         .unwrap_or_else(|| "·".to_owned());
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -2255,7 +2275,7 @@ mod tests {
             self.layouts.clear();
 
             let mut row = div()
-                .flex()
+                .flex_in_reading_order()
                 .w(px(600.0))
                 .font_family("sans-serif")
                 .text_size(px(14.0));
@@ -2269,13 +2289,17 @@ mod tests {
 
                 self.layouts.push(text.layout().clone());
                 row = row.child(
-                    div().flex().w(px(180.0)).flex_none().child(
-                        div()
-                            .min_w(px(0.0))
-                            .truncate()
-                            .ends_in_an_ellipsis()
-                            .child(text),
-                    ),
+                    div()
+                        .flex_in_reading_order()
+                        .w(px(180.0))
+                        .flex_none()
+                        .child(
+                            div()
+                                .min_w(px(0.0))
+                                .truncate()
+                                .ends_in_an_ellipsis()
+                                .child(text),
+                        ),
                 );
             }
             row

@@ -1,0 +1,156 @@
+use std::sync::Arc;
+
+use gpui::{Bounds, Pixels, Point, TestAppContext, point};
+use resonate_library::{Library, Track, TrackQuery};
+use resonate_words::Language;
+
+use super::asked_to_delete;
+use crate::driven::{Driven, Folder};
+
+const A_QUARTER_ALONG: f32 = 0.25;
+
+const ROUNDED_AWAY: f32 = 0.02;
+
+fn spoken_in(driven: &mut Driven, language: Language) {
+    resonate_words::speak(language);
+    driven.cx.update(|window, _| window.refresh());
+    driven.settle();
+}
+
+fn a_quarter_from_the_left(painted: Bounds<Pixels>) -> Point<Pixels> {
+    point(
+        painted.left() + painted.size.width * A_QUARTER_ALONG,
+        painted.center().y,
+    )
+}
+
+fn only_track(library: &Library) -> Track {
+    library
+        .tracks(&TrackQuery::default())
+        .expect("the tracks read")
+        .into_iter()
+        .next()
+        .expect("the song was scanned")
+}
+
+struct Bar {
+    playing: Bounds<Pixels>,
+    volume: Bounds<Pixels>,
+    previous: Bounds<Pixels>,
+    next: Bounds<Pixels>,
+}
+
+impl Bar {
+    fn read(driven: &mut Driven) -> Self {
+        Self {
+            playing: driven.bounds_of("now-playing"),
+            volume: driven.bounds_of("volume"),
+            previous: driven.bounds_of("previous"),
+            next: driven.bounds_of("next"),
+        }
+    }
+}
+
+#[gpui::test]
+fn the_playback_bar_runs_from_the_right_in_hebrew_while_its_media_keys_and_seek_rail_do_not(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+    let file = folder.tone("song.wav", 10);
+    let mut driven = Driven::opened_in(
+        cx,
+        Arc::new(Library::open_in_memory().expect("a catalog")),
+        &folder,
+    );
+
+    driven.play(&[file]);
+    spoken_in(&mut driven, Language::English);
+
+    let english = Bar::read(&mut driven);
+
+    spoken_in(&mut driven, Language::Hebrew);
+
+    let hebrew = Bar::read(&mut driven);
+    let seek = driven.read(|root, _| root.rails.seek.painted_as().get());
+
+    driven.hover(a_quarter_from_the_left(seek));
+
+    let pointed = driven.read(|root, _| root.rails.seek_pointed);
+    let volume = driven.read(|root, _| root.rails.volume.painted_as().get());
+
+    driven.click_at(a_quarter_from_the_left(volume));
+    driven.until(|root, cx| {
+        (root.player.read(cx).state().volume.get() - (1.0 - A_QUARTER_ALONG)).abs() < ROUNDED_AWAY
+    });
+
+    assert!(english.playing.right() <= english.volume.left());
+    assert!(english.previous.right() <= english.next.left());
+    assert!(hebrew.volume.right() <= hebrew.playing.left());
+    assert!(hebrew.previous.right() <= hebrew.next.left());
+    assert!(pointed.is_some_and(|share| (share - A_QUARTER_ALONG).abs() < ROUNDED_AWAY));
+}
+
+#[gpui::test]
+fn a_song_row_runs_from_the_right_in_hebrew_its_controls_at_the_left_end(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+
+    folder.tone("song.wav", 3);
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog"));
+
+    Driven::scanned(&library, &folder);
+
+    let mut driven = Driven::opened_in(cx, library, &folder);
+
+    spoken_in(&mut driven, Language::English);
+
+    let english = (
+        driven.bounds_of("track-1"),
+        driven.bounds_of("track-next-0"),
+    );
+
+    spoken_in(&mut driven, Language::Hebrew);
+
+    let hebrew = (
+        driven.bounds_of("track-1"),
+        driven.bounds_of("track-next-0"),
+    );
+
+    assert!(english.1.left() > english.0.center().x);
+    assert!(hebrew.1.right() < hebrew.0.center().x);
+}
+
+#[gpui::test]
+fn a_sheet_lays_its_buttons_from_the_right_in_hebrew_the_first_on_the_right(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tone("doomed.wav", 1);
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog"));
+
+    Driven::scanned(&library, &folder);
+
+    let mut driven = Driven::opened_in(cx, Arc::clone(&library), &folder);
+    let track = only_track(&library);
+
+    spoken_in(&mut driven, Language::English);
+    asked_to_delete(&mut driven, &track);
+
+    let english = (
+        driven.bounds_of("keep-the-track"),
+        driven.bounds_of("delete-the-track"),
+    );
+
+    spoken_in(&mut driven, Language::Hebrew);
+
+    let hebrew = (
+        driven.bounds_of("keep-the-track"),
+        driven.bounds_of("delete-the-track"),
+    );
+
+    assert!(english.0.right() <= english.1.left());
+    assert!(hebrew.1.right() <= hebrew.0.left());
+    assert!(hebrew.1.left() < english.0.left());
+}

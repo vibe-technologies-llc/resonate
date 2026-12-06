@@ -33,7 +33,7 @@ use crate::{
     views::{
         field::{DeleteBackward, Field, Submitted},
         hint::Names as _,
-        kit::{self, Casts as _, EndsInAnEllipsis as _},
+        kit::{self, Casts as _, EndsInAnEllipsis as _, Reading as _},
         root::{Pane, RootView},
         scrollbar::Scrollbars,
         sheets,
@@ -576,7 +576,7 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let viewport = window.viewport_size();
-        let right_to_left = resonate_words::spoken().is_right_to_left();
+        let right_to_left = kit::right_to_left();
         let (mode, raw_query, selected, scroll, reached_unseen, query_entity, loading) = {
             let palette = self.command_palette.read(cx);
             (
@@ -658,7 +658,7 @@ impl RootView {
             .id("command-palette-backdrop")
             .absolute()
             .inset_0()
-            .flex()
+            .flex_in_reading_order()
             .justify_center()
             .items_start()
             .pt(px(top_inset))
@@ -690,7 +690,7 @@ impl RootView {
         let placeholder_for_mode = mode.placeholder();
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2p5()
@@ -712,7 +712,7 @@ impl RootView {
                             &words::command_palette::back_to_root_hint(key!(leave)),
                         )
                         .names(words::command_palette::back_to_root_hint(key!(leave)))
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_none()
                         .items_center()
                         .gap_1()
@@ -739,7 +739,7 @@ impl RootView {
             .child(
                 div()
                     .relative()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_w(px(0.0))
                     .items_center()
@@ -750,7 +750,7 @@ impl RootView {
                             div()
                                 .absolute()
                                 .inset_0()
-                                .flex()
+                                .flex_in_reading_order()
                                 .items_center()
                                 .bg(rgb(theme::surface()))
                                 .text_color(rgb(theme::faint()))
@@ -768,7 +768,7 @@ impl RootView {
                         .group("palette-clear-group")
                         .said_as(Role::Button, words::command_palette::clear_hint())
                         .names(words::command_palette::clear_hint())
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_none()
                         .items_center()
                         .justify_center()
@@ -852,7 +852,7 @@ impl RootView {
                 last_section = Some(entry.section);
                 content = content.child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .px_2()
                         .pt(px(if top_pad { 8.0 } else { 2.0 }))
@@ -878,7 +878,7 @@ impl RootView {
         if loading {
             content = content.child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .px_3()
@@ -942,7 +942,7 @@ impl RootView {
                 of: total,
             })
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_3()
@@ -978,7 +978,7 @@ impl RootView {
             .child(leading)
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_w(px(0.0))
                     .items_baseline()
@@ -1015,7 +1015,7 @@ impl RootView {
     }
 
     fn palette_footer(&self, mode: Mode, active_scope: Scope, cx: &mut Context<Self>) -> Div {
-        let mut scopes = div().flex().items_center().gap_1();
+        let mut scopes = div().flex_in_reading_order().items_center().gap_1();
 
         if mode == Mode::Root {
             for scope in Scope::FILTERS {
@@ -1030,7 +1030,7 @@ impl RootView {
                         .debug_selector(move || format!("palette-scope-{prefix}"))
                         .named_as(Role::Button, label, &hint)
                         .names(hint)
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_1()
                         .px_1p5()
@@ -1060,7 +1060,7 @@ impl RootView {
         }
 
         let hints = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_3()
             .text_size(px(theme::text_xs()))
@@ -1079,7 +1079,7 @@ impl RootView {
             );
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_between()
@@ -1103,7 +1103,7 @@ fn scope_label(scope: Scope) -> &'static str {
 
 fn footer_hint(glyph: &'static str, label: &'static str) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_1()
         .child(keycap(glyph))
@@ -1112,7 +1112,7 @@ fn footer_hint(glyph: &'static str, label: &'static str) -> Div {
 
 pub(crate) fn keycap(text: impl Into<SharedString>) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -1160,7 +1160,7 @@ fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
             });
             let side = theme::palette_swatch();
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .overflow_hidden()
@@ -1180,7 +1180,7 @@ fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {
             });
             let dot = theme::palette_swatch_dot();
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .justify_center()
@@ -1203,7 +1203,11 @@ fn draw_trailing(
     shortcut: Option<&'static str>,
     selected: bool,
 ) -> Div {
-    let mut row = div().flex().flex_none().items_center().gap_2();
+    let mut row = div()
+        .flex_in_reading_order()
+        .flex_none()
+        .items_center()
+        .gap_2();
 
     if let Some(status) = status {
         match status {

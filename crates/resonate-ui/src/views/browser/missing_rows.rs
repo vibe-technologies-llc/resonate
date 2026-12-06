@@ -19,7 +19,7 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{EndsInAnEllipsis, Press},
+        kit::{EndsInAnEllipsis, Press, Reading as _},
         listing, menu,
         menu::AtTheReach,
         playlists::ROW_GROUP,
@@ -129,7 +129,7 @@ impl RootView {
             .group(ROW_GROUP)
             .child(match is_found {
                 true => div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .justify_center()
@@ -561,7 +561,7 @@ fn fetching_over(cover: Div, spun: ElementId) -> Div {
             div()
                 .absolute()
                 .inset_0()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .justify_center()
                 .rounded(px(cover_rounding(side)))
@@ -575,7 +575,7 @@ fn fetching_over(cover: Div, spun: ElementId) -> Div {
 
 pub(super) fn unheld_cover(side: f32) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()

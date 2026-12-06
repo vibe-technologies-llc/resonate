@@ -45,7 +45,7 @@ use crate::{
     theme, toast,
     views::{
         hint::Names as _,
-        kit::{self, EndsInAnEllipsis as _, Tone},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         menu::Menu,
         plot,
         root::RootView,
@@ -174,7 +174,11 @@ impl RootView {
             ));
         }
 
-        kit::stacked_row(description, under, div().flex().child(choices))
+        kit::stacked_row(
+            description,
+            under,
+            div().flex_in_reading_order().child(choices),
+        )
     }
 
     fn bound_option(
@@ -312,7 +316,7 @@ impl RootView {
 
     fn preamp_cell(&self, preamp: Preamp, cx: &mut Context<Self>) -> Div {
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(kit::figure(format!("{preamp}")))
@@ -335,7 +339,7 @@ impl RootView {
         let shaping = self.equaliser.read(cx).shaping() == Some(row);
 
         let line = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .py_1()
@@ -377,7 +381,7 @@ impl RootView {
             id.clone(),
             div()
                 .id(gpui::SharedString::from(id))
-                .flex()
+                .flex_in_reading_order()
                 .justify_center()
                 .w(px(theme::row_plays() / 2.0))
                 .rounded_md()
@@ -457,7 +461,7 @@ impl RootView {
                 cx,
             ));
         }
-        div().flex().pt_2().child(offered)
+        div().flex_in_reading_order().pt_2().child(offered)
     }
 
     fn numeric_cell(
@@ -482,7 +486,7 @@ impl RootView {
         };
 
         let frame = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .h(px(theme::row_height() * 0.8))
             .w(theme::width(width))
@@ -1094,14 +1098,14 @@ impl RootView {
         let taken = device.id.clone();
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .justify_between()
             .gap_2()
             .py_1()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_w(px(0.0))
                     .items_center()
@@ -2392,7 +2396,7 @@ impl RootView {
         kit::field(
             words::settings_equaliser::speaker_angle(),
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_wrap()
                 .items_center()
                 .gap_3()
@@ -2449,7 +2453,7 @@ impl RootView {
         kit::field(
             words::settings_equaliser::speaker_elevation(),
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_wrap()
                 .items_center()
                 .gap_3()
@@ -2506,7 +2510,7 @@ impl RootView {
         kit::field(
             words::settings_equaliser::head_turned(),
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_wrap()
                 .items_center()
                 .gap_3()

@@ -12,14 +12,14 @@ use resonate_core::{
 use crate::{
     Notice, RemoteKey, RemoteRowShown, RemoteShown, RemoteZoneShown, ResonateApp, Setting,
     SyncShown, SyncStanding, SyncedDevice, SyncedPlatform, Synchronised,
-    app::{CONTROL_CONTEXT, RAIL_CONTEXT, RailBack, RailOn},
+    app::{CONTROL_CONTEXT, RAIL_CONTEXT, RailBack, RailLeft, RailOn, RailRight},
     clipboard,
     icons::{self, Icon},
     theme,
     views::{
         focus,
         hint::Names,
-        kit::{self, EndsInAnEllipsis, Found, Press, Tone},
+        kit::{self, EndsInAnEllipsis, Found, Press, Reading as _, Tone},
         root::RootView,
         settings::{Armed, Rows, SettingsPane, note, switch_row},
         spoken::{self, Reading, Spoken},
@@ -287,7 +287,7 @@ fn device_mark(platform: SyncedPlatform, online: bool) -> Div {
         theme::faint()
     };
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .items_center()
         .justify_center()
@@ -322,12 +322,12 @@ impl RootView {
         let colour = said.mood.colour();
 
         let mut standing = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_3()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .justify_center()
@@ -451,7 +451,7 @@ impl RootView {
                 )
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_wrap()
                         .items_center()
                         .gap_2()
@@ -503,7 +503,7 @@ impl RootView {
             body = body
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .items_center()
                         .gap_6()
                         .py_1()
@@ -749,7 +749,7 @@ impl RootView {
                 RemoteKey::Volume(louder),
             ),
         ];
-        let mut transport = div().flex().items_center().gap_1();
+        let mut transport = div().flex_in_reading_order().items_center().gap_1();
 
         for (which, icon, saying, key) in keys {
             let control = format!("sync-drive-{which}-{}", zone.zone);
@@ -770,7 +770,7 @@ impl RootView {
         }
 
         let heading = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_3()
             .child(
@@ -862,12 +862,30 @@ impl RootView {
                     KeyContext::parse(&format!("{CONTROL_CONTEXT} {RAIL_CONTEXT}"))
                         .unwrap_or_default(),
                 )
-                .on_action(cx.listener(move |this, _: &RailOn, _, cx| {
+                .on_action(cx.listener({
+                    let forward = forward.clone();
+
+                    move |this, _: &RailOn, _, cx| {
+                        let to = stepped_on(position, length);
+
+                        this.press_on_the_device(&forward, at, RemoteKey::Seek(to), None, cx);
+                    }
+                }))
+                .on_action(cx.listener(move |this, _: &RailRight, _, cx| {
                     let to = stepped_on(position, length);
 
                     this.press_on_the_device(&forward, at, RemoteKey::Seek(to), None, cx);
                 }))
-                .on_action(cx.listener(move |this, _: &RailBack, _, cx| {
+                .on_action(cx.listener({
+                    let back = back.clone();
+
+                    move |this, _: &RailBack, _, cx| {
+                        let to = position.saturating_sub(DRIVEN_SEEK_STEP);
+
+                        this.press_on_the_device(&back, at, RemoteKey::Seek(to), None, cx);
+                    }
+                }))
+                .on_action(cx.listener(move |this, _: &RailLeft, _, cx| {
                     let to = position.saturating_sub(DRIVEN_SEEK_STEP);
 
                     this.press_on_the_device(&back, at, RemoteKey::Seek(to), None, cx);
@@ -1024,7 +1042,7 @@ impl RootView {
             .found_as(&named)
             .named_as(Role::Button, &saying, words::settings_sync::jump_hint())
             .names(words::settings_sync::jump_hint())
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .px_2()
@@ -1033,18 +1051,19 @@ impl RootView {
             .cursor_pointer()
             .hover(|row| row.bg(rgb(theme::hover())))
             .child(driven_song(song, playing));
-        let mut line = div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .child(self.in_the_ring_at(
-                jump,
-                pressed,
-                move |this, _, cx| {
-                    this.press_on_the_device(&device, at, RemoteKey::Jump(row), drawn, cx);
-                },
-                cx,
-            ));
+        let mut line =
+            div()
+                .flex_in_reading_order()
+                .items_center()
+                .gap_1()
+                .child(self.in_the_ring_at(
+                    jump,
+                    pressed,
+                    move |this, _, cx| {
+                        this.press_on_the_device(&device, at, RemoteKey::Jump(row), drawn, cx);
+                    },
+                    cx,
+                ));
         let moves = [
             (
                 "up",
@@ -1143,7 +1162,7 @@ impl RootView {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(div().flex().child(routes))
+                .child(div().flex_in_reading_order().child(routes))
                 .child(note(chosen.meaning())),
         );
 
@@ -1266,7 +1285,7 @@ impl RootView {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(div().flex().child(choices))
+                    .child(div().flex_in_reading_order().child(choices))
                     .child(note(chosen.meaning())),
             ))
             .note(remote_trust_told())
@@ -1364,7 +1383,7 @@ impl RootView {
             |platform| format!("{platform} · {state}"),
         );
         let row = div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_3()
             .child(device_mark(device.platform, device.online))
@@ -1758,7 +1777,7 @@ fn song_billed(song: &RemoteRowShown) -> String {
 
 fn driven_song(song: &RemoteRowShown, playing: bool) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_1()
         .min_w(px(0.0))
         .items_center()
@@ -1784,9 +1803,9 @@ fn driven_song(song: &RemoteRowShown, playing: bool) -> Div {
 }
 
 fn greyed_driven_row(zone: &RemoteZoneShown, row: usize, song: &RemoteRowShown) -> Div {
-    div().flex().items_center().gap_1().child(
+    div().flex_in_reading_order().items_center().gap_1().child(
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .px_2()

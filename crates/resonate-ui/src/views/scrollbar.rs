@@ -11,7 +11,7 @@ use gpui::{
 };
 use resonate_core::ScrollbarMode;
 
-use crate::{app::ResonateApp, theme};
+use crate::{app::ResonateApp, theme, views::kit::Reading as _};
 
 pub(crate) const SHELF_INSET: f32 = 24.0;
 const TRACK_BREADTH: f32 = 12.0;
@@ -350,10 +350,13 @@ fn bar(
     shown: Shown,
 ) -> Stateful<Div> {
     let track: Rc<Cell<Bounds<Pixels>>> = Rc::default();
-    let placed = div().id(element).absolute().bottom_0().right_0();
+    let placed = div().id(element).absolute().bottom_0();
     let placed = match axis {
-        Axis::Vertical => placed.top_0().w(px(TRACK_BREADTH)),
-        Axis::Horizontal => placed.left_0().h(px(TRACK_BREADTH)),
+        Axis::Vertical => placed
+            .top_0()
+            .inset_at_the_end(px(0.0))
+            .w(px(TRACK_BREADTH)),
+        Axis::Horizontal => placed.left_0().right_0().h(px(TRACK_BREADTH)),
     };
 
     placed

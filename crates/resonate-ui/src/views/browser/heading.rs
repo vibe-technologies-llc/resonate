@@ -20,7 +20,7 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{KeepsItsWidth, Tone},
+        kit::{KeepsItsWidth, Reading as _, Tone},
         listing,
         listing::Pictured,
         menu,
@@ -63,7 +63,7 @@ impl RootView {
             .when(!reads.is_empty() || narrowing.is_some(), |heading| {
                 heading.child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_wrap()
                         .items_center()
                         .gap_2()
@@ -323,7 +323,7 @@ impl RootView {
             .gap_1()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .child(kit::eyebrow(eyebrow))
@@ -341,7 +341,7 @@ impl RootView {
             .when_some(owner, |column, (artist, name)| {
                 column.child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .min_w(px(0.0))
                         .text_size(px(theme::text_base()))
                         .font_weight(FontWeight::MEDIUM)
@@ -457,7 +457,12 @@ impl RootView {
         );
 
         let inline_genres = (!genres.is_empty()).then(|| {
-            let mut tags = div().flex().flex_wrap().items_center().gap_1p5().pt_0p5();
+            let mut tags = div()
+                .flex_in_reading_order()
+                .flex_wrap()
+                .items_center()
+                .gap_1p5()
+                .pt_0p5();
 
             for genre in genres.iter().take(HERO_GENRES_SHOWN) {
                 tags = tags.child(kit::tag(genre.clone()));
@@ -489,7 +494,7 @@ impl RootView {
             .gap_1()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .child(kit::eyebrow(eyebrow))
@@ -637,7 +642,7 @@ impl RootView {
             .way_back_to(cx)
             .unwrap_or_else(|| SharedString::new_static(self.in_front(cx).label()));
 
-        div().flex().child(self.in_the_pane_ring(
+        div().flex_in_reading_order().child(self.in_the_pane_ring(
             kit::way_back(
                 "way-back",
                 label,

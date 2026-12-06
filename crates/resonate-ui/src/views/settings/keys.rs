@@ -10,7 +10,7 @@ use crate::{
     icons::Icon,
     keymap, toast,
     views::{
-        kit::{self, Tone},
+        kit::{self, Reading as _, Tone},
         root::RootView,
         settings::Rows,
     },
@@ -52,10 +52,10 @@ impl RootView {
         let chords = keymap::chords_of(rebinding, action, system);
         let listening = self.listening_for(action, cx);
         let mut held = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_center()
-            .justify_end()
+            .justify_at_the_end()
             .gap_1();
 
         if chords.is_empty() && listening.is_none() {

@@ -1,5 +1,6 @@
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, SharedString, Stateful, Task, div, prelude::*, px, rgb,
+    ClickEvent, Context, Div, FontWeight, SharedString, Stateful, Task, div, prelude::*, px, rems,
+    rgb,
 };
 use resonate_core::AlbumId;
 use resonate_library::{AlbumFound, AlbumNotHeld, Column, Lit, Mbid, NewRelease};
@@ -17,7 +18,7 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{Casts as _, EndsInAnEllipsis},
+        kit::{Casts as _, EndsInAnEllipsis, Reading as _},
         listing, menu,
         menu::AtTheReach,
         pointed,
@@ -135,7 +136,7 @@ impl RootView {
             )
             .absolute()
             .top_1()
-            .right_1()
+            .inset_at_the_end(rems(0.25))
             .rounded_md()
             .bg(kit::cover_veil())
             .opacity(0.0)
@@ -210,7 +211,7 @@ impl RootView {
             )
             .absolute()
             .bottom_1()
-            .right_1()
+            .inset_at_the_end(rems(0.25))
             .rounded_md()
             .bg(kit::cover_veil())
             .opacity(0.0)

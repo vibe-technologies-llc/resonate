@@ -24,6 +24,7 @@ use crate::{
     theme, toast,
     views::{
         kit,
+        kit::Reading as _,
         root::RootView,
         settings::{Choice, Rows, action, note, reading},
     },
@@ -719,7 +720,7 @@ impl RootView {
             .flex_col()
             .gap_1()
             .child(note(caption))
-            .child(div().flex().child(row))
+            .child(div().flex_in_reading_order().child(row))
     }
 
     fn begin_a_listening_test(&mut self, trials: usize, cx: &mut Context<Self>) {

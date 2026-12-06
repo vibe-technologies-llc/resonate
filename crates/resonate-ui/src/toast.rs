@@ -13,7 +13,7 @@ use crate::{
     theme,
     views::{
         RootView, focus,
-        kit::{self, Casts as _},
+        kit::{self, Casts as _, Reading as _},
         spoken::{Spoken, Urgency},
     },
     words,
@@ -283,7 +283,7 @@ pub(crate) fn drawn(
         .absolute()
         .left_0()
         .right_0()
-        .flex()
+        .flex_in_reading_order()
         .justify_center()
         .child(
             div()
@@ -299,7 +299,7 @@ pub(crate) fn drawn(
                 .on_hover(|hovering, _, cx| {
                     cx.default_global::<Toaster>().hovered = *hovering;
                 })
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .gap_2()
                 .max_w(WIDEST)

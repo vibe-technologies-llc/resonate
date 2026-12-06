@@ -17,7 +17,7 @@ use crate::{
     motion, theme, toast,
     views::{
         hint::Names,
-        kit::{self, EndsInAnEllipsis as _, Tone},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         root::RootView,
         sheets,
         spoken::{Placed, Spoken},
@@ -301,7 +301,7 @@ impl RootView {
         let mut progress = div()
             .id("wrapped-progress")
             .read_plainly(&reading)
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .items_center()
             .gap_1();
@@ -323,7 +323,7 @@ impl RootView {
         }
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_4()
             .child(progress)
@@ -367,7 +367,7 @@ impl RootView {
         let last = deck.slides.len().saturating_sub(1);
         let holds_anything = deck.review.holds_anything();
 
-        let mut years = div().flex().flex_1().items_center();
+        let mut years = div().flex_in_reading_order().flex_1().items_center();
 
         if deck.years.len() > 1 {
             let mut offered = kit::segmented();
@@ -421,7 +421,7 @@ impl RootView {
         };
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_center()
             .gap_2()
@@ -577,7 +577,7 @@ fn rows_drawn(rows: &[SlideRow]) -> Stateful<Div> {
                 .id(("wrapped-row", at))
                 .listed_as(move || SharedString::from(said))
                 .placed(Placed { at, of: rows.len() })
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .gap_3()
                 .px_2()
@@ -635,7 +635,7 @@ fn bars_drawn(bars: &[SlideBar]) -> Stateful<Div> {
     let mut drawn = div()
         .id("wrapped-bars")
         .spoken_as(Role::List)
-        .flex()
+        .flex_in_reading_order()
         .w_full()
         .items_end()
         .h(px(theme::chart_height()))

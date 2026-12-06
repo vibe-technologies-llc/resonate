@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, ClickEvent, Context, Div, ElementId, FontWeight, ObjectFit, SharedString, Stateful,
-    div, img, prelude::*, px, rgb, uniform_list,
+    div, img, prelude::*, px, rems, rgb, uniform_list,
 };
 use resonate_core::{ArtistId, ArtistsDrawn};
 use resonate_engine::Placement;
@@ -28,7 +28,7 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{Casts as _, EndsInAnEllipsis},
+        kit::{Casts as _, EndsInAnEllipsis, Reading as _},
         listing, menu,
         menu::AtTheReach,
         playlists::ROW_GROUP,
@@ -324,7 +324,7 @@ impl RootView {
 
         div()
             .relative()
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_h(px(0.0))
             .mt_5()
@@ -353,9 +353,10 @@ impl RootView {
                                             this.artist_cell(artist, at, chosen, cx)
                                         });
                                     div()
-                                        .flex()
+                                        .flex_in_reading_order()
                                         .gap(px(theme::grid_gap()))
                                         .px_6()
+                                        .w_full()
                                         .h(px(tall))
                                         .children(cells)
                                 })
@@ -455,7 +456,7 @@ impl RootView {
                         )
                         .absolute()
                         .top_1()
-                        .right_1()
+                        .inset_at_the_end(rems(0.25))
                         .rounded_md()
                         .bg(kit::cover_veil()),
                     )
@@ -466,7 +467,7 @@ impl RootView {
                         )
                         .absolute()
                         .bottom_1()
-                        .right_1()
+                        .inset_at_the_end(rems(0.25))
                         .opacity(0.0)
                         .group_hover(CELL_GROUP, |mark| mark.opacity(1.0))
                         .on_click(cx.listener(
@@ -657,11 +658,17 @@ impl RootView {
                     .pb_6()
                     .child(kit::measures_the_grid(self.rooms.grid_width.clone()))
                     .when_some(filters, |col, bar| {
-                        col.child(div().flex().flex_wrap().items_center().child(bar))
+                        col.child(
+                            div()
+                                .flex_in_reading_order()
+                                .flex_wrap()
+                                .items_center()
+                                .child(bar),
+                        )
                     })
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .flex_wrap()
                             .items_start()
                             .gap(px(theme::grid_gap()))
@@ -748,7 +755,7 @@ impl RootView {
                         )
                         .absolute()
                         .bottom_0()
-                        .right_0()
+                        .inset_at_the_end(px(0.0))
                         .opacity(0.0)
                         .group_hover(CELL_GROUP, |mark| mark.opacity(1.0))
                         .on_click(cx.listener(
@@ -1042,7 +1049,7 @@ const AVATAR_LETTER: f32 = 0.36;
 
 pub(crate) fn portrait_frame(art: Picture, side: f32) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_none()
         .size(px(side))
         .rounded(px(side / 2.0))

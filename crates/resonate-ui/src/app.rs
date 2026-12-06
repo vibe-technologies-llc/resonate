@@ -159,6 +159,8 @@ actions!(
         BandWider,
         RailOn,
         RailBack,
+        RailRight,
+        RailLeft,
         OrderAbove,
         OrderBelow,
         OrderFirst,
@@ -1138,8 +1140,8 @@ fn answering_on_a_rail(system: OperatingSystem) -> Vec<Entry> {
     let on_a_rail = Where::OnARail;
 
     vec![
-        Entry::fixed(chord!(rail_on).on(system), RailOn, on_a_rail),
-        Entry::fixed(chord!(rail_back).on(system), RailBack, on_a_rail),
+        Entry::fixed(chord!(rail_on).on(system), RailRight, on_a_rail),
+        Entry::fixed(chord!(rail_back).on(system), RailLeft, on_a_rail),
         Entry::fixed(chord!(rail_up).on(system), RailOn, on_a_rail),
         Entry::fixed(chord!(rail_down).on(system), RailBack, on_a_rail),
     ]

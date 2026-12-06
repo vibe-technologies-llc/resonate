@@ -11,7 +11,8 @@ use super::pressings::pressings;
 use crate::{
     Selection, motion, theme,
     views::{
-        hint::Names, kit, pointed::LitUnderThePointer, root::RootView, sheets, spoken::Spoken,
+        hint::Names, kit, kit::Reading as _, pointed::LitUnderThePointer, root::RootView, sheets,
+        spoken::Spoken,
     },
     words,
 };
@@ -154,6 +155,7 @@ impl RootView {
             .child(
                 deferred(
                     anchored()
+                        .anchor(kit::opening_corner())
                         .position(at)
                         .snap_to_window_with_margin(px(8.0))
                         .child(motion::lifted_in(
@@ -324,7 +326,7 @@ fn record_card(root: &RootView, record: &Record, cx: &mut Context<RootView>) -> 
 }
 
 fn genre_card(genres: &[String]) -> Stateful<Div> {
-    let mut tags = div().flex().flex_wrap().gap_1p5();
+    let mut tags = div().flex_in_reading_order().flex_wrap().gap_1p5();
 
     for genre in genres {
         tags = tags.child(kit::tag(genre.clone()));
@@ -386,7 +388,7 @@ pub(super) fn heard_on(
 
 pub(super) fn fact_row(fact: &Fact) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_baseline()
         .gap_3()
         .child(
@@ -409,7 +411,7 @@ pub(super) fn fact_row(fact: &Fact) -> Div {
 
 fn record_services(root: &RootView, services: &[HeardOn], cx: &mut Context<RootView>) -> Div {
     let mut links = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_1()
         .min_w(px(0.0))
         .flex_wrap()
@@ -427,7 +429,7 @@ fn record_services(root: &RootView, services: &[HeardOn], cx: &mut Context<RootV
     }
 
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_baseline()
         .gap_3()
         .child(

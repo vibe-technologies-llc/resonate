@@ -6,7 +6,7 @@ use crate::{
     icons::{self, Icon},
     models::Picture,
     theme,
-    views::kit,
+    views::{kit, kit::Reading as _},
 };
 
 pub(crate) const TILES_A_SIDE: usize = 2;
@@ -90,7 +90,7 @@ fn lettered(mark: Icon, name: &str, side: f32) -> Div {
 }
 
 fn tiled(drawn: &[Picture], side: f32) -> Div {
-    let mut grid = div().flex().flex_wrap().size(px(side));
+    let mut grid = div().flex_in_reading_order().flex_wrap().size(px(side));
 
     for at in 0..TILES {
         let corner = Corner::of_tile(at);

@@ -833,6 +833,57 @@ so `editing` sees it.
 - **`PlayerModel::state` returns a borrow of the model, not a copy.** Clone it before anything taking
   `&mut Context`: `let model = self.player.read(cx); let state = model.state().clone();`.
 
+## Right to left
+
+gpui gives a layout no direction (it builds taffy's style with taffy's default, left to right), so
+the window mirrors itself where it is drawn, through `views/kit/reading.rs`, whose answers follow
+`resonate_words::spoken` and so change with the same refresh as the words.
+
+- **A row runs in reading order.** `kit::Reading` is implemented for every `Styled`: a row is
+  `flex_in_reading_order` (a `RowReverse` while the language spoken `is_right_to_left`, a column
+  left alone), and a side is said logically: `start_padding`, `end_padding`, `start_margin`,
+  `start_border`, `end_border`, `inset_at_the_start`, `inset_at_the_end`, `justify_at_the_end`,
+  `items_at_the_start`, `self_at_the_start`, `text_at_the_start`, `text_at_the_end`, each through
+  `Side::start` or `Side::end`. A reversed row's `justify_start` is its left, so a cluster pushed
+  to the far end says `justify_at_the_end`, never `justify_end`. Rows, column heads and cells,
+  sheets' and headings' actions (`sheet_actions`, `actions`), the sidebar and its border, the
+  header, the settings fields and switches, the inspector, the queue and every pane follow
+  (`a_row_runs_from_the_right_when_the_language_spoken_reads_right_to_left`,
+  `the_start_is_the_left_in_english_and_the_right_in_hebrew`).
+- **What plays runs left to right, as Material and Android keep it.** The seek bar, its times
+  either side and the previous, play and next keys (`controls`, the listening view's own row) stay
+  a plain `flex`; the bar around them mirrors, what plays at the right and the status cluster at
+  the left. The volume and speed rails run from the start (`Handle::runs_from`), the seek rail
+  from the left. A plot, a chart's bars and axis and the equaliser's graph keep their left to
+  right, and so does a strip that scrolls across (a shelf, the artist page's discography, Top
+  results' strips), since gpui's scroll reaches only what overflows to the right
+  (`the_playback_bar_runs_from_the_right_in_hebrew_while_its_media_keys_and_seek_rail_do_not`,
+  `a_song_row_runs_from_the_right_in_hebrew_its_controls_at_the_left_end`,
+  `a_sheet_lays_its_buttons_from_the_right_in_hebrew_the_first_on_the_right`). A grid's line is
+  the list's whole width, so its first cell stands at the right.
+- **Arrows follow the reading.** `left` and `right` bind `RailLeft` and `RailRight` on a rail, so
+  the side the rail grows toward raises it; elsewhere `RootView::arrowed` asks `Arrow::onward`
+  before stepping into a panel or out of it, or turning a Wrapped slide. Seeking stays physical
+  (`right` later), and a strip's cells, drawn left to right, are stepped as drawn.
+- **A pop-up opens from the start.** A menu anchors at `opening_corner` and a submenu opens on the
+  side its row ends (`beside_its_row`, the other side where that one has no room); the sort and
+  record menus anchor the same way, the settings search's corner mark at `foot_at_the_start`, the
+  scrollbar at the end and a hint's caption from the start.
+- **A line of text reads from its own first strong letter.** `Side::reading_from` asks
+  `unicode-bidi` for a text's base direction, the spoken direction where it has none: a field
+  draws its text against that side, its caret and hit-testing counted from where the text was
+  drawn (`Painted::drawn_from`), an empty field against the start; a two-voice lyric line stands
+  on its own reading side, the second voice across from it, a lone voice centred
+  (`a_line_reads_from_the_side_its_first_strong_letter_reads_from`). Within a line, cosmic-text on
+  Linux (DirectWrite on Windows, Core Text on macOS) orders the runs.
+- **An icon that points along the line is drawn turned.** `Icon::points_along_the_line` names the
+  back arrow, the right chevron, the queue, playlist, lyrics, sort, volume and undo glyphs, as
+  Compose's `AutoMirrored` set does; `drawn_path` serves `turned_path`, the drawing turned about
+  its middle, while the language reads right to left. The media glyphs are never turned
+  (`an_icon_that_points_is_drawn_turned_about_its_middle_in_a_right_to_left_language`).
+- **What gpui keeps.** A tooltip is placed at the pointer by gpui itself; a field's `left` and
+  `right` move the caret through the text's logical order.
+
 ## The design system
 
 - **`theme.rs` = palette and scale; `views/kit.rs` = the vocabulary every pane is built from.** A
@@ -1726,7 +1777,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     title, artist, album, signal path: the codec word in the lossless or lossy colour then depth and
     rate in `faint` (`kit::format_badge`'s shape, no pill; the quality lights to `muted` under the
     pointer, no wash), and nothing of the output: the bar names no mode (*Bit-perfect*, *Converted*),
-    which the inspector's Output column spells out. A press opens the inspector. **The path is as wide as what it says**: `self_start`
+    which the inspector's Output column spells out. A press opens the inspector. **The path is as wide as what it says**: `self_at_the_start` (the start of the column, the right in a right-to-left language)
     under `max_w_full`, else the column stretched it and its hover wash ran to the panel's edge
     (`the_signal_path_is_as_wide_as_what_it_says_rather_than_the_panel`).
   - **A skip never blanks the panel.** While the next row opens the engine publishes no current track

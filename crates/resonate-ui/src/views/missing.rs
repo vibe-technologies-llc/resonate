@@ -13,7 +13,7 @@ use crate::{
     theme,
     views::{
         browser::{Unheld, controls_place, portrait_frame, year_of},
-        kit::{self, EndsInAnEllipsis as _, KeepsItsWidth, Tone},
+        kit::{self, EndsInAnEllipsis as _, KeepsItsWidth, Reading as _, Tone},
         listing::{self, Pictured},
         reorder::{self, Listed, Shift},
         root::{RootView, empty, row},
@@ -425,7 +425,7 @@ impl RootView {
                 )
             };
 
-        div().flex().pt_1().child(
+        div().flex_in_reading_order().pt_1().child(
             kit::segmented()
                 .child(tab(
                     MissingShows::Tracks,
@@ -566,14 +566,14 @@ fn run_band(
     row(false)
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .w(px(theme::row_number()))
                 .child(picture),
         )
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_1()
                 .min_w(px(0.0))
                 .items_baseline()
@@ -581,7 +581,7 @@ fn run_band(
                 .overflow_hidden()
                 .child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .min_w(px(0.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(theme::text()))
@@ -608,7 +608,7 @@ fn run_band(
 
 fn in_a_card(listed: Stateful<Div>, place: Place) -> Div {
     let slice = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_1()
         .min_w(px(0.0))
         .overflow_hidden()

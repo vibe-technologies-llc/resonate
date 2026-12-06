@@ -10,6 +10,7 @@ use crate::{
     toast,
     views::{
         kit,
+        kit::Reading as _,
         root::RootView,
         settings::{Armed, Group, Rows, SettingsPane, action, reading, switch_row},
     },
@@ -74,7 +75,7 @@ impl RootView {
                 words::settings_about::newer_is_out(newer.version.to_string()),
                 words::settings_about::this_build_is(VERSION),
                 gpui::div()
-                    .flex()
+                    .flex_in_reading_order()
                     .gap_2()
                     .child(action(
                         "open-the-release",

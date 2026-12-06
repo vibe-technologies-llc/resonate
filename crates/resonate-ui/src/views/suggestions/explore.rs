@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, sync::Arc, time::SystemTime};
 
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, ScrollHandle, SharedString, Stateful, Task,
-    div, prelude::*, px, rgb,
+    div, prelude::*, px, rems, rgb,
 };
 use resonate_core::{Calendar, MediaLocation};
 use resonate_engine::{Command, Placement, QueueItem, Unclaimed};
@@ -21,7 +21,7 @@ use crate::{
     theme,
     views::{
         hint::Names,
-        kit::{self, Casts as _, EndsInAnEllipsis as _, Press, Tone},
+        kit::{self, Casts as _, EndsInAnEllipsis as _, Press, Reading as _, Tone},
         listing,
         mosaic::{self, Mosaic},
         pointed::{self, LitUnderThePointer as _},
@@ -395,7 +395,7 @@ impl RootView {
             MixPage::Ready(_) => (words::suggestions::explore_mix_active(count), false, true),
         };
         let mut bar = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_between()
@@ -404,7 +404,7 @@ impl RootView {
             .pb_2()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .child(icons::icon(
@@ -483,7 +483,7 @@ impl RootView {
             .hover(|entry| entry.bg(rgb(theme::hover())))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .justify_center()
@@ -519,7 +519,7 @@ impl RootView {
             .child(listing::length_cell(SharedString::from(length)))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .gap_1()
@@ -588,7 +588,7 @@ impl RootView {
         });
 
         let mut heading = div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .justify_between()
@@ -634,7 +634,7 @@ impl RootView {
 
                     shelf = shelf.child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .flex_wrap()
                             .content_start()
                             .gap(px(theme::grid_gap()))
@@ -666,7 +666,7 @@ impl RootView {
 
                         shelf = shelf.child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .flex_wrap()
                                 .content_start()
                                 .gap(px(theme::grid_gap()))
@@ -897,8 +897,8 @@ impl RootView {
                         div()
                             .absolute()
                             .top_1()
-                            .right_1()
-                            .flex()
+                            .inset_at_the_end(rems(0.25))
+                            .flex_in_reading_order()
                             .rounded_md()
                             .bg(kit::cover_veil())
                             .opacity(0.0)
@@ -923,7 +923,7 @@ impl RootView {
                         )
                         .absolute()
                         .bottom_2()
-                        .right_2()
+                        .inset_at_the_end(rems(0.5))
                         .opacity(0.0)
                         .group_hover(EXPLORE_CARD, |mark| mark.opacity(1.0))
                         .on_click(cx.listener(move |this, _, _, cx| {

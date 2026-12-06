@@ -23,7 +23,7 @@ use crate::{
     views::{
         hint::{self, Names},
         inspector::{beside, card, fields},
-        kit::{self, EndsInAnEllipsis as _},
+        kit::{self, EndsInAnEllipsis as _, Reading as _},
         plot,
         root::RootView,
         scrollbar::Scrollbars,
@@ -123,7 +123,7 @@ impl RootView {
 
         let body = match studying {
             Studying::Idle | Studying::Running(_) => div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_1()
                 .items_center()
                 .justify_center()
@@ -179,17 +179,20 @@ impl RootView {
             (model.plotted.clone(), model.scroll())
         };
         let taking = hearing.leads().then(|| {
-            div().flex().pt_2().child(self.in_the_pane_ring(
-                kit::button(
-                    "take-the-heard-name",
-                    Some(Icon::Check),
-                    words::analysis::take_the_name(),
-                    words::analysis::take_the_name_hint(),
-                    kit::Tone::Outlined,
-                ),
-                |this, _, cx| this.take_the_heard_name(cx),
-                cx,
-            ))
+            div()
+                .flex_in_reading_order()
+                .pt_2()
+                .child(self.in_the_pane_ring(
+                    kit::button(
+                        "take-the-heard-name",
+                        Some(Icon::Check),
+                        words::analysis::take_the_name(),
+                        words::analysis::take_the_name_hint(),
+                        kit::Tone::Outlined,
+                    ),
+                    |this, _, cx| this.take_the_heard_name(cx),
+                    cx,
+                ))
         });
         let heard = heard_card(hearing, recognises).children(taking);
         let (leading, trailing) = if hearing.leads() {
@@ -377,7 +380,7 @@ fn finding_row(nth: usize, finding: &Finding) -> Stateful<Div> {
     div()
         .id(("finding", nth))
         .read_plainly_as(|| spoken::joined([severity_word(finding), &finding.told()]))
-        .flex()
+        .flex_in_reading_order()
         .items_start()
         .gap_2p5()
         .text_size(px(theme::text_sm()))
@@ -385,7 +388,7 @@ fn finding_row(nth: usize, finding: &Finding) -> Stateful<Div> {
         .text_color(rgb(said_in))
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .h(px(line))
@@ -1075,7 +1078,7 @@ fn billed(heard: &HeardAs) -> String {
 
 fn heard_row(heard: &HeardAs) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .justify_between()
         .gap_3()

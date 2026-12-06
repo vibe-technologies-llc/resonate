@@ -16,7 +16,10 @@ use crate::{
     clipboard,
     edit::{Anchor, Edit, Motion, Removal},
     theme,
-    views::spoken::{self, Spoken, Typing},
+    views::{
+        kit::{Reading as _, Side},
+        spoken::{self, Spoken, Typing},
+    },
 };
 
 actions!(
@@ -192,7 +195,7 @@ const STEADY_LOOKS_AGAIN_AFTER: Duration = Duration::from_secs(1);
 struct Painted {
     line: ShapedLine,
     bounds: Bounds<Pixels>,
-    scrolled_by: Pixels,
+    drawn_from: Pixels,
 }
 
 pub(crate) struct Field {
@@ -555,7 +558,7 @@ impl Field {
         let Some(painted) = self.painted.as_ref() else {
             return 0;
         };
-        let x = position.x - painted.bounds.left() + painted.scrolled_by;
+        let x = position.x - painted.bounds.left() - painted.drawn_from;
         self.shown
             .content_at(self.edit.content(), painted.line.closest_index_for_x(x))
     }
@@ -644,7 +647,7 @@ impl Render for Field {
             })
             .track_focus(&self.focus)
             .key_context(SEARCH_CONTEXT)
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .cursor(CursorStyle::IBeam)
@@ -807,7 +810,7 @@ impl EntityInputHandler for Field {
     ) -> Option<Bounds<Pixels>> {
         let painted = self.painted.as_ref()?;
         let range = self.range_from_utf16(&range);
-        let left = element_bounds.left() - painted.scrolled_by;
+        let left = element_bounds.left() + painted.drawn_from;
         let drawn = |offset| {
             painted
                 .line
@@ -1022,6 +1025,11 @@ impl Element for Line {
             (SharedString::from(field.shown.text(content)), style.color)
         };
 
+        let reads_from = if empty {
+            Side::start()
+        } else {
+            Side::reading_from(&text)
+        };
         let runs = runs_for(&text, colour, marked.as_ref(), &style.font());
 
         let line = window
@@ -1030,7 +1038,13 @@ impl Element for Line {
 
         let caret_at = line.x_for_index(cursor);
         let scrolled_by = scrolled_to_show(caret_at, line.width, bounds.size.width, held);
-        let origin = point(bounds.left() - scrolled_by, bounds.top());
+        let room = (bounds.size.width - line.width).max(px(0.0));
+
+        let inset = match reads_from {
+            Side::Left => px(0.0),
+            Side::Right => room,
+        };
+        let origin = point(bounds.left() + inset - scrolled_by, bounds.top());
 
         let caret = fill(
             Bounds::new(
@@ -1116,7 +1130,7 @@ impl Element for Line {
             field.painted = Some(Painted {
                 line: drawing.line,
                 bounds,
-                scrolled_by: drawing.scrolled_by,
+                drawn_from: drawing.origin.x - bounds.left(),
             });
         });
     }

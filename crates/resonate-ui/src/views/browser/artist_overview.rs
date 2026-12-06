@@ -20,7 +20,7 @@ use crate::{
     held::Rows,
     theme,
     views::{
-        kit::{self, EndsInAnEllipsis, Tone},
+        kit::{self, EndsInAnEllipsis, Reading as _, Tone},
         listing::{self, Pictured},
         menu,
         playlists::ROW_GROUP,
@@ -333,7 +333,7 @@ impl RootView {
 
             let row_el =
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .w_full()
                     .items_center()
                     .gap(px(listing::COLUMN_GAP))
@@ -383,7 +383,7 @@ impl RootView {
                             .when_some(item.album_title.clone(), |col, album_title| {
                                 col.child(
                                     div()
-                                        .flex()
+                                        .flex_in_reading_order()
                                         .min_w(px(0.0))
                                         .text_size(px(theme::text_xs()))
                                         .text_color(rgb(theme::muted()))
@@ -400,7 +400,7 @@ impl RootView {
                     .when(has_plays, |row| {
                         row.child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .flex_none()
                                 .items_center()
                                 .gap_2p5()
@@ -421,7 +421,7 @@ impl RootView {
                                             )
                                         }),
                                 )
-                                .child(div().w(px(72.0)).text_right().child(kit::figure(
+                                .child(div().w(px(72.0)).text_at_the_end().child(kit::figure(
                                     words::browser::plays_counted(track.plays),
                                 ))),
                         )
@@ -509,7 +509,7 @@ impl RootView {
             .flex_col()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_3()
                     .px_6()
@@ -567,7 +567,7 @@ impl RootView {
             .flex_col()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_3()
                     .px_6()
@@ -642,7 +642,7 @@ impl RootView {
             .gap_3()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_wrap()
                     .items_center()
                     .gap_3()
@@ -711,7 +711,7 @@ impl RootView {
             .gap_3()
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_3()
                     .px_6()
@@ -786,7 +786,12 @@ impl RootView {
         }
 
         let container = if side_by_side {
-            div().flex().flex_row().items_start().gap_4().px_6()
+            div()
+                .flex_in_reading_order()
+                .flex_row()
+                .items_start()
+                .gap_4()
+                .px_6()
         } else {
             div().flex().flex_col().gap_4().px_6()
         };
@@ -1012,7 +1017,7 @@ impl RootView {
                     .gap_3()
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .gap_4()
                             .child(stat(
                                 words::browser::total_plays(),
@@ -1022,7 +1027,7 @@ impl RootView {
                     )
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .gap_4()
                             .child(stat(
                                 words::browser::favourites(),

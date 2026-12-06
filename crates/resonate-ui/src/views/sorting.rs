@@ -18,6 +18,7 @@ use crate::{
     motion, theme,
     views::{
         kit,
+        kit::Reading as _,
         listing::{Sortable, Sorted},
         root::RootView,
         scrollbar::Scrollbars,
@@ -51,7 +52,7 @@ const fn direction_icon(reading: Direction) -> Icon {
 
 pub(crate) fn shape(label: &'static str) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_wrap()
         .items_center()
         .gap_1p5()
@@ -272,6 +273,7 @@ impl RootView {
             .child(
                 deferred(
                     anchored()
+                        .anchor(kit::opening_corner())
                         .position(self.orders(cx).ordering_at)
                         .snap_to_window_with_margin(px(KEPT_FROM_THE_WINDOW_EDGE))
                         .child(motion::lifted_in(card, "order-sheet-arrives")),

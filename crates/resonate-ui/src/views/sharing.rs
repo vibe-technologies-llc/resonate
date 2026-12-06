@@ -9,7 +9,7 @@ use crate::{
     keys, motion, theme,
     together::{SharedPerson, SharedReach, SharedSeen, Together},
     views::{
-        kit::{self, EndsInAnEllipsis as _, Tone},
+        kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         root::RootView,
         settings::sync::scanned,
         sheets,
@@ -219,8 +219,8 @@ impl RootView {
             }))
             .child(
                 div()
-                    .flex()
-                    .justify_end()
+                    .flex_in_reading_order()
+                    .justify_at_the_end()
                     .gap_2()
                     .child(self.in_the_pane_ring(
                         close_button(),
@@ -317,9 +317,9 @@ impl RootView {
 
         body.child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_wrap()
-                .justify_end()
+                .justify_at_the_end()
                 .gap_2()
                 .when(seen.may_edit, |row| {
                     row.child(self.in_the_pane_ring(
@@ -372,7 +372,7 @@ impl RootView {
         let copied = link.clone();
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(
@@ -408,7 +408,7 @@ impl RootView {
         let removable = may_edit && !person.me;
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .items_center()
             .gap_2()
             .child(

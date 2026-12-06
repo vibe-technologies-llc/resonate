@@ -22,7 +22,7 @@ use crate::{
     views::{
         focus::{self, by_the_pointer},
         hint::Names as _,
-        kit::{self, Bleeds as _, EndsInAnEllipsis as _, Found as _, Press},
+        kit::{self, Bleeds as _, EndsInAnEllipsis as _, Found as _, Press, Reading as _},
         listing,
         root::RootView,
         settings::{Armed, Choice, Rows, action, note, progress, reading, switch_row},
@@ -107,7 +107,7 @@ impl RootView {
         listed
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .child(div().flex_1().min_w(px(0.0)).child(self.text_field(
@@ -231,7 +231,7 @@ impl RootView {
         folder_card(folder, true)
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_1()
                     .min_w(px(0.0))
                     .items_center()
@@ -256,7 +256,7 @@ impl RootView {
             .id(id.clone())
             .found_as(&id)
             .chosen_among(&folder.to_string_lossy(), String::new, chosen)
-            .flex()
+            .flex_in_reading_order()
             .flex_1()
             .min_w(px(0.0))
             .items_center()
@@ -303,7 +303,7 @@ impl RootView {
         let asked = self.folder_armed(cx) == Some(&root);
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2()
@@ -1779,7 +1779,7 @@ fn wanted_rows(summary: &ImportSummary) -> Vec<gpui::AnyElement> {
         .take(WRITES_SHOWN)
         .map(|asked| {
             div()
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .justify_between()
                 .gap_2()
@@ -2022,7 +2022,7 @@ fn folder_card(folder: &Path, chosen: bool) -> Stateful<Div> {
     div()
         .id(SharedString::from(folder.display().to_string()))
         .group(FOLDER_GROUP)
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .bleeds()
@@ -2031,7 +2031,7 @@ fn folder_card(folder: &Path, chosen: bool) -> Stateful<Div> {
 
 fn folder_name(folder: &Path) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .flex_1()
         .min_w(px(0.0))
         .items_center()
@@ -2054,7 +2054,7 @@ fn folder_name(folder: &Path) -> Div {
 
 fn folder_row(folder: &Path) -> Div {
     div()
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_3()
         .child(icons::icon(

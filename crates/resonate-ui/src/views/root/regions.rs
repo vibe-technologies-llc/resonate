@@ -13,7 +13,7 @@ use crate::{
     views::{
         chrome,
         hint::Names,
-        kit::{self, EndsInAnEllipsis},
+        kit::{self, EndsInAnEllipsis, Reading as _},
         listing::Pictured,
         part::Region,
         settings::Page,
@@ -31,11 +31,7 @@ impl RootView {
                 words::root::enriching_label(),
                 words::root::enriching_hint(),
             )
-            .flex()
-            .when(
-                resonate_words::spoken().is_right_to_left(),
-                Styled::flex_row_reverse,
-            )
+            .flex_in_reading_order()
             .items_center()
             .gap_2p5()
             .h(px(theme::sidebar_row()))
@@ -105,11 +101,7 @@ impl RootView {
             .debug_selector(|| format!("tab-{}", pane.as_str()))
             .group(PANE_GROUP)
             .relative()
-            .flex()
-            .when(
-                resonate_words::spoken().is_right_to_left(),
-                Styled::flex_row_reverse,
-            )
+            .flex_in_reading_order()
             .items_center()
             .gap_2p5()
             .h(px(theme::sidebar_row()))

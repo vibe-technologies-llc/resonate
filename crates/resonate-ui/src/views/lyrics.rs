@@ -18,7 +18,7 @@ use crate::{
     views::{
         focus::by_the_pointer,
         hint::{self, Names},
-        kit::{self, Found as _, Tone},
+        kit::{self, Found as _, Reading as _, Side, Tone},
         menu::{self, Menu},
         root::RootView,
         scrollbar::Scrollbars,
@@ -362,7 +362,7 @@ impl RootView {
             .found_as(&id)
             .named_as(Role::Switch, words::lyrics_pane::sing_along(), hint)
             .thrown(on)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_2()
@@ -379,7 +379,7 @@ impl RootView {
 
         match refusal {
             Some(why) => div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_none()
                 .items_center()
                 .gap_2()
@@ -626,13 +626,17 @@ impl RootView {
         }
 
         let second = line.voice == Voice::Two;
+        let voiced_on = line.two_voices.then(|| {
+            let first = Side::reading_from(&line.text);
+
+            if second { first.across() } else { first }
+        });
         let row = div()
             .flex()
             .flex_col()
             .w(line.width)
             .flex_none()
-            .when(second, |row| row.items_end())
-            .when(line.two_voices && !second, |row| row.items_start())
+            .when_some(voiced_on, kit::Reading::items_on)
             .when(!line.two_voices, |row| row.items_center());
 
         if line.text.is_empty() {
@@ -646,7 +650,7 @@ impl RootView {
             .flex()
             .flex_col()
             .when(line.breathes, |carried| {
-                carried.child(breath_room(line.breath, second, line.two_voices, measures))
+                carried.child(breath_room(line.breath, voiced_on, measures))
             })
             .child(self.brings_into_view_when_reached(line.index, cx));
 
@@ -673,8 +677,7 @@ impl RootView {
             .w_full()
             .flex()
             .flex_col()
-            .when(second, |line| line.items_end())
-            .when(line.two_voices && !second, |line| line.items_start())
+            .when_some(voiced_on, kit::Reading::items_on)
             .when(!line.two_voices, |line| line.items_center())
             .gap(measures.padding)
             .px(measures.pad)
@@ -684,8 +687,7 @@ impl RootView {
             .child(
                 div()
                     .w(inside * share)
-                    .when(second, |words| words.text_right())
-                    .when(line.two_voices && !second, |words| words.text_left())
+                    .when_some(voiced_on, kit::Reading::text_on)
                     .when(!line.two_voices, |words| words.text_center())
                     .text_size(measures.words)
                     .line_height(measures.leading)
@@ -1047,7 +1049,7 @@ fn end_of_the_words(ending: Ending, measures: Measures) -> Div {
             div()
                 .relative()
                 .top(ending.offset)
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .justify_center()
                 .gap(measures.end_gap)
@@ -1100,16 +1102,15 @@ fn breather(breath: Breath, measures: Measures) -> Div {
     div().opacity(breath.opacity).child(swelling)
 }
 
-fn breath_room(breath: Option<Breath>, second: bool, two_voices: bool, measures: Measures) -> Div {
+fn breath_room(breath: Option<Breath>, voiced_on: Option<Side>, measures: Measures) -> Div {
     div()
         .flex()
         .flex_none()
         .items_center()
         .h(measures.breath)
         .px(measures.pad)
-        .when(second, |room| room.justify_end())
-        .when(two_voices && !second, |room| room.justify_start())
-        .when(!two_voices, |room| room.justify_center())
+        .when_some(voiced_on, kit::Reading::justify_on)
+        .when(voiced_on.is_none(), |room| room.justify_center())
         .when_some(breath, |room, breath| {
             room.child(breather(breath, measures))
         })

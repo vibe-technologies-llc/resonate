@@ -15,6 +15,7 @@ use crate::{
     views::{
         hint::Names as _,
         kit,
+        kit::Reading as _,
         root::RootView,
         scrollbar::Scrollbars,
         sheets,
@@ -413,7 +414,7 @@ impl RootView {
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.keep_the_lossy_songs(cx)))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .gap_2()
                     .child(
@@ -604,7 +605,7 @@ impl RootView {
 
         div()
             .debug_selector(move || format!("replacing-line-{track}"))
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_3()

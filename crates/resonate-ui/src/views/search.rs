@@ -2,7 +2,7 @@ use std::{ops::Range, rc::Rc};
 
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, Role, SharedString, Stateful,
-    Window, div, prelude::*, px, rgb, transparent_black,
+    Window, div, prelude::*, px, rems, rgb, transparent_black,
 };
 use resonate_core::{AlbumId, ArtistId, ArtistsDrawn};
 use resonate_engine::Placement;
@@ -22,7 +22,7 @@ use crate::{
             artist_menu_of, found_menu, portrait_frame, reached_ring, unheld_album_menu,
         },
         hint::Names,
-        kit::{self, Casts as _, EndsInAnEllipsis, Found as _, Tone},
+        kit::{self, Casts as _, EndsInAnEllipsis, Found as _, Reading as _, Tone},
         listing::{self, Pictured},
         menu,
         playlists::Naming,
@@ -1016,7 +1016,7 @@ impl RootView {
         let mut tabs = div()
             .id("search-tabs")
             .spoken_as(Role::TabList)
-            .flex()
+            .flex_in_reading_order()
             .flex_wrap()
             .items_end()
             .gap_5();
@@ -1042,7 +1042,7 @@ impl RootView {
             .found_as(&id)
             .named_as(Role::Tab, tab.label(), tab.saying())
             .chosen(chosen)
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_1p5()
@@ -1257,7 +1257,7 @@ impl RootView {
                     })
                     .unwrap_or_else(|| {
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .flex_none()
                             .items_center()
                             .justify_center()
@@ -1305,7 +1305,7 @@ impl RootView {
                     })
                     .unwrap_or_else(|| {
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .flex_none()
                             .items_center()
                             .justify_center()
@@ -1421,7 +1421,7 @@ impl RootView {
             .hover(|card| card.bg(rgb(theme::hover())).casting(kit::Cast::Slight))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .items_center()
                     .justify_between()
                     .child(art)
@@ -1454,7 +1454,7 @@ impl RootView {
                     )
                     .child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .items_center()
                             .gap_2()
                             .min_w(px(0.0))
@@ -1684,11 +1684,11 @@ impl RootView {
 
                 sections = sections.child(
                     div()
-                        .flex()
+                        .flex_in_reading_order()
                         .flex_wrap()
                         .items_start()
                         .gap_4()
-                        .child(div().pl_6().child(card))
+                        .child(div().start_padding(rems(1.5)).child(card))
                         .child(songs),
                 );
             }
@@ -1706,7 +1706,7 @@ impl RootView {
                 if matches!(beyond, Beyond::Asking | Beyond::Refining(_)) {
                     sections = sections.child(
                         div()
-                            .flex()
+                            .flex_in_reading_order()
                             .items_center()
                             .gap_2()
                             .px_6()
@@ -1824,7 +1824,7 @@ impl RootView {
         });
 
         div()
-            .flex()
+            .flex_in_reading_order()
             .flex_none()
             .items_center()
             .gap_3()
@@ -1952,7 +1952,7 @@ impl RootView {
             .min_h(px(0.0))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .gap_2()
@@ -1980,7 +1980,7 @@ impl RootView {
                         .track_scroll(&scroll)
                         .child(
                             div()
-                                .flex()
+                                .flex_in_reading_order()
                                 .flex_wrap()
                                 .items_start()
                                 .gap(px(theme::grid_gap()))
@@ -2012,7 +2012,7 @@ impl RootView {
                     .collect();
 
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_wrap()
                     .items_start()
                     .gap(px(theme::grid_gap()))
@@ -2038,7 +2038,7 @@ impl RootView {
             .min_h(px(0.0))
             .child(
                 div()
-                    .flex()
+                    .flex_in_reading_order()
                     .flex_none()
                     .items_center()
                     .gap_2()

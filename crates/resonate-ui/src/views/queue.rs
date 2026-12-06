@@ -21,7 +21,7 @@ use crate::{
     views::{
         browser::ROW_CONTROLS,
         hint,
-        kit::{self, EndsInAnEllipsis, Press, Tone},
+        kit::{self, EndsInAnEllipsis, Press, Reading as _, Tone},
         listing::{self, Pictured},
         menu::{self, Called, Menu},
         playlists::{Held, ROW_GROUP},
@@ -814,7 +814,7 @@ impl RootView {
                         div()
                             .id("queue-rows")
                             .relative()
-                            .flex()
+                            .flex_in_reading_order()
                             .flex_1()
                             .min_h(px(0.0)),
                         LiftedTo::Queue(Placement::Queued),
@@ -1613,7 +1613,7 @@ fn part_heading(drawn: usize, run: Run, from: Option<SharedString>) -> AnyElemen
         .pb_1()
         .child(
             div()
-                .flex()
+                .flex_in_reading_order()
                 .flex_1()
                 .min_w(px(0.0))
                 .items_center()

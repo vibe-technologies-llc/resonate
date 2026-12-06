@@ -10,7 +10,7 @@ use crate::{
     views::{
         hint::Names,
         kit,
-        kit::{EndsInAnEllipsis, Tone},
+        kit::{EndsInAnEllipsis, Reading as _, Tone},
         root::RootView,
         spoken::Spoken,
     },
@@ -88,7 +88,7 @@ impl RootView {
 
             let row = div()
                 .id(("pressing", at))
-                .flex()
+                .flex_in_reading_order()
                 .items_center()
                 .justify_between()
                 .gap_2()

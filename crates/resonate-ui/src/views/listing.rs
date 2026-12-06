@@ -7,7 +7,7 @@ use std::{
 
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, HighlightStyle, MouseButton, Pixels, Role,
-    SharedString, Stateful, StyledText, div, prelude::*, px, rgb,
+    SharedString, Stateful, StyledText, div, prelude::*, px, rems, rgb,
 };
 use resonate_core::{AlbumId, ArtistId, MediaLocation, StreamSpec, TrackId};
 use resonate_engine::MediaInfo;
@@ -21,7 +21,7 @@ use crate::{
         browser,
         focus::Controls,
         hint::Names as _,
-        kit::{self, EndsInAnEllipsis},
+        kit::{self, EndsInAnEllipsis, Reading as _},
         menu::{self, Menu},
         pointed::LitUnderThePointer,
         root::RootView,
@@ -177,7 +177,7 @@ pub(crate) fn noticed(notice: &Notice) -> Stateful<Div> {
     div()
         .id(NOTICE_LINE)
         .told(spoken::joined([word, notice.text()]), urgency_of(tone))
-        .flex()
+        .flex_in_reading_order()
         .items_center()
         .gap_2()
         .child(kit::mode_dot(colour))
@@ -198,11 +198,11 @@ pub(crate) fn noticed(notice: &Notice) -> Stateful<Div> {
 
 pub(crate) fn reads(clauses: &[String]) -> Div {
     let mut row = div()
-        .flex()
+        .flex_in_reading_order()
         .flex_wrap()
         .items_center()
         .gap_1p5()
-        .child(kit::eyebrow(words::listing::reads()).pr_1p5());
+        .child(kit::eyebrow(words::listing::reads()).end_padding(rems(0.375)));
 
     for clause in clauses {
         row = row.child(
@@ -352,12 +352,15 @@ fn artist_room() -> Div {
 }
 
 pub(crate) fn title_cell(title: SharedString, lit: Lit, playing: bool) -> Div {
-    title_room().flex().items_center().child(titled(
-        div().min_w(px(0.0)).truncate().ends_in_an_ellipsis(),
-        title,
-        lit,
-        playing,
-    ))
+    title_room()
+        .flex_in_reading_order()
+        .items_center()
+        .child(titled(
+            div().min_w(px(0.0)).truncate().ends_in_an_ellipsis(),
+            title,
+            lit,
+            playing,
+        ))
 }
 
 fn titled(cell: Div, title: SharedString, lit: Lit, playing: bool) -> Div {
@@ -430,7 +433,7 @@ pub(crate) fn matched_within(cut: kit::Cut, lit: Lit) -> Matched {
 
 pub(crate) fn artist_cell(artist: impl IntoElement) -> Div {
     artist_room()
-        .flex()
+        .flex_in_reading_order()
         .text_color(rgb(theme::muted()))
         .truncate()
         .ends_in_an_ellipsis()
@@ -449,7 +452,7 @@ pub(crate) fn length_cell(length: SharedString) -> Div {
     kit::figure(length)
         .w(px(theme::row_length()))
         .flex_none()
-        .text_right()
+        .text_at_the_end()
 }
 
 pub(crate) fn number_cell(text: SharedString) -> Div {
@@ -530,7 +533,10 @@ pub(crate) fn columns(
     let length = heads(
         Sortable::Length,
         words::listing::length(),
-        div().w(px(theme::row_length())).flex_none().justify_end(),
+        div()
+            .w(px(theme::row_length()))
+            .flex_none()
+            .justify_at_the_end(),
         sorted,
         controls,
         cx,
@@ -563,7 +569,7 @@ fn heads(
     controls: &Controls,
     cx: &mut Context<RootView>,
 ) -> AnyElement {
-    let cell = cell.flex().items_center().gap_1();
+    let cell = cell.flex_in_reading_order().items_center().gap_1();
 
     if label.is_empty() || !sorted.offers.contains(&column) {
         return cell.child(label).into_any_element();
