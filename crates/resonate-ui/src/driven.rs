@@ -4310,6 +4310,97 @@ mod tests {
         });
     }
 
+    fn queue_scrolled(driven: &mut Driven) -> Pixels {
+        driven.read(|root, cx| root.queue.read(cx).rows().0.borrow().base_handle.offset().y)
+    }
+
+    const A_CREEPING_STEP: Duration = Duration::from_millis(60);
+
+    fn held_for(driven: &mut Driven, steps: u32) {
+        for _ in 0..steps {
+            driven.cx.executor().advance_clock(A_CREEPING_STEP);
+            driven.settle();
+        }
+    }
+
+    #[gpui::test]
+    fn a_row_held_at_the_top_of_a_scrolled_queue_creeps_it_up_until_it_leaves_the_band(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let files: Vec<PathBuf> = (0..30)
+            .map(|nth| folder.tone(&format!("song {nth}.wav"), 1))
+            .collect();
+        let mut driven = Driven::opened_in(cx, catalog(), &folder);
+
+        driven.cx.simulate_resize(size(px(WIDE), px(600.0)));
+        driven.play(&files);
+        driven.click("queue");
+
+        let queued = driven.queue();
+        let listed =
+            driven.read(|root, cx| root.queue.read(cx).rows().0.borrow().base_handle.bounds());
+        let middle = listed.center();
+        let move_to = |driven: &mut Driven, at: Point<Pixels>| {
+            driven
+                .cx
+                .simulate_mouse_move(at, Some(MouseButton::Left), Modifiers::none());
+            driven.settle();
+        };
+
+        driven.scroll_at(middle, 200.0);
+
+        let scrolled = queue_scrolled(&mut driven);
+        let held = queued
+            .iter()
+            .filter_map(|id| driven.cx.debug_bounds(named("queued", id.get())))
+            .find(|bounds| bounds.contains(&middle))
+            .expect("a queued row under the middle of the list")
+            .center();
+
+        assert!(scrolled < px(0.0), "the wheel never scrolled the queue");
+
+        driven
+            .cx
+            .simulate_mouse_down(held, MouseButton::Left, Modifiers::none());
+        driven.settle();
+        move_to(&mut driven, point(held.x, held.y + px(8.0)));
+        held_for(&mut driven, 4);
+
+        assert_eq!(
+            queue_scrolled(&mut driven),
+            scrolled,
+            "a row held away from either edge crept the queue"
+        );
+
+        move_to(&mut driven, point(held.x, listed.top() + px(4.0)));
+        held_for(&mut driven, 4);
+
+        assert!(
+            queue_scrolled(&mut driven) > scrolled,
+            "a row held at the top never crept the queue up"
+        );
+
+        move_to(&mut driven, middle);
+        driven.scroll_at(middle, 200.0);
+
+        let scrolled_again = queue_scrolled(&mut driven);
+
+        held_for(&mut driven, 4);
+
+        assert!(scrolled_again < px(0.0));
+        assert_eq!(
+            queue_scrolled(&mut driven),
+            scrolled_again,
+            "the queue crept on once the row left the band"
+        );
+
+        driven
+            .cx
+            .simulate_mouse_up(middle, MouseButton::Left, Modifiers::none());
+        driven.settle();
+    }
+
     fn with_music_folder(driven: &mut Driven, folder: Option<PathBuf>) {
         driven.cx.update(|_, cx| {
             cx.update_global::<ResonateApp, _>(|global, _| global.music_folder = folder);
@@ -4522,6 +4613,34 @@ mod tests {
         assert!(driven.read(|root, _| root.dropped.incoming.is_some()));
 
         driven.until(|root, _| root.dropped.incoming.is_none());
+    }
+
+    #[gpui::test]
+    fn a_drag_over_the_window_draws_the_drop_card_until_it_leaves(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let from = Folder::new();
+        let held = vec![from.tone("held.wav", 1)];
+        let mut driven = Driven::opened_in(cx, catalog(), &folder);
+        let card_drawn = |driven: &mut Driven| {
+            driven
+                .root
+                .update(&mut driven.cx, |root, cx| root.drop_overlay(cx).is_some())
+        };
+
+        with_music_folder(&mut driven, Some(folder.path().to_path_buf()));
+
+        assert!(!card_drawn(&mut driven));
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.dragged_over(&held, cx);
+        });
+
+        assert!(card_drawn(&mut driven));
+        assert!(driven.read(|root, _| root.is_already_weighing(&held)));
+
+        driven.until(|root, _| !root.is_already_weighing(&held));
+
+        assert!(!card_drawn(&mut driven));
     }
 
     #[gpui::test]
@@ -7157,6 +7276,46 @@ mod tests {
     }
 
     #[gpui::test]
+    fn a_queue_row_reached_is_kept_across_a_change_of_the_tracks_order(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let library = scanned_catalog(&folder, &["Slow Water", "Money", "Time"]);
+        let files: Vec<PathBuf> = ["Slow Water", "Money", "Time"]
+            .iter()
+            .map(|title| folder.path().join(format!("{title}.wav")))
+            .collect();
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.play(&files);
+        driven.click("queue");
+
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| root.reach_at(Shift::Queue, 1, false, cx));
+        });
+        driven.settle();
+
+        assert_eq!(
+            driven.read(|root, cx| root.reaching(Shift::Queue, cx)),
+            Some(Span::one(1))
+        );
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                root.library
+                    .update(cx, |library, cx| library.order_tracks(SortOrder::Title, cx));
+            });
+        });
+        driven.settle();
+
+        assert_eq!(
+            driven.read(|root, cx| root.reaching(Shift::Queue, cx)),
+            Some(Span::one(1))
+        );
+    }
+
+    #[gpui::test]
     fn pasting_at_the_window_puts_the_words_in_the_search(cx: &mut TestAppContext) {
         let mut driven = Driven::open(cx, catalog());
 
@@ -8417,6 +8576,96 @@ mod tests {
             pressings_of(&mut driven, album),
             Some(crate::Pressings::Unanswered)
         );
+    }
+
+    fn an_album_opened_with_a_record(cx: &mut TestAppContext) -> (Driven, resonate_core::AlbumId) {
+        let folder = Folder::new();
+
+        folder.tagged(
+            "slow water.wav",
+            1,
+            &[
+                (b"INAM", "Slow Water"),
+                (b"IART", "Example Band"),
+                (b"IPRD", "Low Tide"),
+            ],
+        );
+
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let album = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks")[0]
+            .album_id
+            .expect("an album the tags named");
+        let mut driven = Driven::reaching(
+            cx,
+            Arc::clone(&library),
+            &folder,
+            Reaching {
+                reference: Arc::new(AccountOfOnePlaylist {
+                    source: resonate_core::SourceId::new("metadata").expect("a source name"),
+                    recordings: None,
+                }),
+                register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+            },
+        );
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.opened(Selection::Album(album), cx);
+        });
+        driven.until(|root, cx| root.library.read(cx).selection() == Selection::Album(album));
+        driven.settle();
+        (driven, album)
+    }
+
+    fn the_record_stands(driven: &mut Driven) -> bool {
+        driven.settle();
+        driven.read(|root, cx| root.something_stands_in_front(cx))
+            && driven.cx.debug_bounds("other-pressings").is_some()
+    }
+
+    fn nothing_stands(driven: &mut Driven) -> bool {
+        driven.settle();
+        !driven.read(|root, cx| root.something_stands_in_front(cx))
+            && driven.cx.debug_bounds("other-pressings").is_none()
+    }
+
+    #[gpui::test]
+    fn the_record_card_opens_on_its_press_and_closes_on_a_press_beside_it_escape_or_a_tab(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, _) = an_album_opened_with_a_record(cx);
+
+        assert!(nothing_stands(&mut driven));
+
+        driven.click("album-record");
+
+        assert!(the_record_stands(&mut driven));
+
+        driven.click_at(point(px(WIDE - 8.0), px(8.0)));
+
+        assert!(nothing_stands(&mut driven));
+
+        driven.click("album-record");
+
+        assert!(the_record_stands(&mut driven));
+
+        driven.cx.simulate_keystrokes("escape");
+
+        assert!(nothing_stands(&mut driven));
+
+        driven.click("album-record");
+
+        assert!(the_record_stands(&mut driven));
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.set_pane(Pane::Statistics, cx);
+        });
+
+        assert!(nothing_stands(&mut driven));
     }
 
     struct Measuring {

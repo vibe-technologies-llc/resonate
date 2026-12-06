@@ -831,6 +831,39 @@ mod driven {
     }
 
     #[gpui::test]
+    fn a_cover_magnified_stands_in_front_until_a_press_on_it_or_escape_shrinks_it(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let mut driven = queue_open(cx, &folder, &["one", "two"]);
+
+        let location = driven.read(|root, cx| root.player.read(cx).queue()[0].location.clone());
+        let magnify = |driven: &mut Driven| {
+            driven.root.update(&mut driven.cx, |root, cx| {
+                root.magnify(Magnified::File(location.clone()), cx);
+            });
+            driven.settle();
+        };
+        let standing = |driven: &mut Driven| driven.read(|root, cx| root.sheet_in_front(cx));
+
+        magnify(&mut driven);
+
+        assert_eq!(standing(&mut driven), Some(Sheet::Magnifying));
+
+        let viewport = driven.cx.update(|window, _| window.viewport_size());
+
+        driven.click_at(gpui::point(viewport.width / 2.0, viewport.height / 2.0));
+
+        assert_eq!(standing(&mut driven), None);
+
+        magnify(&mut driven);
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        assert_eq!(standing(&mut driven), None);
+    }
+
+    #[gpui::test]
     fn the_listen_sheet_holds_the_keys_back_from_the_queue_behind(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let mut driven = queue_open(cx, &folder, &["one", "two", "three"]);
