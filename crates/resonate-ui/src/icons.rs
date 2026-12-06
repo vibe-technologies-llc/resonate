@@ -174,6 +174,7 @@ icons! {
     Party => "party",
     Window => "window",
     Keyboard => "keyboard",
+    Palette => "palette",
     WindowClose => "window-close",
     WindowMinimise => "window-minimise",
     WindowMaximise => "window-maximise",

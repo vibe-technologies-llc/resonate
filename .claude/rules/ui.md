@@ -735,7 +735,10 @@ so `editing` sees it.
   listening view, which hides the pane rather than standing over it.
 - **The command palette (`views/command_palette/`, `CommandPalette`) opens anywhere on `chord!(command_palette)`**
   (`ctrl-k` on Linux and Windows, `⌘K` on macOS, bound in `answering_anywhere` as `OpenCommandPalette`,
-  and listed in the *View* menu) and toggles closed on a second press. Its entity owns its `Field`,
+  and listed in the *View* menu) and toggles closed on a second press. A button beside the sidebar's
+  *Settings* row, before the keyboard one (`command_palette_button`, `Icon::Palette`, hinted with the
+  key in force), opens it too, the only control a Linux or Windows window draws for it
+  (`the_sidebars_palette_button_opens_the_palette_and_escape_puts_it_away`). Its entity owns its `Field`,
   scroll handle, session MRU (`RECENT_AT_MOST` 4), active `Mode` (`Root`, `Themes`, `Accents`,
   `Outputs`, `Zones`, `Equaliser`, `Sleep`) and debounced (`LIBRARY_SEARCH_SETTLE`) `Serial`-guarded
   background library search (`Library::artists`, `albums`, `tracks`). Its card carries

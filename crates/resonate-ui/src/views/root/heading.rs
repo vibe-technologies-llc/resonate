@@ -335,6 +335,7 @@ impl RootView {
                     .items_center()
                     .gap_1()
                     .child(self.pane_row(Pane::Settings, None, cx).flex_1())
+                    .child(self.command_palette_button(cx))
                     .child(self.keyboard_shortcuts_button(cx)),
             );
 
@@ -374,6 +375,19 @@ impl RootView {
             )
             .child(foot)
             .child(self.leave_the_categories_their_room(cx))
+    }
+
+    fn command_palette_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.in_the_standing_ring(
+            "open-the-palette",
+            kit::icon_button(
+                "open-the-palette",
+                Icon::Palette,
+                words::root::command_palette_hint(keymap::hinted(KeyAction::CommandPalette)),
+            ),
+            |this, window, cx| this.open_command_palette(window, cx),
+            cx,
+        )
     }
 
     fn keyboard_shortcuts_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {

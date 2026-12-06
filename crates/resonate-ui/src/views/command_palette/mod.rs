@@ -1287,6 +1287,24 @@ mod tests {
     }
 
     #[gpui::test]
+    fn the_sidebars_palette_button_opens_the_palette_and_escape_puts_it_away(
+        cx: &mut TestAppContext,
+    ) {
+        let library = Arc::new(Library::open_in_memory().expect("an in-memory catalog"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.click("open-the-palette");
+        driven.settle();
+
+        assert!(driven.read(|root, cx| root.command_palette.read(cx).is_open()));
+
+        driven.cx.simulate_keystrokes("escape");
+        driven.settle();
+
+        assert!(driven.read(|root, cx| !root.command_palette.read(cx).is_open()));
+    }
+
+    #[gpui::test]
     fn the_palette_offers_the_keys_and_leaves_them_standing_and_focused_for_escape(
         cx: &mut TestAppContext,
     ) {
