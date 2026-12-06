@@ -2035,7 +2035,7 @@ fn what_plays_menu(
     let row = root.player.read(cx).state().current;
     let marks = match track {
         None => None,
-        Some(track) => match root.marks_held(track) {
+        Some(track) => match root.marks_held(track, cx) {
             Some(marks) => Some((track, marks)),
             None => return Menu::at(at).awaiting_the_marks_of(track),
         },

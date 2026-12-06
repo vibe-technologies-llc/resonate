@@ -232,7 +232,7 @@ impl RootView {
             self.escape_command_palette(window, cx);
         } else if self.orders(cx).ordering.is_some() {
             self.close_the_order(cx);
-        } else if self.menu.is_some() {
+        } else if self.menu_is_open(cx) {
             if !self.back_out_of_the_menu(cx) {
                 self.close_the_menu(cx);
             }
@@ -247,7 +247,7 @@ impl RootView {
     }
 
     pub(crate) fn something_stands_in_front(&self, cx: &App) -> bool {
-        self.menu.is_some()
+        self.menu_is_open(cx)
             || self.adding.is_some()
             || self.magnified.is_some()
             || self.record.is_some()

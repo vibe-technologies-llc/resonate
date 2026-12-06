@@ -2149,7 +2149,7 @@ mod tests {
         driven.click("menu-entry-1");
         driven.until(|root, cx| root.server.read(cx).chosen() == 1);
 
-        assert!(driven.read(|root, _| root.menu.is_none()));
+        assert!(driven.read(|root, cx| !root.menu_is_open(cx)));
     }
 
     #[gpui::test]

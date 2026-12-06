@@ -1680,7 +1680,7 @@ mod tests {
 
         driven.click("zones");
 
-        let opened_alone = driven.read(|root, _| root.menu.as_ref().map(Menu::labels));
+        let opened_alone = driven.read(|root, cx| root.menu.read(cx).opened().map(Menu::labels));
 
         driven.click("menu-entry-2");
         driven.until(|root, cx| zones_held(root, cx) == 2);
@@ -1697,7 +1697,7 @@ mod tests {
 
         driven.click("zones");
 
-        let opened_with_two = driven.read(|root, _| root.menu.as_ref().map(Menu::labels));
+        let opened_with_two = driven.read(|root, cx| root.menu.read(cx).opened().map(Menu::labels));
 
         driven.click("menu-entry-0");
 
@@ -1706,7 +1706,7 @@ mod tests {
                 zone_selected(root, cx),
                 zone_label(root, cx),
                 shows_the_player_of(root, cx, ZoneId::FIRST),
-                root.menu.is_none(),
+                !root.menu_is_open(cx),
             )
         });
 
@@ -2307,14 +2307,14 @@ mod tests {
         driven.right_click(named("track", first.get()));
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "a right press opened no menu"
         );
 
         driven.click("menu-entry-2");
 
         assert!(
-            driven.read(|root, _| root.menu.is_none()),
+            driven.read(|root, cx| !root.menu_is_open(cx)),
             "the menu stayed open"
         );
 
@@ -2336,7 +2336,7 @@ mod tests {
         driven.right_click("shuffle");
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "a right press opened no menu"
         );
 
@@ -2360,7 +2360,7 @@ mod tests {
         );
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "a shift press opened no menu"
         );
 
@@ -2376,7 +2376,7 @@ mod tests {
         driven.until(|root, cx| root.player.read(cx).state().shuffle);
 
         assert!(
-            driven.read(|root, _| root.menu.is_none()),
+            driven.read(|root, cx| !root.menu_is_open(cx)),
             "a plain press opened the menu"
         );
     }
@@ -2539,12 +2539,12 @@ mod tests {
                 });
 
             root.open_what_is_offered(offers, point(px(200.0), px(200.0)), None, cx);
-            (*ledger.asked.lock(), root.menu.is_some())
+            (*ledger.asked.lock(), root.menu_is_open(cx))
         });
 
         driven.settle();
 
-        let labels = driven.read(|root, _| root.menu.as_ref().map(Menu::labels));
+        let labels = driven.read(|root, cx| root.menu.read(cx).opened().map(Menu::labels));
 
         assert_eq!(asked_as_it_was_pressed, (0, false));
         assert_eq!(*ledger.asked.lock(), 2);
@@ -2563,8 +2563,8 @@ mod tests {
         );
     }
 
-    fn the_menu<'a>(root: &'a RootView, _: &'a gpui::App) -> Option<&'a Menu> {
-        root.menu.as_ref()
+    fn the_menu<'a>(root: &'a RootView, cx: &'a gpui::App) -> Option<&'a Menu> {
+        root.menu.read(cx).opened()
     }
 
     fn a_menu_stands(driven: &mut Driven) -> bool {
@@ -3064,21 +3064,21 @@ mod tests {
         driven.cx.simulate_keystrokes("shift-f10");
 
         assert!(
-            driven.read(|root, _| root.menu.is_none()),
+            driven.read(|root, cx| !root.menu_is_open(cx)),
             "a menu opened with no row reached"
         );
 
         driven.cx.simulate_keystrokes("down menu");
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "the menu key opened no menu on the reached row"
         );
 
         driven.cx.simulate_keystrokes("down down enter");
 
         assert!(
-            driven.read(|root, _| root.menu.is_none()),
+            driven.read(|root, cx| !root.menu_is_open(cx)),
             "the menu stayed open"
         );
 
@@ -3087,7 +3087,7 @@ mod tests {
         driven.cx.simulate_keystrokes("shift-f10");
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "shift-f10 opened no menu on the reached row"
         );
     }
@@ -3189,7 +3189,7 @@ mod tests {
         driven.settle();
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "enter opened no menu"
         );
     }
@@ -3310,14 +3310,14 @@ mod tests {
         driven.settle();
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "enter opened no menu on the sleep timer"
         );
 
         driven.cx.simulate_keystrokes("down enter");
         driven.until(|root, cx| root.player.read(cx).state().sleeping.is_some());
 
-        assert!(driven.read(|root, _| root.menu.is_none()));
+        assert!(driven.read(|root, cx| !root.menu_is_open(cx)));
     }
 
     fn speeds_stored(
@@ -3356,7 +3356,7 @@ mod tests {
         driven.settle();
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "enter opened no menu on the speed control"
         );
 
@@ -3366,7 +3366,7 @@ mod tests {
 
         let chosen = driven.read(|root, cx| root.player.read(cx).state().speed.chosen.speed);
 
-        assert!(driven.read(|root, _| root.menu.is_none()));
+        assert!(driven.read(|root, cx| !root.menu_is_open(cx)));
         assert_eq!(speeds_stored(&recorded), vec![chosen]);
     }
 
@@ -3391,7 +3391,7 @@ mod tests {
             .into_iter()
             .map(crate::format::speed)
             .collect();
-        let labels = driven.read(|root, _| root.menu.as_ref().map(Menu::labels));
+        let labels = driven.read(|root, cx| root.menu.read(cx).opened().map(Menu::labels));
         let labels = labels.expect("enter opened no menu on the speed control");
 
         assert_eq!(labels[..presets.len()], presets[..]);
@@ -3400,7 +3400,7 @@ mod tests {
                 .iter()
                 .any(|label| label == words::transport::custom_speed())
         );
-        assert!(driven.read(|root, _| root.menu.as_ref().is_some_and(Menu::slides)));
+        assert!(driven.read(|root, cx| root.menu.read(cx).opened().is_some_and(Menu::slides)));
 
         let custom = resonate_core::Speed::from_hundredths(135).expect("a speed in range");
         let root = driven.root.clone();
@@ -3412,7 +3412,7 @@ mod tests {
         stored_through_the_writer(&mut driven, &recorded);
 
         assert!(
-            driven.read(|root, _| root.menu.as_ref().is_some_and(Menu::slides)),
+            driven.read(|root, cx| root.menu.read(cx).opened().is_some_and(Menu::slides)),
             "the speed menu closed under the custom rail"
         );
         assert_eq!(speeds_stored(&recorded), vec![custom]);
@@ -3536,7 +3536,7 @@ mod tests {
         driven.settle();
 
         assert!(
-            driven.read(|root, _| root.menu.is_some()),
+            driven.read(|root, cx| root.menu_is_open(cx)),
             "enter opened no menu on the lyric line"
         );
 
@@ -3545,7 +3545,7 @@ mod tests {
         driven.cx.simulate_keystrokes("down down down enter");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.menu.is_none()));
+        assert!(driven.read(|root, cx| !root.menu_is_open(cx)));
 
         driven.until(|root, cx| root.player.read(cx).state().seeks != sought);
     }
@@ -5203,7 +5203,7 @@ mod tests {
             .cx
             .simulate_keystrokes("down secondary-shift-down secondary-shift-down ctrl-space menu");
 
-        assert!(driven.read(|root, _| root.menu.is_some()));
+        assert!(driven.read(|root, cx| root.menu_is_open(cx)));
 
         driven.cx.simulate_keystrokes("down down enter");
         driven.until(|root, cx| root.player.read(cx).queue().len() == 2);
@@ -5281,12 +5281,23 @@ mod tests {
     }
 
     fn menu_labels(driven: &mut Driven) -> Vec<String> {
-        driven.read(|root, _| root.menu.as_ref().map(Menu::labels).unwrap_or_default())
+        driven.read(|root, cx| {
+            root.menu
+                .read(cx)
+                .opened()
+                .map(Menu::labels)
+                .unwrap_or_default()
+        })
     }
 
     fn pressed_in_the_menu(driven: &mut Driven, label: &str) {
         let offered = driven
-            .read(|root, _| root.menu.as_ref().and_then(|menu| menu.offering(label)))
+            .read(|root, cx| {
+                root.menu
+                    .read(cx)
+                    .opened()
+                    .and_then(|menu| menu.offering(label))
+            })
             .unwrap_or_else(|| panic!("the menu offers no {label}"));
         match offered {
             Offered::Here(at) => driven.click(named("menu-entry", at)),
@@ -6061,7 +6072,7 @@ mod tests {
         driven.settle();
 
         assert_eq!(chosen_rows(&mut driven), [0, 1]);
-        assert!(driven.read(|root, _| root.menu.is_some()));
+        assert!(driven.read(|root, cx| root.menu_is_open(cx)));
 
         driven.cx.simulate_keystrokes("enter");
         driven.until(|root, cx| root.player.read(cx).queue().len() == 2);

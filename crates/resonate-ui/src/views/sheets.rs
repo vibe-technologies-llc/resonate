@@ -199,7 +199,7 @@ impl RootView {
             Some(Sheet::CommandPalette)
         } else if self.orders(cx).ordering.is_some() {
             Some(Sheet::Ordering)
-        } else if self.menu.is_some() {
+        } else if self.menu_is_open(cx) {
             Some(Sheet::Menu)
         } else {
             None
@@ -278,7 +278,7 @@ impl RootView {
             None => true,
             Some(here) => {
                 here == self.focus
-                    || here == self.menu_focus
+                    || here == *self.menu.read(cx).focus()
                     || self.controls.owns(&here)
                     || self.standing_controls.owns(&here)
                     || self.settings_pane.read(cx).remotely.controls.owns(&here)

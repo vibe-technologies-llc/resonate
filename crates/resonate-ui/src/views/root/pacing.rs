@@ -73,12 +73,14 @@ impl RootView {
         let pitch = self.speed_now(cx).chosen.pitch;
 
         self.set_speed(speed, cx);
-        self.menu = self.menu.take().map(|menu| {
-            if !menu.slides() {
-                return menu;
-            }
-            speed_menu(menu.at_where_opened(), PlaybackSpeed { speed, pitch })
-                .opened_on(menu.owner().cloned())
+        self.menu.update(cx, |opened, _| {
+            opened.remade(|menu| {
+                if !menu.slides() {
+                    return menu;
+                }
+                speed_menu(menu.at_where_opened(), PlaybackSpeed { speed, pitch })
+                    .opened_on(menu.owner().cloned())
+            });
         });
     }
 

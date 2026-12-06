@@ -1304,15 +1304,21 @@ mod driven {
         driven.cx.update(|_, cx| {
             toast::tell(Notice::Done("Queued".to_owned()), cx);
             root.update(cx, |root, cx| {
-                root.menu = Some(Menu::at(gpui::point(gpui::px(40.0), gpui::px(40.0))));
-                cx.notify();
+                root.open_a_menu(
+                    Menu::at(gpui::point(gpui::px(40.0), gpui::px(40.0))).does(
+                        crate::icons::Icon::Play,
+                        "Play",
+                        |_, _, _| {},
+                    ),
+                    cx,
+                );
             });
         });
         driven.settle();
 
         driven.cx.simulate_keystrokes("escape");
 
-        assert!(driven.read(|root, cx| root.menu.is_none() && RootView::noticed(cx)));
+        assert!(driven.read(|root, cx| !root.menu_is_open(cx) && RootView::noticed(cx)));
 
         driven.cx.simulate_keystrokes("escape");
 
@@ -1595,9 +1601,10 @@ mod driven {
     }
 
     fn the_menu_offers(driven: &mut Driven, label: &str) -> Option<usize> {
-        driven.read(|root, _| {
+        driven.read(|root, cx| {
             root.menu
-                .as_ref()
+                .read(cx)
+                .opened()
                 .and_then(|menu| menu.labels().iter().position(|offered| offered == label))
         })
     }

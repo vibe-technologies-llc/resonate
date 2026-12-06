@@ -700,7 +700,7 @@ fn top_results_draws_a_top_result_card_with_a_context_menu_and_opens_the_match(
     driven.right_click("top-result-card");
 
     let labels = driven
-        .read(|root, _| root.menu.as_ref().map(Menu::labels))
+        .read(|root, cx| root.menu.read(cx).opened().map(Menu::labels))
         .expect("right-clicking the top result card opened no menu");
 
     assert!(labels.contains(&words::menu::play().to_owned()));
@@ -756,7 +756,7 @@ fn searching_artists_toggles_between_grid_and_list_with_unheld_artists_and_menus
     driven.right_click(found);
 
     let labels = driven
-        .read(|root, _| root.menu.as_ref().map(Menu::labels))
+        .read(|root, cx| root.menu.read(cx).opened().map(Menu::labels))
         .expect("found artist right click opened no menu");
 
     assert!(labels.contains(&words::menu::open_artist().to_owned()));
@@ -796,7 +796,7 @@ fn a_found_album_menu_opens_its_unheld_album_page_with_a_download_album_action(
     driven.right_click(found);
 
     let labels = driven
-        .read(|root, _| root.menu.as_ref().map(Menu::labels))
+        .read(|root, cx| root.menu.read(cx).opened().map(Menu::labels))
         .expect("found album right click opened no menu");
 
     let opening = labels

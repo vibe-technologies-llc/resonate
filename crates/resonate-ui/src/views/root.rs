@@ -89,13 +89,12 @@ use crate::{
         kit::{self, Arrow, Reading as _},
         listening_view::ListeningView,
         listing::{self},
-        looping::Marks,
         matching::MatchSheet,
-        menu::{self, Menu},
+        menu::{self, ContextMenu},
         missing::MissingPane,
         part::Parts,
         party::PartyPane,
-        playlists::{Held, Naming, PlaylistSynced, PlaylistsDrawn},
+        playlists::{Held, Naming, PlaylistsDrawn},
         queue::QueuePane,
         reorder::{Creeping, Reach, Step},
         replacing::ReplacingSheet,
@@ -650,7 +649,7 @@ pub struct RootView {
     pub(crate) titled: Option<SharedString>,
     pub(crate) landing_on: Option<LeftAt>,
     under_the_pointer: Option<UnderThePointer>,
-    pub(crate) menu: Option<Menu>,
+    pub(crate) menu: Entity<ContextMenu>,
     pub(crate) record: Option<OpenedRecord>,
     arranged_as: Arrangement,
     pub(crate) creeping: Option<Creeping>,
@@ -660,14 +659,12 @@ pub struct RootView {
     pub(crate) naming_a_bookmark: Option<BookmarkId>,
     pub(crate) magnified: Option<Magnified>,
     pointer_inside: bool,
-    pub(crate) beneath_closes: Task<()>,
     drawn_at: SystemTime,
     scale: Scale,
     pub(crate) resolved: RefCell<Option<Resolved>>,
     pub(crate) shown_cover: RefCell<Option<ShownCover>>,
     pub(crate) handovers: RefCell<Handovers>,
     pub(crate) focus: FocusHandle,
-    pub(crate) menu_focus: FocusHandle,
     pub(crate) parts: Parts,
     pub(crate) window_scrolls: WindowScrolls,
     pub(crate) rooms: Rooms,
@@ -676,8 +673,6 @@ pub struct RootView {
     pub(crate) dropped: Dropped,
     pub(crate) typed: Typed,
     pub(crate) social: Entity<Social>,
-    pub(crate) synced_read: Option<(PlaylistId, PlaylistSynced)>,
-    pub(crate) marks_read: Option<(TrackId, Arc<Marks>)>,
     pub(crate) shows: Shows,
     pub(crate) typing: TypedAhead,
 }
@@ -784,7 +779,12 @@ impl Render for RootView {
 
         hint::asking(self.hints_are_wanted(cx) && !moved);
 
-        let opened = menu::Opened(self.menu.as_ref().and_then(|menu| menu.owner().cloned()));
+        let opened = menu::Opened(
+            self.menu
+                .read(cx)
+                .opened()
+                .and_then(|menu| menu.owner().cloned()),
+        );
 
         if cx.try_global::<menu::Opened>() != Some(&opened) {
             cx.set_global(opened);

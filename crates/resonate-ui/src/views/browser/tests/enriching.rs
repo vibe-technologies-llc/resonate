@@ -126,14 +126,14 @@ fn a_right_press_on_a_song_found_on_musicbrainz_downloads_it_without_waiting_to_
     driven.right_click("unheld-title-0");
 
     assert!(
-        driven.read(|root, _| root.menu.is_some()),
+        driven.read(|root, cx| root.menu_is_open(cx)),
         "a right press on a found song opened no menu"
     );
 
     driven.click("menu-entry-2");
     driven.until(|_, _| !asked.lock().is_empty());
 
-    assert!(driven.read(|root, _| root.menu.is_none()));
+    assert!(driven.read(|root, cx| !root.menu_is_open(cx)));
     assert!(
         driven.read(|root, cx| !root.library.read(cx).is_awaited(&recording)),
         "the song pressed to download was waited on to play"
@@ -310,7 +310,12 @@ fn identified_by(driven: &mut Driven, track: &Track, label: &str) {
     driven.right_click(row);
 
     let offered = driven
-        .read(|root, _| root.menu.as_ref().and_then(|menu| menu.offering(label)))
+        .read(|root, cx| {
+            root.menu
+                .read(cx)
+                .opened()
+                .and_then(|menu| menu.offering(label))
+        })
         .expect("the song's menu offers it");
     let crate::views::menu::Offered::Beneath(at, under) = offered else {
         panic!("{label} stands outside the Identify nest");

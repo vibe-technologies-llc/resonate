@@ -178,11 +178,11 @@ fn a_right_press_on_a_missing_song_of_an_album_downloads_it_without_waiting_to_p
     driven.right_click(title);
 
     assert!(
-        driven.read(|root, _| root.menu.is_some()),
+        driven.read(|root, cx| root.menu_is_open(cx)),
         "a right press on a missing song opened no menu"
     );
     assert_eq!(
-        driven.read(|root, _| root.menu.as_ref().map(Menu::labels)),
+        driven.read(|root, cx| root.menu.read(cx).opened().map(Menu::labels)),
         Some(vec![
             "Download and play".to_owned(),
             String::new(),
@@ -196,7 +196,7 @@ fn a_right_press_on_a_missing_song_of_an_album_downloads_it_without_waiting_to_p
     driven.click("menu-entry-2");
     driven.until(|_, _| !asked.lock().is_empty());
 
-    assert!(driven.read(|root, _| root.menu.is_none()));
+    assert!(driven.read(|root, cx| !root.menu_is_open(cx)));
     assert!(
         driven.read(|root, cx| !root.library.read(cx).is_awaited(&recording)),
         "the song pressed to download was waited on to play"
@@ -259,7 +259,7 @@ fn a_right_press_on_a_missing_song_already_wanted_offers_to_stop_wanting_it(
     driven.right_click(title);
 
     assert_eq!(
-        driven.read(|root, _| root.menu.as_ref().map(Menu::labels)),
+        driven.read(|root, cx| root.menu.read(cx).opened().map(Menu::labels)),
         Some(vec![
             "Stop wanting this track".to_owned(),
             String::new(),

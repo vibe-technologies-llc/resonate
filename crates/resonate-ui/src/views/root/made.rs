@@ -38,6 +38,7 @@ use crate::{
         listening_view::ListeningView,
         listing::{self},
         matching::MatchSheet,
+        menu::{ContextMenu, ReadForAMenu},
         missing::MissingPane,
         part::Parts,
         party::PartyPane,
@@ -212,8 +213,6 @@ impl RootView {
 
         window.focus(&focus, cx);
 
-        let menu_focus = cx.focus_handle();
-
         let search = cx.new(|cx| {
             Field::new(words::root::search_placeholder, window, cx)
                 .catching(|text| is_a_followed_link(text) || is_an_invitation(text))
@@ -335,6 +334,14 @@ impl RootView {
         })
         .detach();
 
+        let menu = cx.new(|cx| ContextMenu::new(library.clone(), cx));
+
+        cx.observe(&menu, |_, _, cx| cx.notify()).detach();
+        cx.subscribe(&menu, |this, _, ReadForAMenu(opening), cx| {
+            this.open_what_was_read(opening, cx);
+        })
+        .detach();
+
         let matching = cx.new(|cx| MatchSheet::new(library.clone(), focus.clone(), window, cx));
 
         cx.observe(&matching, |_, _, cx| cx.notify()).detach();
@@ -390,7 +397,7 @@ impl RootView {
             titled: None,
             landing_on: None,
             under_the_pointer: None,
-            menu: None,
+            menu,
             record: None,
             arranged_as,
             creeping: None,
@@ -398,14 +405,12 @@ impl RootView {
             listing_whole: Task::ready(()),
             magnified: None,
             pointer_inside: true,
-            beneath_closes: Task::ready(()),
             drawn_at: SystemTime::now(),
             scale: Scale::ONE,
             resolved: RefCell::new(None),
             shown_cover: RefCell::new(None),
             handovers: RefCell::default(),
             focus,
-            menu_focus,
             parts: Parts::of(&cx.entity(), cx),
             window_scrolls: WindowScrolls {
                 sidebar: ScrollHandle::new(),
@@ -457,8 +462,6 @@ impl RootView {
                 bookmark_name,
                 search,
             },
-            synced_read: None,
-            marks_read: None,
             social: cx.new(|_| Social::default()),
             shows: Shows {
                 artist: ArtistShows::default(),

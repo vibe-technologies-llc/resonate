@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{AnyElement, Context, MouseButton, Pixels, Point, Window, prelude::*, px};
+use gpui::{AnyElement, App, Context, MouseButton, Pixels, Point, Window, prelude::*, px};
 use resonate_core::{Frames, SampleRate, TrackId};
 use resonate_engine::{Command, LoopEdit, LoopEnd, Nudged, Placement, QueueItem, TrackState};
 use resonate_library::{Bookmark, BookmarkId, Library, Track};
@@ -257,11 +257,8 @@ impl RootView {
         self.send(Command::Next, cx);
     }
 
-    pub(crate) fn marks_held(&self, track: TrackId) -> Option<Arc<Marks>> {
-        self.marks_read
-            .as_ref()
-            .filter(|(held, _)| *held == track)
-            .map(|(_, marks)| Arc::clone(marks))
+    pub(crate) fn marks_held(&self, track: TrackId, cx: &App) -> Option<Arc<Marks>> {
+        self.menu.read(cx).marks_of(track)
     }
 
     pub(crate) fn seek_rail_menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) -> Menu {
@@ -455,7 +452,13 @@ mod tests {
     };
 
     fn offered(driven: &mut Driven) -> Vec<String> {
-        driven.read(|root, _| root.menu.as_ref().map(Menu::labels).unwrap_or_default())
+        driven.read(|root, cx| {
+            root.menu
+                .read(cx)
+                .opened()
+                .map(Menu::labels)
+                .unwrap_or_default()
+        })
     }
 
     fn named(prefix: &str, id: usize) -> &'static str {
@@ -474,13 +477,14 @@ mod tests {
     }
 
     fn press(driven: &mut Driven, label: &str) {
-        let offered = driven.read(|root, _| root.menu.as_ref()?.offering(label));
+        let offered = driven.read(|root, cx| root.menu.read(cx).opened()?.offering(label));
 
         pressed(driven, offered);
     }
 
     fn press_under(driven: &mut Driven, nest: &str, label: &str) {
-        let offered = driven.read(|root, _| root.menu.as_ref()?.offering_under(nest, label));
+        let offered =
+            driven.read(|root, cx| root.menu.read(cx).opened()?.offering_under(nest, label));
 
         pressed(driven, offered);
     }
@@ -563,7 +567,7 @@ mod tests {
 
         driven.play(&[song]);
         driven.right_click("playing-title");
-        driven.until(|root, _| root.menu.is_some());
+        driven.until(|root, cx| root.menu_is_open(cx));
         press(&mut driven, words::looping::bookmark_this_moment());
         driven.until(|_, _| {
             library
@@ -575,7 +579,7 @@ mod tests {
         let label = named_at(kept[0].at, None);
 
         driven.right_click("playing-title");
-        driven.until(|root, _| root.menu.is_some());
+        driven.until(|root, cx| root.menu_is_open(cx));
 
         let listed = offered(&mut driven);
 
@@ -585,7 +589,7 @@ mod tests {
             &label,
         );
         driven.right_click("playing-title");
-        driven.until(|root, _| root.menu.is_some());
+        driven.until(|root, cx| root.menu_is_open(cx));
         press_under(&mut driven, words::looping::forget_a_bookmark(), &label);
         driven.until(|_, _| {
             library
@@ -602,7 +606,7 @@ mod tests {
 
     fn name_it(driven: &mut Driven, label: &str, typed: &str) {
         driven.right_click("playing-title");
-        driven.until(|root, _| root.menu.is_some());
+        driven.until(|root, cx| root.menu_is_open(cx));
         press_under(driven, words::looping::name_a_bookmark(), label);
         driven.until(|root, _| root.naming_a_bookmark.is_some());
         match typed.is_empty() {
@@ -638,7 +642,7 @@ mod tests {
 
         driven.play(&[song]);
         driven.right_click("playing-title");
-        driven.until(|root, _| root.menu.is_some());
+        driven.until(|root, cx| root.menu_is_open(cx));
         press(&mut driven, words::looping::bookmark_this_moment());
         driven.until(|_, _| {
             library
@@ -656,7 +660,7 @@ mod tests {
         let first = held_name(&library, track);
 
         driven.right_click("playing-title");
-        driven.until(|root, _| root.menu.is_some());
+        driven.until(|root, cx| root.menu_is_open(cx));
 
         let listed_named = offered(&mut driven);
 
@@ -675,7 +679,7 @@ mod tests {
         let cleared = held_name(&library, track);
 
         driven.right_click("playing-title");
-        driven.until(|root, _| root.menu.is_some());
+        driven.until(|root, cx| root.menu_is_open(cx));
 
         let listed_cleared = offered(&mut driven);
 

@@ -2342,12 +2342,7 @@ fn synced_entries(menu: Menu, id: PlaylistId, this: &RootView, cx: &App) -> Menu
     let Some(syncing) = cx.global::<ResonateApp>().syncing.clone() else {
         return menu;
     };
-    let Some(synced) = this
-        .synced_read
-        .as_ref()
-        .filter(|(read, _)| *read == id)
-        .map(|(_, synced)| synced.clone())
-    else {
+    let Some(synced) = this.menu.read(cx).synced_of(id) else {
         return menu.awaiting_what_is_synced_of(id);
     };
     let kept = synced.kept;
