@@ -46,7 +46,7 @@ func weaveSwiftMix(tracks: [Track], suggestions: [ExploreSong]) -> [MixListEntry
 extension ExplorePlaylistKind {
     var symbol: String {
         switch self {
-        case .discoverMix: "sparkles"
+        case .discoverMix: "safari"
         case .beyondArtist: "music.mic"
         case .genreDiscovery: "guitars"
         case .favouritesExpansion: "heart.fill"
@@ -126,7 +126,7 @@ struct ExplorePlaylistsSection: View {
                     failure
                 }
             } else {
-                ProgressView("explore.loading")
+                ExploreLoading()
             }
         }
         .task(id: request) {
@@ -152,37 +152,51 @@ struct ExplorePlaylistsSection: View {
     }
 }
 
+struct ExploreLoading: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            ProgressView().accessibilityHidden(true)
+            Text("explore.loading").foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct ExploreArtwork: View {
+    let playlist: ExplorePlaylist
+    let corner: CGFloat
+
+    var body: some View {
+        let covers = playlist.covers
+        MosaicArtwork(count: covers.count, mark: playlist.kind.symbol, name: playlist.name, corner: corner) { at, edge in
+            ServedCoverView(uri: covers[at].uri, cover: covers[at].cover, edge: edge, corner: 0)
+        }
+    }
+}
+
 private struct ExplorePlaylistCard: View {
+    private static let corner: CGFloat = 10
+
     let playlist: ExplorePlaylist
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 8) {
-                ZStack(alignment: .bottomLeading) {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.cardGround)
-                        .aspectRatio(1, contentMode: .fit)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: playlist.kind.symbol)
-                            .font(.title2)
-                            .foregroundStyle(.tint)
-                            .accessibilityHidden(true)
-                        Spacer(minLength: 0)
-                        Text(playlist.name)
-                            .font(.headline)
-                            .lineLimit(2)
-                    }
-                    .padding(14)
+                ExploreArtwork(playlist: playlist, corner: Self.corner)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(playlist.name).font(.subheadline.weight(.semibold)).titleLines()
+                    Text(playlist.detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .titleLines(2)
                 }
-                Text(playlist.detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("mix.open.hint")
     }
 }
 
@@ -195,69 +209,13 @@ struct ExplorePlaylistView: View {
     @State private var retry = 0
 
     var body: some View {
-        let downloads = library.features.downloads
         Group {
             if let playlist {
-                List {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(playlist.name).font(.title2.weight(.bold))
-                        Text(playlist.detail).font(.subheadline).foregroundStyle(.secondary)
-                        HStack(spacing: 12) {
-                            Button("common.play", systemImage: "play.fill") {
-                                library.playServed(playlist.songs.map(\.song.uri), at: 0)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            Button("common.shuffle", systemImage: "shuffle") {
-                                library.shuffleServed(playlist.songs.map(\.song.uri))
-                            }
-                            .buttonStyle(.bordered)
-                            Button("explore.download-all", systemImage: "arrow.down.to.line") {
-                                downloads.enqueue(playlist.songs.map(\.download))
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.bordered)
-                        }
-                        .padding(.top, 4)
-                    }
-                    .listRowBackground(Color.clear)
-                    ForEach(Array(playlist.songs.enumerated()), id: \.element.song.uri) { index, offer in
-                        let song = offer.song
-                        HStack(spacing: 12) {
-                            Button {
-                                library.playServed(playlist.songs.map(\.song.uri), at: index)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(song.title).titleLines()
-                                    if let artist = song.artist {
-                                        Text(artist).font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                    Text(offer.service).font(.caption).foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-                            ExploreDownloadAction(title: song.title, held: downloads.holds(offer.download)) {
-                                downloads.enqueue([offer.download])
-                            }
-                        }
-                        .listRowBackground(Color.clear)
-                    }
-                }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .navigationTitle(playlist.name)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("explore.refresh", systemImage: "arrow.clockwise") { retry += 1 }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) { DownloadsButton() }
-                }
-                .downloadDestinationPrompt()
+                page(playlist)
             } else if loaded {
-                ContentUnavailableView("explore.playlist-gone", systemImage: "sparkles")
+                ContentUnavailableView("explore.playlist-gone", systemImage: "square.stack")
             } else {
-                ProgressView("explore.loading")
+                ExploreLoading()
                     .navigationTitle(fallbackName)
             }
         }
@@ -275,6 +233,61 @@ struct ExplorePlaylistView: View {
                 loaded = true
             }
         }
+    }
+
+    private func page(_ playlist: ExplorePlaylist) -> some View {
+        let downloads = library.features.downloads
+        let uris = playlist.songs.map(\.song.uri)
+        let missing = playlist.songs.map(\.download).filter { !downloads.holds($0) }
+        return List {
+            ServedHeader(
+                title: playlist.name,
+                subtitle: playlist.detail,
+                summary: playlist.summary,
+                playable: !uris.isEmpty,
+                play: { library.playServed(uris, at: 0) },
+                shuffle: { library.shuffleServed(uris) }
+            ) { _ in
+                ExploreArtwork(playlist: playlist, corner: CollectionCover.corner)
+            }
+            ForEach(Array(playlist.songs.enumerated()), id: \.element.song.uri) { index, offer in
+                ServedSongRow(song: offer.song, number: UInt32(index + 1), pictured: true, timed: true, detail: offer.line) {
+                    library.playServed(uris, at: index, shuffle: library.shuffled)
+                } trailing: {
+                    ExploreDownloadAction(title: offer.song.shownTitle, held: downloads.holds(offer.download)) {
+                        downloads.enqueue([offer.download])
+                    }
+                }
+                .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .navigationTitle(playlist.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { DownloadsButton() }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("common.more", systemImage: "ellipsis") {
+                    Section {
+                        Button("served.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                            library.playServedNext(uris)
+                        }
+                        Button("served.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                            library.addServedToQueue(uris)
+                        }
+                    }
+                    Section {
+                        Button("explore.download-all", systemImage: "arrow.down.to.line") {
+                            downloads.enqueue(missing)
+                        }
+                        .disabled(missing.isEmpty)
+                        Button("explore.refresh", systemImage: "arrow.clockwise") { retry += 1 }
+                    }
+                }
+            }
+        }
+        .downloadDestinationPrompt()
     }
 }
 

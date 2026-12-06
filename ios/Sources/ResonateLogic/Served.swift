@@ -156,10 +156,14 @@ extension ServedFound {
 
 public func servedSummary(of songs: [ServedSong]) -> String {
     let lengths = songs.compactMap(\.durationMs)
-    guard !lengths.isEmpty else { return said("counted.songs", songs.count) }
-    let minutes = Int(lengths.reduce(0, +) / 60_000)
+    return servedSummary(songs: songs.count, lengthMs: lengths.isEmpty ? nil : lengths.reduce(0, +))
+}
+
+public func servedSummary(songs count: Int, lengthMs: UInt64?) -> String {
+    guard let lengthMs else { return said("counted.songs", count) }
+    let minutes = Int(lengthMs / 60_000)
     let length = minutes >= 60
         ? said("served.length.hours-minutes", minutes / 60, minutes % 60)
         : said("served.length.minutes", minutes)
-    return "\(said("counted.songs", songs.count)) · \(length)"
+    return "\(said("counted.songs", count)) · \(length)"
 }

@@ -480,7 +480,7 @@ struct MixView: View {
                             if !library.features.online {
                                 Text("explore.offline").foregroundStyle(.secondary).listRowBackground(Color.clear)
                             } else if !mixExploreLoaded {
-                                ProgressView("explore.loading").listRowBackground(Color.clear)
+                                ExploreLoading().listRowBackground(Color.clear)
                             } else if let feed = mixExploreFeed {
                                 if feed.services == 0 {
                                     Text("explore.services").foregroundStyle(.secondary).listRowBackground(Color.clear)

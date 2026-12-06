@@ -2695,8 +2695,22 @@ up, so a slow first album is shown as started.
 
 ### Explore in Suggestions
 
-Suggestions places `ExplorePlaylistsSection` right below the first shelf, opening
-`ExplorePlaylistView` with Play, Shuffle, Download all and Refresh controls. `MixView` offers
+Suggestions places `ExplorePlaylistsSection` right below the first shelf. **An Explore playlist
+reads as a mix's page, and its card as a mix's card**: both draw `ExploreArtwork`, a
+`MosaicArtwork` (generic over its tile, `ArtworkView` for a song held and `ServedCoverView` here) of
+`ExplorePlaylist.covers`, the first four songs of distinct sleeves (a cover, else an album and its
+artist, else the song; `ResonateLogic`'s `Explore.swift`, held by `ExploreTests`), under the kind's
+symbol (`ExplorePlaylistKind.symbol`, never a sparkle). The card is a cover cell at a 10 pt corner
+with the name and detail below. `ExplorePlaylistView` is a `ServedHeader` (generic over its
+artwork as `CollectionHeader` is; a served album or artist is its `place` form) of the mosaic, the
+name, the detail and `ExplorePlaylist.summary` (the count and the playlist's `duration_ms`), Play
+and Shuffle alone beside it, then a `ServedSongRow` a song, numbered by place, with its cover
+(`pictured`), its length at the trailing edge (`timed`), the artist and the service as its second
+line (`ExploreSong.line`) and `ExploreDownloadAction` in its trailing slot (`downloads.holds` its
+held state); the row's swipe and menu are a served song's. The toolbar holds `DownloadsButton` and
+a More menu of Play next, Add to queue, *Download all* (the songs not yet held, disabled once all
+are) and Refresh. Wherever Explore loads, `ExploreLoading` is the spinner leading its words on one
+line (the section, the page, a mix's suggestions). `MixView` offers
 an Include suggestions toggle that weaves `ExploreWovenRow` entries inline via `weaveSwiftMix`
 and loads blended queues through `playMixed`. Now Playing and `QueueRow` show
 `ExploreDownloadButton` for remembered streamed suggestions, and the queue header offers

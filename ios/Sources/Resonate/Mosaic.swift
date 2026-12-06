@@ -1,18 +1,27 @@
 import ResonateNative
 import SwiftUI
 
-struct MosaicArtwork: View {
-    private static let tilesASide = 2
-    private static let markShare: CGFloat = 0.2
-    private static let nameShare: CGFloat = 0.1
-    private static let insetShare: CGFloat = 0.09
-    private static let letteredFrom: CGFloat = 100
-    private static let nameLines = 3
+struct MosaicArtwork<Tile: View>: View {
+    private static var tilesASide: Int { 2 }
+    private static var markShare: CGFloat { 0.2 }
+    private static var nameShare: CGFloat { 0.1 }
+    private static var insetShare: CGFloat { 0.09 }
+    private static var letteredFrom: CGFloat { 100 }
+    private static var nameLines: Int { 3 }
 
-    let covers: [Track]
+    let count: Int
     let mark: String
     let name: String
-    var corner: CGFloat = 12
+    let corner: CGFloat
+    let tile: (Int, CGFloat) -> Tile
+
+    init(count: Int, mark: String, name: String, corner: CGFloat = 12, tile: @escaping (Int, CGFloat) -> Tile) {
+        self.count = count
+        self.mark = mark
+        self.name = name
+        self.corner = corner
+        self.tile = tile
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -26,25 +35,25 @@ struct MosaicArtwork: View {
 
     @ViewBuilder
     private func drawn(side: CGFloat) -> some View {
-        switch covers.count {
+        switch count {
         case 0:
             lettered(side: side)
         case 1:
-            ArtworkView(track: covers[0], corner: 0)
+            tile(0, side)
                 .frame(width: side, height: side)
         default:
-            let tile = side / CGFloat(Self.tilesASide)
+            let edge = side / CGFloat(Self.tilesASide)
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 ForEach(0..<Self.tilesASide, id: \.self) { row in
                     GridRow {
                         ForEach(0..<Self.tilesASide, id: \.self) { column in
                             let at = row * Self.tilesASide + column
-                            if at < covers.count {
-                                ArtworkView(track: covers[at], corner: 0).frame(width: tile, height: tile)
+                            if at < count {
+                                tile(at, edge).frame(width: edge, height: edge)
                             } else {
                                 Rectangle()
                                     .fill(at.isMultiple(of: 2) ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.quinary))
-                                    .frame(width: tile, height: tile)
+                                    .frame(width: edge, height: edge)
                             }
                         }
                     }
@@ -73,5 +82,13 @@ struct MosaicArtwork: View {
         .padding(side * Self.insetShare)
         .frame(width: side, height: side, alignment: .topLeading)
         .background(.quaternary)
+    }
+}
+
+extension MosaicArtwork where Tile == ArtworkView {
+    init(covers: [Track], mark: String, name: String, corner: CGFloat = 12) {
+        self.init(count: covers.count, mark: mark, name: name, corner: corner) { at, _ in
+            ArtworkView(track: covers[at], corner: 0)
+        }
     }
 }
