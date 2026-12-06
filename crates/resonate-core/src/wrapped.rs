@@ -293,6 +293,21 @@ pub fn year_worth_showing(years_heard: &[i64], today: CivilDate) -> Option<i64> 
     })
 }
 
+pub fn reminder_due(today: CivilDate, reminded: Option<i64>) -> Option<i64> {
+    let unreminded = reminded.is_none_or(|reminded| reminded < today.year);
+
+    (today.month == DECEMBER && unreminded).then_some(today.year)
+}
+
+pub fn year_to_remind_of(
+    years_heard: &[i64],
+    today: CivilDate,
+    reminded: Option<i64>,
+) -> Option<i64> {
+    reminder_due(today, reminded)
+        .filter(|year| year_worth_showing(years_heard, today) == Some(*year))
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct YearReview {
     pub year: i64,
@@ -938,6 +953,50 @@ mod tests {
         assert_eq!(year_worth_showing(&[2026], in_june), Some(2026));
         assert_eq!(year_worth_showing(&[2024], in_june), Some(2024));
         assert_eq!(year_worth_showing(&[], in_june), None);
+    }
+
+    #[test]
+    fn the_year_is_recalled_only_in_december_and_only_once_it_was_heard() {
+        let in_november = date(2026, 11, 30);
+        let in_december = date(2026, 12, 1);
+        let on_new_years_eve = date(2026, 12, 31);
+        let in_january = date(2027, 1, 1);
+
+        assert_eq!(year_to_remind_of(&[2026], in_december, None), Some(2026));
+        assert_eq!(
+            year_to_remind_of(&[2026], on_new_years_eve, None),
+            Some(2026)
+        );
+        assert_eq!(year_to_remind_of(&[2026], in_november, None), None);
+        assert_eq!(year_to_remind_of(&[2026], in_january, None), None);
+        assert_eq!(year_to_remind_of(&[2025], in_december, None), None);
+        assert_eq!(year_to_remind_of(&[], in_december, None), None);
+        assert_eq!(year_to_remind_of(&[2030], in_december, None), None);
+    }
+
+    #[test]
+    fn a_year_already_recalled_is_never_recalled_again_and_a_later_one_still_is() {
+        let in_december = date(2026, 12, 6);
+        let a_year_on = date(2027, 12, 6);
+
+        assert_eq!(year_to_remind_of(&[2026], in_december, Some(2026)), None);
+        assert_eq!(year_to_remind_of(&[2026], in_december, Some(2027)), None);
+        assert_eq!(
+            year_to_remind_of(&[2026], in_december, Some(2025)),
+            Some(2026)
+        );
+        assert_eq!(
+            year_to_remind_of(&[2026, 2027], a_year_on, Some(2026)),
+            Some(2027)
+        );
+    }
+
+    #[test]
+    fn a_reminder_is_due_before_the_catalog_is_read_only_where_one_could_be_shown() {
+        assert_eq!(reminder_due(date(2026, 12, 6), None), Some(2026));
+        assert_eq!(reminder_due(date(2026, 12, 6), Some(2025)), Some(2026));
+        assert_eq!(reminder_due(date(2026, 12, 6), Some(2026)), None);
+        assert_eq!(reminder_due(date(2026, 6, 6), None), None);
     }
 
     #[test]

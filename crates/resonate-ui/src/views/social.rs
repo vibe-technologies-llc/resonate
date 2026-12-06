@@ -10,6 +10,7 @@ use crate::{
 pub(crate) struct Social {
     pub(crate) wrapped: Option<Deck>,
     pub(crate) reading_wrapped: Option<Task<()>>,
+    pub(crate) reminding: Option<Task<()>>,
     pub(crate) sharing: Option<Sharing>,
     pub(crate) shared_lists: Vec<(PlaylistId, bool)>,
     pub(crate) reading_the_shares: Option<Task<()>>,

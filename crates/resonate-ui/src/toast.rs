@@ -1,8 +1,9 @@
 use std::{collections::VecDeque, time::Duration};
 
 use gpui::{
-    Animation, AnimationElement, AnimationExt, App, Context, Div, FocusHandle, Global, Pixels,
-    SharedString, Task, Window, div, ease_in_out, ease_out_quint, prelude::*, px, rgb,
+    Animation, AnimationElement, AnimationExt, App, ClickEvent, Context, Div, FocusHandle, Global,
+    Pixels, SharedString, Stateful, Task, Window, div, ease_in_out, ease_out_quint, prelude::*, px,
+    rgb,
 };
 use resonate_engine::{Cause, CommandKind};
 
@@ -25,6 +26,8 @@ const LINGER_AT_LEAST: Duration = Duration::from_secs(6);
 
 const TROUBLE_LINGERS_AT_LEAST: Duration = Duration::from_secs(10);
 
+const AN_OFFER_LINGERS_AT_LEAST: Duration = Duration::from_secs(12);
+
 const LINGER_IN_A_BURST_AT_LEAST: Duration = Duration::from_secs(2);
 
 const READING_A_WORD: Duration = Duration::from_millis(500);
@@ -41,6 +44,8 @@ const WIDEST: Pixels = px(520.0);
 
 const ABOVE_ANOTHER_PILL: f32 = 44.0;
 
+const OFFER: &str = "toast-offer";
+
 #[derive(Default)]
 pub(crate) struct Toaster {
     showing: Option<Toast>,
@@ -53,6 +58,31 @@ pub(crate) struct Toaster {
 
 impl Global for Toaster {}
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Offer {
+    Wrapped { year: i64 },
+}
+
+impl Offer {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Wrapped { .. } => words::toast::open_wrapped(),
+        }
+    }
+
+    fn hint(self) -> &'static str {
+        match self {
+            Self::Wrapped { .. } => words::toast::open_wrapped_hint(),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Offered {
+    offer: Offer,
+    focus: FocusHandle,
+}
+
 #[derive(Clone)]
 struct Toast {
     notice: Notice,
@@ -61,6 +91,7 @@ struct Toast {
     leaving: bool,
     lingered: Duration,
     focus: Option<FocusHandle>,
+    offered: Option<Offered>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,11 +106,22 @@ enum Lingering {
 struct Waiting {
     notice: Notice,
     times: u32,
+    offer: Option<Offer>,
 }
 
 impl Waiting {
     const fn once(notice: Notice) -> Self {
-        Self { notice, times: 1 }
+        Self {
+            notice,
+            times: 1,
+            offer: None,
+        }
+    }
+}
+
+impl From<Notice> for Waiting {
+    fn from(notice: Notice) -> Self {
+        Self::once(notice)
     }
 }
 
@@ -100,7 +142,9 @@ impl Toaster {
                     return Lingering::Held;
                 }
                 toast.lingered += LINGERS_IN_STEPS_OF;
-                if toast.lingered >= lingers(&toast.notice, others_wait) {
+
+                let offer = toast.offered.as_ref().map(|offered| offered.offer);
+                if toast.lingered >= lingers(&toast.notice, offer, others_wait) {
                     Lingering::Over
                 } else {
                     Lingering::Free
@@ -133,20 +177,36 @@ impl Toaster {
 }
 
 pub(crate) fn tell(notice: Notice, cx: &mut App) {
+    told(Waiting::once(notice), cx);
+}
+
+pub(crate) fn offer(notice: Notice, offer: Offer, cx: &mut App) {
+    told(
+        Waiting {
+            offer: Some(offer),
+            ..Waiting::once(notice)
+        },
+        cx,
+    );
+}
+
+fn told(arriving: Waiting, cx: &mut App) {
     let toaster = cx.default_global::<Toaster>();
 
-    if toaster.counts_a_repeat_of(&notice) {
+    if toaster.counts_a_repeat_of(&arriving.notice) {
         cx.refresh_windows();
         return;
     }
     if toaster.showing.is_none() {
-        show(Waiting::once(notice), cx);
+        show(arriving, cx);
         return;
     }
-    wait(&mut toaster.waiting, notice);
+    wait(&mut toaster.waiting, arriving);
 }
 
-fn wait(waiting: &mut VecDeque<Waiting>, notice: Notice) {
+fn wait(waiting: &mut VecDeque<Waiting>, arriving: impl Into<Waiting>) {
+    let arriving = arriving.into();
+
     if waiting.len() >= WAITING_AT_MOST {
         let makes_room = waiting
             .iter()
@@ -155,23 +215,24 @@ fn wait(waiting: &mut VecDeque<Waiting>, notice: Notice) {
             Some(at) => {
                 waiting.remove(at);
             }
-            None if notice.tone() != Tone::Trouble => return,
+            None if arriving.notice.tone() != Tone::Trouble => return,
             None => {}
         }
     }
-    waiting.push_back(Waiting::once(notice));
+    waiting.push_back(arriving);
 }
 
 fn reading_time(text: &str) -> Duration {
     READING_A_WORD * u32::try_from(text.split_whitespace().count()).unwrap_or(u32::MAX)
 }
 
-fn lingers(notice: &Notice, others_wait: bool) -> Duration {
+fn lingers(notice: &Notice, offer: Option<Offer>, others_wait: bool) -> Duration {
     let reading = reading_time(notice.text());
-    match (notice.tone(), others_wait) {
-        (Tone::Trouble, false) => TROUBLE_LINGERS_AT_LEAST.max(reading),
-        (_, false) => LINGER_AT_LEAST.max(reading),
-        (_, true) => LINGER_IN_A_BURST_AT_LEAST.max(reading),
+    match (notice.tone(), offer, others_wait) {
+        (_, Some(_), _) => AN_OFFER_LINGERS_AT_LEAST.max(reading),
+        (Tone::Trouble, None, false) => TROUBLE_LINGERS_AT_LEAST.max(reading),
+        (_, None, false) => LINGER_AT_LEAST.max(reading),
+        (_, None, true) => LINGER_IN_A_BURST_AT_LEAST.max(reading),
     }
 }
 
@@ -185,13 +246,26 @@ pub(crate) fn showing_text(cx: &App) -> Option<String> {
     Some(said_with_its_count(&toast.notice, toast.times))
 }
 
+#[cfg(test)]
+pub(crate) fn offers(cx: &App) -> Option<Offer> {
+    let toast = cx.try_global::<Toaster>()?.showing.as_ref()?;
+    toast.offered.as_ref().map(|offered| offered.offer)
+}
+
 pub(crate) fn is_showing(cx: &App) -> bool {
     cx.try_global::<Toaster>()
         .and_then(|toaster| toaster.showing.as_ref())
         .is_some_and(|toast| !toast.leaving)
 }
 
-fn show(Waiting { notice, times }: Waiting, cx: &mut App) {
+fn show(
+    Waiting {
+        notice,
+        times,
+        offer,
+    }: Waiting,
+    cx: &mut App,
+) {
     let serial = cx.default_global::<Toaster>().told + 1;
     let fading = Some(cx.spawn(async move |cx| {
         loop {
@@ -207,6 +281,10 @@ fn show(Waiting { notice, times }: Waiting, cx: &mut App) {
         }
     }));
     let focus = Some(cx.focus_handle().tab_stop(true));
+    let offered = offer.map(|offer| Offered {
+        offer,
+        focus: cx.focus_handle().tab_stop(true),
+    });
 
     let toaster = cx.default_global::<Toaster>();
 
@@ -220,6 +298,7 @@ fn show(Waiting { notice, times }: Waiting, cx: &mut App) {
         leaving: false,
         lingered: Duration::ZERO,
         focus,
+        offered,
     });
     toaster.fading = fading;
 }
@@ -263,8 +342,9 @@ pub(crate) fn drawn(
     let toast = toaster.showing.clone()?;
     let focused = toast
         .focus
-        .as_ref()
-        .is_some_and(|focus| focus.is_focused(window));
+        .iter()
+        .chain(toast.offered.as_ref().map(|offered| &offered.focus))
+        .any(|focus| focus.is_focused(window));
 
     if toaster.focused != focused {
         cx.default_global::<Toaster>().focused = focused;
@@ -319,7 +399,10 @@ pub(crate) fn drawn(
                         .text_size(px(theme::text_sm()))
                         .text_color(rgb(theme::text()))
                         .child(said),
-                ),
+                )
+                .when_some(toast.offered, |pill, offered| {
+                    pill.child(offer_drawn(offered, cx))
+                }),
         );
 
     Some(if toast.leaving {
@@ -343,6 +426,22 @@ pub(crate) fn drawn(
             },
         )
     })
+}
+
+fn offer_drawn(Offered { offer, focus }: Offered, cx: &mut Context<RootView>) -> Stateful<Div> {
+    kit::button(OFFER, None, offer.label(), offer.hint(), kit::Tone::Primary)
+        .track_focus(&focus)
+        .key_context(CONTROL_CONTEXT)
+        .on_action(cx.listener(move |root, _: &PressControl, _, cx| {
+            cx.stop_propagation();
+            root.take_the_offer(offer, cx);
+        }))
+        .on_click(cx.listener(move |root, click: &ClickEvent, _, cx| {
+            cx.stop_propagation();
+            if focus::by_the_pointer(click) {
+                root.take_the_offer(offer, cx);
+            }
+        }))
 }
 
 pub(crate) fn could_not(doing: &str, error: &resonate_library::Error) -> Notice {
@@ -495,6 +594,7 @@ mod tests {
                 leaving: false,
                 lingered: Duration::ZERO,
                 focus: None,
+                offered: None,
             }),
             ..Toaster::default()
         }
@@ -580,9 +680,9 @@ mod tests {
     fn a_trouble_lingers_longer_than_a_plain_notice_yet_never_stays() {
         let failed = trouble("Couldn't read a cover");
 
-        assert_eq!(lingers(&failed, false), TROUBLE_LINGERS_AT_LEAST);
+        assert_eq!(lingers(&failed, None, false), TROUBLE_LINGERS_AT_LEAST);
         assert!(TROUBLE_LINGERS_AT_LEAST > LINGER_AT_LEAST);
-        assert_eq!(lingers(&failed, true), LINGER_IN_A_BURST_AT_LEAST);
+        assert_eq!(lingers(&failed, None, true), LINGER_IN_A_BURST_AT_LEAST);
     }
 
     fn steps_until_over(toaster: &mut Toaster) -> u32 {
@@ -646,11 +746,21 @@ mod tests {
     }
 
     #[test]
+    fn an_offer_stands_long_enough_to_be_taken_even_where_others_wait() {
+        let ready = noted("Your 2026 in Resonate Wrapped is ready");
+        let wrapped = Some(Offer::Wrapped { year: 2026 });
+
+        assert_eq!(lingers(&ready, wrapped, false), AN_OFFER_LINGERS_AT_LEAST);
+        assert_eq!(lingers(&ready, wrapped, true), AN_OFFER_LINGERS_AT_LEAST);
+        assert!(lingers(&ready, wrapped, false) > lingers(&ready, None, false));
+    }
+
+    #[test]
     fn a_plain_notice_lingers_a_while_and_less_in_a_burst() {
         let short = noted("Scan finished");
 
-        assert_eq!(lingers(&short, false), LINGER_AT_LEAST);
-        assert_eq!(lingers(&short, true), LINGER_IN_A_BURST_AT_LEAST);
+        assert_eq!(lingers(&short, None, false), LINGER_AT_LEAST);
+        assert_eq!(lingers(&short, None, true), LINGER_IN_A_BURST_AT_LEAST);
     }
 
     #[test]
@@ -661,9 +771,9 @@ mod tests {
         );
         let words = long.text().split_whitespace().count() as u32;
 
-        assert_eq!(lingers(&long, false), READING_A_WORD * words);
+        assert_eq!(lingers(&long, None, false), READING_A_WORD * words);
         assert!(READING_A_WORD * words > LINGER_AT_LEAST);
-        assert_eq!(lingers(&long, true), READING_A_WORD * words);
+        assert_eq!(lingers(&long, None, true), READING_A_WORD * words);
     }
 
     #[test]

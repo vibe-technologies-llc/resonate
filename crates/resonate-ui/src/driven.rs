@@ -591,6 +591,7 @@ impl Driven {
                 updates: None,
                 check_for_updates: false,
                 update_dismissed: None,
+                wrapped_reminded: None,
                 sourcing: Sourcing {
                     inbox: None,
                     register,

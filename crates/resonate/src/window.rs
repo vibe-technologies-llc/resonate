@@ -370,6 +370,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             updates: updates_checked(&config),
             check_for_updates: config.is_on(Switch::CheckForUpdates),
             update_dismissed: config.update_dismissed.clone(),
+            wrapped_reminded: config.wrapped_reminded,
             keys: config.keys.clone(),
         },
         config.appearance_where_the_desktop_asks(desktop.more_contrast),

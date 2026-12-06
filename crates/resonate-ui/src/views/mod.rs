@@ -55,6 +55,7 @@ pub(crate) mod transport;
 mod typing;
 pub(crate) mod visualiser;
 pub(crate) mod wrapped;
+mod wrapped_reminder;
 pub(crate) mod zones;
 
 pub use crate::views::root::{Pane, RootView};

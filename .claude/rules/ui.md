@@ -1782,7 +1782,13 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `default_global` queues a notice to the global's observers on every call and `RootView` observes the
   `Toaster`, so a write each frame redrew the window forever while a toast stood. A `Notice` is `Trouble`,
   `Done` or `Noted`; the tone is the pill's icon (alert in the failure colour, tick in green, info mark
-  in the accent). `EqualiserModel` sets its notice where it holds no `cx`: an outbox `RootView` drains
+  in the accent). **A toast may carry one `Offer`, a press beside its words** (`toast::offer`; the only one is
+  `Offer::Wrapped`): a primary `kit::button` (`toast-offer`) with its own focus handle, in the tab order
+  after the pill, whose press or `PressControl` calls `RootView::take_the_offer` and stops there, so the
+  pill's own click (dismiss) is not also taken; its focus holds the toast as the pill's does. An
+  offering toast lingers `AN_OFFER_LINGERS_AT_LEAST` (12 s) whether or not others wait, since it is
+  there to be acted on, and still goes
+  (`an_offer_stands_long_enough_to_be_taken_even_where_others_wait`). `EqualiserModel` sets its notice where it holds no `cx`: an outbox `RootView` drains
   (`take_notice`). One line stays in place, belonging to its control: the Library card's refusal of a
   typed layout field. **A finished pass is a toast too, never a line left standing**: a scan, organise,
   retag, vault import and inbox poll draw counts in their group only while running (`stats`,
@@ -2141,7 +2147,28 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   and ids, which `play_all` and `shuffle_all` press too). The heading offers these actions only when
   it lists songs (`favourites_play_from_the_first_song_shown_in_order_and_shuffle_queues_them_all`,
   `an_empty_favourites_offers_no_track_actions`).
-- **Resonate Wrapped is a sheet over the pane, offered from the Statistics heading and never unasked.** `views/wrapped.rs`: `open_wrapped` reads on the background executor and sets `Social::wrapped`, a `Deck` (the years heard, the review, its slides, the slide shown); `Sheet::Wrapped` keeps the focus, escape closes it, and the plain arrows, which are the seek keys, turn the slide (`turn_the_slide`) because a sheet in front holds them back from the transport. A slide fades in over `HANDS_OVER`, keyed by its place; there is no auto-advance. **The deck is centred over the scrim at one height whatever the slide** (`kit::over_a_scrim`): a stage of `theme::wrapped_stage()` (380, the tallest slide, five ranked rows under a headline and detail) holds each slide centred in it, so the card and its controls stay put as the slides turn and none floats in an empty box; past the window's `DECK_HEIGHT_AT_MOST` the stage gives way and the slide scrolls. The card is the plain sheet, no wash or gradient under it. The head is a progress segment a slide, lit to the one shown (spoken as *n of m*, `slide_of(at, count)`), the figure and a close mark; a `kit::rule` and the foot close it: the years, *Copy* and *Save card*, a hairline, then *Back* and *Next* (primary) together, *Next* becoming *Done* on the last slide. A slide with no rows or bars is centred and draws its headline at `text_lyric`; the eyebrow is in the accent, and the first ranked row is washed in it. The opening slide draws the year's plays, songs, artists, albums and days as one `kit::ledger` of five cells (`tallies_drawn`) in place of its detail line. Each row and bar is a list item saying what it shows. *Copy* takes `YearReview::summary`; *Save card* writes `wrapped_card.rs`'s picture, an SVG written by hand in the worn palette and drawn by `resvg` on the background executor with the system's fonts (`the_arrows_turn_the_slides_and_escape_closes_the_deck_leaving_the_pane_alone`, `a_name_written_on_the_card_cannot_break_out_of_the_drawing`).
+- **Resonate Wrapped is a sheet over the pane, offered from the Statistics heading and recalled unasked once a year, in December.** `views/wrapped.rs`: `open_wrapped` reads on the background executor and sets `Social::wrapped`, a `Deck` (the years heard, the review, its slides, the slide shown); `Sheet::Wrapped` keeps the focus, escape closes it, and the plain arrows, which are the seek keys, turn the slide (`turn_the_slide`) because a sheet in front holds them back from the transport. A slide fades in over `HANDS_OVER`, keyed by its place; there is no auto-advance. **The deck is centred over the scrim at one height whatever the slide** (`kit::over_a_scrim`): a stage of `theme::wrapped_stage()` (380, the tallest slide, five ranked rows under a headline and detail) holds each slide centred in it, so the card and its controls stay put as the slides turn and none floats in an empty box; past the window's `DECK_HEIGHT_AT_MOST` the stage gives way and the slide scrolls. The card is the plain sheet, no wash or gradient under it. The head is a progress segment a slide, lit to the one shown (spoken as *n of m*, `slide_of(at, count)`), the figure and a close mark; a `kit::rule` and the foot close it: the years, *Copy* and *Save card*, a hairline, then *Back* and *Next* (primary) together, *Next* becoming *Done* on the last slide. A slide with no rows or bars is centred and draws its headline at `text_lyric`; the eyebrow is in the accent, and the first ranked row is washed in it. The opening slide draws the year's plays, songs, artists, albums and days as one `kit::ledger` of five cells (`tallies_drawn`) in place of its detail line. Each row and bar is a list item saying what it shows. *Copy* takes `YearReview::summary`; *Save card* writes `wrapped_card.rs`'s picture, an SVG written by hand in the worn palette and drawn by `resvg` on the background executor with the system's fonts (`the_arrows_turn_the_slides_and_escape_closes_the_deck_leaving_the_pane_alone`, `a_name_written_on_the_card_cannot_break_out_of_the_drawing`).
+- **Wrapped is recalled once in December, as a toast offering it.** `views/wrapped_reminder.rs`: `run` calls
+  `RootView::remind_of_wrapped` with the local date as the window is made (a `Driven` window recalls nothing
+  unless a test calls it with its own date). `resonate_core::wrapped::reminder_due` (December, and a year
+  after `ResonateApp::wrapped_reminded`) decides whether to read at all, so the other eleven months ask
+  the catalog nothing; past `REMINDED_AFTER` (5 s, never over the first frame) `years_heard` is read on
+  the background executor and `year_to_remind_of` keeps the year only where `year_worth_showing` opens
+  the deck on this year, so a catalog with no listen this year stays quiet. The task (`Social::reminding`)
+  then waits, a second at a time, for a quiet moment: the window in front, no toast standing and no
+  sheet in front, so it never lands on another notice told as the window opens. Then
+  `wrapped-reminded` is written (`Setting::WrappedReminded`, a key the window writes, as
+  `update-dismissed` is; `binary.md`) and the toast is told, so a reminder seen is never told again,
+  whether taken, dismissed or let go; where the deck already stands open on that year the year is
+  written and no toast told (open on another year, it is a sheet in front, waited out). The toast (`toast::offer`, *Your 2026 in Resonate Wrapped is ready*) carries an
+  `Offer::Wrapped` whose *Open Wrapped* button calls `RootView::take_the_offer`, which dismisses it and
+  opens the deck on that year (`open_wrapped_on`)
+  (`the_year_is_offered_once_in_december_and_its_offer_opens_the_deck_on_it`,
+  `a_year_once_reminded_is_not_offered_again`, `nothing_is_offered_outside_december`,
+  `a_catalog_with_nothing_heard_this_year_is_left_quiet_in_december`; the decision itself is core's,
+  `the_year_is_recalled_only_in_december_and_only_once_it_was_heard`,
+  `a_year_already_recalled_is_never_recalled_again_and_a_later_one_still_is`). There is no switch to
+  turn it off: it asks once a year and writes that it did.
 - **The Statistics pane reads top down from one figure to the rankings** (`views/statistics.rs`):
   *Time listened* and its pace over every day the window spans (`the_pace_of`) set on the page at
   `text_lyric`, no card and no gradient under it, beside four counts; the number ones with their

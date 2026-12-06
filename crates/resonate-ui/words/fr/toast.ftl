@@ -61,3 +61,5 @@ nothing-to-compare = On ne peut pas distinguer les deux côtés de l’examen d�
 loop-too-short = Une boucle doit durer au moins un dixième de seconde.
 no-loop = Il n’y a pas de boucle à déplacer.
 stopped-arriving = « { $title } » s’est arrêté : son téléchargement a échoué en cours de route
+open-wrapped = Ouvrir Wrapped
+open-wrapped-hint = Ouvrir votre année dans Resonate Wrapped

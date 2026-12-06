@@ -432,6 +432,7 @@ impl Config {
                 });
             }
             Valued::UpdateDismissed => config.update_dismissed = given(at.string(value)?),
+            Valued::WrappedReminded => config.wrapped_reminded = Some(at.integer(value)?),
             Valued::MinimiseButton => config.minimise_button = Some(at.boolean(value)?),
             Valued::MaximiseButton => config.maximise_button = Some(at.boolean(value)?),
             Valued::ReducedMotion => config.reduced_motion = Some(at.boolean(value)?),

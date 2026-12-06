@@ -359,6 +359,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
             HistoryKept::Days(days) => i64::from(days.get()).into(),
         }),
         Setting::UpdateDismissed(version) => given_or_cleared(version),
+        Setting::WrappedReminded(year) => Some((*year).into()),
         Setting::Discord(on) => Some((*on).into()),
         Setting::DiscordApp(app) => app.map(|app| app.to_string().into()),
         Setting::DiscordShows(shown) => Some(shown.as_str().into()),
@@ -714,6 +715,30 @@ mod tests {
         );
         assert_eq!(cleared.youtube_music_cookies, None);
         assert_eq!(cleared.yt_dlp, None);
+    }
+
+    #[test]
+    fn the_year_wrapped_was_recalled_for_is_kept_beside_a_file_written_before_it() {
+        let folder = env::temp_dir().join(format!("resonate-settings-reminded-{}", process::id()));
+        let path = folder.join("config.toml");
+
+        fs::create_dir_all(&folder).expect("a writable temporary directory");
+        fs::write(&path, "update-dismissed = \"0.9.0\"\n").expect("a writable temporary file");
+
+        let older = config::load(Some(&path)).expect("a file from before the key reads");
+
+        File::at(path.clone(), older.clone())
+            .apply(&[SettingChange::Store(Setting::WrappedReminded(2026))])
+            .expect("a writable temporary directory");
+
+        let kept = config::load(Some(&path)).expect("the file reads back");
+        let written = fs::read_to_string(&path).expect("the file is there");
+        let _ = fs::remove_dir_all(folder);
+
+        assert_eq!(older.wrapped_reminded, None);
+        assert_eq!(kept.wrapped_reminded, Some(2026));
+        assert_eq!(kept.update_dismissed.as_deref(), Some("0.9.0"));
+        assert!(written.contains("wrapped-reminded = 2026"), "{written}");
     }
 
     #[test]

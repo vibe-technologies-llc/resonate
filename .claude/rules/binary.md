@@ -821,6 +821,10 @@ subject.
   `resonate update` asks now whatever the day, writes the same file (`KeptRelease::heard_now`) and prints this build's version
   beside the latest (its page where newer); `online = false` is `OnlineOff`, a build without `online`
   `NoUpdates`.
+- **`wrapped-reminded` is written by the window alone**, as `update-dismissed` is: the year whose
+  Resonate Wrapped it recalled in December (`ui.md`), an integer (`Valued::WrappedReminded`); a file
+  from before it reads as never reminded
+  (`the_year_wrapped_was_recalled_for_is_kept_beside_a_file_written_before_it`).
 - `enrich-after-scan` off leaves the reference to `enrich`, the Library card's *Look up*. `study` off starts no study pool from a lookup. `fetch-lyrics` off asks LRCLIB
   only as a track plays. `identify-by-sound`: `online::fingerprinters` always puts `ByEar` behind
   the AcoustID printer; it answers only while the switch is on (an `Arc<AtomicBool>` shared with it,

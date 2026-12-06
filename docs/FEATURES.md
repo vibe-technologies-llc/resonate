@@ -145,6 +145,10 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   every layout left to right (its `to_taffy` passes no direction)
 
 ## Listening history
+- [S · 0.21.0] The phones never recall Wrapped in December: the desktop window offers the year once,
+  as a toast with *Open Wrapped* (`ui.md`), but Android and iOS reach the deck only where the
+  listener opens it; the decision is core's (`year_to_remind_of`), and each phone needs only where
+  to keep the year reminded and a notice of its own that opens the deck
 
 ## Identification
 - [M · blocked: encoders] The quantiser steps are weighed only on the encoders this machine has

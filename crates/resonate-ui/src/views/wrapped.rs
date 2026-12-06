@@ -117,6 +117,10 @@ impl RootView {
         self.read_wrapped(None, cx);
     }
 
+    pub(crate) fn open_wrapped_on(&mut self, year: i64, cx: &mut Context<Self>) {
+        self.read_wrapped(Some(year), cx);
+    }
+
     pub(crate) fn close_wrapped(&mut self, cx: &mut Context<Self>) {
         self.social.update(cx, |social, _| {
             social.wrapped = None;

@@ -6,7 +6,7 @@ use std::{
     path::PathBuf,
     rc::Rc,
     sync::{Arc, atomic::AtomicBool},
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use ahash::AHashMap;
@@ -16,8 +16,8 @@ use gpui::{
     WindowBounds, WindowDecorations, WindowOptions, actions, px, size,
 };
 use resonate_core::{
-    Appearance, ArtistsDrawn, DesktopLook, FrameSpan, Frames, HeadYaw, MediaLocation, Presence,
-    ScrollbarMode, SpeakerAngle, SpeakerElevation, Spectral, TrackId,
+    Appearance, ArtistsDrawn, Calendar, DesktopLook, FrameSpan, Frames, HeadYaw, MediaLocation,
+    Presence, ScrollbarMode, SpeakerAngle, SpeakerElevation, Spectral, TrackId,
 };
 use resonate_engine::{
     ArtRead, BitRate, Cause, Command, CommandKind, Event, Learnt, MediaInfo, NodeName, Outcome,
@@ -287,6 +287,7 @@ pub struct ResonateApp {
     pub updates: Option<Arc<dyn crate::Updates>>,
     pub check_for_updates: bool,
     pub update_dismissed: Option<String>,
+    pub wrapped_reminded: Option<i64>,
     pub sourcing: Sourcing,
     pub serving: Serving,
     pub listens: Listens,
@@ -1452,6 +1453,7 @@ pub fn run(
             updates: stored.updates.clone(),
             check_for_updates: stored.check_for_updates,
             update_dismissed: stored.update_dismissed.clone(),
+            wrapped_reminded: stored.wrapped_reminded,
             sourcing: lookups.sourcing.clone(),
             serving: lookups.serving.clone(),
             listens: lookups.listens.clone(),
@@ -1503,7 +1505,13 @@ pub fn run(
         let opened = cx.open_window(options, |window, cx| {
             window.set_window_title(WINDOW_TITLE);
             window.on_window_should_close(cx, chrome::closed_by_the_system);
-            cx.new(|cx| RootView::new(window, cx))
+            cx.new(|cx| {
+                let mut root = RootView::new(window, cx);
+                let today = Calendar::local().date_at(SystemTime::now());
+
+                root.remind_of_wrapped(today, window, cx);
+                root
+            })
         });
 
         if let Err(source) = opened {

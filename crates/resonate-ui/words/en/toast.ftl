@@ -61,3 +61,5 @@ nothing-to-compare = The two sides of the listening test can't be told apart her
 loop-too-short = A loop must last a tenth of a second at least
 no-loop = There's no loop to move
 stopped-arriving = “{ $title }” stopped — its download failed part way
+open-wrapped = Open Wrapped
+open-wrapped-hint = Open your year in Resonate Wrapped

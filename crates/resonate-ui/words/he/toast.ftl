@@ -61,3 +61,5 @@ nothing-to-compare = אי אפשר להבדיל כאן בין שני צדי מב
 loop-too-short = לולאה חייבת להימשך עשירית שנייה לפחות
 no-loop = אין לולאה להזיז
 stopped-arriving = “{ $title }” נעצר — ההורדה שלו נכשלה באמצע
+open-wrapped = פתיחת Wrapped
+open-wrapped-hint = פתיחת השנה שלך ב-Resonate Wrapped
