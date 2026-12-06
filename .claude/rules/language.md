@@ -199,7 +199,7 @@ of English reads *12.345 songs* and *13 Nov 2026*. `resonate-words` holds both:
   `ResonateApplication.onConfigurationChanged` (`SpokenLanguages`); iOS tells it
   `Locale.preferredLanguages` as the player opens, since iOS ends an app whose language changes.
   Their own words are each platform's resources, the language being the system's per-app setting:
-  Android's `res/values/strings.xml` (`<plurals>` for a count; `generateLocaleConfig` and
+  Android's `res/values/strings.xml` (`<plurals>` for a count; `values-fr` and `values-iw`, Hebrew under the legacy code the runtime matches; `generateLocaleConfig` and
   `res/resources.properties`' `unqualifiedResLocale=en` offer the per-app choice), iOS's
   `Resonate/en.lproj` (`Localizable.strings`, `Localizable.stringsdict` for a count, `InfoPlist.strings`
   for the prompts and the name; `defaultLocalization` in `Package.swift`, `CFBundleDevelopmentRegion`
@@ -209,7 +209,7 @@ of English reads *12.345 songs* and *13 Nov 2026*. `resonate-words` holds both:
 
 A `Language` variant (tag, endonym, `ALL`, `by_tag`); `words/<tag>/` beside a crate's `en/` with
 every area and message, which may land a crate at a time, since a crate with no folder for the
-language is said in English (a folder once there must hold every area, `AreaMissing`); `values-<tag>/strings.xml` on Android; `<tag>.lproj` and
+language is said in English (a folder once there must hold every area, `AreaMissing`); `values-<tag>/strings.xml` on Android (`values-iw` for Hebrew); `<tag>.lproj` and
 `CFBundleLocalizations` on iOS; the `language` key's man page entry names the tag; the desktop
 entry's and the metainfo's keys and elements in the tag, as the catalog says them; the packages
 install `<tag>/*.1` from the build's output folder under `man/<tag>/man1`. A translated copy of
@@ -217,7 +217,7 @@ the hand-written `resonate-config.toml(5)` in `packaging/<tag>/` is installed by
 `install-manuals.sh` under `man/<tag>/man5`. The Linux recipes and macOS bundle use the same
 installer, and the RPM marks each locale's files with its language (`%lang(he)`).
 
-Every Rust crate with words holds a Hebrew catalog; Android's and iOS's own resources follow. The
+Every Rust crate with words holds a Hebrew catalog, and Android's resources speak it (`values-iw`, `<plurals>` of `one`, `two` and `other`); iOS's own resources follow. The
 window names the Online category *מקוון* and its switch *המצב המקוון* (*ברשת* is kept for "on the
 network"). The catalogs address the listener in no gendered second
 person singular: an action noun for a button, a menu item or a flag's help (*שמירה*, *הוספה לתור*),
