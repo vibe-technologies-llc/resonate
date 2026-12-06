@@ -1,4 +1,5 @@
 mod arranged;
+mod arriving;
 mod asking;
 mod deleting;
 mod detail;
@@ -76,6 +77,7 @@ use self::{
 };
 pub(crate) use self::{
     arranged::{missing_track_rows, queued_rows, unheld_release_rows},
+    arriving::Streamed,
     pictures::{
         AtSide, Forget, Magnifying, Picture, drawn_within, magnified_of, picture_of, renewed,
     },
@@ -1119,6 +1121,7 @@ struct Running {
     _retag: Task<()>,
     _recompress: Task<()>,
     _passed: Task<()>,
+    _arrivals: Task<()>,
 }
 
 pub struct LibraryModel {
@@ -1137,6 +1140,7 @@ pub struct LibraryModel {
     typed_on_the_scope: bool,
     search: Search,
     arrived: Option<Arrival>,
+    streamed: Vec<Streamed>,
     sourcing: Sourcing,
     playing: bool,
     revision: u64,
@@ -1180,13 +1184,15 @@ struct Followed {
 }
 
 impl Followed {
-    fn reread(&mut self, now: PollStats) -> Option<Wanted> {
+    fn reread(&mut self, now: PollStats, awaited: bool) -> Option<Wanted> {
         self.since = self.since.saturating_add(1);
-        if now == self.seen || self.since < POLLS_PER_REREAD_WHILE_ASKING {
-            return None;
-        }
 
         let landed = now.kept > self.seen.kept;
+        let waited_for = landed && awaited;
+
+        if now == self.seen || (self.since < POLLS_PER_REREAD_WHILE_ASKING && !waited_for) {
+            return None;
+        }
 
         self.seen = now;
         self.since = 0;
@@ -1303,6 +1309,7 @@ impl LibraryModel {
             typed_on_the_scope: false,
             search: Search::default(),
             arrived: None,
+            streamed: Vec::new(),
             sourcing,
             playing: false,
             revision: 0,
@@ -1509,6 +1516,7 @@ impl LibraryModel {
                 _retag: Task::ready(()),
                 _recompress: Task::ready(()),
                 _passed: Task::ready(()),
+                _arrivals: Task::ready(()),
             },
             storage: Storage::default(),
             fresh: fresh::Fresh::idle(),

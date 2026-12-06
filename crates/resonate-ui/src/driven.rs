@@ -24,7 +24,7 @@ use resonate_core::{
 };
 use resonate_engine::{
     AudioSource, Backend, Command, EngineConfig, Opener, Opening, Opens, Player, SinkChange,
-    SinkError, SinkId, SinkInfo, SinkResult, SinkStream, StreamRequest, Surveyor, Zones,
+    SinkError, SinkId, SinkInfo, SinkResult, SinkStream, Sources, StreamRequest, Surveyor, Zones,
 };
 use resonate_eq::Corrected;
 use resonate_library::{Fingerprinters, Library, Playing, Reference, ScanOptions};
@@ -236,13 +236,13 @@ impl Launcher for Unseen {
 }
 
 pub(crate) fn unplugged_player() -> Arc<Player> {
-    player_over(Vec::new())
+    player_over(Vec::new(), Arc::new(Sources::local()))
 }
 
-fn player_over(sinks: Vec<SinkInfo>) -> Arc<Player> {
+fn player_over(sinks: Vec<SinkInfo>, sources: Arc<Sources>) -> Arc<Player> {
     let (announcing, changes) = unbounded();
     Arc::new(
-        Player::with_backend(EngineConfig::default(), move |_| {
+        Player::with_sources_and_backend(EngineConfig::default(), sources, move |_| {
             Ok(Box::new(Unplugged {
                 changes,
                 _announcing: announcing,
@@ -253,19 +253,22 @@ fn player_over(sinks: Vec<SinkInfo>) -> Arc<Player> {
     )
 }
 
-struct OverTheSame(Vec<SinkInfo>);
+struct OverTheSame {
+    sinks: Vec<SinkInfo>,
+    sources: Arc<Sources>,
+}
 
 impl Opens for OverTheSame {
     fn open(&self, _: &Opening, _: &Player) -> resonate_engine::Result<Arc<Player>> {
-        Ok(player_over(self.0.clone()))
+        Ok(player_over(self.sinks.clone(), Arc::clone(&self.sources)))
     }
 }
 
-pub(crate) fn zones_over(sinks: Vec<SinkInfo>) -> Arc<Zones> {
+pub(crate) fn zones_over(sinks: Vec<SinkInfo>, sources: Arc<Sources>) -> Arc<Zones> {
     Zones::start(
-        player_over(sinks.clone()),
+        player_over(sinks.clone(), Arc::clone(&sources)),
         ZoneName::first_given_to(ZoneId::FIRST),
-        Arc::new(OverTheSame(sinks)),
+        Arc::new(OverTheSame { sinks, sources }),
     )
 }
 
@@ -512,7 +515,7 @@ impl Driven {
         cx.update(|cx| {
             cx.set_global(Drawer::new());
             cx.set_global(ResonateApp {
-                zones: zones_over(sinks),
+                zones: zones_over(sinks, Arc::new(library.sources())),
                 library,
                 lyricists: Arc::new(lyricists),
                 fingerprinters: Arc::clone(&fingerprinters),

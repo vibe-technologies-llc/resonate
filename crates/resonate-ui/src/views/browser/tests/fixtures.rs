@@ -1,9 +1,11 @@
 use std::{
+    io,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::SystemTime,
+    thread,
+    time::{Duration, SystemTime},
 };
 
 use parking_lot::Mutex;
@@ -481,6 +483,93 @@ impl Provider for Delivers {
         Ok(Obtained::Found(resonate_providers::Delivery::File(
             self.file.clone(),
         )))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Then {
+    Arrives,
+    Fails,
+}
+
+#[derive(Clone)]
+pub(super) struct Streams {
+    pub(super) source: SourceId,
+    pub(super) bytes: Vec<u8>,
+    pub(super) then: Then,
+    pub(super) released: Arc<AtomicBool>,
+    pub(super) ended: Arc<AtomicBool>,
+}
+
+impl Streams {
+    const GIVEN_FREELY: usize = 128 << 10;
+    const A_READ: usize = 16 << 10;
+    const LOOKED_AGAIN_AFTER: Duration = Duration::from_millis(2);
+
+    pub(super) fn of(file: &std::path::Path, then: Then) -> Self {
+        Self {
+            source: SourceId::new("shop").expect("a source name"),
+            bytes: std::fs::read(file).expect("the song to deliver"),
+            then,
+            released: Arc::default(),
+            ended: Arc::default(),
+        }
+    }
+
+    pub(super) fn release(&self) {
+        self.released.store(true, Ordering::SeqCst);
+    }
+
+    pub(super) fn has_ended(&self) -> bool {
+        self.ended.load(Ordering::SeqCst)
+    }
+}
+
+struct Dripping {
+    from: Streams,
+    at: usize,
+}
+
+impl io::Read for Dripping {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        if self.at >= Streams::GIVEN_FREELY {
+            while !self.from.released.load(Ordering::SeqCst) {
+                thread::sleep(Streams::LOOKED_AGAIN_AFTER);
+            }
+            if self.from.then == Then::Fails {
+                self.from.ended.store(true, Ordering::SeqCst);
+                return Err(io::ErrorKind::ConnectionReset.into());
+            }
+        }
+
+        let taking = into
+            .len()
+            .min(Streams::A_READ)
+            .min(self.from.bytes.len() - self.at);
+
+        into[..taking].copy_from_slice(&self.from.bytes[self.at..self.at + taking]);
+        self.at += taking;
+        if taking == 0 {
+            self.from.ended.store(true, Ordering::SeqCst);
+        }
+        Ok(taking)
+    }
+}
+
+impl Provider for Streams {
+    fn source(&self) -> &SourceId {
+        &self.source
+    }
+
+    fn find(&self, _: &Identity) -> resonate_providers::Result<Obtained> {
+        Ok(Obtained::Found(resonate_providers::Delivery::Stream {
+            key: "track/lantern-tonight".into(),
+            extension: resonate_providers::Extension::new("wav")?,
+            opening: resonate_providers::Opening::ready(Dripping {
+                from: self.clone(),
+                at: 0,
+            }),
+        }))
     }
 }
 

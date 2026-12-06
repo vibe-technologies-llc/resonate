@@ -18,6 +18,7 @@ mod regions;
 mod searching;
 mod singing;
 mod started;
+mod streamed;
 #[cfg(test)]
 mod tests;
 mod told;

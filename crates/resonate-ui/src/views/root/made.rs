@@ -178,13 +178,18 @@ impl RootView {
             this.forget_what_has_gone(&library, cx);
             this.let_go_of_a_reach_the_rows_left(cx);
 
-            let (relocated, arrived) = library.update(cx, |model, _| {
-                (model.take_relocations(), model.take_arrival())
+            let (relocated, arrived, streamed) = library.update(cx, |model, _| {
+                (
+                    model.take_relocations(),
+                    model.take_arrival(),
+                    model.take_streamed(),
+                )
             });
 
             if !relocated.is_empty() {
                 this.send(Command::Relocate(relocated), cx);
             }
+            this.follow_what_arrives(streamed, cx);
             if let Some(Arrival { track, zone }) = arrived {
                 this.play_what_was_downloaded(track, zone, cx);
             }

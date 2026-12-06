@@ -710,18 +710,42 @@ fn a_poll_that_moved_is_read_again_while_it_runs_and_a_landing_rereads_everythin
     let mut rereads = Vec::new();
 
     for _ in 0..POLLS_PER_REREAD_WHILE_ASKING {
-        rereads.push(followed.reread(answered));
+        rereads.push(followed.reread(answered, false));
     }
     for _ in 0..POLLS_PER_REREAD_WHILE_ASKING {
-        rereads.push(followed.reread(answered));
+        rereads.push(followed.reread(answered, false));
     }
     for _ in 0..POLLS_PER_REREAD_WHILE_ASKING {
-        rereads.push(followed.reread(landed));
+        rereads.push(followed.reread(landed, false));
     }
 
     let reread: Vec<Wanted> = rereads.into_iter().flatten().collect();
 
     assert_eq!(reread, [Wanted::ThePlaylists, Wanted::Everything]);
+}
+
+#[test]
+fn a_landing_a_press_waits_on_is_read_at_the_tick_it_is_seen_and_any_other_waits_its_turn() {
+    let answered = PollStats {
+        asked: 1,
+        ..PollStats::default()
+    };
+    let landed = PollStats {
+        kept: 1,
+        ..answered
+    };
+    let asked_again = PollStats { asked: 2, ..landed };
+    let mut waited_for = Followed::default();
+    let mut unwaited = Followed::default();
+
+    assert_eq!(waited_for.reread(answered, true), None);
+    assert_eq!(waited_for.reread(landed, true), Some(Wanted::Everything));
+    assert_eq!(unwaited.reread(landed, false), None);
+    assert_eq!(
+        waited_for.reread(asked_again, true),
+        None,
+        "a poll that only asked was read ahead of its turn"
+    );
 }
 
 #[test]

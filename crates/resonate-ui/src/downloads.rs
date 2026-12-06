@@ -371,6 +371,18 @@ impl Downloads {
             .is_some_and(|awaited| &awaited.recording == recording)
     }
 
+    pub(crate) fn awaits_at(&self, now: Instant) -> bool {
+        self.awaited.as_ref().is_some_and(|awaited| {
+            now.saturating_duration_since(awaited.pressed) <= PLAYED_IF_LANDED_WITHIN
+        })
+    }
+
+    pub(crate) fn heard_arriving(&mut self, recording: &Mbid) -> Option<ZoneId> {
+        self.awaited
+            .take_if(|awaited| &awaited.recording == recording)
+            .map(|awaited| awaited.zone)
+    }
+
     pub(crate) fn landed_to_play(
         &mut self,
         standings: &AHashMap<WantId, WantStanding>,

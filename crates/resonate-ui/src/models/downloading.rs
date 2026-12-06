@@ -58,6 +58,8 @@ impl LibraryModel {
             return;
         };
 
+        self.library.let_go_of_what_arrives(recording);
+        self.read_what_arrived(cx);
         if self.asking_for().contains(&want) {
             self.stop_poll(cx);
             self.fetch_what_was_wanted(PollOptions::default(), cx);

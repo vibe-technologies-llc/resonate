@@ -20,13 +20,14 @@ use resonate_core::{
     ScrollbarMode, SpeakerAngle, SpeakerElevation, Spectral, TrackId,
 };
 use resonate_engine::{
-    ArtRead, BitRate, Command, CommandKind, Event, Learnt, MediaInfo, NodeName, Outcome,
+    ArtRead, BitRate, Cause, Command, CommandKind, Event, Learnt, MediaInfo, NodeName, Outcome,
     OutputSettings, PlaybackState, Player, PlayerState, QueueRows, Queued, SinkId, SinkInfo,
     StreamDigest, Tapped, TrackState, Watched, Zones,
 };
 use resonate_eq::Corrected;
 use resonate_library::{
-    Ceiling, Fingerprinters, HistoryKept, Library, Reference, Scrobblers, SignsInToSpotify,
+    ARRIVING, Ceiling, Fingerprinters, HistoryKept, Library, Reference, Scrobblers,
+    SignsInToSpotify,
 };
 use resonate_lyrics::Lyricists;
 use resonate_providers::SignsIn;
@@ -766,6 +767,9 @@ impl PlayerModel {
         for event in self.player.events().try_iter() {
             moved = Some(Moved::More);
             match event {
+                Event::Failed { track, error } if stopped_arriving(&error) => {
+                    tracing::warn!(%error, %track, "a song stopped arriving as it played");
+                }
                 Event::Failed { track, error } => {
                     tracing::error!(%error, %track, "playback failed");
 
@@ -882,6 +886,13 @@ fn moved_by(before: &PlayerState, after: &PlayerState) -> Moved {
     } else {
         Moved::More
     }
+}
+
+fn stopped_arriving(error: &resonate_engine::Error) -> bool {
+    error.cause() == Cause::Unreadable
+        && error
+            .location()
+            .is_some_and(|location| location.source().as_str() == ARRIVING)
 }
 
 fn read_to_the_second(mut state: PlayerState) -> PlayerState {

@@ -2,14 +2,14 @@ use std::{sync::Arc, time::Duration};
 
 use gpui::{Point, TestAppContext, px, size};
 use parking_lot::Mutex;
-use resonate_core::{ArtistsDrawn, MediaLocation, SourceId, ZoneId};
-use resonate_library::{ArtistProfile, Genre, Library, LifeSpan, Link};
+use resonate_core::{ArtistsDrawn, MediaLocation, SourceId, TrackId, ZoneId};
+use resonate_library::{ARRIVING, ArtistProfile, Genre, Library, LifeSpan, Link};
 use resonate_providers::Providers;
 
 use super::{
     fixtures::{
         Delivers, LANTERN_TONIGHT, LANTERN_TONIGHT_GROUP, LANTERN_TONIGHT_RELEASE, LIGHTS_GROUP,
-        MARLOW_FENN, MusicBrainz, marlow_fenn, mbid,
+        MARLOW_FENN, MusicBrainz, Streams, Then, marlow_fenn, mbid,
     },
     searching::typed,
 };
@@ -231,6 +231,127 @@ fn a_found_song_pressed_lands_once_as_the_held_track_and_plays(cx: &mut TestAppC
         positions.lock().clone(),
         vec![None],
         "the one ask began from what the search found, before the release was read"
+    );
+}
+
+fn a_found_song_streamed_by(cx: &mut TestAppContext, then: Then) -> (Driven, Streams, Folder) {
+    let folder = Folder::new();
+    let music = Folder::new();
+    let streams = Streams::of(&folder.tone("delivered.wav", 4), then);
+    let offered = streams.clone();
+
+    let reaching = Reaching {
+        reference: Arc::new(MusicBrainz::new()),
+        register: Arc::new(move |_: &Supplying<'_>| {
+            Providers::none().and(Arc::new(offered.clone()))
+        }),
+    };
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
+    let music_folder = music.path().to_path_buf();
+
+    driven.cx.update(|_, cx| {
+        gpui::BorrowAppContext::update_global::<crate::ResonateApp, _>(cx, |global, _| {
+            global.music_folder = Some(music_folder);
+        });
+    });
+
+    typed(&mut driven, "Lantern Tonight");
+    driven.until(|root, cx| !root.library.read(cx).found().is_empty());
+    (driven, streams, music)
+}
+
+fn queued_first(driven: &mut Driven) -> Option<(TrackId, MediaLocation)> {
+    driven.read(|root, cx| {
+        root.player
+            .read(cx)
+            .queue()
+            .first()
+            .map(|item| (item.id, item.location.clone()))
+    })
+}
+
+#[gpui::test]
+fn a_found_song_pressed_plays_from_what_has_arrived_and_its_row_becomes_the_kept_track_as_it_lands(
+    cx: &mut TestAppContext,
+) {
+    let (mut driven, streams, _music) = a_found_song_streamed_by(cx, Then::Arrives);
+
+    driven.click("unheld-title-0");
+    driven.until(|root, cx| root.player.read(cx).state().current.is_some());
+
+    let (arriving, from) = queued_first(&mut driven).expect("the song queued as it arrives");
+    let read = from.clone();
+
+    driven.until(move |root, cx| root.player.read(cx).media(&read, None).is_some());
+
+    let named = driven.read(|root, cx| {
+        root.player
+            .read(cx)
+            .media(&from, None)
+            .and_then(|info| info.tags.title.clone())
+    });
+    let (underway, awaited) = driven.read(|root, cx| {
+        let library = root.library.read(cx);
+        (
+            library.is_downloading(),
+            library.is_awaited(&mbid(LANTERN_TONIGHT)),
+        )
+    });
+
+    assert_eq!(from.source().as_str(), ARRIVING);
+    assert!(!streams.has_ended(), "the download had finished first");
+    assert!(underway, "the song played and its download was not shown");
+    assert!(
+        !awaited,
+        "a song heard as it arrives would play again once landed"
+    );
+    assert_eq!(named.as_deref(), Some("Lantern Tonight"));
+
+    streams.release();
+    driven.until(|root, cx| {
+        root.player
+            .read(cx)
+            .queue()
+            .first()
+            .is_some_and(|item| item.location.as_path().is_some())
+    });
+    driven.until(|root, cx| !root.library.read(cx).listing().is_empty());
+
+    let (landed, at) = queued_first(&mut driven).expect("the song still queued");
+    let (kept, queued) = driven.read(|root, cx| {
+        (
+            root.library.read(cx).listing().first().cloned(),
+            root.player.read(cx).queue().len(),
+        )
+    });
+
+    assert_eq!(landed, arriving, "the song was queued again as it landed");
+    assert_eq!(queued, 1);
+    assert_eq!(kept.map(|track| track.location), Some(at));
+}
+
+#[gpui::test]
+fn a_download_failing_under_a_song_being_heard_takes_it_out_of_the_queue_and_says_so(
+    cx: &mut TestAppContext,
+) {
+    let (mut driven, streams, _music) = a_found_song_streamed_by(cx, Then::Fails);
+
+    driven.click("unheld-title-0");
+    driven.until(|root, cx| root.player.read(cx).state().current.is_some());
+
+    let (_, from) = queued_first(&mut driven).expect("the song queued as it arrives");
+
+    assert_eq!(from.source().as_str(), ARRIVING);
+
+    streams.release();
+    driven.until(|root, cx| root.player.read(cx).queue().is_empty());
+    driven.until_said(|said| said == words::toast::stopped_arriving("Lantern Tonight"));
+
+    assert!(
+        driven.read(|root, cx| root.library.read(cx).listing().is_empty()),
+        "a song whose download failed was kept"
     );
 }
 

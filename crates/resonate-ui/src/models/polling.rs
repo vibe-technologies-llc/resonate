@@ -1,6 +1,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
+    time::Instant,
 };
 
 use gpui::{App, Context};
@@ -243,9 +244,12 @@ impl LibraryModel {
             while !handle.is_finished() {
                 cx.background_executor().timer(SCAN_POLL).await;
 
-                let reread = followed.reread(handle.progress().snapshot());
+                let stats = handle.progress().snapshot();
                 let ticked = this.update(cx, |this, cx| {
-                    if let Some(wanted) = reread {
+                    let awaited = this.delivered.downloads.awaits_at(Instant::now());
+
+                    this.read_what_arrived(cx);
+                    if let Some(wanted) = followed.reread(stats, awaited) {
                         this.read(wanted, cx);
                     }
                     cx.notify();
@@ -257,6 +261,7 @@ impl LibraryModel {
 
             let finished = this.update(cx, |this, cx| {
                 this.running.work = Work::Nothing;
+                this.read_what_arrived(cx);
                 if handle.progress().owes_a_poll() {
                     this.running.poll_owed.get_or_insert(PollOptions::default());
                 }

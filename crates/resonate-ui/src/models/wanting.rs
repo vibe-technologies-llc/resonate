@@ -110,8 +110,12 @@ impl LibraryModel {
     pub fn fetch_and_play(&mut self, found: Found, zone: ZoneId, cx: &mut Context<Self>) {
         let recording = found.recording.clone();
 
+        self.hear_as_it_arrives(&recording, cx);
         self.want_found(found, cx);
-        self.play_if_landing(recording, zone);
+        self.play_if_landing(recording.clone(), zone);
+        if self.is_awaited(&recording) {
+            self.watch_what_arrives(cx);
+        }
     }
 
     pub(super) fn play_if_landing(&mut self, recording: Mbid, zone: ZoneId) {

@@ -2647,7 +2647,10 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `UNHEARD_RETRIES_DOUBLE_AT_MOST` doublings), one heard resets it; a press still asks at once
   (`providers_that_keep_refusing_are_asked_less_and_less_often`). **Standings are re-read while the poll runs**
   (`Followed` weighs `PollStats` each `SCAN_POLL`, rereading shelves every
-  `POLLS_PER_REREAD_WHILE_ASKING` (5) ticks that moved). **The list outlives the window**:
+  `POLLS_PER_REREAD_WHILE_ASKING` (5) ticks that moved, and at the very tick a song lands while a
+  press waits to play it, `Downloads::awaits_at`:
+  `a_landing_a_press_waits_on_is_read_at_the_tick_it_is_seen_and_any_other_waits_its_turn`).
+  **The list outlives the window**:
   `Downloads::restored` relists every want still underway
   (`what_was_still_underway_comes_back_after_a_restart_and_nothing_finished_does`).
   - Sidebar `RootView::download_status` (`Icon::Download` in the accent while any is underway) opens
@@ -2862,6 +2865,34 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     `a_found_song_pressed_on_one_zone_plays_there_though_another_is_shown_when_it_lands`). While underway the row's cover
     wears `fetching_over`: `kit::cover_veil()` and `Icon::Spinner` turning in the
     accent (`motion.md`).
+    **A song whose download is a stream plays from its first bytes, not once it lands**
+    (`models/arriving.rs`, `views/root/streamed.rs`; the library's side is `providers.md`).
+    `fetch_and_play` names the recording first (`Library::hear_as_it_arrives`, only where a provider
+    is registered), and while a press is awaited (`Downloads::awaits_at`) `watch_what_arrives` drains
+    `Library::take_what_arrived` every `ARRIVALS_READ_EVERY` (25 ms), as does each poll tick and
+    its end (`read_what_arrived`), into `Streamed`s the root's observer follows
+    (`follow_what_arrives`):
+    - `Streamed::Began`: `Downloads::heard_arriving` gives the zone pressed on and stops awaiting the
+      landing, so the song is not played a second time; `play_what_arrives` loads one row of the
+      `arriving` location inside `act_on_the_zone`. The download goes on in the sidebar as any other.
+    - `Streamed::Kept`: `follow_where_it_was_kept` sends `Command::Relocate` to **every** zone, so
+      the row becomes the kept track where it stands while its decoder plays on from the same
+      bytes, with no gap and no second open (`audio.md`).
+    - `Streamed::Stopped`: `take_out_of_every_queue` removes the row from each zone
+      (`send_if_the_queue_is_still`), and where it stood in one and the listener had not let it go,
+      one toast says the download failed part way (`stopped_arriving`). The engine's own failure of
+      that row (`Cause::Unreadable` at an `arriving` location, `app::stopped_arriving`) is logged
+      and tells nothing: *couldn't find* would be the wrong word, and this toast is the one.
+    A download cancelled (`cancel_download`) lets the arrival go (`Library::let_go_of_what_arrives`)
+    and the row leaves silently. A `Delivery::File`, a song found past the 30 s and one pressed
+    while the downloads are held still play once landed, as above. A queue kept while the
+    song still arrives names a location no later run can open, so `Library::resumption_of` leaves
+    that row out as it does any row naming nothing openable
+    (`a_song_still_arriving_when_the_queue_was_kept_is_not_resumed_and_the_rest_is`); the want is
+    still held, so the song lands on a later poll. The driven window's players read the library's own sources
+    (`driven::player_over`), so the tests play a real arrival
+    (`a_found_song_pressed_plays_from_what_has_arrived_and_its_row_becomes_the_kept_track_as_it_lands`,
+    `a_download_failing_under_a_song_being_heard_takes_it_out_of_the_queue_and_says_so`).
   - **A search reaches MB as seldom as it can and never leaves the listener looking at nothing.** MB
     answers one request a second, so turns go only to what is still being typed:
     - *Asked once per spelling*: `answers`, a `Recent` of `ANSWERS_HELD` (128) keyed by `songs_asked`
