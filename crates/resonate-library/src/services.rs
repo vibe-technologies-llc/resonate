@@ -184,10 +184,10 @@ impl Reachable {
 
     const fn rank(&self) -> u8 {
         match self {
-            Self::Subsonic(_) => 0,
-            Self::Jellyfin(_) => 1,
-            Self::Tidal(_) => 2,
-            Self::Resonate(_) => 3,
+            Self::Resonate(_) => 0,
+            Self::Subsonic(_) => 1,
+            Self::Jellyfin(_) => 2,
+            Self::Tidal(_) => 3,
             Self::HifiApi(_) => 4,
             Self::Monochrome(_) => 5,
             Self::YoutubeMusic(_) => 6,
@@ -404,10 +404,10 @@ mod tests {
 
         assert_eq!(
             schemes(&planned),
-            ["subsonic", "tidal", "resonate", "hifi-api", "monochrome"]
+            ["resonate", "subsonic", "tidal", "hifi-api", "monochrome"]
         );
         assert_eq!(
-            planned[0],
+            planned[1],
             Reachable::Subsonic(SubsonicLogin {
                 url: "https://music.home.arpa".to_owned(),
                 user: "ada".to_owned(),
