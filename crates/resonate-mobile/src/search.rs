@@ -12,8 +12,8 @@ use resonate_codec::Codec;
 use resonate_core::{Energy, MusicalKey, Tempo, folded_letters, is_lettered};
 use resonate_library::{
     Agreement, ArtistHeard, Column, Compare, Condition, Direction, FeltSong, Grain, HeardFigures,
-    Reach, SONGS_FELT_OF_LATE_AT_MOST, SavedQuery, Search, Shape, SortOrder, Spellings, Term,
-    Tuning, disc_in_folder,
+    KnownArtists, Reach, SONGS_FELT_OF_LATE_AT_MOST, SavedQuery, Search, Shape, SortOrder,
+    Spellings, Term, Tuning, disc_in_folder,
 };
 use rusqlite::{Connection, params};
 
@@ -1426,6 +1426,8 @@ pub(crate) struct Row {
     pub(crate) filed_album_artist: String,
     pub(crate) filed_album: String,
     pub(crate) filed_genre: String,
+    credited: Vec<String>,
+    credited_album: Vec<String>,
     year: Option<i32>,
     pub(crate) codec: Codec,
     heard: Vec<i64>,
@@ -1452,6 +1454,8 @@ impl Row {
             filed_album_artist: folded_letters(track.album_artist.trim()),
             filed_album: folded_letters(track.album.trim()),
             filed_genre: folded_letters(track.genre.trim()),
+            credited: Vec::new(),
+            credited_album: Vec::new(),
             year: year_of(&track.date),
             codec: codec_named(&track.codec),
             heard,
@@ -1480,9 +1484,32 @@ impl Row {
         self.heard.iter().max().copied()
     }
 
-    fn credited_album_artist(&self) -> Option<&String> {
-        (!self.filed_album_artist.is_empty() && self.filed_album_artist != self.filed_artist)
-            .then_some(&self.filed_album_artist)
+    fn artists_credited(&self) -> impl Iterator<Item = &String> {
+        self.credited.iter().chain(&self.credited_album)
+    }
+
+    fn credit(&mut self, known: &KnownArtists) -> Vec<(String, String)> {
+        let own = named_apart(known, &self.track.artist, &self.filed_artist);
+        let album = match self.filed_album_artist.is_empty() {
+            true => Vec::new(),
+            false => named_apart(known, &self.track.album_artist, &self.filed_album_artist),
+        };
+
+        self.credited = own.iter().map(|(key, _)| key.clone()).collect();
+        self.credited_album = album
+            .iter()
+            .map(|(key, _)| key.clone())
+            .filter(|key| !self.credited.contains(key))
+            .collect();
+
+        let mut credits = own;
+
+        for (key, spelling) in album {
+            if !credits.iter().any(|(held, _)| *held == key) {
+                credits.push((key, spelling));
+            }
+        }
+        credits
     }
 
     fn grouping_artist(&self) -> (&str, &str) {
@@ -1736,22 +1763,21 @@ impl Index {
 
         let mut artists: Vec<ArtistGroup> = Vec::new();
         let mut artist_at: HashMap<String, usize> = HashMap::new();
+        let known = KnownArtists::holding(
+            rows.iter()
+                .flat_map(|row| [row.track.artist.as_str(), row.track.album_artist.as_str()]),
+        );
 
-        for (at, row) in rows.iter().enumerate() {
-            let credits = [
-                Some((&row.filed_artist, &row.track.artist)),
-                row.credited_album_artist()
-                    .map(|filed| (filed, &row.track.album_artist)),
-            ];
-            for (filed, spelling) in credits.into_iter().flatten() {
+        for (at, row) in rows.iter_mut().enumerate() {
+            for (filed, spelling) in row.credit(&known) {
                 let group = *artist_at.entry(filed.clone()).or_insert_with(|| {
-                    artists.push(ArtistGroup::named(filed.clone()));
+                    artists.push(ArtistGroup::named(filed));
                     artists.len() - 1
                 });
                 let artist = &mut artists[group];
 
                 artist.rows.push(at);
-                *artist.spellings.entry(spelling.clone()).or_default() += 1;
+                *artist.spellings.entry(spelling).or_default() += 1;
             }
         }
         for artist in &mut artists {
@@ -1937,9 +1963,7 @@ impl Index {
     fn artists_among(&self, found: &[usize], asking: &Asking, most: usize) -> Vec<ArtistHit> {
         let credited = found.iter().flat_map(|row| {
             let row = &self.rows[*row];
-            [Some(&row.filed_artist), row.credited_album_artist()]
-                .into_iter()
-                .flatten()
+            row.artists_credited()
                 .filter_map(|filed| self.artist_at.get(filed).copied())
         });
         let held = first_seen(credited, self.artists.len());
@@ -2120,7 +2144,7 @@ impl Narrowing {
 
     fn admits(&self, row: &Row) -> bool {
         (self.genre.is_empty() || row.filed_genre == self.genre)
-            && (self.artist.is_empty() || row.filed_artist == self.artist)
+            && (self.artist.is_empty() || row.credited.contains(&self.artist))
             && (self.album.is_empty() || row.filed_album == self.album)
             && row.track.rate >= self.minimum_rate
             && row.track.bits.unwrap_or(0) >= self.minimum_bits
@@ -2508,6 +2532,16 @@ fn unescaped(text: &str) -> String {
         }
     }
     String::from_utf8_lossy(&kept).into_owned()
+}
+
+fn named_apart(known: &KnownArtists, credit: &str, filed: &str) -> Vec<(String, String)> {
+    match known.credited(credit.trim()).as_slice() {
+        named @ [_, _, ..] => named
+            .iter()
+            .map(|name| (folded_letters(name), (*name).to_owned()))
+            .collect(),
+        _ => vec![(filed.to_owned(), credit.to_owned())],
+    }
 }
 
 fn keyed(filed_album: &str, filed_artist: &str) -> String {
@@ -3467,6 +3501,67 @@ mod tests {
                 .map(|artist| (artist.name.as_str(), artist.songs)),
             Some(("", 2))
         );
+    }
+
+    #[test]
+    fn a_collaboration_is_listed_under_each_artist_it_credits_and_a_band_stays_one() {
+        let catalog = catalog();
+        let searching = Searching::default();
+
+        for (title, artist, album_artist) in [
+            ("Two", "bbno$", ""),
+            ("And", "bbno$ & Ironmouse", "bbno$ & Ironmouse"),
+            ("Comma", "bbno$, Ironmouse", ""),
+            ("Cross", "bbno$ x Ironmouse", ""),
+            ("Guest", "Ironmouse feat. bbno$", ""),
+            ("Duo", "Simon & Garfunkel", ""),
+            ("Listed", "Ada; Bea", ""),
+        ] {
+            song(
+                &catalog,
+                Tagged {
+                    title,
+                    artist,
+                    album: title,
+                    album_artist,
+                    ..UNTAGGED
+                },
+            );
+        }
+
+        let artists: Vec<(String, u32)> = searching
+            .artists(&catalog, CollectionOrder::Alphabetical)
+            .expect("artists")
+            .into_iter()
+            .map(|artist| (artist.name, artist.songs))
+            .collect();
+        let ironmouse = searching
+            .artist_tracks(&catalog, "Ironmouse")
+            .expect("Ironmouse's songs");
+        let filtered = searching
+            .filtered(
+                &catalog,
+                &TrackFilter {
+                    artist: "Ironmouse".into(),
+                    ..TrackFilter::default()
+                },
+                0,
+                10,
+            )
+            .expect("the songs filtered by artist");
+
+        assert_eq!(
+            artists,
+            vec![
+                ("Ada".to_owned(), 1),
+                ("bbno$".to_owned(), 5),
+                ("Bea".to_owned(), 1),
+                ("Ironmouse".to_owned(), 4),
+                ("Simon & Garfunkel".to_owned(), 1),
+            ]
+        );
+        assert_eq!(titles(&ironmouse), vec!["And", "Comma", "Cross", "Guest"]);
+        assert_eq!(filtered.len(), 4);
     }
 
     #[test]

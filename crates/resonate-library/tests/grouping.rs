@@ -1206,6 +1206,135 @@ fn a_name_whose_halves_name_nobody_held_is_one_artist() -> Result<()> {
     Ok(())
 }
 
+fn scanned_singles(files: &[(&str, &str, &str)]) -> Result<(Tree, Library)> {
+    let tree = Tree::new();
+
+    for (file, title, artist) in files {
+        tree.write(
+            file,
+            &Wav::new()
+                .text(TITLE, title)
+                .text(ARTIST, artist)
+                .text(ALBUM, title)
+                .build(),
+        );
+    }
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+    Ok((tree, library))
+}
+
+fn names_listed(library: &Library) -> Result<Vec<String>> {
+    Ok(library
+        .artists(&ArtistQuery::default())?
+        .into_iter()
+        .map(|artist| artist.name)
+        .collect())
+}
+
+#[test]
+fn a_collaboration_naming_one_held_artist_is_credited_to_both_however_it_is_joined() -> Result<()> {
+    let (_tree, library) = scanned_singles(&[
+        ("two.wav", "Two", "bbno$"),
+        ("and.wav", "And", "bbno$ & Ironmouse"),
+        ("comma.wav", "Comma", "bbno$, Ironmouse"),
+        ("cross.wav", "Cross", "bbno$ x Ironmouse"),
+        ("guest.wav", "Guest", "Ironmouse feat. bbno$"),
+    ])?;
+
+    assert_eq!(names_listed(&library)?, vec!["bbno$", "Ironmouse"]);
+
+    let bbno = artist_named(&library, "bbno$")?;
+    let ironmouse = artist_named(&library, "Ironmouse")?;
+
+    assert_eq!(
+        titles_by(&library, bbno.id)?,
+        vec!["And", "Comma", "Cross", "Guest", "Two"]
+    );
+    assert_eq!(
+        titles_by(&library, ironmouse.id)?,
+        vec!["And", "Comma", "Cross", "Guest"]
+    );
+    assert_eq!(ironmouse.album_count, 4);
+
+    let credited: BTreeSet<String> = library
+        .tracks(&TrackQuery::default())?
+        .into_iter()
+        .filter_map(|track| track.artist)
+        .collect();
+
+    assert!(credited.contains("bbno$ & Ironmouse"));
+    assert!(credited.contains("Ironmouse feat. bbno$"));
+
+    let albums = library.albums(&AlbumQuery {
+        artist: Some(ironmouse.id),
+        ..AlbumQuery::default()
+    })?;
+
+    assert_eq!(albums.len(), 4);
+    Ok(())
+}
+
+#[test]
+fn a_band_whose_name_holds_a_join_stays_one_artist() -> Result<()> {
+    let bands = [
+        "Crosby, Stills, Nash & Young",
+        "Earth, Wind & Fire",
+        "Florence + the Machine",
+        "Hall & Oates",
+        "Simon & Garfunkel",
+    ];
+    let files: Vec<(String, &str)> = bands
+        .iter()
+        .enumerate()
+        .map(|(at, band)| (format!("{at}.wav"), *band))
+        .collect();
+    let (_tree, library) = scanned_singles(
+        &files
+            .iter()
+            .map(|(file, band)| (file.as_str(), "Song", *band))
+            .collect::<Vec<_>>(),
+    )?;
+
+    assert_eq!(names_listed(&library)?, bands);
+    Ok(())
+}
+
+#[test]
+fn a_guest_on_an_album_artists_record_is_listed_under_both() -> Result<()> {
+    let tree = Tree::new();
+
+    for (file, title, artist) in [
+        ("one.wav", "One", "The Orbiters"),
+        ("two.wav", "Two", "Ada feat. Bea"),
+    ] {
+        tree.write(
+            file,
+            &Wav::new()
+                .text(TITLE, title)
+                .text(ARTIST, artist)
+                .text(ALBUM, "Orbits")
+                .text(ALBUM_ARTIST, "The Orbiters")
+                .build(),
+        );
+    }
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let orbiters = artist_named(&library, "The Orbiters")?;
+    let ada = artist_named(&library, "Ada")?;
+    let bea = artist_named(&library, "Bea")?;
+
+    assert_eq!(titles_by(&library, orbiters.id)?, vec!["One", "Two"]);
+    assert_eq!(titles_by(&library, ada.id)?, vec!["Two"]);
+    assert_eq!(titles_by(&library, bea.id)?, vec!["Two"]);
+    Ok(())
+}
+
 #[test]
 fn a_collaboration_the_reference_cannot_name_is_asked_about_one_member_at_a_time() -> Result<()> {
     let (_tree, library) = scanned_credits(&[("both.wav", "Both", "Ada & The Orbiters")])?;

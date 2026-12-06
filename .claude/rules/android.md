@@ -1440,7 +1440,8 @@ the same key for one song (`None` without an album), so a song's page needs no l
 `albums_by(name)` lists an artist's albums, newest first, and `most_played_by(name, limit)` its
 songs by counted plays; `pictured_by(filter)` answers the
 artwork songs of up to four pictured albums the filter's rows fall on, first rows first; an artist by folded name, holding every song whose
-artist or album artist folds to it. `artist_tracks("")` is the songs naming no artist alone, the
+artist or album artist folds to it or credits it as a collaboration (`KnownArtists::credited`, as
+the desktop splits one: `library.md`). `artist_tracks("")` is the songs naming no artist alone, the
 *Unknown artist* group, never every song lacking an album artist. `filtered_tracks` reads the same
 index: its text is the grammar, its album, artist and genre compare folded, and a page costs a sort
 of the matches rather than an `OFFSET` walk.

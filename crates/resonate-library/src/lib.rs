@@ -135,6 +135,7 @@ pub use explore::{
 pub use crate::{
     chosen::{Chosen, ChosenVersion, Played, Variants},
     copies::{Copies, IdenticalCopy},
+    credits::KnownArtists,
     db::{
         Bookmark, BookmarkId, CatalogStamp, HiddenTracks, Library, ReaderShare, SizedAfter,
         SizedFile, SyncedBookmark, Turn, WrittenElsewhere,

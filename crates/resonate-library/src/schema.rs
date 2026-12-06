@@ -140,6 +140,7 @@ const MIGRATIONS: &[&str] = &[
     TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX,
     STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX,
     TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX,
+    A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS,
 ];
 
 const TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX: &str = "
@@ -181,6 +182,13 @@ CREATE TRIGGER albums_file_their_tracks_when_named AFTER UPDATE OF
 
 CREATE INDEX tracks_by_album_name ON tracks(album_filed COLLATE NOCASE, album_id, disc_number,
                                             track_number);
+";
+
+const A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS: &str = "
+CREATE TABLE collaborations (
+    artist_id INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE
+) STRICT;
+UPDATE settle_owed SET owed = 1;
 ";
 
 const STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX: &str = "
@@ -2963,6 +2971,76 @@ mod tests {
         );
         assert_eq!(read("SELECT id, id FROM artists"), vec![(Some(2), Some(2))]);
         assert!(owed);
+    }
+
+    #[test]
+    fn a_catalog_from_before_collaborations_were_weighed_credits_each_artist_once_opened() {
+        let mut connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS)
+            .expect("the step weighing collaborations");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO artists (id, key, name) VALUES (1, 'bbno$', 'bbno$'),
+                                                            (2, 'bbno$ & ironmouse', 'bbno$ & Ironmouse');
+                 INSERT INTO albums (id, title, artist_id) VALUES (1, 'Two', 1), (2, 'Both', 2);
+                 INSERT INTO tracks (path, title, artist, artist_id, album_id, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
+                      VALUES ('/music/two.flac', 'Two', 'bbno$', 1, 1, 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/both.flac', 'Both', 'bbno$ & Ironmouse', 2, 2, 44100, 2, 16, 1, 100, 1, 1, 1);
+                 UPDATE settle_owed SET owed = 0;",
+            )
+            .expect("a catalog holding a collaboration as one artist");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the step weighing collaborations");
+
+        let owed: bool = connection
+            .query_row("SELECT owed FROM settle_owed", [], |row| row.get(0))
+            .expect("the settle mark");
+
+        store::settle_the_credits_if_owed(&mut connection).expect("the credits settled");
+
+        let credited: Vec<(String, String)> = connection
+            .prepare(
+                "SELECT t.title, r.name FROM track_credits c
+                   JOIN tracks t ON t.id = c.track_id JOIN artists r ON r.id = c.artist_id
+                  ORDER BY t.title, r.name",
+            )
+            .and_then(|mut read| {
+                read.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the credits");
+        let billed: (String, String, i64) = connection
+            .query_row(
+                "SELECT t.artist, r.name, (SELECT count(*) FROM collaborations WHERE artist_id = 2)
+                   FROM tracks t JOIN artists r ON r.id = t.artist_id WHERE t.title = 'Both'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("the collaboration's track");
+
+        assert!(owed);
+        assert_eq!(
+            credited,
+            vec![
+                ("Both".to_owned(), "Ironmouse".to_owned()),
+                ("Both".to_owned(), "bbno$".to_owned()),
+            ]
+        );
+        assert_eq!(
+            billed,
+            ("bbno$ & Ironmouse".to_owned(), "bbno$".to_owned(), 1)
+        );
     }
 
     fn studies_hold_their_bands(connection: &Connection) -> bool {

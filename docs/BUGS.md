@@ -13,6 +13,10 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   per-neighbour share of its answers (`door.rs`); nothing on a LAN names a host better than its address
 
 ## Catalog
+- [M · 0.21.0] A song kept from a service that lists several artists is credited by the text its
+  provider joined: Jellyfin and Monochrome join the list with `, ` and TIDAL names the lead alone, so
+  a collaboration of artists none of whom is held stays one artist until a MusicBrainz landing names
+  them; the seam's `Song` should carry the list and a keep write each as an artist value of its own
 - [M · blocked: platform] On macOS and Windows a retag that grows a hard-linked track's head while it
   plays still shifts the bytes under the decoder: neither can tell who holds a file
   (`Shifting::readers_can_be_asked` is false), so the copy is written back over the same inode as

@@ -792,6 +792,8 @@ pub(crate) static SHOWN_AND_SERVABLE: LazyLock<String> =
 const BY_AN_ARTIST: &str = "(tracks.artist_id IS NOT NULL
       OR tracks.id IN (SELECT track_id FROM track_credits))";
 
+const NOT_A_COLLABORATION: &str = "r.id NOT IN (SELECT artist_id FROM collaborations)";
+
 pub(super) fn scoped_artists(
     query: &ArtistQuery,
     only: Option<&str>,
@@ -806,6 +808,7 @@ pub(super) fn scoped_artists(
     )?;
     let mut conditions: Vec<String> = only.map(str::to_owned).into_iter().collect();
 
+    conditions.push(NOT_A_COLLABORATION.to_owned());
     if filters != MusicFilters::default() {
         conditions.push(format!("{} > 0", artist_tracks(filters)));
     }

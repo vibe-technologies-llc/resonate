@@ -763,7 +763,13 @@ impl Inner {
     }
 }
 
-const NAMED_TABLES: [&str; 4] = ["albums", "artists", "artist_genres", "track_credits"];
+const NAMED_TABLES: [&str; 5] = [
+    "albums",
+    "artists",
+    "artist_genres",
+    "track_credits",
+    "collaborations",
+];
 const NAMES_MOVED: &str = "names_moved";
 const PLANS_MOVED: &str = "plans_moved";
 
