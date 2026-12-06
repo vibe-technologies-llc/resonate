@@ -17,6 +17,7 @@ pub enum SortOrder {
     PlaysThisMonth,
     Format,
     InTune,
+    Album,
     Later(LaterOrder),
 }
 
@@ -30,9 +31,10 @@ impl LaterOrder {
 }
 
 impl SortOrder {
-    pub const HELD_BY_AN_INDEX: [Self; 11] = [
+    pub const HELD_BY_AN_INDEX: [Self; 12] = [
         Self::Relevance,
         Self::AlbumThenTrack,
+        Self::Album,
         Self::Title,
         Self::Artist,
         Self::DateAdded,
@@ -44,9 +46,10 @@ impl SortOrder {
         Self::InTune,
     ];
 
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Relevance,
         Self::AlbumThenTrack,
+        Self::Album,
         Self::Title,
         Self::Artist,
         Self::DateAdded,
@@ -73,6 +76,7 @@ impl SortOrder {
             Self::PlaysThisMonth => 9,
             Self::Format => 10,
             Self::InTune => 11,
+            Self::Album => 12,
             Self::Later(later) => later.code(),
         }
     }
@@ -91,6 +95,7 @@ impl SortOrder {
             9 => Self::PlaysThisMonth,
             10 => Self::Format,
             11 => Self::InTune,
+            12 => Self::Album,
             later => Self::Later(LaterOrder(later)),
         }
     }
@@ -99,6 +104,7 @@ impl SortOrder {
         match self {
             Self::Relevance
             | Self::AlbumThenTrack
+            | Self::Album
             | Self::Title
             | Self::Artist
             | Self::Duration

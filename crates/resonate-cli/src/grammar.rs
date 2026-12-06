@@ -526,6 +526,7 @@ pub enum SortArg {
     #[default]
     Relevance,
     AlbumThenTrack,
+    Album,
     Title,
     Artist,
     DateAdded,

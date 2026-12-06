@@ -539,6 +539,7 @@ impl Ordering for SortOrder {
         match self {
             Self::Relevance | Self::Later(_) => Icon::Search,
             Self::AlbumThenTrack => Icon::Albums,
+            Self::Album => Icon::Disc,
             Self::Title => Icon::Alphabet,
             Self::Artist => Icon::Artists,
             Self::DateAdded => Icon::Clock,
@@ -556,6 +557,7 @@ impl Ordering for SortOrder {
         match self {
             Self::Relevance | Self::Later(_) => words::sorting::song_best_match(),
             Self::AlbumThenTrack => words::sorting::song_album_order(),
+            Self::Album => words::sorting::song_album(),
             Self::Title => words::sorting::song_title(),
             Self::Artist => words::sorting::song_artist(),
             Self::DateAdded => words::sorting::song_added(),
@@ -591,8 +593,12 @@ impl Ordering for SortOrder {
             (Self::AlbumThenTrack, Direction::Descending) => {
                 words::sorting::song_last_album_first()
             }
-            (Self::Title | Self::Artist, Direction::Ascending) => words::sorting::song_a_to_z(),
-            (Self::Title | Self::Artist, Direction::Descending) => words::sorting::song_z_to_a(),
+            (Self::Title | Self::Artist | Self::Album, Direction::Ascending) => {
+                words::sorting::song_a_to_z()
+            }
+            (Self::Title | Self::Artist | Self::Album, Direction::Descending) => {
+                words::sorting::song_z_to_a()
+            }
             (Self::DateAdded, Direction::Descending) => words::sorting::song_newest_first(),
             (Self::DateAdded, Direction::Ascending) => words::sorting::song_oldest_first(),
             (Self::Duration, Direction::Ascending) => words::sorting::song_shortest_first(),
@@ -734,7 +740,8 @@ const ROW_COLUMNS: &[Sortable] = &[
 
 const fn track_order(column: Sortable) -> SortOrder {
     match column {
-        Sortable::Number | Sortable::Album => SortOrder::AlbumThenTrack,
+        Sortable::Number => SortOrder::AlbumThenTrack,
+        Sortable::Album => SortOrder::Album,
         Sortable::Marked => SortOrder::Favourited,
         Sortable::Title => SortOrder::Title,
         Sortable::Artist => SortOrder::Artist,
@@ -763,6 +770,7 @@ const fn track_column(sort: SortOrder) -> Option<Sortable> {
         | SortOrder::InTune
         | SortOrder::Later(_) => None,
         SortOrder::AlbumThenTrack => Some(Sortable::Number),
+        SortOrder::Album => Some(Sortable::Album),
         SortOrder::Title => Some(Sortable::Title),
         SortOrder::Artist => Some(Sortable::Artist),
         SortOrder::Duration => Some(Sortable::Length),
@@ -775,10 +783,11 @@ const fn favourite_column(sort: SortOrder) -> Option<Sortable> {
         SortOrder::Favourited => Some(Sortable::Marked),
         SortOrder::Title => Some(Sortable::Title),
         SortOrder::Artist => Some(Sortable::Artist),
-        SortOrder::AlbumThenTrack => Some(Sortable::Album),
+        SortOrder::Album => Some(Sortable::Album),
         SortOrder::Duration => Some(Sortable::Length),
         SortOrder::Format => Some(Sortable::Format),
         SortOrder::Relevance
+        | SortOrder::AlbumThenTrack
         | SortOrder::Plays
         | SortOrder::DateAdded
         | SortOrder::Played

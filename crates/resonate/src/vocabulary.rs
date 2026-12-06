@@ -132,6 +132,7 @@ impl Meaning<resonate_library::SortOrder> for SortArg {
         match self {
             Self::Relevance => resonate_library::SortOrder::Relevance,
             Self::AlbumThenTrack => resonate_library::SortOrder::AlbumThenTrack,
+            Self::Album => resonate_library::SortOrder::Album,
             Self::Title => resonate_library::SortOrder::Title,
             Self::Artist => resonate_library::SortOrder::Artist,
             Self::DateAdded => resonate_library::SortOrder::DateAdded,

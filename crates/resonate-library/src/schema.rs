@@ -139,7 +139,49 @@ const MIGRATIONS: &[&str] = &[
     A_STUDY_KEEPS_WHEN_IT_WAS_MEASURED_ALONE,
     TRACKS_ARE_READ_MOST_PLAYED_THEN_IN_ALBUM_ORDER_OFF_AN_INDEX,
     STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX,
+    TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX,
 ];
+
+const TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX: &str = "
+ALTER TABLE tracks ADD COLUMN album_filed TEXT;
+
+UPDATE tracks SET album_filed = (
+    SELECT coalesce(a.tagged_sort, a.release_title, a.title) FROM albums a
+     WHERE a.id = tracks.album_id
+);
+
+CREATE TRIGGER tracks_file_their_album_when_added AFTER INSERT ON tracks
+    BEGIN
+        UPDATE tracks SET album_filed = (
+            SELECT coalesce(a.tagged_sort, a.release_title, a.title) FROM albums a
+             WHERE a.id = new.album_id
+        )
+        WHERE id = new.id;
+    END;
+
+CREATE TRIGGER tracks_file_their_album_when_placed AFTER UPDATE OF album_id ON tracks
+    BEGIN
+        UPDATE tracks SET album_filed = (
+            SELECT coalesce(a.tagged_sort, a.release_title, a.title) FROM albums a
+             WHERE a.id = new.album_id
+        )
+        WHERE id = new.id;
+    END;
+
+CREATE TRIGGER albums_file_their_tracks_when_named AFTER UPDATE OF
+        title, release_title, tagged_sort ON albums
+    WHEN old.title IS NOT new.title
+      OR old.release_title IS NOT new.release_title
+      OR old.tagged_sort IS NOT new.tagged_sort
+    BEGIN
+        UPDATE tracks
+           SET album_filed = coalesce(new.tagged_sort, new.release_title, new.title)
+         WHERE album_id = new.id;
+    END;
+
+CREATE INDEX tracks_by_album_name ON tracks(album_filed COLLATE NOCASE, album_id, disc_number,
+                                            track_number);
+";
 
 const STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX: &str = "
 CREATE INDEX track_studies_by_feel ON track_studies(track_id, musical_key, tempo, energy);

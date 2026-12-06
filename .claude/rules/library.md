@@ -310,10 +310,10 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   recording; failing that, nothing to copy.
 - **Every pane order is read off an index; planner knowledge is written after a scan.**
   `tracks_by_album` carries the trailing `title_filed COLLATE NOCASE`; `tracks_by_title`,
-  `_artist_name`, `_added`, `_duration`, `_format`, `_plays`, `_played`, `_favourite` serve the other
+  `_artist_name`, `_album_name`, `_added`, `_duration`, `_format`, `_plays`, `_played`, `_favourite` serve the other
   `SortOrder`s (`SortOrder::HELD_BY_AN_INDEX`; `Relevance` needs none), each declared as its `ORDER
   BY` reads, collation and `DESC` included (SQLite walks an index backwards only where the whole
-  order runs one way). **`SortOrder::Format`** (`sort` code 10, best first by default) reads
+  order runs one way). **`SortOrder::Album`** (`sort` code 12, A to Z by default) reads the album's name the way the Albums pane files it (`coalesce(tagged_sort, release_title, title)`, case folded), then album id, disc, track and track id, off `tracks_by_album_name` over the stored `tracks.album_filed`, which the migration `TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX` adds and three triggers keep (a track added, a track's `album_id` changed, an album retitled or given a sort title); a track with no album is filed first (`the_album_order_reads_the_albums_names_a_to_z_and_back_and_pages_by_key_either_way`, `a_track_is_filed_under_the_name_its_album_has_now_and_the_sort_title_outranks_it`). `SortOrder::AlbumThenTrack` stays the album-id order the tracks pane opens in. **`SortOrder::Format`** (`sort` code 10, best first by default) reads
   lossless before lossy (`lossless_codecs!`, the codes `Codec::is_lossless` names, held by
   `the_codecs_a_format_order_puts_first_are_the_lossless_ones`), then codec, sample format, rate and
   album order, off `tracks_by_format` (an expression index, migration
@@ -413,7 +413,9 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   `an_order_a_later_build_added_is_written_read_as_relevance_and_passed_on_as_it_came`). A reading
   code this build does not know is still refused, as before. Builds before 0.20.0 refuse any code
   past 10, `InTune`'s 11 among them: their catalog refuses the playlist and their sync holds the body
-  unwritten (`sync.md`), writing it once upgraded.
+  unwritten (`sync.md`), writing it once upgraded. A build before `SortOrder::Album` reads its 12 as
+  a later order; the phones offer no such order, keep it as a saved search's `kept_order` and compare
+  it as their album order.
 - **An order seeded by the query: nearest in key and tempo.** `SortOrder::InTune` (`sort` code 11,
   nearest first by default) reads its seed from the query's own text, so a saved query carries no
   field for it: `Tuning::of` takes the first key (`key:` or `key:~`) and the first tempo (`bpm:~` or

@@ -43,7 +43,7 @@ impl From<SortOrder> for SearchOrder {
     fn from(sort: SortOrder) -> Self {
         match sort {
             SortOrder::Relevance | SortOrder::Later(_) => Self::Relevance,
-            SortOrder::AlbumThenTrack => Self::Album,
+            SortOrder::AlbumThenTrack | SortOrder::Album => Self::Album,
             SortOrder::Title => Self::Title,
             SortOrder::Artist => Self::Artist,
             SortOrder::DateAdded => Self::Added,
@@ -94,7 +94,8 @@ impl SavedSearch {
             rows: query
                 .limit
                 .map(|rows| u32::try_from(rows).unwrap_or(u32::MAX)),
-            kept_order: matches!(query.sort, SortOrder::Later(_)).then(|| query.sort.code()),
+            kept_order: matches!(query.sort, SortOrder::Later(_) | SortOrder::Album)
+                .then(|| query.sort.code()),
         }
     }
 }
@@ -401,7 +402,10 @@ mod tests {
 
     #[test]
     fn every_order_reads_back_through_its_stored_codes() {
-        for sort in SortOrder::ALL {
+        for sort in SortOrder::ALL
+            .into_iter()
+            .filter(|sort| *sort != SortOrder::Album)
+        {
             let order = SearchOrder::from(sort);
             let search = SavedSearch {
                 text: "is:hires".into(),
@@ -415,6 +419,21 @@ mod tests {
             assert_eq!(SortOrder::from(order), sort);
             assert_eq!(stored.query().as_ref().map(SavedSearch::of), Some(search));
         }
+    }
+
+    #[test]
+    fn the_desktops_album_name_order_is_offered_as_album_order_and_kept_as_it_came() {
+        let query = SavedQuery {
+            text: Some("is:hires".into()),
+            sort: SortOrder::Album,
+            reading: Direction::Descending,
+            limit: None,
+        };
+        let saved = SavedSearch::of(&query);
+
+        assert_eq!(saved.order, SearchOrder::Album);
+        assert_eq!(saved.kept_order, Some(SortOrder::Album.code()));
+        assert_eq!(saved.query(), query);
     }
 
     #[test]

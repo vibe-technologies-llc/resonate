@@ -580,6 +580,7 @@ mod tests {
 
         let named = [
             ("favourited", SortOrder::Favourited, Direction::Descending),
+            ("album", SortOrder::Album, Direction::Ascending),
             ("format", SortOrder::Format, Direction::Descending),
             ("in-tune", SortOrder::InTune, Direction::Ascending),
         ];

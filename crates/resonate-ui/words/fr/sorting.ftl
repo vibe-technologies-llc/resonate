@@ -35,6 +35,7 @@ row-shortest-first = Le plus court en premier
 row-longest-first = Le plus long en premier
 song-best-match = Meilleur match
 song-album-order = Ordre de l’album
+song-album = Nom de l’album
 song-title = Titre
 song-artist = Artiste
 song-added = Ajouté

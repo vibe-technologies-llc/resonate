@@ -1453,6 +1453,10 @@ mod tests {
 
         pressed(&mut driven, "a");
 
+        assert_eq!(order(&mut driven).tracks, SortOrder::Album);
+
+        pressed(&mut driven, "a");
+
         assert_eq!(order(&mut driven).tracks, SortOrder::Artist);
 
         pressed(&mut driven, "a");
@@ -1476,25 +1480,22 @@ mod tests {
         assert_eq!(driven.read(|root, cx| root.orders(cx).ordering), None);
     }
 
-    fn two_albums_scanned(folder: &Folder) -> Arc<Library> {
-        folder.tagged(
-            "01.wav",
-            1,
-            &[
-                (b"INAM", "Slow Water"),
-                (b"IPRD", "Low Tide"),
-                (b"IART", "Example Band"),
-            ],
-        );
-        folder.tagged(
-            "02.wav",
-            1,
-            &[
-                (b"INAM", "Time"),
-                (b"IPRD", "High Tide"),
-                (b"IART", "Example Band"),
-            ],
-        );
+    fn albums_scanned_out_of_alphabetical_order(folder: &Folder) -> Arc<Library> {
+        for (file, title, album) in [
+            ("01.wav", "Slow Water", "Zulu"),
+            ("02.wav", "Time", "alpha"),
+            ("03.wav", "Dogs", "Mike"),
+        ] {
+            folder.tagged(
+                file,
+                1,
+                &[
+                    (b"INAM", title),
+                    (b"IPRD", album),
+                    (b"IART", "Example Band"),
+                ],
+            );
+        }
 
         let library = catalog();
 
@@ -1503,16 +1504,26 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_album_header_orders_the_tracks_by_album_and_pressed_again_reads_them_the_other_way(
+    fn the_album_header_reads_the_tracks_by_album_name_a_to_z_and_pressed_again_z_to_a(
         cx: &mut TestAppContext,
     ) {
         use resonate_library::{Direction, SortOrder};
 
         let folder = Folder::new();
-        let library = two_albums_scanned(&folder);
+        let library = albums_scanned_out_of_alphabetical_order(&folder);
 
         let mut driven = Driven::opened_in(cx, library, &folder);
         let sorting = |driven: &mut Driven| driven.read(|root, cx| root.library.read(cx).sorting());
+        let listed = |driven: &mut Driven| {
+            driven.read(|root, cx| {
+                root.library
+                    .read(cx)
+                    .tracks()
+                    .iter()
+                    .map(|track| track.title.clone())
+                    .collect::<Vec<_>>()
+            })
+        };
 
         driven.click("sort-by-title");
 
@@ -1520,26 +1531,32 @@ mod tests {
 
         driven.click("sort-by-album");
 
-        assert_eq!(sorting(&mut driven).tracks, SortOrder::AlbumThenTrack);
+        assert_eq!(sorting(&mut driven).tracks, SortOrder::Album);
         assert_eq!(sorting(&mut driven).tracks_read, Direction::Ascending);
+        assert_eq!(listed(&mut driven), ["Time", "Dogs", "Slow Water"]);
 
         driven.click("sort-by-album");
 
-        assert_eq!(sorting(&mut driven).tracks, SortOrder::AlbumThenTrack);
+        assert_eq!(sorting(&mut driven).tracks, SortOrder::Album);
         assert_eq!(sorting(&mut driven).tracks_read, Direction::Descending);
+        assert_eq!(listed(&mut driven), ["Slow Water", "Dogs", "Time"]);
+
+        driven.click("sort-by-number");
+
+        assert_eq!(sorting(&mut driven).tracks, SortOrder::AlbumThenTrack);
     }
 
     #[gpui::test]
     fn pressing_the_album_of_a_track_row_opens_that_album(cx: &mut TestAppContext) {
         let folder = Folder::new();
-        let library = two_albums_scanned(&folder);
+        let library = albums_scanned_out_of_alphabetical_order(&folder);
 
         let tracks = library
             .tracks(&resonate_library::TrackQuery::default())
             .expect("the scanned tracks");
         let first = tracks
             .iter()
-            .find(|track| track.title == "Slow Water")
+            .find(|track| track.title == "Dogs")
             .expect("a track of the first album");
         let album = crate::Selection::Album(first.album_id.expect("an album the tags named"));
 

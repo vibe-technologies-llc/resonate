@@ -35,6 +35,7 @@ row-shortest-first = הקצר קודם
 row-longest-first = הארוך קודם
 song-best-match = ההתאמה הטובה ביותר
 song-album-order = סדר האלבום
+song-album = שם האלבום
 song-title = כותרת
 song-artist = אמן
 song-added = מועד ההוספה

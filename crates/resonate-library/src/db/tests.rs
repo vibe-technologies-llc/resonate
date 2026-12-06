@@ -908,6 +908,97 @@ fn an_order_in_tune_pages_by_key_unseeded_and_by_offset_seeded_and_reads_every_r
     Ok(())
 }
 
+fn albums_named_out_of_alphabetical_order(library: &Library) {
+    run(
+        library,
+        "INSERT INTO roots (id, path) VALUES (1, '/music');
+         INSERT INTO albums (id, title) VALUES (1, 'Zebra'), (2, 'apple'), (3, 'Mango');
+         INSERT INTO tracks (root_id, path, title, artist, album_id, disc_number, track_number,
+                             duration, sample_rate, channels, sample_format, codec, file_size,
+                             modified, added, seen, plays, played, favourite, hidden)
+         VALUES
+             (1, '/music/01', 'Z one', 'Band', 1, 1, 1, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/02', 'Z two', 'Band', 1, 1, 2, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/03', 'A one', 'Band', 2, 1, 1, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/04', 'A two', 'Band', 2, 1, 2, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/05', 'M one', 'Band', 3, 1, 1, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/06', 'M two', 'Band', 3, 1, 2, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0),
+             (1, '/music/07', 'Loose', 'Band', NULL, NULL, NULL, 100, 44100, 2, 1, 1, 0, 0, 5, 0, 0, NULL, NULL, 0);",
+    );
+}
+
+fn titles_in_the_album_order(library: &Library, reading: Direction) -> Result<Vec<String>> {
+    Ok(library
+        .tracks(&TrackQuery {
+            sort: SortOrder::Album,
+            reading,
+            ..TrackQuery::default()
+        })?
+        .into_iter()
+        .map(|track| track.title)
+        .collect())
+}
+
+#[test]
+fn the_album_order_reads_the_albums_names_a_to_z_and_back_and_pages_by_key_either_way() -> Result<()>
+{
+    let library = Library::open_in_memory()?;
+
+    albums_named_out_of_alphabetical_order(&library);
+
+    let to_z = titles_in_the_album_order(&library, Direction::Ascending)?;
+
+    assert_eq!(
+        to_z,
+        [
+            "Loose", "A one", "A two", "M one", "M two", "Z one", "Z two"
+        ]
+    );
+
+    let mut back = titles_in_the_album_order(&library, Direction::Descending)?;
+
+    back.reverse();
+
+    assert_eq!(back, to_z);
+
+    for reading in Direction::ALL {
+        let query = TrackQuery {
+            sort: SortOrder::Album,
+            reading,
+            ..TrackQuery::default()
+        };
+
+        assert_eq!(
+            paged_tracks(&library, &query)?,
+            ids(&library.tracks(&query)?),
+            "the album order read {reading:?} paged from its last row"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_track_is_filed_under_the_name_its_album_has_now_and_the_sort_title_outranks_it() -> Result<()>
+{
+    let library = Library::open_in_memory()?;
+
+    albums_named_out_of_alphabetical_order(&library);
+    run(
+        &library,
+        "UPDATE albums SET title = 'Aardvark' WHERE id = 1;
+         UPDATE albums SET tagged_sort = 'Zulu' WHERE id = 2;
+         UPDATE tracks SET album_id = 3 WHERE path = '/music/07';",
+    );
+
+    assert_eq!(
+        titles_in_the_album_order(&library, Direction::Ascending)?,
+        [
+            "Z one", "Z two", "Loose", "M one", "M two", "A one", "A two"
+        ]
+    );
+    Ok(())
+}
+
 #[test]
 fn a_sheets_spans_are_counted_and_paged_by_key_beside_the_whole_files() -> Result<()> {
     let library = Library::open_in_memory()?;

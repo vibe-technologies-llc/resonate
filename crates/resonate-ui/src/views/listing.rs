@@ -59,15 +59,6 @@ pub(crate) struct Sorted {
     pub(crate) press: fn(&mut RootView, Sortable, &mut Context<RootView>),
 }
 
-impl Sorted {
-    fn holds(&self, column: Sortable) -> bool {
-        self.by == Some(column)
-            || (column == Sortable::Album
-                && self.by == Some(Sortable::Number)
-                && self.offers.contains(&Sortable::Album))
-    }
-}
-
 pub(crate) enum Pictured<'a> {
     Album(AlbumId),
     Track {
@@ -635,7 +626,7 @@ fn heads(
     let offers = sorted.offers;
     let press = sorted.press;
 
-    let held = sorted.holds(column);
+    let held = sorted.by == Some(column);
     let mark = match sorted.reading {
         Direction::Ascending => Icon::ChevronUp,
         Direction::Descending => Icon::ChevronDown,

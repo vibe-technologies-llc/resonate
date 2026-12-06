@@ -79,6 +79,18 @@ pub(super) const fn order_by(sort: SortOrder, reading: Direction, ranked: bool) 
                 track_ids_falling!()
             ),
         },
+        SortOrder::Album => Reading {
+            up: concat!(
+                "tracks.album_filed COLLATE NOCASE, tracks.album_id, tracks.disc_number, \
+                 tracks.track_number",
+                track_ids_rising!()
+            ),
+            down: concat!(
+                "tracks.album_filed COLLATE NOCASE DESC, tracks.album_id DESC, \
+                   tracks.disc_number DESC, tracks.track_number DESC",
+                track_ids_falling!()
+            ),
+        },
         SortOrder::Title => Reading {
             up: concat!("tracks.title_filed COLLATE NOCASE", track_ids_rising!()),
             down: concat!(

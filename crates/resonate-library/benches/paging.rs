@@ -14,8 +14,9 @@ const ALBUMS: usize = 60_000;
 const ARTISTS: usize = 50_000;
 const PAGE: usize = 2_000;
 const SEED: u64 = 0x5265_736F_6E61_7465;
-const ORDERS: [(SortOrder, Direction); 7] = [
+const ORDERS: [(SortOrder, Direction); 8] = [
     (SortOrder::Relevance, Direction::Ascending),
+    (SortOrder::Album, Direction::Ascending),
     (SortOrder::DateAdded, Direction::Descending),
     (SortOrder::Title, Direction::Ascending),
     (SortOrder::Artist, Direction::Descending),
@@ -39,8 +40,9 @@ const BAND_LEVELS_BYTES: i64 = 29;
 const BAND_PEAKS_BYTES: i64 = 554;
 const FILLING_CACHE_KIB: i64 = -512 * 1024;
 const FIRST_PAGE_TRIES: usize = 7;
-const FIRST_PAGES: [(SortOrder, Option<&str>); 10] = [
+const FIRST_PAGES: [(SortOrder, Option<&str>); 11] = [
     (SortOrder::Relevance, None),
+    (SortOrder::Album, None),
     (SortOrder::Title, None),
     (SortOrder::Plays, None),
     (SortOrder::PlaysThisMonth, None),

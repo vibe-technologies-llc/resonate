@@ -35,6 +35,7 @@ row-shortest-first = Shortest first
 row-longest-first = Longest first
 song-best-match = Best match
 song-album-order = Album order
+song-album = Album name
 song-title = Title
 song-artist = Artist
 song-added = Added

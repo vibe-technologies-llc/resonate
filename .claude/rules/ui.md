@@ -1234,9 +1234,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   the `drive-a-drag` skill's compositor). Every row that holds them carries `ROW_GROUP` (a served
   row too). The star (`favour_mark_under`) alone still waits for the hover.
   - **FORMAT and ALBUM are sort columns** on the tracks pane and Favourites (`Sortable::Format` →
-    `SortOrder::Format`, `Sortable::Album` → `SortOrder::AlbumThenTrack`, the order `#` sorts by,
-    so on the tracks pane `Sorted::holds` lights both headers while it stands); the queue and an
-    opened playlist keep them plain headers, `RowOrder` having no format or album order.
+    `SortOrder::Format`, `Sortable::Album` → `SortOrder::Album`, the albums' names A to Z, which is not
+    `#`'s `SortOrder::AlbumThenTrack`, the order by album id, so the two headers never light together);
+    the queue and an opened playlist keep them plain headers, `RowOrder` having no format or album
+    order. The Sort pop-up offers both, *Album order* and *Album name*.
   - **A listing narrower than its columns gives up FORMAT, then ALBUM, before the names.**
     `listing::Shown::within` weighs the width the header measured into `Rooms::columns_fit` (a
     `listing::Fitting`) against the fixed cells, `NAMES_AT_LEAST`, `ALBUM_AT_LEAST` and the controls; `columns`

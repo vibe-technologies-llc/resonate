@@ -2165,9 +2165,10 @@ fn in_saved_order(
     let titles_falling = || other.filed_title.cmp(&one.filed_title);
 
     match sort {
-        SortOrder::Relevance | SortOrder::Later(_) | SortOrder::AlbumThenTrack => {
-            in_track_order(TrackOrder::Album, one, other)
-        }
+        SortOrder::Relevance
+        | SortOrder::Later(_)
+        | SortOrder::AlbumThenTrack
+        | SortOrder::Album => in_track_order(TrackOrder::Album, one, other),
         SortOrder::InTune => {
             let studied = asking.studied.as_deref();
 

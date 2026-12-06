@@ -975,8 +975,8 @@ from a queue row's *More* button, *Remove from queue* by `queueId`; the swipe st
 
 **A playlist is a list or a saved search, as on the desktop** (`saved_searches.rs`). A saved search
 is a `playlists` row with a `playlist_queries` row beside it, holding no `playlist_rows`; the boundary's
-`SavedSearch` is its text (blank asks every song), a `SearchOrder` (every `SortOrder` the desktop offers, `InTune` among them; a later build's order
-reads as `Relevance` and its code rides in `kept_order`, which `SavedSearch::query` writes back unless the editor clears it by
+`SavedSearch` is its text (blank asks every song), a `SearchOrder` (every `SortOrder` the desktop offers, `InTune` among them, but for `SortOrder::Album`, the albums' names A to Z, which reads as `Album`; a later build's order
+reads as `Relevance`, and both ride their code in `kept_order`, which `SavedSearch::query` writes back unless the editor clears it by
 choosing an order: `a_later_order_survives_a_revision_in_which_the_listener_chose_no_other`,
 `an_order_the_listener_chooses_replaces_a_later_one`),
 `descending` and an optional row cap, and `MusicPlaylist.search` carries it (`None` for a list). It is
