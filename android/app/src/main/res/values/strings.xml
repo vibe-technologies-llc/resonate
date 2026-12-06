@@ -117,7 +117,7 @@
     <string name="party_notification_leave">Leave</string>
     <string name="party_title">Listening party</string>
     <string name="party_listen_together">Listen together</string>
-    <string name="party_no_party_yet">Everyone hears the same song at the same moment, each from their own copy or service. No sound passes between you.</string>
+    <string name="party_no_party_yet">Everyone hears the same song at the same moment, each from their own copy or service, and from yours where they have neither.</string>
     <string name="party_begin">Begin a party</string>
     <string name="party_paste_a_link">Paste a link</string>
     <string name="party_close">Close</string>

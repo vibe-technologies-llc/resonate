@@ -124,7 +124,7 @@
     <string name="party_notification_leave">עזיבה</string>
     <string name="party_title">מסיבת האזנה</string>
     <string name="party_listen_together">האזנה משותפת</string>
-    <string name="party_no_party_yet">כולם שומעים את אותו שיר באותו רגע, כל אחד מהעותק או מהשירות שלו. שום צליל לא עובר ביניכם.</string>
+    <string name="party_no_party_yet">כולם שומעים את אותו שיר באותו רגע, כל אחד מהעותק או מהשירות שלו, ומהעותק שלך כשאין לו אף אחד מהם.</string>
     <string name="party_begin">פתיחת מסיבה</string>
     <string name="party_paste_a_link">הדבקת קישור</string>
     <string name="party_close">סגירה</string>
