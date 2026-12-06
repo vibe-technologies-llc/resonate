@@ -106,9 +106,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   iOS, a browser in front of a backgrounded process on Android) has not been seen on a device
 
 ## Testing
-- [S · 0.21.0] `clearing_what_was_fetched_for_a_song_looks_it_up_again_and_fills_it_in_afresh`
-  (`resonate-ui`'s `views/browser/tests/enriching.rs`) failed once in 30 whole-crate runs under a
-  load of 30 to 60, timing out in `until_ticking` after 11.5 s; it is not yet reproduced alone
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
   (`sway`, `weston`, `mutter`, `cage`, `labwc`) is installed here, so another's data-device and
   drag-icon behaviour is untried

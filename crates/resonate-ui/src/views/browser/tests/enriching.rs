@@ -337,6 +337,13 @@ fn told_in_turn(driven: &mut Driven, said: &str) {
     });
 }
 
+fn quietened(driven: &mut Driven) {
+    driven.cx.update(|_, cx| toast::dismiss(cx));
+    driven.until_ticking(Duration::from_secs(1), |_, cx| {
+        toast::showing_text(cx).is_none()
+    });
+}
+
 #[gpui::test]
 fn enrich_this_song_finds_the_song_by_its_code_and_says_so(cx: &mut TestAppContext) {
     let folder = Folder::new();
@@ -385,9 +392,16 @@ fn clearing_what_was_fetched_for_a_song_looks_it_up_again_and_fills_it_in_afresh
         "Found Lantern Tonight on MusicBrainz and filled in what it says",
     );
     driven.until(|root, cx| !root.library.read(cx).is_enriching());
+    quietened(&mut driven);
 
     identified_by(&mut driven, &track, "Clear and fetch again");
-    driven.until(|root, cx| root.library.read(cx).is_enriching());
+
+    assert_eq!(
+        told(&mut driven).as_deref(),
+        Some("Looking up Lantern Tonight on MusicBrainz"),
+        "clearing what was fetched did not look the song up again"
+    );
+
     told_in_turn(
         &mut driven,
         "Found Lantern Tonight on MusicBrainz and filled in what it says",

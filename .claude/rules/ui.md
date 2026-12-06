@@ -1998,6 +1998,11 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `track-<id>`, `queued-<id>`, `menu-entry-<n>`, `picker-<id>`, `equaliser-curve`). `Driven::settle`
   runs the executor until it parks and advances the test clock a frame; `Driven::until` waits on the
   real engine and scan threads; `Driven::play` opens rows via `Command::Resume`, the first paused.
+  **`Driven::until` waits on a state that stays, never on one that passes**: a pass whose thread
+  ends before its poll task first runs starts and ends inside one settle, so `is_enriching` may
+  never read true; a test waits on the notice told or what was written, and dismisses a standing
+  notice (`toast::dismiss`) before waiting on the same words again, which it would otherwise
+  read at once (`clearing_what_was_fetched_for_a_song_looks_it_up_again_and_fills_it_in_afresh`).
   **A `Driven` holds `theme::WEARING` shared for its life** (`Wearers`), and a theme test or a
   `Driven::wearing_alone` test holds it exclusively, since `theme::WORN` is one for the process and a
   test wearing another palette or a text scale moves every row another test measures. **A test
