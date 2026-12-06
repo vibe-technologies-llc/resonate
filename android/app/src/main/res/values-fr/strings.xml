@@ -117,7 +117,7 @@
     <string name="party_notification_leave">Congés</string>
     <string name="party_title">Écoute collective</string>
     <string name="party_listen_together">Écoutez-moi ensemble.</string>
-    <string name="party_no_party_yet">Tout le monde entend la même chanson au même moment, chacun de sa propre copie ou service. Aucun son ne passe entre vous.</string>
+    <string name="party_no_party_yet">Tout le monde entend la même chanson au même moment, chacun depuis sa propre copie ou son service, et depuis la vôtre s\'il n\'a ni l\'une ni l\'autre.</string>
     <string name="party_begin">Commencez une fête</string>
     <string name="party_paste_a_link">Coller un lien</string>
     <string name="party_close">Fermer</string>

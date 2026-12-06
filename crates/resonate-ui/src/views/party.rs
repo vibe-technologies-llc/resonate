@@ -41,6 +41,8 @@ const COLUMN_AT_LEAST: f32 = 320.0;
 
 const CHAT_LINES_SHOWN: usize = 40;
 
+const STANDING_LEADING: f32 = 1.45;
+
 const fn reaction_drawn(reaction: PartyReaction) -> &'static str {
     match reaction {
         PartyReaction::Love => "\u{2764}\u{fe0f}",
@@ -170,6 +172,32 @@ fn standing_said(standing: PartyStanding) -> &'static str {
         PartyStanding::HostPaused => words::party::host_paused(),
         PartyStanding::InStep => words::party::in_step(),
     }
+}
+
+fn standing_line(shade: u32, standing: &'static str) -> Div {
+    let line = theme::text_xs() * STANDING_LEADING;
+
+    div()
+        .flex_in_reading_order()
+        .items_start()
+        .gap_1p5()
+        .max_w_full()
+        .min_w(px(0.0))
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .h(px(line))
+                .child(kit::mode_dot(shade)),
+        )
+        .child(
+            said(standing)
+                .flex_1()
+                .min_w(px(0.0))
+                .text_size(px(theme::text_xs()))
+                .line_height(px(line)),
+        )
 }
 
 fn what_happens() -> [(Icon, &'static str, &'static str); 3] {
@@ -673,14 +701,7 @@ impl RootView {
                                 .gap_x_3()
                                 .gap_y_1()
                                 .pt_2()
-                                .child(
-                                    div()
-                                        .flex_in_reading_order()
-                                        .items_center()
-                                        .gap_1p5()
-                                        .child(kit::mode_dot(shade))
-                                        .child(said(standing).text_size(px(theme::text_xs()))),
-                                )
+                                .child(standing_line(shade, standing))
                                 .when_some(seen.round_trip, |line, round_trip| {
                                     line.child(
                                         kit::figure(SharedString::from(words::party::round_trip(
