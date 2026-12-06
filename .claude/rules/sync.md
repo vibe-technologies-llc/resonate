@@ -1211,7 +1211,9 @@ through the relay as QUIC), so the server never carries a command or a mirror an
 - **The mirror is pushed, not polled.** The watched device looks at its zones every
   `MIRROR_LOOKED_AT_EVERY` (250 ms) and sends a frame only where they moved otherwise than by
   playing on (`told_alike`: a position more than a second off where it would have played to, or
-  anything else changed) or `MIRROR_TOLD_AGAIN_AFTER` (5 s) passed. The watcher stamps each frame
+  anything else changed) or `MIRROR_TOLD_AGAIN_AFTER` (5 s) passed, a paused or idle device included,
+  which looks at its zones every second rather than every 250 ms
+  (`a_paused_device_is_told_again_so_its_mirror_never_expires_while_the_link_stands`). The watcher stamps each frame
   `heard_at` and plays the position on itself (`Mirror::position_of`, held at the song's length),
   so a second's readout needs no frame; a watch hearing nothing for `MIRROR_GOES_STALE_AFTER`
   (thrice `MIRROR_TOLD_AGAIN_AFTER`, 15 s) ends (`a_playing_zone_is_told_again_only_where_it_moved_other_than_by_playing_on`).

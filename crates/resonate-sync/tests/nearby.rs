@@ -2359,6 +2359,69 @@ fn a_mirror_expires_once_its_device_goes_quiet_and_a_fresh_one_is_live_again() {
 }
 
 #[test]
+fn a_paused_device_is_told_again_so_its_mirror_never_expires_while_the_link_stands() {
+    let folder = scratch("paused-told-again");
+    let key = SyncKey::minted().expect("a key");
+    let stage = Arc::new(Stage::paused());
+
+    let desk = device(
+        &folder,
+        &key,
+        "Desk",
+        Arc::new(Shelf::holding(&["A"])),
+        None,
+    );
+    let desk_id = desk.device();
+
+    desk.control_with(
+        Arc::clone(&stage) as Arc<dyn Controlled>,
+        RemoteTrust::Everything,
+    );
+
+    let phone = device(
+        &folder,
+        &key,
+        "Phone",
+        Arc::new(Shelf::holding(&["A"])),
+        Some(&desk),
+    );
+    let heard = || {
+        phone.watch(desk_id);
+        match phone.watched(desk_id) {
+            Watched::Mirrored(mirror) => Some(mirror.heard_at),
+            _ => None,
+        }
+    };
+
+    eventually("the phone meeting the desk", || nearby_of(&phone, "Desk"));
+    eventually("the desk's zone mirrored on the phone", || {
+        heard().is_some()
+    });
+
+    let first_heard = heard().expect("a mirror heard");
+    let until = Instant::now() + MIRROR_EXPIRES_AFTER + Duration::from_secs(3);
+
+    while Instant::now() < until {
+        assert!(
+            heard().is_some(),
+            "a paused desk's mirror expired while the link stood"
+        );
+
+        thread::sleep(Duration::from_millis(100));
+    }
+
+    let last_heard = heard().expect("a mirror heard");
+
+    assert!(last_heard > first_heard);
+    assert!(last_heard.elapsed() < MIRROR_EXPIRES_AFTER);
+
+    drop(phone);
+    drop(desk);
+
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn a_device_back_after_its_asker_stopped_waiting_is_never_told_that_command() {
     let folder = scratch("lapsed");
     let key = SyncKey::minted().expect("a key");

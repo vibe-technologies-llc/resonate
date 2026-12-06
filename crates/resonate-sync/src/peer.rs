@@ -502,7 +502,7 @@ async fn send_mirror(
             .any(|zone| zone.playback == RemotePlayback::Playing);
 
         let alike = told.as_ref().is_some_and(|(was, at)| {
-            (!any_playing || now.saturating_duration_since(*at) < MIRROR_TOLD_AGAIN_AFTER)
+            now.saturating_duration_since(*at) < MIRROR_TOLD_AGAIN_AFTER
                 && told_alike(was, *at, &zones, now)
         });
 
