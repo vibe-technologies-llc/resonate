@@ -101,8 +101,8 @@ impl RootView {
 
     pub(super) fn hints_are_wanted(&self, cx: &App) -> bool {
         self.pointer_inside
-            && self.rails.grabbed.is_none()
-            && self.rails.held_band.is_none()
+            && !self.rails.read(cx).is_held()
+            && self.curve_grip.read(cx).held().is_none()
             && !self.something_stands_over_the_pane(cx)
             && !cx.has_active_drag()
     }
@@ -171,7 +171,8 @@ impl RootView {
         self.pointer_inside = inside;
         if !inside {
             self.lyrics.update(cx, |model, _| model.open_out(false));
-            self.rails.seek_pointed = None;
+            self.rails
+                .update(cx, |rails, _| rails.forget_the_seek_pointed());
         }
         cx.notify();
     }

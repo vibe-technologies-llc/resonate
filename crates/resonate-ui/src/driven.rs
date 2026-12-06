@@ -1133,7 +1133,7 @@ mod tests {
         );
 
         let (x, y) =
-            driven.read(|root, _| Plot::of(root.rails.curve_plotted.get()).handle(moved[0]));
+            driven.read(|root, cx| Plot::of(root.curve_grip.read(cx).plotted()).handle(moved[0]));
 
         driven.right_click_at(point(px(x), px(y)));
 
@@ -2188,8 +2188,8 @@ mod tests {
         let recorded = recording_what_is_stored(&mut driven);
 
         volume_set(&mut driven, 0.5);
-        driven.root.update(&mut driven.cx, |root, _| {
-            root.keep_the_volume_as_the_window_leaves();
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.keep_the_volume_as_the_window_leaves(cx);
             root.settings_written = crate::settings::SettingsWriter::over(Arc::new(Ephemeral));
         });
 
@@ -2230,8 +2230,8 @@ mod tests {
 
         assert_eq!(window_sizes_stored(&recorded), Vec::new());
 
-        driven.root.update(&mut driven.cx, |root, _| {
-            root.keep_what_the_window_leaves();
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.keep_what_the_window_leaves(cx);
             root.settings_written = crate::settings::SettingsWriter::over(Arc::new(Ephemeral));
         });
 
@@ -2253,8 +2253,8 @@ mod tests {
         driven.cx.executor().advance_clock(WINDOW_SIZE_SETTLED_BY);
         driven.settle();
         stored_through_the_writer(&mut driven, &recorded);
-        driven.root.update(&mut driven.cx, |root, _| {
-            root.keep_what_the_window_leaves();
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.keep_what_the_window_leaves(cx);
             root.settings_written = crate::settings::SettingsWriter::over(Arc::new(Ephemeral));
         });
 

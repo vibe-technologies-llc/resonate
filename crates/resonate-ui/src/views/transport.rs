@@ -241,7 +241,7 @@ impl RootView {
     pub(crate) fn grain(&self, window: &Window, cx: &App) -> Grain {
         if self.pane == Pane::Visualiser
             || self.listening_view.read(cx).is_open()
-            || self.grabbed_fraction(Handle::Seek).is_some()
+            || self.grabbed_fraction(Handle::Seek, cx).is_some()
         {
             return Grain::EveryPoll;
         }
@@ -253,7 +253,7 @@ impl RootView {
             .current
             .and_then(|track| Some(track.duration?.to_duration(track.source.rate)));
         Grain::across(
-            f32::from(self.rails.seek.width()) * window.scale_factor(),
+            f32::from(self.rails.read(cx).rail(Handle::Seek).width()) * window.scale_factor(),
             duration,
         )
     }
@@ -270,7 +270,7 @@ impl RootView {
             .map(|sink| SharedString::from(sink.description.clone()));
 
         let now_playing = self.now_playing_panel(&state, digest.as_deref(), sink, cx);
-        let stands = self.where_the_song_stands(&state, shown_position);
+        let stands = self.where_the_song_stands(&state, shown_position, cx);
         let inks = Inks::of_the_theme();
 
         div()
@@ -314,7 +314,7 @@ impl RootView {
         let model = self.player.read(cx);
         let state = model.state().clone();
 
-        let stands = self.where_the_song_stands(&state, model.shown_position());
+        let stands = self.where_the_song_stands(&state, model.shown_position(), cx);
 
         div()
             .id("listening-controls")
@@ -339,7 +339,12 @@ impl RootView {
             .child(self.volume_bar(state.volume.get(), VolumeBar::Centred, inks, cx))
     }
 
-    fn where_the_song_stands(&self, state: &PlayerState, shown: Option<Frames>) -> Stands {
+    fn where_the_song_stands(
+        &self,
+        state: &PlayerState,
+        shown: Option<Frames>,
+        cx: &App,
+    ) -> Stands {
         let (played, duration, rate) = match state.current {
             Some(track) => (
                 shown.unwrap_or(track.position),
@@ -348,7 +353,7 @@ impl RootView {
             ),
             None => (Frames::ZERO, None, SampleRate::HZ_44100),
         };
-        let position = match (self.grabbed_fraction(Handle::Seek), duration) {
+        let position = match (self.grabbed_fraction(Handle::Seek, cx), duration) {
             (Some(fraction), Some(duration)) => along(duration, fraction),
             _ => played,
         };
@@ -598,7 +603,7 @@ impl RootView {
     pub(crate) fn custom_speed(&self, label: &SharedString, cx: &mut Context<Self>) -> AnyElement {
         let chosen = self.speed_now(cx).chosen.speed;
         let shown = self
-            .grabbed_fraction(Handle::Speed)
+            .grabbed_fraction(Handle::Speed, cx)
             .map_or(chosen, speed_along);
         let reading = format::speed(shown);
 
@@ -1300,7 +1305,7 @@ impl RootView {
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let level = self.grabbed_fraction(Handle::Volume).unwrap_or(level);
+        let level = self.grabbed_fraction(Handle::Volume, cx).unwrap_or(level);
         let wheeled = cx.global::<ResonateApp>().scroll_volume;
         let muted = self.is_muted(cx);
 
@@ -1419,11 +1424,12 @@ impl RootView {
         &self,
         duration: Option<Frames>,
         rate: SampleRate,
+        cx: &App,
     ) -> Option<Pointed> {
         let duration = duration?;
         let fraction = self
-            .grabbed_fraction(Handle::Seek)
-            .or(self.rails.seek_pointed)?;
+            .grabbed_fraction(Handle::Seek, cx)
+            .or(self.rails.read(cx).seek_pointed())?;
         Some(Pointed {
             fraction,
             reading: format::clock(along(duration, fraction), rate).into(),
@@ -1457,7 +1463,7 @@ impl RootView {
         let rail = self.rail(
             Handle::Seek,
             format::progress(position, duration),
-            self.pointed_on_the_seek_rail(duration, rate),
+            self.pointed_on_the_seek_rail(duration, rate, cx),
             looped,
             reading,
             cx,

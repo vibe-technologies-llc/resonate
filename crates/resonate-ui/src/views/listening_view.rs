@@ -1164,7 +1164,10 @@ mod tests {
     use resonate_library::Library;
 
     use super::*;
-    use crate::driven::{Driven, Folder};
+    use crate::{
+        driven::{Driven, Folder},
+        views::slider::Handle,
+    };
 
     fn album(id: u64) -> Option<AlbumId> {
         Some(AlbumId::new(id).expect("a non-zero id"))
@@ -1513,7 +1516,8 @@ mod tests {
         let cover = driven.bounds_of("listening-cover-room");
         let words = driven.bounds_of("listening-words");
         let controls = driven.bounds_of("listening-controls");
-        let rail = driven.read(|root, _| root.rails.seek.painted_as().get());
+        let rail =
+            driven.read(|root, cx| root.rails.read(cx).rail(Handle::Seek).painted_as().get());
 
         assert!(close(cover.top(), card.top()), "{cover:?} {card:?}");
         assert!(

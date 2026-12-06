@@ -1,13 +1,13 @@
 use std::{cell::Cell, future, rc::Rc, sync::Arc, time::SystemTime};
 
-use gpui::{Context, ScrollHandle, Task, Window, prelude::*, px};
+use gpui::{App, Context, ScrollHandle, Task, Window, prelude::*, px};
 use resonate_core::ZoneId;
 use resonate_engine::{Command, Watched};
 use resonate_library::{Direction, RowOrder, SortOrder, is_a_followed_link};
 
 use super::{
-    Arrangement, DownloadsPanel, Dropped, Footsteps, Pane, Rails, Remembered, Rooms, RootView,
-    Shows, Typed, TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
+    Arrangement, DownloadsPanel, Dropped, Footsteps, Pane, Remembered, Rooms, RootView, Shows,
+    Typed, TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, ResonateApp, Setting, SettingChange, WindowSize,
@@ -42,9 +42,9 @@ use crate::{
         queue::{NamesRead, PutInOrder, QueuePane},
         search::SearchShows,
         served::ServicesPane,
-        settings::{Category, Entered, Left, SettingsFields, SettingsPane},
+        settings::{Category, CurveGrip, Entered, Left, SettingsFields, SettingsPane},
         sheets::Sheets,
-        slider::Rail,
+        slider::Rails,
         social::Social,
         statistics::StatisticsPane,
         suggestions::SuggestionsPane,
@@ -421,21 +421,8 @@ impl RootView {
                 columns_fit: listing::Fitting::default(),
                 reached_unseen: Rc::default(),
             },
-            rails: Rails {
-                seek: Rail::default(),
-                seek_pointed: None,
-                volume: Rail::default(),
-                speed: Rail::default(),
-                grabbed: None,
-                volume_settled: Task::ready(()),
-                volume_unkept: None,
-                volume_aimed: None,
-                muted_from: None,
-                band_retuning: Task::ready(()),
-                band_untold: None,
-                held_band: None,
-                curve_plotted: Rc::default(),
-            },
+            rails: cx.new(|_| Rails::default()),
+            curve_grip: cx.new(|_| CurveGrip::default()),
             remembered: Remembered {
                 tab: remember_tab,
                 window_size: remember_window_size,
@@ -495,7 +482,7 @@ impl RootView {
             future::ready(())
         })
         .detach();
-        cx.on_release(|this, _| this.keep_what_the_window_leaves())
+        cx.on_release(|this, cx| this.keep_what_the_window_leaves(cx))
             .detach();
 
         let opened_on_statistics = view.pane == Pane::Statistics;
@@ -544,8 +531,8 @@ impl RootView {
         }
     }
 
-    pub(crate) fn keep_what_the_window_leaves(&mut self) {
-        self.keep_the_volume_as_the_window_leaves();
+    pub(crate) fn keep_what_the_window_leaves(&mut self, cx: &mut App) {
+        self.keep_the_volume_as_the_window_leaves(cx);
         if let Some(size) = self.window_size_to_keep() {
             self.settings_written
                 .change(SettingChange::Store(Setting::WindowSize(size)));

@@ -39,9 +39,7 @@ use gpui::{
     KeyDownEvent, MouseButton, MouseDownEvent, NavigationDirection, ObjectFit, Pixels, Point,
     Render, ScrollHandle, SharedString, Task, Window, div, img, prelude::*, px, rgb,
 };
-use resonate_core::{
-    AlbumId, ArtistsDrawn, MediaLocation, PlaylistId, QueueStamp, TrackId, Volume, ZoneId,
-};
+use resonate_core::{AlbumId, ArtistsDrawn, MediaLocation, PlaylistId, QueueStamp, TrackId};
 use resonate_engine::{Command, Placement, PlayerState, RepeatMode};
 use resonate_library::{
     Cut, Direction, Library, PlaylistEntry, PlaylistOrder, RowOrder, SortOrder, TokenHeld, Track,
@@ -101,9 +99,9 @@ use crate::{
         reorder::{Creeping, Reach, Step},
         search::SearchShows,
         served::ServicesPane,
-        settings::{HeldBand, Plotted, SettingsFields, SettingsPane},
+        settings::{CurveGrip, SettingsFields, SettingsPane},
         sheets::Sheets,
-        slider::{Grab, Rail},
+        slider::Rails,
         social::Social,
         spoken::{self},
         statistics::StatisticsPane,
@@ -525,22 +523,6 @@ pub(crate) struct Rooms {
     pub(crate) reached_unseen: Rc<Cell<bool>>,
 }
 
-pub(crate) struct Rails {
-    pub(crate) seek: Rail,
-    pub(crate) seek_pointed: Option<f32>,
-    pub(crate) volume: Rail,
-    pub(crate) speed: Rail,
-    pub(crate) grabbed: Option<Grab>,
-    pub(crate) volume_settled: Task<()>,
-    pub(crate) volume_unkept: Option<(ZoneId, Volume)>,
-    pub(crate) volume_aimed: Option<f32>,
-    pub(crate) muted_from: Option<Volume>,
-    pub(crate) band_retuning: Task<()>,
-    pub(crate) band_untold: Option<bool>,
-    pub(crate) held_band: Option<HeldBand>,
-    pub(crate) curve_plotted: Rc<Cell<Plotted>>,
-}
-
 pub(crate) struct Remembered {
     pub(crate) tab: bool,
     pub(crate) window_size: bool,
@@ -641,7 +623,8 @@ pub struct RootView {
     pub(crate) parts: Parts,
     pub(crate) window_scrolls: WindowScrolls,
     pub(crate) rooms: Rooms,
-    pub(crate) rails: Rails,
+    pub(crate) rails: Entity<Rails>,
+    pub(crate) curve_grip: Entity<CurveGrip>,
     pub(crate) remembered: Remembered,
     pub(crate) dropped: Dropped,
     pub(crate) typed: Typed,

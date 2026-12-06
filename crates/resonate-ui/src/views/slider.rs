@@ -1,11 +1,11 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    AccessibleAction, AnyElement, Bounds, Context, Div, ElementId, KeyContext, Length, Modifiers,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, canvas,
-    div, prelude::*, px, relative, rgb,
+    AccessibleAction, AnyElement, App, Bounds, Context, Div, ElementId, KeyContext, Length,
+    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
+    SharedString, Task, canvas, div, prelude::*, px, relative, rgb,
 };
-use resonate_core::TrackId;
+use resonate_core::{TrackId, Volume, ZoneId};
 
 use crate::{
     RootView,
@@ -147,25 +147,133 @@ impl Rail {
     }
 }
 
-impl RootView {
-    const fn rail_of(&self, handle: Handle) -> &Rail {
+pub(crate) struct Rails {
+    seek: Rail,
+    seek_pointed: Option<f32>,
+    volume: Rail,
+    speed: Rail,
+    grabbed: Option<Grab>,
+    volume_settled: Task<()>,
+    volume_unkept: Option<(ZoneId, Volume)>,
+    volume_aimed: Option<f32>,
+    muted_from: Option<Volume>,
+}
+
+impl Default for Rails {
+    fn default() -> Self {
+        Self {
+            seek: Rail::default(),
+            seek_pointed: None,
+            volume: Rail::default(),
+            speed: Rail::default(),
+            grabbed: None,
+            volume_settled: Task::ready(()),
+            volume_unkept: None,
+            volume_aimed: None,
+            muted_from: None,
+        }
+    }
+}
+
+impl Rails {
+    pub(crate) const fn rail(&self, handle: Handle) -> &Rail {
         match handle {
-            Handle::Seek => &self.rails.seek,
-            Handle::Volume => &self.rails.volume,
-            Handle::Speed => &self.rails.speed,
+            Handle::Seek => &self.seek,
+            Handle::Volume => &self.volume,
+            Handle::Speed => &self.speed,
         }
     }
 
     pub(crate) fn grabbed_fraction(&self, handle: Handle) -> Option<f32> {
-        self.rails
-            .grabbed
+        self.grabbed
             .filter(|grab| grab.handle == handle)
             .map(|grab| grab.fraction)
     }
 
+    pub(crate) const fn is_held(&self) -> bool {
+        self.grabbed.is_some()
+    }
+
+    const fn grab(&self) -> Option<Grab> {
+        self.grabbed
+    }
+
+    const fn hold(&mut self, grab: Grab) {
+        self.grabbed = Some(grab);
+    }
+
+    const fn let_go(&mut self) -> Option<Grab> {
+        self.grabbed.take()
+    }
+
+    pub(crate) const fn seek_pointed(&self) -> Option<f32> {
+        self.seek_pointed
+    }
+
+    fn point_along_the_seek(&mut self, fraction: Option<f32>) -> bool {
+        let moved = self.seek_pointed != fraction;
+
+        self.seek_pointed = fraction;
+        moved
+    }
+
+    pub(crate) const fn forget_the_seek_pointed(&mut self) -> bool {
+        self.seek_pointed.take().is_some()
+    }
+
+    pub(crate) const fn volume_aimed(&self) -> Option<f32> {
+        self.volume_aimed
+    }
+
+    pub(crate) const fn muted_from(&self) -> Option<Volume> {
+        self.muted_from
+    }
+
+    pub(crate) const fn muted(&mut self, heard_at: Volume) {
+        self.volume_aimed = None;
+        self.muted_from = Some(heard_at);
+    }
+
+    pub(crate) const fn unmuted(&mut self) {
+        self.muted_from = None;
+    }
+
+    pub(crate) fn aimed_at(&mut self, zone: ZoneId, volume: Volume, settled: Task<()>) {
+        self.volume_aimed = Some(volume.get());
+        self.volume_unkept = Some((zone, volume));
+        self.volume_settled = settled;
+    }
+
+    pub(crate) const fn settled(&mut self) {
+        self.volume_aimed = None;
+    }
+
+    pub(crate) const fn volume_to_keep(&mut self) -> Option<(ZoneId, Volume)> {
+        self.volume_unkept.take()
+    }
+
+    pub(crate) fn stop_settling(&mut self) {
+        self.volume_settled = Task::ready(());
+    }
+
+    pub(crate) const fn another_zone_shown(&mut self) {
+        self.volume_aimed = None;
+        self.muted_from = None;
+        self.grabbed = None;
+        self.seek_pointed = None;
+    }
+}
+
+impl RootView {
+    pub(crate) fn grabbed_fraction(&self, handle: Handle, cx: &App) -> Option<f32> {
+        self.rails.read(cx).grabbed_fraction(handle)
+    }
+
     fn grab(&mut self, handle: Handle, at: Point<Pixels>, snaps: bool, cx: &mut Context<Self>) {
         let Some(fraction) = self
-            .rail_of(handle)
+            .rails
+            .read(cx)
+            .rail(handle)
             .fraction_at(at)
             .map(|across| snapped_by(handle, snaps, handle.along(across)))
         else {
@@ -173,20 +281,24 @@ impl RootView {
         };
         let track = self.player.read(cx).state().current.map(|track| track.id);
 
-        self.rails.grabbed = Some(Grab {
-            handle,
-            fraction,
-            track,
-            snaps,
+        self.rails.update(cx, |rails, _| {
+            rails.hold(Grab {
+                handle,
+                fraction,
+                track,
+                snaps,
+            });
         });
         self.dragged(handle, fraction, cx);
     }
 
     pub(crate) fn drag(&mut self, at: Point<Pixels>, modifiers: Modifiers, cx: &mut Context<Self>) {
-        let Some(grab) = self.rails.grabbed else {
+        let rails = self.rails.read(cx);
+        let Some(grab) = rails.grab() else {
             return;
         };
-        let Some(fraction) = self.rail_of(grab.handle).fraction_at(at).map(|across| {
+
+        let Some(fraction) = rails.rail(grab.handle).fraction_at(at).map(|across| {
             snapped_by(
                 grab.handle,
                 grab.snaps || modifiers.shift,
@@ -200,12 +312,13 @@ impl RootView {
             return;
         }
 
-        self.rails.grabbed = Some(Grab { fraction, ..grab });
+        self.rails
+            .update(cx, |rails, _| rails.hold(Grab { fraction, ..grab }));
         self.dragged(grab.handle, fraction, cx);
     }
 
     fn release(&mut self, cx: &mut Context<Self>) {
-        let Some(grab) = self.rails.grabbed.take() else {
+        let Some(grab) = self.rails.update(cx, |rails, _| rails.let_go()) else {
             return;
         };
         let playing = self.player.read(cx).state().current.map(|track| track.id);
@@ -233,7 +346,7 @@ impl RootView {
     }
 
     pub(crate) fn drag_surface(&self, cx: &mut Context<Self>) -> Div {
-        let held = self.rails.grabbed.is_some() || self.rails.held_band.is_some();
+        let held = self.rails.read(cx).is_held() || self.curve_grip.read(cx).held().is_some();
 
         div()
             .absolute()
@@ -268,9 +381,12 @@ impl RootView {
     }
 
     fn pointed_along(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let fraction = self.rails.seek.fraction_at(at);
-        if self.rails.seek_pointed != fraction {
-            self.rails.seek_pointed = fraction;
+        let fraction = self.rails.read(cx).rail(Handle::Seek).fraction_at(at);
+
+        if self
+            .rails
+            .update(cx, |rails, _| rails.point_along_the_seek(fraction))
+        {
             cx.notify();
         }
     }
@@ -301,7 +417,10 @@ impl RootView {
     }
 
     pub(crate) fn pointer_left_the_seek_rail(&mut self, cx: &mut Context<Self>) {
-        if self.rails.seek_pointed.take().is_some() {
+        if self
+            .rails
+            .update(cx, |rails, _| rails.forget_the_seek_pointed())
+        {
             cx.notify();
         }
     }
@@ -315,8 +434,8 @@ impl RootView {
         reading: Option<Reading>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let painted = self.rail_of(handle).painted.clone();
-        let held = self.grabbed_fraction(handle).is_some();
+        let painted = self.rails.read(cx).rail(handle).painted.clone();
+        let held = self.grabbed_fraction(handle, cx).is_some();
         let focus = self.standing_controls.at(handle.id(), cx);
 
         div()
@@ -545,11 +664,13 @@ mod tests {
                     .expect("a paused track");
                 let wanted = Frames(current.duration.expect("a length").get() * 3 / 4);
 
-                root.rails.grabbed = Some(Grab {
-                    handle: Handle::Seek,
-                    fraction: 0.75,
-                    track: Some(current.id),
-                    snaps: false,
+                root.rails.update(cx, |rails, _| {
+                    rails.hold(Grab {
+                        handle: Handle::Seek,
+                        fraction: 0.75,
+                        track: Some(current.id),
+                        snaps: false,
+                    });
                 });
                 root.release(cx);
 
@@ -560,7 +681,7 @@ mod tests {
                     current.position
                 );
                 assert_eq!(model.shown_position(), Some(wanted));
-                assert!(root.rails.grabbed.is_none());
+                assert!(!root.rails.read(cx).is_held());
                 (wanted, model.engine())
             })
         });
@@ -583,11 +704,13 @@ mod tests {
                     .expect("a paused track");
 
                 for fraction in [0.5, 0.25] {
-                    root.rails.grabbed = Some(Grab {
-                        handle: Handle::Seek,
-                        fraction,
-                        track: Some(current.id),
-                        snaps: false,
+                    root.rails.update(cx, |rails, _| {
+                        rails.hold(Grab {
+                            handle: Handle::Seek,
+                            fraction,
+                            track: Some(current.id),
+                            snaps: false,
+                        });
                     });
                     root.release(cx);
                 }

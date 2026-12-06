@@ -33,8 +33,8 @@ group its subject belongs to.
 `keys`, `panes`, `reaching`, `acting`, `landing`, `pointer`, `wayback`, `typing_ahead`, `searching`,
 `loudness`, `heading`, `downloading`, `deletion`, `regions`) beside `tests.rs`. Its fields are grouped
 alike: `WindowScrolls` (the window's own scroll handles: the sidebar's and those of the sheets
-with no entity of their own), `Rooms` (the widths and heights measured a frame behind), `Rails`
-(seek, volume and a held band), `Remembered`, `Dropped` (files dragged in), `Typed` (the search and
+with no entity of their own), `Rooms` (the widths and heights measured a frame behind),
+`Remembered`, `Dropped` (files dragged in), `Typed` (the search and
 the playlist and bookmark names), `Shows` (which tab or shape a pane is drawn in) and `TypedAhead`.
 
 **A feature's state goes into an entity of its own, never onto `RootView`.** The root keeps the
@@ -228,6 +228,30 @@ the root's list:
   does not observe it. `landing_on`, the row the next list drawn lands on, stays the root's too: the
   search hands it the scroll it began over as the way back does, `set_pane` clears it and drawing a
   list spends it (`land_where_it_was_left`), so it is the scroll's, not the history's.
+- `Rails` (`views/slider.rs`, `RootView::rails`): the transport's sliders. The seek, volume and
+  speed `Rail`s (each the bounds its canvas painted, `Rails::rail`), the `Grab` a press started
+  (`RootView::grabbed_fraction` asks it), the share of the seek rail under the pointer
+  (`Rails::seek_pointed`), and the volume between the press and the file: the level aimed at
+  (`volume_aimed`), the level heard before a mute (`muted_from`), the change not yet kept with the
+  zone it was made in (`volume_unkept`, `Rails::volume_to_keep`) and the task keeping it once it
+  settles. Pressing, dragging and letting go, setting, stepping and muting the volume, and keeping it
+  stay the root's (`grab`, `drag`, `release`, `set_volume`, `volume_by`, `toggle_mute`,
+  `keep_the_volume`), since they read the player, send to the engine and store a setting; each
+  updates the entity for its part, the settling task being spawned by the root and stored on it.
+  Showing a zone stops the settling and lets go of the grab, the aim, the mute and the time pointed
+  at (`Rails::stop_settling`, `another_zone_shown`). The drawing and the rails' place in the focus
+  ring stay the root's (`RootView::rail`), and so does `drag_surface`, a child of the app element
+  (*A slider is grabbed on the press*). Every change is the root's answer to a gesture, after which
+  it redraws, so the root does not observe it.
+- `CurveGrip` (`views/settings/grip.rs`, `RootView::curve_grip`): the pointer's hold on the
+  equaliser's curve (`eq.md`), kept apart from `Rails` since it is the equaliser page's and shares
+  only the drag surface with the transport: the `HeldBand` a press took or added, the `Plotted`
+  bounds the curve's canvas writes each frame, and the pace telling the engine of a drag
+  (`CurveGrip::held_back_while_paced`, `paced_by`, `pace_ended_with_a_move_untold`, the task
+  waiting `DRAG_TOLD_EVERY`, spawned by the root and stored on it). Pressing, dragging, letting go
+  and taking a band out stay the root's (`press_the_curve`, `drag_a_band`, `let_the_band_go`,
+  `take_a_band_out_at`), since they reach `EqualiserModel` and the engine; binding a curve, reading
+  the bindings again and dropping a band let go of the hold. The root does not observe it.
 - `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
   task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
   from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
@@ -931,8 +955,8 @@ so `editing` sees it.
     device has the slider (`OutputStatus::device_turned`) the press is `Command::SetDeviceMute`
     (`audio.md`).
   - Release is taken from three places (inside the window, `on_mouse_up_out`, a move reporting no
-    button held). The equaliser's handles ride the same surface: a `HeldBand` beside the `Grab`
-    (`eq.md`).
+    button held). The equaliser's handles ride the same surface: `CurveGrip`'s `HeldBand` beside
+    `Rails`' `Grab` (`eq.md`).
 - **The window shows one zone at a time; the switcher in the header chooses it.** `ResonateApp::zones`
   is the engine's `Zones`; the `ZoneSwitcher` entity (`RootView::zones`) holds a `ZoneShown` (`PlayerModel` entity, `Listening`,
   `Keeping`, last `KeptZone`, observer) per zone and `RootView::player` is the selected one's, so the

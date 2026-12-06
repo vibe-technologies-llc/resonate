@@ -364,8 +364,8 @@ fn the_missing_tab_is_hidden_until_it_is_asked_for() {
 mod held {
     use std::{fs, path::PathBuf};
 
-    const ROOT_FIELDS_AT_MOST: usize = 119;
-    const ROOT_MADE_IN_LINES_AT_MOST: usize = 449;
+    const ROOT_FIELDS_AT_MOST: usize = 107;
+    const ROOT_MADE_IN_LINES_AT_MOST: usize = 436;
 
     fn views() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/views")

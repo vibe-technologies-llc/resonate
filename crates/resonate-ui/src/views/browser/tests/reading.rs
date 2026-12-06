@@ -5,7 +5,10 @@ use resonate_library::{Library, Track, TrackQuery};
 use resonate_words::Language;
 
 use super::asked_to_delete;
-use crate::driven::{Driven, Folder};
+use crate::{
+    driven::{Driven, Folder},
+    views::slider::Handle,
+};
 
 const A_QUARTER_ALONG: f32 = 0.25;
 
@@ -71,12 +74,13 @@ fn the_playback_bar_runs_from_the_right_in_hebrew_while_its_media_keys_and_seek_
     spoken_in(&mut driven, Language::Hebrew);
 
     let hebrew = Bar::read(&mut driven);
-    let seek = driven.read(|root, _| root.rails.seek.painted_as().get());
+    let seek = driven.read(|root, cx| root.rails.read(cx).rail(Handle::Seek).painted_as().get());
 
     driven.hover(a_quarter_from_the_left(seek));
 
-    let pointed = driven.read(|root, _| root.rails.seek_pointed);
-    let volume = driven.read(|root, _| root.rails.volume.painted_as().get());
+    let pointed = driven.read(|root, cx| root.rails.read(cx).seek_pointed());
+    let volume =
+        driven.read(|root, cx| root.rails.read(cx).rail(Handle::Volume).painted_as().get());
 
     driven.click_at(a_quarter_from_the_left(volume));
     driven.until(|root, cx| {

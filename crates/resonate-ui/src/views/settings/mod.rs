@@ -8,6 +8,7 @@ mod equaliser;
 pub(crate) mod fields;
 mod filters;
 mod find;
+mod grip;
 mod identical;
 mod jellyfin;
 mod keys;
@@ -41,10 +42,10 @@ use resonate_listen::{CLIP_BY_DEFAULT, Listening};
 pub(crate) use crate::views::{
     kit::{Rows, note, switch_row},
     settings::{
-        curve::{HeldBand, Plotted},
         equaliser::{Fitting, marked_at},
         fields::{Entered, Left, SettingsFields},
         find::{Category, Group, Page},
+        grip::CurveGrip,
         jellyfin::QuickConnecting,
         keys::Capturing,
         lastfm::{LastfmAccount, LastfmSigning},

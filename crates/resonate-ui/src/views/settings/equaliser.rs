@@ -261,8 +261,9 @@ impl RootView {
     ) -> Stateful<Div> {
         let drawn = self.equaliser.update(cx, |model, _| model.drawn(rate));
         let widest = self
-            .rails
-            .held_band
+            .curve_grip
+            .read(cx)
+            .held()
             .map_or_else(|| widest_drawn(&drawn), |held| held.widest);
 
         div()
@@ -308,7 +309,7 @@ impl RootView {
                 drawn,
                 widest,
                 handles,
-                Rc::clone(&self.rails.curve_plotted),
+                self.curve_grip.read(cx).plotted_as(),
             ))
             .child(marked_levels(widest))
             .children(marked_frequencies())
@@ -1571,7 +1572,7 @@ impl RootView {
         binding: Option<Binding>,
         cx: &mut Context<Self>,
     ) {
-        self.rails.held_band = None;
+        self.curve_grip.update(cx, |grip, _| grip.let_go());
         self.equaliser
             .update(cx, |model, _| model.bind(sink.as_ref(), binding.clone()));
 
@@ -1671,7 +1672,7 @@ impl RootView {
     }
 
     fn press_the_curve(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
-        let plotted = self.rails.curve_plotted.get();
+        let plotted = self.curve_grip.read(cx).plotted();
         let plot = Plot::of(plotted);
         let (x, y) = Self::at(position);
 
@@ -1680,9 +1681,11 @@ impl RootView {
         if let Some(row) = plot.nearest(&bands, x, y) {
             self.equaliser
                 .update(cx, |model, _| model.choose(Some(row)));
-            self.rails.held_band = Some(HeldBand {
-                row,
-                widest: plotted.widest,
+            self.curve_grip.update(cx, |grip, _| {
+                grip.hold(HeldBand {
+                    row,
+                    widest: plotted.widest,
+                });
             });
             cx.notify();
             return;
@@ -1696,9 +1699,11 @@ impl RootView {
             .update(cx, |model, cx| model.add_at(placed, cx));
 
         if let Some(row) = added {
-            self.rails.held_band = Some(HeldBand {
-                row,
-                widest: plotted.widest,
+            self.curve_grip.update(cx, |grip, _| {
+                grip.hold(HeldBand {
+                    row,
+                    widest: plotted.widest,
+                });
             });
             self.tell_the_engine(cx);
         }
@@ -1706,10 +1711,11 @@ impl RootView {
     }
 
     pub(crate) fn drag_a_band(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
-        let Some(held) = self.rails.held_band else {
+        let grip = self.curve_grip.read(cx);
+        let Some(held) = grip.held() else {
             return;
         };
-        let plotted = self.rails.curve_plotted.get();
+        let plotted = grip.plotted();
 
         let plot = Plot::within(plotted.bounds, held.widest, plotted.lift);
         let (x, y) = Self::at(position);
@@ -1726,31 +1732,39 @@ impl RootView {
     }
 
     fn tell_the_engine_at_most_so_often(&mut self, cx: &mut Context<Self>) {
-        if let Some(untold) = self.rails.band_untold.as_mut() {
-            *untold = true;
+        if self
+            .curve_grip
+            .update(cx, |grip, _| grip.held_back_while_paced())
+        {
             return;
         }
         self.tell_the_engine(cx);
-        self.rails.band_untold = Some(false);
-        self.rails.band_retuning = cx.spawn(async move |this, cx| {
+
+        let retuning = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DRAG_TOLD_EVERY).await;
 
             let _ = this.update(cx, |this, cx| {
-                if this.rails.band_untold.take() == Some(true) {
+                if this
+                    .curve_grip
+                    .update(cx, |grip, _| grip.pace_ended_with_a_move_untold())
+                {
                     this.tell_the_engine_at_most_so_often(cx);
                 }
             });
         });
+
+        self.curve_grip
+            .update(cx, |grip, _| grip.paced_by(retuning));
     }
 
     pub(crate) fn let_the_band_go(&mut self, cx: &mut Context<Self>) {
-        if self.rails.held_band.take().is_some() {
+        if self.curve_grip.update(cx, |grip, _| grip.let_go()) {
             cx.notify();
         }
     }
 
     fn take_a_band_out_at(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
-        let plot = Plot::of(self.rails.curve_plotted.get());
+        let plot = Plot::of(self.curve_grip.read(cx).plotted());
         let (x, y) = Self::at(position);
         let bands = self.equaliser.read(cx).shown_bands();
         if let Some(row) = plot.nearest(&bands, x, y) {
@@ -1759,7 +1773,7 @@ impl RootView {
     }
 
     fn turn_a_q_at(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) -> bool {
-        let plot = Plot::of(self.rails.curve_plotted.get());
+        let plot = Plot::of(self.curve_grip.read(cx).plotted());
         let (x, y) = Self::at(event.position);
         let bands = self.equaliser.read(cx).shown_bands();
 
@@ -1813,7 +1827,7 @@ impl RootView {
         bindings: Bindings,
         cx: &mut Context<Self>,
     ) {
-        self.rails.held_band = None;
+        self.curve_grip.update(cx, |grip, _| grip.let_go());
         self.equaliser
             .update(cx, |model, _| model.rebound(bindings));
         self.follow_the_binding(cx);
@@ -1953,7 +1967,7 @@ impl RootView {
     }
 
     fn drop_a_band(&mut self, row: usize, cx: &mut Context<Self>) {
-        self.rails.held_band = None;
+        self.curve_grip.update(cx, |grip, _| grip.let_go());
         self.equaliser
             .update(cx, |model, cx| model.drop_a_band(row, cx));
         self.tell_the_engine(cx);

@@ -32,20 +32,12 @@ fn playing(cx: &mut TestAppContext) -> Driven {
 
 fn painted(driven: &mut Driven, handle: Handle) -> Bounds<Pixels> {
     driven.settle();
-    driven.read(|root, _| {
-        match handle {
-            Handle::Seek => &root.rails.seek,
-            Handle::Volume => &root.rails.volume,
-            Handle::Speed => &root.rails.speed,
-        }
-        .painted_as()
-        .get()
-    })
+    driven.read(|root, cx| root.rails.read(cx).rail(handle).painted_as().get())
 }
 
 fn plotted(driven: &mut Driven) -> Plotted {
     driven.settle();
-    driven.read(|root, _| root.rails.curve_plotted.get())
+    driven.read(|root, cx| root.curve_grip.read(cx).plotted())
 }
 
 fn along(rail: Bounds<Pixels>, share: f32) -> Point<Pixels> {
@@ -88,7 +80,7 @@ fn released(driven: &mut Driven, at: Point<Pixels>, button: MouseButton) {
 fn held_on_the_volume(driven: &mut Driven) -> (Option<f32>, f32, bool) {
     driven.read(|root, cx| {
         (
-            root.grabbed_fraction(Handle::Volume),
+            root.grabbed_fraction(Handle::Volume, cx),
             root.volume_now(cx),
             root.hints_are_wanted(cx),
         )
@@ -231,14 +223,14 @@ fn showing_another_zone_lets_go_of_the_grab_and_forgets_the_mute(cx: &mut TestAp
 
     let grabbed = driven.read(|root, cx| {
         (
-            root.grabbed_fraction(Handle::Seek).is_some(),
+            root.grabbed_fraction(Handle::Seek, cx).is_some(),
             root.is_muted(cx),
         )
     });
 
     acted(&mut driven, |root, cx| root.show_zone(second, cx));
 
-    let shown_away = driven.read(|root, _| root.grabbed_fraction(Handle::Seek));
+    let shown_away = driven.read(|root, cx| root.grabbed_fraction(Handle::Seek, cx));
 
     released(&mut driven, pressed_at, MouseButton::Left);
     acted(&mut driven, |root, cx| root.show_zone(ZoneId::FIRST, cx));

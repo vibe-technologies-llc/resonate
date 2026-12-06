@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Context, Entity, EntityId, EventEmitter, MouseButton, Pixels, Point, Role,
-    SharedString, Subscription, Task, Window, div, prelude::*, px, rgb,
+    SharedString, Subscription, Window, div, prelude::*, px, rgb,
 };
 use resonate_core::{KeptZone, PlaybackSpeed, Volume, ZoneId, ZoneName};
 use resonate_engine::{
@@ -499,7 +499,7 @@ impl RootView {
         };
 
         self.keep_the_volume(cx);
-        self.rails.volume_settled = Task::ready(());
+        self.rails.update(cx, |rails, _| rails.stop_settling());
         self.zones.update(cx, |zones, cx| zones.select(id, cx));
         if player.entity_id() == self.player.entity_id() {
             return;
@@ -513,12 +513,9 @@ impl RootView {
 
         self.visualiser
             .update(cx, |visualiser, cx| visualiser.follow(shown, cx));
-        self.rails.volume_aimed = None;
-        self.rails.muted_from = None;
-        self.rails.grabbed = None;
+        self.rails.update(cx, |rails, _| rails.another_zone_shown());
         self.set_reach(None, cx);
         self.typing.landed_by_a_jump = None;
-        self.rails.seek_pointed = None;
         self.queue.update(cx, |queue, _| queue.another_zone_shown());
         self.hold_the_album_whole(cx);
         cx.notify();

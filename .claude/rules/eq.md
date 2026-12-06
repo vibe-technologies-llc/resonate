@@ -1461,7 +1461,7 @@ to a target. `resonate-eq` only, no network, on the desktop, the CLI and both ph
 - **`curve.rs` is the whole pointer, pure arithmetic** (`Plot` read both ways, `placed`, `nearest`).
   `narrowed` (in `resonate-ui/src/equaliser.rs`) takes one step for a turn too small for the next
   hundredth (touchpad trickle). `handle` lifts a band by the preamp, `placed` subtracts it.
-- **The drawn range is frozen while a band is held** (`HeldBand` carries the range at the press),
+- **The drawn range is frozen while a band is held** (`HeldBand`, held in `CurveGrip`, carries the range at the press),
   else a dragged band moves the scale under a still pointer.
 - **The pane is the device in use's**: `PlayerModel::sink_in_use` = the sink the stream is open on,
   else the one the engine would bind (engine `chosen_sink`'s order). A press with nothing bound

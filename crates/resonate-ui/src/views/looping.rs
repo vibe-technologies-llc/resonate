@@ -9,7 +9,10 @@ use crate::{
     Notice, format,
     icons::Icon,
     toast::{self},
-    views::{kit, menu::Menu, root::RootView, transport::along, zones::NAMING_FIELD_WIDTH},
+    views::{
+        kit, menu::Menu, root::RootView, slider::Handle, transport::along,
+        zones::NAMING_FIELD_WIDTH,
+    },
     words,
 };
 
@@ -273,7 +276,7 @@ impl RootView {
         let Some(duration) = state.duration else {
             return menu;
         };
-        let Some(fraction) = self.rails.seek.fraction_at(at) else {
+        let Some(fraction) = self.rails.read(cx).rail(Handle::Seek).fraction_at(at) else {
             return menu;
         };
 
