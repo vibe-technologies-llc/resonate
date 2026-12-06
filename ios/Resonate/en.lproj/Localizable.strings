@@ -803,7 +803,7 @@
 "party.connection.too-old" = "The server is too old to hold parties";
 "party.connection.turned-away" = "The server turned that link away";
 "party.end" = "End the party";
-"party.explained" = "Listen with other people, in step. They join by a link and hear what you play, each from their own copy.";
+"party.explained" = "Listen with other people, in step. They join by a link and hear what you play, each from their own copy or service, and from yours where they have neither.";
 "party.following.cannot-start-mid-song" = "This song can't start part way through here, so you join at the next";
 "party.following.finding" = "Looking for this song";
 "party.following.host-paused" = "The host has paused";
