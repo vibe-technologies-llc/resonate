@@ -258,6 +258,7 @@ mod words {
         "views/browser/tests/searching.rs",
         "views/browser/tests/wanting.rs",
         "views/root/tests.rs",
+        "views/root/tests/rails.rs",
     ];
 
     const STILL_TO_MOVE: &[&str] = &[];

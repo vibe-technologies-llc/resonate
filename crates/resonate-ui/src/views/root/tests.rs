@@ -7,6 +7,8 @@ use super::{
 };
 use crate::{Selection, Tabs, models::Notice};
 
+mod rails;
+
 const A_SERVICE: bool = true;
 const NO_SERVICE: bool = false;
 
