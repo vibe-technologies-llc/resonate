@@ -1158,7 +1158,7 @@ const LYRIC_DOT_GAP: f32 = 10.0;
 const LYRIC_BREATH: f32 = 28.0;
 const VOLUME_WIDTH: f32 = 88.0;
 const LISTENING_COLUMN: f32 = 320.0;
-const LISTENING_BELOW_THE_COVER: f32 = 272.0;
+const LISTENING_CONTROLS: f32 = 132.0;
 const AVATAR: f32 = 34.0;
 const CHART_HEIGHT: f32 = 148.0;
 const CHART_AXIS: f32 = 56.0;
@@ -1209,7 +1209,7 @@ pub const CORNER_RADIUS: f32 = 12.0;
 pub const FRAME_BORDER: f32 = 1.0;
 pub const MAGNIFIED_COVER_SHARE: f32 = 0.7;
 pub const MAGNIFIED_COVER_MAX: f32 = 720.0;
-pub const LISTENING_COVER_WIDE: f32 = 0.36;
+pub const LISTENING_COVER_WIDE: f32 = 0.42;
 pub const LISTENING_COVER_STACKED: f32 = 0.3;
 pub const LISTENING_COVER_MAX: f32 = 960.0;
 
@@ -1360,7 +1360,7 @@ measures! {
     lyric_breath => LYRIC_BREATH,
     volume_width => VOLUME_WIDTH,
     listening_column => LISTENING_COLUMN,
-    listening_below_the_cover => LISTENING_BELOW_THE_COVER,
+    listening_controls => LISTENING_CONTROLS,
     avatar => AVATAR,
     chart_height => CHART_HEIGHT,
     chart_axis => CHART_AXIS,

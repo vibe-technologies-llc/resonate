@@ -29,6 +29,8 @@ const STARRED_FROM: f32 = 0.6;
 
 const FADED_FROM: f32 = 0.4;
 
+const RESTS_AT: f32 = 0.92;
+
 pub(crate) fn settling(share: f32) -> f32 {
     1.0 - (1.0 - share).powi(3)
 }
@@ -137,6 +139,23 @@ pub(crate) fn popped<T: Copy + PartialEq + 'static>(
     })
 }
 
+pub(crate) fn raised(from: bool, to: bool, share: f32) -> f32 {
+    between(RESTS_AT, 1.0, turned(from, to, share))
+}
+
+pub(crate) fn raised_while<E: IntoElement + 'static>(
+    holder: E,
+    id: impl Into<ElementId>,
+    up: bool,
+    drawn: impl FnOnce(E, f32) -> E + 'static,
+) -> Flip<E, bool> {
+    flips(holder, id, up, move |holder, from, to, share| {
+        drawn(holder, raised(from, to, share))
+    })
+    .lasting(HANDS_OVER)
+    .eased_by(smooth)
+}
+
 pub(crate) fn starred(icon: Svg, id: impl Into<ElementId>, favoured: bool) -> Flip<Svg, bool> {
     flips(icon, id, favoured, |icon, from, to, share| {
         let grown = overshooting(share);
@@ -241,6 +260,11 @@ pub(crate) fn flips<E, T>(
 impl<E, T> Flip<E, T> {
     pub(crate) fn eased_by(mut self, easing: fn(f32) -> f32) -> Self {
         self.easing = easing;
+        self
+    }
+
+    pub(crate) fn lasting(mut self, over: Duration) -> Self {
+        self.over = over;
         self
     }
 }
@@ -510,6 +534,38 @@ mod tests {
 
         assert!((leaving_opacity(0.0) - 1.0).abs() < 1e-6);
         assert!((arriving_opacity(1.0) - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_cover_rests_smaller_while_paused_and_stands_whole_while_playing() {
+        assert!((raised(false, false, 1.0) - RESTS_AT).abs() < 1e-6);
+        assert!((raised(true, true, 1.0) - 1.0).abs() < 1e-6);
+
+        let rising = raised(false, true, 0.5);
+        let settling_down = raised(true, false, 0.5);
+
+        assert!(RESTS_AT < rising && rising < 1.0);
+        assert!((rising - settling_down).abs() < 1e-6);
+        assert!((raised(false, true, 1.0) - 1.0).abs() < 1e-6);
+        assert!((raised(true, false, 1.0) - RESTS_AT).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_cover_told_to_keep_still_is_raised_or_rested_at_once() {
+        let now = Instant::now();
+        let mut flipping = Flipping::still(false);
+
+        flipping.moves_to(true, now, HANDS_OVER, true);
+
+        let (from, to, share) = flipping.at(now, HANDS_OVER);
+
+        assert!((raised(from, to, share) - 1.0).abs() < 1e-6);
+
+        flipping.moves_to(false, now, HANDS_OVER, true);
+
+        let (from, to, share) = flipping.at(now, HANDS_OVER);
+
+        assert!((raised(from, to, share) - RESTS_AT).abs() < 1e-6);
     }
 
     #[test]

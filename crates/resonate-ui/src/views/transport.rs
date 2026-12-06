@@ -6,8 +6,8 @@ use std::{
 
 use gpui::{
     Animation, AnimationElement, AnimationExt as _, AnyElement, App, Context, Corners, Div,
-    ElementId, FontWeight, MouseButton, ObjectFit, Pixels, Point, Role, ScrollDelta, ScrollEvent,
-    SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rems, rgb,
+    ElementId, FontWeight, MouseButton, ObjectFit, Pixels, Point, Rems, Role, ScrollDelta,
+    ScrollEvent, SharedString, Stateful, Svg, Window, div, img, prelude::*, px, rems, rgb,
 };
 use resonate_core::{
     AlbumId, ArtistId, Frames, MediaLocation, PlaybackSpeed, SampleRate, Speed, SpeedPitch, TrackId,
@@ -70,6 +70,8 @@ const BY_LINE_SEPARATOR_PADDING: f32 = 6.0;
 
 const VOLUME_A_NOTCH: f32 = 0.05;
 
+const VOLUME_STANDS_OFF: Rems = rems(0.5);
+
 const PIXELS_A_NOTCH: f32 = 24.0;
 
 const LINES_A_WHEEL_NOTCH: f32 = 3.0;
@@ -130,6 +132,10 @@ pub(crate) fn handed_over<E: IntoElement + Styled + 'static>(
         Animation::new(HANDS_OVER),
         move |faded, share| faded.opacity(if handing { opacity(share) } else { 1.0 }),
     )
+}
+
+pub(crate) const fn sounds(playback: PlaybackState) -> bool {
+    matches!(playback, PlaybackState::Playing | PlaybackState::Buffering)
 }
 
 fn a_shield_over_the_presses() -> Div {
@@ -316,7 +322,8 @@ impl RootView {
                 div()
                     .flex()
                     .items_center()
-                    .justify_between()
+                    .justify_center()
+                    .gap_6()
                     .child(self.shuffle_button(state.shuffle, state.smart_shuffle, cx))
                     .child(self.controls(stands.playing, cx))
                     .child(self.repeat_button(state.repeat, cx)),
@@ -325,6 +332,7 @@ impl RootView {
                 div()
                     .flex_in_reading_order()
                     .justify_center()
+                    .end_padding(VOLUME_STANDS_OFF)
                     .child(self.volume_bar(state.volume.get(), true, true, cx)),
             )
     }
@@ -348,10 +356,7 @@ impl RootView {
             duration,
             rate,
             looped: state.current.as_ref().and_then(LoopDrawn::of),
-            playing: matches!(
-                state.playback,
-                PlaybackState::Playing | PlaybackState::Buffering
-            ),
+            playing: sounds(state.playback),
         }
     }
 
@@ -1311,7 +1316,7 @@ impl RootView {
             .flex_none()
             .items_center()
             .gap_2()
-            .start_margin(rems(0.5))
+            .start_margin(VOLUME_STANDS_OFF)
             .child(
                 self.in_the_standing_ring(
                     "volume-icon",
@@ -1445,14 +1450,24 @@ impl RootView {
                 .child(clock(elapsed).text_right())
                 .child(rail)
                 .child(far_end),
-            Clocks::Under => div().flex().flex_col().w_full().child(rail).child(
-                div()
-                    .flex()
-                    .w_full()
-                    .justify_between()
-                    .child(clock(elapsed))
-                    .child(far_end.text_right()),
-            ),
+            Clocks::Under => div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .child(
+                    div()
+                        .flex()
+                        .mx(-theme::width(theme::RAIL_THUMB / 2.0))
+                        .child(rail),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .w_full()
+                        .justify_between()
+                        .child(clock(elapsed).text_left())
+                        .child(far_end.text_right()),
+                ),
         }
     }
 
