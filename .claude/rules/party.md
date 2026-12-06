@@ -498,8 +498,12 @@ song's (`a_streamed_rows_picture_is_revised_with_each_party_so_a_row_number_neve
 - **`Seat::take_up` is ordered as a zone handover is** (`zones.rs`): `SetRepeat(Off)`, `Resume` at the
   start to read the row's rate, `Resume` at the place, tell the clock, `KeepInStepWith`, `Play`. `Load`
   would keep the guest's `next` rows; a wrong row or rate steps in at once (`engine/in_step.rs`) and no clock
-  releases after 3 s. A row that will not resume part way sits out until the next song
-  (`SittingOut::CannotStartMidSong`).
+  releases after 3 s. A row that will not resume part way sits out
+  (`SittingOut::CannotStartMidSong`) and is taken up again every `TAKEN_UP_AGAIN_AFTER` (3 s), at
+  most `TAKEN_UP_AT_MOST` (5) times a row, then sits out until the next song: a streamed song's
+  block at the host's place may not have arrived within `A_READ_WAITS_AT_MOST` of the first take,
+  and lands a moment later
+  (`a_song_that_would_not_start_mid_way_is_taken_up_again_a_few_times_then_sat_out`).
 - **`take_up` answers what it did to the queue, not only whether the song started**: `TakenUp::InStep`
   (the rows stand at the place), `TakenUp::Queued` (the first `Resume` put the rows in the queue, but the
   first would not open or has no rate to start part way, or a later command was refused), and

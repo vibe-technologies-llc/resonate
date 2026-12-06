@@ -782,7 +782,7 @@ fn taken_up<S: PartySeat>(
     };
     let at_nanos = seat.heard().at_nanos;
     let Some(there) = party.to_server(at_nanos) else {
-        follow.cannot_start_mid_song(row);
+        follow.cannot_start_mid_song(row, at_nanos);
         return false;
     };
 
@@ -817,11 +817,11 @@ fn taken_up_at<S: PartySeat>(
         }
         SeatTakenUp::Queued => {
             *rows = stamped(seat, &run);
-            follow.cannot_start_mid_song(cue.row);
+            follow.cannot_start_mid_song(cue.row, cue.at_nanos);
             true
         }
         SeatTakenUp::Untouched => {
-            follow.cannot_start_mid_song(cue.row);
+            follow.cannot_start_mid_song(cue.row, cue.at_nanos);
             false
         }
     }
