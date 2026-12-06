@@ -32,7 +32,7 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Lyrics
 
 ## Window
-- [S · 0.21.0] A row carried to the bottom edge of a list never scrolls it, and at the top edge the
+- [S · 0.21.1] A row carried to the bottom edge of a list never scrolls it, and at the top edge the
   list jumps to its first row rather than creeping up a row at a time: `Creeping::step` steps from
   the `uniform_list` handle's `top_item` and `bottom_item`, which read child bounds a uniform list
   never records, so both answer 0 (seen in a driven queue of thirty rows; `views/reorder.rs`)

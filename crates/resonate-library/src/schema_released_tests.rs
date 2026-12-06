@@ -66,6 +66,9 @@ const STAMPS_RELEASED: &[u32] = &[
     0xa120_d7ae,
     0xdc37_5e2c,
     0xafe8_4c48,
+    0x7aa0_e70e,
+    0xa429_9c47,
+    0x8636_8e1e,
 ];
 
 const TIMED_GROUP: &str = "11111111-1111-4111-8111-111111111111";
