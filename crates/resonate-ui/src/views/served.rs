@@ -1427,45 +1427,38 @@ mod tests {
 
         driven.root.update(&mut driven.cx, |root, cx| {
             root.settings_pane.update(cx, |pane, _| {
-                pane.remotely.songs = vec![remote::tests::song()];
+                pane.remotely.songs = vec![remote::tests::song_on(1), remote::tests::song_on(2)];
             });
             cx.notify();
         });
         driven.settle();
+        driven.settle();
 
-        let room_with_the_cards =
-            driven.read(|root, _| root.window_scrolls.sidebar.bounds().size.height);
+        let cards = driven.bounds_of("remote-devices").size.height;
+        let spare = driven.read(|root, _| {
+            let categories = &root.window_scrolls.sidebar;
 
-        driven.click("toggle-other-devices");
-
-        let room = driven.read(|root, _| root.window_scrolls.sidebar.bounds().size.height);
-
-        driven.click("toggle-other-devices");
-
-        let categories = driven.read(|root, _| {
-            root.window_scrolls
-                .sidebar
-                .bounds_for_item(0)
-                .expect("the categories")
-                .size
-                .height
+            categories.bounds().size.height
+                - categories
+                    .bounds_for_item(0)
+                    .expect("the categories")
+                    .size
+                    .height
         });
-        let spare = f32::from(room_with_the_cards - categories);
-        let cards = f32::from(room - room_with_the_cards);
 
-        let too_short_for_the_cards = crate::driven::TALL - spare - cards / 2.0;
+        let too_short_for_the_cards =
+            crate::driven::TALL - f32::from(spare) - f32::from(cards) / 4.0;
 
         driven.cx.simulate_resize(gpui::size(
             px(crate::driven::WIDE),
             px(too_short_for_the_cards),
         ));
         driven.settle();
+        driven.settle();
 
-        assert!(driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
-        assert_eq!(
-            driven.read(|root, _| root.window_scrolls.sidebar.max_offset().y),
-            px(0.0)
-        );
+        assert!(!driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
+        assert!(driven.bounds_of("remote-devices").size.height < cards);
+        assert!(driven.read(|root, _| root.window_scrolls.sidebar.max_offset().y) <= px(1.0));
 
         driven.click("tab-server");
 

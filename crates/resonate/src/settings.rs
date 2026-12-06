@@ -388,6 +388,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::TabCounts(shown) => Some((*shown).into()),
         Setting::LastTab(tab) => Some(tab.as_str().into()),
         Setting::ArtistsDrawn(drawn) => Some(drawn.as_str().into()),
+        Setting::OtherDevicesFolded(folded) => Some((*folded).into()),
         Setting::WindowSize(size) => Some(format!("{}x{}", size.width(), size.height()).into()),
         Setting::LastSettingsCategory(category) => Some(category.as_str().into()),
         Setting::OrganiseAs(template) => Some(template.as_str().into()),
@@ -1179,6 +1180,34 @@ mod tests {
         assert_eq!(read, named);
         assert_eq!(cleared.discord_app, None);
         assert!(!cleared.presence().active());
+    }
+
+    #[test]
+    fn the_other_devices_fold_is_kept_and_a_file_written_before_it_leaves_them_open() {
+        let folder = env::temp_dir().join(format!("resonate-settings-fold-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+
+        fs::create_dir_all(&folder).expect("a writable temporary directory");
+        fs::write(&path, "tab-counts = true\n").expect("a writable temporary directory");
+
+        let older = config::load(Some(&path)).expect("a file from before the fold reads");
+
+        file.apply(&[SettingChange::Store(Setting::OtherDevicesFolded(true))])
+            .expect("a writable temporary directory");
+
+        let folded = config::load(Some(&path)).expect("the file reads back");
+
+        file.apply(&[SettingChange::Store(Setting::OtherDevicesFolded(false))])
+            .expect("a writable temporary directory");
+
+        let opened = config::load(Some(&path)).expect("the file reads back");
+        let _ = fs::remove_dir_all(folder);
+
+        assert!(!older.other_devices_folded());
+        assert!(folded.other_devices_folded());
+        assert!(folded.tabs().counts);
+        assert!(!opened.other_devices_folded());
     }
 
     #[test]

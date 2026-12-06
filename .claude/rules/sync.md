@@ -1293,7 +1293,8 @@ through the relay as QUIC), so the server never carries a command or a mirror an
   down offered only where the queue has a neighbour. An expired mirror (`RemoteShown::Expired`) is
   drawn under a note that nothing has been heard, its zones with greyed transport marks
   (`kit::icon_button_when`, `Press::Greyed`), no seek rail and rows that take no press, and the
-  sidebar's card of songs playing elsewhere drops it
+  sidebar's cards of songs playing elsewhere keep it with their controls greyed for a while before
+  letting it go (`QUIET_READS_HELD`, `ui.md`)
   (`a_driven_device_gone_quiet_greys_its_controls_until_a_fresh_mirror_restores_them`).
   `resonate_ui::Syncing` has `watch` (renews the
   watch and answers a `RemoteShown`: `Waiting`, `Zones(Vec<RemoteZoneShown>)`, `Expired`, `Refused`), `unwatch`

@@ -460,6 +460,7 @@ impl Config {
             Valued::ArtistsDrawn => {
                 config.artists_drawn = Some(at.one_of(value, ArtistsDrawn::parse)?);
             }
+            Valued::OtherDevicesFolded => config.other_devices_folded = Some(at.boolean(value)?),
             Valued::WindowSize => config.window_size = Some(at.one_of(value, window_size)?),
             Valued::LastSettingsCategory => {
                 config.last_settings_category =

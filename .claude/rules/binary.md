@@ -546,6 +546,8 @@ subject.
   entry taken out, and the table with its last one), which reads back as the keymap the window bound
   (`the_keys_the_pane_writes_read_back_to_the_keymap_it_bound`).
 - `artists-drawn`: `resonate_core::ArtistsDrawn`, `grid` unless the file says `list`.
+- `other-devices-folded`: whether the sidebar's *Other devices* cards are folded, written by the
+  window's heading alone; absent, as in a file from before it, they stand open (`ui.md`).
 - `spectrum-tilt` (`flat`, `pink`, `steep`), `spectrum-floor` (`60`, `78`, `96` dB under full
   scale), `spectrum-bands` (`thirds`, `sixths`, `twelfths`), `spectrum-falls` (`slowly`, `middling`,
   `quickly`): `resonate_core::Spectral`, each its default where absent.

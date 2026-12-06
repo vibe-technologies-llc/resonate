@@ -21,6 +21,10 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Search
 
 ## Sync
+- [S · 0.21.0] A paused device's mirror is never told again: `send_mirror` skips a frame while no
+  zone plays and nothing moved, ignoring `MIRROR_TOLD_AGAIN_AFTER`, so its watcher hears nothing,
+  reads it `Expired` after 10 s, ends the watch at 15 s and watches again, every quarter minute; the
+  window's sidebar cards and Drive page grey that device's controls for those seconds
 
 ## Equaliser
 

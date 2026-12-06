@@ -129,6 +129,7 @@ pub struct Config {
     pub tab_counts: Option<bool>,
     pub last_tab: Option<String>,
     pub artists_drawn: Option<ArtistsDrawn>,
+    pub other_devices_folded: Option<bool>,
     pub window_size: Option<(u32, u32)>,
     pub last_settings_category: Option<String>,
     pub inbox: Option<PathBuf>,
@@ -274,6 +275,7 @@ impl fmt::Debug for Config {
             tab_counts,
             last_tab,
             artists_drawn,
+            other_devices_folded,
             window_size,
             last_settings_category,
             inbox,
@@ -401,6 +403,7 @@ impl fmt::Debug for Config {
             .field("tab_counts", tab_counts)
             .field("last_tab", last_tab)
             .field("artists_drawn", artists_drawn)
+            .field("other_devices_folded", other_devices_folded)
             .field("window_size", window_size)
             .field("last_settings_category", last_settings_category)
             .field("inbox", inbox)
@@ -701,6 +704,11 @@ impl Config {
     #[cfg(feature = "ui")]
     pub fn artists_drawn(&self) -> ArtistsDrawn {
         self.artists_drawn.unwrap_or_default()
+    }
+
+    #[cfg(feature = "ui")]
+    pub fn other_devices_folded(&self) -> bool {
+        self.other_devices_folded.unwrap_or(false)
     }
 
     #[cfg(feature = "ui")]

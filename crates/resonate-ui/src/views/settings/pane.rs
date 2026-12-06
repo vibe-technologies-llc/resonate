@@ -1,10 +1,10 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
-use gpui::{Context, EventEmitter, Pixels, Point, ScrollHandle, Task};
+use gpui::{Context, EventEmitter, Pixels, ScrollHandle, Task};
 use resonate_engine::{Learning, NodeName, Unlearnt};
 
 use crate::{
-    Newer,
+    Newer, ResonateApp,
     views::{
         dropping::FolderStanding,
         focus::Controls,
@@ -22,9 +22,7 @@ use crate::{
 pub(crate) struct Remotely {
     pub(in crate::views) songs: Vec<RemoteSong>,
     pub(crate) collapsed: bool,
-    pub(crate) fits_from: Option<Pixels>,
-    pub(crate) expanded_by_hand: bool,
-    pub(crate) heading_pressed_at: Option<Point<Pixels>>,
+    pub(crate) room_left: Option<Pixels>,
     pub(crate) controls: Controls,
     pub(crate) driving: Option<(String, String)>,
     pub(crate) driving_redraws: Pulse,
@@ -125,10 +123,8 @@ impl SettingsPane {
             },
             remotely: Remotely {
                 songs: Vec::new(),
-                collapsed: false,
-                fits_from: None,
-                expanded_by_hand: false,
-                heading_pressed_at: None,
+                collapsed: cx.global::<ResonateApp>().other_devices_folded,
+                room_left: None,
                 controls: Controls::default(),
                 driving: None,
                 driving_redraws: Pulse::default(),

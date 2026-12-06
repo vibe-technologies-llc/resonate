@@ -3777,19 +3777,32 @@ device refusing remote control offers none. Controls address that device and zon
 `press_on_the_device` on the background executor and keep their own pruned keyboard ring across pane
 changes. Album names and covers come from a matching recording in the desktop catalog, resolved off
 the window thread and reused until the recording or catalog names stamp changes; an unheld recording
-draws a disc and omits the album. The card list scrolls within a share of the window's height, keeping
-Settings reachable. The *Other devices* heading is a keyboard-accessible disclosure: it hides or
-shows the cards for the run and reports its expanded state to a screen reader. While the cards fit
-they stand in the sidebar's foot. After layout, if the categories above need to scroll while the
-cards stand there (the actual overflow, pinned rows and live status included, not a window-height
-threshold), the panel turns floating until the window is that overflow taller again
-(`Remotely::fits_from`, `RootView::remote_floats`): the cards collapse, unless the heading was pressed
-open that very frame, and once opened they draw as a raised, shadowed card over the categories
-above the heading (`remote-devices-floating`), taking no room, so nothing can oscillate. A press
-anywhere but the card closes it; a press on the heading is told apart by its position
-(`Remotely::heading_pressed_at`) so it toggles once rather than closing and reopening
-(`devices_without_room_float_over_the_categories_until_pressed_away_and_return_once_they_fit`).
-Watches are released when the device, sync service or window goes away.
+draws a disc and omits the album. **A device's cards come and go with what it answers, not with
+one quiet read**: a live mirror is taken at its word (a zone gone or with no song leaves at once, a
+refusal or an unpaired device leaves at once), while a device that reads offline, `Waiting` or
+`Expired` keeps the cards it last answered for `QUIET_READS_HELD` (15) reads, drawn as they stood
+with their controls greyed (`Press::Greyed`, since no front end takes a command from an expired
+mirror), and an answer within them makes them live again (`standing`, `RemoteSong::is_quiet`;
+`a_device_gone_quiet_keeps_its_cards_greyed_for_a_while_and_one_that_answers_is_taken_at_its_word`,
+`sidebar_players_drive_the_named_device_across_panes_and_follow_its_permission`). **Only the listener
+folds them**: the *Other devices* heading is a keyboard-accessible disclosure reporting its expanded
+state to a screen reader, and nothing else changes the fold: not the window's height, a row coming
+or going above, a press elsewhere, nor the cards leaving and coming back. The fold is kept as
+`other-devices-folded` (`Setting::OtherDevicesFolded`, `ResonateApp::other_devices_folded`, read by
+`SettingsPane::new`), so a run opens as the last one left it
+(`the_other_devices_card_stands_while_songs_play_elsewhere_and_stays_folded_as_they_change`,
+`other_devices_are_folded_and_opened_by_the_heading_and_the_fold_is_kept_for_the_next_run`). **The
+open cards always stand in the sidebar's foot and give way to the categories above**: the list
+scrolls within at most `SHARE_OF_THE_WINDOW` of the window below the header and transport (and two
+sidebar widths), and after layout `RootView::leave_the_categories_their_room` measures the room the
+categories leave it (`Remotely::room_left`: the categories' viewport and the list together, less
+the categories' content, pinned rows and live status rows included), so the list shrinks to that
+room before the categories would scroll, down to one card's height; past one card the categories
+scroll. The sum it measures does not move with the list's own height, so a change settles in one
+frame and cannot oscillate
+(`devices_without_room_give_way_to_the_categories_down_to_one_card_and_never_fold`,
+`other_devices_make_way_for_the_services_row_as_for_every_category`). Watches are released when the
+device, sync service or window goes away.
 
 A song is rated explicit by its file content advisory, provider rating or title qualifier; a clean advisory overrides a title qualifier and an unmarked title is never assumed clean. No row draws the rating. A held track menu offers clean and explicit version searches using the title without its rating qualifier and the artist. These searches change no files; results still need the listener to choose a recording.
 

@@ -1845,7 +1845,11 @@ mod tests {
     use resonate_library::Library;
 
     use super::*;
-    use crate::{Continuing, HandedOff, Syncing, driven::Driven};
+    use crate::{
+        Continuing, HandedOff, Syncing,
+        driven::Driven,
+        views::remote::{READ_EVERY, RemoteSong},
+    };
 
     type Pressed = (String, u32, RemoteKey, Option<u64>);
 
@@ -1998,6 +2002,10 @@ mod tests {
         Library::open_in_memory().expect("a catalog")
     }
 
+    fn gone_quiet(songs: &[RemoteSong]) -> bool {
+        !songs.is_empty() && songs.iter().all(RemoteSong::is_quiet)
+    }
+
     #[gpui::test]
     fn sidebar_players_drive_the_named_device_across_panes_and_follow_its_permission(
         cx: &mut TestAppContext,
@@ -2059,7 +2067,18 @@ mod tests {
         assert!(driven.cx.debug_bounds("remote-phone-7-toggle").is_none());
 
         stage.away.store(true, Ordering::Relaxed);
-        driven.until(|root, cx| root.settings_pane.read(cx).remotely.songs.is_empty());
+        driven.until_ticking(READ_EVERY, |root, cx| {
+            gone_quiet(&root.settings_pane.read(cx).remotely.songs)
+        });
+        driven.click("remote-desk-1-toggle");
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("remote-desk-1-toggle").is_some());
+        assert_eq!(stage.pressed.lock().len(), 3);
+
+        driven.until_ticking(READ_EVERY, |root, cx| {
+            root.settings_pane.read(cx).remotely.songs.is_empty()
+        });
 
         assert!(
             stage
@@ -2118,9 +2137,10 @@ mod tests {
 
         driven.click("sync-drive-desk");
         driven.until_drawn("sync-drive-seek-1");
+        driven.until(|root, cx| !root.settings_pane.read(cx).remotely.songs.is_empty());
         stage.expired.store(true, Ordering::Relaxed);
         driven.until_ticking(DRIVEN_REDRAWN_EVERY, |root, cx| {
-            root.settings_pane.read(cx).remotely.songs.is_empty()
+            gone_quiet(&root.settings_pane.read(cx).remotely.songs)
         });
         driven.click("sync-drive-toggle-1");
         driven.click("sync-drive-next-1");

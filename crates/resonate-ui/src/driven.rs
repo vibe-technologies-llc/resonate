@@ -571,6 +571,7 @@ impl Driven {
                 remember_tab: false,
                 last_tab: None,
                 artists_drawn: resonate_core::ArtistsDrawn::default(),
+                other_devices_folded: false,
                 remember_window_size: false,
                 window_size: None,
                 remember_settings_category: false,
@@ -854,6 +855,27 @@ impl Driven {
         });
         self.settle();
     }
+}
+
+struct Recorded(Arc<parking_lot::Mutex<Vec<crate::settings::SettingChange>>>);
+
+impl crate::settings::Settings for Recorded {
+    fn apply(&self, changes: &[crate::settings::SettingChange]) -> crate::Result<()> {
+        self.0.lock().extend_from_slice(changes);
+        Ok(())
+    }
+}
+
+pub(crate) fn recording_what_is_stored(
+    driven: &mut Driven,
+) -> Arc<parking_lot::Mutex<Vec<crate::settings::SettingChange>>> {
+    let recorded = Arc::new(parking_lot::Mutex::new(Vec::new()));
+    let writer = crate::settings::SettingsWriter::over(Arc::new(Recorded(Arc::clone(&recorded))));
+
+    driven.root.update(&mut driven.cx, |root, _| {
+        root.settings_written = writer;
+    });
+    recorded
 }
 
 #[cfg(test)]
@@ -1856,28 +1878,6 @@ mod tests {
         assert_eq!(driven.read(|_, cx| queue_of(ZoneId::FIRST, cx)), 0);
         assert_eq!(gone, None);
         assert_eq!(driven.read(zones_held), 1);
-    }
-
-    struct Recorded(Arc<parking_lot::Mutex<Vec<crate::settings::SettingChange>>>);
-
-    impl crate::settings::Settings for Recorded {
-        fn apply(&self, changes: &[crate::settings::SettingChange]) -> crate::Result<()> {
-            self.0.lock().extend_from_slice(changes);
-            Ok(())
-        }
-    }
-
-    fn recording_what_is_stored(
-        driven: &mut Driven,
-    ) -> Arc<parking_lot::Mutex<Vec<crate::settings::SettingChange>>> {
-        let recorded = Arc::new(parking_lot::Mutex::new(Vec::new()));
-        let writer =
-            crate::settings::SettingsWriter::over(Arc::new(Recorded(Arc::clone(&recorded))));
-
-        driven.root.update(&mut driven.cx, |root, _| {
-            root.settings_written = writer;
-        });
-        recorded
     }
 
     fn volumes_stored(

@@ -373,7 +373,7 @@ impl RootView {
                     ),
             )
             .child(foot)
-            .child(self.float_remote_when_categories_scroll(window, cx))
+            .child(self.leave_the_categories_their_room(cx))
     }
 
     fn keyboard_shortcuts_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {

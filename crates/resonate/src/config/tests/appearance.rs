@@ -88,6 +88,17 @@ fn the_artists_are_drawn_as_a_grid_unless_the_file_says_a_list() {
 
 #[cfg(feature = "ui")]
 #[test]
+fn other_devices_stand_open_unless_the_file_says_they_were_folded() {
+    let folded = |text: &str| read(text).expect("a fold is valid").other_devices_folded();
+
+    assert!(!folded(""));
+    assert!(folded("other-devices-folded = true"));
+    assert!(!folded("other-devices-folded = false"));
+    assert!(read("other-devices-folded = \"folded\"").is_err());
+}
+
+#[cfg(feature = "ui")]
+#[test]
 fn scrollbars_hide_until_scrolled_unless_the_file_names_another_mode() {
     let mode = |text: &str| read(text).expect("a mode is valid").scrollbars();
 

@@ -174,6 +174,7 @@ keys! {
     RememberTab = "remember-tab", on;
     LastTab = "last-tab";
     ArtistsDrawn = "artists-drawn";
+    OtherDevicesFolded = "other-devices-folded";
     RememberWindowSize = "remember-window-size", on;
     WindowSize = "window-size";
     RememberSettingsCategory = "remember-settings-category", on;

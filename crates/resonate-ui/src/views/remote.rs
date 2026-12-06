@@ -1,18 +1,20 @@
 use std::{sync::Arc, time::Duration};
 
 use gpui::{
-    App, Canvas, Context, Div, FontWeight, MouseButton, MouseDownEvent, Pixels, Role, SharedString,
-    Stateful, Window, canvas, div, prelude::*, px, relative, rgb,
+    App, Canvas, Context, Div, FontWeight, Pixels, Role, SharedString, Stateful, Window, canvas,
+    div, prelude::*, px, rgb,
 };
 use resonate_core::{Recording, elapsed};
 use resonate_library::{Library, Track};
 
 use crate::{
     Drawn, RemoteKey, RemoteShown, RemoteZoneShown, ResonateApp, SyncedDevice, SyncedPlatform,
+    Syncing,
     icons::{self, Icon},
+    settings::Setting,
     theme,
     views::{
-        kit::{self, Casts as _, EndsInAnEllipsis, Reading as _},
+        kit::{self, EndsInAnEllipsis, Press, Reading as _},
         listing::Pictured,
         root::{RootView, framed_cover},
         scrollbar::Scrollbars,
@@ -22,16 +24,25 @@ use crate::{
     words,
 };
 
-const READ_EVERY: Duration = Duration::from_secs(1);
-const FLOATS_CLEAR_OF_THE_TOP_BY: Pixels = px(16.0);
+pub(in crate::views) const READ_EVERY: Duration = Duration::from_secs(1);
+pub(in crate::views) const QUIET_READS_HELD: u32 = 15;
+const ROOM_MOVES_BY_AT_LEAST: Pixels = px(0.5);
+const SHARE_OF_THE_WINDOW: f32 = 0.45;
+const SIDEBAR_WIDTHS_AT_MOST: f32 = 2.0;
 
 #[derive(Clone, PartialEq)]
-pub(super) struct RemoteSong {
+pub(in crate::views) struct RemoteSong {
     device: SyncedDevice,
     zone: RemoteZoneShown,
     recording: Recording,
     track: Option<Track>,
     album: Option<String>,
+    quiet_reads: u32,
+}
+
+enum Heard {
+    Answered(Vec<RemoteSong>),
+    Quiet,
 }
 
 impl RemoteSong {
@@ -56,6 +67,26 @@ impl RemoteSong {
             recording,
             track: None,
             album: None,
+            quiet_reads: 0,
+        })
+    }
+
+    pub(in crate::views) const fn is_quiet(&self) -> bool {
+        self.quiet_reads > 0
+    }
+
+    const fn press(&self) -> Press {
+        if self.is_quiet() {
+            Press::Greyed
+        } else {
+            Press::Takes
+        }
+    }
+
+    fn held_quiet(&self) -> Option<Self> {
+        (self.quiet_reads < QUIET_READS_HELD).then(|| Self {
+            quiet_reads: self.quiet_reads + 1,
+            ..self.clone()
         })
     }
 
@@ -75,11 +106,38 @@ impl RemoteSong {
     }
 }
 
+fn heard_from(syncing: &dyn Syncing, device: &SyncedDevice) -> Heard {
+    match syncing.watch(&device.id) {
+        RemoteShown::Zones(zones) => Heard::Answered(
+            zones
+                .into_iter()
+                .filter_map(|zone| RemoteSong::new(device.clone(), zone))
+                .collect(),
+        ),
+        RemoteShown::Refused => Heard::Answered(Vec::new()),
+        RemoteShown::Waiting | RemoteShown::Expired(_) => Heard::Quiet,
+    }
+}
+
+fn standing(previous: &[RemoteSong], heard: Vec<(String, Heard)>) -> Vec<RemoteSong> {
+    heard
+        .into_iter()
+        .flat_map(|(device, heard)| match heard {
+            Heard::Answered(songs) => songs,
+            Heard::Quiet => previous
+                .iter()
+                .filter(|song| song.device.id == device)
+                .filter_map(RemoteSong::held_quiet)
+                .collect(),
+        })
+        .collect()
+}
+
 impl SettingsPane {
     pub(super) fn watch_remote_playback(cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let mut watched: Vec<String> = Vec::new();
-            let mut previous_syncing: Option<Arc<dyn crate::Syncing>> = None;
+            let mut previous_syncing: Option<Arc<dyn Syncing>> = None;
             let mut previous_songs: Vec<RemoteSong> = Vec::new();
             let mut previous_stamp = None;
 
@@ -99,7 +157,7 @@ impl SettingsPane {
                         }
                     }
 
-                    let mut songs = Vec::new();
+                    let mut heard = Vec::new();
 
                     if let Some(syncing) = syncing.as_ref() {
                         let mut current = Vec::new();
@@ -108,15 +166,13 @@ impl SettingsPane {
                             .shown()
                             .devices
                             .into_iter()
-                            .filter(|device| !device.this && device.online)
+                            .filter(|device| !device.this)
                         {
-                            current.push(device.id.clone());
-                            if let RemoteShown::Zones(zones) = syncing.watch(&device.id) {
-                                songs.extend(
-                                    zones
-                                        .into_iter()
-                                        .filter_map(|zone| RemoteSong::new(device.clone(), zone)),
-                                );
+                            if device.online {
+                                current.push(device.id.clone());
+                                heard.push((device.id.clone(), heard_from(&**syncing, &device)));
+                            } else {
+                                heard.push((device.id, Heard::Quiet));
                             }
                         }
                         for id in watched.iter().filter(|id| !current.contains(id)) {
@@ -125,7 +181,10 @@ impl SettingsPane {
                         watched = current;
                     }
                     previous_syncing = syncing;
-                    (songs, Arc::clone(&cx.global::<ResonateApp>().library))
+                    (
+                        standing(&previous_songs, heard),
+                        Arc::clone(&cx.global::<ResonateApp>().library),
+                    )
                 }) else {
                     break;
                 };
@@ -186,25 +245,13 @@ impl RootView {
 
         let songs = remotely.songs.clone();
         let collapsed = remotely.collapsed;
-        let floating = self.remote_floats(window, cx);
-        let room = (window.viewport_size().height
-            - px(theme::header_height() + theme::transport_height()))
-            * 0.45;
-        let room = room.min(px(theme::sidebar_width() * 2.0));
-
-        let room = if floating {
-            room.min(
-                (self.window_scrolls.sidebar.bounds().size.height - FLOATS_CLEAR_OF_THE_TOP_BY)
-                    .max(px(0.0)),
-            )
-        } else {
-            room
-        };
+        let room = self.room_for_the_cards(window, cx);
         let label = if collapsed {
             words::remote::expand()
         } else {
             words::remote::collapse()
         };
+
         let mut heading = kit::button(
             "toggle-other-devices",
             Some(if collapsed {
@@ -229,26 +276,11 @@ impl RootView {
         let heading = Self::ringed(
             &handle,
             heading,
-            |this, _, cx| {
-                this.settings_pane.update(cx, |pane, _| {
-                    pane.remotely.collapsed = !pane.remotely.collapsed;
-                    pane.remotely.expanded_by_hand = !pane.remotely.collapsed;
-                });
-                cx.notify();
-            },
+            |this, _, cx| this.fold_the_other_devices(cx),
             cx,
-        )
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(|this, press: &MouseDownEvent, _, cx| {
-                this.settings_pane.update(cx, |pane, _| {
-                    pane.remotely.heading_pressed_at = Some(press.position);
-                });
-            }),
         );
         Some(
             div()
-                .relative()
                 .flex()
                 .flex_col()
                 .gap_1()
@@ -259,115 +291,88 @@ impl RootView {
                         .iter()
                         .map(|song| self.remote_card(song, cx))
                         .collect();
-                    let list = div()
-                        .relative()
-                        .child(
-                            div()
-                                .id("remote-devices")
-                                .debug_selector(|| "remote-devices".to_owned())
-                                .flex()
-                                .flex_col()
-                                .gap_1p5()
-                                .max_h(room)
-                                .overflow_y_scroll()
-                                .track_scroll(&self.settings_pane.read(cx).remotely.scroll)
-                                .children(cards),
-                        )
-                        .child(Scrollbars::of(cx).vertical(
-                            "remote-devices-scrollbar",
-                            self.settings_pane.read(cx).remotely.scroll.clone(),
-                        ));
-                    if floating {
-                        panel.child(Self::floating_over_the_categories(list, cx))
-                    } else {
-                        panel.child(list)
-                    }
+                    let scroll = self.settings_pane.read(cx).remotely.scroll.clone();
+
+                    panel.child(
+                        div()
+                            .relative()
+                            .child(
+                                div()
+                                    .id("remote-devices")
+                                    .debug_selector(|| "remote-devices".to_owned())
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1p5()
+                                    .max_h(room)
+                                    .overflow_y_scroll()
+                                    .track_scroll(&scroll)
+                                    .children(cards),
+                            )
+                            .child(Scrollbars::of(cx).vertical("remote-devices-scrollbar", scroll)),
+                    )
                 }),
         )
     }
 
-    fn floating_over_the_categories(list: Div, cx: &mut Context<Self>) -> Stateful<Div> {
-        div()
-            .id("remote-devices-floating")
-            .debug_selector(|| "remote-devices-floating".to_owned())
-            .absolute()
-            .left_0()
-            .right_0()
-            .bottom(relative(1.0))
-            .p_1p5()
-            .rounded_lg()
-            .bg(rgb(theme::raised()))
-            .border_1()
-            .border_color(rgb(theme::soft_edge()))
-            .casting(kit::Cast::Short)
-            .occlude()
-            .on_mouse_down_out(cx.listener(|_, press: &MouseDownEvent, window, cx| {
-                let at = press.position;
+    fn fold_the_other_devices(&mut self, cx: &mut Context<Self>) {
+        let folded = self.settings_pane.update(cx, |pane, _| {
+            pane.remotely.collapsed = !pane.remotely.collapsed;
+            pane.remotely.collapsed
+        });
 
-                cx.defer_in(window, move |this, _, cx| {
-                    let on_the_heading = this.settings_pane.update(cx, |pane, _| {
-                        pane.remotely.heading_pressed_at.take() == Some(at)
-                    });
-                    if !on_the_heading {
-                        this.settings_pane.update(cx, |pane, _| {
-                            pane.remotely.collapsed = true;
-                            pane.remotely.expanded_by_hand = false;
-                        });
-                        cx.notify();
-                    }
-                });
-            }))
-            .child(list)
+        cx.update_global::<ResonateApp, _>(|global, _| global.other_devices_folded = folded);
+        self.store(&Setting::OtherDevicesFolded(folded), cx);
+        cx.notify();
     }
 
-    pub(super) fn remote_floats(&self, window: &Window, cx: &App) -> bool {
-        self.settings_pane
-            .read(cx)
-            .remotely
-            .fits_from
-            .is_some_and(|tall| window.viewport_size().height < tall)
-    }
-
-    pub(super) fn float_remote_when_categories_scroll(
-        &self,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> Canvas<()> {
+    fn room_for_the_cards(&self, window: &Window, cx: &App) -> Pixels {
         let remotely = &self.settings_pane.read(cx).remotely;
-        let open_in_flow =
-            !remotely.collapsed && !remotely.songs.is_empty() && !self.remote_floats(window, cx);
-        let by_hand = remotely.expanded_by_hand;
-        let scroll = self.window_scrolls.sidebar.clone();
+        let at_most = ((window.viewport_size().height
+            - px(theme::header_height() + theme::transport_height()))
+            * SHARE_OF_THE_WINDOW)
+            .min(px(theme::sidebar_width() * SIDEBAR_WIDTHS_AT_MOST));
+        let one_card = remotely
+            .scroll
+            .bounds_for_item(0)
+            .map_or(px(0.0), |card| card.size.height);
+
+        remotely
+            .room_left
+            .map_or(at_most, |left| left.max(one_card).min(at_most))
+    }
+
+    pub(super) fn leave_the_categories_their_room(&self, cx: &Context<Self>) -> Canvas<()> {
+        let remotely = &self.settings_pane.read(cx).remotely;
+        let open = !remotely.collapsed && !remotely.songs.is_empty();
+        let was = remotely.room_left;
+        let categories = self.window_scrolls.sidebar.clone();
+        let cards = remotely.scroll.clone();
         let this = cx.entity().downgrade();
+
         canvas(
             |_, _, _| (),
-            move |_, _, window, cx| {
-                if !open_in_flow {
+            move |_, _, _, cx| {
+                if !open {
                     return;
                 }
 
-                let overflow = scroll.max_offset().y;
-                if overflow > px(0.0) {
-                    let fits_from = window.viewport_size().height + overflow;
+                let Some(content) = categories.bounds_for_item(0) else {
+                    return;
+                };
 
-                    cx.defer(move |cx| {
-                        let _ = this.update(cx, |this, cx| {
-                            this.settings_pane.update(cx, |pane, _| {
-                                pane.remotely.fits_from = Some(fits_from);
-                                pane.remotely.collapsed = !pane.remotely.expanded_by_hand;
-                                pane.remotely.expanded_by_hand = false;
-                            });
-                            cx.notify();
-                        });
-                    });
-                } else if by_hand {
-                    cx.defer(move |cx| {
-                        let _ = this.update(cx, |this, cx| {
-                            this.settings_pane
-                                .update(cx, |pane, _| pane.remotely.expanded_by_hand = false);
-                        });
-                    });
+                let left = categories.bounds().size.height + cards.bounds().size.height
+                    - content.size.height;
+
+                if was.is_some_and(|was| (was - left).abs() < ROOM_MOVES_BY_AT_LEAST) {
+                    return;
                 }
+                cx.defer(move |cx| {
+                    let _ = this.update(cx, |this, cx| {
+                        this.settings_pane
+                            .update(cx, |pane, _| pane.remotely.room_left = Some(left));
+                        cx.notify();
+                    });
+                });
             },
         )
         .absolute()
@@ -477,15 +482,22 @@ impl RootView {
             }
             .said();
 
-            let button = if key == RemoteKey::Toggle {
-                kit::lit_mark(SharedString::from(named.clone()), icon, saying)
-                    .rounded_full()
-                    .bg(kit::mark_wash(theme::accent()))
-            } else {
-                kit::icon_button(SharedString::from(named.clone()), icon, saying)
+            let press = song.press();
+            let mut button = match (press, key) {
+                (Press::Takes, RemoteKey::Toggle) => {
+                    kit::lit_mark(SharedString::from(named.clone()), icon, saying)
+                        .rounded_full()
+                        .bg(kit::mark_wash(theme::accent()))
+                }
+                _ => kit::icon_button_when(press, SharedString::from(named.clone()), icon, saying),
             };
+
+            if press == Press::Greyed {
+                controls = controls.child(button);
+                continue;
+            }
+
             let handle = self.settings_pane.read(cx).remotely.controls.at(&named, cx);
-            let mut button = button;
 
             self.settings_pane
                 .read(cx)
@@ -576,9 +588,14 @@ pub(crate) mod tests {
     use crate::{
         RemoteRowShown,
         driven::{Driven, Folder},
+        settings::SettingChange,
     };
 
     pub(crate) fn song() -> RemoteSong {
+        song_on(7)
+    }
+
+    pub(crate) fn song_on(zone: u32) -> RemoteSong {
         RemoteSong::new(
             SyncedDevice {
                 id: "phone".to_owned(),
@@ -589,7 +606,7 @@ pub(crate) mod tests {
                 this: false,
             },
             RemoteZoneShown {
-                zone: 7,
+                zone,
                 name: "Headphones".to_owned(),
                 song: Some("Slow Water — Example Band".to_owned()),
                 playing: Some(501),
@@ -619,10 +636,46 @@ pub(crate) mod tests {
             cx.notify();
         });
         driven.settle();
+        driven.settle();
     }
 
     fn folded(driven: &mut Driven) -> bool {
         driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed)
+    }
+
+    fn cards_tall(driven: &mut Driven) -> Pixels {
+        driven.bounds_of("remote-devices").size.height
+    }
+
+    fn one_card_tall(driven: &mut Driven) -> Pixels {
+        driven.read(|root, cx| {
+            root.settings_pane
+                .read(cx)
+                .remotely
+                .scroll
+                .bounds_for_item(0)
+                .expect("a card drawn")
+                .size
+                .height
+        })
+    }
+
+    fn categories_scroll_by(driven: &mut Driven) -> Pixels {
+        driven.read(|root, _| root.window_scrolls.sidebar.max_offset().y)
+    }
+
+    fn resized_to(driven: &mut Driven, height: f32) {
+        driven
+            .cx
+            .simulate_resize(gpui::size(px(crate::driven::WIDE), px(height)));
+        driven.settle();
+        driven.settle();
+    }
+
+    fn fold_stored(recorded: &parking_lot::Mutex<Vec<SettingChange>>, folded: bool) -> bool {
+        recorded
+            .lock()
+            .contains(&SettingChange::Store(Setting::OtherDevicesFolded(folded)))
     }
 
     #[gpui::test]
@@ -641,7 +694,7 @@ pub(crate) mod tests {
         assert!(!folded(&mut driven));
 
         driven.click("toggle-other-devices");
-        playing_elsewhere(&mut driven, vec![song(), song()]);
+        playing_elsewhere(&mut driven, vec![song(), song_on(8)]);
 
         assert!(folded(&mut driven));
         assert!(driven.cx.debug_bounds("remote-devices").is_none());
@@ -651,6 +704,9 @@ pub(crate) mod tests {
         assert!(driven.cx.debug_bounds("toggle-other-devices").is_none());
 
         playing_elsewhere(&mut driven, vec![song()]);
+
+        assert!(folded(&mut driven));
+
         driven.click("toggle-other-devices");
 
         assert!(!folded(&mut driven));
@@ -658,22 +714,36 @@ pub(crate) mod tests {
     }
 
     #[gpui::test]
-    fn other_devices_can_be_collapsed_and_expanded(cx: &mut gpui::TestAppContext) {
+    fn other_devices_are_folded_and_opened_by_the_heading_and_the_fold_is_kept_for_the_next_run(
+        cx: &mut gpui::TestAppContext,
+    ) {
         let mut driven = Driven::open(cx, Arc::new(Library::open_in_memory().expect("a catalog")));
 
-        driven.root.update(&mut driven.cx, |root, cx| {
-            root.settings_pane
-                .update(cx, |pane, _| pane.remotely.songs = vec![song()]);
-            cx.notify();
-        });
-        driven.settle();
+        let recorded = crate::driven::recording_what_is_stored(&mut driven);
+
+        playing_elsewhere(&mut driven, vec![song()]);
 
         assert!(driven.cx.debug_bounds("remote-devices").is_some());
 
         driven.click("toggle-other-devices");
+        driven.until(|_, _| fold_stored(&recorded, true));
 
-        assert!(driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
+        assert!(folded(&mut driven));
         assert!(driven.cx.debug_bounds("remote-devices").is_none());
+        assert!(driven.read(|_, cx| cx.global::<ResonateApp>().other_devices_folded));
+
+        let root = driven.root.clone();
+        let next_run = driven.cx.update(|_, cx| {
+            let category = root.read(cx).settings_pane.read(cx).shown.category;
+
+            cx.new(|cx| SettingsPane::new(category, cx))
+        });
+
+        assert!(
+            driven
+                .cx
+                .update(|_, cx| next_run.read(cx).remotely.collapsed)
+        );
 
         let handle = driven.read(|root, cx| {
             root.settings_pane
@@ -685,103 +755,111 @@ pub(crate) mod tests {
 
         driven.cx.update(|window, cx| handle.focus(window, cx));
         driven.cx.simulate_keystrokes("enter");
-        driven.settle();
+        driven.until(|_, _| fold_stored(&recorded, false));
 
-        assert!(!driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
+        assert!(!folded(&mut driven));
         assert!(driven.cx.debug_bounds("remote-devices").is_some());
+        assert!(!driven.read(|_, cx| cx.global::<ResonateApp>().other_devices_folded));
     }
 
     #[gpui::test]
-    fn devices_without_room_float_over_the_categories_until_pressed_away_and_return_once_they_fit(
+    fn devices_without_room_give_way_to_the_categories_down_to_one_card_and_never_fold(
         cx: &mut gpui::TestAppContext,
     ) {
         let mut driven = Driven::open(cx, Arc::new(Library::open_in_memory().expect("a catalog")));
 
-        driven.root.update(&mut driven.cx, |root, cx| {
-            root.settings_pane
-                .update(cx, |pane, _| pane.remotely.songs = vec![song()]);
-            cx.notify();
+        playing_elsewhere(&mut driven, vec![song_on(1), song_on(2), song_on(3)]);
+
+        let whole = cards_tall(&mut driven);
+        let one_card = one_card_tall(&mut driven);
+        let spare = driven.read(|root, _| {
+            let categories = &root.window_scrolls.sidebar;
+
+            categories.bounds().size.height
+                - categories
+                    .bounds_for_item(0)
+                    .expect("the categories")
+                    .size
+                    .height
         });
-        driven.settle();
 
-        assert!(!driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
+        assert!(whole > one_card * 2.0);
+        assert!(spare > px(0.0));
+        assert_eq!(categories_scroll_by(&mut driven), px(0.0));
 
-        let available = driven.read(|root, _| root.window_scrolls.sidebar.bounds().size.height);
+        let height = crate::driven::TALL - f32::from(spare) - f32::from(whole) / 2.0;
 
-        driven.click("toggle-other-devices");
+        resized_to(&mut driven, height);
 
-        let categories = driven.read(|root, _| root.window_scrolls.sidebar.bounds().size.height);
-        let cards = categories - available;
+        let given_way = cards_tall(&mut driven);
 
-        assert!(cards > px(0.0));
-
-        driven.click("toggle-other-devices");
-
-        let content = driven.read(|root, _| {
-            root.window_scrolls
-                .sidebar
-                .bounds_for_item(0)
-                .expect("the categories")
-                .size
-                .height
-        });
-        let height = crate::driven::TALL - f32::from(available - content) - f32::from(cards) / 2.0;
-
-        driven
-            .cx
-            .simulate_resize(gpui::size(px(crate::driven::WIDE), px(height)));
-        driven.settle();
-
-        assert!(driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
-        assert!(driven.cx.debug_bounds("remote-devices").is_none());
-        assert_eq!(
-            driven.read(|root, _| root.window_scrolls.sidebar.max_offset().y),
-            px(0.0)
-        );
+        assert!(!folded(&mut driven));
+        assert!((given_way - whole / 2.0).abs() <= px(1.0));
+        assert!(categories_scroll_by(&mut driven) <= px(1.0));
         assert!(driven.bounds_of("tab-settings").bottom() <= px(height));
-
-        driven.click("toggle-other-devices");
-        driven.settle();
-        driven.settle();
-
-        assert!(!driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
-        assert!(driven.cx.debug_bounds("remote-devices-floating").is_some());
-        assert!(
-            driven.bounds_of("remote-devices-floating").bottom()
-                <= driven.bounds_of("toggle-other-devices").top()
-        );
-        assert_eq!(
-            driven.read(|root, _| root.window_scrolls.sidebar.max_offset().y),
-            px(0.0)
-        );
 
         driven.click("tab-settings");
         driven.settle();
 
-        assert!(driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
-        assert!(driven.cx.debug_bounds("remote-devices").is_none());
-
-        driven.click("toggle-other-devices");
-        driven.settle();
-
-        assert!(!driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
-
-        driven.click("toggle-other-devices");
-        driven.settle();
-
-        assert!(driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
-
-        driven
-            .cx
-            .simulate_resize(gpui::size(px(crate::driven::WIDE), px(crate::driven::TALL)));
-        driven.settle();
-        driven.click("toggle-other-devices");
-        driven.settle();
-        driven.settle();
-
-        assert!(!driven.read(|root, cx| root.settings_pane.read(cx).remotely.collapsed));
+        assert!(!folded(&mut driven));
         assert!(driven.cx.debug_bounds("remote-devices").is_some());
-        assert!(driven.cx.debug_bounds("remote-devices-floating").is_none());
+
+        resized_to(&mut driven, height - f32::from(whole));
+
+        assert!(!folded(&mut driven));
+        assert!((cards_tall(&mut driven) - one_card).abs() <= px(1.0));
+        assert!(categories_scroll_by(&mut driven) > px(0.0));
+
+        resized_to(&mut driven, crate::driven::TALL);
+
+        assert!(!folded(&mut driven));
+        assert!((cards_tall(&mut driven) - whole).abs() <= px(1.0));
+        assert_eq!(categories_scroll_by(&mut driven), px(0.0));
+    }
+
+    #[test]
+    fn a_device_gone_quiet_keeps_its_cards_greyed_for_a_while_and_one_that_answers_is_taken_at_its_word()
+     {
+        let quiet =
+            |previous: &[RemoteSong]| standing(previous, vec![("phone".to_owned(), Heard::Quiet)]);
+
+        let live = standing(
+            &[],
+            vec![("phone".to_owned(), Heard::Answered(vec![song()]))],
+        );
+
+        assert_eq!(live.len(), 1);
+        assert!(!live[0].is_quiet());
+        assert_eq!(live[0].press(), Press::Takes);
+
+        let mut held = live.clone();
+
+        for _ in 0..QUIET_READS_HELD {
+            held = quiet(&held);
+
+            assert_eq!(held.len(), 1);
+            assert!(held[0].is_quiet());
+            assert_eq!(held[0].press(), Press::Greyed);
+            assert_eq!(held[0].recording, live[0].recording);
+        }
+
+        let back = standing(
+            &held,
+            vec![("phone".to_owned(), Heard::Answered(vec![song()]))],
+        );
+
+        assert!(quiet(&held).is_empty());
+        assert!(!back[0].is_quiet());
+        assert!(
+            standing(
+                &live,
+                vec![("phone".to_owned(), Heard::Answered(Vec::new()))]
+            )
+            .is_empty()
+        );
+        assert!(standing(&live, Vec::new()).is_empty());
+        assert!(standing(&live, vec![("desk".to_owned(), Heard::Quiet)]).is_empty());
+        assert!(quiet(&[]).is_empty());
     }
 
     #[test]

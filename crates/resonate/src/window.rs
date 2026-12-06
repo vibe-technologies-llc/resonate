@@ -344,6 +344,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             remember_tab: config.is_on(Switch::RememberTab),
             last_tab: config.remembered_tab(),
             artists_drawn: config.artists_drawn(),
+            other_devices_folded: config.other_devices_folded(),
             remember_window_size: config.is_on(Switch::RememberWindowSize),
             window_size: config.window_size(),
             remember_settings_category: config.is_on(Switch::RememberSettingsCategory),
