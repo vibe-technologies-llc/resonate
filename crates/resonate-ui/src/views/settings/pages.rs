@@ -909,12 +909,18 @@ fn the_keys_page_opens_the_list_of_every_key_and_escape_puts_it_away(cx: &mut Te
     pane.driven.click("keys-show-every-key");
     pane.driven.settle();
 
-    assert!(pane.driven.read(|root, _| root.shortcuts_open));
+    assert!(
+        pane.driven
+            .read(|root, cx| root.sheets.read(cx).shortcuts_open())
+    );
 
     pane.driven.cx.simulate_keystrokes("escape");
     pane.driven.settle();
 
-    assert!(pane.driven.read(|root, _| !root.shortcuts_open));
+    assert!(
+        pane.driven
+            .read(|root, cx| !root.sheets.read(cx).shortcuts_open())
+    );
 }
 
 #[gpui::test]

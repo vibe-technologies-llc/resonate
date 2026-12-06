@@ -1,7 +1,5 @@
-use std::time::Instant;
-
 use gpui::{
-    App, Context, Div, Entity, KeyDownEvent, SharedString, Task, Window, div, prelude::*, px, rgb,
+    App, Context, Div, Entity, KeyDownEvent, SharedString, Window, div, prelude::*, px, rgb,
 };
 use resonate_engine::Command;
 
@@ -14,7 +12,7 @@ use crate::{
         kit::{self, Casts as _, Reading as _},
         queue::Named,
         reorder::Shift,
-        typing::{self, jumped},
+        typing::jumped,
     },
     words,
 };
@@ -79,7 +77,7 @@ impl RootView {
     }
 
     pub(crate) fn jump_where_typed(&mut self, cx: &mut Context<Self>) {
-        if !self.typing.ahead.is_live() {
+        if !self.typed_ahead.read(cx).is_live() {
             return;
         }
 
@@ -103,15 +101,7 @@ impl RootView {
                 search.append(typed, cx);
             });
         }
-        self.typing.last_typed = Some(Instant::now());
-    }
-
-    pub(super) fn is_typing(&self) -> bool {
-        self.typing.ahead.is_live()
-            || self
-                .typing
-                .last_typed
-                .is_some_and(|typed| typed.elapsed() < typing::HELD_FOR)
+        self.typed_ahead.update(cx, |typed, _| typed.typed_now());
     }
 
     pub(super) fn play_pause_or_type_a_space(
@@ -119,7 +109,7 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_typing() {
+        if self.typed_ahead.read(cx).is_typing() {
             self.type_where_typing_goes(" ", window, cx);
             cx.notify();
         } else {
@@ -132,20 +122,21 @@ impl RootView {
             return false;
         }
 
-        self.typing.ahead.took(letter, Instant::now());
+        self.typed_ahead
+            .update(cx, |typed, cx| typed.took(letter, cx));
         self.jump_where_typed(cx);
-        self.stops_typing_soon(cx);
         true
     }
 
     pub(super) fn drop_typed(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.typing.ahead.is_live() {
+        if !self
+            .typed_ahead
+            .update(cx, |typed, cx| typed.dropped_a_letter(cx))
+        {
             return false;
         }
 
-        self.typing.ahead.dropped_a_letter(Instant::now());
         self.jump_where_typed(cx);
-        self.stops_typing_soon(cx);
         true
     }
 
@@ -156,33 +147,29 @@ impl RootView {
         names: &[Named],
         cx: &mut Context<Self>,
     ) {
-        let Some(typed) = self.typing.ahead.typed() else {
+        let Some(landing) = self
+            .typed_ahead
+            .read(cx)
+            .typed()
+            .map(|typed| jumped(names, from, typed))
+        else {
             return;
         };
-        let landing = jumped(names, from, typed);
 
-        self.typing.ahead.landed(landing.is_some());
+        self.typed_ahead
+            .update(cx, |typed, _| typed.landed(landing.is_some()));
 
         let Some(row) = landing else {
             return;
         };
 
         self.reach_at(shift, row, false, cx);
-        self.typing.landed_by_a_jump = self.reach(cx).cloned();
+
+        let landed = self.reach(cx).cloned();
+
+        self.typed_ahead
+            .update(cx, |typed, _| typed.jumped_to(landed));
         self.show_row(shift, row, cx);
-    }
-
-    pub(super) fn stops_typing_soon(&mut self, cx: &mut Context<Self>) {
-        self.typing._stops = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(typing::HELD_FOR).await;
-
-            let stopped = this.update(cx, |this, cx| {
-                if this.typing.ahead.ran_out_by(Instant::now()) {
-                    this.stop_typing(cx);
-                }
-            });
-            let _ = stopped;
-        });
     }
 
     pub(super) fn escaped(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -220,7 +207,7 @@ impl RootView {
             self.not_joining_the_party(cx);
         } else if self.social.read(cx).list_offered.is_some() {
             self.not_joining_the_list(cx);
-        } else if self.listening_open {
+        } else if self.listen.read(cx).is_open() {
             self.close_the_listener(cx);
         } else if self.magnified.is_some() {
             self.shrink_cover(cx);
@@ -233,7 +220,7 @@ impl RootView {
             self.close_wrapped(cx);
         } else if self.social.read(cx).sharing.is_some() {
             self.close_sharing(cx);
-        } else if self.shortcuts_open {
+        } else if self.sheets.read(cx).shortcuts_open() {
             self.close_the_shortcuts(cx);
         } else if self.command_palette.read(cx).is_open() {
             self.escape_command_palette(window, cx);
@@ -264,8 +251,8 @@ impl RootView {
             || self.social.read(cx).sharing.is_some()
             || self.orders(cx).ordering.is_some()
             || self.command_palette.read(cx).is_open()
-            || self.listening_open
-            || self.shortcuts_open
+            || self.listen.read(cx).is_open()
+            || asked.shortcuts_open()
             || asked.deleting().is_some()
             || asked.replacing().is_some()
             || self.matching.read(cx).is_open()
@@ -275,11 +262,12 @@ impl RootView {
 
     pub(super) fn reach_by_hand(&mut self, cx: &mut Context<Self>) {
         self.stop_typing(cx);
-        self.typing.landed_by_a_jump = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
     }
 
     pub(super) fn stands_where_a_jump_landed(&self, cx: &App) -> bool {
-        let Some(landed) = self.typing.landed_by_a_jump.as_ref() else {
+        let Some(landed) = self.typed_ahead.read(cx).landed_by_a_jump() else {
             return false;
         };
 
@@ -290,17 +278,17 @@ impl RootView {
     }
 
     pub(super) fn stop_typing(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.typing.ahead.cleared() {
+        if !self.typed_ahead.update(cx, |typed, _| typed.stop()) {
             return false;
         }
-        self.typing._stops = Task::ready(());
         cx.notify();
         true
     }
 
-    pub(super) fn type_ahead_pill(&self) -> Option<Div> {
-        let typed = SharedString::from(self.typing.ahead.typed()?.to_owned());
-        let says = if self.typing.ahead.found() {
+    pub(super) fn type_ahead_pill(&self, cx: &App) -> Option<Div> {
+        let typed_ahead = self.typed_ahead.read(cx);
+        let typed = SharedString::from(typed_ahead.typed()?.to_owned());
+        let says = if typed_ahead.found() {
             words::root::jumped_to()
         } else {
             words::root::jumped_nowhere()

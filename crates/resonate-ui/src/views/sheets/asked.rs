@@ -28,6 +28,7 @@ pub(crate) struct Sheets {
     adding: Option<Held>,
     picker_rows: UniformListScrollHandle,
     naming_a_bookmark: Option<BookmarkId>,
+    shortcuts: bool,
     library: Entity<LibraryModel>,
 }
 
@@ -42,6 +43,7 @@ impl Sheets {
             adding: None,
             picker_rows: UniformListScrollHandle::default(),
             naming_a_bookmark: None,
+            shortcuts: false,
             library,
         }
     }
@@ -72,6 +74,10 @@ impl Sheets {
 
     pub(crate) const fn naming_a_bookmark(&self) -> Option<BookmarkId> {
         self.naming_a_bookmark
+    }
+
+    pub(crate) const fn shortcuts_open(&self) -> bool {
+        self.shortcuts
     }
 }
 
@@ -107,6 +113,15 @@ impl Sheets {
         self.naming = None;
         self.adding = None;
         cx.notify();
+    }
+
+    pub(crate) fn show_the_shortcuts(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.shortcuts = shown;
+        cx.notify();
+    }
+
+    pub(crate) fn turn_the_shortcuts_over(&mut self, cx: &mut Context<Self>) {
+        self.show_the_shortcuts(!self.shortcuts, cx);
     }
 
     pub(crate) fn name_a_bookmark(&mut self, id: BookmarkId, cx: &mut Context<Self>) {

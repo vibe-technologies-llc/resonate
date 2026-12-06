@@ -166,6 +166,7 @@ pub(crate) struct ListenModel {
     microphones_read: bool,
     keeps_listening: bool,
     following: Following,
+    open: bool,
     running: Task<()>,
     ticking: Task<()>,
     listing: Task<()>,
@@ -184,10 +185,23 @@ impl ListenModel {
             microphones_read: false,
             keeps_listening: false,
             following: Following::Off,
+            open: false,
             running: Task::ready(()),
             ticking: Task::ready(()),
             listing: Task::ready(()),
         }
+    }
+
+    pub(crate) const fn is_open(&self) -> bool {
+        self.open
+    }
+
+    pub(crate) const fn open(&mut self) {
+        self.open = true;
+    }
+
+    pub(crate) const fn close(&mut self) {
+        self.open = false;
     }
 
     pub(crate) fn stage(&self) -> Stage {

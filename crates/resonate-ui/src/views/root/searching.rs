@@ -26,12 +26,27 @@ impl RootView {
             return;
         }
         if self.library.read(cx).is_reading_the_search() {
-            self.typing.waiting_for_the_results = true;
+            self.searched
+                .update(cx, |searched, _| searched.wait_for_the_results());
             self.library
                 .update(cx, |library, cx| library.read_the_search_now(cx));
             return;
         }
         self.reach_the_first_result(window, cx);
+    }
+
+    pub(super) fn reach_the_results_waited_for(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.library.read(cx).is_reading_the_search()
+            && self
+                .searched
+                .update(cx, |searched, _| searched.waited_for_the_results())
+        {
+            self.reach_the_first_result(window, cx);
+        }
     }
 
     pub(super) fn reach_the_first_result(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -349,15 +364,20 @@ impl RootView {
         self.change_the_orders(cx, |orders| orders.ordering = None);
     }
 
-    pub(super) fn leave_the_scroll_for_the_search(&mut self, cx: &App) {
-        self.typing.left_for_the_search = self
+    pub(super) fn leave_the_scroll_for_the_search(&mut self, cx: &mut App) {
+        let left = self
             .pane
             .lands_where_it_was_left()
             .then(|| (self.pane, self.top_row(cx)));
+
+        self.searched
+            .update(cx, |searched, _| searched.begun_over(left));
     }
 
-    pub(super) fn land_where_the_search_began(&mut self) {
-        let began = self.typing.left_for_the_search.take();
+    pub(super) fn land_where_the_search_began(&mut self, cx: &mut App) {
+        let began = self
+            .searched
+            .update(cx, |searched, _| searched.where_it_began());
 
         self.landing_on = began
             .filter(|(pane, _)| *pane == self.pane)
@@ -382,7 +402,7 @@ impl RootView {
             self.open_the_search(cx);
         }
         if query.is_empty() {
-            self.land_where_the_search_began();
+            self.land_where_the_search_began(cx);
         }
         self.scrolls(cx).search.set_offset(point(px(0.0), px(0.0)));
         self.read_from_the_top(cx);

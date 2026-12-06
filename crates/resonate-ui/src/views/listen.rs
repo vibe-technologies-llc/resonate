@@ -519,9 +519,10 @@ fn earlier_row(at: usize, heard: &Heard) -> Stateful<Div> {
 
 impl RootView {
     pub(crate) fn open_the_listener(&mut self, cx: &mut Context<Self>) {
-        self.listening_open = true;
-        self.listen
-            .update(cx, |listen, cx| listen.look_for_microphones(cx));
+        self.listen.update(cx, |listen, cx| {
+            listen.open();
+            listen.look_for_microphones(cx);
+        });
         self.listen_now(cx);
         cx.notify();
     }
@@ -534,8 +535,10 @@ impl RootView {
     }
 
     pub(crate) fn close_the_listener(&mut self, cx: &mut Context<Self>) {
-        self.listen.update(cx, |listen, cx| listen.stop(cx));
-        self.listening_open = false;
+        self.listen.update(cx, |listen, cx| {
+            listen.stop(cx);
+            listen.close();
+        });
         cx.notify();
     }
 
@@ -1238,7 +1241,7 @@ mod tests {
 
         driven.click("listen-settings");
 
-        assert!(!driven.read(|root, _| root.listening_open));
+        assert!(!driven.read(|root, cx| root.listen.read(cx).is_open()));
         assert_eq!(driven.read(|root, _| root.pane), Pane::Settings);
         assert_eq!(
             driven.read(|root, cx| root.settings_pane.read(cx).shown.category),

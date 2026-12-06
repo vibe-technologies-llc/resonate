@@ -231,7 +231,8 @@ impl RootView {
                 cx,
             );
         }
-        self.typing.landed_by_a_jump = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
         cx.notify();
     }
 

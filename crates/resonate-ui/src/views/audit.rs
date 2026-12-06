@@ -60,7 +60,7 @@ mod tests {
         "settings/library.rs | control | .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {",
         "settings/mod.rs | control | .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {",
         "settings/mod.rs | control | .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {",
-        "settings/mod.rs | kit::framed_field(\"find-a-setting\", self.finding_holds_the_caret) | .on_click(cx.listener(|this, _, window, cx| {",
+        "settings/mod.rs | kit::framed_field(\"find-a-setting\", lit) | .on_click(cx.listener(|this, _, window, cx| {",
         "settings/mod.rs | kit::framed_field(id, false) | .on_click(cx.listener(move |_, _: &ClickEvent, window, cx| {",
         "settings/mod.rs | let clicked = press.clone(); | Self::ringed_for_keys(handle, control, press, cx).on_click(cx.listener(",
         "settings/output.rs | row.track_focus(&self.controls.at(reached, cx)) | .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {",

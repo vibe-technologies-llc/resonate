@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{Context, Window};
+use gpui::{App, Context, Task, Window};
 use resonate_core::{Span, TrackId};
 use resonate_engine::{Command, Placement};
 use resonate_library::{Cut, SavedQuery, Track};
@@ -53,7 +53,8 @@ impl RootView {
             }
             _ => {}
         }
-        self.typing.landed_by_a_jump = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
         self.show_row(shift, to, cx);
         cx.notify();
     }
@@ -245,7 +246,8 @@ impl RootView {
             Reach::after_dropping_runs(Shift::Queue, &runs, queued.len()),
             cx,
         );
-        self.typing.landed_by_a_jump = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
 
         self.send_by_position(Command::RemoveAll(runs), cx);
         if let Some(kept) = kept {
@@ -267,7 +269,8 @@ impl RootView {
                 let runs = chosen.runs().to_vec();
 
                 self.set_reach(Reach::after_dropping_runs(shift, &runs, held), cx);
-                self.typing.landed_by_a_jump = None;
+                self.typed_ahead
+                    .update(cx, |typed, _| typed.forget_the_jump());
                 self.library.update(cx, |library, cx| {
                     let drawn = library.playlist_as_drawn();
 
@@ -299,8 +302,14 @@ impl RootView {
         };
 
         self.set_reach(Reach::after_dropping(shift, rows, held), cx);
-        self.typing.landed_by_a_jump = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
         cx.notify();
+    }
+
+    fn gathers(&self, reading: Task<()>, cx: &mut App) {
+        self.gathering
+            .update(cx, |gathering, _| gathering.reads(reading));
     }
 
     pub(crate) fn with_everything_listed(
@@ -313,7 +322,7 @@ impl RootView {
         let drawn = self.library.read(cx).as_drawn();
         let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { library.tracks(&asked) })
@@ -333,6 +342,8 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 
     pub(super) fn with_the_whole_library(
@@ -344,7 +355,7 @@ impl RootView {
         let (library, asked) = self.library.read(cx).whole_library();
         let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { library.tracks(&asked) })
@@ -366,6 +377,8 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 
     pub(crate) fn play_the_listing_from(
@@ -431,7 +444,7 @@ impl RootView {
         let (library, asked) = self.library.read(cx).rows_of(query);
         let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { library.tracks(&asked) })
@@ -451,6 +464,8 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 
     pub(crate) fn plays_everything_in(
@@ -475,7 +490,7 @@ impl RootView {
         let library = self.library.read(cx).catalog();
         let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { read_each(&library, scopes) })
@@ -496,6 +511,8 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 
     pub(crate) fn shuffle_everything_in(
@@ -516,7 +533,7 @@ impl RootView {
         let library = self.library.read(cx).catalog();
         let zone = self.zone_acted_on(cx);
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { read_each(&library, scopes) })
@@ -536,6 +553,8 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 
     pub(crate) fn hold_scopes_for_a_playlist(
@@ -546,7 +565,7 @@ impl RootView {
     ) {
         let library = self.library.read(cx).catalog();
 
-        self.listing_whole = cx.spawn_in(window, async move |this, cx| {
+        let reading = cx.spawn_in(window, async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move { read_each(&library, scopes) })
@@ -568,5 +587,7 @@ impl RootView {
             });
             let _ = outcome;
         });
+
+        self.gathers(reading, cx);
     }
 }

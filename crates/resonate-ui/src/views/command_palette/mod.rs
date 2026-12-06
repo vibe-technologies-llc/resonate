@@ -1333,9 +1333,8 @@ mod tests {
         driven.cx.simulate_keystrokes("enter");
         driven.settle();
 
-        assert!(
-            driven.read(|root, cx| root.shortcuts_open && !root.command_palette.read(cx).is_open())
-        );
+        assert!(driven.read(|root, cx| root.sheets.read(cx).shortcuts_open()
+            && !root.command_palette.read(cx).is_open()));
         assert!(driven.cx.update(|window, cx| {
             root.read(cx)
                 .sheet_panels
@@ -1346,7 +1345,7 @@ mod tests {
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| !root.shortcuts_open));
+        assert!(driven.read(|root, cx| !root.sheets.read(cx).shortcuts_open()));
     }
 
     #[gpui::test]

@@ -287,9 +287,11 @@ impl RootView {
         extending: bool,
         cx: &mut Context<Self>,
     ) {
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
+
         let held = self.reach(cx).filter(|reach| reach.shift == shift);
 
-        self.typing.landed_by_a_jump = None;
         self.set_reach(
             Some(match (extending, held) {
                 (true, Some(reach)) => reach.widened_to(row),

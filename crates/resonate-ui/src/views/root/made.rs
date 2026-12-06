@@ -6,8 +6,9 @@ use resonate_engine::{Command, Watched};
 use resonate_library::{Direction, RowOrder, SortOrder, is_a_followed_link};
 
 use super::{
-    Arrangement, DownloadsPanel, Dropped, Footsteps, Pane, Remembered, Rooms, RootView, Shows,
-    Typed, TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
+    Arrangement, DownloadsPanel, Dropped, Footsteps, Pane, Rooms, RootView, Shows, Typed,
+    WindowScrolls, gathering::Gathering, remembered::Remembered, searched::Searched,
+    typed_ahead::TypedAhead,
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, ResonateApp, Setting, SettingChange, WindowSize,
@@ -22,7 +23,7 @@ use crate::{
     toast::{self, Toaster},
     together::is_an_invitation,
     views::{
-        announcing,
+        announcing::Announcer,
         browser::{ArtistShows, DiscographyFilter},
         browsing::BrowsePanes,
         command_palette,
@@ -48,7 +49,6 @@ use crate::{
         social::Social,
         statistics::StatisticsPane,
         suggestions::SuggestionsPane,
-        typing::TypeAhead,
         visualiser::Visualiser,
         zones::{ZoneMoved, ZoneNameGiven, ZoneSwitcher},
     },
@@ -65,14 +65,12 @@ impl RootView {
             .last_tab
             .filter(|pane| remember_tab && pane.is_shown(tabs) && *pane != Pane::Server)
             .unwrap_or_default();
-        let remember_window_size = global.remember_window_size;
         let remember_settings_category = global.remember_settings_category;
         let settings_category = if remember_settings_category {
             global.last_settings_category
         } else {
             Category::default()
         };
-        let last_window_size = WindowSize::from_pixels(window.window_bounds().get_bounds().size);
         let zones = Arc::clone(&global.zones);
         let library = Arc::clone(&global.library);
         let settings = Arc::clone(&global.settings);
@@ -194,10 +192,7 @@ impl RootView {
                 this.play_what_was_downloaded(track, zone, cx);
             }
             this.read_the_shares(cx);
-            if this.typing.waiting_for_the_results && !library.read(cx).is_reading_the_search() {
-                this.typing.waiting_for_the_results = false;
-                this.reach_the_first_result(window, cx);
-            }
+            this.reach_the_results_waited_for(window, cx);
             cx.notify();
         })
         .detach();
@@ -229,7 +224,8 @@ impl RootView {
                 return;
             }
 
-            this.typing.waiting_for_the_results = false;
+            this.searched
+                .update(cx, |searched, _| searched.stop_waiting());
 
             let query = search.read(cx).text().to_owned();
 
@@ -370,9 +366,7 @@ impl RootView {
             settings_pane,
             browsing,
             command_palette,
-            listening_open: false,
             listening_view: cx.new(|_| ListeningView::default()),
-            shortcuts_open: false,
             downloads_panel: cx.new(|_| DownloadsPanel::default()),
             matching,
             attention: Serial::default(),
@@ -380,16 +374,14 @@ impl RootView {
             pane,
             behind_queue: Pane::default(),
             adding_songs_to: None,
-            finding_holds_the_caret: false,
+            searched: cx.new(|_| Searched::default()),
             server,
             equaliser,
             controls: Controls::default(),
             standing_controls: Controls::default(),
             sheet_panels: Controls::default(),
             sheets,
-            announced: announcing::Announcer::default(),
-            announcing_again: None,
-            earlier_plays_asked: false,
+            announcer: Announcer::made_for(cx),
             zones,
             footsteps: cx.new(|_| Footsteps::default()),
             titled: None,
@@ -400,7 +392,7 @@ impl RootView {
             arranged_as,
             creeping: None,
             creeping_on: Task::ready(()),
-            listing_whole: Task::ready(()),
+            gathering: cx.new(|_| Gathering::default()),
             magnified: None,
             pointer_inside: true,
             drawn_at: SystemTime::now(),
@@ -423,14 +415,7 @@ impl RootView {
             },
             rails: cx.new(|_| Rails::default()),
             curve_grip: cx.new(|_| CurveGrip::default()),
-            remembered: Remembered {
-                tab: remember_tab,
-                window_size: remember_window_size,
-                settings_category: remember_settings_category,
-                last_window_size,
-                window_size_unkept: None,
-                _window_size_settled: Task::ready(()),
-            },
+            remembered: Remembered::made_for(window, cx),
             dropped: Dropped {
                 incoming: None,
                 taking_in: None,
@@ -453,14 +438,7 @@ impl RootView {
                 playlists: PlaylistsDrawn::default(),
                 time_left: false,
             },
-            typing: TypedAhead {
-                ahead: TypeAhead::default(),
-                _stops: Task::ready(()),
-                last_typed: None,
-                landed_by_a_jump: None,
-                waiting_for_the_results: false,
-                left_for_the_search: None,
-            },
+            typed_ahead: TypedAhead::made_for(cx),
         };
 
         cx.observe_window_bounds(window, |this, window, cx| {
@@ -502,38 +480,28 @@ impl RootView {
             return;
         };
 
-        if self.remembered.last_window_size == Some(size) {
-            return;
+        if self
+            .remembered
+            .update(cx, |remembered, cx| remembered.resized(size, cx))
+        {
+            cx.update_global::<ResonateApp, _>(|global, _| global.window_size = Some(size));
         }
-        self.remembered.last_window_size = Some(size);
-        if !self.remembered.window_size {
-            return;
-        }
-        cx.update_global::<ResonateApp, _>(|global, _| global.window_size = Some(size));
-        self.remembered.window_size_unkept = Some(size);
-
-        self.remembered._window_size_settled = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(WINDOW_SIZE_SETTLE).await;
-
-            let stored = this.update(cx, |this, cx| this.keep_the_window_size(cx));
-            let _ = stored;
-        });
     }
 
-    fn window_size_to_keep(&mut self) -> Option<WindowSize> {
-        let size = self.remembered.window_size_unkept.take()?;
-        self.remembered.window_size.then_some(size)
+    fn window_size_to_keep(&self, cx: &mut App) -> Option<WindowSize> {
+        self.remembered
+            .update(cx, |remembered, _| remembered.window_size_to_keep())
     }
 
     pub(crate) fn keep_the_window_size(&mut self, cx: &mut Context<Self>) {
-        if let Some(size) = self.window_size_to_keep() {
+        if let Some(size) = self.window_size_to_keep(cx) {
             self.store(&Setting::WindowSize(size), cx);
         }
     }
 
     pub(crate) fn keep_what_the_window_leaves(&mut self, cx: &mut App) {
         self.keep_the_volume_as_the_window_leaves(cx);
-        if let Some(size) = self.window_size_to_keep() {
+        if let Some(size) = self.window_size_to_keep(cx) {
             self.settings_written
                 .change(SettingChange::Store(Setting::WindowSize(size)));
         }

@@ -265,17 +265,20 @@ pub(crate) fn in_force(keymap: &Keymap, system: OperatingSystem) -> Vec<Group> {
 
 impl RootView {
     pub(crate) fn show_the_shortcuts(&mut self, cx: &mut Context<Self>) {
-        self.shortcuts_open = !self.shortcuts_open;
+        self.sheets
+            .update(cx, |sheets, cx| sheets.turn_the_shortcuts_over(cx));
         cx.notify();
     }
 
     pub(crate) fn open_the_shortcuts(&mut self, cx: &mut Context<Self>) {
-        self.shortcuts_open = true;
+        self.sheets
+            .update(cx, |sheets, cx| sheets.show_the_shortcuts(true, cx));
         cx.notify();
     }
 
     pub(crate) fn close_the_shortcuts(&mut self, cx: &mut Context<Self>) {
-        self.shortcuts_open = false;
+        self.sheets
+            .update(cx, |sheets, cx| sheets.show_the_shortcuts(false, cx));
         cx.notify();
     }
 
@@ -455,12 +458,12 @@ mod tests {
         driven.cx.simulate_keystrokes("?");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.shortcuts_open));
+        assert!(driven.read(|root, cx| root.sheets.read(cx).shortcuts_open()));
 
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| !root.shortcuts_open));
+        assert!(driven.read(|root, cx| !root.sheets.read(cx).shortcuts_open()));
     }
 
     #[gpui::test]
@@ -471,12 +474,12 @@ mod tests {
         driven.click("keyboard-shortcuts");
         driven.settle();
 
-        assert!(driven.read(|root, _| root.shortcuts_open));
+        assert!(driven.read(|root, cx| root.sheets.read(cx).shortcuts_open()));
 
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| !root.shortcuts_open));
+        assert!(driven.read(|root, cx| !root.sheets.read(cx).shortcuts_open()));
     }
 
     #[gpui::test]
@@ -489,12 +492,12 @@ mod tests {
         });
         driven.settle();
 
-        assert!(driven.read(|root, _| root.shortcuts_open));
+        assert!(driven.read(|root, cx| root.sheets.read(cx).shortcuts_open()));
 
         driven.cx.simulate_keystrokes("escape");
         driven.settle();
 
-        assert!(driven.read(|root, _| !root.shortcuts_open));
+        assert!(driven.read(|root, cx| !root.sheets.read(cx).shortcuts_open()));
     }
 
     #[gpui::test]
@@ -507,7 +510,7 @@ mod tests {
         driven.cx.simulate_input("why?");
         driven.settle();
 
-        assert!(driven.read(|root, _| !root.shortcuts_open));
+        assert!(driven.read(|root, cx| !root.sheets.read(cx).shortcuts_open()));
         assert_eq!(
             driven.read(|root, cx| root.typed.search.read(cx).text().to_owned()),
             "why?"

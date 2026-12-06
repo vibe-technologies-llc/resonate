@@ -238,8 +238,9 @@ impl RootView {
             .read(cx)
             .text()
             .is_empty();
+        let lit = self.settings_pane.read(cx).shown.finding_holds_the_caret;
 
-        kit::framed_field("find-a-setting", self.finding_holds_the_caret)
+        kit::framed_field("find-a-setting", lit)
             .w(theme::width(theme::picker_width()))
             .max_w_full()
             .child(icons::icon(

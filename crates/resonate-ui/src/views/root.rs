@@ -4,6 +4,7 @@ mod deletion;
 mod downloading;
 mod entered;
 mod footsteps;
+mod gathering;
 mod heading;
 mod keys;
 mod landing;
@@ -16,6 +17,8 @@ mod playlist_actions;
 mod pointer;
 mod reaching;
 mod regions;
+mod remembered;
+mod searched;
 mod searching;
 mod singing;
 mod started;
@@ -23,6 +26,7 @@ mod streamed;
 #[cfg(test)]
 mod tests;
 mod told;
+mod typed_ahead;
 mod typing_ahead;
 mod wayback;
 
@@ -30,7 +34,7 @@ use std::{
     cell::Cell,
     rc::Rc,
     sync::Arc,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use futures_channel::oneshot;
@@ -47,10 +51,12 @@ use resonate_library::{
 };
 
 pub(crate) use self::pacing::{Pace, share_of, speed_along, speed_stepped};
-use self::{downloading::DownloadsPanel, footsteps::Footsteps};
+use self::{
+    downloading::DownloadsPanel, footsteps::Footsteps, gathering::Gathering,
+    remembered::Remembered, searched::Searched, typed_ahead::TypedAhead,
+};
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
-    WindowSize,
     analysis::AnalysisModel,
     app::{
         About, ChooseReached, CloseTheWindow, CycleRepeat, DropReached, FocusFilter, FocusSearch,
@@ -75,7 +81,7 @@ use crate::{
     theme,
     toast::{self},
     views::{
-        announcing,
+        announcing::Announcer,
         browser::{ArtistShows, DiscographyFilter, OpenedRecord},
         browsing::BrowsePanes,
         chrome,
@@ -96,7 +102,7 @@ use crate::{
         party::PartyPane,
         playlists::PlaylistsDrawn,
         queue::QueuePane,
-        reorder::{Creeping, Reach, Step},
+        reorder::{Creeping, Step},
         search::SearchShows,
         served::ServicesPane,
         settings::{CurveGrip, SettingsFields, SettingsPane},
@@ -106,7 +112,6 @@ use crate::{
         spoken::{self},
         statistics::StatisticsPane,
         suggestions::SuggestionsPane,
-        typing::TypeAhead,
         visualiser::Visualiser,
         zones::ZoneSwitcher,
     },
@@ -116,8 +121,6 @@ use crate::{
 pub(crate) const VOLUME_STEP: f32 = 0.05;
 
 const VOLUME_SETTLE: Duration = Duration::from_millis(400);
-
-const WINDOW_SIZE_SETTLE: Duration = Duration::from_millis(400);
 
 pub(crate) fn somewhere_in(rows: usize) -> usize {
     let now = SystemTime::now()
@@ -523,15 +526,6 @@ pub(crate) struct Rooms {
     pub(crate) reached_unseen: Rc<Cell<bool>>,
 }
 
-pub(crate) struct Remembered {
-    pub(crate) tab: bool,
-    pub(crate) window_size: bool,
-    pub(crate) settings_category: bool,
-    pub(crate) last_window_size: Option<WindowSize>,
-    pub(crate) window_size_unkept: Option<WindowSize>,
-    pub(crate) _window_size_settled: Task<()>,
-}
-
 pub(crate) struct Dropped {
     pub(crate) incoming: Option<Incoming>,
     pub(crate) taking_in: Option<TakingIn>,
@@ -556,15 +550,6 @@ pub(crate) struct Shows {
     pub(crate) time_left: bool,
 }
 
-pub(crate) struct TypedAhead {
-    pub(crate) ahead: TypeAhead,
-    pub(crate) _stops: Task<()>,
-    pub(crate) last_typed: Option<Instant>,
-    pub(crate) landed_by_a_jump: Option<Reach>,
-    pub(crate) waiting_for_the_results: bool,
-    pub(crate) left_for_the_search: Option<(Pane, LeftAt)>,
-}
-
 pub struct RootView {
     pub(crate) player: Entity<PlayerModel>,
     pub(crate) library: Entity<LibraryModel>,
@@ -583,9 +568,7 @@ pub struct RootView {
     pub(crate) settings_pane: Entity<SettingsPane>,
     pub(crate) browsing: Entity<BrowsePanes>,
     pub(crate) command_palette: Entity<CommandPalette>,
-    pub(crate) listening_open: bool,
     pub(crate) listening_view: Entity<ListeningView>,
-    pub(crate) shortcuts_open: bool,
     pub(crate) downloads_panel: Entity<DownloadsPanel>,
     pub(crate) matching: Entity<MatchSheet>,
     pub(crate) attention: Serial,
@@ -593,16 +576,14 @@ pub struct RootView {
     pub(crate) pane: Pane,
     behind_queue: Pane,
     pub(crate) adding_songs_to: Option<PlaylistId>,
-    pub(crate) finding_holds_the_caret: bool,
+    pub(crate) searched: Entity<Searched>,
     pub(crate) server: Entity<ServerModel>,
     pub(crate) equaliser: Entity<EqualiserModel>,
     pub(crate) controls: Controls,
     pub(crate) standing_controls: Controls,
     pub(crate) sheet_panels: Controls,
     pub(crate) sheets: Entity<Sheets>,
-    pub(crate) announced: announcing::Announcer,
-    pub(crate) announcing_again: announcing::Waking,
-    pub(crate) earlier_plays_asked: bool,
+    pub(crate) announcer: Entity<Announcer>,
     pub(crate) footsteps: Entity<Footsteps>,
     pub(crate) titled: Option<SharedString>,
     pub(crate) landing_on: Option<LeftAt>,
@@ -612,7 +593,7 @@ pub struct RootView {
     arranged_as: Arrangement,
     pub(crate) creeping: Option<Creeping>,
     pub(crate) creeping_on: Task<()>,
-    listing_whole: Task<()>,
+    gathering: Entity<Gathering>,
     pub(crate) zones: Entity<ZoneSwitcher>,
     pub(crate) magnified: Option<Magnified>,
     pointer_inside: bool,
@@ -625,12 +606,12 @@ pub struct RootView {
     pub(crate) rooms: Rooms,
     pub(crate) rails: Entity<Rails>,
     pub(crate) curve_grip: Entity<CurveGrip>,
-    pub(crate) remembered: Remembered,
+    pub(crate) remembered: Entity<Remembered>,
     pub(crate) dropped: Dropped,
     pub(crate) typed: Typed,
     pub(crate) social: Entity<Social>,
     pub(crate) shows: Shows,
-    pub(crate) typing: TypedAhead,
+    pub(crate) typed_ahead: Entity<TypedAhead>,
 }
 
 fn token_notice(held: resonate_library::Result<TokenHeld>) -> Notice {
@@ -982,15 +963,15 @@ impl Render for RootView {
             .child(self.drag_surface(cx))
             .child(self.pointer_watch(cx))
             .child(self.composition_watch(cx))
-            .when_some(self.announcement(), ParentElement::child)
+            .when_some(self.announcement(cx), ParentElement::child)
             .when_some(
-                toast::drawn(self.typing.ahead.typed().is_some(), window, cx),
+                toast::drawn(self.typed_ahead.read(cx).typed().is_some(), window, cx),
                 ParentElement::child,
             )
             .when_some(self.focused_control_named(window, cx), |app, name| {
                 app.child(hint::caption(name))
             })
-            .when_some(self.type_ahead_pill(), ParentElement::child)
+            .when_some(self.type_ahead_pill(cx), ParentElement::child)
             .when_some(self.downloads_over_the_app(cx), ParentElement::child)
             .when_some(
                 self.menu_over_the_app(window.viewport_size(), cx),
@@ -1007,7 +988,7 @@ impl Render for RootView {
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.listening_open, |app| {
+            .when(self.listen.read(cx).is_open(), |app| {
                 app.child(motion::faded_in(
                     self.listen_sheet(cx),
                     "listen-scrim",
@@ -1021,7 +1002,7 @@ impl Render for RootView {
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.shortcuts_open, |app| {
+            .when(self.sheets.read(cx).shortcuts_open(), |app| {
                 app.child(motion::faded_in(
                     self.shortcuts_sheet(cx),
                     "shortcuts-scrim",

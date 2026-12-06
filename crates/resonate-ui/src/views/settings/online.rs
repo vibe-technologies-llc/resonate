@@ -838,7 +838,7 @@ impl RootView {
             .trim()
             .is_empty();
         let armed = self.is_armed(&Armed::TellTheEarlierPlays, cx);
-        let asked = self.earlier_plays_asked;
+        let asked = self.settings_pane.read(cx).shown.earlier_plays_asked;
 
         kit::rows()
             .child(kit::field(
@@ -888,9 +888,13 @@ impl RootView {
 
     fn send_the_earlier_plays(&mut self, cx: &mut Context<Self>) {
         self.lower(&Armed::TellTheEarlierPlays, cx);
-        self.earlier_plays_asked = self
+
+        let asked = self
             .library
             .update(cx, |library, cx| library.tell_earlier_listens(cx));
+
+        self.settings_pane
+            .update(cx, |pane, _| pane.shown.earlier_plays_asked = asked);
         cx.notify();
     }
 

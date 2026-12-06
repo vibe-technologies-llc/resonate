@@ -34,8 +34,8 @@ group its subject belongs to.
 `loudness`, `heading`, `downloading`, `deletion`, `regions`) beside `tests.rs`. Its fields are grouped
 alike: `WindowScrolls` (the window's own scroll handles: the sidebar's and those of the sheets
 with no entity of their own), `Rooms` (the widths and heights measured a frame behind),
-`Remembered`, `Dropped` (files dragged in), `Typed` (the search and
-the playlist and bookmark names), `Shows` (which tab or shape a pane is drawn in) and `TypedAhead`.
+`Dropped` (files dragged in), `Typed` (the search and
+the playlist and bookmark names) and `Shows` (which tab or shape a pane is drawn in).
 
 **A feature's state goes into an entity of its own, never onto `RootView`.** The root keeps the
 drawing and the focus ring; what a feature remembers between frames is an entity the root holds
@@ -98,8 +98,9 @@ the root's list:
   writing the settings, the toasts and the window's focus are the root's.
 - `SettingsPane` (`views/settings/pane.rs`): the settings pane's own state in three groups,
   `SettingsShown` (the category and page shown, the body's and the category rail's scrolls, the armed press, the music folder's and the room's
-  standing, the listening test, the vault's tending, the release heard of, the device tried, and the
-  tasks reading them), `Accounts` (each service's sign-in under way) and `Remotely` (the other
+  standing, the listening test, the vault's tending, the release heard of, the device tried, the
+  earlier plays asked to be sent (`earlier_plays_asked`), whether the settings filter holds the caret
+  (`finding_holds_the_caret`), and the tasks reading them), `Accounts` (each service's sign-in under way) and `Remotely` (the other
   devices' songs and their card's fold and scroll, its own `Controls`, the device driven with its rails and
   rows, and the `Pulse`s redrawing the driven zones and a mirror's build or update). What feeds it is its own:
   `SettingsPane::new` starts the watch of what other devices play (`watch_remote_playback`) and the
@@ -186,7 +187,9 @@ the root's list:
   sheet (`ReplacingSheet`) with its rows' scroll and the pass asking the services
   (`Sheets::look_for_lossless_copies`, which holds the library as `ContextMenu` does), the playlist
   being named (`Naming`) and the rows the picker holds (`Held`) with the picker's scroll, one at a
-  time since both are named in `Typed::name`, and the bookmark being named; and the `Standing` of the
+  time since both are named in `Typed::name`, and the bookmark being named; whether the list of keys
+  stands (`Sheets::shortcuts_open`, `show_the_shortcuts`, `turn_the_shortcuts_over`, each notifying),
+  a sheet holding nothing else and so no entity of its own; and the `Standing` of the
   sheet in front (the one standing last frame, its opener, whether the focus was welcomed in), which
   `RootView::keep_the_focus_with_the_sheets` updates each frame without a notify. The root observes
   it. Asking and answering stay the root's (`ask_to_delete`, `delete_the_track`, `open_replacing`,
@@ -252,6 +255,39 @@ the root's list:
   and taking a band out stay the root's (`press_the_curve`, `drag_a_band`, `let_the_band_go`,
   `take_a_band_out_at`), since they reach `EqualiserModel` and the engine; binding a curve, reading
   the bindings again and dropping a band let go of the hold. The root does not observe it.
+- `TypedAhead` (`views/root/typed_ahead.rs`, `RootView::typed_ahead`): the letters a jump through
+  the queue was typed with (`TypeAhead`) and the task lapsing them `HELD_FOR` after the last
+  (`TypedAhead::took`, `dropped_a_letter`), when a letter was last typed anywhere (`is_typing`, so a
+  `space` straight after one is typed), and the reach a jump landed on (`landed_by_a_jump`,
+  `forget_the_jump`). The lapse is the entity's own task, so it notifies and the root observes it
+  (made with the observation in one line, `TypedAhead::made_for`) to take the pill down. Routing a key
+  (`RootView::typed`), jumping (`jumped_to`, over the queue's names) and drawing the pill
+  (`type_ahead_pill`) stay the root's, since they reach the reach, the search field and the queue
+  pane; `stop_typing` asks the entity and redraws.
+- `Searched` (`views/root/searched.rs`, `RootView::searched`): what the search keeps of the window
+  around it, apart from `TypedAhead` since it is the search's and not the keys typed at a list: the
+  pane and row it began over (`begun_over`, handed to `landing_on` through `where_it_began` as it
+  clears) and whether `enter` waits for a read still settling (`wait_for_the_results`, spent by
+  `reach_the_results_waited_for` as the library lands, `stop_waiting` on the next keystroke). Nothing
+  on it notifies; each change is the root's answer to a gesture.
+- `Remembered` (`views/root/remembered.rs`, `RootView::remembered`): the three memory switches as the
+  window reads them (`tab`, `window_size`, `settings_category`), the size last seen, the size not yet
+  kept and the task settling it. `Remembered::resized` waits `WINDOW_SIZE_SETTLE` and then says
+  `WindowSizeSettled`, which the root subscribes to (`Remembered::made_for`, one line in `new`) and
+  answers with `keep_the_window_size`, since storing a setting is the root's (`store`); the size
+  waiting as the window leaves is taken through it too (`keep_what_the_window_leaves`).
+- `Announcer` (`views/announcing.rs`, `RootView::announcer`): the line last said to a reader, its
+  serial and when, and the wake that redraws the window once a held line may be said
+  (`ANNOUNCED_AT_MOST_EVERY`); the root observes it for that wake alone (`Announcer::made_for`).
+  Which line is due stays the root's (`keep_the_announcements`, reading the library and the search),
+  as does its node (`announcement`).
+- `Gathering` (`views/root/gathering.rs`, `RootView::gathering`): the read a gesture over more rows
+  than are drawn waits on (`with_everything_listed`, `with_the_whole_library`, `with_the_rows_of`,
+  `plays_everything_in_each`, `shuffle_everything_in_each`, `hold_scopes_for_a_playlist`), one at a
+  time, so a second gesture before the first read lands drops it
+  (`a_whole_read_asked_for_again_before_it_lands_queues_only_what_was_asked_last`). The task is
+  spawned by the root, since what it does with the rows (play, queue, hold for the picker) is the
+  root's, and stored on the entity (`RootView::gathers`), which nothing notifies.
 - `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
   task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
   from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
@@ -573,12 +609,12 @@ so `editing` sees it.
   `ctrl-shift-left`/`right` step the queue wherever the caret is not in a field (in one,
   `SelectWordLeft`/`Right` outrank them).
 - **A search remembers the scroll it began over.** `set_query` records the browse pane's top row
-  when the query leaves empty (`left_for_the_search`) and, when it returns to empty on the same pane,
+  when the query leaves empty (`Searched`'s `left_for_the_search`) and, when it returns to empty on the same pane,
   hands it to `landing_on`, so clearing a search lands the list where it was.
 - **A search is left for its results from the keyboard.** In the search box `down`, `tab`, `enter` all
   land on `RootView::go_to_the_results`: caret returns to the window, the first listed row is
   reached. A read the typing is still settling is hurried (`read_the_search_now`) and the reach waits
-  for it (`waiting_for_the_results`, cleared by the next keystroke), so `enter` straight after the
+  for it (`Searched`'s `waiting_for_the_results`, cleared by the next keystroke), so `enter` straight after the
   last letter lands on the new results, not on none or the old ones. `tab` binds under
   `SEARCH_CONTEXT` to outrank the window's; from any other field `tab_onward` is `focus_next`. A moved query drops a reach left in a listing
   (`down_and_tab_in_a_field_are_the_fields_own_before_they_are_the_windows`).
@@ -623,7 +659,7 @@ so `editing` sees it.
     (`a_queue_edit_names_only_the_rows_it_brought`). A keystroke before they land still counts
     (`jump_where_typed`).
 - **Backspace drops a typed letter before a reach, and never the row a jump landed on.** `jumped_to`
-  notes the reach in `landed_by_a_jump`; while it stands (`stands_where_a_jump_landed`) backspace does
+  notes the reach in `TypedAhead`'s `landed_by_a_jump`; while it stands (`stands_where_a_jump_landed`) backspace does
   nothing, even after the pill lapsed. Any hand-made reach (`reach_by_hand`, `reach_at`, a move, a
   drop) forgets it; `delete` takes a jumped-to row.
 - **Typing anywhere searches; the letter that starts a search puts the caret in the field.**
@@ -1710,7 +1746,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   the element's children, so an opaque ground child (the `shown_while` wash of the settings rail,
   `kit::segment`) is laid by `focus::beneath_the_ring`, inside the ring's
   width. A field holding the caret still lights its border, since a click into it is where typing
-  goes, read from `Field::is_focused` (`RootView::finding_holds_the_caret`, set as the pane is
+  goes, read from `Field::is_focused` (`SettingsShown::finding_holds_the_caret`, set as the pane is
   drawn), never gpui's `in_focus`, which lights what stands *inside* the focused element: the
   window's root holds the focus at rest, so the settings filter stood lit in the accent whenever no
   control held it.
@@ -3802,7 +3838,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   the library: `ctrl-l` (in `answering_anywhere`) and the header ear open it via
   `RootView::open_the_listener`, recording at once; escape or a press outside closes it and stops a
   recording in flight, dropping the task that would ask about the clip. `listening.rs` = model,
-  `views/listen.rs` = drawing. `ListenModel` holds the `Listens` the binary handed in and walks one
+  `views/listen.rs` = drawing. `ListenModel` holds whether the sheet stands (`ListenModel::is_open`,
+  `open` and `close`, from `open_the_listener` and `close_the_listener`), the `Listens` the binary
+  handed in, and walks one
   `Stage`: `Recording`, `Asking`, then `Found`, `Unknown`, `Silent`, `CaptureFailed`, `Unreached`,
   `Refused`, `Offline`, `NoService`. **A miss is listened to again**: a clip no service named, or one
   nothing reached, is recorded again up to `TRIES_ON_A_MISS` (3); a service out of reach or refusing is

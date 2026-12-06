@@ -515,7 +515,8 @@ impl RootView {
             .update(cx, |visualiser, cx| visualiser.follow(shown, cx));
         self.rails.update(cx, |rails, _| rails.another_zone_shown());
         self.set_reach(None, cx);
-        self.typing.landed_by_a_jump = None;
+        self.typed_ahead
+            .update(cx, |typed, _| typed.forget_the_jump());
         self.queue.update(cx, |queue, _| queue.another_zone_shown());
         self.hold_the_album_whole(cx);
         cx.notify();

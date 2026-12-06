@@ -212,7 +212,7 @@ impl RootView {
             Some(Sheet::Offering)
         } else if self.social.read(cx).list_offered.is_some() {
             Some(Sheet::OfferingAList)
-        } else if self.listening_open {
+        } else if self.listen.read(cx).is_open() {
             Some(Sheet::Listening)
         } else if self.magnified.is_some() {
             Some(Sheet::Magnifying)
@@ -226,7 +226,7 @@ impl RootView {
             Some(Sheet::Wrapped)
         } else if self.social.read(cx).sharing.is_some() {
             Some(Sheet::Sharing)
-        } else if self.shortcuts_open {
+        } else if asked.shortcuts_open() {
             Some(Sheet::Shortcuts)
         } else if self.command_palette.read(cx).is_open() {
             Some(Sheet::CommandPalette)

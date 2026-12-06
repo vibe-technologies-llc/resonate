@@ -2222,8 +2222,9 @@ mod tests {
         let resized = gpui::size(gpui::px(WIDE), gpui::px(TALL - 40.0));
         let kept = crate::WindowSize::from_pixels(resized).expect("a size a window may keep");
 
-        driven.root.update(&mut driven.cx, |root, _| {
-            root.remembered.window_size = true;
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.remembered
+                .update(cx, |remembered, _| remembered.remember_window_size(true));
         });
         driven.cx.simulate_resize(resized);
         driven.settle();
@@ -2246,8 +2247,9 @@ mod tests {
         let resized = gpui::size(gpui::px(WIDE), gpui::px(TALL - 40.0));
         let kept = crate::WindowSize::from_pixels(resized).expect("a size a window may keep");
 
-        driven.root.update(&mut driven.cx, |root, _| {
-            root.remembered.window_size = true;
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.remembered
+                .update(cx, |remembered, _| remembered.remember_window_size(true));
         });
         driven.cx.simulate_resize(resized);
         driven.cx.executor().advance_clock(WINDOW_SIZE_SETTLED_BY);
@@ -2310,14 +2312,16 @@ mod tests {
         zone_shown(&mut driven, ZoneId::FIRST);
         driven.root.update(&mut driven.cx, |root, cx| {
             root.set_reach(Some(crate::views::reorder::Reach::at(Shift::Queue, 2)), cx);
-            root.typing.landed_by_a_jump = Some(crate::views::reorder::Reach::at(Shift::Queue, 2));
+            root.typed_ahead.update(cx, |typed, _| {
+                typed.jumped_to(Some(crate::views::reorder::Reach::at(Shift::Queue, 2)));
+            });
         });
 
         zone_shown(&mut driven, second);
 
         assert_eq!(driven.read(|root, cx| root.reach(cx).cloned()), None);
         assert_eq!(
-            driven.read(|root, _| root.typing.landed_by_a_jump.clone()),
+            driven.read(|root, cx| root.typed_ahead.read(cx).landed_by_a_jump().cloned()),
             None
         );
     }
@@ -2353,7 +2357,7 @@ mod tests {
         driven.cx.executor().advance_clock(HINT_SHOWN_BY);
         driven.settle();
 
-        assert!(driven.read(|root, _| root.listening_open));
+        assert!(driven.read(|root, cx| root.listen.read(cx).is_open()));
         assert!(
             driven
                 .cx
@@ -4072,7 +4076,7 @@ mod tests {
                 root.keep_the_announcements(cx);
 
                 let said = root
-                    .announcement()
+                    .announcement(cx)
                     .as_ref()
                     .and_then(crate::views::spoken::node_of)
                     .and_then(|node| node.label().map(str::to_owned));
@@ -4104,7 +4108,7 @@ mod tests {
         let standing_unheard = driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
                 root.keep_the_announcements(cx);
-                root.announcement().is_some()
+                root.announcement(cx).is_some()
             })
         });
 
@@ -5001,11 +5005,13 @@ mod tests {
 
         showing_settings(&mut driven, SettingsCategory::Appearance);
 
-        let lit_at_rest = driven.read(|root, _| root.finding_holds_the_caret);
+        let lit_at_rest =
+            driven.read(|root, cx| root.settings_pane.read(cx).shown.finding_holds_the_caret);
 
         driven.focus_on(|root, cx| root.settings_fields.read(cx).finding.clone());
 
-        let lit_holding_it = driven.read(|root, _| root.finding_holds_the_caret);
+        let lit_holding_it =
+            driven.read(|root, cx| root.settings_pane.read(cx).shown.finding_holds_the_caret);
 
         let root = driven.root.clone();
 
@@ -5016,7 +5022,8 @@ mod tests {
         });
         driven.settle();
 
-        let lit_once_let_go = driven.read(|root, _| root.finding_holds_the_caret);
+        let lit_once_let_go =
+            driven.read(|root, cx| root.settings_pane.read(cx).shown.finding_holds_the_caret);
 
         assert!(!lit_at_rest);
         assert!(lit_holding_it);
@@ -9597,7 +9604,7 @@ mod tests {
         assert!(owed(&library));
         assert!(driven.read(|root, cx| {
             !root.is_armed(&crate::views::settings::Armed::TellTheEarlierPlays, cx)
-                && root.earlier_plays_asked
+                && root.settings_pane.read(cx).shown.earlier_plays_asked
         }));
     }
 
@@ -10024,11 +10031,11 @@ mod tests {
     ) {
         let mut driven = Driven::open(cx, catalog());
 
-        assert!(!driven.read(|root, _| root.listening_open));
+        assert!(!driven.read(|root, cx| root.listen.read(cx).is_open()));
 
         driven.click("listen");
 
-        assert!(driven.read(|root, _| root.listening_open));
+        assert!(driven.read(|root, cx| root.listen.read(cx).is_open()));
 
         driven.click("listen-microphone");
 

@@ -364,8 +364,8 @@ fn the_missing_tab_is_hidden_until_it_is_asked_for() {
 mod held {
     use std::{fs, path::PathBuf};
 
-    const ROOT_FIELDS_AT_MOST: usize = 107;
-    const ROOT_MADE_IN_LINES_AT_MOST: usize = 436;
+    const ROOT_FIELDS_AT_MOST: usize = 91;
+    const ROOT_MADE_IN_LINES_AT_MOST: usize = 414;
 
     fn views() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/views")
@@ -547,7 +547,7 @@ mod driven {
             });
             self.settle();
 
-            assert!(self.read(|root, _| root.typing.ahead.typed().is_none()));
+            assert!(self.read(|root, cx| root.typed_ahead.read(cx).typed().is_none()));
         }
     }
 
@@ -726,7 +726,7 @@ mod driven {
         driven.cx.simulate_keystrokes("c->c");
         driven.until(|root, cx| root.reach(cx).cloned() == Some(Reach::at(Shift::Queue, 2)));
 
-        let pill_while_typed = driven.read(|root, _| root.type_ahead_pill().is_some());
+        let pill_while_typed = driven.read(|root, cx| root.type_ahead_pill(cx).is_some());
 
         std::thread::sleep(crate::views::typing::HELD_FOR);
         driven
@@ -735,7 +735,7 @@ mod driven {
             .advance_clock(crate::views::typing::HELD_FOR);
         driven.settle();
 
-        let pill_once_lapsed = driven.read(|root, _| root.type_ahead_pill().is_some());
+        let pill_once_lapsed = driven.read(|root, cx| root.type_ahead_pill(cx).is_some());
 
         assert!(pill_while_typed, "a letter typed at the queue drew no pill");
         assert!(
@@ -755,7 +755,7 @@ mod driven {
         driven.cx.simulate_keystrokes("c->c space");
         driven.settle();
 
-        let typed = driven.read(|root, _| root.typing.ahead.typed().map(str::to_owned));
+        let typed = driven.read(|root, cx| root.typed_ahead.read(cx).typed().map(str::to_owned));
 
         assert_eq!(typed.as_deref(), Some("c "));
     }
@@ -779,7 +779,8 @@ mod driven {
         assert_eq!(queue.len(), rows);
         assert_eq!(reach(driven), Some(Reach::at(Shift::Queue, 1)));
         assert!(driven.read(|root, cx| {
-            root.typing.ahead.typed().is_none() && root.typed.search.read(cx).text().is_empty()
+            root.typed_ahead.read(cx).typed().is_none()
+                && root.typed.search.read(cx).text().is_empty()
         }));
     }
 
@@ -840,7 +841,7 @@ mod driven {
 
         driven.cx.update(|window, cx| {
             root.update(cx, |root, cx| {
-                root.listening_open = true;
+                root.listen.update(cx, |listen, _| listen.open());
                 window.focus(&root.focus, cx);
                 cx.notify();
             });
