@@ -608,13 +608,17 @@ mod tests {
         driven.right_click("playing-title");
         driven.until(|root, cx| root.menu_is_open(cx));
         press_under(driven, words::looping::name_a_bookmark(), label);
-        driven.until(|root, _| root.naming_a_bookmark.is_some());
+        driven.until(a_bookmark_being_named);
         match typed.is_empty() {
             true => driven.cx.simulate_keystrokes("backspace"),
             false => driven.cx.simulate_input(typed),
         }
         driven.cx.simulate_keystrokes("enter");
-        driven.until(|root, _| root.naming_a_bookmark.is_none());
+        driven.until(|root, cx| !a_bookmark_being_named(root, cx));
+    }
+
+    fn a_bookmark_being_named(root: &RootView, _: &gpui::App) -> bool {
+        root.naming_a_bookmark.is_some()
     }
 
     fn held_name(library: &Library, track: TrackId) -> Option<String> {
@@ -701,5 +705,57 @@ mod tests {
                 .count(),
             3
         );
+    }
+
+    #[gpui::test]
+    fn escape_stops_naming_a_bookmark_keeping_no_name_and_gives_the_switcher_back(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let song = folder.tone("song.wav", 10);
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, &folder);
+
+        let track = library
+            .tracks(&TrackQuery::default())
+            .expect("the catalog reads")
+            .remove(0)
+            .id;
+        let mut driven = Driven::opened_in(cx, Arc::clone(&library), &folder);
+
+        driven.play(&[song]);
+        driven.right_click("playing-title");
+        driven.until(|root, cx| root.menu_is_open(cx));
+        press(&mut driven, words::looping::bookmark_this_moment());
+        driven.until(|_, _| {
+            library
+                .bookmarks_of(track)
+                .is_ok_and(|kept| !kept.is_empty())
+        });
+
+        let plain = named_at(
+            library.bookmarks_of(track).expect("the bookmarks read")[0].at,
+            None,
+        );
+
+        driven.right_click("playing-title");
+        driven.until(|root, cx| root.menu_is_open(cx));
+        press_under(&mut driven, words::looping::name_a_bookmark(), &plain);
+        driven.until(a_bookmark_being_named);
+
+        let field_drawn = driven.cx.debug_bounds("bookmark-naming").is_some();
+
+        driven.cx.simulate_input("Chorus");
+        driven.cx.simulate_keystrokes("escape");
+        driven.until(|root, cx| !a_bookmark_being_named(root, cx));
+
+        let switcher_back = driven.cx.debug_bounds("zones").is_some();
+        let typed = driven.read(|root, cx| root.typed.bookmark_name.read(cx).text().to_owned());
+
+        assert!(field_drawn, "the bookmark's name was asked for nowhere");
+        assert!(switcher_back, "the zone switcher did not come back");
+        assert_eq!(typed, "");
+        assert_eq!(held_name(&library, track), None, "escape kept the name");
     }
 }

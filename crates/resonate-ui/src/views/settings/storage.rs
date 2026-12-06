@@ -395,6 +395,10 @@ mod tests {
         library
     }
 
+    fn deletion_asked(root: &RootView, _: &gpui::App) -> Option<Deleting> {
+        root.deleting.clone()
+    }
+
     fn on_the_page(cx: &mut TestAppContext, folder: &Folder) -> Driven {
         let library = scanned(folder);
         let mut driven = Driven::opened_in(cx, library, folder);
@@ -481,7 +485,7 @@ mod tests {
         driven.click(delete);
 
         let asked = driven
-            .read(|root, _| root.deleting.clone())
+            .read(deletion_asked)
             .expect("the deletion is asked about");
 
         assert!(!asked.everywhere);
@@ -496,7 +500,7 @@ mod tests {
         driven.settle();
 
         let asked = driven
-            .read(|root, _| root.deleting.clone())
+            .read(deletion_asked)
             .expect("the deletion is asked about");
 
         assert!(asked.everywhere);

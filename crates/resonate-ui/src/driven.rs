@@ -3861,6 +3861,10 @@ mod tests {
         assert_eq!(queued, every);
     }
 
+    fn a_playlist_picked_for(root: &RootView, _: &gpui::App) -> bool {
+        root.adding.is_some()
+    }
+
     #[gpui::test]
     fn the_playlist_picker_puts_a_track_into_the_playlist_pressed(cx: &mut TestAppContext) {
         let folder = Folder::new();
@@ -3880,13 +3884,13 @@ mod tests {
         pressed_in_the_menu(&mut driven, words::menu::add_to_playlist());
 
         assert!(
-            driven.read(|root, _| root.adding.is_some()),
+            driven.read(a_playlist_picked_for),
             "Add to playlist opened no picker"
         );
 
         driven.click(named("picker", playlist.get()));
 
-        assert!(driven.read(|root, _| root.adding.is_none()));
+        assert!(!driven.read(a_playlist_picked_for));
 
         let began = Instant::now();
         while library
