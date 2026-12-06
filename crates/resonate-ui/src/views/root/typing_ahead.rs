@@ -209,12 +209,12 @@ impl RootView {
             self.not_joining_the_list(cx);
         } else if self.listen.read(cx).is_open() {
             self.close_the_listener(cx);
-        } else if self.magnified.is_some() {
+        } else if self.magnified(cx).is_some() {
             self.shrink_cover(cx);
         } else if adding {
             self.stop_naming(window, cx);
-        } else if self.record.is_some() {
-            self.record = None;
+        } else if self.record(cx).is_some() {
+            self.close_the_record(cx);
             cx.notify();
         } else if self.social.read(cx).wrapped.is_some() {
             self.close_wrapped(cx);
@@ -245,8 +245,8 @@ impl RootView {
 
         self.menu_is_open(cx)
             || asked.adding().is_some()
-            || self.magnified.is_some()
-            || self.record.is_some()
+            || self.magnified(cx).is_some()
+            || self.record(cx).is_some()
             || self.social.read(cx).wrapped.is_some()
             || self.social.read(cx).sharing.is_some()
             || self.orders(cx).ordering.is_some()

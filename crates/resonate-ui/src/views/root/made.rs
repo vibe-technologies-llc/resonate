@@ -1,14 +1,13 @@
 use std::{cell::Cell, future, rc::Rc, sync::Arc, time::SystemTime};
 
-use gpui::{App, Context, ScrollHandle, Task, Window, prelude::*, px};
+use gpui::{App, Context, ScrollHandle, Window, prelude::*, px};
 use resonate_core::ZoneId;
 use resonate_engine::{Command, Watched};
-use resonate_library::{Direction, RowOrder, SortOrder, is_a_followed_link};
+use resonate_library::is_a_followed_link;
 
 use super::{
-    Arrangement, DownloadsPanel, Dropped, Footsteps, Pane, Rooms, RootView, Shows, Typed,
-    WindowScrolls, gathering::Gathering, remembered::Remembered, searched::Searched,
-    typed_ahead::TypedAhead,
+    DownloadsPanel, Footsteps, Magnifier, Pane, Rooms, RootView, Shows, Typed, WindowScrolls,
+    gathering::Gathering, remembered::Remembered, searched::Searched, typed_ahead::TypedAhead,
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, ResonateApp, Setting, SettingChange, WindowSize,
@@ -27,6 +26,7 @@ use crate::{
         browser::{ArtistShows, DiscographyFilter},
         browsing::BrowsePanes,
         command_palette,
+        dropping::{Dropping, TookIn},
         field::{Caught, Field, Submitted},
         focus::Controls,
         inspector::InspectorPane,
@@ -41,6 +41,7 @@ use crate::{
         playlists::PlaylistsDrawn,
         pulse::Beat,
         queue::{NamesRead, PutInOrder, QueuePane},
+        reorder::Creep,
         search::SearchShows,
         served::ServicesPane,
         settings::{Category, CurveGrip, Entered, Left, SettingsFields, SettingsPane},
@@ -100,20 +101,6 @@ impl RootView {
                 cx,
             )
         });
-        let arranged_as = Arrangement {
-            selection: library.read(cx).selection(),
-            sorting: library.read(cx).sorting(),
-            playlists: (
-                library.read(cx).playlist_order(),
-                library.read(cx).playlist_reading(),
-            ),
-            opened_rows: (RowOrder::default(), Direction::default()),
-            search: (SortOrder::default(), SortOrder::default().reads()),
-            shelves: (
-                library.read(cx).favourited().artists,
-                library.read(cx).favourited().albums,
-            ),
-        };
         let missing = cx.new(|cx| MissingPane::new(&library, cx));
         let browsing = cx.new(|cx| BrowsePanes::new(&library, cx));
         let statistics = cx.new(|cx| StatisticsPane::new(&library, cx));
@@ -347,6 +334,17 @@ impl RootView {
         cx.observe(&matching, |_, _, cx| cx.notify()).detach();
 
         let command_palette = command_palette::make_command_palette(window, cx);
+        let dropping = cx.new(|_| Dropping::new());
+
+        cx.observe(&dropping, |_, _, cx| cx.notify()).detach();
+        cx.subscribe(&dropping, |this, _, took: &TookIn, cx| {
+            this.took_in(took, cx)
+        })
+        .detach();
+
+        let creep = cx.new(|_| Creep::new());
+
+        cx.observe(&creep, |_, _, cx| cx.notify()).detach();
 
         let view = Self {
             player,
@@ -388,12 +386,9 @@ impl RootView {
             landing_on: None,
             under_the_pointer: None,
             menu,
-            record: None,
-            arranged_as,
-            creeping: None,
-            creeping_on: Task::ready(()),
+            creep,
             gathering: cx.new(|_| Gathering::default()),
-            magnified: None,
+            magnifier: cx.new(|_| Magnifier::default()),
             pointer_inside: true,
             drawn_at: SystemTime::now(),
             scale: Scale::ONE,
@@ -416,13 +411,7 @@ impl RootView {
             rails: cx.new(|_| Rails::default()),
             curve_grip: cx.new(|_| CurveGrip::default()),
             remembered: Remembered::made_for(window, cx),
-            dropped: Dropped {
-                incoming: None,
-                taking_in: None,
-                watching_the_drag: Task::ready(()),
-                weighing_the_drag: Task::ready(()),
-                _taking_in: Task::ready(()),
-            },
+            dropping,
             typed: Typed {
                 name,
                 bookmark_name,

@@ -4434,7 +4434,7 @@ mod tests {
             "the song was not copied"
         );
         assert!(song.is_file(), "the original was taken away");
-        assert!(driven.read(|root, _| root.dropped.taking_in.is_none()));
+        assert!(driven.read(|root, cx| !root.dropping.read(cx).is_taking_in()));
     }
 
     #[gpui::test]
@@ -4566,7 +4566,7 @@ mod tests {
             driven.read(|root, cx| root.settings_pane.read(cx).shown.category),
             SettingsCategory::Library
         );
-        assert!(driven.read(|root, _| root.dropped.taking_in.is_none()));
+        assert!(driven.read(|root, cx| !root.dropping.read(cx).is_taking_in()));
     }
 
     #[gpui::test]
@@ -4610,9 +4610,9 @@ mod tests {
         });
         driven.settle();
 
-        assert!(driven.read(|root, _| root.dropped.incoming.is_some()));
+        assert!(driven.read(|root, cx| root.dropping.read(cx).is_weighing()));
 
-        driven.until(|root, _| root.dropped.incoming.is_none());
+        driven.until(|root, cx| !root.dropping.read(cx).is_weighing());
     }
 
     #[gpui::test]
@@ -4636,9 +4636,9 @@ mod tests {
         });
 
         assert!(card_drawn(&mut driven));
-        assert!(driven.read(|root, _| root.is_already_weighing(&held)));
+        assert!(driven.read(|root, cx| root.is_already_weighing(&held, cx)));
 
-        driven.until(|root, _| !root.is_already_weighing(&held));
+        driven.until(|root, cx| !root.is_already_weighing(&held, cx));
 
         assert!(!card_drawn(&mut driven));
     }
@@ -8560,7 +8560,7 @@ mod tests {
         );
 
         driven.root.update(&mut driven.cx, |root, cx| {
-            root.record = None;
+            root.close_the_record(cx);
             cx.notify();
         });
         driven.settle();

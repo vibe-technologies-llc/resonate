@@ -6,13 +6,14 @@ use gpui::{
 };
 use resonate_core::{AlbumId, PlaylistId, Span, TrackId};
 use resonate_engine::{QueueRows, Queued};
-use resonate_library::{Direction, Kept, RowOrder, SortOrder};
+use resonate_library::{Direction, Kept, PlaylistOrder, RowOrder, SortOrder};
 
 use crate::{
-    LibraryModel, Pressings,
-    models::AroundTheRows,
+    LibraryModel, Pressings, Selection,
+    models::{AroundTheRows, Sorting},
     views::{
         RootView,
+        browser::OpenedRecord,
         menu::AtTheReach,
         reorder::{Chosen, Reach, Shift},
         sorting::Ordered,
@@ -73,10 +74,35 @@ struct QueueReach {
     moved_at: Option<u64>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Arrangement {
+    selection: Selection,
+    sorting: Sorting,
+    playlists: (PlaylistOrder, Direction),
+    opened_rows: (RowOrder, Direction),
+    search: (SortOrder, Direction),
+    shelves: (usize, usize),
+}
+
+impl Arrangement {
+    fn of(library: &LibraryModel, orders: &Orders) -> Self {
+        Self {
+            selection: library.selection(),
+            sorting: library.sorting(),
+            playlists: (library.playlist_order(), library.playlist_reading()),
+            opened_rows: (orders.row_order, orders.row_reading),
+            search: (orders.query_sort, orders.query_reading),
+            shelves: (library.favourited().artists, library.favourited().albums),
+        }
+    }
+}
+
 pub(crate) struct BrowsePanes {
     pub(crate) scrolls: Scrolls,
     pub(crate) orders: Orders,
     pub(crate) reach: Option<Reach>,
+    arranged_as: Arrangement,
+    record: Option<OpenedRecord>,
     queue_reach: QueueReach,
     around: AroundTheRows,
     pressed: Option<Pressed>,
@@ -85,6 +111,17 @@ pub(crate) struct BrowsePanes {
 
 impl BrowsePanes {
     pub(crate) fn new(library: &Entity<LibraryModel>, cx: &mut Context<Self>) -> Self {
+        let orders = Orders {
+            row_order: RowOrder::default(),
+            row_reading: Direction::default(),
+            keeping: false,
+            query_sort: SortOrder::default(),
+            query_reading: SortOrder::default().reads(),
+            query_cap: None,
+            ordering: None,
+            ordering_at: Point::default(),
+            ordering_typed: TypeAhead::default(),
+        };
         let mut panes = Self {
             scrolls: Scrolls {
                 artist_overview: ScrollHandle::new(),
@@ -100,18 +137,10 @@ impl BrowsePanes {
                 shelves: RefCell::new(AHashMap::new()),
                 left_at: AHashMap::new(),
             },
-            orders: Orders {
-                row_order: RowOrder::default(),
-                row_reading: Direction::default(),
-                keeping: false,
-                query_sort: SortOrder::default(),
-                query_reading: SortOrder::default().reads(),
-                query_cap: None,
-                ordering: None,
-                ordering_at: Point::default(),
-                ordering_typed: TypeAhead::default(),
-            },
+            arranged_as: Arrangement::of(library.read(cx), &orders),
+            orders,
             reach: None,
+            record: None,
             queue_reach: QueueReach::default(),
             around: AroundTheRows::default(),
             pressed: None,
@@ -337,6 +366,16 @@ impl BrowsePanes {
             self.reach = None;
         }
     }
+
+    fn let_go_of_a_reach_the_rows_left(&mut self, library: &LibraryModel) {
+        let arranged_as = Arrangement::of(library, &self.orders);
+
+        if arranged_as == self.arranged_as {
+            return;
+        }
+        self.arranged_as = arranged_as;
+        self.let_go_of_the_reach_where(|shift| shift != Shift::Queue);
+    }
 }
 
 impl RootView {
@@ -366,6 +405,28 @@ impl RootView {
 
         self.browsing
             .update(cx, |browsing, _| browsing.reach_over(reach, &queued));
+    }
+
+    pub(crate) fn let_go_of_a_reach_the_rows_left(&self, cx: &mut App) {
+        let library = self.library.clone();
+
+        self.browsing.update(cx, |browsing, cx| {
+            browsing.let_go_of_a_reach_the_rows_left(library.read(cx));
+        });
+    }
+
+    pub(crate) fn record(&self, cx: &App) -> Option<OpenedRecord> {
+        self.browsing.read(cx).record
+    }
+
+    pub(crate) fn open_the_record(&self, record: OpenedRecord, cx: &mut App) {
+        self.browsing
+            .update(cx, |browsing, _| browsing.record = Some(record));
+    }
+
+    pub(crate) fn close_the_record(&self, cx: &mut App) {
+        self.browsing
+            .update(cx, |browsing, _| browsing.record = None);
     }
 
     pub(crate) fn follow_the_queue_reach(&self, cx: &mut App) {

@@ -2,7 +2,7 @@ use gpui::{App, Context, Modifiers, prelude::*};
 use resonate_core::{AlbumId, ArtistId, ArtistsDrawn, Span};
 use resonate_library::Track;
 
-use super::{Arrangement, RootView};
+use super::RootView;
 use crate::{
     theme,
     views::{
@@ -16,32 +16,6 @@ use crate::{
 };
 
 impl RootView {
-    pub(super) fn arrangement(&self, cx: &App) -> Arrangement {
-        let library = self.library.read(cx);
-        let orders = self.orders(cx);
-
-        Arrangement {
-            selection: library.selection(),
-            sorting: library.sorting(),
-            playlists: (library.playlist_order(), library.playlist_reading()),
-            opened_rows: (orders.row_order, orders.row_reading),
-            search: (orders.query_sort, orders.query_reading),
-            shelves: (library.favourited().artists, library.favourited().albums),
-        }
-    }
-
-    pub(super) fn let_go_of_a_reach_the_rows_left(&mut self, cx: &mut App) {
-        let arranged_as = self.arrangement(cx);
-
-        if arranged_as == self.arranged_as {
-            return;
-        }
-        self.arranged_as = arranged_as;
-        self.browsing.update(cx, |browsing, _| {
-            browsing.let_go_of_the_reach_where(|shift| shift != Shift::Queue);
-        });
-    }
-
     pub(crate) fn reaches(&self, shift: Shift, row: usize, cx: &App) -> bool {
         self.browsing.read(cx).reaches(shift, row)
     }

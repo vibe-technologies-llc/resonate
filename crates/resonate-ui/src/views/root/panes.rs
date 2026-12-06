@@ -114,7 +114,7 @@ impl RootView {
         self.close_the_listening_view(cx);
         pointed::forget();
         self.attention.moved();
-        self.record = None;
+        self.close_the_record(cx);
         self.stop_typing(cx);
 
         let opens_the_queue = pane == Pane::Queue && self.pane != Pane::Queue;

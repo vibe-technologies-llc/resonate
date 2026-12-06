@@ -34,19 +34,27 @@ group its subject belongs to.
 `loudness`, `heading`, `downloading`, `deletion`, `regions`) beside `tests.rs`. Its fields are grouped
 alike: `WindowScrolls` (the window's own scroll handles: the sidebar's and those of the sheets
 with no entity of their own), `Rooms` (the widths and heights measured a frame behind),
-`Dropped` (files dragged in), `Typed` (the search and
-the playlist and bookmark names) and `Shows` (which tab or shape a pane is drawn in).
+`Typed` (the search and the playlist and bookmark names) and `Shows` (which tab or shape a pane is
+drawn in).
 
 **A feature's state goes into an entity of its own, never onto `RootView`.** The root keeps the
 drawing and the focus ring; what a feature remembers between frames is an entity the root holds
 and asks (below). Two tests in `views/root/tests.rs` hold the root to it:
 `the_root_holds_no_more_fields_than_the_last_move_out_of_it_left` counts `RootView`'s fields and
-those of every struct beside it (`views/root.rs` or `views/root/`) a field holds whole, its groups
-and `Arrangement`, against `ROOT_FIELDS_AT_MOST`, and
+those of every struct beside it (`views/root.rs` or `views/root/`) a field holds whole, its groups,
+against `ROOT_FIELDS_AT_MOST`, and
 `the_root_is_made_in_no_more_lines_than_the_last_move_out_of_it_left` counts `RootView::new`'s
 lines against `ROOT_MADE_IN_LINES_AT_MOST`. Each fails on more, saying to give the new state an
 entity of its own, and on fewer, saying to lower its number, so a move out of the root lowers both
 in the same commit and the root cannot grow back into the room it left.
+
+**What stays on the root is what it is**: the handles to the models and entities it holds; the
+navigation (`pane`, `behind_queue`, `adding_songs_to`, `attention`); the focus ring (`focus`,
+`controls`, `standing_controls`, `sheet_panels`, `typed`); the window and its drawing (`titled`,
+`parts`, `rooms`, `window_scrolls`, `scale`, `drawn_at`, `shows`, `landing_on`, `pointer_inside`,
+`under_the_pointer`); and the settings writer (`settings_written`). Every feature's memory has moved
+out into the entities below, so a field outside those five kinds is a feature's and goes into an
+entity, never onto the root.
 
 **A pane with state of its own holds it in an entity of its own**, made in `RootView::new`, which
 observes it and redraws when it notifies (or, for one telling the root what was done, subscribes to
@@ -109,7 +117,7 @@ the root's list:
   `is_armed`, `lower`, `disarm`), and the root's `arm`, `is_armed`, `lower` and `disarm` reach them;
   a handler that stores a setting, toasts or sends a command stays the root's and updates the pane
   for its part (`this.settings_pane.update(…)`), a task it spawns stored on the pane once spawned.
-- `BrowsePanes` (`views/browsing.rs`): what the browse panes hold between frames, in five parts:
+- `BrowsePanes` (`views/browsing.rs`): what the browse panes hold between frames, in seven parts:
   `Scrolls` (the listings' and opened playlist's rows, an artist's records, the search page, the
   Sort pop-up's list, the shelves and strips by id, `BrowsePanes::shelf`, and each playlist's rows
   where it was left, `left_at`), `Orders` (an opened playlist's row order and whether it is kept, a
@@ -125,15 +133,27 @@ the root's list:
   `a_queue_row_reached_before_a_sort_landed_from_elsewhere_names_the_same_song_delete_takes`,
   `queue_rows_reached_before_a_row_landed_above_them_still_name_their_songs`,
   `a_queue_row_raised_twice_by_its_keys_stays_reached_as_it_climbs`),
+  the arrangement the reach was taken under (`Arrangement`: the library's selection, sorting,
+  playlist order and favourite shelves beside the opened rows' and the search's orders), which
+  `BrowsePanes::let_go_of_a_reach_the_rows_left` compares as the library notifies or an order moves,
+  letting go of any reach but the queue's once it changed
+  (`an_order_or_reading_change_lets_go_of_the_row_reached_so_it_names_no_other_song`,
+  `a_queue_row_reached_is_kept_across_a_change_of_the_tracks_order`), the record card open
+  (`OpenedRecord`, an album's with its press place and whether *Not this record* is armed, or an
+  artist's genre card),
   what a read draws around the rows (`AroundTheRows`: the opened artist's `ArtistDetail`, the
   records on its shelf and its totals, the sung offer and the spelling offered `instead`, taken from
   `Landed`, below) and an album's other pressings (`Pressed`: the album, the `Pressings` and the
   task asking). The root does not observe it: it reads it while drawing, so a notify from what lands
   redraws the window, and every other change is the root's own, after which it redraws. The root
   reads it through `RootView::scrolls`, `RootView::orders`, `RootView::reach`,
-  `RootView::around_the_rows` and `RootView::pressings_of` and writes through
-  `RootView::change_the_orders`, `RootView::set_reach`, `RootView::ask_for_pressings` and
-  `let_go_of_the_pressings`. Asking stays the library's, since the reference and the Online
+  `RootView::around_the_rows`, `RootView::pressings_of` and `RootView::record` and writes through
+  `RootView::change_the_orders`, `RootView::set_reach`, `RootView::ask_for_pressings`,
+  `let_go_of_the_pressings`, `RootView::open_the_record`, `RootView::close_the_record` and
+  `RootView::let_go_of_a_reach_the_rows_left`. Opening and closing the record card stay the root's
+  gestures (`show_the_record`, `show_the_artist`, the card's own scrim, Escape, a menu, a tab, the
+  command palette, a pressing taken), each writing the pane and redrawing
+  (`the_record_card_opens_on_its_press_and_closes_on_a_press_beside_it_escape_or_a_tab`). Asking stays the library's, since the reference and the Online
   switch are: `LibraryModel::pressings_asked` and `releases_asked` hand the pane a task answering
   the `Pressings` (a release group's failure toasted there), and `take_pressing` is an edit that
   says whether it was made, the root letting go of the pressings when it was. The reach's questions
@@ -288,6 +308,30 @@ the root's list:
   (`a_whole_read_asked_for_again_before_it_lands_queues_only_what_was_asked_last`). The task is
   spawned by the root, since what it does with the rows (play, queue, hold for the picker) is the
   root's, and stored on the entity (`RootView::gathers`), which nothing notifies.
+- `Dropping` (`views/dropping.rs`, `RootView::dropping`): files dragged in from outside (*Files
+  dragged in from outside are weighed while over the window and copied when dropped*, under
+  *Panes*). The drag over the window (`Incoming`: its paths and their weighing) with the two tasks on
+  it, the weighing on the background executor and the 100 ms watch letting go once the drag has
+  left, and the copy under way (`TakingIn`: its progress and the folder) with the task polling it.
+  Each task is the entity's and notifies it, so the root observes it; the copy's end is told as
+  `TookIn` (the folder and what `TakeInHandle::join` answered), which the root subscribes to
+  (`RootView::took_in`), since toasting and adding the root to the library are the root's. A drag
+  over the window (`RootView::dragged_over`, which looks at the music folder too), the drop
+  (`RootView::dropped`, taking the weighing already read through `Dropping::weighed_of`), starting a
+  copy (`copy_into_the_music_folder`, which hands the entity the `TakeInHandle`) and *Stop* stay the
+  root's, as do the drop card and the copying pill it draws from the entity
+  (`a_drag_over_the_window_draws_the_drop_card_until_it_leaves`).
+- `Creep` (`views/reorder.rs`, `RootView::creep`): the list scrolled under a row carried to its
+  edge (*A drag scrolls the list; a held pointer keeps it scrolling*, under *Chrome and input*): the
+  `Creeping` under way and the task stepping it. `reorder::follows_a_drag` hands it each drag move;
+  its task notifies it after each step, so the root observes it and redraws
+  (`a_row_held_at_the_top_of_a_scrolled_queue_creeps_it_up_until_it_leaves_the_band`).
+- `Magnifier` (`views/root/magnifying.rs`, `RootView::magnifier`): the cover magnified
+  (`Magnified`), set by `RootView::magnify` and cleared by `shrink_cover`, read through
+  `RootView::magnified`; the picture itself stays the models' (`whole_cover`, `whole_art`). Every
+  change is the root's answer to a press or a key, after which it redraws, so the root does not
+  observe it; the scrim and its focus in the ring stay the root's drawing
+  (`a_cover_magnified_stands_in_front_until_a_press_on_it_or_escape_shrinks_it`).
 - `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
   task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
   from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
@@ -3263,9 +3307,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`a_track_dragged_onto_the_queue_button_is_queued_and_an_album_onto_a_pinned_playlist_fills_it`,
   `rows_put_into_a_playlist_at_a_place_land_there_and_one_undo_takes_them_out`).
 - **A drag scrolls the list; a held pointer keeps it scrolling.** `reorder::follows_a_drag` puts an
-  `on_drag_move` on the div wrapping each `uniform_list`, handing `RootView::creep` a `Creeping` while
-  the pointer is within `DRAGGING_EDGE` (36) of an edge. gpui reports drags only on movement, so
-  `creeping_on` repeats every `DRAGGING_STEP` (60 ms) until `creeping` clears or
+  `on_drag_move` on the div wrapping each `uniform_list`, handing the root's `Creep` a `Creeping`
+  while the pointer is within `DRAGGING_EDGE` (36) of an edge. gpui reports drags only on movement,
+  so `Creep`'s task repeats every `DRAGGING_STEP` (60 ms) until the pointer leaves the band or
   `App::has_active_drag` says the drag is over; one task serves both ends and panes and alone clears
   the cell.
 
@@ -3378,8 +3422,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   group's reset and `tidal_given` leave it out (`providers.md`).
 - **Files dragged in from outside are weighed while over the window and copied when dropped.**
   `views/dropping.rs`. gpui makes a file drag an `ExternalPaths` drag, but only the drop target hears it
-  end, so the root's `on_drag_move::<ExternalPaths>` sets `Dropped::incoming` (paths, and
-  `resonate_library::weigh`'s read of each) and starts `watching_the_drag`, a 100 ms timer clearing it
+  end, so the root's `on_drag_move::<ExternalPaths>` sets the `Dropping` entity's `Incoming` (paths,
+  and `resonate_library::weigh`'s read of each) and starts its watch, a 100 ms timer clearing it
   once `App::has_active_drag` is false. **Nothing on a drag or a frame touches the disc on the render
   thread**: `weigh_the_drag` reads on the background executor (`Verdict::Weighing` until it lands); the
   music folder's standing (`RootView::music_folder_is_there`, a `FolderStanding`) is looked at on bg at

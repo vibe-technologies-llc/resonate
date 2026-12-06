@@ -214,13 +214,13 @@ impl RootView {
             Some(Sheet::OfferingAList)
         } else if self.listen.read(cx).is_open() {
             Some(Sheet::Listening)
-        } else if self.magnified.is_some() {
+        } else if self.magnified(cx).is_some() {
             Some(Sheet::Magnifying)
         } else if self.matching.read(cx).is_open() {
             Some(Sheet::Typing)
         } else if asked.adding().is_some() {
             Some(Sheet::Naming)
-        } else if self.record.is_some() {
+        } else if self.record(cx).is_some() {
             Some(Sheet::Recording)
         } else if self.social.read(cx).wrapped.is_some() {
             Some(Sheet::Wrapped)

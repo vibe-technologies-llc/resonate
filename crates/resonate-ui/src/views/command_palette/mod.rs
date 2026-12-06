@@ -170,7 +170,7 @@ impl RootView {
     pub(crate) fn open_command_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_the_menu(cx);
         self.change_the_orders(cx, |orders| orders.ordering = None);
-        self.record = None;
+        self.close_the_record(cx);
         self.remember_the_opener(window, cx);
 
         let query = self.command_palette.update(cx, |palette, cx| {

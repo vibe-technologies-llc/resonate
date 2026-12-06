@@ -191,26 +191,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   and the build-time `paste` (lofty) and `basic-toml` (uniffi's askama)
 
 ## Later: Structure
-- [L] The party, inspector, services, queue, lyrics, analysis, missing, statistics, suggestions
-  and settings panes (the settings' fields and its own state), the browse panes' scrolls, orders,
-  reach and what they draw around their rows and on the record card (`BrowsePanes`), the Match
-  sheet (`MatchSheet`), the downloads panel (`DownloadsPanel`), Wrapped, sharing and the offers
-  (`Social`), the zone switcher (`ZoneSwitcher`), the context menu (`ContextMenu`), the sheets
-  that ask the listener something (`Sheets`, which holds whether the list of keys stands too), the
-  now-playing panel (`NowPlaying`), the window's way back and forward (`Footsteps`), the seek,
-  volume and speed rails (`Rails`), the hold on the equaliser's curve (`CurveGrip`), the type-ahead
-  (`TypedAhead`), the search's memory of the window (`Searched`), the memory switches and the window
-  size waiting to be kept (`Remembered`), what a reader was told (`Announcer`) and a gesture's whole
-  read (`Gathering`) are entities owning their state and subscriptions (`ui.md`), and the Listen
-  sheet's flag is `ListenModel`'s and the earlier plays asked and the settings filter's caret
-  `SettingsShown`'s; but `RootView` still has 61 fields (24 more in its five groups and 6 in
-  `Arrangement`), with `RootView::new` 414 lines making 33 subscriptions; `views/root/tests.rs` holds
-  both counts (`ROOT_FIELDS_AT_MOST`, 91 in all, and `ROOT_MADE_IN_LINES_AT_MOST`), lowered by each
-  move. Left beyond what stays on the root by design (handles, navigation, the focus ring, the window
-  and its drawing, `settings_written`): what the pointer drags and opens (`Dropped`, `creeping`,
-  `creeping_on`, `arranged_as` and its `Arrangement`, `record`, `magnified`). Each wants a
-  driven test pinning it before it moves, as the panes moved so far got, and a pane's drawing stays
-  on the root while its controls live in the root's focus ring
 - [M · blocked: jxl-oxide reading jxl-encoder's ANS-coded output] The vault builds two JPEG XL
   encoders, `zune-jpegxl` for a cover's pixels and `jxl-encoder` for a JPEG's transcode. Measured on
   600 to 1400 px covers, `jxl-encoder` 0.3.4's lossless effort 7 is about half zune's size (0.6 to

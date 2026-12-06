@@ -2,8 +2,8 @@ use std::{sync::Arc, time::Duration};
 
 use gpui::{
     AnyElement, Bounds, Context, Div, DragMoveEvent, IntoElement, Pixels, Point, Render,
-    ScrollStrategy, SharedString, Stateful, UniformListScrollHandle, Window, div, prelude::*, px,
-    rgb, rgba,
+    ScrollStrategy, SharedString, Stateful, Task, UniformListScrollHandle, Window, div, prelude::*,
+    px, rgb, rgba,
 };
 use resonate_core::{AlbumId, PlaylistId, Span};
 use resonate_engine::Placement;
@@ -747,15 +747,14 @@ pub(crate) fn follows_a_drag(
 ) -> Stateful<Div> {
     listed.on_drag_move::<Carried>(cx.listener(
         move |this, event: &DragMoveEvent<Carried>, window, cx| {
-            this.creep(
-                Creeping {
-                    scroll: scroll.clone(),
-                    bounds: event.bounds,
-                    held,
-                },
-                window,
-                cx,
-            );
+            let creeping = Creeping {
+                scroll: scroll.clone(),
+                bounds: event.bounds,
+                held,
+            };
+
+            this.creep
+                .update(cx, |creep, cx| creep.creep(creeping, window, cx));
         },
     ))
 }
@@ -776,8 +775,20 @@ fn toward_an_edge(at: Point<Pixels>, bounds: Bounds<Pixels>) -> Option<Toward> {
     }
 }
 
-impl RootView {
-    pub(crate) fn creep(&mut self, creeping: Creeping, window: &Window, cx: &mut Context<Self>) {
+pub(crate) struct Creep {
+    creeping: Option<Creeping>,
+    _creeping_on: Task<()>,
+}
+
+impl Creep {
+    pub(crate) fn new() -> Self {
+        Self {
+            creeping: None,
+            _creeping_on: Task::ready(()),
+        }
+    }
+
+    fn creep(&mut self, creeping: Creeping, window: &Window, cx: &mut Context<Self>) {
         let already = self.creeping.is_some();
 
         self.creeping = creeping.step(window.mouse_position()).then_some(creeping);
@@ -786,7 +797,7 @@ impl RootView {
             return;
         }
 
-        self.creeping_on = cx.spawn_in(window, async move |this, cx| {
+        self._creeping_on = cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor().timer(DRAGGING_STEP).await;
 
@@ -808,7 +819,9 @@ impl RootView {
             }
         });
     }
+}
 
+impl RootView {
     pub(crate) fn mover(
         &self,
         id: &'static str,

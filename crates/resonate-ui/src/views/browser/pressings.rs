@@ -108,7 +108,7 @@ impl RootView {
                         .cursor_pointer()
                         .hover(|row| row.bg(rgb(theme::hover()))),
                     move |this, _, cx| {
-                        this.record = None;
+                        this.close_the_record(cx);
 
                         let taken = chosen.clone();
                         let took = this
@@ -160,15 +160,18 @@ impl RootView {
             ),
             move |this, _, cx| {
                 if forgetting {
-                    this.record = None;
+                    this.close_the_record(cx);
                     this.library
                         .update(cx, |library, cx| library.forget_the_match(album, cx));
                 } else {
-                    this.record = Some(OpenedRecord::Album {
-                        album,
-                        at,
-                        forgetting: true,
-                    });
+                    this.open_the_record(
+                        OpenedRecord::Album {
+                            album,
+                            at,
+                            forgetting: true,
+                        },
+                        cx,
+                    );
                 }
                 cx.notify();
             },

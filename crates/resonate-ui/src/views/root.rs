@@ -41,18 +41,15 @@ use futures_channel::oneshot;
 use gpui::{
     AnyElement, App, Context, Div, DragMoveEvent, Entity, ExternalPaths, FocusHandle, Focusable,
     KeyDownEvent, MouseButton, MouseDownEvent, NavigationDirection, ObjectFit, Pixels, Point,
-    Render, ScrollHandle, SharedString, Task, Window, div, img, prelude::*, px, rgb,
+    Render, ScrollHandle, SharedString, Window, div, img, prelude::*, px, rgb,
 };
 use resonate_core::{AlbumId, ArtistsDrawn, MediaLocation, PlaylistId, QueueStamp, TrackId};
 use resonate_engine::{Command, Placement, PlayerState, RepeatMode};
-use resonate_library::{
-    Cut, Direction, Library, PlaylistEntry, PlaylistOrder, RowOrder, SortOrder, TokenHeld, Track,
-    TrackQuery,
-};
+use resonate_library::{Cut, Library, PlaylistEntry, SortOrder, TokenHeld, Track, TrackQuery};
 
 pub(crate) use self::pacing::{Pace, share_of, speed_along, speed_stepped};
 use self::{
-    downloading::DownloadsPanel, footsteps::Footsteps, gathering::Gathering,
+    downloading::DownloadsPanel, footsteps::Footsteps, gathering::Gathering, magnifying::Magnifier,
     remembered::Remembered, searched::Searched, typed_ahead::TypedAhead,
 };
 use crate::{
@@ -73,7 +70,7 @@ use crate::{
     icons::Icon,
     keymap::Pressed,
     listening::ListenModel,
-    models::{Picture, Scale, Sorting},
+    models::{Picture, Scale},
     motion,
     serial::Serial,
     serving::ServerModel,
@@ -82,11 +79,11 @@ use crate::{
     toast::{self},
     views::{
         announcing::Announcer,
-        browser::{ArtistShows, DiscographyFilter, OpenedRecord},
+        browser::{ArtistShows, DiscographyFilter},
         browsing::BrowsePanes,
         chrome,
         command_palette::CommandPalette,
-        dropping::{Incoming, TakingIn},
+        dropping::Dropping,
         field::{self, Field},
         focus::Controls,
         hint::{self},
@@ -102,7 +99,7 @@ use crate::{
         party::PartyPane,
         playlists::PlaylistsDrawn,
         queue::QueuePane,
-        reorder::{Creeping, Step},
+        reorder::{Creep, Step},
         search::SearchShows,
         served::ServicesPane,
         settings::{CurveGrip, SettingsFields, SettingsPane},
@@ -185,16 +182,6 @@ pub enum Pane {
     Visualiser,
     Analysis,
     Settings,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Arrangement {
-    selection: Selection,
-    sorting: Sorting,
-    playlists: (PlaylistOrder, Direction),
-    opened_rows: (RowOrder, Direction),
-    search: (SortOrder, Direction),
-    shelves: (usize, usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -526,14 +513,6 @@ pub(crate) struct Rooms {
     pub(crate) reached_unseen: Rc<Cell<bool>>,
 }
 
-pub(crate) struct Dropped {
-    pub(crate) incoming: Option<Incoming>,
-    pub(crate) taking_in: Option<TakingIn>,
-    pub(crate) watching_the_drag: Task<()>,
-    pub(crate) weighing_the_drag: Task<()>,
-    pub(crate) _taking_in: Task<()>,
-}
-
 pub(crate) struct Typed {
     pub(crate) name: Entity<Field>,
     pub(crate) bookmark_name: Entity<Field>,
@@ -589,13 +568,10 @@ pub struct RootView {
     pub(crate) landing_on: Option<LeftAt>,
     under_the_pointer: Option<UnderThePointer>,
     pub(crate) menu: Entity<ContextMenu>,
-    pub(crate) record: Option<OpenedRecord>,
-    arranged_as: Arrangement,
-    pub(crate) creeping: Option<Creeping>,
-    pub(crate) creeping_on: Task<()>,
+    pub(crate) creep: Entity<Creep>,
     gathering: Entity<Gathering>,
     pub(crate) zones: Entity<ZoneSwitcher>,
-    pub(crate) magnified: Option<Magnified>,
+    pub(crate) magnifier: Entity<Magnifier>,
     pointer_inside: bool,
     drawn_at: SystemTime,
     scale: Scale,
@@ -607,7 +583,7 @@ pub struct RootView {
     pub(crate) rails: Entity<Rails>,
     pub(crate) curve_grip: Entity<CurveGrip>,
     pub(crate) remembered: Entity<Remembered>,
-    pub(crate) dropped: Dropped,
+    pub(crate) dropping: Entity<Dropping>,
     pub(crate) typed: Typed,
     pub(crate) social: Entity<Social>,
     pub(crate) shows: Shows,
@@ -936,7 +912,7 @@ impl Render for RootView {
             }))
             .on_drag_move::<ExternalPaths>(cx.listener(
                 |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                    if this.is_already_weighing(event.drag(cx).paths()) {
+                    if this.is_already_weighing(event.drag(cx).paths(), cx) {
                         return;
                     }
 
@@ -981,7 +957,7 @@ impl Render for RootView {
             .when_some(self.sheets.read(cx).adding().cloned(), |app, holding| {
                 app.child(self.playlist_picker(&holding, cx))
             })
-            .when_some(self.magnified.clone(), |app, magnified| {
+            .when_some(self.magnified(cx), |app, magnified| {
                 app.child(motion::faded_in(
                     self.magnifier(&magnified, window, cx),
                     "magnifier-scrim",

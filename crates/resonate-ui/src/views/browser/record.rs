@@ -26,15 +26,19 @@ impl RootView {
         at: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        if matches!(self.record, Some(OpenedRecord::Album { album: open, .. }) if open == album) {
-            self.record = None;
+        if matches!(self.record(cx), Some(OpenedRecord::Album { album: open, .. }) if open == album)
+        {
+            self.close_the_record(cx);
         } else {
             self.close_the_menu(cx);
-            self.record = Some(OpenedRecord::Album {
-                album,
-                at,
-                forgetting: false,
-            });
+            self.open_the_record(
+                OpenedRecord::Album {
+                    album,
+                    at,
+                    forgetting: false,
+                },
+                cx,
+            );
         }
         cx.notify();
     }
@@ -45,19 +49,19 @@ impl RootView {
         at: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        if matches!(self.record, Some(OpenedRecord::Artist { artist: open, .. }) if open == artist)
+        if matches!(self.record(cx), Some(OpenedRecord::Artist { artist: open, .. }) if open == artist)
         {
-            self.record = None;
+            self.close_the_record(cx);
         } else {
             self.close_the_menu(cx);
-            self.record = Some(OpenedRecord::Artist { artist, at });
+            self.open_the_record(OpenedRecord::Artist { artist, at }, cx);
         }
         cx.notify();
     }
 
     pub(crate) fn record_over_the_app(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (at, card) = {
-            let opened = *self.record.as_ref()?;
+            let opened = self.record(cx)?;
             let library = self.library.read(cx);
             match opened {
                 OpenedRecord::Album {
@@ -141,14 +145,14 @@ impl RootView {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                    this.record = None;
+                    this.close_the_record(cx);
                     cx.notify();
                 }),
             )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                    this.record = None;
+                    this.close_the_record(cx);
                     cx.notify();
                 }),
             )

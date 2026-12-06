@@ -1,4 +1,4 @@
-use gpui::{Context, Div, ObjectFit, Stateful, Window, div, img, prelude::*, px, rgb, rgba};
+use gpui::{App, Context, Div, ObjectFit, Stateful, Window, div, img, prelude::*, px, rgb, rgba};
 
 use super::{Magnified, RootView};
 use crate::{
@@ -11,15 +11,26 @@ use crate::{
     words,
 };
 
+#[derive(Default)]
+pub(crate) struct Magnifier {
+    shown: Option<Magnified>,
+}
+
 impl RootView {
     pub(crate) fn magnify(&mut self, magnified: Magnified, cx: &mut Context<Self>) {
-        self.magnified = Some(magnified);
+        self.magnifier
+            .update(cx, |magnifier, _| magnifier.shown = Some(magnified));
         cx.notify();
     }
 
     pub(super) fn shrink_cover(&mut self, cx: &mut Context<Self>) {
-        self.magnified = None;
+        self.magnifier
+            .update(cx, |magnifier, _| magnifier.shown = None);
         cx.notify();
+    }
+
+    pub(crate) fn magnified(&self, cx: &App) -> Option<Magnified> {
+        self.magnifier.read(cx).shown.clone()
     }
 
     pub(super) fn magnifier(

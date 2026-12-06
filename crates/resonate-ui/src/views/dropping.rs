@@ -5,8 +5,8 @@ use std::{
 };
 
 use gpui::{
-    AnimationElement, Context, Div, ExternalPaths, SharedString, Stateful, div, prelude::*, px,
-    relative, rgb, rgba,
+    AnimationElement, App, Context, Div, EventEmitter, ExternalPaths, SharedString, Stateful, Task,
+    div, prelude::*, px, relative, rgb, rgba,
 };
 use parking_lot::Mutex;
 use resonate_core::names_audio;
@@ -246,35 +246,62 @@ fn what_becomes_of(looks: Looks) -> (Icon, &'static str, bool) {
     }
 }
 
-impl RootView {
+pub(crate) struct Dropping {
+    incoming: Option<Incoming>,
+    taking_in: Option<TakingIn>,
+    watching_the_drag: Task<()>,
+    weighing_the_drag: Task<()>,
+    _taking_in: Task<()>,
+}
+
+pub(crate) struct TookIn {
+    into: PathBuf,
+    joined: resonate_library::Result<TakeInSummary>,
+}
+
+impl EventEmitter<TookIn> for Dropping {}
+
+impl Dropping {
+    pub(crate) fn new() -> Self {
+        Self {
+            incoming: None,
+            taking_in: None,
+            watching_the_drag: Task::ready(()),
+            weighing_the_drag: Task::ready(()),
+            _taking_in: Task::ready(()),
+        }
+    }
+
     pub(crate) fn is_already_weighing(&self, paths: &[PathBuf]) -> bool {
-        self.dropped
-            .incoming
+        self.incoming
             .as_ref()
             .is_some_and(|incoming| incoming.paths == paths)
     }
 
-    pub(crate) fn dragged_over(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
-        if self.is_already_weighing(paths) {
-            return;
-        }
+    #[cfg(test)]
+    pub(crate) const fn is_weighing(&self) -> bool {
+        self.incoming.is_some()
+    }
 
-        let first = self.dropped.incoming.is_none();
+    pub(crate) const fn is_taking_in(&self) -> bool {
+        self.taking_in.is_some()
+    }
 
-        self.dropped.incoming = Some(Incoming {
+    fn dragged_over(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
+        let first = self.incoming.is_none();
+
+        self.incoming = Some(Incoming {
             paths: paths.to_vec(),
             weighed: None,
         });
         self.weigh_the_drag(paths.to_vec(), cx);
-        self.music_folder_is_there(cx);
         if first {
             self.watch_the_drag(cx);
         }
-        cx.notify();
     }
 
     fn weigh_the_drag(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        self.dropped.weighing_the_drag = cx.spawn(async move |this, cx| {
+        self.weighing_the_drag = cx.spawn(async move |this, cx| {
             let held = paths.clone();
             let weighed = cx
                 .background_executor()
@@ -282,7 +309,6 @@ impl RootView {
                 .await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(incoming) = this
-                    .dropped
                     .incoming
                     .as_mut()
                     .filter(|incoming| incoming.paths == paths)
@@ -292,6 +318,94 @@ impl RootView {
                 }
             });
         });
+    }
+
+    fn watch_the_drag(&mut self, cx: &mut Context<Self>) {
+        self.watching_the_drag = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(DRAG_LOOKED_AT_EVERY).await;
+
+                let left = this.update(cx, |this, cx| {
+                    if cx.has_active_drag() {
+                        return false;
+                    }
+                    this.incoming = None;
+                    cx.notify();
+                    true
+                });
+                if left.unwrap_or(true) {
+                    return;
+                }
+            }
+        });
+    }
+
+    fn weighed_of(&mut self, paths: &[PathBuf]) -> Option<Vec<Dropped>> {
+        self.incoming
+            .take()
+            .filter(|incoming| incoming.paths == paths)
+            .and_then(|incoming| incoming.weighed)
+    }
+
+    fn take_in(&mut self, handle: TakeInHandle, into: PathBuf, cx: &mut Context<Self>) {
+        self.taking_in = Some(TakingIn {
+            progress: Arc::clone(handle.progress()),
+            into: into.clone(),
+        });
+
+        let copying = cx.global::<ResonateApp>().copying.clone();
+
+        copying.hold(handle);
+
+        self._taking_in = cx.spawn(async move |this, cx| {
+            let handle = loop {
+                cx.background_executor().timer(COPY_LOOKED_AT_EVERY).await;
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    return;
+                }
+                match copying.looked_at() {
+                    Copy::Running => {}
+                    Copy::Finished(handle) => break handle,
+                    Copy::WoundDown => return,
+                }
+            };
+
+            let finished = this.update(cx, |this, cx| {
+                this.taking_in = None;
+                cx.emit(TookIn {
+                    into,
+                    joined: handle.join(),
+                });
+                cx.notify();
+            });
+            let _ = finished;
+        });
+    }
+
+    fn stop_copying(&self) -> bool {
+        let Some(taking) = &self.taking_in else {
+            return false;
+        };
+
+        taking.progress.cancel();
+        true
+    }
+}
+
+impl RootView {
+    pub(crate) fn is_already_weighing(&self, paths: &[PathBuf], cx: &App) -> bool {
+        self.dropping.read(cx).is_already_weighing(paths)
+    }
+
+    pub(crate) fn dragged_over(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
+        if self.is_already_weighing(paths, cx) {
+            return;
+        }
+
+        self.dropping
+            .update(cx, |dropping, cx| dropping.dragged_over(paths, cx));
+        self.music_folder_is_there(cx);
+        cx.notify();
     }
 
     pub(crate) fn music_folder_is_there(&mut self, cx: &mut Context<Self>) -> Option<bool> {
@@ -350,33 +464,10 @@ impl RootView {
         });
     }
 
-    fn watch_the_drag(&mut self, cx: &mut Context<Self>) {
-        self.dropped.watching_the_drag = cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(DRAG_LOOKED_AT_EVERY).await;
-
-                let left = this.update(cx, |this, cx| {
-                    if cx.has_active_drag() {
-                        return false;
-                    }
-                    this.dropped.incoming = None;
-                    cx.notify();
-                    true
-                });
-                if left.unwrap_or(true) {
-                    return;
-                }
-            }
-        });
-    }
-
     pub(crate) fn dropped(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         let known = self
-            .dropped
-            .incoming
-            .take()
-            .filter(|incoming| incoming.paths == paths)
-            .and_then(|incoming| incoming.weighed);
+            .dropping
+            .update(cx, |dropping, _| dropping.weighed_of(&paths));
 
         cx.notify();
 
@@ -396,7 +487,7 @@ impl RootView {
                 .await;
 
             let _ = this.update(cx, |this, cx| {
-                let busy = this.dropped.taking_in.is_some();
+                let busy = this.dropping.read(cx).is_taking_in();
                 let landed = verdict(Some(&weighed), folder.as_deref(), there, busy);
 
                 this.land_the_drop(landed, paths, cx);
@@ -455,48 +546,26 @@ impl RootView {
             }
         };
 
-        self.dropped.taking_in = Some(TakingIn {
-            progress: Arc::clone(handle.progress()),
-            into: into.clone(),
-        });
+        self.dropping
+            .update(cx, |dropping, cx| dropping.take_in(handle, into, cx));
         cx.notify();
-
-        let copying = cx.global::<ResonateApp>().copying.clone();
-
-        copying.hold(handle);
-
-        self.dropped._taking_in = cx.spawn(async move |this, cx| {
-            let handle = loop {
-                cx.background_executor().timer(COPY_LOOKED_AT_EVERY).await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
-                    return;
-                }
-                match copying.looked_at() {
-                    Copy::Running => {}
-                    Copy::Finished(handle) => break handle,
-                    Copy::WoundDown => return,
-                }
-            };
-
-            let finished = this.update(cx, |this, cx| {
-                this.dropped.taking_in = None;
-                match handle.join() {
-                    Ok(summary) => this.took_in(&summary, &into, cx),
-                    Err(error) => {
-                        tracing::error!(%error, "the copy of dropped songs failed");
-                        this.report(
-                            toast::could_not(words::dropping::finish_copying_the_songs(), &error),
-                            cx,
-                        );
-                    }
-                }
-                cx.notify();
-            });
-            let _ = finished;
-        });
     }
 
-    fn took_in(&mut self, summary: &TakeInSummary, into: &Path, cx: &mut Context<Self>) {
+    pub(crate) fn took_in(&mut self, took: &TookIn, cx: &mut Context<Self>) {
+        match &took.joined {
+            Ok(summary) => self.took_in_the_songs(summary, &took.into, cx),
+            Err(error) => {
+                tracing::error!(%error, "the copy of dropped songs failed");
+                self.report(
+                    toast::could_not(words::dropping::finish_copying_the_songs(), error),
+                    cx,
+                );
+            }
+        }
+        cx.notify();
+    }
+
+    fn took_in_the_songs(&mut self, summary: &TakeInSummary, into: &Path, cx: &mut Context<Self>) {
         self.report(told_of(summary, into), cx);
         if summary.stats.copied == 0 {
             return;
@@ -524,23 +593,20 @@ impl RootView {
     }
 
     pub(crate) fn stop_copying(&mut self, cx: &mut Context<Self>) {
-        if let Some(taking) = &self.dropped.taking_in {
-            taking.progress.cancel();
+        if self.dropping.read(cx).stop_copying() {
             cx.notify();
         }
     }
 
     pub(crate) fn drop_overlay(&mut self, cx: &mut Context<Self>) -> Option<Div> {
-        let incoming = self.dropped.incoming.clone()?;
+        let (incoming, busy) = {
+            let dropping = self.dropping.read(cx);
+            (dropping.incoming.clone()?, dropping.is_taking_in())
+        };
         let there = self.music_folder_is_there(cx);
         let folder = cx.global::<ResonateApp>().music_folder.clone();
 
-        let verdict = verdict(
-            incoming.weighed.as_deref(),
-            folder.as_deref(),
-            there,
-            self.dropped.taking_in.is_some(),
-        );
+        let verdict = verdict(incoming.weighed.as_deref(), folder.as_deref(), there, busy);
         let weighed = incoming.weighed.unwrap_or_default();
         let ready_says = if cx.global::<ResonateApp>().file_dropped {
             words::dropping::ready_to_file_says()
@@ -662,9 +728,14 @@ impl RootView {
     }
 
     pub(crate) fn copying_pill(&self, cx: &mut Context<Self>) -> Option<AnimationElement<Div>> {
-        let taking = self.dropped.taking_in.as_ref()?;
-        let stats = taking.progress.snapshot();
-        let stopping = taking.progress.is_cancelled();
+        let (stats, stopping, into) = {
+            let taking = self.dropping.read(cx).taking_in.as_ref()?;
+            (
+                taking.progress.snapshot(),
+                taking.progress.is_cancelled(),
+                name_of(&taking.into),
+            )
+        };
         let reached = (stats.seen_to() + 1).min(stats.found.max(1));
         let share = match stats.bytes_found {
             0 => 0.0,
@@ -684,7 +755,6 @@ impl RootView {
                 .said(),
             )
         };
-        let into = name_of(&taking.into);
 
         let resting = px(theme::transport_height() + theme::type_ahead_lift() + ABOVE_A_TOAST);
 
