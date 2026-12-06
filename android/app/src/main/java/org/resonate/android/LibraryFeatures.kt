@@ -224,6 +224,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
     val downloads = DownloadQueue(context, library, scope, settings, downloadSeams)
     val listening = Listening(library, scope, { online.value }, { auddToken.value })
     val releases = ReleaseWatch(library, settings, scope, derivedScope, shown)
+    val wrappedReminder = WrappedReminder(library, settings)
     val tags = TagEditing(context, library, scope) { songDeletable(it) }
     val recompressing =
         Recompressing(context, library, scope, settings, { songDeletable(it) }) { rereadSongs(it) }

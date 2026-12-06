@@ -2162,6 +2162,17 @@ mark. Rankings and charts start at the top of the same surface, and all slides s
 when their content needs more room. The toolbar holds the year picker, copy and share. The bottom
 controls show the current page and progress alongside Previous and Next.
 
+**December recalls the year once, as a snackbar opening the deck** (`WrappedReminded`, hosted by
+`ResonateApp` beside the other offers). Past `REMINDED_AFTER_MS` (5 s) `WrappedReminder` asks
+`year_to_remind_of` with the year kept under `WRAPPED_REMINDED` (`wrapped-reminded`, in
+`library-features`); with a year it waits, a second at a time, for a quiet moment
+(`WrappedReminders.quiet`: the activity resumed, no status notice and no snackbar standing) with no
+deck in front (`WrappedReminders.step`; `WrappedDeck` reports the year it shows wherever it was opened).
+Then it keeps the year and shows *Your 2026 in Resonate Wrapped is ready* with *Open Wrapped*, which
+reads the year and opens the deck over whatever screen stands; where a deck already shows that year the
+year is kept and nothing told. A year kept is never told again, whether taken, dismissed or let go
+(`WrappedRemindersTest`; the decision is the boundary's, `mobile.md`).
+
 ## Accessibility
 
 - **Shared settings choices use compact radio rows** (`ChoiceDialog`). Each option has a 48 dp

@@ -2164,6 +2164,8 @@
     <string name="wrapped_copy">Copy summary</string>
     <string name="wrapped_share">Share card</string>
     <string name="wrapped_card_brand">Resonate · %1$d</string>
+    <string name="wrapped_reminder_ready">Your %1$d in Resonate Wrapped is ready</string>
+    <string name="wrapped_reminder_open">Open Wrapped</string>
     <string name="equaliser_title">Equaliser</string>
     <string name="equaliser_more_options">More options</string>
     <string name="equaliser_reset_curve">Reset curve</string>

@@ -87,6 +87,7 @@ import org.resonate.android.ui.player.PlayerViewModel
 import org.resonate.android.ui.player.rememberPlayerExpansion
 import org.resonate.android.ui.settings.ConfirmDialog
 import org.resonate.android.ui.theme.ResonateTheme
+import org.resonate.android.ui.wrapped.WrappedReminded
 
 private class Destination(
     @StringRes val label: Int,
@@ -251,6 +252,7 @@ fun ResonateApp(resonate: Resonate) {
                 PartyOffer()
                 ListOfferDialog()
                 InvitationArrivals()
+                WrappedReminded(snackbar)
             }
         }
     }

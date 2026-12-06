@@ -46,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -118,7 +119,12 @@ private val COVER_BARS = listOf(0.38f, 0.66f, 1f, 0.78f, 0.48f)
 
 @Composable
 fun WrappedDeck(year: WrappedYear, onYear: (Long) -> Unit, onClose: () -> Unit) {
+    val reminder = LocalResonate.current.features.wrappedReminder
     val pager = rememberPagerState { year.slides.size }
+    DisposableEffect(reminder, year.year) {
+        reminder.deckShown(year.year)
+        onDispose { reminder.deckClosed(year.year) }
+    }
     var yearTurnedThrough by rememberSaveable { mutableLongStateOf(year.year) }
     LaunchedEffect(year.year) {
         if (yearTurnedThrough != year.year) {

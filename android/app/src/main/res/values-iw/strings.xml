@@ -2279,6 +2279,8 @@
     <string name="wrapped_copy">העתקת הסיכום</string>
     <string name="wrapped_share">שיתוף הכרטיס</string>
     <string name="wrapped_card_brand">Resonate · %1$d</string>
+    <string name="wrapped_reminder_ready">שנת %1$d שלך מוכנה ב-Resonate Wrapped</string>
+    <string name="wrapped_reminder_open">פתיחת Wrapped</string>
     <string name="equaliser_title">אקולייזר</string>
     <string name="equaliser_more_options">אפשרויות נוספות</string>
     <string name="equaliser_reset_curve">איפוס העקומה</string>
