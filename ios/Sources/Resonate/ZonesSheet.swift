@@ -146,7 +146,7 @@ struct ZonesSheet: View {
     @ViewBuilder
     private func actions(for zone: PlayerZone, shown: UInt32?) -> some View {
         if let shown, ZonePlan.mayHandOver(to: zone.id, shown: shown, shownHolds: !library.queue.isEmpty) {
-            Button("zones.hand-over", systemImage: "arrow.right.circle") { library.handOver(to: zone) }
+            Button("zones.hand-over", systemImage: "arrow.forward.circle") { library.handOver(to: zone) }
         }
         Button("zones.play-on-renderer", systemImage: "hifispeaker") { choosing = zone }
         if zone.renderer != nil {

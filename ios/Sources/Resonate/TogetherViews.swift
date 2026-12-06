@@ -175,7 +175,7 @@ struct SharedPlaylistSheet: View {
                 }
                 .disabled(asking)
             }
-            Button(presses.asks(.leave) ? TogetherWords.pressAgain : said("together.leave"), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+            Button(presses.asks(.leave) ? TogetherWords.pressAgain : said("together.leave"), systemImage: "rectangle.portrait.and.arrow.forward", role: .destructive) {
                 press(.leave) {
                     let problem = await library.features.together.leaveList(id)
                     if problem == nil { dismiss() }
@@ -340,7 +340,7 @@ struct PartyView: View {
         peopleSection(party, together)
         PartyChatSection(party: party, together: together)
         Section {
-            Button("party.leave", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { together.leaveParty() }
+            Button("party.leave", systemImage: "rectangle.portrait.and.arrow.forward", role: .destructive) { together.leaveParty() }
         } footer: {
             Text(PartyWords.guestAsks)
         }

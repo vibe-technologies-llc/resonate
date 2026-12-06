@@ -157,12 +157,12 @@ struct LoopNudges: View {
             Text(label)
             Spacer()
             Button { library.nudgeLoop(side, .earlier) } label: {
-                Image(systemName: "chevron.left")
+                Image(systemName: "chevron.backward")
                     .frame(minWidth: 44, minHeight: 44)
             }
             .accessibilityLabel(earlier)
             Button { library.nudgeLoop(side, .later) } label: {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .frame(minWidth: 44, minHeight: 44)
             }
             .accessibilityLabel(later)

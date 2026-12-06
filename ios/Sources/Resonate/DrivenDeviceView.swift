@@ -96,6 +96,7 @@ struct DrivenDeviceView: View {
             control(said("driven.quieter"), "speaker.minus.fill", zone, .volume(permille: zone.volumePermille > Self.volumeStep ? zone.volumePermille - Self.volumeStep : 0))
             control(said("driven.louder"), "speaker.plus.fill", zone, .volume(permille: min(Self.wholeVolume, zone.volumePermille + Self.volumeStep)))
         }
+        .environment(\.layoutDirection, .leftToRight)
         .buttonStyle(.borderless)
         .frame(maxWidth: .infinity)
     }

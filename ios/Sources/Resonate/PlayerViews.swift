@@ -70,6 +70,7 @@ struct MiniPlayer: View {
                 .accessibilityInputLabels([said("player.next"), said("player.next.input.song"), said("player.next.input.skip")])
                 .modifier(RidesWithThePlayButton(shown: expanded))
             }
+            .environment(\.layoutDirection, .leftToRight)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, expanded ? 14 : Self.inlineInset)
@@ -1180,6 +1181,7 @@ struct TransportRow: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.plain)
+            .environment(\.layoutDirection, .leftToRight)
         }
         .disabled(!library.loaded)
         .sensoryFeedback(.impact(weight: .light), trigger: skipped)

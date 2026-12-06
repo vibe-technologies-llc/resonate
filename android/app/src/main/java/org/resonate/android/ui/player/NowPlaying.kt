@@ -117,6 +117,7 @@ import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Repeat
 import org.resonate.android.ui.clock
 import org.resonate.android.ui.components.CommitSlider
+import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Picture
 import org.resonate.android.ui.components.favourite
@@ -484,8 +485,10 @@ private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
             derivedStateOf { (draft.value ?: position.value.toFloat()).coerceIn(0f, end) }
         }
     val band = remember(playing?.looped, duration) { Looping.band(playing?.looped, duration) }
-    ScrubberSlider(model, song, duration, shown, band) { draft.value = it }
-    ScrubberTimes(playing?.track?.quality.orEmpty(), duration, shown)
+    LeftToRight {
+        ScrubberSlider(model, song, duration, shown, band) { draft.value = it }
+        ScrubberTimes(playing?.track?.quality.orEmpty(), duration, shown)
+    }
 }
 
 @Composable
@@ -577,6 +580,16 @@ private fun ScrubberTimes(line: String, duration: Long, shown: State<Float>) {
 private fun Transport(model: PlayerViewModel, playing: Playing?) {
     val active = playing?.active == true
     val corner by animateDpAsState(if (active) 20.dp else 32.dp, label = "playShape")
+    LeftToRight { TransportButtons(model, playing, active, corner) }
+}
+
+@Composable
+private fun TransportButtons(
+    model: PlayerViewModel,
+    playing: Playing?,
+    active: Boolean,
+    corner: Dp,
+) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

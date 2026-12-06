@@ -538,7 +538,7 @@ struct CollectionRow: View {
             }
             Spacer(minLength: 0)
             if disclosed {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)

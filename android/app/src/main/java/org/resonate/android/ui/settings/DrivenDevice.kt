@@ -57,6 +57,7 @@ import org.resonate.android.nativecore.RemoteStanding
 import org.resonate.android.nativecore.RemoteZoneState
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.CommitSlider
+import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.words
 
@@ -254,56 +255,58 @@ private fun DrivenZone(zone: RemoteZoneState, enabled: Boolean, press: (RemoteCo
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             Text(DrivenWords.place(zone), style = MaterialTheme.typography.bodySmall)
-            if ((zone.lengthMillis ?: 0uL) > 0uL) {
-                CommitSlider(
-                    value = DrivenWords.share(zone),
-                    onCommit = { share -> DrivenWords.seekTo(zone, share)?.let(press) },
-                    enabled = enabled,
-                    trackHeight = 4.dp,
-                    stateText = { share ->
-                        val at = (zone.lengthMillis ?: 0uL).toDouble() * share
-                        words.string(
-                            R.string.driven_seek_state,
-                            DrivenWords.clock(at.toULong()),
-                            DrivenWords.clock(zone.lengthMillis ?: 0uL),
+            LeftToRight {
+                if ((zone.lengthMillis ?: 0uL) > 0uL) {
+                    CommitSlider(
+                        value = DrivenWords.share(zone),
+                        onCommit = { share -> DrivenWords.seekTo(zone, share)?.let(press) },
+                        enabled = enabled,
+                        trackHeight = 4.dp,
+                        stateText = { share ->
+                            val at = (zone.lengthMillis ?: 0uL).toDouble() * share
+                            words.string(
+                                R.string.driven_seek_state,
+                                DrivenWords.clock(at.toULong()),
+                                DrivenWords.clock(zone.lengthMillis ?: 0uL),
+                            )
+                        },
+                        modifier = Modifier.testTag("driven-seek-${zone.zone}"),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { press(RemoteControl.Previous) }, enabled = enabled) {
+                        Icon(
+                            Icons.Rounded.SkipPrevious,
+                            contentDescription = stringResource(R.string.driven_previous),
                         )
-                    },
-                    modifier = Modifier.testTag("driven-seek-${zone.zone}"),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { press(RemoteControl.Previous) }, enabled = enabled) {
-                    Icon(
-                        Icons.Rounded.SkipPrevious,
-                        contentDescription = stringResource(R.string.driven_previous),
-                    )
-                }
-                IconButton(onClick = { press(RemoteControl.Toggle) }, enabled = enabled) {
-                    Icon(
-                        if (sounding) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription =
-                            stringResource(
-                                if (sounding) R.string.driven_pause else R.string.driven_play
-                            ),
-                    )
-                }
-                IconButton(onClick = { press(RemoteControl.Next) }, enabled = enabled) {
-                    Icon(
-                        Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.driven_next),
-                    )
-                }
-                IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.quieter(zone))) }, enabled = enabled) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.VolumeDown,
-                        contentDescription = stringResource(R.string.driven_quieter),
-                    )
-                }
-                IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.louder(zone))) }, enabled = enabled) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.VolumeUp,
-                        contentDescription = stringResource(R.string.driven_louder),
-                    )
+                    }
+                    IconButton(onClick = { press(RemoteControl.Toggle) }, enabled = enabled) {
+                        Icon(
+                            if (sounding) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription =
+                                stringResource(
+                                    if (sounding) R.string.driven_pause else R.string.driven_play
+                                ),
+                        )
+                    }
+                    IconButton(onClick = { press(RemoteControl.Next) }, enabled = enabled) {
+                        Icon(
+                            Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.driven_next),
+                        )
+                    }
+                    IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.quieter(zone))) }, enabled = enabled) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.VolumeDown,
+                            contentDescription = stringResource(R.string.driven_quieter),
+                        )
+                    }
+                    IconButton(onClick = { press(RemoteControl.Volume(DrivenWords.louder(zone))) }, enabled = enabled) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = stringResource(R.string.driven_louder),
+                        )
+                    }
                 }
             }
             DrivenRows(zone, enabled, press)

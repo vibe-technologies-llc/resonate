@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 import org.resonate.android.R
 import org.resonate.android.rowKey
 import org.resonate.android.ui.components.Artwork
+import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.shownArtist
 import org.resonate.android.ui.shownTitle
@@ -146,32 +147,35 @@ fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Mod
                             )
                         }
                     }
-                    IconButton(onClick = model::previous) {
-                        Icon(
-                            Icons.Rounded.SkipPrevious,
-                            contentDescription = stringResource(R.string.player_previous),
-                        )
-                    }
-                    FilledIconButton(onClick = model::toggle) {
-                        Icon(
-                            if (playing?.active == true) Icons.Rounded.Pause
-                            else Icons.Rounded.PlayArrow,
-                            contentDescription =
-                                stringResource(
-                                    if (playing?.active == true) R.string.player_pause
-                                    else R.string.player_play
-                                ),
-                        )
-                    }
-                    IconButton(onClick = model::next) {
-                        Icon(
-                            Icons.Rounded.SkipNext,
-                            contentDescription = stringResource(R.string.player_next),
-                        )
-                    }
+                    LeftToRight { MiniTransport(model, playing?.active == true) }
                 }
                 MiniProgress(model, playing?.durationMs ?: 0L, visible = !expansion.expanded)
             }
+        }
+    }
+}
+
+@Composable
+private fun MiniTransport(model: PlayerViewModel, active: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = model::previous) {
+            Icon(
+                Icons.Rounded.SkipPrevious,
+                contentDescription = stringResource(R.string.player_previous),
+            )
+        }
+        FilledIconButton(onClick = model::toggle) {
+            Icon(
+                if (active) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription =
+                    stringResource(if (active) R.string.player_pause else R.string.player_play),
+            )
+        }
+        IconButton(onClick = model::next) {
+            Icon(
+                Icons.Rounded.SkipNext,
+                contentDescription = stringResource(R.string.player_next),
+            )
         }
     }
 }
@@ -198,14 +202,16 @@ private fun MiniProgress(model: PlayerViewModel, durationMs: Long, visible: Bool
             progressBarRangeInfo = ProgressBarRangeInfo(hundredths / 100f, 0f..1f)
         }
     ) {
-        LinearProgressIndicator(
-            progress = { playedFraction(position.value, durationMs) },
-            strokeCap = StrokeCap.Round,
-            gapSize = 0.dp,
-            trackColor = MaterialTheme.colorScheme.outline,
-            drawStopIndicator = {},
-            modifier = Modifier.fillMaxWidth().height(3.dp).clip(MaterialTheme.shapes.small),
-        )
+        LeftToRight {
+            LinearProgressIndicator(
+                progress = { playedFraction(position.value, durationMs) },
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                trackColor = MaterialTheme.colorScheme.outline,
+                drawStopIndicator = {},
+                modifier = Modifier.fillMaxWidth().height(3.dp).clip(MaterialTheme.shapes.small),
+            )
+        }
     }
 }
 

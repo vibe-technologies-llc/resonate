@@ -52,14 +52,14 @@ struct WrappedDeck: View {
 
     private var turns: some View {
         HStack {
-            Button("wrapped.back", systemImage: "chevron.left") { turn(by: -1) }
+            Button("wrapped.back", systemImage: "chevron.backward") { turn(by: -1) }
                 .disabled(at == 0)
             Spacer()
             Text(WrappedDeckPlace.said(at: at, of: shown.slides.count))
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer()
-            Button("wrapped.next", systemImage: "chevron.right") { turn(by: 1) }
+            Button("wrapped.next", systemImage: "chevron.forward") { turn(by: 1) }
                 .disabled(at >= shown.slides.count - 1)
         }
         .buttonStyle(.glass)

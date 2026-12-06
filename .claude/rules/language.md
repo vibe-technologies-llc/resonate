@@ -231,10 +231,12 @@ commands, flags, value spellings and keys stay Latin, and a musical key keeps it
 (*C♯ מינור*). Neither groff nor most terminals reorder mixed text, so a man page or the terminal
 reads a Hebrew line holding a flag in logical order.
 
-The desktop reads direction from the spoken language. Its shell places the sidebar on the right
-for right-to-left text, moves the sidebar border inward, and draws its primary navigation rows
-with the icon and selection mark on the right. Direction changes with the same refresh as the
-words.
+The desktop reads direction from the spoken language and mirrors the whole window in a
+right-to-left one, but for what plays (the seek bar, its times and the media keys) and the plots,
+as `ui.md`'s *Right to left* says; direction changes with the same refresh as the words. Android
+reads it from the locale (`supportsRtl`, `AutoMirrored` icons) and keeps the scrubber, its times
+and the media keys left to right through `LeftToRight`; iOS mirrors itself, its directional
+symbols the `forward` and `backward` ones, its transport rows held `leftToRight`.
 
 ## The checks
 
