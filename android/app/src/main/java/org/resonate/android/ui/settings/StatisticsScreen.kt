@@ -59,6 +59,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.LibraryBreakdown
 import org.resonate.android.nativecore.LibraryShare
@@ -596,7 +597,7 @@ private fun RankedRow(ranked: Ranked, circle: Boolean, onClick: () -> Unit) {
                         entry.by.takeIf { !circle && it.isNotBlank() },
                         listenedLine(words, entry.plays, entry.listenedMs),
                     )
-                    .joinToString(" · "),
+                    .let(Bidi::joined),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -33,6 +33,23 @@ app (`LibraryRepository.words`, `words()` in a composable) and, in JVM tests, `E
 same English without Robolectric. `WordsTest` refuses a prose literal in any Kotlin source; `PROPER`
 names the literals that are proper names.
 
+**Text of mixed direction is said once, in `Bidi` and `SuppliedText`.** A song's title, artist and
+album, a playlist's or a device's name and any text a tag or a listener supplied is drawn through
+`SuppliedText` (`TextStyle.supplied`, Compose's `TextDirection.Content`), so it takes its direction
+and its side from its first strong letter, not from the layout's: *Three A.M.* keeps its final dot
+and a Latin title sits at the left in a Hebrew layout, as on the desktop. `Page`'s `supplied` does
+the same for a title that is a name. Words a catalog said keep the layout's direction, since a
+Hebrew sentence that opens on a Latin word would otherwise turn left to right. A line joined from
+parts (`Track.byline`, `Track.quality`, a collection's summary) goes through `Bidi.joined`, which
+puts a first-strong isolate around each part only where the line holds both scripts, so English and
+single-script lines are byte for byte as before and a figure beside its Hebrew unit stays together
+(*FLAC · 44.1 kHz · סיביות 16*). A figure with a sign or a unit (`signedDb`, `hertzLabel`, `qLabel`,
+`signed`) is wrapped by `Bidi.leftToRight` as a whole, so `+3.0 dB` and `-15` never reorder beside
+a Hebrew word; the equaliser graph draws its labels with `TextStyle.leftToRight`, and the exact
+entry's field the same. A string of `values-iw` is worded so a Latin run is not the first thing
+next to a comma or a unit (*דגימה מחדש, ReplayGain ומניעת חיתוך*, *24 סיביות, 96 kHz*); it carries
+no direction mark. `BidiTest` pins the helpers.
+
 `MainActivity` is a `ComponentActivity` that draws edge to edge and sets `ResonateApp`; it keeps
 the `MediaController` connection (made again on start where none is, or the last one failed or was
 lost) and implements `ui.Host` (folder and room-response pickers,

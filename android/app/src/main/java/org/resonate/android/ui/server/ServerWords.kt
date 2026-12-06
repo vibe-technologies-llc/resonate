@@ -1,6 +1,7 @@
 package org.resonate.android.ui.server
 
 import androidx.compose.runtime.Composable
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.ServedAlbum
@@ -38,7 +39,7 @@ fun albumLine(words: Words, album: ServedAlbum): String =
             album.year?.toString(),
             album.songs?.let { words.plural(R.plurals.count_songs, it.toInt(), it.toInt()) },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun songLine(song: ServedSong, withAlbum: Boolean): String =
     listOfNotNull(
@@ -46,7 +47,7 @@ fun songLine(song: ServedSong, withAlbum: Boolean): String =
             song.album?.takeIf { withAlbum && it.isNotBlank() },
             song.durationMs?.let { clock(it) },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun songNumber(song: ServedSong, index: Int): String =
     (song.track ?: (index + 1).toUInt()).toString()
@@ -59,7 +60,7 @@ fun albumSummary(words: Words, songs: List<ServedSong>): String =
                 .takeIf { it.isNotEmpty() }
                 ?.let { length(words, it.sum()) },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun artistSummary(words: Words, albums: List<ServedAlbum>): String =
     words.plural(R.plurals.count_albums, albums.size, albums.size)
@@ -93,4 +94,4 @@ fun foundSummary(words: Words, found: ServedFound): String =
                 .takeIf { it.isNotEmpty() }
                 ?.let { words.plural(R.plurals.count_songs, it.size, it.size) },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)

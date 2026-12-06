@@ -69,6 +69,7 @@ import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.Page
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.search.DownloadCard
 import org.resonate.android.ui.search.DownloadChooser
@@ -245,14 +246,14 @@ internal fun ExploreWovenRow(
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(
+            SuppliedText(
                 song.title,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             song.artist?.let {
-                Text(
+                SuppliedText(
                     it,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -369,7 +370,7 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
         loaded.valueOrNull()?.playlists?.firstOrNull { it.id == screen.id }
     val held = DownloadPlan.held(jobs)
 
-    Page(playlist?.name ?: screen.name) { padding ->
+    Page(playlist?.name ?: screen.name, supplied = true) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding =
@@ -408,7 +409,7 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(playlist.name, style = MaterialTheme.typography.headlineSmall)
+                        SuppliedText(playlist.name, style = MaterialTheme.typography.headlineSmall)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             playlist.detail,
@@ -478,9 +479,9 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            SuppliedText(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             song.artist?.let {
-                                Text(
+                                SuppliedText(
                                     it,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -60,6 +60,7 @@ import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.icon
@@ -234,7 +235,7 @@ private fun JumpBackTileView(tile: JumpBackTile, modifier: Modifier, onClick: ()
             }
         }
         Spacer(Modifier.width(10.dp))
-        Text(
+        SuppliedText(
             tile.title(words),
             style = MaterialTheme.typography.titleSmall,
             maxLines = maxOf(TILE_TITLE_LINES, rememberTitleMaxLines()),
@@ -312,8 +313,8 @@ private fun RecentAlbumCard(album: AlbumHit, edge: Dp, onOpen: (AlbumHit) -> Uni
                 .clickable(role = Role.Button) { onOpen(album) }
                 .padding(horizontal = 4.dp, vertical = 2.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
-            Text(
+            SuppliedText(title, style = MaterialTheme.typography.titleSmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            SuppliedText(
                 album.byline,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

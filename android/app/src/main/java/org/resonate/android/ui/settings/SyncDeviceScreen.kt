@@ -26,7 +26,7 @@ fun SyncDeviceScreen(device: String) {
     val status by resonate.features.syncStatus.collectAsStateWithLifecycle()
     val found = status?.devices?.firstOrNull { it.id == device }
     val title = found?.name?.ifBlank { null } ?: stringResource(R.string.sync_unnamed_device)
-    Page(title, subtitle = found?.let { deviceState(words(), it) }) { padding ->
+    Page(title, subtitle = found?.let { deviceState(words(), it) }, supplied = true) { padding ->
         Column(
             Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())

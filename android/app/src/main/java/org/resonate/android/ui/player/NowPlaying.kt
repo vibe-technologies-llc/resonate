@@ -120,6 +120,7 @@ import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Picture
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.favourite
 import org.resonate.android.ui.components.openAlbumOf
 import org.resonate.android.ui.components.openArtistOf
@@ -350,7 +351,7 @@ private fun PlayerHeader(track: Track?, onClose: () -> Unit, modifier: Modifier)
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!track?.album.isNullOrBlank()) {
-                Text(
+                SuppliedText(
                     track.album,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
@@ -398,14 +399,15 @@ private fun ColumnScope.Controls(
             modifier = Modifier.weight(1f),
             label = "playerTitles",
         ) { shown ->
-            Column {
-                Text(
+            Column(Modifier.fillMaxWidth()) {
+                SuppliedText(
                     shown?.shownTitle.orEmpty(),
                     style = MaterialTheme.typography.headlineSmall,
                     maxLines = titleLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
-                        Modifier.clickable(
+                        Modifier.fillMaxWidth()
+                            .clickable(
                                 enabled =
                                     shown != null && !shown.served && shown.album.isNotBlank(),
                                 role = Role.Button,
@@ -418,23 +420,24 @@ private fun ColumnScope.Controls(
                             }
                             .then(if (titleLines == 1) Modifier.basicMarquee() else Modifier),
                 )
-                Text(
+                SuppliedText(
                     shown?.shownArtist.orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = titleLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier =
-                        Modifier.clickable(
-                            enabled = shown != null && !shown.served,
-                            role = Role.Button,
-                            onClickLabel = goToArtist,
-                        ) {
-                            shown?.let {
-                                expansion.collapse()
-                                navigator.openArtistOf(it)
-                            }
-                        },
+                        Modifier.fillMaxWidth()
+                            .clickable(
+                                enabled = shown != null && !shown.served,
+                                role = Role.Button,
+                                onClickLabel = goToArtist,
+                            ) {
+                                shown?.let {
+                                    expansion.collapse()
+                                    navigator.openArtistOf(it)
+                                }
+                            },
                 )
             }
         }

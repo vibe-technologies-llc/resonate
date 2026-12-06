@@ -33,6 +33,7 @@ fun <T> CollectionPage(
     val past = rememberPastHeader(list)
     Page(
         if (past || loaded !is Loaded.Ready) title else "",
+        supplied = true,
         size = TitleSize.SMALL,
         actions = actions,
         floatingActionButton = floatingActionButton,

@@ -1555,7 +1555,7 @@
     <string name="settings_output_curves_detail">עקומות ששמורות לפלט אחד</string>
     <string name="settings_inner_forget_a_curve">מחיקת עקומה</string>
     <string name="settings_inner_kept_curve">עקומה שמורה</string>
-    <string name="settings_processing_detail">ReplayGain, דגימה מחדש ומניעת חיתוך</string>
+    <string name="settings_processing_detail">דגימה מחדש, ReplayGain ומניעת חיתוך</string>
     <string name="settings_inner_resampling_quality">איכות הדגימה מחדש</string>
     <string name="settings_inner_filter_phase">פאזת המסנן</string>
     <string name="settings_inner_true_peak_clip_prevention">מניעת חיתוך לפי שיא אמיתי</string>
@@ -2681,11 +2681,11 @@
     <string name="storage_recompress_stop">עצירה</string>
     <string name="recompress_to_kept">ללא אובדן בלבד</string>
     <string name="recompress_to_kept_detail">כל קצב דגימה ועומק נשארים כפי שהם</string>
-    <string name="recompress_to_studio">96 kHz, 24 סיביות</string>
+    <string name="recompress_to_studio">24 סיביות, 96 kHz</string>
     <string name="recompress_to_studio_detail">מנמיך כל מה שמעל איכות סטודיו</string>
-    <string name="recompress_to_high">48 kHz, 24 סיביות</string>
+    <string name="recompress_to_high">24 סיביות, 48 kHz</string>
     <string name="recompress_to_high_detail">מנמיך כל מה שמעליו</string>
-    <string name="recompress_to_cd">CD: 44.1 kHz, 16 סיביות</string>
+    <string name="recompress_to_cd">16 סיביות, 44.1 kHz (CD)</string>
     <string name="recompress_to_cd_detail">מנמיך כל מה שמעל איכות CD</string>
     <string name="recompress_none">אין קובצי FLAC לדחיסה מחדש</string>
     <string name="recompress_shrunk_one">%1$s: עכשיו %2$s, קטן ב-%3$s</string>

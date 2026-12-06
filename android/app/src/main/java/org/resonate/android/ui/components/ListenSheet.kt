@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.resonate.android.Bidi
 import org.resonate.android.ListenFollowing
 import org.resonate.android.ListenPlan
 import org.resonate.android.ListenStage
@@ -130,9 +131,9 @@ fun ListenSheet(dismiss: () -> Unit) {
                 heard.filter { (stage as? ListenStage.Found)?.song?.key != it.key }.forEach { song ->
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        supportingContent = { Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { SuppliedText(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     ) {
-                        Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        SuppliedText(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -262,7 +263,7 @@ private fun Found(song: HeardSong, dismiss: () -> Unit) {
         Icon(Icons.Rounded.MusicNote, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
     }
     Spacer(Modifier.height(12.dp))
-    Text(
+    SuppliedText(
         song.title,
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
@@ -270,10 +271,10 @@ private fun Found(song: HeardSong, dismiss: () -> Unit) {
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.testTag("heard-title"),
     )
-    Text(song.artist, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    val detail = listOfNotNull(song.album.takeIf { it.isNotBlank() }, song.year?.toString()).joinToString(" · ")
+    SuppliedText(song.artist, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    val detail = listOfNotNull(song.album.takeIf { it.isNotBlank() }, song.year?.toString()).let(Bidi::joined)
     if (detail.isNotEmpty()) {
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SuppliedText(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Text(
         stringResource(R.string.listen_named_by, song.by),

@@ -235,7 +235,9 @@ The desktop reads direction from the spoken language and mirrors the whole windo
 right-to-left one, but for what plays (the seek bar, its times and the media keys) and the plots,
 as `ui.md`'s *Right to left* says; direction changes with the same refresh as the words. Android
 reads it from the locale (`supportsRtl`, `AutoMirrored` icons) and keeps the scrubber, its times
-and the media keys left to right through `LeftToRight`; iOS mirrors itself, its directional
+and the media keys left to right through `LeftToRight`, and draws text a tag or a listener supplied
+by its own first strong letter and a figure with a sign as a left-to-right whole (`android.md`);
+iOS mirrors itself, its directional
 symbols the `forward` and `backward` ones, its transport rows held `leftToRight`.
 
 ## The checks

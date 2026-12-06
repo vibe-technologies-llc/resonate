@@ -24,11 +24,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.resonate.android.Bidi
 import org.resonate.android.DownloadState
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.ui.clock
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.words
 
@@ -51,7 +53,7 @@ fun notHeldLine(words: Words, song: SearchSong, standing: DownloadState?, withAl
                 song.album.takeIf { withAlbum && it.isNotBlank() },
                 song.durationMs?.let { clock(it) },
             )
-            .joinToString(" · ")
+            .let(Bidi::joined)
 
 @Composable
 fun NotHeldSongRow(
@@ -91,7 +93,7 @@ fun NotHeldSongRow(
         supportingContent =
             if (line.isEmpty()) null
             else {
-                { Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                { SuppliedText(line, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
@@ -114,7 +116,7 @@ fun NotHeldSongRow(
             }
         },
     ) {
-        Text(
+        SuppliedText(
             song.title.ifBlank { stringResource(R.string.unknown_song) },
             maxLines = lines,
             overflow = TextOverflow.Ellipsis,

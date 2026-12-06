@@ -1,6 +1,7 @@
 package org.resonate.android.ui.settings
 
 import java.util.Locale
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.MusicbrainzCopy
@@ -113,7 +114,7 @@ fun transferLine(words: Words, transfer: SyncTransfer): String =
                     else null
             },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun transfersHeader(words: Words, downloading: UInt, waiting: UInt): String =
     listOfNotNull(
@@ -125,7 +126,7 @@ fun transfersHeader(words: Words, downloading: UInt, waiting: UInt): String =
                 .plural(R.plurals.sync_transfers_waiting, waiting.toInt(), waiting.toInt())
                 .takeIf { waiting > 0u },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun transferProgress(transfer: SyncTransfer): Float? =
     if (transfer.size == 0uL) null

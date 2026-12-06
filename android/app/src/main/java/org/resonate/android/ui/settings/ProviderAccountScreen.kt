@@ -245,7 +245,7 @@ fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
         if (screen.id == ProviderAccountBook.UNSAVED)
             stringResource(R.string.provider_add_named, providerName(provider))
         else providerName(provider)
-    Page(title) { padding ->
+    Page(title, supplied = true) { padding ->
         val account = draft
         if (account == null) {
             Loading(padding)

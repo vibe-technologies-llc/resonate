@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.AnalysisReport
 import org.resonate.android.nativecore.HeardKey
@@ -80,9 +81,9 @@ class ReadingsTest {
 
         assertEquals("-9.5 LUFS", metrics["Loudness"])
         assertEquals("DR8", metrics["Dynamic range"])
-        assertEquals("0.00 dBFS", metrics["Peak"])
-        assertEquals("+0.98 dBTP", metrics["True peak"])
-        assertEquals("-20.00 dBFS", metrics["RMS"])
+        assertEquals(Bidi.leftToRight("0.00 dBFS"), metrics["Peak"])
+        assertEquals(Bidi.leftToRight("+0.98 dBTP"), metrics["True peak"])
+        assertEquals(Bidi.leftToRight("-20.00 dBFS"), metrics["RMS"])
         assertEquals("0", metrics["Clipped samples"])
         assertEquals("16 bit", metrics["Bits in use"])
     }

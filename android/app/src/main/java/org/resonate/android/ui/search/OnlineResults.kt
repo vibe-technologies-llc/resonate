@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.resonate.android.Bidi
 import org.resonate.android.LinkedPlaylistWords
 import org.resonate.android.R
 import org.resonate.android.Words
@@ -279,7 +280,7 @@ private fun Heading(view: OnlineView, back: () -> Boolean) {
 private fun editionsDetail(words: Words, view: OnlineView.Editions): String =
     listOf(view.artist, words.string(R.string.online_editions))
         .filter { it.isNotBlank() }
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 private fun releaseDetail(words: Words, release: SearchRelease): String =
     listOfNotNull(
@@ -289,10 +290,10 @@ private fun releaseDetail(words: Words, release: SearchRelease): String =
                 .takeIf { it > 0u }
                 ?.let { words.plural(R.plurals.count_songs, it.toInt(), it.toInt()) },
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 private fun albumDetail(album: SearchAlbum): String =
-    listOf(album.artist, album.date.take(4)).filter { it.isNotBlank() }.joinToString(" · ")
+    listOf(album.artist, album.date.take(4)).filter { it.isNotBlank() }.let(Bidi::joined)
 
 private fun LazyListScope.answer(
     top: OnlineView,

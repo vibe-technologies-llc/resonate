@@ -411,9 +411,9 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
             ListItem(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Artwork(track, Sizes.rowArt, shape = MaterialTheme.shapes.medium) },
-                supportingContent = { Text(track.shownArtist, maxLines = 1) },
+                supportingContent = { SuppliedText(track.shownArtist, maxLines = 1) },
             ) {
-                Text(
+                SuppliedText(
                     track.shownTitle,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,

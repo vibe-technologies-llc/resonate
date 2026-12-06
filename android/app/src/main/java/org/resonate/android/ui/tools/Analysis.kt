@@ -81,6 +81,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.AnalysisReport
 import org.resonate.android.nativecore.RecognitionCandidate
@@ -91,6 +92,7 @@ import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.shownTitle
 import org.resonate.android.words
@@ -156,8 +158,8 @@ private fun SongLine(track: Track) {
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { Artwork(track, Sizes.rowArt, shape = MaterialTheme.shapes.medium) },
-        supportingContent = { Text(track.byline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-    ) { Text(track.shownTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        supportingContent = { SuppliedText(track.byline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    ) { SuppliedText(track.shownTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -475,14 +477,14 @@ private fun CandidateRow(candidate: RecognitionCandidate) {
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { ScoreBadge(candidate.score) },
         supportingContent = {
-            Text(
-                listOf(song.artist, song.album).filter { it.isNotBlank() }.joinToString(" · "),
+            SuppliedText(
+                listOf(song.artist, song.album).filter { it.isNotBlank() }.let(Bidi::joined),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         },
     ) {
-        Text(
+        SuppliedText(
             song.title.ifBlank { stringResource(R.string.analysis_untitled) },
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

@@ -2,6 +2,7 @@ package org.resonate.android.ui
 
 import androidx.compose.runtime.Composable
 import java.util.Locale
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.Track
@@ -23,18 +24,19 @@ val Track.albumOwner: String
     get() = albumArtist.ifBlank { artist }
 
 fun Track.byline(words: Words): String =
-    if (album.isBlank()) shownArtist(words) else "${shownArtist(words)} · $album"
+    if (album.isBlank()) shownArtist(words) else Bidi.joined(listOf(shownArtist(words), album))
 
 val Track.byline: String
     @Composable get() = byline(words())
 
 fun Track.quality(words: Words): String =
-    listOfNotNull(
+    Bidi.joined(
+        listOfNotNull(
             codec.takeIf { it.isNotBlank() },
             rate.takeIf { it > 0u }?.let { kilohertz(words, it) },
             bits?.let { words.string(R.string.unit_bits, it.toInt()) },
         )
-        .joinToString(" · ")
+    )
 
 val Track.quality: String
     @Composable get() = quality(words())
@@ -71,9 +73,12 @@ fun length(words: Words, milliseconds: ULong): String {
 @Composable fun length(milliseconds: ULong): String = length(words(), milliseconds)
 
 fun songsAndLength(words: Words, tracks: List<Track>): String =
-    words.plural(R.plurals.count_songs, tracks.size, tracks.size) +
-        " · " +
-        length(words, tracks.sumOf { it.durationMs })
+    Bidi.joined(
+        listOf(
+            words.plural(R.plurals.count_songs, tracks.size, tracks.size),
+            length(words, tracks.sumOf { it.durationMs }),
+        )
+    )
 
 @Composable fun songsAndLength(tracks: List<Track>): String = songsAndLength(words(), tracks)
 

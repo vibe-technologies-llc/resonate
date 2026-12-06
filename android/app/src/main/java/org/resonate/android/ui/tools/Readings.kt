@@ -10,6 +10,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.AnalysisReport
@@ -65,7 +66,8 @@ fun decibelsOf(level: Float): Float? = if (level > 0f) 20 * log10(level) else nu
 fun signed(value: Float, digits: Int, unit: String): String {
     val shown = String.format(Locale.ROOT, "%.${digits}f", value)
     val zero = shown.trimStart('-').all { it == '0' || it == '.' }
-    return (if (value > 0f && !zero) "+" else "") + (if (zero) shown.trimStart('-') else shown) + " $unit"
+    val figure = (if (value > 0f && !zero) "+" else "") + (if (zero) shown.trimStart('-') else shown)
+    return Bidi.leftToRight("$figure $unit")
 }
 
 data class Metric(val label: String, val value: String, val detail: String)

@@ -92,6 +92,7 @@ import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Selection
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SongArtwork
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.lit
 import org.resonate.android.ui.library.SavedSearchDraft
@@ -510,7 +511,7 @@ private fun LazyListScope.answered(
                         )
                     },
                 ) {
-                        Text(
+                        SuppliedText(
                             lit(artist.shownName, answer.lit.of(SearchColumn.ARTIST, artist.name), bold()),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -725,14 +726,14 @@ private fun AlbumTile(album: AlbumHit, lit: Lit, size: Dp, onClick: () -> Unit) 
     ) {
         SongArtwork(album.artworkTrack, size, shape = MaterialTheme.shapes.large)
         Spacer(Modifier.height(8.dp))
-        Text(
+        SuppliedText(
             lit(album.title, lit.of(SearchColumn.ALBUM, album.title), emphasis),
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
-        Text(
+        SuppliedText(
             buildAnnotatedString {
                 append(lit(album.artist, lit.of(SearchColumn.ARTIST, album.artist), detail))
                 album.year?.let { append(" · $it") }
@@ -759,7 +760,7 @@ private fun ArtistTile(artist: ArtistHit, lit: Lit, onClick: () -> Unit) {
     ) {
         ArtistPortrait(artist.artworkTrack, Sizes.artistCircle)
         Spacer(Modifier.height(8.dp))
-        Text(
+        SuppliedText(
             lit(artist.shownName, lit.of(SearchColumn.ARTIST, artist.name), emphasis),
             style = MaterialTheme.typography.titleSmall,
             textAlign = TextAlign.Center,

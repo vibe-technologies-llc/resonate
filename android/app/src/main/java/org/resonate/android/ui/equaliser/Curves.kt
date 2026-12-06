@@ -7,6 +7,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.EqualiserBand
@@ -91,6 +92,9 @@ fun tidyDb(decibels: Float): Float = (decibels * 10).roundToInt() / 10f
 fun tidyQ(q: Float): Float = (q * 100).roundToInt() / 100f
 
 fun hertzLabel(words: Words, hertz: Float): String =
+    Bidi.leftToRight(unwrappedHertz(words, hertz))
+
+private fun unwrappedHertz(words: Words, hertz: Float): String =
     when {
         hertz < 100f ->
             words.string(R.string.equaliser_hertz, String.format(Locale.ROOT, "%.1f", hertz))
@@ -105,11 +109,11 @@ fun hertzLabel(words: Words, hertz: Float): String =
 fun signedDb(words: Words, decibels: Float): String {
     val shown = tidyDb(decibels).let { if (it == 0f) 0f else it }
     val figure = (if (shown > 0f) "+" else "") + String.format(Locale.ROOT, "%.1f", shown)
-    return words.string(R.string.equaliser_decibels, figure)
+    return Bidi.leftToRight(words.string(R.string.equaliser_decibels, figure))
 }
 
 fun qLabel(words: Words, q: Float): String =
-    words.string(R.string.equaliser_q, String.format(Locale.ROOT, "%.2f", q))
+    Bidi.leftToRight(words.string(R.string.equaliser_q, String.format(Locale.ROOT, "%.2f", q)))
 
 @StringRes
 fun audibleRange(hertz: Float): Int =

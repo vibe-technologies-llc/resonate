@@ -1,5 +1,6 @@
 package org.resonate.android.ui.library
 
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.SearchSong
@@ -77,7 +78,7 @@ fun collectionSummary(words: Words, vararg leading: String?, tracks: List<Track>
             listOfNotNull(
                 tracks.takeIf { it.isNotEmpty() }?.let { songs -> length(words, songs.sumOf { it.durationMs }) }
             ))
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 fun greeting(words: Words, hour: Int): String =
     when (hour) {
@@ -87,7 +88,7 @@ fun greeting(words: Words, hour: Int): String =
     }
 
 fun artistLine(kind: String, country: String, area: String): String =
-    listOf(kind, area.ifBlank { country }).filter { it.isNotBlank() }.joinToString(" · ")
+    listOf(kind, area.ifBlank { country }).filter { it.isNotBlank() }.let(Bidi::joined)
 
 fun matchesWords(text: String, query: String): Boolean =
     query.split(' ', '\t').filter { it.isNotBlank() }.all { text.contains(it, ignoreCase = true) }

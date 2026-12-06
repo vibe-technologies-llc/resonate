@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.EqualiserBand
@@ -152,10 +153,10 @@ class EqualiserCurvesTest {
 
     @Test
     fun bandNamesSayTheFrequencyAndWhatItSoundsLike() {
-        assertEquals("100 Hz Bass", bandName(English, imported.bands[0]))
-        assertEquals("2.00 kHz Vocals", bandName(English, imported.bands[1]))
-        assertEquals("31.3 Hz Sub-bass", bandName(English, EqualiserBand(EqualiserFilter.PEAKING, 31.25f, 0f, 1f)))
-        assertEquals("16.0 kHz Air", bandName(English, EqualiserBand(EqualiserFilter.PEAKING, 16_000f, 0f, 1f)))
+        assertEquals(Bidi.leftToRight("100 Hz") + " Bass", bandName(English, imported.bands[0]))
+        assertEquals(Bidi.leftToRight("2.00 kHz") + " Vocals", bandName(English, imported.bands[1]))
+        assertEquals(Bidi.leftToRight("31.3 Hz") + " Sub-bass", bandName(English, EqualiserBand(EqualiserFilter.PEAKING, 31.25f, 0f, 1f)))
+        assertEquals(Bidi.leftToRight("16.0 kHz") + " Air", bandName(English, EqualiserBand(EqualiserFilter.PEAKING, 16_000f, 0f, 1f)))
     }
 
     @Test
@@ -223,13 +224,13 @@ class EqualiserCurvesTest {
 
     @Test
     fun hertzAndDecibelsReadAsTheyShould() {
-        assertEquals("62.5 Hz", hertzLabel(English, 62.5f))
-        assertEquals("250 Hz", hertzLabel(English, 250f))
-        assertEquals("2.00 kHz", hertzLabel(English, 2000f))
-        assertEquals("16.0 kHz", hertzLabel(English, 16_000f))
-        assertEquals("+3.0 dB", signedDb(English, 3f))
-        assertEquals("-4.5 dB", signedDb(English, -4.5f))
-        assertEquals("0.0 dB", signedDb(English, -0.01f))
+        assertEquals(Bidi.leftToRight("62.5 Hz"), hertzLabel(English, 62.5f))
+        assertEquals(Bidi.leftToRight("250 Hz"), hertzLabel(English, 250f))
+        assertEquals(Bidi.leftToRight("2.00 kHz"), hertzLabel(English, 2000f))
+        assertEquals(Bidi.leftToRight("16.0 kHz"), hertzLabel(English, 16_000f))
+        assertEquals(Bidi.leftToRight("+3.0 dB"), signedDb(English, 3f))
+        assertEquals(Bidi.leftToRight("-4.5 dB"), signedDb(English, -4.5f))
+        assertEquals(Bidi.leftToRight("0.0 dB"), signedDb(English, -0.01f))
     }
 
     @Test

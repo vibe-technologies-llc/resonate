@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.resonate.android.Bidi
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.NewReleaseFound
 import org.resonate.android.nativecore.NewReleasesLooked
@@ -41,13 +42,13 @@ object NewReleases {
     fun detailLinesAt(fontScale: Float): Int = maxOf(titleLinesAt(fontScale), DETAIL_LINES)
 
     fun line(release: NewReleaseFound): String =
-        listOf(release.artist, release.kind, release.released).filter { it.isNotBlank() }.joinToString(" · ")
+        listOf(release.artist, release.kind, release.released).filter { it.isNotBlank() }.let(Bidi::joined)
 
     fun toldTitle(words: Words, release: NewReleaseFound): String =
         words.string(R.string.new_releases_told_title, release.artist)
 
     fun toldText(release: NewReleaseFound): String =
-        listOf(release.title, release.kind, release.released).filter { it.isNotBlank() }.joinToString(" · ")
+        listOf(release.title, release.kind, release.released).filter { it.isNotBlank() }.let(Bidi::joined)
 
     fun toldInTheApp(words: Words, untold: List<NewReleaseFound>): String =
         words.plural(R.plurals.new_releases_found, untold.size, untold.size)

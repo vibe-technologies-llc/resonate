@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.resonate.android.Bidi
 import org.resonate.android.DownloadState
 import org.resonate.android.R
 import org.resonate.android.heldKey
@@ -52,7 +53,7 @@ const val NOT_HELD_COVER_ALPHA = 0.5f
 const val SONGS_LACKED_FOLDED = 20
 
 fun releaseLine(release: ReleaseNotHeld): String =
-    listOf(release.kind, release.year?.toString().orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+    listOf(release.kind, release.year?.toString().orEmpty()).filter { it.isNotBlank() }.let(Bidi::joined)
 
 fun <T> firstOf(items: List<T>, all: Boolean, folded: Int = SONGS_LACKED_FOLDED): List<T> =
     if (all || items.size <= folded) items else items.take(folded)

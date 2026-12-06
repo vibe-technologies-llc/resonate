@@ -63,6 +63,7 @@ import org.resonate.android.R
 import org.resonate.android.rowKey
 import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.LeftToRight
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.shownArtist
 import org.resonate.android.ui.shownTitle
@@ -131,15 +132,17 @@ fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Mod
                         modifier = Modifier.weight(1f),
                         label = "miniTitles",
                     ) { shown ->
-                        Column {
-                            Text(
+                        Column(Modifier.fillMaxWidth()) {
+                            SuppliedText(
                                 shown?.shownTitle.orEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.titleSmall,
                                 maxLines = titleLines,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
+                            SuppliedText(
                                 shown?.shownArtist.orEmpty(),
+                                modifier = Modifier.fillMaxWidth(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = titleLines,

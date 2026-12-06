@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.AlbumHit
@@ -69,6 +70,7 @@ import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.ResonateMark
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SongArtwork
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.words
@@ -107,7 +109,7 @@ fun AlbumHit.byline(words: Words): String =
             else artist.ifBlank { words.string(R.string.unknown_artist) },
             year?.toString(),
         )
-        .joinToString(" · ")
+        .let(Bidi::joined)
 
 val AlbumHit.byline: String
     @Composable get() = byline(words())
@@ -163,7 +165,7 @@ fun PlaylistCard(
                     badge ?: stringResource(R.string.library_saved_search).takeIf { playlist.search != null },
                     pluralStringResource(R.plurals.count_songs, songs, songs),
                 )
-                .joinToString(" · "),
+                .let(Bidi::joined),
         onClick = onClick,
         modifier = modifier,
     ) {
@@ -191,7 +193,7 @@ fun CoverCard(
     ) {
         cover()
         Spacer(Modifier.height(8.dp))
-        Text(
+        SuppliedText(
             title,
             style = MaterialTheme.typography.titleSmall,
             maxLines = titleLines,
@@ -199,7 +201,7 @@ fun CoverCard(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         if (detail != null) {
-            Text(
+            SuppliedText(
                 detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -230,7 +232,7 @@ fun ArtistCard(
     ) {
         ArtistPortrait(song, Shelves.artistWidth - 8.dp)
         Spacer(Modifier.height(8.dp))
-        Text(
+        SuppliedText(
             name,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
@@ -317,7 +319,7 @@ fun CollectionHeader(
                     )
                     Spacer(Modifier.height(4.dp))
                 }
-                Text(
+                SuppliedText(
                     title,
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = align,
@@ -390,7 +392,7 @@ fun ArtistLink(name: String, song: ULong?, onClick: (() -> Unit)?) {
         ) {
             ArtistPortrait(song, 32.dp)
             Spacer(Modifier.width(8.dp))
-            Text(
+            SuppliedText(
                 name,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,

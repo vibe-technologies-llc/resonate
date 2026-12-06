@@ -215,8 +215,9 @@ fun TrackRow(
                             heart()
                             Spacer(Modifier.width(4.dp))
                         }
-                        Text(
+                        SuppliedText(
                             subtitle ?: AnnotatedString(supporting),
+                            modifier = Modifier.weight(1f),
                             maxLines = lines,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -240,8 +241,9 @@ fun TrackRow(
                 }
             },
     ) {
-        Text(
+        SuppliedText(
             title ?: AnnotatedString(track.shownTitle),
+            modifier = Modifier.fillMaxWidth(),
             maxLines = lines,
             overflow = TextOverflow.Ellipsis,
             fontWeight = if (playing) FontWeight.SemiBold else null,
@@ -266,10 +268,24 @@ fun CollectionRow(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = leading,
         supportingContent =
-            supporting?.let { { Text(it, maxLines = lines, overflow = TextOverflow.Ellipsis) } },
+            supporting?.let {
+                {
+                    SuppliedText(
+                        it,
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = lines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
         trailingContent = trailing,
     ) {
-        Text(titleText ?: AnnotatedString(title), maxLines = lines, overflow = TextOverflow.Ellipsis)
+        SuppliedText(
+            titleText ?: AnnotatedString(title),
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = lines,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

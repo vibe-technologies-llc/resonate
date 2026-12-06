@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.ArtistInformation
@@ -73,6 +74,7 @@ import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.shownArtist
@@ -241,15 +243,15 @@ fun SongHeader(track: Track) {
     ) {
         Artwork(track, HEADER_ART, shape = MaterialTheme.shapes.extraLarge)
         Spacer(Modifier.height(16.dp))
-        Text(
+        SuppliedText(
             track.shownTitle,
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            listOf(track.shownArtist, track.album).filter { it.isNotBlank() }.joinToString(" · "),
+        SuppliedText(
+            listOf(track.shownArtist, track.album).filter { it.isNotBlank() }.let(Bidi::joined),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -276,7 +278,7 @@ private fun DetailRow(detail: Detail) {
         )
     }
     val value: @Composable (Modifier) -> Unit = { modifier ->
-        Text(
+        SuppliedText(
             detail.value,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 6,

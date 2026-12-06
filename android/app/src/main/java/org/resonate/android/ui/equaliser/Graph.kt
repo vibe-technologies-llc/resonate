@@ -49,6 +49,7 @@ import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.EqualiserBand
 import org.resonate.android.nativecore.EqualiserCurve
+import org.resonate.android.ui.components.leftToRight
 import org.resonate.android.words
 
 private val HANDLE_RADIUS = 12.dp
@@ -83,8 +84,8 @@ fun EqualiserGraph(
     val release by rememberUpdatedState(onRelease)
     val scheme = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
-    val labels = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurfaceVariant)
-    val numbers = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+    val labels = MaterialTheme.typography.labelSmall.leftToRight().copy(color = scheme.onSurfaceVariant)
+    val numbers = MaterialTheme.typography.labelSmall.leftToRight().copy(fontWeight = FontWeight.Bold)
     val density = LocalDensity.current
     val reach = with(density) { (HANDLE_TARGET / 2).toPx() }
     val still = with(density) { STILL_WITHIN.toPx() }
