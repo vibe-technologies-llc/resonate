@@ -1210,11 +1210,19 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     the room `InspectorPane` measures; `by_line` cuts the artist at its room, the album taking the rest. The artist
     under a title is `kit::linked_subtitle` (`kit::subtitle` over an `opens` stretched the link across
     the column).
-- **A track row is the same eight cells wherever drawn.** `listing::columns` = the header the tracks
-  pane, queue and opened playlist put over their rows; `number_cell`, `title_cell`, `artist_cell`,
-  `format_cell`, `heard`, `length_cell` the cells under it, so no two disagree about a width. Title and
-  artist give way together (`title_room` and `artist_room` start from `theme::row_artist()` and both
-  shrink, only the title growing). A title carries no badge, neither an explicit mark nor a count of
+- **A track row is the same cells wherever drawn: number, cover, title, artist, album, format, length.**
+  `listing::columns` = the header the tracks pane, queue and opened playlist put over their rows;
+  `number_cell`, `title_cell`, `artist_cell`, `album_cell`, `format_cell`, `length_cell` the cells under
+  it, so no two disagree about a width. There is no heard cell: how often a song was heard is the
+  Sort pop-up's plays and last-played orders and the inspector's card. Title, artist and album give way
+  together (`title_room` and `artist_room` start from `theme::row_artist()`, `album_room` is the
+  artist's, all shrink, only the title growing). The album cell is a link like the artist's
+  (`RootView::album_link`: `listing::matched` lights a search match in `Column::Album`,
+  `RootView::opens` gives the pointer lighting, the link role and `Selection::Album`); a row's album
+  title is read through `RootView::album_titled` (the library's cached `album_title`) for a held
+  track, from the file's tags for a song not in the catalog and from the offer for a suggested
+  song, and only a held track's cell links, a row with no album drawing an empty cell. A screen
+  reader still names a row by `spoken::song` (title, artist). A title carries no badge, neither an explicit mark nor a count of
   other copies (those are reached from the row's menu); text cells end in an ellipsis. The playing row draws `listing::playing_mark`
   in the number cell and its title in the accent. Row controls sit in `browser::row_controls`,
   **always drawn, quiet until their row is under the pointer**: `row_controls` draws them at
@@ -1225,14 +1233,15 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   (the search box, the playlist picker's name field), which read as a bug (found on a hosted KWin,
   the `drive-a-drag` skill's compositor). Every row that holds them carries `ROW_GROUP` (a served
   row too). The star (`favour_mark_under`) alone still waits for the hover.
-  - **FORMAT is a sort column** on the tracks pane and Favourites (`Sortable::Format` →
-    `SortOrder::Format`); the queue and an opened playlist keep it a plain header, `RowOrder` having
-    no format order.
-  - **A listing narrower than its columns gives up HEARD, then FORMAT, before the names.**
+  - **FORMAT and ALBUM are sort columns** on the tracks pane and Favourites (`Sortable::Format` →
+    `SortOrder::Format`, `Sortable::Album` → `SortOrder::AlbumThenTrack`, the order `#` sorts by,
+    so on the tracks pane `Sorted::holds` lights both headers while it stands); the queue and an
+    opened playlist keep them plain headers, `RowOrder` having no format or album order.
+  - **A listing narrower than its columns gives up FORMAT, then ALBUM, before the names.**
     `listing::Shown::within` weighs the width the header measured into `Rooms::columns_fit` (a
-    `listing::Fitting`) against the fixed cells, `NAMES_AT_LEAST` and the controls; `columns`
+    `listing::Fitting`) against the fixed cells, `NAMES_AT_LEAST`, `ALBUM_AT_LEAST` and the controls; `columns`
     publishes the choice and every row reads it back; an unmeasured header draws every column
-    (`a_narrowing_listing_gives_up_what_was_heard_then_the_format_before_the_names`).
+    (`a_narrowing_listing_gives_up_the_format_then_the_album_before_the_names`).
 - **Whatever a gesture takes out of the queue is kept; a toast says so.** `TakenOut` = what the last
   gesture took (rows, the row they started at, the id of the row before them); `drop_rows` writes it,
   so a row's ✕, a reach of thirty rows and backspace all keep what they take; *Clear* is the same
@@ -2366,7 +2375,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   - **A missing row on an album page is a download press.** `Beside::AnAlbum` makes an unheld release
     row clickable when it has no want (`LibraryModel::want`); *Get the rest* =
     `want_missing_tracks`: every unresolved release row wanted in one transaction, one provider poll.
-    `unheld_row` draws faint in the same eight cells; `controls_place_of` takes the held row's controls
+    `unheld_row` draws faint in the same cells (an empty album cell holds the place); `controls_place_of` takes the held row's controls
     width (`TRACK_CONTROLS` 3, `TRACK_ADD_CONTROLS` 2, Missing `ROW_CONTROLS` 4). One mark: `Icon::Want`
     → `want` (bg, then `wants_landed`: `list_as_downloads`, `fetch_or_say_nobody_can`, reread) or
     `Icon::Wanted` → `unwant` (via `edit`); `Loaded::wanted` maps `ReleaseTrackId` to `WantId`. **A want

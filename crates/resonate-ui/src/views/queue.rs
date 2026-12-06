@@ -861,7 +861,8 @@ impl RootView {
                                         Some(track) => {
                                             let favourite =
                                                 this.library.read(cx).favours_track(&track);
-                                            listing::scanned(track, favourite)
+                                            let album = this.album_titled(track.album_id, cx);
+                                            listing::scanned(track, favourite, album)
                                         }
                                         None => this
                                             .player
@@ -895,6 +896,9 @@ impl RootView {
                                         drawn.title = SharedString::from(offer.song.title.clone());
                                         if let Some(artist) = &offer.song.artist {
                                             drawn.artist = SharedString::from(artist.clone());
+                                        }
+                                        if let Some(album) = &offer.song.album {
+                                            drawn.album_title = SharedString::from(album.clone());
                                         }
                                         if drawn.length.is_empty()
                                             && let Some(length) = offer.song.length
@@ -935,6 +939,16 @@ impl RootView {
                                     let menued = Arc::clone(&holding);
                                     let queued_as = item.id.get();
                                     let fitted = this.rooms.columns_fit.shown();
+                                    let album_cell = fitted.album.then(|| {
+                                        this.album_link(
+                                            "queue-album",
+                                            index,
+                                            drawn.album,
+                                            drawn.album_title.clone(),
+                                            Lit::new(),
+                                            cx,
+                                        )
+                                    });
 
                                     let listed = row(current)
                                         .id(("queued", queued_as))
@@ -980,6 +994,7 @@ impl RootView {
                                             .flex_shrink(1.0)
                                             .ends_in_an_ellipsis(),
                                         ))
+                                        .when_some(album_cell, |row, cell| row.child(cell))
                                         .when(fitted.format, |row| {
                                             row.child(match explored_badge {
                                                 Some(badge) => div()
@@ -993,13 +1008,6 @@ impl RootView {
                                                     ),
                                                 None => listing::format_cell(drawn.shape),
                                             })
-                                        })
-                                        .when(fitted.heard, |row| {
-                                            row.child(listing::heard(
-                                                drawn.plays,
-                                                drawn.played,
-                                                this.drawn_at(),
-                                            ))
                                         })
                                         .child(listing::length_cell(drawn.length))
                                         .child(

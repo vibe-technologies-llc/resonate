@@ -1228,7 +1228,8 @@ impl RootView {
         let drawn = match entry.track.clone() {
             Some(track) => {
                 let favourite = self.library.read(cx).favours_track(&track);
-                listing::scanned(track, favourite)
+                let album = self.album_titled(track.album_id, cx);
+                listing::scanned(track, favourite, album)
             }
             None => self
                 .player
@@ -1295,6 +1296,16 @@ impl RootView {
         let title = drawn.title.clone();
         let artist = drawn.artist.clone();
         let fitted = self.rooms.columns_fit.shown();
+        let album_cell = fitted.album.then(|| {
+            self.album_link(
+                "entry-album",
+                index,
+                drawn.album,
+                drawn.album_title.clone(),
+                Lit::new(),
+                cx,
+            )
+        });
         let entry_id = listing::keyed_by("entry", &(&entry.cut, index));
 
         let listed = row(current)
@@ -1327,11 +1338,9 @@ impl RootView {
                 .flex_shrink(1.0)
                 .ends_in_an_ellipsis(),
             ))
+            .when_some(album_cell, |row, cell| row.child(cell))
             .when(fitted.format, |row| {
                 row.child(listing::format_cell(drawn.shape))
-            })
-            .when(fitted.heard, |row| {
-                row.child(listing::heard(drawn.plays, drawn.played, self.drawn_at()))
             })
             .child(listing::length_cell(drawn.length))
             .child(

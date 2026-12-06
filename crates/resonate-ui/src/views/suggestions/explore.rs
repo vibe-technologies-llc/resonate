@@ -466,6 +466,7 @@ impl RootView {
         let cover = framed_cover(art, theme::row_cover());
         let title = SharedString::from(offer.song.title.clone());
         let artist = SharedString::from(offer.song.artist.clone().unwrap_or_default());
+        let album = SharedString::from(offer.song.album.clone().unwrap_or_default());
         let badge = SharedString::from(words::suggestions::explore_suggested_badge(
             offer.service.as_str(),
         ));
@@ -503,6 +504,9 @@ impl RootView {
             .child(listing::artist_cell(
                 div().truncate().ends_in_an_ellipsis().child(artist),
             ))
+            .when(fitted.album, |entry| {
+                entry.child(listing::album_cell(album))
+            })
             .when(fitted.format, |entry| {
                 entry.child(
                     div()
@@ -512,9 +516,6 @@ impl RootView {
                         .ends_in_an_ellipsis()
                         .child(kit::figure(badge).text_color(rgb(theme::accent()))),
                 )
-            })
-            .when(fitted.heard, |entry| {
-                entry.child(listing::heard(0, None, self.drawn_at()))
             })
             .child(listing::length_cell(SharedString::from(length)))
             .child(
@@ -1035,6 +1036,7 @@ impl RootView {
         let cover = framed_cover(art, theme::row_cover());
         let title = SharedString::from(offer.song.title.clone());
         let artist = SharedString::from(offer.song.artist.clone().unwrap_or_default());
+        let album = SharedString::from(offer.song.album.clone().unwrap_or_default());
         let source = SharedString::from(offer.service.clone());
         let length = offer.song.length.map(format::spanned).unwrap_or_default();
         let offers = all_offers.to_vec();
@@ -1059,6 +1061,9 @@ impl RootView {
             .child(listing::artist_cell(
                 div().truncate().ends_in_an_ellipsis().child(artist),
             ))
+            .when(fitted.album, |entry| {
+                entry.child(listing::album_cell(album))
+            })
             .when(fitted.format, |entry| {
                 entry.child(
                     div()

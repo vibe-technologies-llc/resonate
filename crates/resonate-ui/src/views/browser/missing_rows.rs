@@ -220,8 +220,8 @@ impl RootView {
                     ),
                 },
                 |row, format| {
-                    row.when(fitted.format, |row| row.child(format))
-                        .when(fitted.heard, |row| row.child(listing::unheard()))
+                    row.when(fitted.album, |row| row.child(listing::album_cell(div())))
+                        .when(fitted.format, |row| row.child(format))
                 },
             )
             .child(listing::length_cell(length).text_color(rgb(theme::faint())))

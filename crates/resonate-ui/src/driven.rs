@@ -1476,6 +1476,84 @@ mod tests {
         assert_eq!(driven.read(|root, cx| root.orders(cx).ordering), None);
     }
 
+    fn two_albums_scanned(folder: &Folder) -> Arc<Library> {
+        folder.tagged(
+            "01.wav",
+            1,
+            &[
+                (b"INAM", "Slow Water"),
+                (b"IPRD", "Low Tide"),
+                (b"IART", "Example Band"),
+            ],
+        );
+        folder.tagged(
+            "02.wav",
+            1,
+            &[
+                (b"INAM", "Time"),
+                (b"IPRD", "High Tide"),
+                (b"IART", "Example Band"),
+            ],
+        );
+
+        let library = catalog();
+
+        Driven::scanned(&library, folder);
+        library
+    }
+
+    #[gpui::test]
+    fn the_album_header_orders_the_tracks_by_album_and_pressed_again_reads_them_the_other_way(
+        cx: &mut TestAppContext,
+    ) {
+        use resonate_library::{Direction, SortOrder};
+
+        let folder = Folder::new();
+        let library = two_albums_scanned(&folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+        let sorting = |driven: &mut Driven| driven.read(|root, cx| root.library.read(cx).sorting());
+
+        driven.click("sort-by-title");
+
+        assert_eq!(sorting(&mut driven).tracks, SortOrder::Title);
+
+        driven.click("sort-by-album");
+
+        assert_eq!(sorting(&mut driven).tracks, SortOrder::AlbumThenTrack);
+        assert_eq!(sorting(&mut driven).tracks_read, Direction::Ascending);
+
+        driven.click("sort-by-album");
+
+        assert_eq!(sorting(&mut driven).tracks, SortOrder::AlbumThenTrack);
+        assert_eq!(sorting(&mut driven).tracks_read, Direction::Descending);
+    }
+
+    #[gpui::test]
+    fn pressing_the_album_of_a_track_row_opens_that_album(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let library = two_albums_scanned(&folder);
+
+        let tracks = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks");
+        let first = tracks
+            .iter()
+            .find(|track| track.title == "Slow Water")
+            .expect("a track of the first album");
+        let album = crate::Selection::Album(first.album_id.expect("an album the tags named"));
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.click("sort-by-title");
+        driven.click("track-album-0");
+
+        assert_eq!(
+            driven.read(|root, cx| root.library.read(cx).selection()),
+            album
+        );
+    }
+
     #[gpui::test]
     fn a_zone_added_is_shown_with_a_queue_of_its_own_and_switching_back_touches_neither(
         cx: &mut TestAppContext,

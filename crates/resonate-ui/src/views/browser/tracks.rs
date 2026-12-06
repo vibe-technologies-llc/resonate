@@ -302,7 +302,13 @@ impl RootView {
             .library
             .read(cx)
             .favours(Favoured::Track(id), track.favourite.is_some());
-        let (lit_title, lit_artist) = {
+        let fitted = self.rooms.columns_fit.shown();
+        let album_title = if fitted.album {
+            self.album_titled(track.album_id, cx)
+        } else {
+            SharedString::new_static("")
+        };
+        let (lit_title, lit_artist, lit_album) = {
             let search = self.library.read(cx).search();
             (
                 search.lit(&track.title, Column::Title),
@@ -310,9 +316,20 @@ impl RootView {
                     .artist
                     .as_deref()
                     .map_or_else(Lit::new, |name| search.lit(name, Column::Artist)),
+                search.lit(&album_title, Column::Album),
             )
         };
-        let fitted = self.rooms.columns_fit.shown();
+
+        let album = fitted.album.then(|| {
+            self.album_link(
+                "track-album",
+                index,
+                track.album_id,
+                album_title,
+                lit_album,
+                cx,
+            )
+        });
         let number = match (in_an_album, track.track_number) {
             (true, Some(number)) => SharedString::from(number.to_string()),
             (true, None) => SharedString::new_static(""),
@@ -359,11 +376,9 @@ impl RootView {
                 .flex_shrink(1.0)
                 .ends_in_an_ellipsis(),
             ))
+            .when_some(album, |row, album| row.child(album))
             .when(fitted.format, |row| {
                 row.child(listing::format_cell(Some((track.codec, track.spec))))
-            })
-            .when(fitted.heard, |row| {
-                row.child(listing::heard(track.plays, track.played, self.drawn_at()))
             })
             .child(listing::length_cell(SharedString::from(
                 track

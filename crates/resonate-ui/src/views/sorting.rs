@@ -711,8 +711,8 @@ const TRACK_COLUMNS: &[Sortable] = &[
     Sortable::Number,
     Sortable::Title,
     Sortable::Artist,
+    Sortable::Album,
     Sortable::Format,
-    Sortable::Heard,
     Sortable::Length,
 ];
 
@@ -720,8 +720,8 @@ const FAVOURITE_COLUMNS: &[Sortable] = &[
     Sortable::Marked,
     Sortable::Title,
     Sortable::Artist,
+    Sortable::Album,
     Sortable::Format,
-    Sortable::Heard,
     Sortable::Length,
 ];
 
@@ -734,19 +734,18 @@ const ROW_COLUMNS: &[Sortable] = &[
 
 const fn track_order(column: Sortable) -> SortOrder {
     match column {
-        Sortable::Number => SortOrder::AlbumThenTrack,
+        Sortable::Number | Sortable::Album => SortOrder::AlbumThenTrack,
         Sortable::Marked => SortOrder::Favourited,
         Sortable::Title => SortOrder::Title,
         Sortable::Artist => SortOrder::Artist,
         Sortable::Format => SortOrder::Format,
-        Sortable::Heard => SortOrder::Plays,
         Sortable::Length => SortOrder::Duration,
     }
 }
 
 const fn row_order(column: Sortable) -> RowOrder {
     match column {
-        Sortable::Number | Sortable::Marked | Sortable::Format | Sortable::Heard => RowOrder::Album,
+        Sortable::Number | Sortable::Marked | Sortable::Album | Sortable::Format => RowOrder::Album,
         Sortable::Title => RowOrder::Title,
         Sortable::Artist => RowOrder::Artist,
         Sortable::Length => RowOrder::Length,
@@ -758,6 +757,7 @@ const fn track_column(sort: SortOrder) -> Option<Sortable> {
         SortOrder::Relevance
         | SortOrder::DateAdded
         | SortOrder::Played
+        | SortOrder::Plays
         | SortOrder::Favourited
         | SortOrder::PlaysThisMonth
         | SortOrder::InTune
@@ -765,7 +765,6 @@ const fn track_column(sort: SortOrder) -> Option<Sortable> {
         SortOrder::AlbumThenTrack => Some(Sortable::Number),
         SortOrder::Title => Some(Sortable::Title),
         SortOrder::Artist => Some(Sortable::Artist),
-        SortOrder::Plays => Some(Sortable::Heard),
         SortOrder::Duration => Some(Sortable::Length),
         SortOrder::Format => Some(Sortable::Format),
     }
@@ -776,11 +775,11 @@ const fn favourite_column(sort: SortOrder) -> Option<Sortable> {
         SortOrder::Favourited => Some(Sortable::Marked),
         SortOrder::Title => Some(Sortable::Title),
         SortOrder::Artist => Some(Sortable::Artist),
-        SortOrder::Plays => Some(Sortable::Heard),
+        SortOrder::AlbumThenTrack => Some(Sortable::Album),
         SortOrder::Duration => Some(Sortable::Length),
         SortOrder::Format => Some(Sortable::Format),
         SortOrder::Relevance
-        | SortOrder::AlbumThenTrack
+        | SortOrder::Plays
         | SortOrder::DateAdded
         | SortOrder::Played
         | SortOrder::PlaysThisMonth

@@ -14,7 +14,7 @@ use resonate_engine::MediaInfo;
 use resonate_library::{Codec, Direction, Lit, Track};
 
 use crate::{
-    Notice, Tone, format,
+    Notice, Selection, Tone, format,
     icons::{self, Icon},
     theme,
     views::{
@@ -44,8 +44,8 @@ pub(crate) enum Sortable {
     Marked,
     Title,
     Artist,
+    Album,
     Format,
-    Heard,
     Length,
 }
 
@@ -57,6 +57,15 @@ pub(crate) struct Sorted {
     pub(crate) offers: &'static [Sortable],
     pub(crate) saying: &'static str,
     pub(crate) press: fn(&mut RootView, Sortable, &mut Context<RootView>),
+}
+
+impl Sorted {
+    fn holds(&self, column: Sortable) -> bool {
+        self.by == Some(column)
+            || (column == Sortable::Album
+                && self.by == Some(Sortable::Number)
+                && self.offers.contains(&Sortable::Album))
+    }
 }
 
 pub(crate) enum Pictured<'a> {
@@ -83,13 +92,12 @@ pub(crate) struct Row {
     pub(crate) artist: SharedString,
     pub(crate) artist_id: Option<ArtistId>,
     pub(crate) length: SharedString,
-    pub(crate) plays: u32,
-    pub(crate) played: Option<SystemTime>,
     pub(crate) album: Option<AlbumId>,
+    pub(crate) album_title: SharedString,
     pub(crate) shape: Option<(Codec, StreamSpec)>,
 }
 
-pub(crate) fn scanned(track: Track, favourite: bool) -> Row {
+pub(crate) fn scanned(track: Track, favourite: bool, album_title: SharedString) -> Row {
     Row {
         track: Some(track.id),
         favourite,
@@ -102,9 +110,8 @@ pub(crate) fn scanned(track: Track, favourite: bool) -> Row {
                 .map(|duration| format::clock(duration, track.spec.rate))
                 .unwrap_or_default(),
         ),
-        plays: track.plays,
-        played: track.played,
         album: track.album_id,
+        album_title,
         shape: Some((track.codec, track.spec)),
     }
 }
@@ -126,9 +133,8 @@ pub(crate) fn read(info: &MediaInfo, location: &MediaLocation) -> Row {
                 .map(|duration| format::clock(duration, info.spec.rate))
                 .unwrap_or_default(),
         ),
-        plays: 0,
-        played: None,
         album: None,
+        album_title: SharedString::from(info.tags.album.clone().unwrap_or_default()),
         shape: Some((Codec::from_id(info.codec), info.spec)),
     }
 }
@@ -141,9 +147,8 @@ pub(crate) fn unread(location: &MediaLocation) -> Row {
         artist: SharedString::new_static(""),
         artist_id: None,
         length: SharedString::new_static(""),
-        plays: 0,
-        played: None,
         album: None,
+        album_title: SharedString::new_static(""),
         shape: None,
     }
 }
@@ -226,26 +231,28 @@ pub(crate) const ROW_INSET: f32 = 24.0;
 
 const NAMES_AT_LEAST: f32 = 220.0;
 
+const ALBUM_AT_LEAST: f32 = 110.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Shown {
     pub(crate) format: bool,
-    pub(crate) heard: bool,
+    pub(crate) album: bool,
 }
 
 impl Shown {
     const EVERY_COLUMN: Self = Self {
         format: true,
-        heard: true,
+        album: true,
     };
 
-    const WITHOUT_HEARD: Self = Self {
-        format: true,
-        heard: false,
+    const WITHOUT_FORMAT: Self = Self {
+        format: false,
+        album: true,
     };
 
     const NAMES_ALONE: Self = Self {
         format: false,
-        heard: false,
+        album: false,
     };
 
     fn within(room: Pixels, with_cover: bool, controls: usize) -> Self {
@@ -253,7 +260,7 @@ impl Shown {
             return Self::EVERY_COLUMN;
         }
 
-        [Self::EVERY_COLUMN, Self::WITHOUT_HEARD]
+        [Self::EVERY_COLUMN, Self::WITHOUT_FORMAT]
             .into_iter()
             .find(|shown| shown.width(with_cover, controls) <= f32::from(room))
             .unwrap_or(Self::NAMES_ALONE)
@@ -265,8 +272,8 @@ impl Shown {
             with_cover.then(theme::row_cover),
             Some(NAMES_AT_LEAST),
             Some(COLUMN_GAP),
+            self.album.then_some(ALBUM_AT_LEAST),
             self.format.then(theme::row_format),
-            self.heard.then(theme::row_plays),
             Some(theme::row_length()),
             Some(browser::controls_width(controls)),
         ]
@@ -301,10 +308,6 @@ impl Fitting {
 
 pub(crate) fn heard(plays: u32, played: Option<SystemTime>, now: SystemTime) -> Div {
     heard_cell(how_often_and_how_lately(plays, played, now))
-}
-
-pub(crate) fn unheard() -> Div {
-    heard_cell(SharedString::new_static(""))
 }
 
 fn heard_cell(reading: SharedString) -> Div {
@@ -440,6 +443,60 @@ pub(crate) fn artist_cell(artist: impl IntoElement) -> Div {
         .child(artist)
 }
 
+fn album_room() -> Div {
+    artist_room()
+}
+
+pub(crate) fn album_cell(album: impl IntoElement) -> Div {
+    album_room()
+        .flex_in_reading_order()
+        .text_color(rgb(theme::muted()))
+        .truncate()
+        .ends_in_an_ellipsis()
+        .child(album)
+}
+
+impl RootView {
+    pub(crate) fn album_titled(
+        &self,
+        album: Option<AlbumId>,
+        cx: &mut Context<RootView>,
+    ) -> SharedString {
+        album
+            .and_then(|album| {
+                self.library
+                    .update(cx, |library, _| library.album_title(album))
+            })
+            .map(SharedString::from)
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn album_link(
+        &self,
+        name: &'static str,
+        index: usize,
+        album: Option<AlbumId>,
+        title: SharedString,
+        lit: Lit,
+        cx: &mut Context<RootView>,
+    ) -> Div {
+        let selection = album.filter(|_| !title.is_empty()).map(Selection::Album);
+
+        album_cell(
+            self.opens(
+                (name, index),
+                matched(title, lit),
+                words::browser::open_album_hint(),
+                selection,
+                cx,
+            )
+            .debug_selector(move || format!("{name}-{index}"))
+            .flex_shrink(1.0)
+            .ends_in_an_ellipsis(),
+        )
+    }
+}
+
 pub(crate) fn format_cell(shape: Option<(Codec, StreamSpec)>) -> Div {
     let cell = div().w(px(theme::row_format())).flex_none();
     match shape {
@@ -514,18 +571,18 @@ pub(crate) fn columns(
         controls,
         cx,
     );
-    let format = heads(
-        Sortable::Format,
-        words::listing::format(),
-        div().w(px(theme::row_format())).flex_none(),
+    let album = heads(
+        Sortable::Album,
+        words::listing::album(),
+        album_room(),
         sorted,
         controls,
         cx,
     );
-    let heard = heads(
-        Sortable::Heard,
-        words::listing::heard(),
-        div().w(px(theme::row_plays())).flex_none(),
+    let format = heads(
+        Sortable::Format,
+        words::listing::format(),
+        div().w(px(theme::row_format())).flex_none(),
         sorted,
         controls,
         cx,
@@ -551,8 +608,8 @@ pub(crate) fn columns(
         })
         .child(title)
         .child(artist)
+        .when(shown.album, |header| header.child(album))
         .when(shown.format, |header| header.child(format))
-        .when(shown.heard, |header| header.child(heard))
         .child(length)
         .child(
             div()
@@ -578,7 +635,7 @@ fn heads(
     let offers = sorted.offers;
     let press = sorted.press;
 
-    let held = sorted.by == Some(column);
+    let held = sorted.holds(column);
     let mark = match sorted.reading {
         Direction::Ascending => Icon::ChevronUp,
         Direction::Descending => Icon::ChevronDown,
@@ -586,6 +643,7 @@ fn heads(
 
     let mut head = cell
         .id(label)
+        .debug_selector(move || key_of(column).to_owned())
         .named_as(Role::Button, label, sorted.saying)
         .cursor_pointer()
         .names(sorted.saying)
@@ -638,8 +696,8 @@ const fn key_of(column: Sortable) -> &'static str {
         Sortable::Marked => "sort-by-marked",
         Sortable::Title => "sort-by-title",
         Sortable::Artist => "sort-by-artist",
+        Sortable::Album => "sort-by-album",
         Sortable::Format => "sort-by-format",
-        Sortable::Heard => "sort-by-heard",
         Sortable::Length => "sort-by-length",
     }
 }
@@ -650,8 +708,8 @@ fn sorts_by(column: Sortable) -> &'static str {
         Sortable::Marked => words::listing::sort_by_marked(),
         Sortable::Title => words::listing::sort_by_title(),
         Sortable::Artist => words::listing::sort_by_artist(),
+        Sortable::Album => words::listing::sort_by_album(),
         Sortable::Format => words::listing::sort_by_format(),
-        Sortable::Heard => words::listing::sort_by_heard(),
         Sortable::Length => words::listing::sort_by_length(),
     }
 }
@@ -665,16 +723,16 @@ mod tests {
     }
 
     #[test]
-    fn a_narrowing_listing_gives_up_what_was_heard_then_the_format_before_the_names() {
+    fn a_narrowing_listing_gives_up_the_format_then_the_album_before_the_names() {
         let _worn = crate::theme::alongside();
 
         let every = Shown::EVERY_COLUMN.width(true, browser::TRACK_CONTROLS);
-        let without_heard = Shown::WITHOUT_HEARD.width(true, browser::TRACK_CONTROLS);
+        let without_format = Shown::WITHOUT_FORMAT.width(true, browser::TRACK_CONTROLS);
 
         assert_eq!(fitted_in(every), Shown::EVERY_COLUMN);
-        assert_eq!(fitted_in(every - 1.0), Shown::WITHOUT_HEARD);
-        assert_eq!(fitted_in(without_heard), Shown::WITHOUT_HEARD);
-        assert_eq!(fitted_in(without_heard - 1.0), Shown::NAMES_ALONE);
+        assert_eq!(fitted_in(every - 1.0), Shown::WITHOUT_FORMAT);
+        assert_eq!(fitted_in(without_format), Shown::WITHOUT_FORMAT);
+        assert_eq!(fitted_in(without_format - 1.0), Shown::NAMES_ALONE);
         assert_eq!(fitted_in(1.0), Shown::NAMES_ALONE);
     }
 
