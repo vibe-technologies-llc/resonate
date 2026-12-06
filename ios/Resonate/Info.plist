@@ -10,6 +10,7 @@
 	<array>
 		<string>en</string>
 		<string>fr</string>
+		<string>he</string>
 	</array>
 	<key>CFBundleShortVersionString</key>
 	<string>0.21.0</string>

@@ -29,13 +29,14 @@ None of this is in CI: the SDK cannot be fetched without the listener's Apple ID
 
 ## Words
 
-The app and widget read their words from `Resonate/en.lproj` and `Resonate/fr.lproj` (`language.md`): `Localizable.strings`
+The app and widget read their words from `Resonate/en.lproj`, `Resonate/fr.lproj` and `Resonate/he.lproj` (`language.md`): `Localizable.strings`
 keyed by dotted names (`area.thing`), `Localizable.stringsdict` for a count (`NSStringPluralRuleType`,
-`one` and `other`; a sentence holding a count is one key, its count a variable of the format),
+`one` and `other`, and Hebrew's `two` for the dual; a Hebrew `one` or `two` may spell the figure in words and drop `%lld`;
+a sentence holding a count is one key, its count a variable of the format),
 `InfoPlist.strings` for the name and the permission prompts. They are plain text, so no
-string-catalog compiler is needed on Linux; `xtool.yml`'s `resources` copies both folders to each
+string-catalog compiler is needed on Linux; `xtool.yml`'s `resources` copies every folder to each
 bundle root, `Package.swift` sets `defaultLocalization: "en"` and `Info.plist` names `en` as
-`CFBundleDevelopmentRegion` and lists both languages in `CFBundleLocalizations`. A view names a key as the first argument
+`CFBundleDevelopmentRegion` and lists every language in `CFBundleLocalizations`. A view names a key as the first argument
 of a SwiftUI initialiser taking a `LocalizedStringKey` (`Text("queue.clear")`, `Button`, `Label`,
 `Section`, `.navigationTitle`, an alert's title); everywhere else, and wherever there are
 arguments or a choice between keys, the words are `said(key, arguments...)` (`ResonateLogic`'s
