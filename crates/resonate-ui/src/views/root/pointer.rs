@@ -261,8 +261,8 @@ impl RootView {
         if leaving.selection == selection && leaving.pane == Pane::Tracks {
             return;
         }
-        Self::keep_wayback(&mut self.came_from, leaving);
-        self.goes_forward.clear();
+        self.footsteps
+            .update(cx, |footsteps, _| footsteps.stepped_from(leaving));
 
         if matches!(selection, Selection::Artist(_)) {
             self.shows.artist = ArtistShows::default();

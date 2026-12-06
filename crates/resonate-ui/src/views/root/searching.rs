@@ -301,9 +301,12 @@ impl RootView {
     }
 
     pub(crate) fn show_everything(&mut self, cx: &mut Context<Self>) {
+        self.footsteps.update(cx, |footsteps, _| footsteps.forget());
+        self.leave_the_scope(cx);
+    }
+
+    pub(super) fn leave_the_scope(&mut self, cx: &mut Context<Self>) {
         pointed::forget();
-        self.came_from.clear();
-        self.goes_forward.clear();
         if self.library.read(cx).selection() == Selection::Everything {
             return;
         }

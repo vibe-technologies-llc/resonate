@@ -1,7 +1,10 @@
 use gpui::{App, Context, SharedString, UniformListScrollHandle, point};
 use resonate_core::ArtistsDrawn;
 
-use super::{Leaving, LeftAt, Pane, RootView, WAYS_BACK, Wayback, in_front_of};
+use super::{
+    LeftAt, Pane, RootView,
+    footsteps::{Leaving, Wayback},
+};
 use crate::{Selection, theme};
 
 impl RootView {
@@ -41,13 +44,6 @@ impl RootView {
         }
     }
 
-    pub(super) fn keep_wayback(history: &mut Vec<Wayback>, wayback: Wayback) {
-        if history.len() == WAYS_BACK {
-            history.remove(0);
-        }
-        history.push(wayback);
-    }
-
     pub(super) fn restore_wayback(&mut self, wayback: Wayback, cx: &mut Context<Self>) {
         let Wayback {
             pane,
@@ -63,36 +59,20 @@ impl RootView {
         self.landing_on = pane.lands_where_it_was_left().then_some(at);
     }
 
-    pub(super) fn way_back_within(&self, standing: (Pane, Selection)) -> Option<usize> {
-        let category = in_front_of(standing.0, standing.1);
-        let mut crossed_a_tab = false;
-
-        for (at, back) in self.came_from.iter().enumerate().rev() {
-            if (back.pane, back.selection) == standing {
-                continue;
-            }
-
-            let under_it = in_front_of(back.pane, back.selection) == category;
-
-            if under_it || (!crossed_a_tab && back.left_by == Leaving::ByALink) {
-                return Some(at);
-            }
-            crossed_a_tab |= back.left_by == Leaving::ByATab;
-        }
-        None
-    }
-
     pub(super) fn page_shown(&self, cx: &App) -> (Pane, Selection) {
         (self.pane, self.library.read(cx).selection())
     }
 
     pub(crate) fn way_back_to(&self, cx: &App) -> Option<SharedString> {
-        self.way_back_within(self.page_shown(cx))
-            .map(|at| self.came_from[at].named.clone())
+        let footsteps = self.footsteps.read(cx);
+
+        footsteps
+            .way_back_within(self.page_shown(cx))
+            .map(|at| footsteps.step(at).named.clone())
     }
 
     pub(crate) fn step_back(&mut self, cx: &mut Context<Self>) {
-        match self.way_back_within(self.page_shown(cx)) {
+        match self.footsteps.read(cx).way_back_within(self.page_shown(cx)) {
             Some(at) => self.go_back_to(at, cx),
             None => {
                 let category = self.in_front(cx);
@@ -103,43 +83,51 @@ impl RootView {
     }
 
     pub(super) fn go_back_to(&mut self, at: usize, cx: &mut Context<Self>) {
-        let back = self.came_from.remove(at);
         let current = self.here_now(cx);
+        let back = self
+            .footsteps
+            .update(cx, |footsteps, _| footsteps.back_to(at, current));
 
-        Self::keep_wayback(&mut self.goes_forward, current);
         self.restore_wayback(back, cx);
     }
 
     pub(super) fn goes_back_to_a_scope(&self, cx: &App) -> bool {
-        self.way_back_within(self.page_shown(cx))
-            .is_some_and(|at| self.came_from[at].selection != Selection::Everything)
+        let footsteps = self.footsteps.read(cx);
+
+        footsteps
+            .way_back_within(self.page_shown(cx))
+            .is_some_and(|at| footsteps.step(at).selection != Selection::Everything)
     }
 
-    pub(crate) fn can_go_back(&self) -> bool {
-        !self.came_from.is_empty()
+    pub(crate) fn can_go_back(&self, cx: &App) -> bool {
+        self.footsteps.read(cx).can_go_back()
     }
 
-    pub(crate) fn can_go_forward(&self) -> bool {
-        !self.goes_forward.is_empty()
+    pub(crate) fn can_go_forward(&self, cx: &App) -> bool {
+        self.footsteps.read(cx).can_go_forward()
     }
 
     pub(crate) fn go_back(&mut self, cx: &mut Context<Self>) {
-        let Some(back) = self.came_from.pop() else {
+        let current = self.here_now(cx);
+        let Some(back) = self
+            .footsteps
+            .update(cx, |footsteps, _| footsteps.back(current))
+        else {
             return;
         };
-        let current = self.here_now(cx);
 
-        Self::keep_wayback(&mut self.goes_forward, current);
         self.restore_wayback(back, cx);
     }
 
     pub(crate) fn go_forward(&mut self, cx: &mut Context<Self>) {
-        let Some(forward) = self.goes_forward.pop() else {
+        let current = self.here_now(cx);
+        let Some(forward) = self
+            .footsteps
+            .update(cx, |footsteps, _| footsteps.forward(current))
+        else {
             return;
         };
-        let current = self.here_now(cx);
 
-        Self::keep_wayback(&mut self.came_from, current);
         self.restore_wayback(forward, cx);
     }
 

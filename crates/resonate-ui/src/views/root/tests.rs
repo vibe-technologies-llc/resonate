@@ -359,6 +359,122 @@ fn the_missing_tab_is_hidden_until_it_is_asked_for() {
     assert!(Pane::Missing.is_shown(EVERY_TAB));
 }
 
+mod held {
+    use std::{fs, path::PathBuf};
+
+    const ROOT_FIELDS_AT_MOST: usize = 119;
+    const ROOT_MADE_IN_LINES_AT_MOST: usize = 449;
+
+    fn views() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/views")
+    }
+
+    fn sources_beside_the_root() -> Vec<String> {
+        let mut beside: Vec<PathBuf> = fs::read_dir(views().join("root"))
+            .expect("the root's folder")
+            .map(|entry| entry.expect("an entry of the root's folder").path())
+            .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
+            .collect();
+
+        beside.sort();
+        beside.insert(0, views().join("root.rs"));
+        beside
+            .iter()
+            .map(|path| fs::read_to_string(path).expect("a source beside the root"))
+            .collect()
+    }
+
+    fn declared_as<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+        let unseen = ["pub(crate) ", "pub(super) ", "pub "]
+            .iter()
+            .find_map(|visibility| line.strip_prefix(visibility))
+            .unwrap_or(line);
+
+        unseen
+            .strip_prefix("struct ")
+            .and_then(|rest| rest.strip_prefix(name))
+            .filter(|rest| *rest == " {")
+    }
+
+    fn body_of<'a>(source: &'a str, name: &str) -> Option<Vec<&'a str>> {
+        let mut lines = source.lines();
+
+        lines.find(|line| declared_as(line, name).is_some())?;
+        Some(lines.take_while(|line| *line != "}").collect())
+    }
+
+    fn fields_of<'a>(body: &[&'a str]) -> Vec<&'a str> {
+        body.iter()
+            .filter_map(|line| line.strip_prefix("    "))
+            .filter(|line| !line.starts_with([' ', '#']))
+            .map(|line| {
+                ["pub(crate) ", "pub(super) ", "pub "]
+                    .iter()
+                    .find_map(|visibility| line.strip_prefix(visibility))
+                    .unwrap_or(line)
+            })
+            .filter_map(|line| line.split_once(": "))
+            .map(|(_, held)| held.trim_end_matches(','))
+            .collect()
+    }
+
+    #[test]
+    fn the_root_holds_no_more_fields_than_the_last_move_out_of_it_left() {
+        let sources = sources_beside_the_root();
+        let defined = |name: &str| sources.iter().find_map(|source| body_of(source, name));
+
+        let own = fields_of(&defined("RootView").expect("RootView's fields"));
+        let held_whole: Vec<(&str, usize)> = own
+            .iter()
+            .filter_map(|held| defined(held).map(|body| (*held, fields_of(&body).len())))
+            .collect();
+
+        let holds = own.len() + held_whole.iter().map(|(_, count)| count).sum::<usize>();
+
+        assert!(
+            holds <= ROOT_FIELDS_AT_MOST,
+            "RootView holds {holds} fields ({} of its own, the rest in {held_whole:?}), more than \
+             the {ROOT_FIELDS_AT_MOST} the last move out of it left: give the new state an entity \
+             of its own (ui.md), never a field on the root or one of its groups",
+            own.len()
+        );
+        assert!(
+            holds >= ROOT_FIELDS_AT_MOST,
+            "RootView holds {holds} fields, fewer than the {ROOT_FIELDS_AT_MOST} recorded: lower \
+             ROOT_FIELDS_AT_MOST to {holds} after the move, so the root cannot grow back"
+        );
+    }
+
+    #[test]
+    fn the_root_is_made_in_no_more_lines_than_the_last_move_out_of_it_left() {
+        let made =
+            fs::read_to_string(views().join("root/made.rs")).expect("RootView::new's source");
+        let lines: Vec<&str> = made.lines().collect();
+
+        let begins = lines
+            .iter()
+            .position(|line| line.starts_with("    pub fn new("))
+            .expect("RootView::new");
+        let runs = lines[begins..]
+            .iter()
+            .position(|line| *line == "    }")
+            .expect("RootView::new's end")
+            + 1;
+
+        assert!(
+            runs <= ROOT_MADE_IN_LINES_AT_MOST,
+            "RootView::new runs {runs} lines, more than the {ROOT_MADE_IN_LINES_AT_MOST} the last \
+             move out of it left: give the new state, and the subscriptions on it, an entity of its \
+             own (ui.md), made in one line here"
+        );
+        assert!(
+            runs >= ROOT_MADE_IN_LINES_AT_MOST,
+            "RootView::new runs {runs} lines, fewer than the {ROOT_MADE_IN_LINES_AT_MOST} recorded: \
+             lower ROOT_MADE_IN_LINES_AT_MOST to {runs} after the move, so the root cannot grow back"
+        );
+    }
+}
+
 mod driven {
     use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 

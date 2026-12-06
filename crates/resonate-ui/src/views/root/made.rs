@@ -6,8 +6,8 @@ use resonate_engine::{Command, Watched};
 use resonate_library::{Direction, RowOrder, SortOrder, is_a_followed_link};
 
 use super::{
-    Arrangement, DownloadsPanel, Dropped, Pane, Rails, Remembered, Rooms, RootView, Shows, Typed,
-    TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
+    Arrangement, DownloadsPanel, Dropped, Footsteps, Pane, Rails, Remembered, Rooms, RootView,
+    Shows, Typed, TypedAhead, WINDOW_SIZE_SETTLE, WindowScrolls,
 };
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, ResonateApp, Setting, SettingChange, WindowSize,
@@ -391,8 +391,7 @@ impl RootView {
             announcing_again: None,
             earlier_plays_asked: false,
             zones,
-            came_from: Vec::new(),
-            goes_forward: Vec::new(),
+            footsteps: cx.new(|_| Footsteps::default()),
             titled: None,
             landing_on: None,
             under_the_pointer: None,

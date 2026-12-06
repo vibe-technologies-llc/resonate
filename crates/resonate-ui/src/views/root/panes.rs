@@ -1,10 +1,12 @@
-use std::mem;
-
 use gpui::{App, Context, Point, Window};
 use resonate_core::Span;
 use resonate_engine::Command;
 
-use super::{Landing, Leaving, Pane, RootView, Wayback, in_front_of, landing, stepped_pane};
+use super::{
+    Landing, Pane, RootView,
+    footsteps::{Leaving, Wayback},
+    in_front_of, landing, stepped_pane,
+};
 use crate::{
     ResonateApp,
     views::{
@@ -62,10 +64,9 @@ impl RootView {
         match landing {
             Landing::On(pane) => self.set_pane(pane, cx),
             Landing::Unscoped(pane) => {
-                let came_from = mem::take(&mut self.came_from);
-
-                self.show_everything(cx);
-                self.came_from = came_from;
+                self.footsteps
+                    .update(cx, |footsteps, _| footsteps.forget_the_way_forward());
+                self.leave_the_scope(cx);
                 self.set_pane(pane, cx);
             }
             Landing::Scoped => self.set_pane(Pane::Tracks, cx),
@@ -82,8 +83,8 @@ impl RootView {
                 ..leaving
             };
 
-            Self::keep_wayback(&mut self.came_from, leaving);
-            self.goes_forward.clear();
+            self.footsteps
+                .update(cx, |footsteps, _| footsteps.stepped_from(leaving));
         }
     }
 

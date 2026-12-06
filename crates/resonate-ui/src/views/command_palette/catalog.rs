@@ -803,7 +803,7 @@ fn add_navigation_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Co
         show_when_empty: false,
     });
 
-    if root.can_go_back() {
+    if root.can_go_back(cx) {
         list.push(Candidate {
             section: SectionKind::Navigation,
             leading: Leading::Icon(Icon::Back),
@@ -818,7 +818,7 @@ fn add_navigation_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Co
         });
     }
 
-    if root.can_go_forward() {
+    if root.can_go_forward(cx) {
         list.push(Candidate {
             section: SectionKind::Navigation,
             leading: Leading::Icon(Icon::ChevronRight),

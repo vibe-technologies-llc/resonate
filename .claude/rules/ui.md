@@ -37,6 +37,17 @@ with no entity of their own), `Rooms` (the widths and heights measured a frame b
 (seek, volume and a held band), `Remembered`, `Dropped` (files dragged in), `Typed` (the search and
 the playlist and bookmark names), `Shows` (which tab or shape a pane is drawn in) and `TypedAhead`.
 
+**A feature's state goes into an entity of its own, never onto `RootView`.** The root keeps the
+drawing and the focus ring; what a feature remembers between frames is an entity the root holds
+and asks (below). Two tests in `views/root/tests.rs` hold the root to it:
+`the_root_holds_no_more_fields_than_the_last_move_out_of_it_left` counts `RootView`'s fields and
+those of every struct beside it (`views/root.rs` or `views/root/`) a field holds whole, its groups
+and `Arrangement`, against `ROOT_FIELDS_AT_MOST`, and
+`the_root_is_made_in_no_more_lines_than_the_last_move_out_of_it_left` counts `RootView::new`'s
+lines against `ROOT_MADE_IN_LINES_AT_MOST`. Each fails on more, saying to give the new state an
+entity of its own, and on fewer, saying to lower its number, so a move out of the root lowers both
+in the same commit and the root cannot grow back into the room it left.
+
 **A pane with state of its own holds it in an entity of its own**, made in `RootView::new`, which
 observes it and redraws when it notifies (or, for one telling the root what was done, subscribes to
 what it says), so a pane's fields and the subscriptions on them are found beside the pane and not in
@@ -204,6 +215,19 @@ the root's list:
   The panel is the window's, not a zone's: `show_zone` leaves it as it is and the next frame hands it
   over from the zone left to the zone shown, as a skip does
   (`a_zone_switch_hands_the_panel_over_and_titles_the_window_by_the_zone_shown`).
+- `Footsteps` (`views/root/footsteps.rs`, `RootView::footsteps`): the window's way back and
+  forward, the `Wayback` stacks `came_from` and `goes_forward` (*A scope remembers where it was
+  opened from*, under *Chrome and input*). What the stacks do is the entity's: a step taken from a
+  page (`Footsteps::stepped_from`, which lets go of the way forward), going back, back to a step or
+  forward (`Footsteps::back`, `back_to`, `forward`, each keeping the page left on the other stack),
+  forgetting both (`Footsteps::forget`, from `show_everything`; a category leaving a scope lets go of
+  the way forward alone, `forget_the_way_forward`) and which step the page's way back takes
+  (`way_back_within`). Reading where the window stands (`here_now`) and landing on a step
+  (`restore_wayback`) stay the root's, since they read and move the pane, the library's selection
+  and the scroll. Every change is the root's answer to a gesture, after which it redraws, so the root
+  does not observe it. `landing_on`, the row the next list drawn lands on, stays the root's too: the
+  search hands it the scroll it began over as the way back does, `set_pane` clears it and drawing a
+  list spends it (`land_where_it_was_left`), so it is the scroll's, not the history's.
 - `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
   task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
   from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
@@ -3494,10 +3518,13 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`a_copy_outrun_by_a_later_one_neither_claims_the_compositor_nor_writes_the_fallback`). Uses
   `wayland-client` + `wayland-protocols` (`staging`), already linked by gpui; no `unsafe`.
 - **A scope remembers where it was opened from; its way back names that place.** `Wayback` = pane,
-  selection, row the list was left on, place's name, in a `WAYS_BACK` (16) stack; every scoping gesture
+  selection, row the list was left on, place's name, in `Footsteps`' `WAYS_BACK` (16) stack; every scoping gesture
   goes through `RootView::opened`; `RootView::here` reads the name as the scope is left. `goes_forward`
-  is the bounded forward stack, cleared by a new scope, another category or `show_everything`. With
-  *Mouse navigation* on the mouse's back/forward buttons use the same stacks. **A category is a place
+  is the bounded forward stack, cleared by a new scope, another category or `show_everything`
+  (`a_step_taken_after_going_back_leaves_nothing_ahead`,
+  `a_search_shown_over_everything_forgets_the_way_back_and_forward`). With *Mouse navigation* on the
+  mouse's back/forward buttons use the same stacks
+  (`the_mouses_back_and_forward_buttons_walk_the_way_and_rest_when_turned_off`). **A category is a place
   too**: `choose_pane` keeps the page it left in `came_from` whenever pane or selection moved
   (`the_way_back_and_forward_crosses_from_one_category_to_another`). **The page's way back keeps to the
   tab pressed; a link is followed back across.** Each `Wayback` says how it was left (`Leaving::ByALink`

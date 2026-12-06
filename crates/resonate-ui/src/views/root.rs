@@ -3,6 +3,7 @@ mod bound;
 mod deletion;
 mod downloading;
 mod entered;
+mod footsteps;
 mod heading;
 mod keys;
 mod landing;
@@ -47,8 +48,8 @@ use resonate_library::{
     TrackQuery,
 };
 
-use self::downloading::DownloadsPanel;
 pub(crate) use self::pacing::{Pace, share_of, speed_along, speed_stepped};
+use self::{downloading::DownloadsPanel, footsteps::Footsteps};
 use crate::{
     EqualiserModel, LibraryModel, LyricsModel, Notice, PlayerModel, ResonateApp, Selection, Tabs,
     WindowSize,
@@ -185,17 +186,6 @@ pub enum Pane {
     Settings,
 }
 
-const WAYS_BACK: usize = 16;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Wayback {
-    pane: Pane,
-    selection: Selection,
-    at: LeftAt,
-    named: SharedString,
-    left_by: Leaving,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Arrangement {
     selection: Selection,
@@ -204,12 +194,6 @@ struct Arrangement {
     opened_rows: (RowOrder, Direction),
     search: (SortOrder, Direction),
     shelves: (usize, usize),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Leaving {
-    ByALink,
-    ByATab,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -637,8 +621,7 @@ pub struct RootView {
     pub(crate) announced: announcing::Announcer,
     pub(crate) announcing_again: announcing::Waking,
     pub(crate) earlier_plays_asked: bool,
-    came_from: Vec<Wayback>,
-    goes_forward: Vec<Wayback>,
+    pub(crate) footsteps: Entity<Footsteps>,
     pub(crate) titled: Option<SharedString>,
     pub(crate) landing_on: Option<LeftAt>,
     under_the_pointer: Option<UnderThePointer>,
