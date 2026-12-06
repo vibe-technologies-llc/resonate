@@ -2314,6 +2314,103 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_catalog_from_before_tracks_were_filed_by_their_albums_keeps_its_rows_and_gains_the_column()
+    {
+        let connection = opened();
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| {
+                *step == TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX
+            })
+            .expect("the album name migration");
+
+        for step in &MIGRATIONS[..before] {
+            connection
+                .execute_batch(step)
+                .expect("an earlier migration");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO albums (id, title, release_title, tagged_sort)
+                      VALUES (1, 'plain', NULL, NULL),
+                             (2, 'Sorted', 'Released', 'Aardvark'),
+                             (3, 'Pressed', 'Re-pressed', NULL);
+                 INSERT INTO tracks (path, title, artist, album_id, track_number, sample_rate, channels, sample_format, codec, file_size, modified, added, seen)
+                      VALUES ('/music/plain.flac', 'Plain', 'Ada', 1, 1, 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/sorted.flac', 'Sorted', 'Ada', 2, 1, 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/pressed.flac', 'Pressed', 'Ada', 3, 1, 44100, 2, 16, 1, 100, 1, 1, 1),
+                             ('/music/loose.flac', 'Loose', 'Ada', NULL, NULL, 44100, 2, 16, 1, 100, 1, 1, 1);",
+            )
+            .expect("a catalog holding four files");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the album name migration");
+
+        let filed: Vec<(String, Option<String>)> = connection
+            .prepare("SELECT title, album_filed FROM tracks ORDER BY id")
+            .and_then(|mut read| {
+                read.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the rows");
+        let albums: i64 = connection
+            .query_row("SELECT count(*) FROM albums", [], |row| row.get(0))
+            .expect("the albums counted");
+        let indexed: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM sqlite_master
+                  WHERE type = 'index' AND name = 'tracks_by_album_name'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("the index looked for");
+
+        assert_eq!(albums, 3);
+        assert_eq!(
+            filed,
+            [
+                ("Plain".to_owned(), Some("plain".to_owned())),
+                ("Sorted".to_owned(), Some("Aardvark".to_owned())),
+                ("Pressed".to_owned(), Some("Re-pressed".to_owned())),
+                ("Loose".to_owned(), None),
+            ]
+        );
+        assert_eq!(indexed, 1);
+
+        connection
+            .execute_batch(
+                "UPDATE albums SET title = 'Renamed' WHERE id = 1;
+                 UPDATE tracks SET album_id = 1 WHERE path = '/music/loose.flac';",
+            )
+            .expect("an album renamed and a track placed");
+
+        let again: Vec<Option<String>> = connection
+            .prepare("SELECT album_filed FROM tracks WHERE album_id = 1 ORDER BY id")
+            .and_then(|mut read| {
+                read.query_map([], |row| row.get(0))
+                    .and_then(Iterator::collect)
+            })
+            .expect("the rows");
+
+        assert_eq!(
+            again,
+            [Some("Renamed".to_owned()), Some("Renamed".to_owned())]
+        );
+        assert_eq!(
+            connection
+                .pragma_query_value(None, "user_version", |row| row.get::<_, i32>(0))
+                .expect("the stamp"),
+            as_signed(SCHEMA_FINGERPRINT.0)
+        );
+    }
+
     type FeltRow = (
         String,
         Option<i64>,
