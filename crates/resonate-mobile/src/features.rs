@@ -508,6 +508,18 @@ impl MobilePlayer {
         )
     }
 
+    pub fn year_to_remind_of(
+        &self,
+        reminded: Option<i64>,
+        time_zone: String,
+        utc_offset_seconds: i32,
+    ) -> Result<Option<i64>> {
+        self.catalog.year_to_remind_of(
+            reminded,
+            &the_listeners_calendar(&time_zone, utc_offset_seconds),
+        )
+    }
+
     pub fn artwork(&self, id: u64) -> Result<Option<Vec<u8>>> {
         self.catalog.pictured(id)
     }

@@ -5,7 +5,8 @@ use resonate_core::{
     Calendar, CivilDate, seconds_since_the_epoch,
     wrapped::{
         FirstSong, FormatHeard, FormatShares, QuarterHeard, RANKED_AT_MOST, Ranked, Rhythm, Slide,
-        YearReview, genres_tallied, year_worth_showing, years_held_between,
+        YearReview, genres_tallied, reminder_due, year_to_remind_of, year_worth_showing,
+        years_held_between,
     },
 };
 use resonate_library::HistoryKept;
@@ -198,6 +199,29 @@ impl Catalog {
             slides: review.slides().into_iter().map(Into::into).collect(),
             summary: review.summary(),
         }))
+    }
+
+    pub(crate) fn year_to_remind_of(
+        &self,
+        reminded: Option<i64>,
+        calendar: &Calendar,
+    ) -> Result<Option<i64>> {
+        self.year_to_remind_of_on(reminded, calendar, calendar.date_at(SystemTime::now()))
+    }
+
+    fn year_to_remind_of_on(
+        &self,
+        reminded: Option<i64>,
+        calendar: &Calendar,
+        today: CivilDate,
+    ) -> Result<Option<i64>> {
+        if reminder_due(today, reminded).is_none() {
+            return Ok(None);
+        }
+
+        let years = years_heard(&self.0.lock(), calendar)?;
+
+        Ok(year_to_remind_of(&years, today, reminded))
     }
 }
 
@@ -761,6 +785,79 @@ mod tests {
         assert_eq!(shown.slides[0].headline, "1 hour of music");
         assert!(shown.summary.starts_with("My 2025 on Resonate"));
         assert_eq!(empty.slides.len(), 1);
+    }
+
+    const DECEMBER_2025: CivilDate = CivilDate {
+        year: 2025,
+        month: 12,
+        day: 6,
+    };
+
+    const NOVEMBER_2025: CivilDate = CivilDate {
+        year: 2025,
+        month: 11,
+        day: 30,
+    };
+
+    const DECEMBER_2026: CivilDate = CivilDate {
+        year: 2026,
+        month: 12,
+        day: 1,
+    };
+
+    fn to_remind_of(catalog: &Catalog, reminded: Option<i64>, today: CivilDate) -> Option<i64> {
+        catalog
+            .year_to_remind_of_on(reminded, &Calendar::utc(), today)
+            .expect("the catalog answers")
+    }
+
+    #[test]
+    fn the_year_heard_is_recalled_in_december_until_it_was_reminded() {
+        let catalog = Catalog::open(Path::new(":memory:")).expect("a catalog");
+        let song = held(&catalog, &PLAIN);
+
+        heard(&catalog, song, 0, 30, 1);
+
+        assert_eq!(to_remind_of(&catalog, None, DECEMBER_2025), Some(2025));
+        assert_eq!(
+            to_remind_of(&catalog, Some(2024), DECEMBER_2025),
+            Some(2025)
+        );
+        assert_eq!(to_remind_of(&catalog, Some(2025), DECEMBER_2025), None);
+        assert_eq!(to_remind_of(&catalog, None, NOVEMBER_2025), None);
+    }
+
+    #[test]
+    fn a_december_with_nothing_heard_that_year_recalls_nothing() {
+        let catalog = Catalog::open(Path::new(":memory:")).expect("a catalog");
+
+        assert_eq!(to_remind_of(&catalog, None, DECEMBER_2025), None);
+
+        let song = held(&catalog, &PLAIN);
+
+        heard(&catalog, song, 0, 30, 1);
+
+        assert_eq!(to_remind_of(&catalog, Some(2025), DECEMBER_2026), None);
+        assert_eq!(to_remind_of(&catalog, None, DECEMBER_2026), None);
+    }
+
+    #[test]
+    fn outside_december_or_once_reminded_the_catalog_is_not_read() {
+        let catalog = Catalog::open(Path::new(":memory:")).expect("a catalog");
+
+        catalog
+            .0
+            .lock()
+            .execute_batch("DROP TABLE wrapped_years")
+            .expect("a catalog that cannot be read");
+
+        assert_eq!(to_remind_of(&catalog, None, NOVEMBER_2025), None);
+        assert_eq!(to_remind_of(&catalog, Some(2025), DECEMBER_2025), None);
+        assert!(
+            catalog
+                .year_to_remind_of_on(None, &Calendar::utc(), DECEMBER_2025)
+                .is_err()
+        );
     }
 
     const WHEN_2025_IS_OVER: CivilDate = CivilDate {
