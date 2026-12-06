@@ -78,7 +78,7 @@ impl RootView {
                             bar.pl(room)
                         })
                     })
-                    .child(match self.naming_a_bookmark {
+                    .child(match self.sheets.read(cx).naming_a_bookmark() {
                         Some(_) => self.bookmark_naming_field(cx),
                         None => self.zone_switcher(cx),
                     })

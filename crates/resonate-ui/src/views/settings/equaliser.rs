@@ -1828,8 +1828,7 @@ impl RootView {
     }
 
     fn edit_a_cell(&mut self, row: usize, cell: Cell, window: &mut Window, cx: &mut Context<Self>) {
-        self.naming = None;
-        self.adding = None;
+        self.sheets.update(cx, |sheets, cx| sheets.stop_naming(cx));
 
         let written = self.equaliser.update(cx, |model, _| {
             model.edit_cell(row, cell);

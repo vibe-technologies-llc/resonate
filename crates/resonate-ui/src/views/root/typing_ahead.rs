@@ -203,9 +203,16 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.deleting.is_some() {
+        let asked = self.sheets.read(cx);
+        let (deleting, replacing, adding) = (
+            asked.deleting().is_some(),
+            asked.replacing().is_some(),
+            asked.adding().is_some(),
+        );
+
+        if deleting {
             self.keep_the_track(cx);
-        } else if self.replacing.is_some() {
+        } else if replacing {
             self.keep_the_lossy_songs(cx);
         } else if self.matching.read(cx).is_open() {
             self.leave_the_matching(window, cx);
@@ -217,7 +224,7 @@ impl RootView {
             self.close_the_listener(cx);
         } else if self.magnified.is_some() {
             self.shrink_cover(cx);
-        } else if self.adding.is_some() {
+        } else if adding {
             self.stop_naming(window, cx);
         } else if self.record.is_some() {
             self.record = None;
@@ -247,8 +254,10 @@ impl RootView {
     }
 
     pub(crate) fn something_stands_in_front(&self, cx: &App) -> bool {
+        let asked = self.sheets.read(cx);
+
         self.menu_is_open(cx)
-            || self.adding.is_some()
+            || asked.adding().is_some()
             || self.magnified.is_some()
             || self.record.is_some()
             || self.social.read(cx).wrapped.is_some()
@@ -257,8 +266,8 @@ impl RootView {
             || self.command_palette.read(cx).is_open()
             || self.listening_open
             || self.shortcuts_open
-            || self.deleting.is_some()
-            || self.replacing.is_some()
+            || asked.deleting().is_some()
+            || asked.replacing().is_some()
             || self.matching.read(cx).is_open()
             || self.social.read(cx).party_offered.is_some()
             || self.social.read(cx).list_offered.is_some()

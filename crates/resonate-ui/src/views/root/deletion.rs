@@ -17,13 +17,13 @@ use crate::{
 impl RootView {
     pub(crate) fn ask_to_delete(&mut self, deleting: Deleting, cx: &mut Context<Self>) {
         self.close_the_menu(cx);
-        self.deleting = Some(deleting);
-        cx.notify();
+        self.sheets
+            .update(cx, |sheets, cx| sheets.ask_to_delete(deleting, cx));
     }
 
     pub(super) fn keep_the_track(&mut self, cx: &mut Context<Self>) {
-        self.deleting = None;
-        cx.notify();
+        self.sheets
+            .update(cx, |sheets, cx| sheets.take_the_deletion(cx));
     }
 
     pub(super) fn delete_the_track(&mut self, cx: &mut Context<Self>) {
@@ -32,7 +32,9 @@ impl RootView {
             title,
             everywhere,
             ..
-        }) = self.deleting.take()
+        }) = self
+            .sheets
+            .update(cx, |sheets, cx| sheets.take_the_deletion(cx))
         else {
             return;
         };

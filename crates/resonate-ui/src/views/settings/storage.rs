@@ -395,8 +395,8 @@ mod tests {
         library
     }
 
-    fn deletion_asked(root: &RootView, _: &gpui::App) -> Option<Deleting> {
-        root.deleting.clone()
+    fn deletion_asked(root: &RootView, cx: &gpui::App) -> Option<Deleting> {
+        root.sheets.read(cx).deleting().cloned()
     }
 
     fn on_the_page(cx: &mut TestAppContext, folder: &Folder) -> Driven {

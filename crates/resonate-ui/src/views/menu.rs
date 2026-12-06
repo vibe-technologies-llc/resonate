@@ -545,8 +545,7 @@ impl RootView {
             return;
         }
         self.attention.moved();
-        self.naming = None;
-        self.adding = None;
+        self.sheets.update(cx, |sheets, cx| sheets.stop_naming(cx));
         self.record = None;
         self.menu
             .update(cx, |opened, cx| opened.open(menu.without_a_last_line(), cx));

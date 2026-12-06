@@ -1,6 +1,9 @@
 use gpui::{App, Context, FocusHandle, WeakFocusHandle, Window};
 
+pub(crate) use self::asked::Sheets;
 use crate::views::root::RootView;
+
+mod asked;
 
 const TAB_STOPS_AT_MOST: usize = 128;
 
@@ -163,6 +166,34 @@ impl Standing {
         self.opener.take().and_then(|opener| opener.upgrade())
     }
 
+    fn changed(
+        &mut self,
+        change: Change,
+        now: Option<Sheet>,
+        focused: Option<FocusHandle>,
+    ) -> Option<FocusHandle> {
+        self.sheet = now;
+        match change {
+            Change::Unchanged => None,
+            Change::Opened => {
+                self.opened(focused);
+                None
+            }
+            Change::Replaced => {
+                self.replaced();
+                None
+            }
+            Change::Closed => self.closed(),
+        }
+    }
+
+    fn welcome_tried(&mut self, landed: bool) -> bool {
+        let tries_again = !landed && self.tried_to_welcome();
+
+        self.welcomed = !tries_again;
+        tries_again
+    }
+
     fn tried_to_welcome(&mut self) -> bool {
         self.tries += 1;
         self.tries <= WELCOMING_TRIES
@@ -171,9 +202,11 @@ impl Standing {
 
 impl RootView {
     pub(crate) fn sheet_in_front(&self, cx: &App) -> Option<Sheet> {
-        if self.deleting.is_some() {
+        let asked = self.sheets.read(cx);
+
+        if asked.deleting().is_some() {
             Some(Sheet::Deleting)
-        } else if self.replacing.is_some() {
+        } else if asked.replacing().is_some() {
             Some(Sheet::Replacing)
         } else if self.social.read(cx).party_offered.is_some() {
             Some(Sheet::Offering)
@@ -185,7 +218,7 @@ impl RootView {
             Some(Sheet::Magnifying)
         } else if self.matching.read(cx).is_open() {
             Some(Sheet::Typing)
-        } else if self.adding.is_some() {
+        } else if asked.adding().is_some() {
             Some(Sheet::Naming)
         } else if self.record.is_some() {
             Some(Sheet::Recording)
@@ -207,7 +240,10 @@ impl RootView {
     }
 
     pub(crate) fn remember_the_opener(&mut self, window: &Window, cx: &mut Context<Self>) {
-        self.sheets.offer(window.focused(cx));
+        let opener = window.focused(cx);
+
+        self.sheets
+            .update(cx, |sheets, _| sheets.standing.offer(opener));
     }
 
     pub(crate) fn keep_the_focus_with_the_sheets(
@@ -218,26 +254,26 @@ impl RootView {
         self.sheet_panels.opening();
 
         let now = self.sheet_in_front(cx);
+        let change = Change::of(self.sheets.read(cx).standing.sheet, now);
+        let focused = window.focused(cx);
 
-        match Change::of(self.sheets.sheet, now) {
-            Change::Unchanged => {}
-            Change::Opened => self.sheets.opened(window.focused(cx)),
-            Change::Replaced => self.sheets.replaced(),
-            Change::Closed => {
-                if let Some(opener) = self.sheets.closed() {
-                    self.return_the_focus_to(&opener, window, cx);
-                } else if self.focus_is_adrift(window, cx) {
-                    window.focus(&self.focus, cx);
-                }
+        let opener = self.sheets.update(cx, |sheets, _| {
+            sheets.standing.changed(change, now, focused)
+        });
+
+        if change == Change::Closed {
+            match opener {
+                Some(opener) => self.return_the_focus_to(&opener, window, cx),
+                None if self.focus_is_adrift(window, cx) => window.focus(&self.focus, cx),
+                None => {}
             }
         }
-        self.sheets.sheet = now;
 
         let Some(sheet) = now else {
             return;
         };
 
-        if self.sheets.welcomed {
+        if self.sheets.read(cx).standing.welcomed {
             return;
         }
         self.welcome_into(sheet, window, cx);
@@ -245,20 +281,20 @@ impl RootView {
 
     fn welcome_into(&mut self, sheet: Sheet, window: &mut Window, cx: &mut Context<Self>) {
         let wanted = match sheet.welcome() {
-            Welcome::Nowhere => {
-                self.sheets.welcomed = true;
-                return;
-            }
+            Welcome::Nowhere => None,
             Welcome::Control(named) => self.controls.handle(named),
             Welcome::Panel(named) => self.sheet_panels.handle(named),
         };
-        match wanted {
-            Some(handle) => {
-                window.focus(&handle, cx);
-                self.sheets.welcomed = true;
-            }
-            None if self.sheets.tried_to_welcome() => cx.notify(),
-            None => self.sheets.welcomed = true,
+        let landed = wanted.is_some() || sheet.welcome() == Welcome::Nowhere;
+
+        if let Some(handle) = wanted {
+            window.focus(&handle, cx);
+        }
+        if self
+            .sheets
+            .update(cx, |sheets, _| sheets.standing.welcome_tried(landed))
+        {
+            cx.notify();
         }
     }
 
@@ -287,8 +323,10 @@ impl RootView {
         }
     }
 
-    pub(crate) fn front_panel(&self) -> Option<FocusHandle> {
+    pub(crate) fn front_panel(&self, cx: &App) -> Option<FocusHandle> {
         self.sheets
+            .read(cx)
+            .standing
             .sheet
             .and_then(Sheet::panel)
             .and_then(|named| self.sheet_panels.handle(named))
@@ -300,7 +338,7 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(panel) = self.front_panel() else {
+        let Some(panel) = self.front_panel(cx) else {
             match forward {
                 true => window.focus_next(cx),
                 false => window.focus_prev(cx),

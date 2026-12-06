@@ -172,7 +172,8 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         self.stop_naming_the_zone(window, cx);
-        self.naming_a_bookmark = Some(id);
+        self.sheets
+            .update(cx, |sheets, cx| sheets.name_a_bookmark(id, cx));
         self.typed.bookmark_name.update(cx, |field, cx| {
             field.set_text(held.unwrap_or_default(), cx);
             field.take_focus_and_select(window, cx);
@@ -181,7 +182,7 @@ impl RootView {
     }
 
     pub(crate) fn bookmark_named(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.naming_a_bookmark else {
+        let Some(id) = self.sheets.read(cx).naming_a_bookmark() else {
             return;
         };
         let name = self.typed.bookmark_name.read(cx).text().trim().to_owned();
@@ -210,7 +211,10 @@ impl RootView {
     }
 
     pub(crate) fn stop_naming_a_bookmark(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.naming_a_bookmark.take().is_none() {
+        if !self
+            .sheets
+            .update(cx, |sheets, cx| sheets.stop_naming_a_bookmark(cx))
+        {
             return;
         }
         self.typed
@@ -617,8 +621,8 @@ mod tests {
         driven.until(|root, cx| !a_bookmark_being_named(root, cx));
     }
 
-    fn a_bookmark_being_named(root: &RootView, _: &gpui::App) -> bool {
-        root.naming_a_bookmark.is_some()
+    fn a_bookmark_being_named(root: &RootView, cx: &gpui::App) -> bool {
+        root.sheets.read(cx).naming_a_bookmark().is_some()
     }
 
     fn held_name(library: &Library, track: TrackId) -> Option<String> {

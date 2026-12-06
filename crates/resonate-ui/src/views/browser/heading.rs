@@ -56,7 +56,11 @@ impl RootView {
             true => library.search().reads(),
             false => Vec::new(),
         };
-        let naming = self.naming.filter(|naming| naming.is_a_search());
+        let naming = self
+            .sheets
+            .read(cx)
+            .naming()
+            .filter(|naming| naming.is_a_search());
         let narrowing = self.narrowing_the_page(cx);
 
         heading
@@ -118,7 +122,11 @@ impl RootView {
     fn library_heading(&self, cx: &mut Context<Self>) -> Div {
         let library = self.library.read(cx);
         let searching = !library.query().is_empty();
-        let naming = self.naming.filter(|naming| naming.is_a_search());
+        let naming = self
+            .sheets
+            .read(cx)
+            .naming()
+            .filter(|naming| naming.is_a_search());
         let adding_to = self.adding_songs_to;
 
         let target = adding_to.and_then(|id| library.saved_playlist(id));

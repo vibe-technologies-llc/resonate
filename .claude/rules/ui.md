@@ -170,6 +170,24 @@ the root's list:
   `step_the_menu`), since an entry's press and a builder act on the root, and reach the entity for its
   part; whether one stands is `RootView::menu_is_open`. The pointer last seen still (`under_the_pointer`)
   stays the root's: it answers whether the window moved under a still pointer, for the hints.
+- `Sheets` (`views/sheets/asked.rs`, `RootView::sheets`): what the sheets asking the listener
+  something hold, and which sheet stands. The deletion asked about (`Deleting`), the lossy songs'
+  sheet (`ReplacingSheet`) with its rows' scroll and the pass asking the services
+  (`Sheets::look_for_lossless_copies`, which holds the library as `ContextMenu` does), the playlist
+  being named (`Naming`) and the rows the picker holds (`Held`) with the picker's scroll, one at a
+  time since both are named in `Typed::name`, and the bookmark being named; and the `Standing` of the
+  sheet in front (the one standing last frame, its opener, whether the focus was welcomed in), which
+  `RootView::keep_the_focus_with_the_sheets` updates each frame without a notify. The root observes
+  it. Asking and answering stay the root's (`ask_to_delete`, `delete_the_track`, `open_replacing`,
+  `replace_the_ticked_songs`, `hold_for_a_playlist`, `name_a_playlist`, `name_given`, `stop_naming`,
+  `name_a_bookmark`, `bookmark_named`), since each closes the menu, reaches the orders, the library or
+  the focus, and they update the entity for its part; the lossy songs' read is still spawned by the
+  root, since it is dropped where `RootView::attention` moved (`Sheets::awaits_the_lossy_songs_of`).
+  Which sheet stands in front is still `RootView::sheet_in_front`, which asks every entity. Two
+  things stay the root's: `adding_songs_to`, the tracks pane's mode of adding songs to a playlist,
+  which `set_pane` ends and the search and the track rows read, is the navigation's and asks
+  nothing; and the name fields stay in `Typed` with the subscriptions their enter speaks through,
+  since `RootView::text_fields` lists them and `name_given` and `bookmark_named` act on the root.
 - `Social` (`views/social.rs`): the Wrapped deck and the task reading it, the sharing sheet and the
   task reading its shares, the lists shared (`Social::shared_as`, which the playlists pane marks
   from), and the party and list offers. Its sheets' handlers stay the root's, since they toast,
@@ -201,7 +219,9 @@ The root still draws them (`RootView::party_pane`, `RootView::inspector`, `RootV
 `RootView::missing_pane`, `RootView::statistics_pane`, `RootView::suggestions_pane`,
 `RootView::settings`, `RootView::matching_sheet`, `RootView::downloads_over_the_app`,
 `RootView::wrapped_sheet`, `RootView::sharing_sheet`, `RootView::party_offer_sheet`,
-`RootView::list_offer_sheet`, `RootView::zone_switcher`, `RootView::menu_over_the_app`):
+`RootView::list_offer_sheet`, `RootView::zone_switcher`, `RootView::menu_over_the_app`,
+`RootView::deletion_sheet`, `RootView::replacing_sheet`, `RootView::playlist_picker`,
+`RootView::bookmark_naming_field`):
 every control of a pane goes into the root's focus ring (`Controls`, `in_the_pane_ring`) and a press
 may reach the root's navigation, so a press that changes only the pane's own state updates its entity
 (`this.party.update(…)`). A `Field` such an entity holds is still listed by `RootView::text_fields`,
@@ -1437,7 +1457,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   window draws on one thread, and a test's flag is its own)
   written once a frame by `RootView::render` (`hints_are_wanted`); where it says no, no builder is
   attached, which gpui reads as an instruction to drop a live tooltip. No while a slider is grabbed, an
-  equaliser band held, the picker (`adding`), a magnified cover, a record or a deletion prompt is up, a
+  equaliser band held, the picker (`Sheets::adding`), a magnified cover, a record or a deletion prompt is up, a
   row is dragged, the pointer is outside the window, and for the one frame in which what lies under an
   unmoved pointer did move: `RootView::laid_out` stamps pane, settings category, queue revision, the
   listings, playlist count and landing scroll offset, and `UnderThePointer::moved_since` weighs it
@@ -1583,7 +1603,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - **Static text and landmarks.** `Spoken::headed(level, label)` (a heading), `read_plainly` (text a
     reader can land on) and `dialog` (`Role::Dialog`) join the builders, no-ops while nobody listens.
   - **A sheet is a dialog with its own focus** (`views/sheets.rs`): the delete sheet, Listen sheet,
-    playlist picker, magnifier, record card and the party offer (*Join this listening party?*, landing on *Cancel*, `party.md`) and the list offer (*Join a playlist on another server?*, the same, `shared-playlists.md`) name a `Sheet`; opening one remembers the opener and
+    playlist picker, magnifier, record card and the party offer (*Join this listening party?*, landing on *Cancel*, `party.md`) and the list offer (*Join a playlist on another server?*, the same, `shared-playlists.md`) name a `Sheet`; opening one remembers the opener (in the `Standing` the `Sheets` entity holds) and
     lands focus on the safe control (Cancel for a deletion, no key confirms), Tab steps inside it
     (`step_the_focus`), and closing returns focus to the opener.
   - **A click has a name and a tab stop.** `views/audit.rs` scans `views/` for `.on_click(` sites that
@@ -1763,7 +1783,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   queued, else inserted next and skipped to; a bookmark seeks to its place), *Name a bookmark* and
   *Forget a bookmark* (`a_bookmark_kept_from_what_plays_is_listed_beside_it_and_forgotten_from_there`).
   **A bookmark is named in the header's own field**: *Name a bookmark* lists the bookmarks, and one
-  chosen sets `RootView::naming_a_bookmark` and draws `Typed::bookmark_name` (selected, holding the
+  chosen sets `Sheets::naming_a_bookmark` and draws `Typed::bookmark_name` (selected, holding the
   name it has) in the zone switcher's place, as `name_the_zone` does; Enter keeps it
   (`Library::rename_bookmark` off the UI thread, a blank name clearing it back to the time alone,
   the next menu reading the marks again), Escape or a press outside stops without keeping
@@ -2614,7 +2634,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   row ticks every tickable row or, all ticked, unticks them. A note in `muted` says each version is
   kept beside its song and plays in its place, nothing deleted, the song's *Versions* turning it
   back, in place of a confirmation.
-  *Check availability* (`look-for-lossless-copies`, `RootView::look_for_lossless_copies`) runs
+  *Check availability* (`look-for-lossless-copies`, `Sheets::look_for_lossless_copies`) runs
   `Library::look_for_replacements` on the background executor over
   `LibraryModel::providers_to_look_through` (greyed with no service to ask or no row to ask about),
   each answer arriving over a channel: a row asked about says *checking…*, then *found lossless on
@@ -2839,7 +2859,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   Rows enter one via `RootView::hold_for_a_playlist` (picker: a queue row's + and the queue's *Save as
   a playlist*); index/opened-playlist + enter track-browsing mode for the target, a track row's + adds
   directly, *Done*/Escape returns. The picker's listing rides the snapshot (`Library::playlist_lists`:
-  unnarrowed, list-playlists only), so it reads nothing on its opening frame and `adding` carries the
+  unnarrowed, list-playlists only), so it reads nothing on its opening frame and `Sheets::adding` carries the
   `Held` alone. `Offered` steps over the source playlist by position, so `uniform_list` draws
   `theme::PICKER_ROWS` (9) with no per-frame copy. `RootView::show_playlist` opens one with the
   `UniformListScrollHandle` `left_at` holds for its id; `set_query` installs a fresh handle when a

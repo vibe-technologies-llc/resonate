@@ -4,14 +4,13 @@ use std::sync::{
 };
 
 use ahash::AHashSet;
-use futures_channel::mpsc::unbounded;
 use gpui::{Context, Div, SharedString, Stateful, div, prelude::*, px, rgb};
 use resonate_core::{PlaylistId, TrackId};
-use resonate_library::{Looked, LookingFor, Replaceable};
+use resonate_library::{Looked, Replaceable};
 
 use crate::{
     icons::Icon,
-    motion, theme, toast,
+    motion, theme,
     views::{
         hint::Names as _,
         kit,
@@ -57,7 +56,7 @@ impl ReplacingSheet {
         self.rows = Some(rows);
     }
 
-    fn lookable_rows(&self) -> Vec<Replaceable> {
+    pub(crate) fn lookable_rows(&self) -> Vec<Replaceable> {
         self.rows
             .iter()
             .flatten()
@@ -77,7 +76,7 @@ impl ReplacingSheet {
         self.stop.is_some()
     }
 
-    fn begin_looking(&mut self, stop: Arc<AtomicBool>, rows: &[Replaceable]) {
+    pub(crate) fn begin_looking(&mut self, stop: Arc<AtomicBool>, rows: &[Replaceable]) {
         self.looking = rows.iter().map(|row| row.track.id).collect();
         self.stop = Some(stop);
     }
@@ -89,13 +88,13 @@ impl ReplacingSheet {
         self.looking.clear();
     }
 
-    fn looks_with(&self, stop: &Arc<AtomicBool>) -> bool {
+    pub(crate) fn looks_with(&self, stop: &Arc<AtomicBool>) -> bool {
         self.stop
             .as_ref()
             .is_some_and(|held| Arc::ptr_eq(held, stop))
     }
 
-    fn done_looking(&mut self) {
+    pub(crate) fn done_looking(&mut self) {
         self.stop = None;
         self.looking.clear();
     }
@@ -203,14 +202,9 @@ impl RootView {
         let unshelved = shelved.is_none();
         let catalog = model.catalog();
 
-        if let Some(earlier) = self.replacing.as_mut() {
-            earlier.stop_looking();
-        }
-        self.replacing = Some(ReplacingSheet::asking(
-            playlist,
-            shelved.unwrap_or_default(),
-        ));
-        cx.notify();
+        self.sheets.update(cx, |sheets, cx| {
+            sheets.ask_to_replace(playlist, shelved.unwrap_or_default(), cx);
+        });
 
         let reading = cx.background_executor().spawn(async move {
             let named = unshelved
@@ -237,168 +231,53 @@ impl RootView {
         named: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let still_asked = self.attention == pressed
-            && self
-                .replacing
-                .as_ref()
-                .is_some_and(|sheet| sheet.playlist == playlist && sheet.rows.is_none());
+        let still_asked =
+            self.attention == pressed && self.sheets.read(cx).awaits_the_lossy_songs_of(playlist);
 
-        if !still_asked {
-            return;
+        if still_asked {
+            self.sheets.update(cx, |sheets, cx| {
+                sheets.the_lossy_songs_read(read, named, cx)
+            });
         }
-        match read {
-            Ok(rows) => {
-                if let Some(sheet) = self.replacing.as_mut() {
-                    sheet.arrived(rows);
-                    if let Some(name) = named {
-                        sheet.name = name;
-                    }
-                }
-            }
-            Err(error) => {
-                tracing::warn!(%error, "the lossy songs of a playlist could not be read");
-                self.replacing = None;
-                toast::tell(
-                    toast::could_not(words::root::read_that_playlist(), &error),
-                    cx,
-                );
-            }
-        }
-        cx.notify();
     }
 
     pub(crate) fn keep_the_lossy_songs(&mut self, cx: &mut Context<Self>) {
-        if let Some(mut sheet) = self.replacing.take() {
-            sheet.stop_looking();
-        }
-        cx.notify();
+        self.sheets
+            .update(cx, |sheets, cx| sheets.keep_the_lossy_songs(cx));
     }
 
     fn replace_the_ticked_songs(&mut self, cx: &mut Context<Self>) {
-        let Some(mut sheet) = self.replacing.take() else {
+        let Some(chosen) = self
+            .sheets
+            .update(cx, |sheets, cx| sheets.take_the_ticked_songs(cx))
+        else {
             return;
         };
 
-        sheet.stop_looking();
-
-        let chosen = sheet.ticked_rows();
-
-        cx.notify();
         self.library
             .update(cx, |library, cx| library.replace_lossy_songs(chosen, cx));
     }
 
-    pub(crate) fn look_for_lossless_copies(&mut self, cx: &mut Context<Self>) {
-        if let Some(sheet) = self.replacing.as_mut().filter(|sheet| sheet.is_looking()) {
-            sheet.stop_looking();
-            cx.notify();
-            return;
-        }
-
-        let model = self.library.read(cx);
-        let Some(providers) = model.providers_to_look_through(cx) else {
-            return;
-        };
-        let catalog = model.catalog();
-        let Some(sheet) = self.replacing.as_mut() else {
-            return;
-        };
-        let rows = sheet.lookable_rows();
-
-        if rows.is_empty() {
-            return;
-        }
-
-        let stop = Arc::new(AtomicBool::new(false));
-
-        sheet.begin_looking(Arc::clone(&stop), &rows);
-        cx.notify();
-
-        let (told, mut heard) = unbounded::<(TrackId, Looked)>();
-        let stopped = Arc::clone(&stop);
-
-        cx.spawn(async move |this, cx| {
-            let looking = cx.background_executor().spawn(async move {
-                let cancelled = || stopped.load(Ordering::Acquire);
-                let tell = |track, looked| {
-                    let _ = told.unbounded_send((track, looked));
-                };
-                catalog.look_for_replacements(
-                    &providers,
-                    &rows,
-                    &LookingFor {
-                        cancelled: &cancelled,
-                        told: &tell,
-                    },
-                )
-            });
-
-            while let Ok(first) = heard.recv().await {
-                let mut landed = vec![first];
-
-                while let Ok(more) = heard.try_recv() {
-                    landed.push(more);
-                }
-
-                let heard_by = this.update(cx, |this, cx| {
-                    let Some(sheet) = this
-                        .replacing
-                        .as_mut()
-                        .filter(|sheet| sheet.looks_with(&stop))
-                    else {
-                        return;
-                    };
-
-                    for (track, looked) in landed {
-                        sheet.told(track, looked);
-                    }
-                    cx.notify();
-                });
-                if heard_by.is_err() {
-                    return;
-                }
-            }
-
-            let looked = looking.await;
-            let _ = this.update(cx, |this, cx| {
-                if let Err(error) = &looked {
-                    tracing::warn!(%error, "the services could not be asked for lossless copies");
-                    toast::tell(
-                        toast::could_not(words::replacing::ask_the_services(), error),
-                        cx,
-                    );
-                }
-                if let Some(sheet) = this
-                    .replacing
-                    .as_mut()
-                    .filter(|sheet| sheet.looks_with(&stop))
-                {
-                    sheet.done_looking();
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
+    fn look_for_lossless_copies(&mut self, cx: &mut Context<Self>) {
+        self.sheets
+            .update(cx, |sheets, cx| sheets.look_for_lossless_copies(cx));
     }
 
     fn tick_a_lossy_song(&mut self, track: TrackId, cx: &mut Context<Self>) {
-        if let Some(sheet) = self.replacing.as_mut() {
-            sheet.tick(track);
-            cx.notify();
-        }
+        self.sheets
+            .update(cx, |sheets, cx| sheets.tick_a_lossy_song(track, cx));
     }
 
     fn tick_every_lossy_song(&mut self, cx: &mut Context<Self>) {
-        if let Some(sheet) = self.replacing.as_mut() {
-            sheet.tick_all();
-            cx.notify();
-        }
+        self.sheets
+            .update(cx, |sheets, cx| sheets.tick_every_lossy_song(cx));
     }
 
     pub(crate) fn replacing_sheet(&self, cx: &mut Context<Self>) -> Div {
-        let Some(sheet) = self.replacing.as_ref() else {
+        let Some(sheet) = self.sheets.read(cx).replacing().cloned() else {
             return div();
         };
+        let sheet = &sheet;
         let heading = match sheet.name.as_str() {
             "" => words::replacing::heading_unnamed().to_owned(),
             name => words::replacing::heading(name),
@@ -553,6 +432,7 @@ impl RootView {
             Some([]) => return said(words::replacing::nothing_lossy()),
             Some(rows) => rows,
         };
+        let scroll = self.sheets.read(cx).replacing_rows().clone();
 
         let listed = rows.iter().fold(
             div()
@@ -562,13 +442,13 @@ impl RootView {
                 .gap_0p5()
                 .max_h(px(ROWS_SHOWN_AT_MOST))
                 .overflow_y_scroll()
-                .track_scroll(&self.window_scrolls.replacing),
+                .track_scroll(&scroll),
             |listed, row| listed.child(self.replacing_row(row, sheet, cx)),
         );
-        div().relative().child(listed).child(
-            Scrollbars::of(cx)
-                .vertical("replacing-scrollbar", self.window_scrolls.replacing.clone()),
-        )
+        div()
+            .relative()
+            .child(listed)
+            .child(Scrollbars::of(cx).vertical("replacing-scrollbar", scroll))
     }
 
     fn replacing_row(

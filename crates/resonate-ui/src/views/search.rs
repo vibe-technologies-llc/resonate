@@ -906,7 +906,11 @@ impl RootView {
         let library = self.library.read(cx);
         let query = library.query().to_owned();
         let reads = library.search().reads();
-        let naming = self.naming.filter(|naming| naming.is_a_search());
+        let naming = self
+            .sheets
+            .read(cx)
+            .naming()
+            .filter(|naming| naming.is_a_search());
 
         let meant = library.meant().map(|meant| {
             words::search::ReadAs {

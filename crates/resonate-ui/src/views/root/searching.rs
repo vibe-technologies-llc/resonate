@@ -262,7 +262,10 @@ impl RootView {
             self.leave_the_matching(window, cx);
             return;
         }
-        if self.naming.is_some() || self.adding.is_some() {
+
+        let asked = self.sheets.read(cx);
+
+        if asked.naming().is_some() || asked.adding().is_some() {
             self.stop_naming(window, cx);
             return;
         }

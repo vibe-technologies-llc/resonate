@@ -455,7 +455,11 @@ impl RootView {
     }
 
     fn playlists_heading(&self, any_saved: bool, cx: &mut Context<Self>) -> Div {
-        let naming = self.naming.filter(|naming| !naming.is_a_search());
+        let naming = self
+            .sheets
+            .read(cx)
+            .naming()
+            .filter(|naming| !naming.is_a_search());
         let library = self.library.read(cx);
         let reads = library.search().reads();
         let undoable = library.undoable();
@@ -798,7 +802,11 @@ impl RootView {
         let named = library.opened_playlist().cloned();
         let narrowed = library.narrowing().is_some();
         let reads = library.search().reads();
-        let naming = self.naming.filter(|naming| !naming.is_a_search());
+        let naming = self
+            .sheets
+            .read(cx)
+            .naming()
+            .filter(|naming| !naming.is_a_search());
 
         let rows = named
             .as_ref()
@@ -1492,6 +1500,7 @@ impl RootView {
         let asked = holding.asked_as();
         let offered = Offered::beside(self.library.read(cx).lists(), holding.taken_from);
         let shown = offered.len().min(theme::PICKER_ROWS);
+        let picker_rows = self.sheets.read(cx).picker_rows().clone();
 
         let rows = uniform_list(
             "picker-rows",
@@ -1506,7 +1515,7 @@ impl RootView {
                     .collect()
             }),
         )
-        .track_scroll(&self.window_scrolls.picker_rows)
+        .track_scroll(&picker_rows)
         .w_full()
         .h(theme::width(theme::row_height() * shown as f32));
 
@@ -1544,10 +1553,10 @@ impl RootView {
                                     .w_full()
                                     .h(theme::width(theme::row_height() * shown as f32))
                                     .child(rows)
-                                    .child(Scrollbars::of(cx).vertical(
-                                        "playlist-picker-scrollbar",
-                                        self.window_scrolls.picker_rows.clone(),
-                                    )),
+                                    .child(
+                                        Scrollbars::of(cx)
+                                            .vertical("playlist-picker-scrollbar", picker_rows),
+                                    ),
                             ),
                     )
                 })
@@ -2532,7 +2541,10 @@ fn picked(root: &RootView, playlist: &Playlist, cx: &mut Context<RootView>) -> A
     root.in_the_pane_ring(
         line,
         move |this, window, cx| {
-            let Some(holding) = this.adding.take() else {
+            let Some(holding) = this
+                .sheets
+                .update(cx, |sheets, cx| sheets.take_the_rows_held(cx))
+            else {
                 return;
             };
 

@@ -6,7 +6,7 @@ use std::{
     time::SystemTime,
 };
 
-use gpui::{Context, ScrollHandle, Task, UniformListScrollHandle, Window, prelude::*, px};
+use gpui::{Context, ScrollHandle, Task, Window, prelude::*, px};
 use resonate_core::ZoneId;
 use resonate_engine::{Command, Watched};
 use resonate_library::{Direction, RowOrder, SortOrder, is_a_followed_link};
@@ -48,7 +48,7 @@ use crate::{
         search::SearchShows,
         served::ServicesPane,
         settings::{Category, Entered, Left, SettingsFields, SettingsPane},
-        sheets::{self},
+        sheets::Sheets,
         slider::Rail,
         social::Social,
         statistics::StatisticsPane,
@@ -342,6 +342,10 @@ impl RootView {
         })
         .detach();
 
+        let sheets = cx.new(|_| Sheets::new(library.clone()));
+
+        cx.observe(&sheets, |_, _, cx| cx.notify()).detach();
+
         let matching = cx.new(|cx| MatchSheet::new(library.clone(), focus.clone(), window, cx));
 
         cx.observe(&matching, |_, _, cx| cx.notify()).detach();
@@ -370,15 +374,11 @@ impl RootView {
             listening_view: cx.new(|_| ListeningView::default()),
             shortcuts_open: false,
             downloads_panel: cx.new(|_| DownloadsPanel::default()),
-            deleting: None,
-            replacing: None,
             matching,
             attention: Serial::default(),
             settings_written: SettingsWriter::over(settings),
             pane,
             behind_queue: Pane::default(),
-            naming: None,
-            adding: None,
             adding_songs_to: None,
             finding_holds_the_caret: false,
             server,
@@ -386,12 +386,11 @@ impl RootView {
             controls: Controls::default(),
             standing_controls: Controls::default(),
             sheet_panels: Controls::default(),
-            sheets: sheets::Standing::default(),
+            sheets,
             announced: announcing::Announcer::default(),
             announcing_again: None,
             earlier_plays_asked: false,
             zones,
-            naming_a_bookmark: None,
             came_from: Vec::new(),
             goes_forward: Vec::new(),
             titled: None,
@@ -415,8 +414,6 @@ impl RootView {
             window_scrolls: WindowScrolls {
                 sidebar: ScrollHandle::new(),
                 heard_earlier: ScrollHandle::new(),
-                replacing: ScrollHandle::new(),
-                picker_rows: UniformListScrollHandle::default(),
             },
             rooms: Rooms {
                 grid_width: Rc::default(),

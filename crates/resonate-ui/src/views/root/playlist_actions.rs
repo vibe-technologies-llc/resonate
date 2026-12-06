@@ -220,9 +220,9 @@ impl RootView {
         if holding.rows.is_empty() {
             return;
         }
-        self.naming = None;
         self.change_the_orders(cx, |orders| orders.ordering = None);
-        self.adding = Some(holding);
+        self.sheets
+            .update(cx, |sheets, cx| sheets.hold_for_a_playlist(holding, cx));
         self.typed.name.update(cx, |name, cx| {
             name.clear(cx);
             name.take_focus(window, cx);
@@ -236,9 +236,9 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.adding = None;
         self.change_the_orders(cx, |orders| orders.ordering = None);
-        self.naming = Some(naming);
+        self.sheets
+            .update(cx, |sheets, cx| sheets.name_a_playlist(naming, cx));
 
         let found = naming
             .playlist()
@@ -289,9 +289,7 @@ impl RootView {
         at: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        self.naming = None;
-        self.adding = None;
-
+        self.sheets.update(cx, |sheets, cx| sheets.stop_naming(cx));
         self.read_the_kept_order(Some(playlist), cx);
         self.order_a_listing(Ordered::Rows(playlist), at, cx);
     }
@@ -395,8 +393,7 @@ impl RootView {
     }
 
     pub(crate) fn stop_naming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.naming = None;
-        self.adding = None;
+        self.sheets.update(cx, |sheets, cx| sheets.stop_naming(cx));
         self.typed.name.update(cx, |name, cx| name.clear(cx));
         window.focus(&self.focus, cx);
         cx.notify();
@@ -409,7 +406,11 @@ impl RootView {
             return;
         }
 
-        match (self.naming, self.adding.take()) {
+        let (naming, adding) = self.sheets.update(cx, |sheets, cx| {
+            (sheets.naming(), sheets.take_the_rows_held(cx))
+        });
+
+        match (naming, adding) {
             (_, Some(holding)) => self.library.update(cx, |library, cx| {
                 library.create_playlist(given, holding.rows.to_vec(), cx);
             }),

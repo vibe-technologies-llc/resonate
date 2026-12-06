@@ -3861,8 +3861,8 @@ mod tests {
         assert_eq!(queued, every);
     }
 
-    fn a_playlist_picked_for(root: &RootView, _: &gpui::App) -> bool {
-        root.adding.is_some()
+    fn a_playlist_picked_for(root: &RootView, cx: &gpui::App) -> bool {
+        root.sheets.read(cx).adding().is_some()
     }
 
     #[gpui::test]
@@ -5313,9 +5313,10 @@ mod tests {
     }
 
     fn deleting_asked_about(driven: &mut Driven) -> Option<Vec<TrackId>> {
-        driven.read(|root, _| {
-            root.deleting
-                .as_ref()
+        driven.read(|root, cx| {
+            root.sheets
+                .read(cx)
+                .deleting()
                 .map(|deleting| deleting.tracks.clone())
         })
     }

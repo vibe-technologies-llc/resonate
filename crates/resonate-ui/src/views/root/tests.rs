@@ -2392,25 +2392,25 @@ mod driven {
 
     fn the_lossy_songs_sheet<'a>(
         root: &'a RootView,
-        _: &'a gpui::App,
+        cx: &'a gpui::App,
     ) -> Option<&'a ReplacingSheet> {
-        root.replacing.as_ref()
+        root.sheets.read(cx).replacing()
     }
 
-    fn the_front_panel(root: &RootView, _: &gpui::App) -> Option<gpui::FocusHandle> {
-        root.front_panel()
+    fn the_front_panel(root: &RootView, cx: &gpui::App) -> Option<gpui::FocusHandle> {
+        root.front_panel(cx)
     }
 
-    fn deletion_asked(root: &RootView, _: &gpui::App) -> bool {
-        root.deleting.is_some()
+    fn deletion_asked(root: &RootView, cx: &gpui::App) -> bool {
+        root.sheets.read(cx).deleting().is_some()
     }
 
-    fn playlist_being_named(root: &RootView, _: &gpui::App) -> Option<Naming> {
-        root.naming
+    fn playlist_being_named(root: &RootView, cx: &gpui::App) -> Option<Naming> {
+        root.sheets.read(cx).naming()
     }
 
-    fn rows_held_for_a_playlist(root: &RootView, _: &gpui::App) -> Option<usize> {
-        root.adding.as_ref().map(|held| held.rows.len())
+    fn rows_held_for_a_playlist(root: &RootView, cx: &gpui::App) -> Option<usize> {
+        root.sheets.read(cx).adding().map(|held| held.rows.len())
     }
 
     fn name_typed(root: &RootView, cx: &gpui::App) -> String {

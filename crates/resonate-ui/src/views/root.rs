@@ -35,16 +35,15 @@ use futures_channel::oneshot;
 use gpui::{
     AnyElement, App, Context, Div, DragMoveEvent, Entity, ExternalPaths, FocusHandle, Focusable,
     KeyDownEvent, MouseButton, MouseDownEvent, NavigationDirection, ObjectFit, Pixels, Point,
-    Render, ScrollHandle, SharedString, Task, UniformListScrollHandle, Window, div, img,
-    prelude::*, px, rgb,
+    Render, ScrollHandle, SharedString, Task, Window, div, img, prelude::*, px, rgb,
 };
 use resonate_core::{
     AlbumId, ArtistsDrawn, MediaLocation, PlaylistId, QueueStamp, TrackId, Volume, ZoneId,
 };
 use resonate_engine::{Command, Placement, PlayerState, RepeatMode};
 use resonate_library::{
-    BookmarkId, Cut, Direction, Library, PlaylistEntry, PlaylistOrder, RowOrder, SortOrder,
-    TokenHeld, Track, TrackQuery,
+    Cut, Direction, Library, PlaylistEntry, PlaylistOrder, RowOrder, SortOrder, TokenHeld, Track,
+    TrackQuery,
 };
 
 use self::downloading::DownloadsPanel;
@@ -94,14 +93,13 @@ use crate::{
         missing::MissingPane,
         part::Parts,
         party::PartyPane,
-        playlists::{Held, Naming, PlaylistsDrawn},
+        playlists::PlaylistsDrawn,
         queue::QueuePane,
         reorder::{Creeping, Reach, Step},
-        replacing::ReplacingSheet,
         search::SearchShows,
         served::ServicesPane,
         settings::{HeldBand, Plotted, SettingsFields, SettingsPane},
-        sheets::{self},
+        sheets::Sheets,
         slider::{Grab, Rail},
         social::Social,
         spoken::{self},
@@ -530,8 +528,6 @@ impl Pane {
 pub(crate) struct WindowScrolls {
     pub(crate) sidebar: ScrollHandle,
     pub(crate) heard_earlier: ScrollHandle,
-    pub(crate) replacing: ScrollHandle,
-    pub(crate) picker_rows: UniformListScrollHandle,
 }
 
 pub(crate) struct Rooms {
@@ -624,15 +620,11 @@ pub struct RootView {
     pub(crate) listening_view: Entity<ListeningView>,
     pub(crate) shortcuts_open: bool,
     pub(crate) downloads_panel: Entity<DownloadsPanel>,
-    pub(crate) deleting: Option<Deleting>,
-    pub(crate) replacing: Option<ReplacingSheet>,
     pub(crate) matching: Entity<MatchSheet>,
     pub(crate) attention: Serial,
     pub(crate) settings_written: SettingsWriter,
     pub(crate) pane: Pane,
     behind_queue: Pane,
-    pub(crate) naming: Option<Naming>,
-    pub(crate) adding: Option<Held>,
     pub(crate) adding_songs_to: Option<PlaylistId>,
     pub(crate) finding_holds_the_caret: bool,
     pub(crate) server: Entity<ServerModel>,
@@ -640,7 +632,7 @@ pub struct RootView {
     pub(crate) controls: Controls,
     pub(crate) standing_controls: Controls,
     pub(crate) sheet_panels: Controls,
-    pub(crate) sheets: sheets::Standing,
+    pub(crate) sheets: Entity<Sheets>,
     pub(crate) announced: announcing::Announcer,
     pub(crate) announcing_again: announcing::Waking,
     pub(crate) earlier_plays_asked: bool,
@@ -656,7 +648,6 @@ pub struct RootView {
     pub(crate) creeping_on: Task<()>,
     listing_whole: Task<()>,
     pub(crate) zones: Entity<ZoneSwitcher>,
-    pub(crate) naming_a_bookmark: Option<BookmarkId>,
     pub(crate) magnified: Option<Magnified>,
     pointer_inside: bool,
     drawn_at: SystemTime,
@@ -1041,7 +1032,7 @@ impl Render for RootView {
                 ParentElement::child,
             )
             .when_some(self.record_over_the_app(cx), ParentElement::child)
-            .when_some(self.adding.clone(), |app, holding| {
+            .when_some(self.sheets.read(cx).adding().cloned(), |app, holding| {
                 app.child(self.playlist_picker(&holding, cx))
             })
             .when_some(self.magnified.clone(), |app, magnified| {
@@ -1110,14 +1101,14 @@ impl Render for RootView {
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when(self.replacing.is_some(), |app| {
+            .when(self.sheets.read(cx).replacing().is_some(), |app| {
                 app.child(motion::faded_in(
                     self.replacing_sheet(cx),
                     "replacing-scrim",
                     motion::ARRIVES_OVER,
                 ))
             })
-            .when_some(self.deleting.clone(), |app, deleting| {
+            .when_some(self.sheets.read(cx).deleting().cloned(), |app, deleting| {
                 app.child(motion::faded_in(
                     self.deletion_sheet(&deleting, cx),
                     "delete-scrim",
