@@ -81,6 +81,10 @@ bumped per change for animation keys; drops the leaving once `HANDS_OVER` is out
   as a skip does; nothing else moves.
 - **Signal path held between songs**: the engine publishes no current track while the next row
   opens; dropping the path then made the centred title and by-line fall half a line and rise again.
+- **The first song arrives from idle**: with no song resolved before (a first queue, or one after a
+  stop) the opening row draws the idle panel, so the song hands over from the idle words rather than
+  from *Nothing playing* drawn as a song with its button and colour
+  (`a_queues_first_song_opening_leaves_the_panel_idle_and_arrives_as_from_idle`).
 
 ## The phones
 

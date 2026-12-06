@@ -1816,7 +1816,14 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - **A skip never blanks the panel.** While the next row opens the engine publishes no current track
     (`Buffering`, or `Paused`: `between_songs`): `RootView::playing` answers the song last resolved,
     `name_the_window` keeps its title, `held_through_a_change` draws the last cover
-    (`RootView::shown_cover`) up to `COVER_HELD_FOR`, `held_signal` holds the signal path. **The last
+    (`RootView::shown_cover`) up to `COVER_HELD_FOR`, `held_signal` holds the signal path. **Only a
+    song resolved before is held**: `RootView::shows_nothing` is the one idle test (the panel, the
+    window's title, the signal path and the listening view), true with no current track unless
+    `held_between_songs` has a song to hold, and `playing` forgets the last song once the panel
+    reads idle, so a queue's first song opening, from nothing or after a stop, draws the panel idle
+    and arrives as from idle
+    (`a_queues_first_song_opening_leaves_the_panel_idle_and_arrives_as_from_idle`,
+    `a_song_opening_after_another_holds_the_last_and_after_a_stop_opens_idle`). **The last
     cover is held only while the next song's picture is still unknown**: once the caches hold it as
     absent (`RootView::is_pictureless`: `cover_is_absent`, `art_is_absent`, both `Recent::peek`) the
     held cover is let go at once and the disc crossfades in, not after `COVER_HELD_FOR`.

@@ -32,10 +32,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Lyrics
 
 ## Window
-- [S · 0.21.0] While a queue's first song opens, the now-playing panel draws *Nothing playing* as a
-  song's words: between songs with nothing resolved before, `playing` answers `nothing_playing`, yet
-  `between_songs` keeps the panel from reading as idle, so for that moment the title line carries the
-  listening view's button and a song's colour, and the panel then hands over from it as from a song
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked

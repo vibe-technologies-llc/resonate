@@ -137,7 +137,7 @@ pub(crate) struct ShownCover {
 
 const COVER_HELD_FOR: Duration = Duration::from_millis(400);
 
-pub(crate) fn between_songs(state: &PlayerState) -> bool {
+fn between_songs(state: &PlayerState) -> bool {
     state.current.is_none()
         && matches!(
             state.playback,
@@ -702,8 +702,8 @@ impl RootView {
         let now = Instant::now();
 
         let cover = self.now_playing_cover(&playing.cover, now, cx);
-        let idle = state.current.is_none() && !between_songs(state);
-        let signal = self.held_signal(state);
+        let idle = self.shows_nothing(state);
+        let signal = self.held_signal(state, idle);
         let (serial, leaving) = {
             let mut handovers = self.handovers.borrow_mut();
 
@@ -800,7 +800,7 @@ impl RootView {
             ))
     }
 
-    fn held_signal(&self, state: &PlayerState) -> Option<Signal> {
+    fn held_signal(&self, state: &PlayerState, idle: bool) -> Option<Signal> {
         let mut handovers = self.handovers.borrow_mut();
 
         match state.current {
@@ -809,8 +809,8 @@ impl RootView {
                     source: Some(track.source),
                 });
             }
-            None if between_songs(state) => {}
-            None => handovers.signal = None,
+            None if idle => handovers.signal = None,
+            None => {}
         }
 
         handovers.signal
@@ -1254,17 +1254,12 @@ impl RootView {
         let model = self.player.read(cx);
         let state = model.state().clone();
 
-        if between_songs(&state) {
-            return;
-        }
-
         let digest = model.digest();
-        let title = match state.current {
-            Some(_) => {
-                let playing = self.playing(&state, digest.as_deref(), cx);
-                titled_by(&playing.title, &playing.artist)
-            }
-            None => SharedString::new_static(crate::app::WINDOW_TITLE),
+        let title = if self.shows_nothing(&state) {
+            SharedString::new_static(crate::app::WINDOW_TITLE)
+        } else {
+            let playing = self.playing(&state, digest.as_deref(), cx);
+            titled_by(&playing.title, &playing.artist)
         };
         if self.titled.as_ref() != Some(&title) {
             window.set_window_title(&title);
@@ -1279,10 +1274,11 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> Rc<Playing> {
         let Some(current) = state.current else {
-            if between_songs(state)
-                && let Some(held) = self.resolved.borrow().as_ref()
-            {
-                return Rc::clone(&held.playing);
+            if let Some(held) = self.held_between_songs(state) {
+                return held;
+            }
+            if !between_songs(state) {
+                self.resolved.take();
             }
             return Rc::new(nothing_playing());
         };
@@ -1321,6 +1317,20 @@ impl RootView {
         });
 
         playing
+    }
+
+    pub(crate) fn shows_nothing(&self, state: &PlayerState) -> bool {
+        state.current.is_none() && self.held_between_songs(state).is_none()
+    }
+
+    fn held_between_songs(&self, state: &PlayerState) -> Option<Rc<Playing>> {
+        if !between_songs(state) {
+            return None;
+        }
+        self.resolved
+            .borrow()
+            .as_ref()
+            .map(|held| Rc::clone(&held.playing))
     }
 
     fn named_stamp(&self, state: &PlayerState, cx: &mut Context<Self>) -> Option<u64> {
@@ -2113,6 +2123,8 @@ pub(crate) fn copied_on_a_right_click(named: Stateful<Div>, name: SharedString) 
 #[cfg(test)]
 mod tests {
     use gpui::TestAppContext;
+    use resonate_core::{ChannelLayout, SampleFormat};
+    use resonate_engine::TrackState;
     use resonate_library::Library;
 
     use super::*;
@@ -2202,6 +2214,114 @@ mod tests {
         assert_eq!(
             spoken[5].as_ref().and_then(|queue| queue.toggled()),
             Some(gpui::Toggled::False)
+        );
+    }
+
+    fn opening(playback: PlaybackState) -> PlayerState {
+        PlayerState {
+            playback,
+            queue_position: Some(0),
+            queue_len: 2,
+            ..PlayerState::default()
+        }
+    }
+
+    fn sounding(id: u64) -> PlayerState {
+        let rate = SampleRate::HZ_44100;
+
+        PlayerState {
+            playback: PlaybackState::Playing,
+            current: Some(TrackState {
+                id: TrackId::new(id).expect("a track id is not zero"),
+                source: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::S16),
+                position: Frames::ZERO,
+                duration: None,
+                looped: None,
+            }),
+            ..opening(PlaybackState::Playing)
+        }
+    }
+
+    fn panel_drawn_over(driven: &mut Driven, states: &[PlayerState]) -> Vec<(bool, Option<bool>)> {
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                states
+                    .iter()
+                    .map(|state| {
+                        root.now_playing_panel(state, None, None, cx);
+
+                        let handovers = root.handovers.borrow();
+                        let shown_idle = handovers.song.shown().map(|(_, idle)| *idle);
+                        let left_idle = handovers.song.leaving().map(|leaving| leaving.what.1);
+
+                        (shown_idle == Some(true), left_idle)
+                    })
+                    .collect()
+            })
+        })
+    }
+
+    #[gpui::test]
+    fn a_queues_first_song_opening_leaves_the_panel_idle_and_arrives_as_from_idle(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        );
+
+        let drawn = panel_drawn_over(
+            &mut driven,
+            &[
+                opening(PlaybackState::Buffering),
+                opening(PlaybackState::Paused),
+                sounding(1),
+            ],
+        );
+
+        assert_eq!(
+            drawn[..2],
+            [(true, None), (true, None)],
+            "a first song opening drew the panel as a song"
+        );
+        assert_eq!(
+            drawn[2],
+            (false, Some(true)),
+            "the first song arrived as from a song named Nothing playing"
+        );
+    }
+
+    #[gpui::test]
+    fn a_song_opening_after_another_holds_the_last_and_after_a_stop_opens_idle(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        );
+
+        let drawn = panel_drawn_over(
+            &mut driven,
+            &[
+                sounding(1),
+                opening(PlaybackState::Buffering),
+                sounding(2),
+                opening(PlaybackState::Stopped),
+                opening(PlaybackState::Buffering),
+            ],
+        );
+
+        assert!(
+            !drawn[1].0,
+            "the last song was let go while the next opened"
+        );
+        assert_eq!(drawn[2], (false, Some(false)));
+        assert!(drawn[3].0);
+        assert!(
+            drawn[4].0,
+            "a song played before the stop was held as the next queue opened"
         );
     }
 

@@ -21,7 +21,7 @@ use crate::{
         lyrics::{Followed, Presented},
         root::{Magnified, RootView},
         spoken::Spoken,
-        transport::{Playing, between_songs, handed_over},
+        transport::{Playing, handed_over},
     },
     words,
 };
@@ -593,7 +593,7 @@ impl RootView {
             let model = self.player.read(cx);
             (model.state().clone(), model.digest())
         };
-        let idle = state.current.is_none() && !between_songs(&state);
+        let idle = self.shows_nothing(&state);
 
         let (stage, backdrop) = if idle {
             let stage = kit::empty(
