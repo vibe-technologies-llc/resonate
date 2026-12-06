@@ -1338,18 +1338,28 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   short-time spectrum (a sine window both ways, four hops a frame, 4 096 frames at 48 kHz and the
   next power of two over that length at any rate). Per bin it keeps each channel's power and the
   cross-spectrum, eased over `HEARD_OVER_SECONDS` (0.1 s) and summed over the `NEIGHBOURS_WEIGHED`
-  bins around it, and reads the bin as a centre `C` heard in both channels plus a part heard in
-  each alone, uncorrelated with it: the centre's power is the cross-spectrum's real part held under
-  the quieter channel's power, and `Heard::centre_weights` is the least-squares estimate of `C`
-  from both channels (`C·(P_R·L + P_L·R) / (C·(P_L + P_R) + P_L·P_R)`), taken out of each. Taking
-  the side signal instead (`L − R` into the left, inverted into the right) cancels the centre as
+  bins around it, and `Heard::taken` reads the bin two ways, blended by its coherence (`|Φ_LR|²`
+  over the two powers) raised to `COHERENCE_STEEPNESS`. **As one coherent source** (a voice
+  ruling its bin): it is taken whole from both channels where the two powers lie within
+  `TAKEN_WHOLE_WITHIN_DB` (3 dB) of each other, fading to nothing at `KEPT_FROM_DB` (6 dB), so an
+  instrument panned further keeps its place (`share_taken_off_the_centre`), whatever the phase
+  between the channels. **As a centre beside parts in each channel alone, uncorrelated with it**:
+  `Heard::shared_centre` is the least-squares estimate of `C` from both channels
+  (`C·(P_R·L + P_L·R) / (C·(P_L + P_R) + P_L·P_R)`), the centre's power being the cross-spectrum's
+  in-step part, turned towards its whole magnitude and phase as far as the bin is coherent, held
+  under the quieter channel's power, and the estimate taken out of each channel turned by that
+  phase; where the cross-spectrum outgrows the quieter power by more than 3 dB the bin holds a source
+  panned away and the same fade keeps it. **A centre is a centre a little off balance or a little
+  late in one channel**: real mixes rarely hold the voice dead level and in step at every
+  frequency, and an estimate reading only the in-step real part with a steep guard against
+  imbalance missed a voice 1 dB off balance (6 dB taken) or 0.2 ms late in one channel; the second
+  hurts a high voice most, since a fixed delay turns its higher harmonics further out of phase
+  (`a_high_voice_off_balance_or_late_in_one_channel_is_cancelled_as_well_as_a_low_one`,
+  `a_centred_tone_off_balance_or_a_little_late_in_one_channel_is_cancelled`). Turning only as far
+  as the bin is coherent keeps two unrelated channels from reading as a centre at a chance phase.
+  Taking the side signal instead (`L − R` into the left, inverted into the right) cancels the centre as
   exactly but puts every instrument of one channel into the other inverted, so the mix sounds
-  hollow and out of phase and a wide mix rises by up to 6 dB. **A coherent source off the
-  centre is not the centre**: where the cross-spectrum's real part exceeds the quieter channel's
-  power, the bin holds one source panned away, and `share_taken_as_the_centre` takes it by the
-  amplitude ratio to the negative `OFF_CENTRE_STEEPNESS` (a source 1 dB off the centre half cancelled, one 3 dB
-  off an eighth), weighed by the bin's coherence to the `COHERENCE_STEEPNESS`, so a
-  centre with an unrelated source beside it is still cancelled. Under `CROSSOVER_HZ` (150 Hz, a
+  hollow and out of phase and a wide mix rises by up to 6 dB. Under `CROSSOVER_HZ` (150 Hz, a
   raised-cosine ramp in log frequency across 1.35 times either side of it) nothing is taken.
   A centred tone cancels exactly (about 159 dB in the lab), a centred bass passes untouched, a
   hard-panned source passes bit for bit with the other channel left silent, a source 6 dB off the
@@ -1360,7 +1370,8 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `a_centred_bass_tone_under_the_crossover_keeps_its_level_within_half_a_decibel`,
   `a_source_panned_six_decibels_off_the_centre_keeps_its_level_within_half_a_decibel`,
   `a_centred_voice_is_cancelled_and_a_hard_panned_one_beside_it_is_kept_in_its_place`,
-  `a_wide_pair_of_unrelated_sources_is_left_much_as_it_was`). It holds its latency as `Restore`
+  `a_wide_pair_of_unrelated_sources_is_left_much_as_it_was`,
+  `a_source_within_three_decibels_of_the_centre_is_taken_whole_and_one_past_six_is_kept`). It holds its latency as `Restore`
   does, all held and handed on aligned a hop at a time (frame less hop, 64 ms at 48 kHz), so
   `frames_held` is what was taken and not handed on and `SingAlong::frames_out_at_most` is a hop
   past the block, which `frames_a_block_becomes` counts

@@ -4151,7 +4151,7 @@ stress	44.1	crossfeed: Crossfeed strong	frames-beyond-the-input	0
 stress	44.1	sing-along: Sing-along	non-finite-samples	0
 stress	44.1	sing-along: Sing-along	non-finite-a-second-on	0
 stress	44.1	sing-along: Sing-along	null-a-second-after-the-poison-db	-inf
-stress	44.1	sing-along: Sing-along	loudest-peak-dbfs	2.096127301937959
+stress	44.1	sing-along: Sing-along	loudest-peak-dbfs	1.4821530101727194
 stress	44.1	sing-along: Sing-along	silence-peak-dbfs	-600
 stress	44.1	sing-along: Sing-along	tail-dbfs	-600
 stress	44.1	sing-along: Sing-along	subnormal-samples	0
@@ -4751,7 +4751,7 @@ stress	48	crossfeed: Crossfeed strong	frames-beyond-the-input	0
 stress	48	sing-along: Sing-along	non-finite-samples	0
 stress	48	sing-along: Sing-along	non-finite-a-second-on	0
 stress	48	sing-along: Sing-along	null-a-second-after-the-poison-db	-inf
-stress	48	sing-along: Sing-along	loudest-peak-dbfs	1.8876410804992458
+stress	48	sing-along: Sing-along	loudest-peak-dbfs	1.6783444144741078
 stress	48	sing-along: Sing-along	silence-peak-dbfs	-600
 stress	48	sing-along: Sing-along	tail-dbfs	-600
 stress	48	sing-along: Sing-along	subnormal-samples	0
@@ -5191,7 +5191,7 @@ stress	96	crossfeed: Crossfeed strong	frames-beyond-the-input	0
 stress	96	sing-along: Sing-along	non-finite-samples	0
 stress	96	sing-along: Sing-along	non-finite-a-second-on	0
 stress	96	sing-along: Sing-along	null-a-second-after-the-poison-db	-inf
-stress	96	sing-along: Sing-along	loudest-peak-dbfs	2.3134388722513815
+stress	96	sing-along: Sing-along	loudest-peak-dbfs	1.6485462950446974
 stress	96	sing-along: Sing-along	silence-peak-dbfs	-600
 stress	96	sing-along: Sing-along	tail-dbfs	-600
 stress	96	sing-along: Sing-along	subnormal-samples	0

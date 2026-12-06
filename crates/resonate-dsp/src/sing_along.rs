@@ -13,8 +13,9 @@ const SYNTHESIS_GAIN: f64 = 2.0 / HOPS_A_FRAME as f64;
 const HEARD_OVER_SECONDS: f64 = 0.1;
 const NEIGHBOURS_WEIGHED: [f64; 7] = [1.0, 2.0, 3.0, 4.0, 3.0, 2.0, 1.0];
 const NEIGHBOURS_REACH: usize = NEIGHBOURS_WEIGHED.len() / 2;
-const OFF_CENTRE_STEEPNESS: i32 = 6;
-const COHERENCE_STEEPNESS: i32 = 4;
+const TAKEN_WHOLE_WITHIN_DB: f64 = 3.0;
+const KEPT_FROM_DB: f64 = 6.0;
+const COHERENCE_STEEPNESS: i32 = 8;
 const UNDECIDED_SHARE: f64 = 1e-9;
 const SILENT_POWER: f64 = 1e-30;
 const DENORMAL_FLOOR: f64 = 1e-30;
@@ -93,18 +94,52 @@ impl Heard {
         }
     }
 
-    fn centre_weights(self) -> [f64; CHANNELS] {
+    fn taken(self) -> Taken {
         let total = self.left + self.right;
         let lesser = self.left.min(self.right);
-        let together = self.between.re;
+        let alike = self.between.norm();
 
-        if !(total > SILENT_POWER && together > 0.0 && lesser > 0.0) {
-            return [0.0; CHANNELS];
+        if !(total > SILENT_POWER && alike > 0.0 && lesser > 0.0) {
+            return Taken::NOTHING;
         }
 
+        let coherence = (alike * alike / (self.left * self.right)).min(1.0);
+        let in_step = Complex::new(self.between.re.max(0.0), 0.0);
+
+        let aligned = in_step + (self.between - in_step) * coherence;
+        let together = in_step.re + (alike - in_step.re) * coherence;
+
+        if together <= 0.0 || aligned.norm() <= 0.0 {
+            return Taken::NOTHING;
+        }
+
+        let turned = aligned / aligned.norm();
+
+        let one_source = coherence.powi(COHERENCE_STEEPNESS);
+
+        let taken_whole = if one_source > SILENT_POWER {
+            one_source * share_taken_off_the_centre(10.0 * (self.left / self.right).log10().abs())
+        } else {
+            0.0
+        };
+        let [from_left, from_right] = self
+            .shared_centre(lesser, together)
+            .map(|weight| weight * (1.0 - one_source));
+
+        Taken {
+            left_from_left: from_left + taken_whole,
+            right_from_right: from_right + taken_whole,
+            left_from_right: turned * from_right,
+            right_from_left: turned.conj() * from_left,
+        }
+    }
+
+    fn shared_centre(self, lesser: f64, together: f64) -> [f64; CHANNELS] {
+        let total = self.left + self.right;
         let centred = together.min(lesser);
         let only_left = self.left - centred;
         let only_right = self.right - centred;
+
         let undecided = UNDECIDED_SHARE * centred * total;
 
         let whole = centred * (only_left + only_right) + only_left * only_right + 2.0 * undecided;
@@ -113,22 +148,47 @@ impl Heard {
             return [0.0; CHANNELS];
         }
 
-        let taken = self.share_taken_as_the_centre(lesser, together);
+        let taken = if together > lesser {
+            share_taken_off_the_centre(20.0 * (together / lesser).log10())
+        } else {
+            1.0
+        };
         let weight = |other_alone: f64| (centred * other_alone + undecided) / whole * taken;
 
         [weight(only_right), weight(only_left)]
     }
+}
 
-    fn share_taken_as_the_centre(self, lesser: f64, together: f64) -> f64 {
-        if together <= lesser {
-            return 1.0;
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Taken {
+    left_from_left: f64,
+    right_from_right: f64,
+    left_from_right: Complex<f64>,
+    right_from_left: Complex<f64>,
+}
+
+impl Taken {
+    const NOTHING: Self = Self {
+        left_from_left: 0.0,
+        right_from_right: 0.0,
+        left_from_right: Complex::new(0.0, 0.0),
+        right_from_left: Complex::new(0.0, 0.0),
+    };
+
+    fn scaled(self, by: f64) -> Self {
+        Self {
+            left_from_left: self.left_from_left * by,
+            right_from_right: self.right_from_right * by,
+            left_from_right: self.left_from_right * by,
+            right_from_left: self.right_from_left * by,
         }
-
-        let panned = (lesser / together).powi(OFF_CENTRE_STEEPNESS);
-        let coherence = (self.between.norm_sqr() / (self.left * self.right)).min(1.0);
-
-        1.0 - (1.0 - panned) * coherence.powi(COHERENCE_STEEPNESS)
     }
+}
+
+fn share_taken_off_the_centre(decibels: f64) -> f64 {
+    let across = (decibels - TAKEN_WHOLE_WITHIN_DB) / (KEPT_FROM_DB - TAKEN_WHOLE_WITHIN_DB);
+
+    0.5 + 0.5 * (PI * across.clamp(0.0, 1.0)).cos()
 }
 
 struct Ear {
@@ -165,7 +225,7 @@ pub struct SingAlong {
     frame: Vec<f64>,
     ears: [Ear; CHANNELS],
     heard: Vec<Heard>,
-    weights: Vec<[f64; CHANNELS]>,
+    taking: Vec<Taken>,
     step: f64,
     filled: usize,
     taken: u64,
@@ -191,7 +251,7 @@ impl SingAlong {
             frame: Vec::new(),
             ears: [Ear::sized(0, 0), Ear::sized(0, 0)],
             heard: Vec::new(),
-            weights: Vec::new(),
+            taking: Vec::new(),
             step: 1.0,
             filled: 0,
             taken: 0,
@@ -285,10 +345,9 @@ impl SingAlong {
     fn weigh(&mut self) {
         let last = self.heard.len().saturating_sub(1);
 
-        for (bin, (weights, cancelled)) in self.weights.iter_mut().zip(&self.cancelled).enumerate()
-        {
+        for (bin, (taken, cancelled)) in self.taking.iter_mut().zip(&self.cancelled).enumerate() {
             if *cancelled <= 0.0 {
-                *weights = [0.0; CHANNELS];
+                *taken = Taken::NOTHING;
                 continue;
             }
 
@@ -302,23 +361,23 @@ impl SingAlong {
                 })
                 .fold(Heard::default(), Heard::plus);
 
-            *weights = heard.centre_weights().map(|weight| weight * cancelled);
+            *taken = heard.taken().scaled(*cancelled);
         }
     }
 
     fn cancel_the_centre(&mut self) {
         let [left, right] = &mut self.ears;
 
-        for ((left, right), [to_left, to_right]) in left
+        for ((left, right), taken) in left
             .spectrum
             .iter_mut()
             .zip(right.spectrum.iter_mut())
-            .zip(&self.weights)
+            .zip(&self.taking)
         {
-            let centre = *left * *to_left + *right * *to_right;
+            let (heard_left, heard_right) = (*left, *right);
 
-            *left -= centre;
-            *right -= centre;
+            *left -= heard_left * taken.left_from_left + heard_right * taken.left_from_right;
+            *right -= heard_right * taken.right_from_right + heard_left * taken.right_from_left;
         }
     }
 
@@ -417,7 +476,7 @@ impl Processor for SingAlong {
         self.frame = vec![0.0; size];
         self.ears = [Ear::sized(size, bins), Ear::sized(size, bins)];
         self.heard = vec![Heard::default(); bins];
-        self.weights = vec![[0.0; CHANNELS]; bins];
+        self.taking = vec![Taken::NOTHING; bins];
         self.step = 1.0 - (-(hop as f64) / (HEARD_OVER_SECONDS * rate)).exp();
         self.reset();
         Ok(self.max_output_frames(max_frames_in))
@@ -436,7 +495,7 @@ impl Processor for SingAlong {
             ear.clear();
         }
         self.heard.fill(Heard::default());
-        self.weights.fill([0.0; CHANNELS]);
+        self.taking.fill(Taken::NOTHING);
         self.filled = 0;
         self.taken = 0;
         self.emitted = 0;
@@ -679,6 +738,116 @@ mod tests {
         assert!(untouched < -200.0, "{untouched} dB");
     }
 
+    fn sung_voice(fundamental: f64, rate: SampleRate, frames: usize) -> Vec<f64> {
+        let hz = f64::from(rate.hz());
+        let mut phases = [0.0_f64; 12];
+
+        (0..frames)
+            .map(|at| {
+                let seconds = at as f64 / hz;
+                let wobble = 2_f64.powf(0.5 / 12.0 * (TAU * 5.5 * seconds).sin());
+                let syllable = 0.6 + 0.4 * (TAU * 3.0 * seconds).sin().abs();
+
+                phases
+                    .iter_mut()
+                    .enumerate()
+                    .map(|(harmonic, phase)| {
+                        let partial = fundamental * (harmonic + 1) as f64 * wobble;
+
+                        *phase += TAU * partial / hz;
+
+                        if partial < hz / 2.0 {
+                            phase.sin() / (harmonic + 1) as f64
+                        } else {
+                            0.0
+                        }
+                    })
+                    .sum::<f64>()
+                    * syllable
+                    * 0.2
+            })
+            .collect()
+    }
+
+    fn voice_left_over(fundamental: f64, tilt_db: f64, late_by: usize) -> f64 {
+        let frames = RATE.hz() as usize * SECONDS * 2;
+        let tilt = 10_f64.powf(tilt_db / 40.0);
+        let voice = sung_voice(fundamental, RATE, frames + late_by);
+
+        let left_bed: Vec<f64> = noise(frames, SEED).iter().map(|b| b * 0.3).collect();
+        let right_bed: Vec<f64> = noise(frames, SEED.rotate_left(29))
+            .iter()
+            .map(|b| b * 0.3)
+            .collect();
+        let left_voice: Vec<f64> = voice[..frames].iter().map(|v| v * tilt).collect();
+        let right_voice: Vec<f64> = voice[late_by..].iter().map(|v| v / tilt).collect();
+
+        let left: Vec<f64> = left_voice
+            .iter()
+            .zip(&left_bed)
+            .map(|(v, b)| v + b)
+            .collect();
+        let right: Vec<f64> = right_voice
+            .iter()
+            .zip(&right_bed)
+            .map(|(v, b)| v + b)
+            .collect();
+
+        let out = sung(RATE, &interleaved(&left, &right));
+
+        let bed = interleaved(&left_bed, &right_bed);
+        let voiced = interleaved(&left_voice, &right_voice);
+
+        power_decibels(settled_power(&difference(&out, &bed)) / settled_power(&voiced))
+    }
+
+    #[test]
+    fn a_high_voice_off_balance_or_late_in_one_channel_is_cancelled_as_well_as_a_low_one() {
+        for (tilt_db, late_by) in [(0.0, 0), (2.0, 0), (3.0, 0), (0.0, 5), (0.0, 10)] {
+            let low = voice_left_over(220.0, tilt_db, late_by);
+            let high = voice_left_over(880.0, tilt_db, late_by);
+
+            assert!(
+                low < -12.0,
+                "220 Hz, {tilt_db} dB, {late_by} late: {low} dB"
+            );
+            assert!(
+                high < -12.0,
+                "880 Hz, {tilt_db} dB, {late_by} late: {high} dB"
+            );
+            assert!(
+                high - low < 3.0,
+                "{tilt_db} dB, {late_by} late: {high} against {low}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_centred_tone_off_balance_or_a_little_late_in_one_channel_is_cancelled() {
+        for hz in [1_000.0, 3_000.0, 8_000.0] {
+            for (tilt_db, late_by) in [(2.0, 0), (3.0, 0), (0.0, 10)] {
+                let tilt = 10_f64.powf(tilt_db / 40.0);
+                let frames = RATE.hz() as usize * SECONDS;
+                let wave = |at: usize| (TAU * hz * at as f64 / f64::from(RATE.hz())).sin() * 0.5;
+
+                let input: Vec<f64> = (0..frames)
+                    .flat_map(|at| [wave(at + late_by) * tilt, wave(at) / tilt])
+                    .collect();
+
+                let out = sung(RATE, &input);
+
+                for of in 0..CHANNELS {
+                    let left_over = decibels(level(&out, of) / 0.5);
+
+                    assert!(
+                        left_over < -40.0,
+                        "{hz} Hz, {tilt_db} dB, {late_by} late: {left_over} dB"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_wide_pair_of_unrelated_sources_is_left_much_as_it_was() {
         let frames = RATE.hz() as usize * SECONDS * 2;
@@ -791,5 +960,14 @@ mod tests {
         assert!((share_cancelled_at(CROSSOVER_HZ) - 0.5).abs() < 1e-12);
         assert_eq!(share_cancelled_at(250.0), 1.0);
         assert_eq!(share_cancelled_at(20_000.0), 1.0);
+    }
+
+    #[test]
+    fn a_source_within_three_decibels_of_the_centre_is_taken_whole_and_one_past_six_is_kept() {
+        assert_eq!(share_taken_off_the_centre(0.0), 1.0);
+        assert_eq!(share_taken_off_the_centre(TAKEN_WHOLE_WITHIN_DB), 1.0);
+        assert!((share_taken_off_the_centre(4.5) - 0.5).abs() < 1e-12);
+        assert_eq!(share_taken_off_the_centre(KEPT_FROM_DB), 0.0);
+        assert_eq!(share_taken_off_the_centre(20.0), 0.0);
     }
 }

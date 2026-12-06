@@ -56,6 +56,6 @@
 10.900	convolve a second's response at 192k
 0.045	crossfeed at 48k
 0.180	crossfeed at 192k
-0.470	sing-along at 48k
-2.060	sing-along at 192k
+1.110	sing-along at 48k
+4.660	sing-along at 192k
 1.200	convolve a quarter second two by two at 48k
