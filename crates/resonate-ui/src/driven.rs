@@ -884,7 +884,7 @@ pub(crate) fn recording_what_is_stored(
 
 #[cfg(test)]
 mod tests {
-    use gpui::BorrowAppContext as _;
+    use gpui::{BorrowAppContext as _, NavigationDirection};
     use resonate_core::Span;
     use resonate_engine::Placement;
     use resonate_library::{Direction, Maker, SortOrder};
@@ -7159,6 +7159,242 @@ mod tests {
             standing(&mut driven).0,
             Pane::Albums,
             "the mouse's back button no longer crosses to the tab left"
+        );
+    }
+
+    fn standing_page(driven: &mut Driven) -> (Pane, crate::Selection) {
+        driven.read(|root, cx| (root.pane, root.library.read(cx).selection()))
+    }
+
+    fn went_back(driven: &mut Driven) {
+        let root = driven.root.clone();
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.go_back(cx)));
+        driven.settle();
+    }
+
+    fn went_forward(driven: &mut Driven) {
+        let root = driven.root.clone();
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.go_forward(cx)));
+        driven.settle();
+    }
+
+    fn opened_the_page(driven: &mut Driven, selection: crate::Selection) {
+        let root = driven.root.clone();
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.opened(selection, cx)));
+        driven.settle();
+    }
+
+    fn pressed_the_mouse_to(driven: &mut Driven, direction: NavigationDirection) {
+        let at = point(px(WIDE * 0.6), px(TALL * 0.5));
+
+        driven.hover(at);
+        driven
+            .cx
+            .simulate_mouse_down(at, MouseButton::Navigate(direction), Modifiers::none());
+        driven
+            .cx
+            .simulate_mouse_up(at, MouseButton::Navigate(direction), Modifiers::none());
+        driven.settle();
+    }
+
+    fn one_album_by_one_artist(
+        cx: &mut TestAppContext,
+    ) -> (Driven, crate::Selection, crate::Selection) {
+        let folder = Folder::new();
+
+        folder.tagged(
+            "01.wav",
+            1,
+            &[
+                (b"INAM", "Slow Water"),
+                (b"IPRD", "Low Tide"),
+                (b"IART", "Example Band"),
+            ],
+        );
+
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let track = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks")[0]
+            .clone();
+        let album = crate::Selection::Album(track.album_id.expect("an album the tags named"));
+        let artist = crate::Selection::Artist(track.artist_id.expect("an artist the tags named"));
+        let driven = Driven::opened_in(cx, library, &folder);
+
+        (driven, album, artist)
+    }
+
+    #[gpui::test]
+    fn the_way_back_and_forward_crosses_a_page_opened_from_a_pane(cx: &mut TestAppContext) {
+        let (mut driven, album, _) = one_album_by_one_artist(cx);
+
+        let opened_on = standing_page(&mut driven);
+
+        driven.click("tab-albums");
+        opened_the_page(&mut driven, album);
+
+        let on_the_page = standing_page(&mut driven);
+
+        went_back(&mut driven);
+
+        let back_on_the_pane = standing_page(&mut driven);
+
+        went_forward(&mut driven);
+
+        let forward_on_the_page = standing_page(&mut driven);
+
+        went_forward(&mut driven);
+
+        let nothing_further = standing_page(&mut driven);
+
+        went_back(&mut driven);
+        went_back(&mut driven);
+
+        let back_where_it_opened = standing_page(&mut driven);
+
+        went_back(&mut driven);
+
+        let nothing_further_back = standing_page(&mut driven);
+
+        assert_eq!(on_the_page, (Pane::Tracks, album));
+        assert_eq!(
+            back_on_the_pane,
+            (Pane::Albums, crate::Selection::Everything)
+        );
+        assert_eq!(forward_on_the_page, on_the_page);
+        assert_eq!(
+            nothing_further, on_the_page,
+            "a way forward went past the last page"
+        );
+        assert_eq!(back_where_it_opened, opened_on);
+        assert_eq!(
+            nothing_further_back, opened_on,
+            "a way back went past the first page"
+        );
+    }
+
+    #[gpui::test]
+    fn a_step_taken_after_going_back_leaves_nothing_ahead(cx: &mut TestAppContext) {
+        let (mut driven, album, artist) = one_album_by_one_artist(cx);
+
+        driven.click("tab-tracks");
+        driven.click("tab-albums");
+        went_back(&mut driven);
+        driven.click("tab-artists");
+        went_forward(&mut driven);
+
+        let after_a_tab = standing_page(&mut driven);
+
+        driven.click("tab-albums");
+        opened_the_page(&mut driven, artist);
+        went_back(&mut driven);
+        opened_the_page(&mut driven, album);
+        went_forward(&mut driven);
+
+        let after_a_page = standing_page(&mut driven);
+
+        assert_eq!(
+            after_a_tab,
+            (Pane::Artists, crate::Selection::Everything),
+            "a tab pressed after going back left the way forward standing"
+        );
+        assert_eq!(
+            after_a_page,
+            (Pane::Tracks, album),
+            "a page opened after going back left the way forward standing"
+        );
+    }
+
+    #[gpui::test]
+    fn a_search_shown_over_everything_forgets_the_way_back_and_forward(cx: &mut TestAppContext) {
+        let (mut driven, album, _) = one_album_by_one_artist(cx);
+
+        driven.click("tab-tracks");
+        driven.click("tab-albums");
+        opened_the_page(&mut driven, album);
+        driven.click("tab-artists");
+        went_back(&mut driven);
+
+        let root = driven.root.clone();
+
+        driven.cx.update(|window, cx| {
+            root.update(cx, |root, cx| {
+                root.search_instead("Slow".to_owned(), window, cx);
+            });
+        });
+        driven.settle();
+
+        let searched_on = standing_page(&mut driven);
+
+        went_back(&mut driven);
+
+        let after_back = standing_page(&mut driven);
+
+        went_forward(&mut driven);
+
+        let after_forward = standing_page(&mut driven);
+
+        assert_eq!(searched_on.1, crate::Selection::Everything);
+        assert_eq!(after_back, searched_on, "a search left a way back standing");
+        assert_eq!(
+            after_forward, searched_on,
+            "a search left a way forward standing"
+        );
+    }
+
+    #[gpui::test]
+    fn the_mouses_back_and_forward_buttons_walk_the_way_and_rest_when_turned_off(
+        cx: &mut TestAppContext,
+    ) {
+        let (mut driven, album, _) = one_album_by_one_artist(cx);
+
+        driven.click("tab-tracks");
+        driven.click("tab-albums");
+        opened_the_page(&mut driven, album);
+        pressed_the_mouse_to(&mut driven, NavigationDirection::Back);
+
+        let back_once = standing_page(&mut driven);
+
+        pressed_the_mouse_to(&mut driven, NavigationDirection::Back);
+
+        let back_twice = standing_page(&mut driven);
+
+        pressed_the_mouse_to(&mut driven, NavigationDirection::Forward);
+
+        let forward_once = standing_page(&mut driven);
+
+        driven.cx.update(|_, cx| {
+            cx.update_global::<ResonateApp, _>(|global, _| global.mouse_navigation = false);
+        });
+
+        let root = driven.root.clone();
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |_, cx| cx.notify()));
+        driven.settle();
+        pressed_the_mouse_to(&mut driven, NavigationDirection::Back);
+
+        let turned_off = standing_page(&mut driven);
+
+        assert_eq!(back_once, (Pane::Albums, crate::Selection::Everything));
+        assert_eq!(back_twice, (Pane::Tracks, crate::Selection::Everything));
+        assert_eq!(forward_once, back_once);
+        assert_eq!(
+            turned_off, forward_once,
+            "the mouse's back button walked with Mouse navigation off"
         );
     }
 
