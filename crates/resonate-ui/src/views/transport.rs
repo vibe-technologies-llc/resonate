@@ -2122,13 +2122,19 @@ pub(crate) fn copied_on_a_right_click(named: Stateful<Div>, name: SharedString) 
 
 #[cfg(test)]
 mod tests {
+    use std::{path::PathBuf, thread};
+
     use gpui::TestAppContext;
-    use resonate_core::{ChannelLayout, SampleFormat};
+    use resonate_core::{ChannelLayout, SampleFormat, ZoneId};
     use resonate_engine::TrackState;
-    use resonate_library::Library;
+    use resonate_library::{Library, Raster};
 
     use super::*;
-    use crate::{driven::Driven, views::spoken::node_of};
+    use crate::{
+        driven::{Driven, Folder},
+        models::picture_of,
+        views::spoken::node_of,
+    };
 
     #[test]
     fn one_wheel_notch_is_one_step_of_the_volume_though_gpui_hands_it_over_as_three_lines() {
@@ -2242,7 +2248,51 @@ mod tests {
         }
     }
 
-    fn panel_drawn_over(driven: &mut Driven, states: &[PlayerState]) -> Vec<(bool, Option<bool>)> {
+    struct Panel {
+        shown: Option<(String, bool)>,
+        leaving: Option<(String, bool)>,
+        handed_over: u64,
+        signal_held: bool,
+    }
+
+    impl Panel {
+        fn title(&self) -> Option<&str> {
+            self.shown.as_ref().map(|(title, _)| title.as_str())
+        }
+
+        fn leaving_title(&self) -> Option<&str> {
+            self.leaving.as_ref().map(|(title, _)| title.as_str())
+        }
+
+        fn is_idle(&self) -> bool {
+            self.shown.as_ref().is_some_and(|(_, idle)| *idle)
+        }
+    }
+
+    fn the_panel(root: &RootView, _: &App) -> Panel {
+        let handovers = root.handovers.borrow();
+        let said = |(playing, idle): &(Rc<Playing>, bool)| (playing.title.to_string(), *idle);
+
+        Panel {
+            shown: handovers.song.shown().map(said),
+            leaving: handovers.song.leaving().map(|leaving| said(&leaving.what)),
+            handed_over: handovers.song.serial(),
+            signal_held: handovers.signal.is_some(),
+        }
+    }
+
+    fn cover_held(driven: &mut Driven, drawn: Face, expected: bool) -> Option<Magnified> {
+        let root = driven.root.clone();
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, _| {
+                root.held_through_a_change(drawn, expected)
+                    .map(|(_, magnified)| magnified)
+            })
+        })
+    }
+
+    fn panels_over(driven: &mut Driven, states: &[PlayerState]) -> Vec<Panel> {
         let root = driven.root.clone();
 
         driven.cx.update(|_, cx| {
@@ -2251,16 +2301,293 @@ mod tests {
                     .iter()
                     .map(|state| {
                         root.now_playing_panel(state, None, None, cx);
-
-                        let handovers = root.handovers.borrow();
-                        let shown_idle = handovers.song.shown().map(|(_, idle)| *idle);
-                        let left_idle = handovers.song.leaving().map(|leaving| leaving.what.1);
-
-                        (shown_idle == Some(true), left_idle)
+                        the_panel(root, cx)
                     })
                     .collect()
             })
         })
+    }
+
+    fn panel_drawn_over(driven: &mut Driven, states: &[PlayerState]) -> Vec<(bool, Option<bool>)> {
+        panels_over(driven, states)
+            .iter()
+            .map(|panel| {
+                (
+                    panel.is_idle(),
+                    panel.leaving.as_ref().map(|(_, idle)| *idle),
+                )
+            })
+            .collect()
+    }
+
+    fn an_album_by_a_band(folder: &Folder) -> Vec<PathBuf> {
+        ["Slow Water", "Paper Boats", "Harbour Lights"]
+            .into_iter()
+            .map(|title| {
+                folder.tagged(
+                    &format!("{title}.wav"),
+                    4,
+                    &[
+                        (b"INAM", title),
+                        (b"IART", "Example Band"),
+                        (b"IPRD", "Low Tide"),
+                    ],
+                )
+            })
+            .collect()
+    }
+
+    fn opened_over(cx: &mut TestAppContext, folder: &Folder) -> Driven {
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, folder);
+        Driven::opened_in(cx, library, folder)
+    }
+
+    fn resolved_now(driven: &mut Driven) -> Rc<Playing> {
+        driven.root.update(&mut driven.cx, |root, cx| {
+            let model = root.player.read(cx);
+            let state = model.state().clone();
+            let digest = model.digest();
+
+            root.playing(&state, digest.as_deref(), cx)
+        })
+    }
+
+    #[gpui::test]
+    fn a_skip_hands_the_panel_over_from_the_song_left_and_lets_it_go_once_the_handover_is_out(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let album = an_album_by_a_band(&folder);
+
+        let mut driven = opened_over(cx, &folder);
+
+        driven.play(&album);
+        driven.until(|root, cx| the_panel(root, cx).title() == Some("Slow Water"));
+
+        let before = driven.read(the_panel);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(Command::Next, cx);
+        });
+        driven.until(|root, cx| {
+            let panel = the_panel(root, cx);
+            panel.title() == Some("Paper Boats") && panel.leaving_title() == Some("Slow Water")
+        });
+
+        let during = driven.read(the_panel);
+
+        driven.until(|root, cx| the_panel(root, cx).leaving.is_none());
+
+        let after = driven.read(the_panel);
+
+        assert_eq!(
+            during.handed_over,
+            before.handed_over + 1,
+            "the skip was not one song change"
+        );
+        assert_eq!(during.leaving, Some(("Slow Water".to_owned(), false)));
+        assert_eq!(after.shown, Some(("Paper Boats".to_owned(), false)));
+        assert_eq!(after.handed_over, during.handed_over);
+        assert!(after.signal_held);
+        assert_eq!(
+            driven.cx.window_title().as_deref(),
+            Some("Paper Boats — Example Band · Resonate")
+        );
+    }
+
+    #[gpui::test]
+    fn a_zone_switch_hands_the_panel_over_and_titles_the_window_by_the_zone_shown(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let album = an_album_by_a_band(&folder);
+
+        let mut driven = opened_over(cx, &folder);
+
+        driven.play(&album);
+        driven.until(|root, cx| the_panel(root, cx).title() == Some("Slow Water"));
+
+        let playing = driven.read(the_panel);
+        let titled_playing = driven.cx.window_title();
+
+        driven
+            .root
+            .update(&mut driven.cx, |root, cx| root.add_a_zone(cx));
+        driven.until(|root, cx| {
+            root.zones.read(cx).switcher().shown().len() == 2 && the_panel(root, cx).is_idle()
+        });
+
+        let elsewhere = driven.read(the_panel);
+        let titled_elsewhere = driven.cx.window_title();
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.show_zone(ZoneId::FIRST, cx);
+        });
+        driven.until(|root, cx| !the_panel(root, cx).is_idle());
+
+        let back = driven.read(the_panel);
+        let titled_back = driven.cx.window_title();
+
+        assert_eq!(elsewhere.handed_over, playing.handed_over + 1);
+        assert_eq!(
+            elsewhere.leaving_title(),
+            Some("Slow Water"),
+            "the song shown before the switch did not leave the panel"
+        );
+        assert!(!elsewhere.signal_held);
+        assert_eq!(back.handed_over, elsewhere.handed_over + 1);
+        assert_eq!(back.title(), Some("Slow Water"));
+        assert!(back.signal_held);
+        assert_eq!(
+            titled_playing.as_deref(),
+            Some("Slow Water — Example Band · Resonate")
+        );
+        assert_eq!(titled_elsewhere.as_deref(), Some("Resonate"));
+        assert_eq!(titled_back, titled_playing);
+    }
+
+    #[gpui::test]
+    fn the_song_and_its_signal_path_are_held_while_the_next_opens_and_let_go_at_a_stop(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        );
+
+        let panels = panels_over(
+            &mut driven,
+            &[
+                opening(PlaybackState::Buffering),
+                sounding(1),
+                opening(PlaybackState::Buffering),
+                opening(PlaybackState::Paused),
+                opening(PlaybackState::Stopped),
+            ],
+        );
+        let sounded = panels[1].shown.clone();
+
+        assert!(panels[0].is_idle());
+        assert!(
+            !panels[0].signal_held,
+            "a signal path was drawn before any song sounded"
+        );
+        assert!(sounded.as_ref().is_some_and(|(_, idle)| !idle));
+        assert!(panels[1..4].iter().all(|panel| panel.signal_held));
+        assert!(
+            panels[2..4].iter().all(|panel| panel.shown == sounded),
+            "the song was not held while the next opened"
+        );
+        assert_eq!(panels[3].handed_over, panels[1].handed_over);
+        assert!(panels[4].is_idle());
+        assert!(!panels[4].signal_held, "the signal path outlived the stop");
+    }
+
+    #[gpui::test]
+    fn the_last_cover_is_held_while_the_next_is_unknown_until_it_is_known_absent_or_the_hold_is_out(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        );
+
+        let art = picture_of(Raster {
+            width: 1,
+            height: 1,
+            bgra: vec![0; 4],
+        })
+        .expect("a pixel is a picture");
+        let album = Magnified::Album(AlbumId::new(1).expect("an album id is not zero"));
+
+        let drawn = || Some((Arc::clone(&art), album.clone()));
+
+        let shown = cover_held(&mut driven, drawn(), true);
+        let unknown = cover_held(&mut driven, None, true);
+        let absent = cover_held(&mut driven, None, false);
+        let after_absent = cover_held(&mut driven, None, true);
+
+        assert_eq!(shown, Some(album.clone()));
+        assert_eq!(unknown, Some(album.clone()), "the cover was let go at once");
+        assert_eq!(absent, None, "a cover known absent was still held");
+        assert_eq!(after_absent, None);
+
+        cover_held(&mut driven, drawn(), true);
+        cover_held(&mut driven, None, true);
+        thread::sleep(COVER_HELD_FOR);
+
+        assert_eq!(
+            cover_held(&mut driven, None, true),
+            None,
+            "the cover was held past its hold"
+        );
+    }
+
+    #[gpui::test]
+    fn the_song_resolved_stands_across_a_read_that_left_it_and_is_resolved_again_once_favoured(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+
+        an_album_by_a_band(&folder);
+
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        Driven::scanned(&library, &folder);
+
+        let slow_water: Vec<_> = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the tracks read")
+            .into_iter()
+            .filter(|track| track.title == "Slow Water")
+            .map(|track| QueueItem {
+                id: track.id,
+                location: track.location,
+                span: track.span,
+            })
+            .collect();
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.send(
+                Command::Insert {
+                    items: slow_water,
+                    at: Placement::Queued,
+                    play: true,
+                },
+                cx,
+            );
+        });
+        driven.until(|root, cx| the_panel(root, cx).title() == Some("Slow Water"));
+
+        let first = resolved_now(&mut driven);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.library
+                .update(cx, |library, cx| library.reload_playlists(cx));
+        });
+        driven.settle();
+
+        let again = resolved_now(&mut driven);
+        let track = again.track.expect("the song playing is a catalog's");
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.library.update(cx, |library, cx| {
+                library.favour(Favoured::Track(track), true, cx)
+            });
+        });
+        driven.settle();
+
+        let favoured = resolved_now(&mut driven);
+
+        assert!(
+            Rc::ptr_eq(&first, &again),
+            "a read that left the song resolved it again"
+        );
+        assert!(!first.favourite);
+        assert!(favoured.favourite, "a favourite was not shown");
     }
 
     #[gpui::test]
