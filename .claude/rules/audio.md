@@ -250,6 +250,23 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   Monkey's Audio are read by seeking, so one too long for memory is spooled whole on disc with the
   open waiting (`spooled_whole_on_disc`); only where that cannot be done is it
   `Error::ReadBySeeking`.
+- **A spool may be fed from outside the open, and then it is the stream.** `Arriving` (codec) is a
+  spool with no copy thread: its owner `take`s bytes as they come, ends it `ended` (whole) or
+  `stopped` (an `io::ErrorKind` every reader meets once it has read what arrived, never an end of
+  stream; letting go of it unended stops it as a broken pipe), and hands out any number of readers
+  from the first byte: `media` for a decoder, `followed` for whoever keeps the bytes
+  (`read_by` waits no longer than a deadline). `MediaStream::spool` names the spool behind such a
+  stream, so `Sources::open` hands it on with no read deadline over it (a wait for bytes that have
+  not arrived is not a stalled read) and `open_spooling_within` reads its head where it lies
+  (`ARRIVING_HEAD_AT_LEAST`, 64 KiB, or what came within the wait) in place of copying it into a
+  spool of its own: all arrived, it opens seekable at once; still arriving, the decoder streams it
+  and `settle_the_spool` makes it seekable once whole, as for any spool
+  (`a_song_still_arriving_is_heard_from_what_has_arrived_and_seeks_once_it_has_all_arrived`,
+  `a_song_that_had_all_arrived_before_it_was_opened_seeks_at_once`,
+  `a_song_whose_arrival_stops_part_way_plays_what_arrived_and_then_fails`). It is admitted by the
+  room on its volume like any spool (`ROOM_AN_ARRIVAL_NEEDS`, 512 MiB, its length being unknown)
+  and refuses bytes past its ceiling. The library feeds one from a delivery being downloaded
+  (`providers.md`).
 - **Until it can seek, a track keeps its stream.** A rebuild discards ring and carry and seeks the
   decoder back, impossible for such a track. `Engine::seek` refuses with `codec::Error::NotSeekable`
   (`Cause::CannotSeek`) except a seek to its start; a stream-rebuilding setting goes through

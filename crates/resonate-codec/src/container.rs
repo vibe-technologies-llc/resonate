@@ -67,6 +67,8 @@ const DOUBLE_PRECISION_BITS: u32 = 64;
 const SPOOLED_AT_MOST: u64 = 256 << 20;
 const SPOOLED_WITHIN: Duration = Duration::from_millis(750);
 const SPOOLED_A_READ_AT_A_TIME: usize = 64 << 10;
+const ARRIVING_HEAD_AT_LEAST: u64 = 64 << 10;
+const ARRIVING_HEAD_AT_MOST: u64 = 1 << 20;
 const NAMEABLE_WAVE_CHANNELS: u32 = Position::all().bits().count_ones();
 
 const STREAMINFO_BYTES: usize = 34;
@@ -301,8 +303,34 @@ fn open_spooling_within(
     let mut seekable = bytes.is_seekable();
     let mut spool = None;
 
+    let arriving = bytes.spool().filter(|_| !seekable);
+
     let mut prescan = if seekable {
         Prescan::buffered(bytes.as_mut(), at_most.walked.as_ref())
+    } else if let Some(held) = arriving {
+        let head = held.head(
+            ARRIVING_HEAD_AT_LEAST,
+            ARRIVING_HEAD_AT_MOST,
+            Instant::now() + at_most.within,
+        );
+        let whole = match read_by_seeking(&head) {
+            Some(container) => Some(held.ended_whole().ok_or_else(|| Error::ReadBySeeking {
+                location: location.clone(),
+                container,
+            })?),
+            None => held.whole(),
+        };
+        match whole {
+            Some(whole) => {
+                bytes = whole.stream;
+                seekable = true;
+                Prescan::buffered(bytes.as_mut(), at_most.walked.as_ref())
+            }
+            None => {
+                spool = Some(held);
+                Prescan::read(&mut Cursor::new(head.as_slice()))
+            }
+        }
     } else {
         match spooled(bytes, at_most.in_memory, at_most.within) {
             Spooled::Whole(held) => {

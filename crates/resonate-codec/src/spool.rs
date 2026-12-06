@@ -10,6 +10,7 @@ use std::{
         mpsc,
     },
     thread,
+    time::Instant,
 };
 
 use parking_lot::{Condvar, Mutex};
@@ -42,7 +43,7 @@ const LEFT_FREE_ON_DISC: u64 = 256 << 20;
 static NAMED: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Error)]
-pub(crate) enum Refusal {
+pub enum Refusal {
     #[error("the spool could not be made or started")]
     Unwritable(#[source] io::Error),
 
@@ -51,21 +52,24 @@ pub(crate) enum Refusal {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Ending {
+pub(crate) enum Ending {
     Whole,
     Cut,
+    Stopped(io::ErrorKind),
 }
 
+#[derive(Clone, Copy)]
 struct Filled {
     written: u64,
     ended: Option<Ending>,
 }
 
-pub(crate) struct Spool {
+pub struct Spool {
     file: File,
     hint: Option<FormatHint>,
     filled: Mutex<Filled>,
     grown: Condvar,
+    fed_at_most: u64,
 }
 
 impl Spool {
@@ -137,6 +141,7 @@ impl Spool {
                 ended: None,
             }),
             grown: Condvar::new(),
+            fed_at_most: at_most,
         });
         let (handing, handed) = mpsc::sync_channel::<Box<dyn MediaStream>>(1);
         let copying = Arc::clone(&spool);
@@ -154,6 +159,143 @@ impl Spool {
                 Ok(spool)
             }
             Err(source) => Err((Refusal::Unwritable(source), rest)),
+        }
+    }
+
+    pub(crate) fn fed(
+        hint: Option<FormatHint>,
+        folder: Option<&Path>,
+        room_needed: u64,
+    ) -> Result<Arc<Self>, Refusal> {
+        let placed = match folder {
+            Some(folder) => unnamed_file_in(folder).map(|file| (file, folder.to_path_buf())),
+            None => unnamed_file_under(&spooled_under()),
+        };
+        let (file, folder) = placed.map_err(Refusal::Unwritable)?;
+
+        let fed_at_most = ceiling_for(
+            room_needed,
+            None,
+            SPOOLED_ON_DISC_AT_MOST,
+            room_on_disc(&file, &folder),
+        )?;
+
+        Ok(Arc::new(Self {
+            file,
+            hint,
+            filled: Mutex::new(Filled {
+                written: 0,
+                ended: None,
+            }),
+            grown: Condvar::new(),
+            fed_at_most,
+        }))
+    }
+
+    pub(crate) fn take(&self, bytes: &[u8]) -> io::Result<()> {
+        let written = {
+            let filled = self.filled.lock();
+
+            if filled.ended.is_some() {
+                return Err(io::Error::from(io::ErrorKind::BrokenPipe));
+            }
+            filled.written
+        };
+        let grown = written.saturating_add(bytes.len() as u64);
+
+        if grown > self.fed_at_most {
+            return Err(io::Error::from(io::ErrorKind::StorageFull));
+        }
+        self.file.write_all_at(bytes, written)?;
+
+        let mut filled = self.filled.lock();
+
+        if filled.ended.is_some() {
+            return Err(io::Error::from(io::ErrorKind::BrokenPipe));
+        }
+        filled.written = grown;
+        drop(filled);
+        self.grown.notify_all();
+        Ok(())
+    }
+
+    pub(crate) fn end(&self, ending: Ending) {
+        let mut filled = self.filled.lock();
+
+        if filled.ended.is_none() {
+            filled.ended = Some(ending);
+        }
+        drop(filled);
+        self.grown.notify_all();
+    }
+
+    pub(crate) fn hint(&self) -> Option<FormatHint> {
+        self.hint.clone()
+    }
+
+    pub(crate) fn written(&self) -> u64 {
+        self.filled.lock().written
+    }
+
+    pub(crate) fn filled_by(&self, at_least: u64, deadline: Instant) -> (u64, Option<Ending>) {
+        let mut filled = self.filled.lock();
+
+        while filled.written < at_least && filled.ended.is_none() {
+            if self.grown.wait_until(&mut filled, deadline).timed_out() {
+                break;
+            }
+        }
+        (filled.written, filled.ended)
+    }
+
+    pub(crate) fn head(&self, at_least: u64, at_most: u64, deadline: Instant) -> Vec<u8> {
+        let (written, _) = self.filled_by(at_least, deadline);
+        let taking = usize::try_from(written.min(at_most)).unwrap_or(usize::MAX);
+        let mut head = vec![0_u8; taking];
+
+        match self.file.read_exact_at(&mut head, 0) {
+            Ok(()) => head,
+            Err(source) => {
+                tracing::debug!(%source, "the head of an arriving source could not be read back");
+                Vec::new()
+            }
+        }
+    }
+
+    pub(crate) fn read_at_by(
+        &self,
+        into: &mut [u8],
+        at: u64,
+        deadline: Instant,
+    ) -> Option<io::Result<usize>> {
+        if into.is_empty() {
+            return Some(Ok(0));
+        }
+
+        let (written, ended) = self.filled_by(at.saturating_add(1), deadline);
+
+        if written <= at && ended.is_none() {
+            return None;
+        }
+        Some(self.read_what_is_held(into, at, written, ended))
+    }
+
+    fn read_what_is_held(
+        &self,
+        into: &mut [u8],
+        at: u64,
+        written: u64,
+        ended: Option<Ending>,
+    ) -> io::Result<usize> {
+        let held = written.saturating_sub(at);
+        let taking = usize::try_from(held).unwrap_or(usize::MAX).min(into.len());
+
+        if taking > 0 {
+            return self.file.read_at(&mut into[..taking], at);
+        }
+        match ended {
+            Some(Ending::Stopped(kind)) if !into.is_empty() => Err(io::Error::from(kind)),
+            Some(_) | None => Ok(0),
         }
     }
 
@@ -236,21 +378,17 @@ impl Spool {
         }
     }
 
-    fn read_at(&self, into: &mut [u8], at: u64) -> io::Result<usize> {
-        let held = {
+    pub(crate) fn read_at(&self, into: &mut [u8], at: u64) -> io::Result<usize> {
+        let Filled { written, ended } = {
             let mut filled = self.filled.lock();
 
             while filled.written <= at && filled.ended.is_none() {
                 self.grown.wait(&mut filled);
             }
-            filled.written.saturating_sub(at)
+            *filled
         };
-        let taking = usize::try_from(held).unwrap_or(usize::MAX).min(into.len());
 
-        if taking == 0 {
-            return Ok(0);
-        }
-        self.file.read_at(&mut into[..taking], at)
+        self.read_what_is_held(into, at, written, ended)
     }
 }
 
@@ -413,6 +551,10 @@ impl MediaStream for Spooling {
 
     fn byte_len(&self) -> Option<u64> {
         None
+    }
+
+    fn spool(&self) -> Option<Arc<Spool>> {
+        Some(Arc::clone(&self.spool))
     }
 }
 

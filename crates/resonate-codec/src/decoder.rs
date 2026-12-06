@@ -1783,7 +1783,7 @@ mod tests {
         sync::atomic::{self, AtomicU32},
     };
 
-    use resonate_core::{ChannelLayout, SampleRate};
+    use resonate_core::{ChannelLayout, SampleRate, SourceId};
 
     use super::*;
 
@@ -2579,6 +2579,149 @@ FILE "Low Tide.wav" WAVE
             drain(&mut decoder, &mut out),
             slice_of(&samples, FrameSpan::starting(Frames(1_000)))
         );
+    }
+
+    struct StillArriving {
+        source: SourceId,
+        arriving: Arc<crate::Arriving>,
+    }
+
+    impl crate::MediaProvider for StillArriving {
+        fn source(&self) -> &SourceId {
+            &self.source
+        }
+
+        fn open(&self, _: &MediaLocation) -> Result<Media> {
+            Ok(self.arriving.media())
+        }
+    }
+
+    fn arriving_from(source: &str) -> (Arc<crate::Arriving>, Sources, MediaLocation) {
+        let source = SourceId::new(source).expect("a nameable source");
+        let arriving = Arc::new(
+            crate::Arriving::begin(Some(FormatHint::Extension("wav".into())), None)
+                .expect("a temporary folder with room"),
+        );
+
+        let sources = Sources::local()
+            .reading_within(std::time::Duration::from_millis(20))
+            .and(Arc::new(StillArriving {
+                source: source.clone(),
+                arriving: Arc::clone(&arriving),
+            }));
+        (arriving, sources, MediaLocation::new(source, "1"))
+    }
+
+    #[test]
+    fn a_song_still_arriving_is_heard_from_what_has_arrived_and_seeks_once_it_has_all_arrived() {
+        const HEAD: usize = 96 << 10;
+        const FED_AFTER: std::time::Duration = std::time::Duration::from_millis(120);
+
+        let samples = ramp(16);
+        let wave = Wav::pcm(16).build(&samples).into_inner();
+        let (arriving, sources, location) = arriving_from("arriving");
+
+        arriving.take(&wave[..HEAD]).expect("the head is taken");
+
+        let (mut decoder, info) =
+            Decoder::open(&sources, &location).expect("what has arrived opens");
+        let mut out = AudioBuffer::empty(info.spec);
+
+        assert!(!info.is_seekable, "a song still arriving claimed to seek");
+        assert_eq!(
+            decoder.next_block(&mut out).expect("a block decodes"),
+            DecodeStatus::Decoded,
+            "nothing was heard before the song had all arrived"
+        );
+        assert!(decoder.settle_the_spool().is_none());
+
+        let mut heard = integers(&out);
+        let rest = wave[HEAD..].to_vec();
+        let feeding = Arc::clone(&arriving);
+
+        let fed = std::thread::spawn(move || {
+            std::thread::sleep(FED_AFTER);
+            feeding.take(&rest).expect("the rest is taken");
+            feeding.ended();
+        });
+
+        while decoder.settle_the_spool().is_none() {
+            match decoder.next_block(&mut out).expect("a block decodes") {
+                DecodeStatus::Decoded | DecodeStatus::Reformatted(_) => {
+                    heard.extend(integers(&out));
+                }
+                DecodeStatus::EndOfStream => break,
+            }
+        }
+        heard.extend(drain(&mut decoder, &mut out));
+        fed.join().expect("the feeder ends");
+
+        assert_eq!(heard, samples, "the song skipped or repeated as it arrived");
+        assert!(decoder.settle_the_spool().is_some() || decoder.info.is_seekable);
+        assert_eq!(
+            decoder
+                .seek(Frames(1_000))
+                .expect("a seek once it has all arrived"),
+            Frames(1_000)
+        );
+        assert_eq!(
+            drain(&mut decoder, &mut out),
+            slice_of(&samples, FrameSpan::starting(Frames(1_000)))
+        );
+    }
+
+    #[test]
+    fn a_song_that_had_all_arrived_before_it_was_opened_seeks_at_once() {
+        let samples = ramp(16);
+        let wave = Wav::pcm(16).build(&samples).into_inner();
+        let (arriving, sources, location) = arriving_from("arrived");
+
+        arriving.take(&wave).expect("the song is taken");
+        arriving.ended();
+
+        let (mut decoder, info) = Decoder::open(&sources, &location).expect("the song opens");
+        let mut out = AudioBuffer::empty(info.spec);
+
+        assert!(info.is_seekable);
+        assert_eq!(info.duration, Some(Frames(FRAMES as u64)));
+        assert_eq!(drain(&mut decoder, &mut out), samples);
+    }
+
+    #[test]
+    fn a_song_whose_arrival_stops_part_way_plays_what_arrived_and_then_fails() {
+        const HEAD: usize = 96 << 10;
+
+        let samples = ramp(16);
+        let wave = Wav::pcm(16).build(&samples).into_inner();
+        let (arriving, sources, location) = arriving_from("stopping");
+
+        arriving.take(&wave[..HEAD]).expect("the head is taken");
+
+        let (mut decoder, info) =
+            Decoder::open(&sources, &location).expect("what has arrived opens");
+        let mut out = AudioBuffer::empty(info.spec);
+
+        arriving.stopped(io::ErrorKind::ConnectionReset);
+
+        let mut heard = Vec::new();
+
+        let ended = loop {
+            match decoder.next_block(&mut out) {
+                Ok(DecodeStatus::Decoded | DecodeStatus::Reformatted(_)) => {
+                    heard.extend(integers(&out));
+                }
+                Ok(DecodeStatus::EndOfStream) => break Ok(()),
+                Err(error) => break Err(error),
+            }
+        };
+
+        assert!(!heard.is_empty(), "nothing of what arrived was heard");
+        assert_eq!(heard, samples[..heard.len()]);
+        assert!(
+            ended.is_err(),
+            "a song cut off as it arrived ended as though it were whole"
+        );
+        assert!(decoder.settle_the_spool().is_none());
     }
 
     #[test]

@@ -12,12 +12,16 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::{FrameSpan, Gain, MediaLocation, SourceId, TrackHints};
 
-use crate::{Error, Result, TagSet, walked::Walked};
+use crate::{Error, Result, TagSet, spool::Spool, walked::Walked};
 
 pub trait MediaStream: Read + Seek + Send + Sync {
     fn is_seekable(&self) -> bool;
 
     fn byte_len(&self) -> Option<u64>;
+
+    fn spool(&self) -> Option<Arc<Spool>> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
@@ -342,6 +346,10 @@ impl Sources {
 
         let Media { stream, hint } =
             opened_within(Arc::clone(provider), location, self.opened_within)?;
+
+        if stream.spool().is_some() {
+            return Ok(Media { stream, hint });
+        }
         Ok(Media {
             stream: Deadlined::over(stream, self.read_within),
             hint,

@@ -1,5 +1,6 @@
 mod ape;
 mod around;
+mod arriving;
 mod artwork;
 mod boxes;
 mod caf;
@@ -59,6 +60,7 @@ pub use crate::fuzzing::{
 };
 pub use crate::{
     around::{before_trailing_tags, past_leading_tags},
+    arriving::{Arriving, Followed, Heard},
     artwork::{Drawing, Likeness, Raster, decode_cover},
     boxes::{BoxKind, BoxLayout, Faststart, TopLevelBox},
     cue::{
@@ -91,6 +93,7 @@ pub use crate::{
     },
     speakers::{Placement, Speakers},
     splices::{Edit, Splices},
+    spool::Refusal as SpoolRefusal,
     stream::{
         BitRate, PacketSpan, Percentiles, ProfileBuilder, StreamProfile, StreamReport, Variability,
         WINDOW, probe_stream,
