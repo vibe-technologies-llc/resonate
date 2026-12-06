@@ -58,6 +58,10 @@ impl Vaulted {
 
 impl StandIn for Vaulted {
     fn stands_in(&self, location: &MediaLocation, span: Option<FrameSpan>) -> Option<StoodIn> {
+        if let Some(arriving) = self.inner.arriving().told(location) {
+            return Some(arriving);
+        }
+
         let path = path_text(location.as_path()?).into_owned();
         let (start, frames) = store::span_columns(span);
 

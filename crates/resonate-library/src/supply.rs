@@ -26,6 +26,7 @@ use resonate_vault::{Halt, Keeping, Taking};
 
 use crate::{
     Error, Library, Replaced, Result, ScanOptions, Want,
+    arriving::Beginning,
     filed::{self, Filed, Unfiled},
     linked::LENGTHS_AGREE_WITHIN,
     organise,
@@ -1322,7 +1323,13 @@ impl<'a> Lanes<'a> {
         }
     }
 
-    fn offer_landed(&self, want: &Want, delivered: Delivered) -> Result<Offer> {
+    fn tell_what_arrived_is_kept(&self, want: &Want, at: &MediaLocation) {
+        if let Some(recording) = &want.recording {
+            self.library.arriving().kept(recording, at);
+        }
+    }
+
+    fn offer_landed(&self, want: &Want, mut delivered: Delivered) -> Result<Offer> {
         let progress = self.progress;
         let held_by_the_meter = progress.waits_out_the_meter(&self.library.download_gate());
 
@@ -1331,6 +1338,23 @@ impl<'a> Lanes<'a> {
         }
         progress.opens_from(want.id, &delivered.provider);
         progress.offered.fetch_add(1, Ordering::Relaxed);
+
+        let arrivals = self.library.arriving();
+        let _landing = arrivals.landing();
+
+        if let Some(recording) = &want.recording
+            && self.library.lands_somewhere()
+        {
+            arrivals.begin(
+                Beginning {
+                    recording,
+                    named: want.named(),
+                    gate: self.library.download_gate(),
+                    at_once: usize::MAX,
+                },
+                &mut delivered,
+            );
+        }
 
         let taken_from = delivered.taken_from();
         let provider = delivered.provider.clone();
@@ -1346,6 +1370,13 @@ impl<'a> Lanes<'a> {
             },
         )?;
 
+        if let Some(recording) = &want.recording
+            && !matches!(landing, Landed::Kept(_))
+            && let Some(again) = arrivals.unkept(recording, &taken_from, progress.is_cancelled())
+        {
+            self.library.offered_again(recording, again);
+        }
+
         if let Landed::Kept(at) = &landing
             && self.providers.is_a_last_resort(&provider)
         {
@@ -1354,6 +1385,7 @@ impl<'a> Lanes<'a> {
         if progress.is_cancelled() {
             if let Landed::Kept(at) = &landing {
                 tried(self.library, want.id, Some(at))?;
+                self.tell_what_arrived_is_kept(want, at);
             }
             return Ok(Offer::Settled(Flow::Stop));
         }
@@ -1361,6 +1393,7 @@ impl<'a> Lanes<'a> {
             Landed::Kept(at) => {
                 tried(self.library, want.id, Some(&at))?;
                 self.pair_what_was_filed()?;
+                self.tell_what_arrived_is_kept(want, &at);
                 Ok(Offer::Settled(Flow::Onward))
             }
             Landed::Unkept => {

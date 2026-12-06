@@ -6,6 +6,7 @@ paths:
   - "crates/resonate/src/providers.rs"
   - "crates/resonate/src/served.rs"
   - "crates/resonate-library/src/supply.rs"
+  - "crates/resonate-library/src/arriving.rs"
   - "crates/resonate-library/src/filed.rs"
   - "crates/resonate-library/src/keeps.rs"
   - "crates/resonate-signin/**/*.rs"
@@ -160,6 +161,36 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
   (`a_song_foreseen_from_what_the_search_found_is_not_asked_of_the_provider_again_by_the_poll`,
   `a_foresight_is_spent_by_the_poll_that_takes_it_and_asked_afresh_by_the_next`,
   `an_offer_foreseen_of_a_provider_the_poll_does_not_register_is_not_taken`).
+- **A song pressed to play is heard from the bytes of its own download.** `arriving.rs`: the
+  window names the recording (`Library::hear_as_it_arrives`, good for `HEARD_IF_ARRIVING_WITHIN`,
+  30 s, the latest press replacing an earlier one), and the first streamed offer taken for it,
+  foreseen (`Library::foresee`) or found by the poll (`offer_landed`), becomes an `Arrival`: a
+  `resonate-arrival` thread opens the delivery once and feeds the codec's `Arriving` (`audio.md`),
+  and the offer's `Opening` is swapped for one that follows the same bytes from the first
+  (`opened_for_keeping`), so the keeper (`Pumped`, the vault or the music folder) reads what the
+  song is heard from and nothing is fetched twice. The song plays through `ArrivingSongs`, a
+  `MediaProvider` of the scheme `arriving` in `Library::sources`, named by the `Found` or the
+  `Want` through the stand-in (`Arrivals::told`), with no read deadline over it. Not begun: for a
+  song nobody pressed, a `Delivery::File` (the inbox: it plays once landed), while the download
+  gate is shut on a metered connection (the feed waits on it afterwards, as `Pumped` does), where
+  neither a vault nor a music folder would keep it (`lands_somewhere`), past the registry's
+  `downloads_at_once` (lanes landing and arrivals feeding counted together, `underway`) and where
+  the disc has no room for a spool. `Library::take_what_arrived` tells what became of each:
+  `Arrived::Began` at its first bytes (once, and only while still the song pressed),
+  `Arrived::Kept { from, at }` once the want lands (after the filed folder is paired, and for
+  whichever offer landed it, the feed going on so the song plays out), `Arrived::Stopped` when its
+  own offer did not land (`unkept`: not the song, gone, refused, stalled, unkept), which stops the
+  feed and fails every reader, or when it is let go (`Library::let_go_of_what_arrives`, a
+  cancelled download, `let_go`). **A poll cancelled under it leaves it playing**: the arrival is
+  offered again as foresight (`offered_again`), so the next poll keeps it without another fetch.
+  A provider's refusal carried in a read error still reaches the poll (`cut_off`). `ARRIVALS_HELD`
+  (4) arrivals stay openable, the oldest let go first (`make_room`); one never claimed by a poll
+  plays out and is not kept. Tests: `tests/arriving.rs`
+  (`a_found_song_pressed_to_play_is_heard_while_it_downloads_and_lands_as_before`,
+  `a_song_found_by_the_poll_alone_is_heard_as_it_arrives_too`,
+  `a_download_that_fails_part_way_stops_the_song_it_was_heard_from`,
+  `a_poll_cancelled_under_a_song_being_heard_leaves_it_playing_and_offers_it_to_the_next`,
+  `nothing_is_heard_arriving_while_downloads_wait_on_a_metered_connection`).
 - **Due wants.** `wants.misses` counts consecutive tries every provider answered nothing.
   `Want::due_at`: at once if never tried; `RETRY_WAITS` after the last try; `POLL_AGAIN_AFTER` after
   an offer the catalog does not hold yet; `None` once misses reach `TRIES_BEFORE_GIVING_UP`

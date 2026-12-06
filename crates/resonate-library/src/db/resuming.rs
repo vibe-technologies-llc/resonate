@@ -5,7 +5,7 @@ use resonate_core::{
 use rusqlite::{OptionalExtension as _, params};
 
 use super::{KeptPlace, Library, keep_order, keep_place, kept_span};
-use crate::{Error, Result, StoreOp, resumed, store};
+use crate::{ARRIVING, Error, Result, StoreOp, resumed, store};
 
 impl Library {
     pub fn resumption(&self) -> Result<Option<Resumption>> {
@@ -61,7 +61,9 @@ impl Library {
             let mut rows = Vec::with_capacity(kept.len());
 
             for (uri, span) in kept {
-                let Some(location) = MediaLocation::from_uri_among(&uri, &hosts) else {
+                let Some(location) = MediaLocation::from_uri_among(&uri, &hosts)
+                    .filter(|location| location.source().as_str() != ARRIVING)
+                else {
                     tracing::warn!(
                         uri,
                         "a kept queue row names nothing openable; the rest are resumed"

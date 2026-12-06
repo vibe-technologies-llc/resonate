@@ -18,6 +18,7 @@ fn this_test() -> String {
         .to_owned()
 }
 
+mod arriving;
 mod cues;
 mod deletions;
 mod discography;

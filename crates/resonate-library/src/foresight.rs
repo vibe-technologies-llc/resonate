@@ -13,6 +13,7 @@ use resonate_providers::{
 
 use crate::{
     Found, Library,
+    arriving::Beginning,
     supply::{ANSWERS_WITHIN, WANTS_ASKED_AT_ONCE},
 };
 
@@ -137,7 +138,22 @@ impl Library {
             return false;
         };
 
-        let offers = iter::once(delivered).chain(answer.held_back).collect();
+        let mut offers: Vec<_> = iter::once(delivered).chain(answer.held_back).collect();
+
+        if self.lands_somewhere()
+            && let Some(first) = offers.first_mut()
+        {
+            self.arriving().begin(
+                Beginning {
+                    recording: &found.recording,
+                    named: found.named(),
+                    gate: self.download_gate(),
+                    at_once: providers.downloads_at_once().get(),
+                },
+                first,
+            );
+        }
+
         let unheard = Unheard {
             refused: answer.refused,
             late: answer.late,

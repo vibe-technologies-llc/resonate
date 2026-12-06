@@ -47,7 +47,7 @@ use std::{
 
 use ahash::AHashMap;
 use parking_lot::{Condvar, Mutex};
-use resonate_codec::{Hinting, Sources, StandIn};
+use resonate_codec::{Hinting, MediaProvider, Sources, StandIn};
 use resonate_core::{AlbumId, Frames, Gate, MediaLocation, PlaylistId, Span, ZoneId};
 use resonate_vault::{Encoding, Kept as VaultKept, VaultFiles};
 use rusqlite::{
@@ -76,6 +76,7 @@ use self::{
 use crate::{
     Cancelling, CoverArt, Error, ListeningService, Measured, MusicFilters, PassKind, Playing,
     Result, SavedQuery, Spellings, StoreOp, Suggestion, Track, TrackQuery, Vault,
+    arriving::{Arrivals, ArrivingSongs},
     batched::placeholders,
     deleted::Trashes,
     filed::{AlbumToFile, DeliveryFolder},
@@ -146,6 +147,7 @@ pub(crate) struct Inner {
     refiltered: AtomicU64,
     listens_settle_after: Mutex<Duration>,
     foresight: Foresight,
+    arriving: Arc<Arrivals>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -359,6 +361,10 @@ impl Drop for Reader<'_> {
 }
 
 impl Inner {
+    pub(crate) const fn arriving(&self) -> &Arc<Arrivals> {
+        &self.arriving
+    }
+
     pub(crate) fn vault_root(&self) -> Option<&Path> {
         self.vault.as_deref().map(Vault::root)
     }
@@ -1233,11 +1239,16 @@ impl Library {
     }
 
     pub fn sources(&self) -> Sources {
+        let arriving = Arc::new(ArrivingSongs(Arc::clone(self.arriving())));
+
         match self.vault() {
             Some(vault) => Sources::local()
                 .and(Arc::new(VaultFiles::over(vault)))
+                .and(arriving)
                 .standing_in(self.stand_in()),
-            None => Sources::local(),
+            None => Sources::local()
+                .and(Arc::clone(&arriving) as Arc<dyn MediaProvider>)
+                .standing_in(arriving),
         }
     }
 
@@ -1317,6 +1328,7 @@ impl Library {
                 refiltered: AtomicU64::new(0),
                 listens_settle_after: Mutex::new(synced::LISTEN_SETTLES_AFTER),
                 foresight: Foresight::default(),
+                arriving: Arc::default(),
             }),
         };
 
@@ -1332,6 +1344,10 @@ impl Library {
 
     pub(crate) fn foresight(&self) -> &Foresight {
         &self.inner.foresight
+    }
+
+    pub(crate) fn arriving(&self) -> &Arc<Arrivals> {
+        self.inner.arriving()
     }
 
     pub(crate) fn shared(&self) -> Self {

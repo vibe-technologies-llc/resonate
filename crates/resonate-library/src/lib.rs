@@ -1,5 +1,6 @@
 mod alternatives;
 mod answers;
+mod arriving;
 mod batched;
 mod chosen;
 mod copies;
@@ -133,6 +134,7 @@ pub use explore::{
 };
 
 pub use crate::{
+    arriving::{ARRIVING, Arrived, HEARD_IF_ARRIVING_WITHIN},
     chosen::{Chosen, ChosenVersion, Played, Variants},
     copies::{Copies, IdenticalCopy},
     credits::KnownArtists,
