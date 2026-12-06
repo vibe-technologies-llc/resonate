@@ -1,0 +1,2214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>artist.lacked.show-all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הצגת השיר</string>
+			<key>two</key>
+			<string>הצגת שני השירים</string>
+			<key>other</key>
+			<string>הצגת כל %lld השירים</string>
+		</dict>
+	</dict>
+	<key>counted.albums</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>אלבום אחד</string>
+			<key>two</key>
+			<string>שני אלבומים</string>
+			<key>other</key>
+			<string>%lld אלבומים</string>
+		</dict>
+	</dict>
+	<key>counted.artists</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>אמן אחד</string>
+			<key>two</key>
+			<string>שני אמנים</string>
+			<key>other</key>
+			<string>%lld אמנים</string>
+		</dict>
+	</dict>
+	<key>counted.covers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>עטיפה אחת</string>
+			<key>two</key>
+			<string>שתי עטיפות</string>
+			<key>other</key>
+			<string>%lld עטיפות</string>
+		</dict>
+	</dict>
+	<key>counted.hours</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שעה אחת</string>
+			<key>two</key>
+			<string>שעתיים</string>
+			<key>other</key>
+			<string>%lld שעות</string>
+		</dict>
+	</dict>
+	<key>counted.lyrics-sheets</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>קובץ מילים אחד</string>
+			<key>two</key>
+			<string>שני קובצי מילים</string>
+			<key>other</key>
+			<string>%lld קובצי מילים</string>
+		</dict>
+	</dict>
+	<key>counted.minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>דקה אחת</string>
+			<key>two</key>
+			<string>שתי דקות</string>
+			<key>other</key>
+			<string>%lld דקות</string>
+		</dict>
+	</dict>
+	<key>counted.plays</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>השמעה אחת</string>
+			<key>two</key>
+			<string>שתי השמעות</string>
+			<key>other</key>
+			<string>%lld השמעות</string>
+		</dict>
+	</dict>
+	<key>counted.songs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>deleting.files-kept</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>לא ניתן היה למחוק קובץ אחד; התיקייה שלו לא שחררה אותו</string>
+			<key>two</key>
+			<string>לא ניתן היה למחוק שני קבצים; התיקיות שלהם לא שחררו אותם</string>
+			<key>other</key>
+			<string>לא ניתן היה למחוק %lld קבצים; התיקיות שלהם לא שחררו אותם</string>
+		</dict>
+	</dict>
+	<key>deleting.copies-unconfirmed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>עותק אחד נשמר; כבר לא ניתן היה לאשר שהוא עותק של השיר שנשמר</string>
+			<key>two</key>
+			<string>שני עותקים נשמרו; כבר לא ניתן היה לאשר שהם עותקים של השיר שנשמר</string>
+			<key>other</key>
+			<string>%lld עותקים נשמרו; כבר לא ניתן היה לאשר שהם עותקים של השיר שנשמר</string>
+		</dict>
+	</dict>
+	<key>deleting.identical.deleted</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נמחק: %#@files@; בכל שיר נשאר קובץ אחד</string>
+		<key>files</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>קובץ זהה אחד</string>
+			<key>two</key>
+			<string>שני קבצים זהים</string>
+			<key>other</key>
+			<string>%lld קבצים זהים</string>
+		</dict>
+	</dict>
+	<key>deleting.songs.confirm</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מחיקת שיר</string>
+			<key>two</key>
+			<string>מחיקת שני שירים</string>
+			<key>other</key>
+			<string>מחיקת %lld שירים</string>
+		</dict>
+	</dict>
+	<key>deleting.everywhere.message</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הקובץ שלו נמחק מה-iPhone, והמכשירים האחרים שלך שמתירים למכשירים אחרים למחוק שירים מוחקים גם את העותק שלהם.</string>
+			<key>other</key>
+			<string>הקבצים שלהם נמחקים מה-iPhone, והמכשירים האחרים שלך שמתירים למכשירים אחרים למחוק שירים מוחקים גם את העותקים שלהם.</string>
+		</dict>
+	</dict>
+	<key>deleting.everywhere.later.message</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הקובץ שלו נמחק מה-iPhone עכשיו. הסנכרון כבוי, ולכן המכשירים האחרים שלך יקבלו על כך הודעה בפעם הבאה שהוא יפעל, ואלה שמתירים למכשירים אחרים למחוק שירים ימחקו אז את העותק שלהם.</string>
+			<key>other</key>
+			<string>הקבצים שלהם נמחקים מה-iPhone עכשיו. הסנכרון כבוי, ולכן המכשירים האחרים שלך יקבלו על כך הודעה בפעם הבאה שהוא יפעל, ואלה שמתירים למכשירים אחרים למחוק שירים ימחקו אז את העותקים שלהם.</string>
+		</dict>
+	</dict>
+	<key>deleting.songs.deleted</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד נמחק</string>
+			<key>two</key>
+			<string>שני שירים נמחקו</string>
+			<key>other</key>
+			<string>%lld שירים נמחקו</string>
+		</dict>
+	</dict>
+	<key>deleting.songs.message</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הקובץ שלו נמחק מה-iPhone, והוא יוצא מהתור, מרשימות ההשמעה ומהמועדפים שלך.</string>
+			<key>other</key>
+			<string>הקבצים שלהם נמחקים מה-iPhone, והם יוצאים מהתור, מרשימות ההשמעה ומהמועדפים שלך.</string>
+		</dict>
+	</dict>
+	<key>deleting.songs.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>למחוק שיר אחד?</string>
+			<key>two</key>
+			<string>למחוק שני שירים?</string>
+			<key>other</key>
+			<string>למחוק %lld שירים?</string>
+		</dict>
+	</dict>
+	<key>downloads.background.progress</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld מתוך %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>downloads.folder.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>הורדת %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>enrichment.covers-again.asking</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>פנייה חוזרת לגבי %#@albums@</string>
+		<key>albums</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>אלבום אחד</string>
+			<key>two</key>
+			<string>שני אלבומים</string>
+			<key>other</key>
+			<string>%lld אלבומים</string>
+		</dict>
+	</dict>
+	<key>enrichment.refresh.detail</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>בירור חוזר של עטיפות, פרטים ומילים עבור %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>enrichment.refresh.message</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>עטיפות, תמונות אמנים, פרטים ומילים מתבררים שוב עבור %#@songs@. התהליך רץ בזמן ש-Resonate פתוח ועשוי להימשך זמן מה.</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>equaliser.curve.custom</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>עקומה מותאמת · %#@bands@</string>
+		<key>bands</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>פס אחד</string>
+			<key>two</key>
+			<string>שני פסים</string>
+			<key>other</key>
+			<string>%lld פסים</string>
+		</dict>
+	</dict>
+	<key>equaliser.loaded</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נטען %@: %#@bands@</string>
+		<key>bands</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>פס אחד</string>
+			<key>two</key>
+			<string>שני פסים</string>
+			<key>other</key>
+			<string>%lld פסים</string>
+		</dict>
+	</dict>
+	<key>equaliser.loaded.approximated</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@filters@</string>
+		<key>filters</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מסנן אחד הותאם בקירוב</string>
+			<key>two</key>
+			<string>שני מסננים הותאמו בקירוב</string>
+			<key>other</key>
+			<string>%lld מסננים הותאמו בקירוב</string>
+		</dict>
+	</dict>
+	<key>equaliser.loaded.clamped</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@values@</string>
+		<key>values</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>ערך אחד הוגבל לגבולות</string>
+			<key>two</key>
+			<string>שני ערכים הוגבלו לגבולות</string>
+			<key>other</key>
+			<string>%lld ערכים הוגבלו לגבולות</string>
+		</dict>
+	</dict>
+	<key>equaliser.loaded.passed-over</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@lines@</string>
+		<key>lines</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שורה אחת דולגה</string>
+			<key>two</key>
+			<string>שתי שורות דולגו</string>
+			<key>other</key>
+			<string>%lld שורות דולגו</string>
+		</dict>
+	</dict>
+	<key>erasure.left.files</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>לא ניתן היה למחוק קובץ אחד של האפליקציה עצמה.</string>
+			<key>two</key>
+			<string>לא ניתן היה למחוק שני קבצים של האפליקציה עצמה.</string>
+			<key>other</key>
+			<string>לא ניתן היה למחוק %lld קבצים של האפליקציה עצמה.</string>
+		</dict>
+	</dict>
+	<key>erasure.left.keys</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>לא ניתן היה למחוק מפתח שמור אחד.</string>
+			<key>two</key>
+			<string>לא ניתן היה למחוק שני מפתחות שמורים.</string>
+			<key>other</key>
+			<string>לא ניתן היה למחוק %lld מפתחות שמורים.</string>
+		</dict>
+	</dict>
+	<key>erasure.left.songs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד לא נמחק ונשאר בתיקייה שלו, ש-Resonate משאיר.</string>
+			<key>two</key>
+			<string>שני שירים לא נמחקו ונשארים בתיקיות שלהם, ש-Resonate משאיר.</string>
+			<key>other</key>
+			<string>%lld שירים לא נמחקו ונשארים בתיקיות שלהם, ש-Resonate משאיר.</string>
+		</dict>
+	</dict>
+	<key>folders.scanning.detail</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד עד כה</string>
+			<key>two</key>
+			<string>שני שירים עד כה</string>
+			<key>other</key>
+			<string>%lld שירים עד כה</string>
+		</dict>
+	</dict>
+	<key>headphone-correction.more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@models@</string>
+		<key>models</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>דגם נוסף אחד תואם. יש להקליד עוד מהשם כדי לצמצם את הרשימה.</string>
+			<key>two</key>
+			<string>שני דגמים נוספים תואמים. יש להקליד עוד מהשם כדי לצמצם את הרשימה.</string>
+			<key>other</key>
+			<string>%lld דגמים נוספים תואמים. יש להקליד עוד מהשם כדי לצמצם את הרשימה.</string>
+		</dict>
+	</dict>
+	<key>headphone-correction.replace.message</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$@ יחליף את %1$#@bands@ שיש עכשיו.</string>
+		<key>bands</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הפס היחיד</string>
+			<key>two</key>
+			<string>שני הפסים</string>
+			<key>other</key>
+			<string>%lld הפסים</string>
+		</dict>
+	</dict>
+	<key>identical.delete.confirm</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מחיקת קובץ אחד</string>
+			<key>two</key>
+			<string>מחיקת שני קבצים</string>
+			<key>other</key>
+			<string>מחיקת %lld קבצים</string>
+		</dict>
+	</dict>
+	<key>identical.delete.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>למחוק קובץ אחד?</string>
+			<key>two</key>
+			<string>למחוק שני קבצים?</string>
+			<key>other</key>
+			<string>למחוק %lld קבצים?</string>
+		</dict>
+	</dict>
+	<key>library.hidden-gone</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד שהקובץ שלו נעלם הוסתר</string>
+			<key>two</key>
+			<string>שני שירים שהקבצים שלהם נעלמו הוסתרו</string>
+			<key>other</key>
+			<string>%lld שירים שהקבצים שלהם נעלמו הוסתרו</string>
+		</dict>
+	</dict>
+	<key>library.hidden-gone.fetching</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@songs@ · מביא מהמכשירים שלך</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד שהקובץ שלו נעלם הוסתר</string>
+			<key>two</key>
+			<string>שני שירים שהקבצים שלהם נעלמו הוסתרו</string>
+			<key>other</key>
+			<string>%lld שירים שהקבצים שלהם נעלמו הוסתרו</string>
+		</dict>
+	</dict>
+	<key>linked.imported.kept</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>שמירת %@ בסנכרון עם %@ · %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד כאן</string>
+			<key>two</key>
+			<string>שני שירים כאן</string>
+			<key>other</key>
+			<string>%lld שירים כאן</string>
+		</dict>
+	</dict>
+	<key>linked.imported.kept.downloading</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>שמירת %@ בסנכרון עם %@ · %#@songs@, %lld בהורדה</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד כאן</string>
+			<key>two</key>
+			<string>שני שירים כאן</string>
+			<key>other</key>
+			<string>%lld שירים כאן</string>
+		</dict>
+	</dict>
+	<key>linked.imported.once</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>יובא: %#@songs@; עדיין חסרים: %lld</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר מקומי אחד</string>
+			<key>two</key>
+			<string>שני שירים מקומיים</string>
+			<key>other</key>
+			<string>%lld שירים מקומיים</string>
+		</dict>
+	</dict>
+	<key>linked.profile.following</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>מעקב אחרי %@ בשירות %@ · %#@playlists@</string>
+		<key>playlists</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>רשימת השמעה אחת</string>
+			<key>two</key>
+			<string>שתי רשימות השמעה</string>
+			<key>other</key>
+			<string>%lld רשימות השמעה</string>
+		</dict>
+	</dict>
+	<key>linked.profile.moved</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>הועברו אל Resonate: %#@playlists@ של %@</string>
+		<key>playlists</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>רשימת השמעה אחת</string>
+			<key>two</key>
+			<string>שתי רשימות השמעה</string>
+			<key>other</key>
+			<string>%lld רשימות השמעה</string>
+		</dict>
+	</dict>
+	<key>linked.profile.new-playlists</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>רשימת השמעה חדשה אחת</string>
+			<key>two</key>
+			<string>שתי רשימות השמעה חדשות</string>
+			<key>other</key>
+			<string>%lld רשימות השמעה חדשות</string>
+		</dict>
+	</dict>
+	<key>linked.refreshed.added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד נוסף</string>
+			<key>two</key>
+			<string>שני שירים נוספו</string>
+			<key>other</key>
+			<string>%lld שירים נוספו</string>
+		</dict>
+	</dict>
+	<key>listening-test.begin</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>התחלת %#@trials@</string>
+		<key>trials</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>ניסיון אחד</string>
+			<key>two</key>
+			<string>שני ניסיונות</string>
+			<key>other</key>
+			<string>%lld ניסיונות</string>
+		</dict>
+	</dict>
+	<key>listening.fact.all-time.caption</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>בסך הכול · %#@plays@</string>
+		<key>plays</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>השמעה אחת</string>
+			<key>two</key>
+			<string>שתי השמעות</string>
+			<key>other</key>
+			<string>%lld השמעות</string>
+		</dict>
+	</dict>
+	<key>listening.fact.all-time.spoken</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ בסך הכול, %#@plays@</string>
+		<key>plays</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>השמעה אחת</string>
+			<key>two</key>
+			<string>שתי השמעות</string>
+			<key>other</key>
+			<string>%lld השמעות</string>
+		</dict>
+	</dict>
+	<key>listening.fact.run</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>יום אחד</string>
+			<key>two</key>
+			<string>יומיים</string>
+			<key>other</key>
+			<string>%lld ימים</string>
+		</dict>
+	</dict>
+	<key>listening.fact.run.spoken</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>יום אחד ברצף</string>
+			<key>two</key>
+			<string>יומיים ברצף</string>
+			<key>other</key>
+			<string>%lld ימים ברצף</string>
+		</dict>
+	</dict>
+	<key>listening.glance.resting.spoken</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>כל הזמנים, האזנה של %@, %#@plays@</string>
+		<key>plays</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>השמעה אחת</string>
+			<key>two</key>
+			<string>שתי השמעות</string>
+			<key>other</key>
+			<string>%lld השמעות</string>
+		</dict>
+	</dict>
+	<key>measurement.fitted</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>התאמה של %#@bands@ אל %@: סטייה של %@ dB לפני ו-%@ dB אחרי</string>
+		<key>bands</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>פס אחד</string>
+			<key>two</key>
+			<string>שני פסים</string>
+			<key>other</key>
+			<string>%lld פסים</string>
+		</dict>
+	</dict>
+	<key>measurement.fitted.clamped</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>ערך אחד הוגבל לגבולות</string>
+			<key>two</key>
+			<string>שני ערכים הוגבלו לגבולות</string>
+			<key>other</key>
+			<string>%lld ערכים הוגבלו לגבולות</string>
+		</dict>
+	</dict>
+	<key>measurement.fitted.passed-over</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שורה אחת מהקובץ דולגה</string>
+			<key>two</key>
+			<string>שתי שורות מהקובץ דולגו</string>
+			<key>other</key>
+			<string>%lld שורות מהקובץ דולגו</string>
+		</dict>
+	</dict>
+	<key>not-in-library.heading.releases</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>לא בספרייה שלך · %#@releases@</string>
+		<key>releases</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הוצאה אחת</string>
+			<key>two</key>
+			<string>שתי הוצאות</string>
+			<key>other</key>
+			<string>%lld הוצאות</string>
+		</dict>
+	</dict>
+	<key>not-in-library.heading.songs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>לא בספרייה שלך · %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>online.imported</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>יובא: %#@songs@; עדיין חסרים: %lld</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר מקומי אחד</string>
+			<key>two</key>
+			<string>שני שירים מקומיים</string>
+			<key>other</key>
+			<string>%lld שירים מקומיים</string>
+		</dict>
+	</dict>
+	<key>organise.confirm.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>להעביר שיר אחד?</string>
+			<key>two</key>
+			<string>להעביר שני שירים?</string>
+			<key>other</key>
+			<string>להעביר %lld שירים?</string>
+		</dict>
+	</dict>
+	<key>organise.filed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>בוצע ארגון של %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>organise.moves.more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>ועוד %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>organise.put-back</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>החזרת שיר אחד למקומו</string>
+			<key>two</key>
+			<string>החזרת שני שירים למקומם</string>
+			<key>other</key>
+			<string>החזרת %lld שירים למקומם</string>
+		</dict>
+	</dict>
+	<key>organise.unmoved</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@; %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד לא הועבר</string>
+			<key>two</key>
+			<string>שני שירים לא הועברו</string>
+			<key>other</key>
+			<string>%lld שירים לא הועברו</string>
+		</dict>
+	</dict>
+	<key>output.buffer.spoken</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>אלפית שנייה אחת</string>
+			<key>two</key>
+			<string>שתי אלפיות שנייה</string>
+			<key>other</key>
+			<string>%lld אלפיות שנייה</string>
+		</dict>
+	</dict>
+	<key>output.route.active</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נתיב פעיל · %#@channels@</string>
+		<key>channels</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>ערוץ אחד</string>
+			<key>two</key>
+			<string>שני ערוצים</string>
+			<key>other</key>
+			<string>%lld ערוצים</string>
+		</dict>
+	</dict>
+	<key>player.handoff</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>המשך %#@songs@ מהמכשיר %@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>player.handoff.playing</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>המשך %#@songs@ מהמכשיר %@ · מתנגן</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>player.queue.earlier</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר קודם אחד</string>
+			<key>two</key>
+			<string>שני שירים קודמים</string>
+			<key>other</key>
+			<string>%lld שירים קודמים</string>
+		</dict>
+	</dict>
+	<key>player.queue.more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר נוסף אחד</string>
+			<key>two</key>
+			<string>שני שירים נוספים</string>
+			<key>other</key>
+			<string>%lld שירים נוספים</string>
+		</dict>
+	</dict>
+	<key>playlist.adding.add</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הוספת שיר אחד</string>
+			<key>two</key>
+			<string>הוספת שני שירים</string>
+			<key>other</key>
+			<string>הוספת %lld שירים</string>
+		</dict>
+	</dict>
+	<key>playlist.devices.fetch-missing</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>הבאת %#@songs@ מהמכשיר %@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר חסר אחד</string>
+			<key>two</key>
+			<string>שני שירים חסרים</string>
+			<key>other</key>
+			<string>%lld שירים חסרים</string>
+		</dict>
+	</dict>
+	<key>playlists.imported.all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>רשימת ההשמעה %@ יובאה: %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>playlists.imported.some</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>רשימת ההשמעה %@ יובאה: %lld מתוך %#@songs@ נמצאו בספרייה שלך</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>queue.added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>נוסף לתור</string>
+			<key>two</key>
+			<string>נוספו שני שירים לתור</string>
+			<key>other</key>
+			<string>נוספו %lld שירים לתור</string>
+		</dict>
+	</dict>
+	<key>queue.playing-next</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מנוגן בהמשך</string>
+			<key>two</key>
+			<string>שני שירים מנוגנים בהמשך</string>
+			<key>other</key>
+			<string>%lld שירים מנוגנים בהמשך</string>
+		</dict>
+	</dict>
+	<key>release.download-all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הורדת השיר</string>
+			<key>two</key>
+			<string>הורדת שני השירים</string>
+			<key>other</key>
+			<string>הורדת כל %lld השירים</string>
+		</dict>
+	</dict>
+	<key>room.channels</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>ערוץ אחד</string>
+			<key>two</key>
+			<string>שני ערוצים</string>
+			<key>other</key>
+			<string>%lld ערוצים</string>
+		</dict>
+	</dict>
+	<key>scan.reading.counted</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>קריאת תיקיית המוזיקה… %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>scrobbling.history.kept.days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@days@</string>
+		<key>days</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>יום אחד</string>
+			<key>two</key>
+			<string>יומיים</string>
+			<key>other</key>
+			<string>%lld ימים</string>
+		</dict>
+	</dict>
+	<key>scrobbling.history.exported</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>יוצאו: %#@listens@</string>
+		<key>listens</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>האזנה אחת</string>
+			<key>two</key>
+			<string>שתי האזנות</string>
+			<key>other</key>
+			<string>%lld האזנות</string>
+		</dict>
+	</dict>
+	<key>scrobbling.history.brought-in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>יובאו: %#@listens@</string>
+		<key>listens</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>האזנה אחת</string>
+			<key>two</key>
+			<string>שתי האזנות</string>
+			<key>other</key>
+			<string>%lld האזנות</string>
+		</dict>
+	</dict>
+	<key>scrobbling.history.forgotten</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נמחקו ההאזנות הישנות מתקופת השמירה של ההיסטוריה: %#@listens@</string>
+		<key>listens</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>האזנה אחת</string>
+			<key>two</key>
+			<string>שתי האזנות</string>
+			<key>other</key>
+			<string>%lld האזנות</string>
+		</dict>
+	</dict>
+	<key>scrobbling.submitted</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נשלחו: %#@listens@</string>
+		<key>listens</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>האזנה אחת</string>
+			<key>two</key>
+			<string>שתי האזנות</string>
+			<key>other</key>
+			<string>%lld האזנות</string>
+		</dict>
+	</dict>
+	<key>scrobbling.told.loved</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@favourites@</string>
+		<key>favourites</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מועדף אחד סומן באהבה</string>
+			<key>two</key>
+			<string>שני מועדפים סומנו באהבה</string>
+			<key>other</key>
+			<string>%lld מועדפים סומנו באהבה</string>
+		</dict>
+	</dict>
+	<key>scrobbling.told.refused</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@loves@</string>
+		<key>loves</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>סימון באהבה אחד נדחה</string>
+			<key>two</key>
+			<string>שני סימונים באהבה נדחו</string>
+			<key>other</key>
+			<string>%lld סימונים באהבה נדחו</string>
+		</dict>
+	</dict>
+	<key>scrobbling.told.taken-back</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@loves@</string>
+		<key>loves</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>סימון באהבה אחד בוטל</string>
+			<key>two</key>
+			<string>שני סימונים באהבה בוטלו</string>
+			<key>other</key>
+			<string>%lld סימונים באהבה בוטלו</string>
+		</dict>
+	</dict>
+	<key>settings.folders.available</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@folders@ · %lld זמינות</string>
+		<key>folders</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>תיקייה אחת</string>
+			<key>two</key>
+			<string>שתי תיקיות</string>
+			<key>other</key>
+			<string>%lld תיקיות</string>
+		</dict>
+	</dict>
+	<key>settings.sync.fetching</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>הבאת %#@songs@ מהמכשירים שלך</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>statistics.chart.summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@periods@. הכי הרבה: %@, %@</string>
+		<key>periods</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>תקופה אחת</string>
+			<key>two</key>
+			<string>שתי תקופות</string>
+			<key>other</key>
+			<string>%lld תקופות</string>
+		</dict>
+	</dict>
+	<key>statistics.daily-average.over-days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>על פני יום אחד</string>
+			<key>two</key>
+			<string>על פני יומיים</string>
+			<key>other</key>
+			<string>על פני %lld ימים</string>
+		</dict>
+	</dict>
+	<key>sync.answer.synced</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>מסונכרן עם %#@devices@</string>
+		<key>devices</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מכשיר אחד</string>
+			<key>two</key>
+			<string>שני מכשירים</string>
+			<key>other</key>
+			<string>%lld מכשירים</string>
+		</dict>
+	</dict>
+	<key>sync.devices.remove-away</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@devices@</string>
+		<key>devices</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הסרת המכשיר שאינו זמין</string>
+			<key>two</key>
+			<string>הסרת שני המכשירים שאינם זמינים</string>
+			<key>other</key>
+			<string>הסרת %lld מכשירים שאינם זמינים</string>
+		</dict>
+	</dict>
+	<key>sync.devices.removed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>הוסרו: %#@devices@</string>
+		<key>devices</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מכשיר אחד</string>
+			<key>two</key>
+			<string>שני מכשירים</string>
+			<key>other</key>
+			<string>%lld מכשירים</string>
+		</dict>
+	</dict>
+	<key>sync.handoff.continuing</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>ממשיך %#@songs@ מהמכשיר %@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>sync.landed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נשמרו מהמכשירים שלך: %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>sync.playlist.asking</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>פנייה אל %@ לקבלת %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>sync.progress.fetching</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>מביא %#@songs@ מהמכשירים שלך</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>sync.progress.left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>נשאר שיר אחד</string>
+			<key>two</key>
+			<string>נשארו שני שירים</string>
+			<key>other</key>
+			<string>נשארו %lld שירים</string>
+		</dict>
+	</dict>
+	<key>sync.standing.connected</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מכשיר אחד מחובר</string>
+			<key>two</key>
+			<string>שני מכשירים מחוברים</string>
+			<key>other</key>
+			<string>%lld מכשירים מחוברים</string>
+		</dict>
+	</dict>
+	<key>sync.standing.connecting.nearby</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>מתחבר · %#@devices@</string>
+		<key>devices</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מכשיר אחד ברשת הזו</string>
+			<key>two</key>
+			<string>שני מכשירים ברשת הזו</string>
+			<key>other</key>
+			<string>%lld מכשירים ברשת הזו</string>
+		</dict>
+	</dict>
+	<key>sync.standing.nearby</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מכשיר אחד ברשת הזו</string>
+			<key>two</key>
+			<string>שני מכשירים ברשת הזו</string>
+			<key>other</key>
+			<string>%lld מכשירים ברשת הזו</string>
+		</dict>
+	</dict>
+	<key>sync.standing.unreachable.nearby</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>לא ניתן להגיע אל השרת · %#@devices@</string>
+		<key>devices</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מכשיר אחד ברשת הזו</string>
+			<key>two</key>
+			<string>שני מכשירים ברשת הזו</string>
+			<key>other</key>
+			<string>%lld מכשירים ברשת הזו</string>
+		</dict>
+	</dict>
+	<key>sync.state.fetching</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>מביא %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>sync.state.sending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>שולח %#@changes@</string>
+		<key>changes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שינוי אחד</string>
+			<key>two</key>
+			<string>שני שינויים</string>
+			<key>other</key>
+			<string>%lld שינויים</string>
+		</dict>
+	</dict>
+	<key>tags.failed.some</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ (%#@songs@)</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד נשאר כפי שהיה</string>
+			<key>two</key>
+			<string>שני שירים נשארו כפי שהיו</string>
+			<key>other</key>
+			<string>%lld שירים נשארו כפי שהיו</string>
+		</dict>
+	</dict>
+	<key>tags.saved</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נשמרו התגיות של %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>tags.some-unwritable</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>לא ניתן לכתוב בשיר אחד, והוא יישאר כמות שהוא.</string>
+			<key>two</key>
+			<string>לא ניתן לכתוב בשני שירים, והם יישארו כמות שהם.</string>
+			<key>other</key>
+			<string>לא ניתן לכתוב ב-%lld שירים, והם יישארו כמות שהם.</string>
+		</dict>
+	</dict>
+	<key>tags.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>עריכת תגיות</string>
+			<key>two</key>
+			<string>עריכת שני שירים</string>
+			<key>other</key>
+			<string>עריכת %lld שירים</string>
+		</dict>
+	</dict>
+	<key>tags.undone</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>הוחזרו התגיות של %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>tally.found</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נמצאו: %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר חדש או ששונה אחד</string>
+			<key>two</key>
+			<string>שני שירים חדשים או ששונו</string>
+			<key>other</key>
+			<string>%lld שירים חדשים או ששונו</string>
+		</dict>
+	</dict>
+	<key>tally.read</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נקראו: %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>tally.stopped</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>הקריאה הופסקה אחרי %#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>tally.unreached</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>לא ניתן היה לקרוא תיקייה אחת</string>
+			<key>two</key>
+			<string>לא ניתן היה לקרוא שתי תיקיות</string>
+			<key>other</key>
+			<string>לא ניתן היה לקרוא %lld תיקיות</string>
+		</dict>
+	</dict>
+	<key>wanted.saved</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נשמרו לאחר כך: %#@recordings@</string>
+		<key>recordings</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הקלטה אחת</string>
+			<key>two</key>
+			<string>שתי הקלטות</string>
+			<key>other</key>
+			<string>%lld הקלטות</string>
+		</dict>
+	</dict>
+	<key>wanted.saved.some</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>נשמרו לאחר כך: %lld מתוך %#@recordings@</string>
+		<key>recordings</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הקלטה אחת</string>
+			<key>two</key>
+			<string>שתי הקלטות</string>
+			<key>other</key>
+			<string>%lld הקלטות</string>
+		</dict>
+	</dict>
+	<key>higher.told.chosen</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד מנגן מעתה את הגרסה שלו באיכות הגבוהה יותר</string>
+			<key>two</key>
+			<string>שני שירים מנגנים מעתה את הגרסאות שלהם באיכות הגבוהה יותר</string>
+			<key>other</key>
+			<string>%lld שירים מנגנים מעתה את הגרסאות שלהם באיכות הגבוהה יותר</string>
+		</dict>
+	</dict>
+	<key>higher.told.downloading</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>גרסה אחת מורדת קודם</string>
+			<key>two</key>
+			<string>שתי גרסאות מורדות קודם</string>
+			<key>other</key>
+			<string>%lld גרסאות מורדות קודם</string>
+		</dict>
+	</dict>
+	<key>higher.told.passed-over</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>לא ניתן היה עוד לשמור גרסה אחת</string>
+			<key>two</key>
+			<string>לא ניתן היה עוד לשמור שתי גרסאות</string>
+			<key>other</key>
+			<string>לא ניתן היה עוד לשמור %lld גרסאות</string>
+		</dict>
+	</dict>
+	<key>selection.count</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>נבחר אחד</string>
+			<key>two</key>
+			<string>נבחרו שניים</string>
+			<key>other</key>
+			<string>נבחרו %lld</string>
+		</dict>
+	</dict>
+	<key>storage.listed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@songs@ · %@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד</string>
+			<key>two</key>
+			<string>שני שירים</string>
+			<key>other</key>
+			<string>%lld שירים</string>
+		</dict>
+	</dict>
+	<key>storage.told.shrunk</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@songs@, נחסכו %@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד נדחס מחדש</string>
+			<key>two</key>
+			<string>שני שירים נדחסו מחדש</string>
+			<key>other</key>
+			<string>%lld שירים נדחסו מחדש</string>
+		</dict>
+	</dict>
+	<key>storage.told.kept</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>שיר אחד נשאר כפי שהיה</string>
+			<key>two</key>
+			<string>שני שירים נשארו כפי שהיו</string>
+			<key>other</key>
+			<string>%lld שירים נשארו כפי שהיו</string>
+		</dict>
+	</dict>
+	<key>storage.told.failed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@songs@</string>
+		<key>songs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>לא ניתן היה לדחוס מחדש שיר אחד</string>
+			<key>two</key>
+			<string>לא ניתן היה לדחוס מחדש שני שירים</string>
+			<key>other</key>
+			<string>לא ניתן היה לדחוס מחדש %lld שירים</string>
+		</dict>
+	</dict>
+	<key>new-releases.told</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@releases@</string>
+		<key>releases</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>הוצאה חדשה אחת מהאמנים שבספרייה</string>
+			<key>two</key>
+			<string>שתי הוצאות חדשות מהאמנים שבספרייה</string>
+			<key>other</key>
+			<string>%lld הוצאות חדשות מהאמנים שבספרייה</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
