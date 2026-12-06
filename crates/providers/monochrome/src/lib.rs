@@ -7,9 +7,9 @@ use resonate_fetch::{
     downloading_agent, escaped, followed, is_a_document, retry_after_of, unreached,
 };
 use resonate_providers::{
-    AlbumSongs, Artist, ArtistAlbums, Choosing, Delivery, Error, Extension, Found, Held, Id,
-    Identity, Listed, Named, Obtained, Opening, Pacing, PlaysInPlace, Provider, ProviderOp, Rating,
-    Reopened, Result, Song, Streamed, is_a_page, not_offered,
+    AlbumSongs, Artist, ArtistAlbums, ArtistNames, Choosing, Delivery, Error, Extension, Found,
+    Held, Id, Identity, Listed, Named, Obtained, Opening, Pacing, PlaysInPlace, Provider,
+    ProviderOp, Rating, Reopened, Result, Song, Streamed, is_a_page, not_offered,
 };
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -372,7 +372,7 @@ impl Listing {
         let track = self.track()?;
         Some(Song {
             title: self.title.clone().unwrap_or_default(),
-            artist: (!self.artist_names.is_empty()).then(|| self.artist_names.join(", ")),
+            artists: ArtistNames::of(&self.artist_names),
             length: self.duration.map(Duration::from_millis),
             suffix: Some(DELIVERED_AS.to_owned()),
             rating: Rating::of(
@@ -646,6 +646,24 @@ mod tests {
         );
         assert_eq!(read.len(), 1);
         assert!(none.is_empty());
+    }
+
+    #[test]
+    fn a_song_names_every_artist_its_listing_names_each_apart() {
+        let read = Monochrome::hosted()
+            .read(
+                br#"{"tracks": [
+                    {"trackId": "7", "title": "Slow Water", "artistNames": ["Ada", "Grace"], "duration": 200000}
+                ]}"#,
+            )
+            .expect("a search answer");
+
+        let song = read[0].song().expect("a song");
+
+        assert_eq!(
+            song.artists.as_ref().map(ArtistNames::names),
+            Some(["Ada".to_owned(), "Grace".to_owned()].as_slice())
+        );
     }
 
     #[test]

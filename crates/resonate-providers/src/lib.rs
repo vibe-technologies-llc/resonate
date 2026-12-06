@@ -1,3 +1,4 @@
+mod artist_names;
 mod delivery;
 mod error;
 mod identity;
@@ -12,6 +13,7 @@ pub use resonate_core::titles::{Rating, rating_in_the_title};
 pub use song_catalog::{SongCatalog, stream_extension};
 
 pub use crate::{
+    artist_names::ArtistNames,
     delivery::{
         Delivered, Delivery, EntityTag, Extension, Held, Modified, Obtained, Opened, Opening,
         Reopened, Resumed, Validators,

@@ -1765,4 +1765,9 @@ local track IDs as `QueueSong`s for mixed playback, `MobilePlayer::mix_suggestio
 weaves streamed suggestions into the active queue, and `MobilePlayer::explore_download_for` hands
 back the remembered download payload (carrying the original catalog namespace so replacing a service
 account's server cannot silently substitute another song under the same ID) for queue and Now
-Playing download buttons.
+Playing download buttons. Step 52 (`EXPLORED_SONGS_NAME_EACH_ARTIST_APART`) renamed
+`explore_songs.artist` to `artists`, every artist the service named one a line
+(`ArtistNames::kept`), so a song cached before reads as its one artist
+(`a_song_explored_before_each_artist_was_named_apart_reads_as_its_one_artist`). The boundary
+carries no list: `ServedSong::artist` is the joined line (`Song::artist_line`), and an offer a phone
+hands back carries that line as one name.

@@ -1278,7 +1278,7 @@ impl RootView {
             ),
             artist: SharedString::from(
                 offered
-                    .and_then(|song| song.artist.clone())
+                    .and_then(|song| song.artist_line())
                     .or_else(|| tags.and_then(|tags| tags.artist.clone()))
                     .unwrap_or_else(|| words::transport::unknown_artist().to_owned()),
             ),

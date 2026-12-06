@@ -8,11 +8,13 @@ use std::{
 
 use ahash::{AHashMap, AHashSet};
 use parking_lot::Mutex;
+use resonate_codec::LISTED_APART_BY;
 use resonate_core::{
     Locator, MediaLocation, PlaylistId, ReleaseTrackId, ShareHosts, SourceId, TrackId, WantId,
 };
 use resonate_providers::{
-    Asking, Away, Delivered, Identity, Providers, TURNED_TO_APART, WAITED_ON_AFTER_AN_OFFER,
+    ArtistNames, Asking, Away, Delivered, Identity, Providers, TURNED_TO_APART,
+    WAITED_ON_AFTER_AN_OFFER,
 };
 use resonate_vault::Vault;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params, types::Value};
@@ -156,7 +158,7 @@ const A_KEEP_WAITS_FOR_THE_SONG: &str = "SELECT EXISTS (
              WHERE rk.track_id = ?1 AND k.landed IS NULL AND k.gone = 0)";
 
 const A_SONG_IS_KEPT_FOR_A_LOSSY_ONE: &str = concat!(
-    "INSERT INTO kept_songs (source, video, title, artist, album, length, asked)
+    "INSERT INTO kept_songs (source, video, title, artists, album, length, asked)
      VALUES (?1, ?2, ?3, ?4, (SELECT ",
     album_title!(),
     " FROM albums a WHERE a.id = ?5), ?6, ?7)
@@ -828,7 +830,11 @@ fn kept_for(
                 by.as_str(),
                 key,
                 lossy.title,
-                lossy.artist,
+                lossy
+                    .artist
+                    .as_deref()
+                    .and_then(|artist| ArtistNames::of(artist.split(LISTED_APART_BY)))
+                    .map(|artists| artists.kept()),
                 lossy.album_id.map(|album| album.get() as i64),
                 length,
                 store::to_nanos(now)

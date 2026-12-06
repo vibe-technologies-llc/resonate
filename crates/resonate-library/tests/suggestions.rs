@@ -430,7 +430,7 @@ fn explore_song(id: &str, title: &str, artist: &str) -> resonate_providers::Song
         resonate_providers::Song::only(resonate_providers::Id::new(id).expect("a provider id"));
 
     song.title = title.to_owned();
-    song.artist = Some(artist.to_owned());
+    song.artists = resonate_providers::ArtistNames::one(artist);
     song.length = Some(Duration::from_secs(1));
     song.suffix = Some("wav".to_owned());
     song
@@ -771,7 +771,7 @@ fn weave_mix_interleaves_streamed_suggestions_and_avoids_adjacent_same_artist() 
 
     match &woven[3] {
         resonate_library::MixEntry::Suggested(offer) => {
-            assert_eq!(offer.song.artist.as_deref(), Some("Nova"));
+            assert_eq!(offer.song.artist_line().as_deref(), Some("Nova"));
         }
         resonate_library::MixEntry::Local(_) => panic!("expected a suggested song after 3 locals"),
     }

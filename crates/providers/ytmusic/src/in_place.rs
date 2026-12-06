@@ -1,8 +1,8 @@
 use resonate_core::SourceId;
 use resonate_fetch::is_a_document;
 use resonate_providers::{
-    AlbumSongs, Artist, ArtistAlbums, Error, Found, Id, Mix, MixSongs, Named, PlaysInPlace,
-    ProviderOp, Rating, Result, Song, Streamed, not_offered,
+    AlbumSongs, Artist, ArtistAlbums, ArtistNames, Error, Found, Id, Mix, MixSongs, Named,
+    PlaysInPlace, ProviderOp, Rating, Result, Song, Streamed, not_offered,
 };
 use ureq::http::Uri;
 
@@ -32,7 +32,7 @@ fn song_of(row: Row) -> Option<Song> {
         rating: Rating::of(Rating::flagged(Some(row.explicit)), &row.title, None),
         cover: row.thumbnail.as_deref().and_then(Id::new),
         title: row.title,
-        artist: row.artist,
+        artists: ArtistNames::of(row.artists),
         album: row.album,
         length: row.length,
         ..Song::only(id)

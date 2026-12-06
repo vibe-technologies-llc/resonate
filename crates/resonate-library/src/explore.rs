@@ -11,7 +11,7 @@ use resonate_core::{
     titles::{self, Rating},
 };
 use resonate_providers::{
-    A_LISTING_NAMED_ALIKE_MAY_DIFFER_BY, Id, Named, Song, SongCatalog, led_by,
+    A_LISTING_NAMED_ALIKE_MAY_DIFFER_BY, ArtistNames, Id, Named, Song, SongCatalog, led_by,
 };
 use rusqlite::{OptionalExtension as _, params};
 
@@ -157,7 +157,7 @@ impl ExploreTrack {
     pub(crate) fn of(song: &Song) -> Self {
         Self::named(
             &song.title,
-            song.artist.as_deref().unwrap_or_default(),
+            &song.artist_line().unwrap_or_default(),
             song.length,
         )
     }
@@ -438,7 +438,13 @@ fn take_spaced_offer(
     prev_artist: Option<&str>,
     next_artist: Option<&str>,
 ) -> Option<ExploreOffer> {
-    let key_of = |offer: &ExploreOffer| offer.song.artist.as_deref().and_then(artist_key);
+    let key_of = |offer: &ExploreOffer| {
+        offer
+            .song
+            .artists
+            .as_ref()
+            .and_then(|artists| artist_key(artists.lead()))
+    };
     let ideal = remaining.iter().position(|offer| {
         let key = key_of(offer);
         key.as_deref() != prev_artist && key.as_deref() != next_artist
@@ -751,8 +757,11 @@ impl ExploreCache {
                             .songs
                             .into_iter()
                             .filter(|song| {
-                                song.artist.as_deref().is_some_and(|named| {
-                                    title_words(named) == key || title_words(led_by(named)) == key
+                                song.artists.as_ref().is_some_and(|artists| {
+                                    let lead = artists.lead();
+                                    title_words(lead) == key
+                                        || title_words(led_by(lead)) == key
+                                        || title_words(&artists.joined()) == key
                                 })
                             })
                             .take(CANDIDATES_PER_SEARCH)
@@ -801,7 +810,8 @@ impl Explored {
         self.songs
             .iter()
             .flatten()
-            .filter_map(|offer| offer.song.artist.as_deref())
+            .flat_map(|offer| offer.song.artists.iter().flat_map(ArtistNames::names))
+            .map(String::as_str)
             .collect()
     }
 
@@ -820,7 +830,8 @@ impl HydratedBlueprints {
         self.by_artist
             .values()
             .flatten()
-            .filter_map(|offer| offer.song.artist.as_deref())
+            .flat_map(|offer| offer.song.artists.iter().flat_map(ArtistNames::names))
+            .map(String::as_str)
             .collect()
     }
 
@@ -1317,7 +1328,7 @@ impl ExploreStore for Library {
             };
             let mut query = connection
                 .prepare_cached(
-                    "SELECT song_id, title, artist, album, disc, track, length_ms,
+                    "SELECT song_id, title, artists, album, disc, track, length_ms,
                             suffix, cover, favourite, rating
                      FROM explore_songs
                      WHERE artist_id = ?1
@@ -1348,7 +1359,7 @@ impl ExploreStore for Library {
                 let (
                     song_id,
                     title,
-                    artist,
+                    artists,
                     album,
                     disc,
                     track,
@@ -1365,7 +1376,7 @@ impl ExploreStore for Library {
                 songs.push(Song {
                     id,
                     title,
-                    artist,
+                    artists: artists.as_deref().and_then(ArtistNames::read_kept),
                     album,
                     disc: disc.and_then(|value| u32::try_from(value).ok()),
                     track: track.and_then(|value| u32::try_from(value).ok()),
@@ -1410,7 +1421,7 @@ impl ExploreStore for Library {
             let mut insert = transaction
                 .prepare_cached(
                     "INSERT INTO explore_songs
-                        (artist_id, position, song_id, title, artist, album, disc,
+                        (artist_id, position, song_id, title, artists, album, disc,
                          track, length_ms, suffix, cover, favourite, rating)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 )
@@ -1427,7 +1438,7 @@ impl ExploreStore for Library {
                         position as i64,
                         song.id.as_str(),
                         song.title,
-                        song.artist,
+                        song.artists.as_ref().map(ArtistNames::kept),
                         song.album,
                         song.disc.map(i64::from),
                         song.track.map(i64::from),

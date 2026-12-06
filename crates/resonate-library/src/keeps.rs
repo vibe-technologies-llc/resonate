@@ -12,8 +12,8 @@ use resonate_codec::{
 };
 use resonate_core::{AlbumId, Gate, Link, Locator, MediaLocation, SourceId, TrackId};
 use resonate_providers::{
-    ANSWERED_ALONE_WITHIN, Answer, Asking, Away, Delivered, Delivery, Id, Identity, Providers,
-    SongCatalog, TURNED_TO_APART, WAITED_ON_AFTER_AN_OFFER, WhyAway,
+    ANSWERED_ALONE_WITHIN, Answer, ArtistNames, Asking, Away, Delivered, Delivery, Id, Identity,
+    Providers, SongCatalog, TURNED_TO_APART, WAITED_ON_AFTER_AN_OFFER, WhyAway,
 };
 use rusqlite::{Connection, OptionalExtension as _, Row as SqlRow, Transaction, params};
 
@@ -39,7 +39,7 @@ pub(crate) const A_SONG_IS_KEYED: &str = "track/";
 const KEEP_TRIES_AT_MOST: i64 = 5;
 
 const KEEPS_QUEUED: &str =
-    "SELECT id, source, video, title, artist, album, length, playlist, cover,
+    "SELECT id, source, video, title, artists, album, length, playlist, cover,
             EXISTS (SELECT 1 FROM replacements_kept rk WHERE rk.kept_id = kept_songs.id)
                 OR EXISTS (SELECT 1 FROM versions_kept vk WHERE vk.kept_id = kept_songs.id),
             EXISTS (SELECT 1 FROM replacements_kept rk WHERE rk.kept_id = kept_songs.id)
@@ -69,7 +69,7 @@ pub struct SongToKeep {
     pub source: SourceId,
     pub video: String,
     pub title: String,
-    pub artist: Option<String>,
+    pub artists: Option<ArtistNames>,
     pub album: Option<String>,
     pub length: Option<Duration>,
     pub cover: Option<String>,
@@ -126,7 +126,7 @@ impl SongToKeep {
 
     fn identity(&self) -> Identity {
         Identity {
-            artist: self.artist.clone(),
+            artist: self.artists.as_ref().map(ArtistNames::joined),
             album: self.album.clone(),
             length: self.length,
             links: vec![Link::new(
@@ -145,7 +145,12 @@ impl SongToKeep {
                 .filter(|value| !value.is_empty())
                 .map(str::to_owned)
         };
-        let (title, owner) = (named(&self.album), named(&self.artist));
+        let (title, owner) = (
+            named(&self.album),
+            self.artists
+                .as_ref()
+                .map(|artists| artists.lead().to_owned()),
+        );
         (title.is_some() || owner.is_some()).then(|| AlbumToFile {
             title: title.unwrap_or_default(),
             owner,
@@ -155,20 +160,20 @@ impl SongToKeep {
     }
 
     fn tags(&self) -> Vec<TagEdit> {
-        [
-            (TagField::Title, Some(self.title.as_str())),
-            (TagField::Artist, self.artist.as_deref()),
-            (TagField::Album, self.album.as_deref()),
-        ]
-        .into_iter()
-        .filter_map(|(field, value)| {
-            let value = value?.trim();
-            (!value.is_empty()).then(|| TagEdit {
-                field,
-                value: value.to_owned(),
+        let artists = self.artists.iter().flat_map(ArtistNames::names);
+
+        [(TagField::Title, Some(self.title.as_str()))]
+            .into_iter()
+            .chain(artists.map(|artist| (TagField::Artist, Some(artist.as_str()))))
+            .chain([(TagField::Album, self.album.as_deref())])
+            .filter_map(|(field, value)| {
+                let value = value?.trim();
+                (!value.is_empty()).then(|| TagEdit {
+                    field,
+                    value: value.to_owned(),
+                })
             })
-        })
-        .collect()
+            .collect()
     }
 
     fn to_file<'a>(
@@ -178,7 +183,7 @@ impl SongToKeep {
     ) -> ToFile<'a> {
         ToFile {
             title: &self.title,
-            artist: self.artist.as_deref(),
+            artist: self.artists.as_ref().map(ArtistNames::lead),
             album,
             disc: None,
             position: None,
@@ -316,9 +321,10 @@ impl Library {
     }
 
     pub fn keep_explored(&self, offer: ExploreOffer) -> Result<Kept> {
-        if let Some(id) =
-            self.held_explored(&ExploreTrack::of(&offer.song), offer.song.artist.as_deref())?
-        {
+        if let Some(id) = self.held_explored(
+            &ExploreTrack::of(&offer.song),
+            offer.song.artists.as_ref().map(ArtistNames::lead),
+        )? {
             return Ok(Kept::AlreadyHeld(id));
         }
 
@@ -337,7 +343,7 @@ impl Library {
             source: offer.location.source().clone(),
             video: key,
             title: offer.song.title,
-            artist: offer.song.artist,
+            artists: offer.song.artists,
             album: offer.song.album,
             length: offer.song.length,
             cover: offer.song.cover.as_ref().map(ToString::to_string),
@@ -1125,7 +1131,7 @@ impl Library {
         self.inner().write(|transaction| {
             transaction
                 .execute(
-                    "INSERT INTO kept_songs (source, video, title, artist, album, length, asked, landed)
+                    "INSERT INTO kept_songs (source, video, title, artists, album, length, asked, landed)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                      ON CONFLICT (source, video) WHERE playlist IS NULL
                      DO UPDATE SET landed = excluded.landed, gone = 0",
@@ -1133,7 +1139,10 @@ impl Library {
                         taken_from.source().as_str(),
                         video,
                         want.title,
-                        want.artist,
+                        want.artist
+                            .as_deref()
+                            .and_then(ArtistNames::one)
+                            .map(|artists| artists.kept()),
                         want.album_title,
                         length_column(want.length),
                         store::to_nanos(SystemTime::now()),
@@ -1420,7 +1429,7 @@ fn queued_alone(
     transaction
         .execute(
             "INSERT INTO kept_songs
-                 (source, video, title, artist, album, length, asked, cover,
+                 (source, video, title, artists, album, length, asked, cover,
                   served_catalog, served_id, served_suffix)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?10, ?11, ?12)
              ON CONFLICT (source, video) WHERE playlist IS NULL
@@ -1431,7 +1440,7 @@ fn queued_alone(
                 song.source.as_str(),
                 song.video,
                 song.title,
-                song.artist,
+                song.artists.as_ref().map(ArtistNames::kept),
                 song.album,
                 length_column(song.length),
                 store::to_nanos(SystemTime::now()),
@@ -1452,7 +1461,7 @@ fn queued_in(transaction: &Transaction<'_>, list: &str, pressed: &Pressed<'_>) -
     transaction
         .execute(
             "INSERT INTO kept_songs
-                 (source, video, title, artist, album, length, playlist, place, asked, cover)
+                 (source, video, title, artists, album, length, playlist, place, asked, cover)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?11)
              ON CONFLICT (source, video, playlist)
              DO UPDATE SET place = excluded.place, gone = 0, tried = NULL, tries = 0,
@@ -1462,7 +1471,7 @@ fn queued_in(transaction: &Transaction<'_>, list: &str, pressed: &Pressed<'_>) -
                 song.source.as_str(),
                 song.video,
                 song.title,
-                song.artist,
+                song.artists.as_ref().map(ArtistNames::kept),
                 song.album,
                 length_column(song.length),
                 list,
@@ -1546,7 +1555,10 @@ fn queued_at(row: &SqlRow<'_>) -> rusqlite::Result<Option<Queued>> {
             source,
             video: row.get(2)?,
             title: row.get(3)?,
-            artist: row.get(4)?,
+            artists: row
+                .get::<_, Option<String>>(4)?
+                .as_deref()
+                .and_then(ArtistNames::read_kept),
             album: row.get(5)?,
             length: row
                 .get::<_, Option<i64>>(6)?

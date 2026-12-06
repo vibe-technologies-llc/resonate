@@ -129,9 +129,9 @@ impl Service {
 
     fn song_of(&self, song: Song) -> ServedSong {
         ServedSong {
+            artist: song.artist_line(),
             uri: self.uri_of(Named::Song(song.id)),
             title: song.title,
-            artist: song.artist,
             album: song.album,
             track: song.track,
             duration_ms: song

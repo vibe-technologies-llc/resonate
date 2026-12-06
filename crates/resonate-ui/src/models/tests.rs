@@ -184,7 +184,7 @@ fn kept_row(title: &str) -> Row {
         location: MediaLocation::from_uri(&format!("{KEPT_FROM}:track/{title}"))
             .expect("a location"),
         title: title.to_owned(),
-        artist: Some("Ada".to_owned()),
+        artists: resonate_providers::ArtistNames::one("Ada"),
         album: None,
         track: None,
         length: None,

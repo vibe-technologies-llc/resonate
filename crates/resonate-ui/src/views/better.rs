@@ -10,6 +10,7 @@ use resonate_library::{
     Chosen, Codec, KeptAs, Played, SongHeard, SongToKeep, TheSong, Track, VersionSought,
     better_held, codec_named, rated_held, rating_of,
 };
+use resonate_providers::ArtistNames;
 
 use crate::{
     ResonateApp, format,
@@ -51,7 +52,7 @@ pub(crate) fn offered_for(track: &Track) -> Vec<Sought> {
 fn heard_of(song: &ServedSong) -> SongHeard<'_> {
     SongHeard {
         title: &song.title,
-        artist: song.artist.as_deref(),
+        artist: song.artists.as_ref().map(ArtistNames::lead),
         length: song.length,
         lossless: served_codec(song).is_some_and(Codec::is_lossless),
         rating: song.rating,

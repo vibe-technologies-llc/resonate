@@ -141,7 +141,13 @@ const MIGRATIONS: &[&str] = &[
     STUDIES_ARE_NARROWED_BY_THEIR_FEEL_OFF_AN_INDEX,
     TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX,
     A_COLLABORATION_IS_CREDITED_TO_ITS_ARTISTS,
+    A_KEPT_SONG_NAMES_EACH_ARTIST_APART,
 ];
+
+const A_KEPT_SONG_NAMES_EACH_ARTIST_APART: &str = "
+ALTER TABLE kept_songs RENAME COLUMN artist TO artists;
+ALTER TABLE explore_songs RENAME COLUMN artist TO artists;
+";
 
 const TRACKS_ARE_READ_IN_THE_ORDER_OF_THEIR_ALBUMS_NAMES_OFF_AN_INDEX: &str = "
 ALTER TABLE tracks ADD COLUMN album_filed TEXT;
@@ -1956,6 +1962,7 @@ const fn never_unstamped(hashed: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use resonate_providers::ArtistNames;
     use rusqlite::params;
 
     use super::*;
@@ -3040,6 +3047,63 @@ mod tests {
         assert_eq!(
             billed,
             ("bbno$ & Ironmouse".to_owned(), "bbno$".to_owned(), 1)
+        );
+    }
+
+    #[test]
+    fn a_song_kept_before_each_artist_was_named_apart_reads_as_its_one_artist() {
+        let connection = opened();
+        let before = MIGRATIONS
+            .iter()
+            .position(|step| *step == A_KEPT_SONG_NAMES_EACH_ARTIST_APART)
+            .expect("the step naming each artist apart");
+
+        refolding_on(&connection).expect("the refolding function");
+        connection.execute_batch(V1).expect("the baseline");
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier step");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO kept_songs (source, video, title, artist, album, asked)
+                      VALUES ('tube', 'abc123', 'Harbour Lights', 'The Orbiters, Guest', 'Kept', 1),
+                             ('tube', 'def456', 'Low Tide', NULL, NULL, 1);
+                 INSERT INTO explore_artists (id, catalog, scheme, artist_key, day)
+                      VALUES (1, 'subsonic', 'subsonic', 'the orbiters', 1);
+                 INSERT INTO explore_songs (artist_id, position, song_id, title, artist)
+                      VALUES (1, 0, 's1', 'Harbour Lights', 'The Orbiters');",
+            )
+            .expect("songs kept under one line of artists");
+        connection
+            .pragma_update(None, "user_version", as_signed(STAMPS[before].0))
+            .expect("the earlier stamp");
+
+        lay_out(&connection).expect("the step naming each artist apart");
+
+        let kept: Vec<Option<ArtistNames>> = connection
+            .prepare("SELECT artists FROM kept_songs ORDER BY id")
+            .and_then(|mut read| {
+                read.query_map([], |row| {
+                    Ok(row
+                        .get::<_, Option<String>>(0)?
+                        .as_deref()
+                        .and_then(ArtistNames::read_kept))
+                })
+                .and_then(Iterator::collect)
+            })
+            .expect("the kept songs");
+        let explored: Option<String> = connection
+            .query_row("SELECT artists FROM explore_songs", [], |row| row.get(0))
+            .expect("the explored song");
+
+        assert_eq!(kept, vec![ArtistNames::one("The Orbiters, Guest"), None]);
+        assert_eq!(
+            explored.as_deref().and_then(ArtistNames::read_kept),
+            ArtistNames::one("The Orbiters")
+        );
+        assert_eq!(
+            stamped(&connection).expect("the stamp reads back"),
+            Some(SCHEMA_FINGERPRINT)
         );
     }
 

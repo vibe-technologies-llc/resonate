@@ -3,8 +3,8 @@ use std::time::Duration;
 use resonate_core::SourceId;
 use resonate_fetch::escaped;
 use resonate_providers::{
-    Album, AlbumSongs, Artist, ArtistAlbums, Error, Found, Id, Mix, MixSongs, Named, ProviderOp,
-    Rating, Result, Song,
+    Album, AlbumSongs, Artist, ArtistAlbums, ArtistNames, Error, Found, Id, Mix, MixSongs, Named,
+    ProviderOp, Rating, Result, Song,
 };
 use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use serde_json::Value;
@@ -246,10 +246,12 @@ impl V1Track {
             Some(version) => format!("{title} ({version})"),
             None => title,
         };
-        let artist = self.artist.and_then(|artist| artist.name).or_else(|| {
-            self.artists
-                .and_then(|artists| artists.into_iter().find_map(|artist| artist.name))
-        });
+        let artists = ArtistNames::of(
+            self.artist
+                .into_iter()
+                .chain(self.artists.into_iter().flatten())
+                .filter_map(|artist| artist.name),
+        );
         let (album, cover) = self
             .album
             .map(|album| (album.title, picture(ALBUM_COVER, album.cover.as_deref())))
@@ -257,7 +259,7 @@ impl V1Track {
         Some(Song {
             id: Id::new(&self.id.to_string())?,
             title,
-            artist,
+            artists,
             album,
             disc: self.disc,
             track: self.track,
@@ -486,7 +488,11 @@ pub(crate) fn album_of(id: &Id, tracks: Vec<V1Track>) -> AlbumSongs {
         album: Album {
             id: id.clone(),
             name: name.unwrap_or_default(),
-            artist: songs.iter().find_map(|song| song.artist.clone()),
+            artist: songs.iter().find_map(|song| {
+                song.artists
+                    .as_ref()
+                    .map(|artists| artists.lead().to_owned())
+            }),
             year: None,
             songs: u32::try_from(songs.len()).ok(),
             cover,
@@ -546,5 +552,36 @@ mod tests {
         assert_eq!(found.albums[0].year, Some(1971));
         assert_eq!(found.albums[0].songs, Some(6));
         assert!(found.songs.is_empty());
+    }
+
+    #[test]
+    fn a_v1_song_names_every_artist_its_answer_lists_its_lead_first() {
+        let read = |answer: &str| {
+            serde_json::from_str::<V1Track>(answer)
+                .expect("a track")
+                .song()
+                .and_then(|song| song.artists)
+                .map(|artists| artists.names().to_vec())
+        };
+
+        assert_eq!(
+            read(
+                r#"{"id":9,"title":"Slow Water","artist":{"name":"Ada"},
+                    "artists":[{"name":"Ada","type":"MAIN"},{"name":"Grace","type":"FEATURED"}]}"#
+            ),
+            Some(vec!["Ada".to_owned(), "Grace".to_owned()])
+        );
+        assert_eq!(
+            read(
+                r#"{"id":9,"title":"Slow Water","artist":{"name":"Grace"},
+                    "artists":[{"name":"Ada"},{"name":"Grace"}]}"#
+            ),
+            Some(vec!["Grace".to_owned(), "Ada".to_owned()])
+        );
+        assert_eq!(
+            read(r#"{"id":9,"title":"Slow Water","artists":[{"name":"Ada"},{"name":null}]}"#),
+            Some(vec!["Ada".to_owned()])
+        );
+        assert_eq!(read(r#"{"id":9,"title":"Slow Water"}"#), None);
     }
 }

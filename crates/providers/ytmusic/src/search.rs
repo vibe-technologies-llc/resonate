@@ -40,7 +40,7 @@ const PARTS_OF_A_VERSION: usize = 4;
 pub(crate) struct Row {
     pub(crate) video: VideoId,
     pub(crate) title: String,
-    pub(crate) artist: Option<String>,
+    pub(crate) artists: Vec<String>,
     pub(crate) album: Option<String>,
     pub(crate) length: Option<Duration>,
     pub(crate) explicit: bool,
@@ -92,6 +92,38 @@ fn column_text(row: &Value, column: usize) -> Option<String> {
     (!text.trim().is_empty()).then_some(text)
 }
 
+fn credited_in(row: &Value, artist: &str) -> Vec<String> {
+    let runs = row
+        .get("flexColumns")
+        .and_then(|columns| columns.get(BYLINE_COLUMN))
+        .and_then(|column| column.pointer(A_COLUMNS_RUNS))
+        .and_then(Value::as_array);
+    let mut names = Vec::new();
+
+    for text in runs
+        .into_iter()
+        .flatten()
+        .filter_map(|run| run.get("text")?.as_str())
+    {
+        let (piece, ended) = match text.split_once(BYLINE_PARTS_APART) {
+            Some((before, _)) => (before, true),
+            None => (text, false),
+        };
+        let piece = piece.trim();
+
+        if !piece.is_empty() && !ARTISTS_APART.iter().any(|apart| apart.trim() == piece) {
+            names.push(piece.to_owned());
+        }
+        if ended {
+            break;
+        }
+    }
+    if names.is_empty() || !names.iter().all(|name| artist.contains(name.as_str())) {
+        return vec![artist.to_owned()];
+    }
+    names
+}
+
 fn badged_explicit(row: &Value) -> bool {
     row.get("badges")
         .and_then(Value::as_array)
@@ -129,12 +161,16 @@ impl Row {
             parts.pop();
         }
 
-        let artist = (!parts.is_empty()).then(|| parts.remove(0).to_owned());
+        let artists = if parts.is_empty() {
+            Vec::new()
+        } else {
+            credited_in(row, parts.remove(0))
+        };
 
         Some(Self {
             video,
             title,
-            artist,
+            artists,
             album: (!parts.is_empty()).then(|| parts.join(BYLINE_PARTS_APART)),
             length,
             explicit: badged_explicit(row),
@@ -143,7 +179,7 @@ impl Row {
     }
 
     fn artists(&self) -> Vec<&str> {
-        let mut artists: Vec<&str> = self.artist.as_deref().into_iter().collect();
+        let mut artists: Vec<&str> = self.artists.iter().map(String::as_str).collect();
 
         for apart in ARTISTS_APART {
             artists = artists
@@ -314,7 +350,7 @@ mod tests {
         assert_eq!(rows.len(), 4);
         assert_eq!(rows[0].video.as_str(), "9RfVp-GhKfs");
         assert_eq!(rows[0].title, "Lantern");
-        assert_eq!(rows[0].artist.as_deref(), Some("Tideline"));
+        assert_eq!(rows[0].artists, ["Tideline"]);
         assert_eq!(rows[0].album.as_deref(), Some("Lantern"));
         assert_eq!(rows[0].length, Some(Duration::from_secs(239)));
         assert!(rows[0].explicit);
@@ -331,6 +367,7 @@ mod tests {
     fn a_row_credits_each_artist_its_byline_names() {
         let rows = rows();
 
+        assert_eq!(rows[1].artists, ["Mimi & Josy", "The Voice Kids - Germany"]);
         assert_eq!(
             rows[1].artists(),
             ["Mimi", "Josy", "The Voice Kids - Germany"]
@@ -390,7 +427,7 @@ mod tests {
         let no_clock = row("Ada • 2017");
         let an_album_with_the_mark = row("Ada • One • Two • 3:00");
 
-        assert_eq!(no_album.artist.as_deref(), Some("Ada"));
+        assert_eq!(no_album.artists, ["Ada"]);
         assert_eq!(no_album.album, None);
         assert_eq!(no_album.length, Some(Duration::from_secs(3_723)));
         assert_eq!(no_clock.album.as_deref(), Some("2017"));

@@ -294,7 +294,7 @@ impl ServedBy {
             rating: song.rating,
             location: self.0.location_of(&Named::Song(song.id)),
             title: song.title,
-            artist: song.artist,
+            artists: song.artists,
             album: song.album,
             track: song.track,
             length: song.length,
@@ -688,7 +688,7 @@ fn songs_table(service: &dyn PlaysInPlace, songs: &[Song]) -> Table {
         table.push(vec![
             counted(song.track),
             song.title.clone(),
-            song.artist.clone().unwrap_or_else(|| "-".to_owned()),
+            song.artist_line().unwrap_or_else(|| "-".to_owned()),
             crate::playlist::played(song.length),
             song.suffix.clone().unwrap_or_else(|| "-".to_owned()),
             uri_of(service, Named::Song(song.id.clone())),

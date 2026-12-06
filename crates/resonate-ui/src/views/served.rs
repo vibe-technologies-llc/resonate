@@ -846,7 +846,9 @@ fn describe(row: &Row) -> (String, Option<String>, Option<String>) {
 }
 
 fn by_line(song: &ServedSong) -> Option<String> {
-    match (song.artist.as_deref(), song.album.as_deref()) {
+    let artist = song.artist_line();
+
+    match (artist.as_deref(), song.album.as_deref()) {
         (Some(artist), Some(album)) => Some(format!("{artist} · {album}")),
         (Some(only), None) | (None, Some(only)) => Some(only.to_owned()),
         (None, None) => None,
@@ -954,7 +956,7 @@ mod tests {
             rating: resonate_core::titles::Rating::Unmarked,
             location: at(&format!("track/{id}")),
             title: title.to_owned(),
-            artist: Some("Example Band".to_owned()),
+            artists: resonate_providers::ArtistNames::one("Example Band"),
             album: Some("Low Tide".to_owned()),
             track: Some(track),
             length: Some(Duration::from_secs(357)),

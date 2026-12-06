@@ -5985,6 +5985,42 @@ fn a_matroska_file_is_tagged_and_every_audio_packet_stays_as_it_was() {
 }
 
 #[test]
+fn artists_written_apart_into_a_matroska_or_an_m4a_file_read_back_as_listed_apart() {
+    let tree = Tree::new();
+    let edits = [
+        TagEdit {
+            field: TagField::Artist,
+            value: "Tideline".to_owned(),
+        },
+        TagEdit {
+            field: TagField::Artist,
+            value: "Rain Paris".to_owned(),
+        },
+    ];
+    let Some(mka) = opus_as_youtube_sends_it(&tree, "song.mka") else {
+        return;
+    };
+    let Some((m4a, _)) = fixture(&tree, "song.m4a", &["-c:a", "aac"]) else {
+        return;
+    };
+
+    for path in [mka, m4a] {
+        let location = MediaLocation::local(&path);
+
+        FileTags::over(Sources::local())
+            .write(&location, only_edits(&edits))
+            .expect("a written file");
+
+        assert_eq!(
+            tags_of(&location).artist.as_deref(),
+            Some("Tideline; Rain Paris"),
+            "{}",
+            path.display()
+        );
+    }
+}
+
+#[test]
 fn a_matroska_tag_written_twice_is_replaced_and_lands_in_the_room_left_for_it() {
     let tree = Tree::new();
     let Some(path) = opus_as_youtube_sends_it(&tree, "song.mka") else {

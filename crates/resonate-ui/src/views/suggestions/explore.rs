@@ -465,7 +465,7 @@ impl RootView {
         });
         let cover = framed_cover(art, theme::row_cover());
         let title = SharedString::from(offer.song.title.clone());
-        let artist = SharedString::from(offer.song.artist.clone().unwrap_or_default());
+        let artist = SharedString::from(offer.song.artist_line().unwrap_or_default());
         let album = SharedString::from(offer.song.album.clone().unwrap_or_default());
         let badge = SharedString::from(words::suggestions::explore_suggested_badge(
             offer.service.as_str(),
@@ -1035,7 +1035,7 @@ impl RootView {
         });
         let cover = framed_cover(art, theme::row_cover());
         let title = SharedString::from(offer.song.title.clone());
-        let artist = SharedString::from(offer.song.artist.clone().unwrap_or_default());
+        let artist = SharedString::from(offer.song.artist_line().unwrap_or_default());
         let album = SharedString::from(offer.song.album.clone().unwrap_or_default());
         let source = SharedString::from(offer.service.clone());
         let length = offer.song.length.map(format::spanned).unwrap_or_default();

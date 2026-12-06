@@ -7,8 +7,8 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::{SourceId, titles::Rating};
 use resonate_providers::{
-    Album, AlbumSongs, Artist, ArtistAlbums, Error, Found, Id, Named, PlaysInPlace, ProviderOp,
-    Result, Song, Streamed, not_offered,
+    Album, AlbumSongs, Artist, ArtistAlbums, ArtistNames, Error, Found, Id, Named, PlaysInPlace,
+    ProviderOp, Result, Song, Streamed, not_offered,
 };
 use resonate_upnp::{
     Container, Error as UpnpError, Item, Listing, Located, MediaServers, ObjectId, ServerFound, Udn,
@@ -157,7 +157,7 @@ impl Dlna {
                 .as_ref()
                 .and_then(|cover| cover_id(server, cover)),
             title: item.title,
-            artist: item.artist,
+            artists: item.artist.as_deref().and_then(ArtistNames::one),
             album: item.album,
             disc: None,
             track: item.track,

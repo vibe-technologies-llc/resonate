@@ -9,7 +9,7 @@ use resonate_core::{
 };
 use resonate_engine::QueueItem;
 use resonate_library::{Quality, SongHeard, TheSong, VersionSought};
-use resonate_providers::{Named, PlaysInPlace, Song};
+use resonate_providers::{ArtistNames, Named, PlaysInPlace, Song};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{
@@ -166,7 +166,7 @@ pub(crate) fn quality_of(track: &Track) -> Quality {
 fn heard_served(song: &Song) -> SongHeard<'_> {
     SongHeard {
         title: &song.title,
-        artist: song.artist.as_deref(),
+        artist: song.artists.as_ref().map(ArtistNames::lead),
         length: song.length,
         lossless: song
             .suffix
@@ -286,7 +286,7 @@ fn served_song_of(location: &MediaLocation, song: &Song) -> ServedSong {
     ServedSong {
         uri: location.to_uri(),
         title: song.title.clone(),
-        artist: song.artist.clone(),
+        artist: song.artist_line(),
         album: song.album.clone(),
         track: song.track,
         duration_ms: song

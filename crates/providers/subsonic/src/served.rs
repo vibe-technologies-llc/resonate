@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use resonate_providers::{
-    Album, AlbumSongs, Artist, ArtistAlbums, Found, Id, Rating, Song, rating_in_the_title,
+    Album, AlbumSongs, Artist, ArtistAlbums, ArtistNames, Found, Id, Rating, Song,
+    rating_in_the_title,
 };
 use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use serde_json::Value;
@@ -155,6 +156,12 @@ impl AlbumDoc {
 }
 
 #[derive(Deserialize)]
+struct CreditedDoc {
+    #[serde(default)]
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
 pub(crate) struct SongDoc {
     #[serde(deserialize_with = "id_spelt")]
     id: String,
@@ -162,6 +169,8 @@ pub(crate) struct SongDoc {
     title: Option<String>,
     #[serde(default)]
     artist: Option<String>,
+    #[serde(default, deserialize_with = "readable")]
+    artists: Vec<CreditedDoc>,
     #[serde(default)]
     album: Option<String>,
     #[serde(default, rename = "discNumber", deserialize_with = "number_spelt")]
@@ -190,7 +199,8 @@ impl SongDoc {
         Some(Song {
             id: Id::new(&self.id)?,
             title: self.title.unwrap_or_default(),
-            artist: self.artist,
+            artists: ArtistNames::of(self.artists.into_iter().filter_map(|artist| artist.name))
+                .or_else(|| self.artist.as_deref().and_then(ArtistNames::one)),
             album: self.album,
             disc: small(self.disc),
             track: small(self.track),
@@ -248,5 +258,22 @@ mod tests {
         assert_eq!(found.albums[0].name, "Low Tide");
         assert_eq!(found.albums[0].year, Some(1971));
         assert!(found.songs.is_empty());
+    }
+
+    #[test]
+    fn a_song_names_each_artist_an_open_subsonic_server_lists_and_else_the_one_it_names() {
+        let found: FoundDoc = serde_json::from_str(
+            r#"{"song":[{"id":"s1","title":"Slow Water","artist":"Ada & Grace",
+                         "artists":[{"id":"1","name":"Ada"},{"id":"2","name":"Grace"}]},
+                        {"id":"s2","title":"Low Tide","artist":"Ada & Grace"}]}"#,
+        )
+        .expect("a search answer");
+        let found = found.found();
+
+        assert_eq!(
+            found.songs[0].artists.as_ref().map(ArtistNames::names),
+            Some(["Ada".to_owned(), "Grace".to_owned()].as_slice())
+        );
+        assert_eq!(found.songs[1].artists, ArtistNames::one("Ada & Grace"));
     }
 }

@@ -10,7 +10,7 @@ use resonate_library::{
     HALF_A_YEAR, Kinship, MixEntry, OF_LATE, artists_as_heard, artists_for_explore,
     artists_heard_lately, explore_blueprints, explore_seeds, genres_ranked_by, weave_mix,
 };
-use resonate_providers::{Id, Song, SongCatalog};
+use resonate_providers::{ArtistNames, Id, Song, SongCatalog};
 
 use crate::{
     Error, MobilePlayer, Result, Track,
@@ -551,7 +551,7 @@ fn offer_from_explore_song(song: &ExploreSong) -> Option<ExploreOffer> {
         song: Song {
             id,
             title: song.song.title.clone(),
-            artist: song.song.artist.clone(),
+            artists: song.song.artist.as_deref().and_then(ArtistNames::one),
             album: song.song.album.clone(),
             disc: song.download.disc,
             track: song.song.track,

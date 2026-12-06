@@ -12,6 +12,7 @@ use resonate_core::{
 };
 
 use crate::{
+    artist_names::ArtistNames,
     error::{Error, ProviderOp, Result},
     listing::A_LISTING_NAMED_ALIKE_MAY_DIFFER_BY,
 };
@@ -110,7 +111,7 @@ pub struct Mix {
 pub struct Song {
     pub id: Id,
     pub title: String,
-    pub artist: Option<String>,
+    pub artists: Option<ArtistNames>,
     pub album: Option<String>,
     pub disc: Option<u32>,
     pub track: Option<u32>,
@@ -122,11 +123,15 @@ pub struct Song {
 }
 
 impl Song {
+    pub fn artist_line(&self) -> Option<String> {
+        self.artists.as_ref().map(ArtistNames::joined)
+    }
+
     pub fn only(id: Id) -> Self {
         Self {
             id,
             title: String::new(),
-            artist: None,
+            artists: None,
             album: None,
             disc: None,
             track: None,
@@ -205,7 +210,10 @@ fn folded_or_nothing(name: Option<&str>) -> String {
 
 fn songs_alike(one: &Song, other: &Song) -> bool {
     folded_letters(titles::bare(&one.title)) == folded_letters(titles::bare(&other.title))
-        && folded_or_nothing(one.artist.as_deref()) == folded_or_nothing(other.artist.as_deref())
+        && match (&one.artists, &other.artists) {
+            (Some(one), Some(other)) => one.names_alike(other),
+            (one, other) => one.is_none() && other.is_none(),
+        }
         && match (one.length, other.length) {
             (Some(one), Some(other)) => one.abs_diff(other) <= A_LISTING_NAMED_ALIKE_MAY_DIFFER_BY,
             _ => true,
@@ -449,7 +457,6 @@ pub fn found_exactly(
 ) -> Option<MediaLocation> {
     let words = format!("{} {}", recording.artist, recording.title);
     let title = folded_letters(&recording.title);
-    let artist = folded_letters(&recording.artist);
 
     let mut played = services.iter().filter(|service| service.plays_songs());
     played.find_map(|service| {
@@ -461,9 +468,9 @@ pub fn found_exactly(
             .find(|offered| {
                 folded_letters(&offered.title) == title
                     && offered
-                        .artist
-                        .as_deref()
-                        .is_some_and(|named| folded_letters(named) == artist)
+                        .artists
+                        .as_ref()
+                        .is_some_and(|named| named.credits(&recording.artist))
                     && offered
                         .length
                         .zip(recording.length)
@@ -485,7 +492,7 @@ mod tests {
     fn a_song(id: &str, title: &str, rating: Rating) -> Song {
         Song {
             title: title.to_owned(),
-            artist: Some("Ada".to_owned()),
+            artists: ArtistNames::one("Ada"),
             length: Some(Duration::from_secs(200)),
             rating,
             ..Song::only(Id::new(id).expect("an id"))
@@ -698,7 +705,7 @@ mod tests {
     fn offered(id: &str, title: &str, artist: &str, seconds: Option<u64>) -> Song {
         Song {
             title: title.to_owned(),
-            artist: Some(artist.to_owned()),
+            artists: ArtistNames::one(artist),
             length: seconds.map(Duration::from_secs),
             ..Song::only(Id::new(id).expect("an id"))
         }

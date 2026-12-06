@@ -615,6 +615,19 @@ never copied into `resonate-library` (the local source's catalog alone). `Source
   `Song` says whether the service holds it as a favourite in `favourite` (`Some` only where the
   service's own answer says so: Subsonic's `starred`, TIDAL's favourite songs on the first page;
   `None` is unknown, never no).
+- **A `Song` names every artist its service lists, never a line a provider joined.**
+  `Song::artists` is an `ArtistNames` (never empty, each name trimmed and once, the lead first;
+  `None` where the service names nobody): TIDAL's v1 `artist` then its `artists`, Jellyfin's
+  `Artists` (else `AlbumArtist`), Monochrome's `artistNames`, an OpenSubsonic server's `artists`
+  (else the plain `artist` as one name), a media server's one `upnp:artist`, YouTube Music's byline
+  runs (a search row) or the tool's `artists` (else `artist`, else the channel). A single line is
+  drawn from `ArtistNames::joined` (`, `; `Song::artist_line`, the window's
+  `ServedSong::artist_line`, the phones' `ServedSong::artist`, the terminal's table); what matches a
+  song by name reads `ArtistNames::lead` or the whole line (`ArtistNames::credits`), never a
+  featured name alone (`a_v1_song_names_every_artist_its_answer_lists_its_lead_first`,
+  `a_song_names_each_artist_an_open_subsonic_server_lists_and_else_the_one_it_names`,
+  `a_song_names_every_artist_its_listing_names_each_apart`,
+  `a_song_whose_listing_lists_its_artists_names_each_apart`).
 - **Browsing is four calls**: `artists` (`getArtists`), `artist` (`getArtist`, its albums), `album`
   (`getAlbum`, its songs), `search` (`search3`, up to `BROWSED_AT_MOST` of each kind), with `song`
   (`getSong`); `songs_of` turns any `Named` into its songs in the server's order, an artist's
@@ -875,8 +888,8 @@ whose `Seek` is `Unsupported`; both are held under a `parking_lot::Mutex` so a s
   `Seeking` that carries the key on every range it asks (`Seeking::bearing`, `Ranged::opened_bearing`;
   `a_keyed_server_streams_its_file_with_the_key_on_every_ask_and_browses_by_search_alone`).
 - **Monochrome is searched, never browsed**: `search` lists the playable songs of
-  `/search/tracks` (artists joined, length from milliseconds); `/track/<id>` is a `Seeking`; an
-  album or artist location is not one it names, and covers are `NotOffered`
+  `/search/tracks` (each of `artistNames` apart, length from milliseconds); `/track/<id>` is a
+  `Seeking`; an album or artist location is not one it names, and covers are `NotOffered`
   (`a_search_played_in_place_lists_the_playable_songs_and_a_song_streams_and_seeks_back`).
 - Proved against loopback servers in `resonate-tidal`'s `tests/in_place.rs` and the binary's
   `served.rs` tests, which decode each service's song through `Sources` bit for bit and seek back
@@ -1295,11 +1308,19 @@ dependency; the layering job refuses `wry`, `tao`, `webkit2gtk` and `webview2-co
 ## Keeping a song from a service
 
 **A keep is its own queue, not a want** (`keeps.rs`): `wants.release_track_id` is a release row, and a
-song MusicBrainz never heard of has none, so a keep is a row of `kept_songs` (title, artist, album,
+song MusicBrainz never heard of has none, so a keep is a row of `kept_songs` (title, artists, album,
 length, video, and for a list its name and place). `Library::keep_song` and `keep_playlist` write it,
 `keep_pending` walks it. `PlaysInPlace::keeps_songs` (false by default, `resonate-ytmusic` true) says a
 service offers it.
 
+- **A keep credits each artist its service named.** `SongToKeep::artists` is the `Song`'s
+  `ArtistNames`, kept in `kept_songs.artists` one name a line (`ArtistNames::kept`, read back by
+  `ArtistNames::read_kept`; a row from before reads as its one artist, and a keep made for a lossy
+  song splits its catalog credit at `LISTED_APART_BY`). The landed file is tagged with each as an artist value of its own (*Writing
+  the catalog back into the files*, `library.md`), so the scan lists the song under each; the album
+  owner and the folder it lands in are the lead's, and the `Identity` asked carries the joined line,
+  whose `lead_artist` is the lead
+  (`a_song_kept_from_a_service_naming_two_artists_is_tagged_with_each_and_listed_under_both`).
 - **A keep is pinned to the video pressed.** `keep_pending` builds an `Identity` carrying the video's
   link and asks that source's provider alone (`Providers::only`), one song at a time, filing through
   `filed` with the same length check, so no other service can answer with a same-named file. It lands
@@ -1410,8 +1431,9 @@ service offers it.
 
 ### Songs offered by Explore
 
-An Explore row has the service's song ID and its catalog namespace. A desktop keep remembers
-both through `A_KEEP_CAN_NAME_ITS_STREAMED_SONG` so a restarted pass can ask the original
+An Explore row has the service's song ID and its catalog namespace, and its artists are cached in
+`explore_songs.artists` as a keep's are. A desktop keep remembers the namespace and the ID
+through `A_KEEP_CAN_NAME_ITS_STREAMED_SONG` so a restarted pass can ask the original
 catalog directly. The file goes through the usual staging, validation, tagging and scan.
 The phones put the same namespace and ID into their exact served download offer, which goes
 through the usual document destination and indexing. Streaming from either Explore surface

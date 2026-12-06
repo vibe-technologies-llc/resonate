@@ -11,7 +11,7 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::{RecordingKey, Span, ZoneId, titles::Rating};
 use resonate_library::{ExploreStore, NamedByTheFile};
-use resonate_providers::{Id, Song};
+use resonate_providers::{ArtistNames, Id, Song};
 use rusqlite::{
     CachedStatement, Connection, OpenFlags, OptionalExtension, TransactionBehavior,
     functions::FunctionFlags, hooks::Action, params,
@@ -430,7 +430,12 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE,
     PLACES_IN_A_SONG_ARE_KEPT,
     HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED,
+    EXPLORED_SONGS_NAME_EACH_ARTIST_APART,
 ];
+
+pub(crate) const EXPLORED_SONGS_NAME_EACH_ARTIST_APART: &str = "
+ALTER TABLE explore_songs RENAME COLUMN artist TO artists;
+";
 
 pub(crate) const STUDIES_KEEP_WHEN_THEY_WERE_MEASURED_ALONE: &str = "
 ALTER TABLE studies ADD COLUMN measured_alone INTEGER;
@@ -1753,7 +1758,7 @@ impl ExploreStore for Catalog {
                 return Ok(None);
             };
             let mut query = connection.prepare_cached(
-                "SELECT song_id, title, artist, album, disc, track, length_ms,
+                "SELECT song_id, title, artists, album, disc, track, length_ms,
                         suffix, cover, favourite, rating
                  FROM explore_songs
                  WHERE artist_id = ?1
@@ -1781,7 +1786,7 @@ impl ExploreStore for Catalog {
                 let (
                     song_id,
                     title,
-                    artist,
+                    artists,
                     album,
                     disc,
                     track,
@@ -1798,7 +1803,7 @@ impl ExploreStore for Catalog {
                 songs.push(Song {
                     id,
                     title,
-                    artist,
+                    artists: artists.as_deref().and_then(ArtistNames::read_kept),
                     album,
                     disc: disc.and_then(|value| u32::try_from(value).ok()),
                     track: track.and_then(|value| u32::try_from(value).ok()),
@@ -1845,7 +1850,7 @@ impl ExploreStore for Catalog {
             {
                 let mut insert = transaction.prepare_cached(
                     "INSERT INTO explore_songs
-                        (artist_id, position, song_id, title, artist, album, disc,
+                        (artist_id, position, song_id, title, artists, album, disc,
                          track, length_ms, suffix, cover, favourite, rating)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 )?;
@@ -1859,7 +1864,7 @@ impl ExploreStore for Catalog {
                         position as i64,
                         song.id.as_str(),
                         song.title,
-                        song.artist,
+                        song.artists.as_ref().map(ArtistNames::kept),
                         song.album,
                         song.disc.map(i64::from),
                         song.track.map(i64::from),
@@ -3019,6 +3024,73 @@ mod tests {
         assert_eq!(kept, moved);
         assert!(words.is_some_and(|(text, _, _)| text.as_deref() == Some("[00:01.00]la")));
         assert_eq!(left, 0);
+
+        drop(opened);
+        fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn a_song_explored_before_each_artist_was_named_apart_reads_as_its_one_artist() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("a clock")
+            .as_nanos();
+        let path = env::temp_dir().join(format!("resonate-mobile-explored-{unique}.sqlite"));
+        let connection = Connection::open(&path).expect("a database");
+        let before = laid_before(EXPLORED_SONGS_NAME_EACH_ARTIST_APART);
+
+        connection
+            .create_scalar_function(
+                "folded",
+                1,
+                FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+                |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+            )
+            .expect("the fold");
+        refolding_on(&connection).expect("the refolding function");
+        for step in &MIGRATIONS[..before] {
+            connection.execute_batch(step).expect("an earlier version");
+        }
+        connection
+            .execute_batch(
+                "INSERT INTO explore_artists (id, catalog, scheme, artist_key, day)
+                      VALUES (1, 'subsonic', 'subsonic', 'example band', 20000);
+                 INSERT INTO explore_songs (artist_id, position, song_id, title, artist)
+                      VALUES (1, 0, 's1', 'Slow Water', 'Example Band, Guest');",
+            )
+            .expect("a song explored before");
+        connection
+            .pragma_update(
+                None,
+                "user_version",
+                u32::try_from(before).expect("a count"),
+            )
+            .expect("its stamp");
+        drop(connection);
+
+        let opened = Catalog::open(&path).expect("migrated");
+        let (_, songs) = opened
+            .read_cached("subsonic", "subsonic", "example band", 20000, 20000)
+            .expect("the song kept");
+        let two = ArtistNames::of(["Ada", "Grace"]);
+
+        opened.keep_cached(
+            "subsonic",
+            "subsonic",
+            "ada",
+            20000,
+            &[Song {
+                artists: two.clone(),
+                ..Song::only(Id::new("s2").expect("an id"))
+            }],
+        );
+
+        let (_, kept) = opened
+            .read_cached("subsonic", "subsonic", "ada", 20000, 20000)
+            .expect("the song kept");
+
+        assert_eq!(songs[0].artists, ArtistNames::one("Example Band, Guest"));
+        assert_eq!(kept[0].artists, two);
 
         drop(opened);
         fs::remove_file(path).ok();

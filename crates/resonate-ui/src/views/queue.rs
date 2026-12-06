@@ -894,8 +894,8 @@ impl RootView {
 
                                     if let Some(offer) = &explored_offer {
                                         drawn.title = SharedString::from(offer.song.title.clone());
-                                        if let Some(artist) = &offer.song.artist {
-                                            drawn.artist = SharedString::from(artist.clone());
+                                        if let Some(artist) = offer.song.artist_line() {
+                                            drawn.artist = SharedString::from(artist);
                                         }
                                         if let Some(album) = &offer.song.album {
                                             drawn.album_title = SharedString::from(album.clone());

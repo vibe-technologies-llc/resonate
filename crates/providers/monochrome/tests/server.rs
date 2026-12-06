@@ -817,7 +817,7 @@ fn a_search_played_in_place_lists_the_playable_songs_and_a_song_streams_and_seek
         monochrome.named_by(&monochrome.location_of(&Named::Album(Id::new("1").expect("an id"))));
 
     assert_eq!(songs.len(), 1);
-    assert_eq!(songs[0].artist.as_deref(), Some("Example Band"));
+    assert_eq!(songs[0].artist_line().as_deref(), Some("Example Band"));
     assert_eq!(songs[0].length, Some(Duration::from_millis(1_412_451)));
     assert!(streamed.is_seekable());
     assert_eq!(rest, AUDIO[5..]);

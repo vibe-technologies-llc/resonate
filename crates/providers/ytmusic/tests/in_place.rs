@@ -7,7 +7,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use resonate_providers::{Error, Id, Named, PlaysInPlace, Provider, ProviderOp, Rating};
+use resonate_providers::{
+    ArtistNames, Error, Id, Named, PlaysInPlace, Provider, ProviderOp, Rating,
+};
 use resonate_ytmusic::{Cookies, Tool, VideoId, YtMusic};
 use serde_json::{Value, json};
 use support::Fake;
@@ -147,7 +149,7 @@ fn a_search_lists_songs_alone_explicit_first_and_offers_no_clean_take() {
 
     assert_eq!(songs, ["first", "explicit"]);
     assert_eq!(found.songs[1].rating, Rating::Explicit);
-    assert_eq!(found.songs[1].artist.as_deref(), Some("Ada"));
+    assert_eq!(found.songs[1].artist_line().as_deref(), Some("Ada"));
     assert_eq!(found.songs[1].album.as_deref(), Some("One"));
     assert_eq!(found.songs[1].length, Some(Duration::from_secs(180)));
     assert!(found.albums.is_empty() && found.artists.is_empty() && found.mixes.is_empty());
@@ -301,7 +303,7 @@ fn a_playlist_lists_its_songs_in_youtubes_order() {
             (
                 song.id.as_str(),
                 song.title.as_str(),
-                song.artist.as_deref(),
+                song.artists.as_ref().map(ArtistNames::lead),
             )
         })
         .collect();
@@ -350,9 +352,9 @@ fn a_song_short_of_a_field_shows_what_it_has_and_costs_no_call_of_its_own() {
         .songs;
 
     assert_eq!(songs[0].title, "Short");
-    assert_eq!(songs[0].artist, None);
+    assert_eq!(songs[0].artists, None);
     assert_eq!(songs[0].length, None);
-    assert_eq!(songs[1].artist.as_deref(), Some("Ada"));
+    assert_eq!(songs[1].artist_line().as_deref(), Some("Ada"));
     assert_eq!(songs[1].length, None);
     assert_eq!(fake.calls().len(), 1);
 }
@@ -397,7 +399,7 @@ fn a_song_is_named_from_one_listing_by_its_track_artist_and_album() {
 
     assert_eq!(song.id.as_str(), "9RfVp-GhKfs");
     assert_eq!(song.title, "Lantern");
-    assert_eq!(song.artist.as_deref(), Some("Tideline"));
+    assert_eq!(song.artist_line().as_deref(), Some("Tideline"));
     assert_eq!(song.album.as_deref(), Some("Harbour Lights"));
     assert_eq!(song.length, Some(Duration::from_millis(238_600)));
 
@@ -412,6 +414,24 @@ fn a_song_is_named_from_one_listing_by_its_track_artist_and_album() {
     assert_eq!(
         calls[0].last().map(String::as_str),
         Some("https://music.youtube.com/watch?v=9RfVp-GhKfs")
+    );
+}
+
+#[test]
+fn a_song_whose_listing_lists_its_artists_names_each_apart() {
+    let fake = answering(&json!({
+        "track": "Lantern", "artist": "Tideline, Rain Paris",
+        "artists": ["Tideline", "Rain Paris"], "channel": "Tideline - Topic",
+    }));
+
+    let song = music(&fake, cookies())
+        .song(&a_video("9RfVp-GhKfs"))
+        .expect("an answer")
+        .expect("a song");
+
+    assert_eq!(
+        song.artists.as_ref().map(ArtistNames::names),
+        Some(["Tideline".to_owned(), "Rain Paris".to_owned()].as_slice())
     );
 }
 
@@ -450,7 +470,7 @@ fn a_video_with_no_track_is_named_by_its_title_and_its_channel_short_of_the_topi
         .expect("a song");
 
     assert_eq!(song.title, "Луна");
-    assert_eq!(song.artist.as_deref(), Some("Кошка"));
+    assert_eq!(song.artist_line().as_deref(), Some("Кошка"));
     assert_eq!(song.album, None);
     assert_eq!(song.length, Some(Duration::from_secs(201)));
 }

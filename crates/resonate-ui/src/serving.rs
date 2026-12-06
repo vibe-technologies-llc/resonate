@@ -121,7 +121,7 @@ pub(crate) fn song_to_keep(song: &ServedSong) -> Option<SongToKeep> {
         source,
         video: video.to_string(),
         title: song.title.clone(),
-        artist: song.artist.clone(),
+        artists: song.artists.clone(),
         album: song.album.clone(),
         length: song.length,
         cover: song.cover.as_ref().map(|cover| cover.0.clone()),
@@ -384,7 +384,7 @@ impl ServerModel {
         let served = ServedSong {
             location: offer.location.clone(),
             title: song.title.clone(),
-            artist: song.artist.clone(),
+            artists: song.artists.clone(),
             album: song.album.clone(),
             track: song.track,
             length: song.length,

@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use resonate_core::{MediaLocation, SourceId};
-use resonate_providers::{ProviderOp, Result, not_offered};
+use resonate_providers::{ArtistNames, ProviderOp, Result, not_offered};
 
 use crate::settings::Online;
 
@@ -31,13 +31,19 @@ pub struct ServedSong {
     pub rating: resonate_core::titles::Rating,
     pub location: MediaLocation,
     pub title: String,
-    pub artist: Option<String>,
+    pub artists: Option<ArtistNames>,
     pub album: Option<String>,
     pub track: Option<u32>,
     pub length: Option<Duration>,
     pub format: Option<String>,
     pub cover: Option<ServedCover>,
     pub favourite: Option<bool>,
+}
+
+impl ServedSong {
+    pub fn artist_line(&self) -> Option<String> {
+        self.artists.as_ref().map(ArtistNames::joined)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -814,9 +814,18 @@ impl FileTags {
             .primary_tag_mut()
             .expect("a primary tag this call has just put there");
 
+        let mut written: Vec<TagField> = Vec::new();
+
         for edit in writing.edits {
-            if let Some(key) = edit.field.key_in(tag.tag_type()) {
+            let Some(key) = edit.field.key_in(tag.tag_type()) else {
+                continue;
+            };
+
+            if written.contains(&edit.field) {
+                tag.push(TagItem::new(key, ItemValue::Text(edit.value.clone())));
+            } else {
                 tag.insert_text(key, edit.value.clone());
+                written.push(edit.field);
             }
         }
         for field in writing.taken {
@@ -3984,6 +3993,34 @@ mod tests {
             assert_eq!(landed[head_length(kind, &path)..], standing[old_head..]);
             assert_eq!(titled(&tags, &location).as_deref(), Some(title));
             assert_eq!(fs::read_dir(&folder.root).expect("the folder").count(), 1);
+        }
+    }
+
+    #[test]
+    fn a_field_edited_twice_holds_each_value_and_reads_back_as_listed_apart() {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+        let edits = [
+            edited(TagField::Title, "Slow Water"),
+            edited(TagField::Artist, "Ada"),
+            edited(TagField::Artist, "Grace"),
+        ];
+
+        for (name, bytes) in [
+            ("slow water.flac", flac()),
+            ("slow water.aiff", aiff()),
+            ("slow water.wav", wave()),
+            ("slow water.mp3", mp3()),
+            ("slow water.opus", opus()),
+        ] {
+            let location = folder.holding(name, &bytes);
+
+            tags.write(&location, just(&edits)).expect(name);
+
+            let read = tags.read(&location, Picturing::Whether).expect(name).tags;
+
+            assert_eq!(read.artist.as_deref(), Some("Ada; Grace"), "{name}");
+            assert_eq!(read.title.as_deref(), Some("Slow Water"), "{name}");
         }
     }
 
