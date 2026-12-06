@@ -2563,6 +2563,341 @@ mod tests {
         );
     }
 
+    fn the_menu<'a>(root: &'a RootView, _: &'a gpui::App) -> Option<&'a Menu> {
+        root.menu.as_ref()
+    }
+
+    fn a_menu_stands(driven: &mut Driven) -> bool {
+        driven.read(|root, cx| the_menu(root, cx).is_some())
+    }
+
+    fn the_menu_opened(driven: &mut Driven) -> Vec<String> {
+        driven.read(|root, cx| {
+            the_menu(root, cx)
+                .map(Menu::labels)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|label| !label.is_empty())
+                .collect()
+        })
+    }
+
+    fn the_panel_beneath_stands(driven: &mut Driven) -> bool {
+        driven.settle();
+        driven.cx.debug_bounds("menu-beneath-2-0").is_some()
+    }
+
+    fn going_somewhere(at: Point<Pixels>) -> Menu {
+        Menu::at(at)
+            .does(crate::icons::Icon::Albums, "Albums", |this, _, cx| {
+                this.set_pane(Pane::Albums, cx);
+            })
+            .apart()
+            .nests(crate::icons::Icon::Export, "Go", |menu| {
+                menu.does(crate::icons::Icon::Queue, "Queue", |this, _, cx| {
+                    this.set_pane(Pane::Queue, cx);
+                })
+                .does(
+                    crate::icons::Icon::Inspector,
+                    "Inspector",
+                    |this, _, cx| {
+                        this.set_pane(Pane::Inspector, cx);
+                    },
+                )
+            })
+    }
+
+    fn opened_going_somewhere(driven: &mut Driven) {
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.open_a_menu(going_somewhere(point(px(200.0), px(200.0))), cx);
+        });
+        driven.settle();
+    }
+
+    fn two_copies_of_one_song(folder: &Folder) -> (Arc<Library>, TrackId) {
+        for name in ["Slow Water.wav", "Slow Water again.wav"] {
+            folder.tagged(
+                name,
+                1,
+                &[
+                    (b"INAM", "Slow Water"),
+                    (b"IART", "Example Band"),
+                    (b"IPRD", "Low Tide"),
+                ],
+            );
+        }
+
+        let library = catalog();
+
+        Driven::scanned(&library, folder);
+
+        let held = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks")
+            .into_iter()
+            .find(|track| track.alternatives > 0)
+            .expect("one copy holds the other")
+            .id;
+        (library, held)
+    }
+
+    fn waiting_for_the_copies_of(track: TrackId) -> std::rc::Rc<crate::views::menu::Offers> {
+        std::rc::Rc::new(
+            move |root, at, cx| match root.library.read(cx).copies_held(track) {
+                Some(copies) => Menu::at(at).does(
+                    crate::icons::Icon::Tracks,
+                    format!("{} copies", copies.len()),
+                    |_, _, _| {},
+                ),
+                None => Menu::at(at).awaiting_the_copies_of(track),
+            },
+        )
+    }
+
+    #[gpui::test]
+    fn a_tracks_menu_waits_for_its_other_copies_and_offers_them_once_read(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (library, held) = two_copies_of_one_song(&folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.click("tab-tracks");
+        driven.until(|root, cx| root.library.read(cx).tracks_counted() == 1);
+
+        driven.right_click(named("track", held.get()));
+
+        let labels = the_menu_opened(&mut driven);
+        let kept = driven.read(|root, cx| root.library.read(cx).copies_held(held).is_some());
+
+        assert!(kept, "the copies read were not kept for the menu");
+        assert!(
+            labels
+                .iter()
+                .any(|label| label.contains("Slow Water") && label.contains(".wav")),
+            "{labels:?}"
+        );
+    }
+
+    #[gpui::test]
+    fn a_menu_held_back_opens_once_read_and_reads_again_at_the_next_opening(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let (library, held) = two_copies_of_one_song(&folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        let at_the_press = driven.root.update(&mut driven.cx, |root, cx| {
+            root.open_what_is_offered(
+                waiting_for_the_copies_of(held),
+                point(px(200.0), px(200.0)),
+                None,
+                cx,
+            );
+            (
+                the_menu(root, cx).is_some(),
+                root.library.read(cx).copies_held(held).is_some(),
+            )
+        });
+
+        driven.settle();
+
+        let once_read = the_menu_opened(&mut driven);
+
+        driven.cx.simulate_keystrokes("escape");
+
+        let closed = !a_menu_stands(&mut driven);
+        let at_the_next_press = driven.root.update(&mut driven.cx, |root, cx| {
+            root.open_what_is_offered(
+                waiting_for_the_copies_of(held),
+                point(px(200.0), px(200.0)),
+                None,
+                cx,
+            );
+            (
+                the_menu(root, cx).is_some(),
+                root.library.read(cx).copies_held(held).is_some(),
+            )
+        });
+
+        driven.settle();
+
+        assert_eq!(at_the_press, (false, false));
+        assert_eq!(once_read, ["1 copies"]);
+        assert!(closed);
+        assert_eq!(at_the_next_press, (false, false));
+        assert_eq!(the_menu_opened(&mut driven), ["1 copies"]);
+    }
+
+    #[gpui::test]
+    fn a_menu_held_back_never_opens_over_a_pane_the_window_moved_to_while_it_was_read(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let (library, held) = two_copies_of_one_song(&folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.open_what_is_offered(
+                waiting_for_the_copies_of(held),
+                point(px(200.0), px(200.0)),
+                None,
+                cx,
+            );
+            root.set_pane(Pane::Queue, cx);
+        });
+        driven.settle();
+
+        let kept = driven.read(|root, cx| root.library.read(cx).copies_held(held).is_some());
+
+        assert!(
+            !a_menu_stands(&mut driven),
+            "the menu opened over the queue"
+        );
+        assert!(kept, "what was read was not kept");
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Queue);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.open_what_is_offered(
+                waiting_for_the_copies_of(held),
+                point(px(200.0), px(200.0)),
+                None,
+                cx,
+            );
+            root.open_a_menu(going_somewhere(point(px(300.0), px(300.0))), cx);
+        });
+        driven.settle();
+
+        assert_eq!(
+            the_menu_opened(&mut driven),
+            ["Albums", "Queue", "Inspector"],
+            "a menu held back replaced the one opened after it"
+        );
+    }
+
+    #[gpui::test]
+    fn the_keys_walk_into_a_menu_beneath_and_back_out_and_escape_closes_it_last(
+        cx: &mut TestAppContext,
+    ) {
+        let library = catalog();
+        let mut driven = Driven::open(cx, library);
+
+        opened_going_somewhere(&mut driven);
+        driven.cx.simulate_keystrokes("down down right");
+
+        let stepped_in = the_panel_beneath_stands(&mut driven);
+
+        driven.cx.simulate_keystrokes("down left");
+
+        let stepped_out = (
+            the_panel_beneath_stands(&mut driven),
+            a_menu_stands(&mut driven),
+        );
+
+        driven.cx.simulate_keystrokes("right escape");
+
+        let backed_out = (
+            the_panel_beneath_stands(&mut driven),
+            a_menu_stands(&mut driven),
+        );
+
+        driven.cx.simulate_keystrokes("escape");
+
+        let closed = a_menu_stands(&mut driven);
+
+        assert!(stepped_in, "right opened nothing beneath");
+        assert_eq!(stepped_out, (false, true));
+        assert_eq!(backed_out, (false, true));
+        assert!(!closed, "a second escape left the menu open");
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Tracks);
+
+        opened_going_somewhere(&mut driven);
+        driven.cx.simulate_keystrokes("down down right down enter");
+
+        assert!(!a_menu_stands(&mut driven));
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Inspector);
+    }
+
+    #[gpui::test]
+    fn a_menu_beneath_waits_for_the_pointer_crossing_to_it_before_closing(cx: &mut TestAppContext) {
+        let library = catalog();
+        let mut driven = Driven::open(cx, library);
+
+        opened_going_somewhere(&mut driven);
+
+        let nest = driven.centre_of("menu-entry-2");
+        let plain = driven.centre_of("menu-entry-0");
+
+        driven.hover(nest);
+
+        let opened_by_resting = the_panel_beneath_stands(&mut driven);
+
+        driven.hover(plain);
+
+        let while_crossing = the_panel_beneath_stands(&mut driven);
+
+        driven
+            .cx
+            .executor()
+            .advance_clock(Duration::from_millis(300));
+
+        let once_crossed = the_panel_beneath_stands(&mut driven);
+
+        driven.hover(nest);
+        driven.hover(plain);
+
+        let beneath = driven.centre_of("menu-beneath-2-0");
+
+        driven.hover(beneath);
+        driven
+            .cx
+            .executor()
+            .advance_clock(Duration::from_millis(300));
+
+        let reached = the_panel_beneath_stands(&mut driven);
+
+        driven.click("menu-beneath-2-1");
+
+        assert!(opened_by_resting);
+        assert!(
+            while_crossing,
+            "the panel closed before the pointer could reach it"
+        );
+        assert!(
+            !once_crossed,
+            "the panel stayed though the pointer rested elsewhere"
+        );
+        assert!(reached, "the panel closed under the pointer");
+        assert!(!a_menu_stands(&mut driven));
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Inspector);
+    }
+
+    #[gpui::test]
+    fn a_press_outside_an_open_menu_closes_it_and_does_nothing_else(cx: &mut TestAppContext) {
+        let library = catalog();
+        let mut driven = Driven::open(cx, library);
+
+        opened_going_somewhere(&mut driven);
+
+        let opened = a_menu_stands(&mut driven);
+
+        driven.click_at(point(px(WIDE - 40.0), px(TALL / 2.0)));
+
+        let after_a_press = a_menu_stands(&mut driven);
+
+        opened_going_somewhere(&mut driven);
+        driven.right_click_at(point(px(WIDE - 40.0), px(TALL / 2.0)));
+
+        assert!(opened);
+        assert!(!after_a_press, "a press outside left the menu open");
+        assert!(
+            !a_menu_stands(&mut driven),
+            "a right press outside left the menu open"
+        );
+        assert_eq!(driven.read(|root, _| root.pane), Pane::Tracks);
+    }
+
     fn playlist_holding_the_first_song(library: &Library) -> resonate_core::PlaylistId {
         let track = library
             .tracks(&resonate_library::TrackQuery::default())
