@@ -810,8 +810,9 @@ so `editing` sees it.
   - **The controls are the bar's own pieces, always shown**: `listening_controls` (`transport.rs`,
     the *Playback* group `listening-controls`) is the seek bar, then shuffle, previous, play, next
     and repeat as one centred cluster (set apart at the column's edges they stood half a screen
-    from the play key on a wide column), then the volume, centred under it
-    (`VOLUME_STANDS_OFF`, its margin in the bar, is balanced by as much padding), each the same
+    from the play key on a wide column), then the volume, centred under it, its speaker and rail
+    alone, with no percentage beside them (`VOLUME_STANDS_OFF`, its margin in the bar, is balanced
+    by as much padding), each the same
     function the bar draws (`seek_bar`, `shuffle_button`, `controls`, `repeat_button`,
     `volume_bar`), so grabbing a rail, `refuses_to_shuffle` and what a reader hears are the bar's.
     The seek rail's track is the cover's width exactly: `Clocks::Under` (the bar sets its times
@@ -841,7 +842,16 @@ so `editing` sees it.
     (`is_pictureless`) takes `Backdrop::of_the_accent`. Each glow is a disc cast through
     `Casts::glowing` (a coloured `BoxShadow` blurred by `GLOW_BLURRED_BY` of its radius) on a path
     `backdrop::glow` gives, and the palette's own `background` lies over them at `scrim()` (more on
-    a light ground), so `text` and `muted` keep their contrast over any cover in either palette.
+    a light ground). **What is written over it takes inks chosen against it**: `under_the_scrim`
+    lists the ground and the four glows of the backdrop shown (and of the one leaving) as each
+    reads under the scrim, a glow at its brightest, and `Inks::legible_over` walks each of the
+    palette's `text`, `muted` and `faint` toward whichever of `pitch` and `paper` reads better
+    over all of them, in twentieths, until it reaches 4.5:1 over every one (`LEGIBLE_AT_LEAST`),
+    stopping at the extreme where none does. The title, the by-line, the clocks under the seek
+    rail and the step, toggle, speaker and play marks wear them, so a pale cover under a dark
+    palette lifts the times from `faint` rather than leaving them grey on grey; the bar passes
+    `Inks::of_the_theme`, the palette as it is, and over the plain ground the walk takes no step
+    (`inks_over_a_backdrop_are_walked_until_they_read_and_left_alone_where_they_already_do`).
   - **The window goes full screen with it and leaves only what it entered**: the render reconciles
     (`settle_the_screen`), so open and close need no window; a window already full screen when the
     view opened stays so when it closes.

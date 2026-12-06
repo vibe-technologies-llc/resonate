@@ -26,7 +26,8 @@ use crate::{
     keymap::{self, KeyAction},
     models::Notice,
     motion::{self, HANDS_OVER},
-    theme, toast,
+    theme::{self, Inks},
+    toast,
     views::{
         Pane,
         gives_way::{SignalWidths, StatusWidths, signal_kept, status_kept},
@@ -264,6 +265,7 @@ impl RootView {
 
         let now_playing = self.now_playing_panel(&state, digest.as_deref(), sink, cx);
         let stands = self.where_the_song_stands(&state, shown_position);
+        let inks = Inks::of_the_theme();
 
         div()
             .id("playback-bar")
@@ -294,15 +296,15 @@ impl RootView {
                             .items_center()
                             .gap_1()
                             .pt(px(RAIL_ROOM_UNDER_THE_TRACK))
-                            .child(self.controls(stands.playing, cx))
-                            .child(self.seek_bar(stands, Clocks::Beside, cx)),
+                            .child(self.controls(stands.playing, inks, cx))
+                            .child(self.seek_bar(stands, Clocks::Beside, inks, cx)),
                     )
-                    .child(self.status(&state, cx)),
+                    .child(self.status(&state, inks, cx)),
             )
             .into_any_element()
     }
 
-    pub(crate) fn listening_controls(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(crate) fn listening_controls(&self, inks: Inks, cx: &mut Context<Self>) -> Stateful<Div> {
         let model = self.player.read(cx);
         let state = model.state().clone();
 
@@ -317,23 +319,23 @@ impl RootView {
             .flex_none()
             .w_full()
             .gap_3()
-            .child(self.seek_bar(stands, Clocks::Under, cx))
+            .child(self.seek_bar(stands, Clocks::Under, inks, cx))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_center()
                     .gap_6()
-                    .child(self.shuffle_button(state.shuffle, state.smart_shuffle, cx))
-                    .child(self.controls(stands.playing, cx))
-                    .child(self.repeat_button(state.repeat, cx)),
+                    .child(self.shuffle_button(state.shuffle, state.smart_shuffle, inks, cx))
+                    .child(self.controls(stands.playing, inks, cx))
+                    .child(self.repeat_button(state.repeat, inks, cx)),
             )
             .child(
                 div()
                     .flex_in_reading_order()
                     .justify_center()
                     .end_padding(VOLUME_STANDS_OFF)
-                    .child(self.volume_bar(state.volume.get(), true, true, cx)),
+                    .child(self.volume_bar(state.volume.get(), true, false, inks, cx)),
             )
     }
 
@@ -360,7 +362,7 @@ impl RootView {
         }
     }
 
-    fn controls(&self, playing: bool, cx: &mut Context<Self>) -> Div {
+    fn controls(&self, playing: bool, inks: Inks, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_none()
@@ -371,19 +373,21 @@ impl RootView {
                 Icon::Previous,
                 words::transport::previous_hint(keymap::hinted(KeyAction::Previous)),
                 Command::Previous,
+                inks,
                 cx,
             ))
-            .child(self.play_button(playing, cx))
+            .child(self.play_button(playing, inks, cx))
             .child(self.step(
                 "next",
                 Icon::Next,
                 words::transport::next_hint(keymap::hinted(KeyAction::Next)),
                 Command::Next,
+                inks,
                 cx,
             ))
     }
 
-    fn status(&self, state: &PlayerState, cx: &mut Context<Self>) -> Div {
+    fn status(&self, state: &PlayerState, inks: Inks, cx: &mut Context<Self>) -> Div {
         let shuffle = state.shuffle;
         let kept = status_kept(
             f32::from(self.rooms.status.get()),
@@ -410,10 +414,10 @@ impl RootView {
             .child(kit::measures_its_width(self.rooms.status.clone()))
             .child(self.queue_button(cx))
             .when(kept.shuffle, |cluster| {
-                cluster.child(self.shuffle_button(shuffle, state.smart_shuffle, cx))
+                cluster.child(self.shuffle_button(shuffle, state.smart_shuffle, inks, cx))
             })
             .when(kept.repeat, |cluster| {
-                cluster.child(self.repeat_button(state.repeat, cx))
+                cluster.child(self.repeat_button(state.repeat, inks, cx))
             })
             .when(kept.sleep, |cluster| {
                 cluster.child(self.sleep_button(state.sleeping, cx))
@@ -421,10 +425,15 @@ impl RootView {
             .when(kept.speed, |cluster| {
                 cluster.child(self.speed_button(state.speed, cx))
             })
-            .child(self.volume_bar(state.volume.get(), kept.rail, kept.reading, cx))
+            .child(self.volume_bar(state.volume.get(), kept.rail, kept.reading, inks, cx))
     }
 
-    fn repeat_button(&self, repeat: RepeatMode, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn repeat_button(
+        &self,
+        repeat: RepeatMode,
+        inks: Inks,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let glyph = match repeat {
             RepeatMode::Off | RepeatMode::Queue => Icon::Repeat,
             RepeatMode::Track => Icon::RepeatTrack,
@@ -443,6 +452,7 @@ impl RootView {
                 glyph,
                 repeating(repeat),
                 repeat != RepeatMode::Off,
+                inks,
             ),
             move |this, _, cx| this.send(Command::SetRepeat(cycled), cx),
             cx,
@@ -453,6 +463,7 @@ impl RootView {
         &self,
         shuffle: bool,
         smart: SmartShuffle,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let control = self.in_the_standing_ring(
@@ -463,6 +474,7 @@ impl RootView {
                 Icon::Shuffle,
                 shuffling(shuffle),
                 shuffle,
+                inks,
             ),
             move |this, window, cx| {
                 if window.modifiers().shift {
@@ -1278,6 +1290,7 @@ impl RootView {
         level: f32,
         rail: bool,
         reading: bool,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let level = self.grabbed_fraction(Handle::Volume).unwrap_or(level);
@@ -1331,11 +1344,7 @@ impl RootView {
                                 icons::icon(
                                     if muted { Icon::Muted } else { Icon::Volume },
                                     theme::toggle_icon(),
-                                    if muted {
-                                        theme::accent()
-                                    } else {
-                                        theme::muted()
-                                    },
+                                    if muted { theme::accent() } else { inks.quiet },
                                 ),
                                 VOLUME_ICON_GROUP,
                             ),
@@ -1389,7 +1398,7 @@ impl RootView {
         })
     }
 
-    fn seek_bar(&self, stands: Stands, clocks: Clocks, cx: &mut Context<Self>) -> Div {
+    fn seek_bar(&self, stands: Stands, clocks: Clocks, inks: Inks, cx: &mut Context<Self>) -> Div {
         let Stands {
             position,
             duration,
@@ -1421,7 +1430,7 @@ impl RootView {
             reading,
             cx,
         );
-        let far_end = clock(far_end)
+        let far_end = clock(far_end, inks)
             .id("seek-far-end")
             .when(duration.is_some(), |end| {
                 let hint = if showing_left {
@@ -1447,7 +1456,7 @@ impl RootView {
                 .w_full()
                 .items_center()
                 .gap_3()
-                .child(clock(elapsed).text_right())
+                .child(clock(elapsed, inks).text_right())
                 .child(rail)
                 .child(far_end),
             Clocks::Under => div()
@@ -1465,7 +1474,7 @@ impl RootView {
                         .flex()
                         .w_full()
                         .justify_between()
-                        .child(clock(elapsed).text_left())
+                        .child(clock(elapsed, inks).text_left())
                         .child(far_end.text_right()),
                 ),
         }
@@ -1477,6 +1486,7 @@ impl RootView {
         glyph: Icon,
         saying: String,
         command: Command,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let stepped = div()
@@ -1491,7 +1501,7 @@ impl RootView {
             .rounded_full()
             .cursor_pointer()
             .child(icons::lit_on_hover(
-                icons::icon(glyph, theme::transport_step_icon(), theme::muted()),
+                icons::icon(glyph, theme::transport_step_icon(), inks.quiet),
                 CONTROL_GROUP,
             ))
             .said_as(Role::Button, &saying)
@@ -1504,7 +1514,7 @@ impl RootView {
         )
     }
 
-    fn play_button(&self, playing: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn play_button(&self, playing: bool, inks: Inks, cx: &mut Context<Self>) -> Stateful<Div> {
         let glyph = if playing { Icon::Pause } else { Icon::Play };
         let saying = if playing {
             words::transport::pause_hint(keymap::hinted(KeyAction::PlayPause))
@@ -1520,7 +1530,7 @@ impl RootView {
             .justify_center()
             .size(px(theme::transport_play()))
             .rounded_full()
-            .bg(rgb(theme::text()))
+            .bg(rgb(inks.loud))
             .cursor_pointer()
             .hover(|button| button.opacity(kit::LIT))
             .child(motion::popped(
@@ -1551,6 +1561,7 @@ impl RootView {
                 words::transport::queue_hint(keymap::hinted(KeyAction::Queue))
             },
             open,
+            Inks::of_the_theme(),
         );
         let toggle = reorder::takes_a_lift(toggle, LiftedTo::Queue(Placement::Queued), cx);
         self.in_the_standing_ring("queue", toggle, |this, _, cx| this.toggle_queue(cx), cx)
@@ -1563,12 +1574,9 @@ impl RootView {
         glyph: Icon,
         saying: String,
         active: bool,
+        inks: Inks,
     ) -> Stateful<Div> {
-        let colour = if active {
-            theme::accent()
-        } else {
-            theme::muted()
-        };
+        let colour = if active { theme::accent() } else { inks.quiet };
 
         div()
             .id(id)
@@ -1851,11 +1859,11 @@ fn lit(glyph: Icon, colour: u32, active: bool) -> Svg {
     }
 }
 
-fn clock(reading: String) -> Div {
+fn clock(reading: String, inks: Inks) -> Div {
     kit::figure(reading)
         .flex_none()
         .min_w(px(theme::clock_width()))
-        .text_color(rgb(theme::faint()))
+        .text_color(rgb(inks.faint))
 }
 
 fn bar_inset() -> f32 {
@@ -2030,15 +2038,17 @@ mod tests {
                         Icon::Previous,
                         words::transport::previous_hint(keymap::hinted(KeyAction::Previous)),
                         Command::Previous,
+                        Inks::of_the_theme(),
                         cx,
                     )),
-                    node_of(&root.play_button(false, cx)),
-                    node_of(&root.play_button(true, cx)),
+                    node_of(&root.play_button(false, Inks::of_the_theme(), cx)),
+                    node_of(&root.play_button(true, Inks::of_the_theme(), cx)),
                     node_of(&root.step(
                         "next",
                         Icon::Next,
                         words::transport::next_hint(keymap::hinted(KeyAction::Next)),
                         Command::Next,
+                        Inks::of_the_theme(),
                         cx,
                     )),
                     node_of(&root.toggle(
@@ -2047,6 +2057,7 @@ mod tests {
                         Icon::Shuffle,
                         shuffling(true),
                         true,
+                        Inks::of_the_theme(),
                     )),
                     node_of(&root.queue_button(cx)),
                     node_of(&root.sleep_button(None, cx)),

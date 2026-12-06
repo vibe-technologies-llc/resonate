@@ -1,4 +1,4 @@
-use std::{num::NonZeroUsize, time::Instant};
+use std::{iter, num::NonZeroUsize, time::Instant};
 
 use gpui::{
     AnyElement, Context, Div, FontWeight, ObjectFit, Pixels, SharedString, Size, Stateful, Task,
@@ -15,7 +15,8 @@ use crate::{
     models::Picture,
     motion::{self, Handover},
     recent::Recent,
-    theme, toast,
+    theme::{self, Inks},
+    toast,
     views::{
         kit::{self, Casts as _, Reading as _},
         lyrics::{Followed, Presented},
@@ -675,15 +676,7 @@ impl RootView {
         };
         let idle = self.shows_nothing(&state, cx);
 
-        let (stage, arrangement, backdrop) = if idle {
-            let stage = kit::empty(
-                Icon::Expand,
-                words::listening_view::nothing_playing(),
-                Some(words::listening_view::play_to_fill()),
-            );
-
-            (stage, Arrangement::Idle, None)
-        } else {
+        let playing = (!idle).then(|| {
             let playing = self.playing(&state, digest.as_deref(), cx);
             let drawn = playing
                 .cover
@@ -695,12 +688,12 @@ impl RootView {
                 .is_none_or(|pictured| self.is_pictureless(pictured, Drawn::OnThePage, cx));
 
             let backdrop = self.backdrop_of(drawn.as_ref(), pictureless, cx);
-            let raised = sounds(state.playback);
-            let (stage, arrangement) =
-                self.listening_stage(&playing, drawn, raised, viewport, now, cx);
 
-            (stage, arrangement, backdrop)
-        };
+            ((playing, drawn), backdrop)
+        });
+        let (playing, backdrop) = playing.map_or((None, None), |(playing, backdrop)| {
+            (Some(playing), backdrop)
+        });
 
         let seconds = self.listening_view.read(cx).drifted_for(now, reduced);
         let (shown, leaving, serial) = self.listening_view.update(cx, |view, _| {
@@ -716,6 +709,29 @@ impl RootView {
         let shown =
             shown.unwrap_or_else(|| Backdrop::of_the_accent(theme::accent(), theme::background()));
         let handing = leaving.is_some();
+
+        let inks = Inks::legible_over(&under_the_scrim(shown, leaving));
+
+        let (stage, arrangement) = match playing {
+            None => {
+                let stage = kit::empty(
+                    Icon::Expand,
+                    words::listening_view::nothing_playing(),
+                    Some(words::listening_view::play_to_fill()),
+                );
+
+                (stage, Arrangement::Idle)
+            }
+            Some((playing, drawn)) => {
+                let on_stage = OnStage {
+                    playing: &playing,
+                    drawn,
+                    raised: sounds(state.playback),
+                };
+
+                self.listening_stage(on_stage, viewport, now, inks, cx)
+            }
+        };
 
         div()
             .id("listening-stage")
@@ -766,11 +782,10 @@ impl RootView {
 
     fn listening_stage(
         &mut self,
-        playing: &Playing,
-        drawn: Option<(Picture, Magnified)>,
-        raised: bool,
+        on_stage: OnStage<'_>,
         viewport: Size<Pixels>,
         now: Instant,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> (AnyElement, Arrangement) {
         let followed = self.follow_the_words(cx);
@@ -788,7 +803,7 @@ impl RootView {
             Room::of_the_theme(),
         );
 
-        let column = self.song_column(playing, drawn, raised, stage, now, cx);
+        let column = self.song_column(on_stage, stage, now, inks, cx);
         let lyrics = card
             .stands()
             .then(|| self.lyrics_card(card, followed.as_ref(), stage, cx));
@@ -813,16 +828,21 @@ impl RootView {
 
     fn song_column(
         &mut self,
-        playing: &Playing,
-        drawn: Option<(Picture, Magnified)>,
-        raised: bool,
+        on_stage: OnStage<'_>,
         stage: Stage,
         now: Instant,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> Div {
+        let OnStage {
+            playing,
+            drawn,
+            raised,
+        } = on_stage;
+
         let cover = self.listening_cover(drawn, px(stage.side), raised, now, cx);
-        let words = self.listening_words(playing, stage, now, cx);
-        let controls = self.listening_controls(cx);
+        let words = self.listening_words(playing, stage, now, inks, cx);
+        let controls = self.listening_controls(inks, cx);
 
         div()
             .debug_selector(|| "listening-column".to_owned())
@@ -941,6 +961,7 @@ impl RootView {
         playing: &Playing,
         stage: Stage,
         now: Instant,
+        inks: Inks,
         cx: &mut Context<Self>,
     ) -> Div {
         let centred = !stage.lyrics_beside();
@@ -964,19 +985,25 @@ impl RootView {
             .when(centred, Styled::text_center)
             .when_some(leaving, |song, left| {
                 song.child(handed_over(
-                    midway(song_words(&left, grown)).absolute().inset_0(),
+                    midway(song_words(&left, grown, inks)).absolute().inset_0(),
                     ("listening-words-leaving", serial),
                     true,
                     motion::leaving_opacity,
                 ))
             })
             .child(handed_over(
-                midway(song_words(&shown, grown)).size_full(),
+                midway(song_words(&shown, grown, inks)).size_full(),
                 ("listening-words", serial),
                 handing,
                 motion::arriving_opacity,
             ))
     }
+}
+
+struct OnStage<'a> {
+    playing: &'a Playing,
+    drawn: Option<(Picture, Magnified)>,
+    raised: bool,
 }
 
 fn midway(words: Div) -> Div {
@@ -1017,6 +1044,17 @@ fn scrim() -> u8 {
         Ground::Dark => SCRIM_OVER_A_DARK_GROUND,
         Ground::Light => SCRIM_OVER_A_LIGHT_GROUND,
     }
+}
+
+fn under_the_scrim(shown: Backdrop, leaving: Option<Backdrop>) -> Vec<u32> {
+    let veil = theme::background();
+    let share = f32::from(scrim()) / f32::from(u8::MAX);
+
+    iter::once(shown)
+        .chain(leaving)
+        .flat_map(|backdrop| iter::once(backdrop.ground).chain(backdrop.glows))
+        .map(|colour| motion::blended(colour, veil, share))
+        .collect()
 }
 
 fn backdrop_drawn(backdrop: Backdrop, viewport: Size<Pixels>, seconds: f32) -> Div {
@@ -1073,7 +1111,7 @@ fn listening_face(face: Option<Picture>, side: Pixels) -> Div {
     }
 }
 
-fn song_words(song: &SongWords, grown: f32) -> Div {
+fn song_words(song: &SongWords, grown: f32, inks: Inks) -> Div {
     let by_line = div()
         .flex()
         .flex_col()
@@ -1085,7 +1123,7 @@ fn song_words(song: &SongWords, grown: f32) -> Div {
                 .text_size(px(theme::text_lg() * grown))
                 .line_height(relative(WORDS_LEADING))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(rgb(theme::muted()))
+                .text_color(rgb(inks.quiet))
                 .child(song.artist.clone()),
         )
         .when_some(song.album.clone(), |by_line, album| {
@@ -1094,7 +1132,7 @@ fn song_words(song: &SongWords, grown: f32) -> Div {
                     .truncate()
                     .text_size(px(theme::text_base() * grown))
                     .line_height(relative(WORDS_LEADING))
-                    .text_color(rgb(theme::muted()))
+                    .text_color(rgb(inks.quiet))
                     .child(album),
             )
         });
@@ -1112,7 +1150,7 @@ fn song_words(song: &SongWords, grown: f32) -> Div {
                 .text_size(px(theme::text_title() * grown))
                 .line_height(relative(TITLE_LEADING))
                 .font_weight(FontWeight::BOLD)
-                .text_color(rgb(theme::text()))
+                .text_color(rgb(inks.loud))
                 .child(song.title.clone()),
         )
         .child(by_line)

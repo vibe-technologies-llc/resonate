@@ -873,6 +873,61 @@ pub(crate) fn ink_over(colour: u32) -> u32 {
     reads_better_on(colour, worn.flavour.pitch, worn.flavour.paper)
 }
 
+const LEGIBLE_AT_LEAST: f32 = 4.5;
+
+const LEGIBLE_STEPS: u8 = 20;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Inks {
+    pub(crate) loud: u32,
+    pub(crate) quiet: u32,
+    pub(crate) faint: u32,
+}
+
+impl Inks {
+    pub(crate) fn of_the_theme() -> Self {
+        let worn = worn_read();
+
+        Self {
+            loud: worn.flavour.text,
+            quiet: worn.flavour.muted,
+            faint: worn.flavour.faint,
+        }
+    }
+
+    pub(crate) fn legible_over(grounds: &[u32]) -> Self {
+        let worn = worn_read();
+        let flavour = worn.flavour;
+
+        let least = |ink: u32| {
+            grounds
+                .iter()
+                .map(|ground| contrast(ink, *ground))
+                .fold(f32::INFINITY, f32::min)
+        };
+        let toward = if least(flavour.pitch) >= least(flavour.paper) {
+            flavour.pitch
+        } else {
+            flavour.paper
+        };
+
+        let legible = |ink: u32| {
+            (0..=LEGIBLE_STEPS)
+                .map(|step| {
+                    motion::blended(ink, toward, f32::from(step) / f32::from(LEGIBLE_STEPS))
+                })
+                .find(|stepped| least(*stepped) >= LEGIBLE_AT_LEAST)
+                .unwrap_or(toward)
+        };
+
+        Self {
+            loud: legible(flavour.text),
+            quiet: legible(flavour.muted),
+            faint: legible(flavour.faint),
+        }
+    }
+}
+
 pub(crate) fn accent_ink() -> u32 {
     ink_over(accent())
 }
@@ -1464,6 +1519,7 @@ mod tests {
     const WASH_ALPHA: u8 = 0x1c;
     const SEVEN_TO_ONE: f32 = 7.0;
     const FOUR_AND_A_HALF: f32 = 4.5;
+    const SCRIM_SHARE: f32 = 0.44;
 
     fn mixed(over: u32, alpha: u8, under: u32) -> u32 {
         let share = f32::from(alpha) / 255.0;
@@ -1747,6 +1803,45 @@ mod tests {
         wear(Appearance::DEFAULT);
 
         assert_eq!(worn(), Appearance::DEFAULT);
+    }
+
+    #[test]
+    fn inks_over_a_backdrop_are_walked_until_they_read_and_left_alone_where_they_already_do() {
+        let _worn = alone();
+
+        for appearance in every_appearance() {
+            wear(appearance);
+
+            let veil = background();
+            let grounds = [
+                0x00ff_ffff,
+                0x00ff_d400,
+                0x0000_0000,
+                0x0020_40ff,
+                0x0080_8080,
+            ]
+            .map(|colour| motion::blended(colour, veil, SCRIM_SHARE));
+            let least = |ink: u32| {
+                grounds
+                    .iter()
+                    .map(|ground| contrast(ink, *ground))
+                    .fold(f32::INFINITY, f32::min)
+            };
+            let best = least(worn_read().flavour.pitch).max(least(worn_read().flavour.paper));
+
+            let inks = Inks::legible_over(&grounds);
+
+            assert_eq!(Inks::legible_over(&[veil]), Inks::of_the_theme());
+            for ink in [inks.loud, inks.quiet, inks.faint] {
+                assert!(
+                    least(ink) >= LEGIBLE_AT_LEAST.min(best),
+                    "{appearance:?}: {ink:06x} reads at {} where {best} was reachable",
+                    least(ink)
+                );
+            }
+        }
+
+        wear(Appearance::DEFAULT);
     }
 
     #[test]
