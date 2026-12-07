@@ -714,9 +714,16 @@ impl MobilePlayer {
         let volume = state.volume.get();
         let playing = state.current.and_then(|current| {
             let queued = zone.player.queued();
-            let row = queued.rows.iter().find(|row| row.id == current.id)?;
+            let row = state
+                .queue_position
+                .and_then(|index| queued.rows.get(index))
+                .filter(|row| row.id == current.id)
+                .or_else(|| queued.rows.iter().find(|row| row.id == current.id))?;
             let uri = document_uri(&row.location).ok()?;
-            self.catalog.track_uri(&uri).ok().map(|track| track.title)
+            self.catalog
+                .kept_track_uri(&uri)
+                .ok()
+                .map(|track| track.title)
         });
 
         let renderer_name = renderer.as_ref().map(|renderer| {

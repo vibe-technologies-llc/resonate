@@ -656,7 +656,9 @@ impl MobilePlayer {
             (events, player.state(), player.queued())
         };
 
-        self.take_in(&zoned, events, &queue.rows);
+        if !events.is_empty() {
+            self.take_in(&zoned, events, Some(&queue.rows));
+        }
 
         let waiting = Self::still_waiting(&zoned, &state);
         let heard = self.heard(&state, &queue.rows);

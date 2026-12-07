@@ -632,10 +632,13 @@ impl MobilePlayer {
         let player = self.playing.player()?;
 
         player.listen_in(enabled);
+        if !enabled {
+            return Ok(Vec::new());
+        }
 
         let mut left = vec![0.0; 256];
 
-        if enabled && let Tapped::Samples(tap) = player.tap() {
+        if let Tapped::Samples(tap) = player.tap() {
             let mut right = [0.0; 256];
 
             tap.around(Instant::now(), &mut left, &mut right);

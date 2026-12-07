@@ -297,21 +297,26 @@ impl Served {
         self.named(location.source().as_str())
     }
 
+    fn same_services(held: &[Service], planned: &[(DownloadAccount, Reachable)]) -> bool {
+        held.len() == planned.len()
+            && held
+                .iter()
+                .zip(planned)
+                .all(|(service, (_, reachable))| service.reachable == *reachable)
+    }
+
     fn given(
         &self,
         planned: Vec<(DownloadAccount, Reachable)>,
         made: impl Fn(&Reachable) -> Option<Arc<dyn PlaysInPlace>>,
     ) {
+        if Self::same_services(&self.slot.read(), &planned) {
+            return;
+        }
+
         let mut held = self.slot.write();
 
-        let standing: Vec<&Reachable> = held.iter().map(|service| &service.reachable).collect();
-
-        if standing
-            == planned
-                .iter()
-                .map(|(_, reachable)| reachable)
-                .collect::<Vec<_>>()
-        {
+        if Self::same_services(&held, &planned) {
             return;
         }
 

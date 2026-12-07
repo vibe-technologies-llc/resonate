@@ -49,6 +49,10 @@ const fn changes_what_is_shown(event: &Event) -> bool {
     )
 }
 
+const fn needs_queue_rows(event: &Event) -> bool {
+    matches!(event, Event::Failed { .. })
+}
+
 #[uniffi::export]
 impl MobilePlayer {
     pub fn watch_player(&self, watch: Box<dyn PlayerWatch>) {
@@ -57,7 +61,7 @@ impl MobilePlayer {
 }
 
 impl MobilePlayer {
-    pub(crate) fn take_in(&self, zoned: &Zoned, events: Vec<Event>, rows: &QueueRows) {
+    pub(crate) fn take_in(&self, zoned: &Zoned, events: Vec<Event>, rows: Option<&QueueRows>) {
         for event in events {
             if let Some(told) = crate::failure::waiting_told(&event) {
                 *zoned.waiting.lock() = Some(told);
@@ -79,9 +83,17 @@ impl MobilePlayer {
 
         let moved = events.iter().any(changes_what_is_shown);
         let zoned = self.playing.zoned(zone)?;
-        let rows = self.playing.player_of(zone)?.queued().rows;
+        let rows = events
+            .iter()
+            .any(needs_queue_rows)
+            .then(|| {
+                self.playing
+                    .player_of(zone)
+                    .map(|player| player.queued().rows)
+            })
+            .transpose()?;
 
-        self.take_in(&zoned, events, &rows);
+        self.take_in(&zoned, events, rows.as_ref());
         if moved {
             self.services.watching.tell();
         }

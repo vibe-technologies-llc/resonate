@@ -27,14 +27,13 @@ impl MobilePlayer {
         waiting.clone()
     }
 
-    pub(crate) fn failure_told(&self, rows: &QueueRows, event: Event) -> Option<String> {
+    pub(crate) fn failure_told(&self, rows: Option<&QueueRows>, event: Event) -> Option<String> {
         match event {
             Event::Failed { track, error } => {
                 tracing::error!(%error, %track, "playback failed");
 
                 let title = rows
-                    .iter()
-                    .find(|item| item.id == track)
+                    .and_then(|rows| rows.iter().find(|item| item.id == track))
                     .and_then(|item| document_uri(&item.location).ok())
                     .and_then(|uri| self.catalog.track_uri(&uri).ok())
                     .map(|found| found.title)
