@@ -271,7 +271,7 @@ private struct SleepTimerButton: View {
 
     var body: some View {
         Button { navigation.sleepTimer = true } label: { SleepTimerRow(matched: matched) }
-            .disabled(library.playingTrack == nil)
+            .disabled(!library.loaded)
     }
 }
 

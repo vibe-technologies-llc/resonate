@@ -127,7 +127,7 @@ private struct LyricFollowing: View {
     let tuck: ControlsTuck?
 
     var body: some View {
-        let heard = LyricHeard.of(library.snapshot, showing: track)
+        let heard = LyricHeard.of(current: library.playingTrack, transport: library.transport, showing: track)
         let measures = LyricMeasures.at(words: compact ? compactWords : fullWords, compact: compact)
         let inks = LyricInks(
             scheme: scheme,

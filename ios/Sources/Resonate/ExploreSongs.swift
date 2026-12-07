@@ -236,9 +236,7 @@ struct ExplorePlaylistView: View {
     }
 
     private func page(_ playlist: ExplorePlaylist) -> some View {
-        let downloads = library.features.downloads
         let uris = playlist.songs.map(\.song.uri)
-        let missing = playlist.songs.map(\.download).filter { !downloads.holds($0) }
         return List {
             ServedHeader(
                 title: playlist.name,
@@ -251,12 +249,8 @@ struct ExplorePlaylistView: View {
                 ExploreArtwork(playlist: playlist, corner: CollectionCover.corner)
             }
             ForEach(Array(playlist.songs.enumerated()), id: \.element.song.uri) { index, offer in
-                ServedSongRow(song: offer.song, number: UInt32(index + 1), pictured: true, timed: true, detail: offer.line) {
+                ExplorePlaylistRow(offer: offer, number: UInt32(index + 1)) {
                     library.playServed(uris, at: index, shuffle: library.shuffled)
-                } trailing: {
-                    ExploreDownloadAction(title: offer.song.shownTitle, held: downloads.holds(offer.download)) {
-                        downloads.enqueue([offer.download])
-                    }
                 }
                 .listRowBackground(Color.clear)
             }
@@ -278,16 +272,43 @@ struct ExplorePlaylistView: View {
                         }
                     }
                     Section {
-                        Button("explore.download-all", systemImage: "arrow.down.to.line") {
-                            downloads.enqueue(missing)
-                        }
-                        .disabled(missing.isEmpty)
+                        ExploreDownloadAllButton(songs: playlist.songs)
                         Button("explore.refresh", systemImage: "arrow.clockwise") { retry += 1 }
                     }
                 }
             }
         }
         .downloadDestinationPrompt()
+    }
+}
+
+private struct ExplorePlaylistRow: View {
+    @Environment(Library.self) private var library
+    let offer: ExploreSong
+    let number: UInt32
+    let play: () -> Void
+
+    var body: some View {
+        let downloads = library.features.downloads
+        ServedSongRow(song: offer.song, number: number, pictured: true, timed: true, detail: offer.line, play: play) {
+            ExploreDownloadAction(title: offer.song.shownTitle, held: downloads.holds(offer.download)) {
+                downloads.enqueue([offer.download])
+            }
+        }
+    }
+}
+
+private struct ExploreDownloadAllButton: View {
+    @Environment(Library.self) private var library
+    let songs: [ExploreSong]
+
+    var body: some View {
+        let downloads = library.features.downloads
+        let missing = songs.map(\.download).filter { !downloads.holds($0) }
+        Button("explore.download-all", systemImage: "arrow.down.to.line") {
+            downloads.enqueue(missing)
+        }
+        .disabled(missing.isEmpty)
     }
 }
 

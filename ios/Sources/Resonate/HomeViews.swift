@@ -82,7 +82,7 @@ private struct HomeCatalogSections: View {
 
     var body: some View {
         let columns = JumpBackGrid.columns(horizontal: SizeClass(horizontal), accessibilityText: typeSize.isAccessibilitySize)
-        let tiles = JumpBackIn.shown(feed.played, favourites: !library.favouriteTracks.isEmpty, columns: columns)
+        let tiles = JumpBackIn.shown(feed.played, favourites: library.hasFavourites, columns: columns)
         if tiles.isEmpty {
             HomeRecentlyAdded(albums: feed.recent)
             HomeMixes(offered: feed.mixes)

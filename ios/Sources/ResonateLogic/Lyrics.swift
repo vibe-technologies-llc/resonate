@@ -253,8 +253,13 @@ public struct LyricHeard: Equatable, Sendable {
     }
 
     public static func of(_ snapshot: Snapshot?, showing track: Track?) -> LyricHeard? {
-        guard let snapshot, let current = snapshot.current, let track, current.lyricsKey == track.lyricsKey else { return nil }
-        return LyricHeard(track: current.lyricsKey, playing: snapshot.transport == .playing)
+        guard let snapshot else { return nil }
+        return of(current: snapshot.current, transport: snapshot.transport, showing: track)
+    }
+
+    public static func of(current: Track?, transport: Transport, showing track: Track?) -> LyricHeard? {
+        guard let current, let track, current.lyricsKey == track.lyricsKey else { return nil }
+        return LyricHeard(track: current.lyricsKey, playing: transport == .playing)
     }
 }
 

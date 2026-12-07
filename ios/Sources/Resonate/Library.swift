@@ -74,6 +74,16 @@ final class FavouriteFlag {
     }
 }
 
+@MainActor
+@Observable
+final class PlayingFlag {
+    var on: Bool
+
+    init(_ on: Bool) {
+        self.on = on
+    }
+}
+
 struct FavouriteWrite: Equatable {
     let value: Bool
     let serial: Int
@@ -206,7 +216,15 @@ final class Library {
         }
         set {
             withMutation(keyPath: \.tracks) { keptTracks = newValue }
+            syncHasTracks()
         }
+    }
+
+    private(set) var hasTracks = false
+
+    private func syncHasTracks() {
+        let any = !keptTracks.isEmpty
+        if hasTracks != any { hasTracks = any }
     }
 
     private(set) var albums: [AlbumHit] = []
@@ -281,14 +299,34 @@ final class Library {
             features.downloads.wantsChanged()
         }
     }
-    private(set) var currentId: UInt64?
+    @ObservationIgnored private var keptCurrentId: UInt64?
+    @ObservationIgnored private var playingFlags: [UInt64: PlayingFlag] = [:]
+
+    private(set) var currentId: UInt64? {
+        get {
+            access(keyPath: \.currentId)
+            return keptCurrentId
+        }
+        set {
+            let previous = keptCurrentId
+            withMutation(keyPath: \.currentId) { keptCurrentId = newValue }
+            if let previous, previous != newValue { playingFlags[previous]?.on = false }
+            if let newValue, newValue != previous { playingFlags[newValue]?.on = true }
+        }
+    }
+
     private(set) var currentQueueId: UInt64? {
         didSet { findPlayingRow() }
     }
     @ObservationIgnored private var favouriteIds: Set<UInt64> = []
     @ObservationIgnored private var favouriteFlags: [UInt64: FavouriteFlag] = [:]
+    private(set) var hasFavourites = false
     private(set) var favouriteTracks: [Track] = [] {
-        didSet { favouriteEpoch &+= 1 }
+        didSet {
+            favouriteEpoch &+= 1
+            let any = !favouriteTracks.isEmpty
+            if hasFavourites != any { hasFavourites = any }
+        }
     }
     private(set) var favouriteEpoch = 0
     @ObservationIgnored private var favouriteWrites: [UInt64: FavouriteWrite] = [:]
@@ -959,6 +997,13 @@ final class Library {
         if found != playingQueueRow { playingQueueRow = found }
     }
 
+    func isPlaying(_ id: UInt64) -> Bool {
+        if let kept = playingFlags[id] { return kept.on }
+        let made = PlayingFlag(keptCurrentId == id)
+        playingFlags[id] = made
+        return made.on
+    }
+
     func isFavourite(_ track: Track) -> Bool {
         favouriteFlag(of: track).on
     }
@@ -994,6 +1039,9 @@ final class Library {
         favouriteIds = catalog.favouriteIds
         if favouriteFlags.count > catalog.index.count {
             favouriteFlags = favouriteFlags.filter { catalog.index[$0.key] != nil }
+        }
+        if playingFlags.count > catalog.index.count {
+            playingFlags = playingFlags.filter { catalog.index[$0.key] != nil || $0.key == keptCurrentId }
         }
         flagFavourites(catalog.flagsMoved)
         if let favourites = catalog.favourites { favouriteTracks = favourites }
@@ -1419,6 +1467,7 @@ final class Library {
         if filter.favourites, !favourite {
             let gone = keptTracks.lazy.filter { ids.contains($0.id) }.reduce(UInt64(0)) { $0 + $1.durationMs }
             withMutation(keyPath: \.tracks) { keptTracks.removeAll { ids.contains($0.id) } }
+            syncHasTracks()
             tracksLengthMs -= min(gone, tracksLengthMs)
         }
         if let inspected = features.inspector?.track.id, ids.contains(inspected) { features.inspector?.track.favourite = favourite }
@@ -1446,6 +1495,7 @@ final class Library {
         if filter.favourites, !favourite, let at = keptTracks.firstIndex(where: { $0.id == id }) {
             let lengthMs = keptTracks[at].durationMs
             withMutation(keyPath: \.tracks) { _ = keptTracks.remove(at: at) }
+            syncHasTracks()
             tracksLengthMs -= min(lengthMs, tracksLengthMs)
         }
         let outsideTheCatalog = catalogIndex[id] == nil

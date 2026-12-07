@@ -352,6 +352,13 @@ extension LyricPace {
         #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: another) == nil)
         #expect(LyricHeard.of(snapshot(.playing, current: streamed), showing: track(7)) == nil)
     }
+
+    @Test func aCurrentSongAndTransportMatchAsASnapshotDoes() {
+        #expect(LyricHeard.of(current: track(7), transport: .playing, showing: track(7)) == LyricHeard(track: 7, playing: true))
+        #expect(LyricHeard.of(current: track(7), transport: .paused, showing: track(7)) == LyricHeard(track: 7, playing: false))
+        #expect(LyricHeard.of(current: track(7), transport: .playing, showing: track(8)) == nil)
+        #expect(LyricHeard.of(current: nil, transport: .playing, showing: track(7)) == nil)
+    }
 }
 
 @Suite struct LyricBreathingTests {

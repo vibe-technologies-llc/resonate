@@ -277,12 +277,13 @@ sync seals its records and talks QUIC (TLS) of its own.
   second changes; the milliseconds are kept unobserved for a steer (`withLiveClock`), so the sleep
   countdowns (`SleepCountdown`, `SleepTimerState`, `SleepTimerRow`), which read only the seconds,
   are redrawn once a second, not at every poll. `snapshot` is assigned only when something else changed, and
-  `currentId`/`currentQueueId` only when the song does, so a list that marks the playing row is not
-  redrawn four times a second; `transport`, `shuffled`, `repeatMode`, `sleepTimer`, `playingTrack` and `playingNext` are derived from each
+  `currentId`/`currentQueueId` only when the song does, and a song row observes only its own
+  `PlayingFlag` through `Library.isPlaying` (like `FavouriteFlag`), so a song change redraws only
+  the leaving and arriving rows rather than every visible row; `transport`, `shuffled`, `repeatMode`, `sleepTimer`, `playingTrack` and `playingNext` are derived from each
   snapshot assigned (`Library.derive`) and stored only when they move, so a view that needs the
   playing song or the transport is not rebuilt by a pause, a shuffle or a sleep timer, nor Now Playing's
   transport row, sleep countdown and More menu by a song change (each read `snapshot` and was rebuilt, glass and all, in the handover's first frame), and a list
-  never reads `snapshot` in the body that builds its rows (a row marks itself by `currentId`): the
+  never reads `snapshot` in the body that builds its rows (a row marks itself through `Library.isPlaying`): the
   Songs list doing so re-diffed the whole library on every play and pause, in the frame Now
   Playing's cover began its spring; only the views that show the position (Now Playing
   slider and times, sleep countdowns, the output page) read the clock, each in a view of its own (Settings' sleep row is `SleepTimerRow` inside `SleepTimerButton`, which alone reads whether a song is loaded, so the list and its search filter are rebuilt by neither a tick nor a song change).
@@ -986,7 +987,7 @@ every route change (a pair of headphones at the same rate included), not from th
   of the playlist through `Library.everyPage`, as its page reads them). Lists, search results, shelves and the artist page's albums all carry it.
 - **One row per kind**: a collection is a `CollectionRow` (lit title, optional chevron) and a song a
   `TrackRow` (lit by `query` in search results, `showsAlbum` on an artist page) wherever listed, so a
-  search result swipes, marks the playing song and is felt as a list row is; only its `PlayableTrack` (the title's weight and colour, the playing mark) reads `currentId`, so a song change redraws that part of each row and not its lit subtitle; every artwork edge is a
+  search result swipes, marks the playing song and is felt as a list row is; only its `PlayableTrack` (the title's weight and colour, the playing mark) reads `Library.isPlaying` (that song's own `PlayingFlag`), so a song change redraws only the leaving and arriving rows and not their lit subtitles or any other row; every artwork edge is a
   `@ScaledMetric`.
 - **Find another version** is in `SongPages` beside *Share link* (`Navigation.findVersions`,
   presented by the root as `VersionsSheet` and held until Now Playing closes, as the tag editor is):

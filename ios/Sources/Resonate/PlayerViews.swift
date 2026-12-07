@@ -1792,7 +1792,7 @@ struct PlayerMoreMenu: View {
                 }
                 SpeedMenu()
                 Button("player.marks", systemImage: library.looped == nil ? "bookmark" : "repeat") { navigation.marks = true }
-                    .disabled(library.playingTrack == nil)
+                    .disabled(!library.loaded)
                 Button("player.zones", systemImage: "hifispeaker.2") { navigation.zones = true }
                 Button("player.equaliser", systemImage: "slider.vertical.3") {
                     navigation.tab = .settings

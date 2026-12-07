@@ -1099,6 +1099,7 @@ struct FavouritesView: View {
     @State private var found: [Track] = []
     @State private var foundFor = ""
     @State private var ordered: OrderedFavourites?
+    @State private var window = RowWindow()
 
     private struct Asked: Equatable {
         let listed: Listed
@@ -1138,15 +1139,21 @@ struct FavouritesView: View {
             } else if shown.isEmpty, folded.isEmpty || foundFor == folded {
                 NoneMatch(kind: "favourites", query: search, symbol: "magnifyingglass")
             }
-            ForEach(shown, id: \.id) { track in
+            ForEach(shown.prefix(window.shown(of: shown.count)), id: \.id) { track in
                 TrackRow(track: track) {
                     library.play(shown, selected: track)
                 }
             }
             .themedRows()
+            if window.holdsMore(than: shown.count) {
+                MoreRows { window.widen() }
+                    .themedRows()
+            }
         }
         .listStyle(.plain)
         .searchable(text: $search, prompt: "favourites.search.prompt")
+        .onChange(of: library.favouritesOrder) { window = RowWindow() }
+        .onChange(of: folded) { window = RowWindow() }
         .task(id: listing) { await order(listing) }
         .task(id: Asked(listed: listing, folded: folded)) {
             guard !folded.isEmpty else { return }

@@ -251,12 +251,12 @@ private struct FilterNamesReader: View {
                     guard !Task.isCancelled else { return }
                 }
                 let tracks = library.allTracks
-                let titles = library.albums.map(\.title)
+                let albums = library.albums
                 let read = await Task.detached(priority: .utility) {
                     FilterNames(
                         genres: FilterNames.distinct(tracks.map(\.genre)),
                         artists: FilterNames.distinct(tracks.map(\.artist)),
-                        albums: FilterNames.distinct(titles)
+                        albums: FilterNames.distinct(albums.map(\.title))
                     )
                 }.value
                 guard !Task.isCancelled else { return }
@@ -660,7 +660,7 @@ struct PlayableTrack: View {
     let play: () -> Void
 
     var body: some View {
-        let playingHere = current ?? (library.currentId == track.id)
+        let playingHere = current ?? library.isPlaying(track.id)
         Button(action: play) {
             HStack(spacing: 12) {
                 leading(playingHere)
