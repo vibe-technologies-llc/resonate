@@ -1,5 +1,5 @@
 Name:           resonate-server
-Version:        0.21.0
+Version:        0.21.1
 Release:        1%{?dist}
 Summary:        Sync server for Resonate: keeps sealed records and introduces devices
 License:        AGPL-3.0-or-later
@@ -53,6 +53,8 @@ install -Dm755 packaging/server/hand-over-credentials.sh %{buildroot}%{_prefix}/
 %config(noreplace) %{_sysconfdir}/resonate-server/resonate-server.env
 
 %changelog
+* Mon Dec 07 2026 Resonate - 0.21.1-1
+- Patch release with the listening party fixes
 * Sun Dec 06 2026 Resonate - 0.21.0-1
 - Features; see the GitHub release for the list
 * Sun Dec 06 2026 Resonate - 0.20.0-1
