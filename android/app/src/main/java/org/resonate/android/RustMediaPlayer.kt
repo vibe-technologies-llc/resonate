@@ -26,7 +26,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.resonate.android.nativecore.HeardElsewhere
@@ -148,16 +149,13 @@ class RustMediaPlayer(private val context: Context, private val library: Library
         }
         scope.launch {
             combine(
-                    library.snapshot,
+                    library.snapshot.map { it?.current }.distinctUntilChanged(::sameCover),
                     library.features.artworkGeneration,
                     coverVersion,
-                ) { value, generation, version ->
-                    Triple(value?.current, generation, version)
+                ) { track, _, _ ->
+                    track
                 }
-                .distinctUntilChangedBy { (track, generation, version) ->
-                    listOf(track?.pictureKey, track?.queueId, track?.artRevision, generation, version)
-                }
-                .collectLatest { (track, _, _) ->
+                .collectLatest { track ->
                     artwork = null
                     artworkKey = null
                     invalidateState()
@@ -506,6 +504,11 @@ internal fun positionJumped(before: Snapshot?, after: Snapshot?, elapsedMs: Long
         else before.positionMs.toLong()
     return abs(after.positionMs.toLong() - expected) > POSITION_JUMP_MS
 }
+
+private fun sameCover(first: Track?, second: Track?): Boolean =
+    first?.pictureKey == second?.pictureKey &&
+        first?.queueId == second?.queueId &&
+        first?.artRevision == second?.artRevision
 
 private fun Snapshot?.playsOrLoads() =
     this?.transport == Transport.PLAYING || this?.transport == Transport.LOADING

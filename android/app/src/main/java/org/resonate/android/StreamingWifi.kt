@@ -10,12 +10,14 @@ internal fun streamsOverTheNetwork(current: Track?, transport: Transport?): Bool
     current?.served == true && (transport == Transport.PLAYING || transport == Transport.LOADING)
 
 internal class StreamingWifi(context: Context) {
+    private val app = context.applicationContext
     @Suppress("DEPRECATION")
-    private val lock: WifiManager.WifiLock? =
-        context.applicationContext
-            .getSystemService(WifiManager::class.java)
+    private val lock: WifiManager.WifiLock? by lazy {
+        app.getSystemService(WifiManager::class.java)
             ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "resonate-streaming")
             ?.apply { setReferenceCounted(false) }
+    }
+    private var held = false
 
     fun follow(snapshot: Snapshot?) {
         val primary = streamsOverTheNetwork(snapshot?.current, snapshot?.transport)
@@ -25,10 +27,15 @@ internal class StreamingWifi(context: Context) {
     }
 
     fun release() {
+        if (!held) return
+        held = false
         lock?.takeIf { it.isHeld }?.release()
     }
 
     private fun hold() {
-        lock?.takeIf { !it.isHeld }?.acquire()
+        if (held) return
+        val wifi = lock ?: return
+        if (!wifi.isHeld) wifi.acquire()
+        held = wifi.isHeld
     }
 }

@@ -99,18 +99,23 @@ class PlayerViewModel(private val resonate: Resonate) : ViewModel() {
 
     val position: StateFlow<Long> =
         library.place
-            .flatMapLatest { place ->
+            .map { place ->
                 when {
-                    place == null -> flowOf(0L)
-                    !place.moving -> flowOf(place.positionMs)
-                    else ->
-                        flow {
-                            while (true) {
-                                emit(place.now())
-                                delay(POSITION_EVERY_MS)
-                            }
-                        }
+                    place == null -> 0L to false
+                    place.moving -> 0L to true
+                    else -> place.positionMs to false
                 }
+            }
+            .distinctUntilChanged()
+            .flatMapLatest { (still, moving) ->
+                if (!moving) flowOf(still)
+                else
+                    flow {
+                        while (true) {
+                            emit(library.place.value?.now() ?: 0L)
+                            delay(POSITION_EVERY_MS)
+                        }
+                    }
             }
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)

@@ -365,10 +365,11 @@ class LibraryRepository(private val context: Context) {
                 } catch (failure: Exception) {
                     report(failure)
                 }
+                val queueReads = QueueReads()
                 val lyricClock = launch { features.followLyrics(native, mutablePlace) }
-                val queueReader = launch { readQueues(native) }
+                val queueReader = launch { readQueues(native, queueReads) }
                 try {
-                    poll(native)
+                    poll(native, queueReads)
                 } finally {
                     lyricClock.cancel()
                     queueReader.cancel()
@@ -407,7 +408,7 @@ class LibraryRepository(private val context: Context) {
         }
     }
 
-    private suspend fun poll(native: MobilePlayer) {
+    private suspend fun poll(native: MobilePlayer, queueReads: QueueReads) {
         var savedAt = SystemClock.elapsedRealtime()
         var saveOwed = false
         var lastSignature: PollSignature? = null
@@ -417,77 +418,73 @@ class LibraryRepository(private val context: Context) {
             var wait: Long? = PollPace.BUSY_MS
             var shouldSave = false
             try {
-                access.withLock {
-                    openEngine.holding(native) {
-                        val state = native.snapshot()
-                        features.tick(native, state)
-                        mutableSnapshot.value = state
-                        mutablePlace.value =
-                            Place(
-                                track = state.current?.lyricsKey,
-                                positionMs = state.positionMs.toLong(),
-                                durationMs = state.durationMs.toLong(),
-                                moving = state.transport == Transport.PLAYING,
-                                readAt = SystemClock.elapsedRealtime(),
-                                speed = state.speedHeard,
-                            )
-                        val signature =
-                            PollSignature(
-                                zone = state.zone,
-                                queueRevision = state.queueRevision,
-                                queueIndex = state.queueIndex,
-                                trackId = state.current?.id,
-                                transport = state.transport,
-                                positionSec = state.positionMs / 1_000uL,
-                            )
-                        if (signature != lastSignature) {
-                            lastSignature = signature
-                            saveOwed = true
-                        }
-                        val moving =
-                            state.transport == Transport.PLAYING ||
-                                state.transport == Transport.LOADING
-                        val working =
-                            features.analysisBusy.value ||
-                                features.downloading.value ||
-                                mutableScanning.value
-                        val backgroundHeld =
-                            state.heardElsewhere != null ||
-                                state.waiting != null ||
-                                features.transferring.value
-                        wait =
-                            PollPace.intervalMs(
-                                foreground = features.inForeground,
-                                moving = moving,
-                                working = working,
-                                asked = SystemClock.elapsedRealtime() < busyUntil,
-                                backgroundHeld = backgroundHeld,
-                            )
-                        state.failure?.let(::fail)
-                        if (state.waiting != waiting) {
-                            if (waiting != null && mutableStatus.value == waiting) {
-                                mutableStatus.value = null
-                            }
-                            waiting = state.waiting
-                            state.waiting?.let { mutableStatus.value = it }
-                        }
-                        queueAsks.trySend(
-                            QueueAsk(
-                                state.zone,
-                                state.queueRevision,
-                                state.catalogRevision,
-                                state.queueIndex,
-                            )
-                        )
-                        val now = SystemClock.elapsedRealtime()
-                        val saveEvery =
-                            if (features.inForeground) SAVE_EVERY_MS else SAVE_BACKGROUND_EVERY_MS
-                        if (saveOwed && (wait == null || now - savedAt >= saveEvery)) {
-                            savedAt = now
-                            saveOwed = false
-                            shouldSave = true
-                        }
+                val state = access.withLock { openEngine.holding(native) { it.snapshot() } }
+                val now = SystemClock.elapsedRealtime()
+                openEngine.holding(native) { features.tick(it, state) }
+                mutableSnapshot.value = state
+                val playingNow = state.transport == Transport.PLAYING
+                mutablePlace.value =
+                    Place(
+                        track = state.current?.lyricsKey,
+                        positionMs = state.positionMs.toLong(),
+                        durationMs = state.durationMs.toLong(),
+                        moving = playingNow,
+                        readAt = if (playingNow) now else 0L,
+                        speed = state.speedHeard,
+                    )
+                val signature =
+                    PollSignature(
+                        zone = state.zone,
+                        queueRevision = state.queueRevision,
+                        queueIndex = state.queueIndex,
+                        trackId = state.current?.id,
+                        transport = state.transport,
+                        positionSec = state.positionMs / 1_000uL,
+                    )
+                if (signature != lastSignature) {
+                    lastSignature = signature
+                    saveOwed = true
+                }
+                val moving =
+                    state.transport == Transport.PLAYING || state.transport == Transport.LOADING
+                val working =
+                    features.analysisBusy.value ||
+                        features.downloading.value ||
+                        mutableScanning.value
+                val backgroundHeld =
+                    state.heardElsewhere != null ||
+                        state.waiting != null ||
+                        features.transferring.value
+                wait =
+                    PollPace.intervalMs(
+                        foreground = features.inForeground,
+                        moving = moving,
+                        working = working,
+                        asked = now < busyUntil,
+                        backgroundHeld = backgroundHeld,
+                    )
+                state.failure?.let(::fail)
+                if (state.waiting != waiting) {
+                    if (waiting != null && mutableStatus.value == waiting) {
+                        mutableStatus.value = null
                     }
+                    waiting = state.waiting
+                    state.waiting?.let { mutableStatus.value = it }
+                }
+                val asked =
+                    QueueAsk(
+                        state.zone,
+                        state.queueRevision,
+                        state.catalogRevision,
+                        state.queueIndex,
+                    )
+                if (queueReads.due(asked, queueShown, now)) queueAsks.trySend(asked)
+                val saveEvery =
+                    if (features.inForeground) SAVE_EVERY_MS else SAVE_BACKGROUND_EVERY_MS
+                if (saveOwed && (wait == null || now - savedAt >= saveEvery)) {
+                    savedAt = now
+                    saveOwed = false
+                    shouldSave = true
                 }
                 if (shouldSave) {
                     openEngine.holding(native) { it.save() }
@@ -505,8 +502,7 @@ class LibraryRepository(private val context: Context) {
         }
     }
 
-    private suspend fun readQueues(native: MobilePlayer) {
-        val reads = QueueReads()
+    private suspend fun readQueues(native: MobilePlayer, reads: QueueReads) {
         var failing: String? = null
         for (asked in queueAsks) {
             val shown = queueShown

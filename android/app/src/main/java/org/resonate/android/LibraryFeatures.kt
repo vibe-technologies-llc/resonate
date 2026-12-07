@@ -129,6 +129,8 @@ data class MusicFolder(val uri: Uri, val name: String, val readable: Boolean, va
 
 data class PlaylistSync(val playlist: ULong, val missing: UInt, val kept: Boolean)
 
+private data class LyricClock(val track: ULong?, val moving: Boolean, val stillPositionMs: Long)
+
 private const val LYRIC_FRAME_EVERY_MS = 33L
 private const val MISSING_CHECKED_EVERY_MS = 15000L
 private const val DEVICE_NAME_SETTING = "device_name"
@@ -185,11 +187,14 @@ class LibraryFeatures(private val context: Context, private val library: Library
         OutputWatch(
             context,
             offered = { device, formats -> library.outputOffersChanged(device, formats) },
-            changed = {
-                library.outputRouteChanged(it)
-                library.request { native -> zones.bindRoutes(native, outputsNow()) }
+            changed = { route, listed ->
+                library.outputRouteChanged(route)
+                library.request { native -> zones.bindRoutes(native, listed) }
             },
+            dispatch = { task -> scope.launch(Dispatchers.IO) { task() } },
         )
+    private var lastDeviceZone: UInt? = null
+    private var lastDeviceRate: UInt = 0u
     val zones = PlayerZones(library)
     val renderers = NetworkRenderers(context, library, settings, scope)
     val catalogOffering = CatalogOffering(context, library, settings)
@@ -1971,17 +1976,29 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     suspend fun followLyrics(native: MobilePlayer, place: StateFlow<Place?>) {
         var failing: String? = null
-        combine(lyricsWatched, lyrics, place) { watched, sheet, at -> Triple(watched, sheet, at) }
-            .collectLatest { (watched, sheet, at) ->
-                if (!watched || sheet == null || at == null || at.track != sheet.trackId)
+        combine(
+                lyricsWatched,
+                lyrics,
+                place
+                    .map { at ->
+                        at?.let { LyricClock(it.track, it.moving, if (it.moving) 0L else it.positionMs) }
+                    }
+                    .distinctUntilChanged(),
+            ) { watched, sheet, clock ->
+                Triple(watched, sheet, clock)
+            }
+            .collectLatest { (watched, sheet, clock) ->
+                if (!watched || sheet == null || clock == null || clock.track != sheet.trackId)
                     return@collectLatest
                 if (sheet.detail == org.resonate.android.nativecore.LyricDetail.UNSYNCED) {
                     lyricFrame.value = null
                     return@collectLatest
                 }
                 while (currentCoroutineContext().isActive) {
+                    val current = place.value ?: return@collectLatest
+                    if (current.track != sheet.trackId) return@collectLatest
                     try {
-                        val position = at.now().toULong()
+                        val position = current.now().toULong()
                         lyricFrame.value =
                             library.openEngine.holding(native) {
                                 it.keptLyricFrame(sheet.trackId, position)
@@ -1994,7 +2011,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
                         if (failure.message != failing) library.report(failure)
                         failing = failure.message
                     }
-                    if (!at.moving) return@collectLatest
+                    if (!current.moving) return@collectLatest
                     delay(LYRIC_FRAME_EVERY_MS)
                 }
             }
@@ -2002,12 +2019,18 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     fun tick(native: MobilePlayer, snapshot: Snapshot) {
         enrichment.playing(snapshot.current?.id)
-        val device = native.outputDevice()
-        actualOutput.value = device
+        if (snapshot.outputRate != 0u || lastDeviceRate != 0u || lastDeviceZone != snapshot.zone) {
+            lastDeviceRate = snapshot.outputRate
+            lastDeviceZone = snapshot.zone
+            val device = native.outputDevice()
+            actualOutput.value = device
+            routes.streamOn(device)
+        }
         zones.tick(native, snapshot)
         zones.listed.value.firstOrNull { it.shown }?.let { selectedOutput.value = it.device }
-        outputStream.value = native.outputStream()
-        routes.streamOn(device)
+        if (outputStream.subscriptionCount.value > 0) {
+            outputStream.value = native.outputStream()
+        }
         if (downloading.value) downloads.follow(native)
         downloadsWaitOnTheMeter.value = downloading.value && native.downloadsWaitOnTheMeter()
         if (analysisBusy.value) analysisProgress.value = native.analysisProgress()
@@ -2283,7 +2306,12 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     fun refreshOutputs() {
-        scope.launch { outputs.value = outputsNow() }
+        scope.launch {
+            outputs.value = outputsNow()
+            try {
+                library.holding { native -> outputStream.value = native.outputStream() }
+            } catch (_: Exception) {}
+        }
     }
 
     private fun outputsNow(): List<AudioOutput> =
@@ -2591,6 +2619,8 @@ class LibraryFeatures(private val context: Context, private val library: Library
 
     fun stop() {
         routes.stop()
+        lastDeviceZone = null
+        lastDeviceRate = 0u
         enrichment.close()
         scope.coroutineContext.cancelChildren()
         home.forget()

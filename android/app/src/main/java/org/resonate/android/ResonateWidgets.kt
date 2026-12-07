@@ -92,17 +92,35 @@ object ResonateWidgets {
 
     fun publish(context: Context, snapshot: Snapshot?, artwork: ByteArray?) {
         val track = snapshot?.current
+        val title = track?.title ?: "Resonate"
+        val album = track?.album.orEmpty()
+        val playing =
+            snapshot?.transport == Transport.PLAYING ||
+                snapshot?.transport == Transport.LOADING
+        val held = PlaybackService.running
+        val rawArtist = track?.artist
+        val current = latest
+        if (
+            current != null &&
+                current.playing == playing &&
+                current.held == held &&
+                current.artwork === artwork &&
+                current.title == title &&
+                current.album == album &&
+                (if (rawArtist.isNullOrBlank())
+                    current.artist == context.getString(R.string.widget_artist)
+                else current.artist == rawArtist)
+        )
+            return
         val song =
             WidgetSong(
-                track?.title ?: "Resonate",
-                track?.artist.orEmpty().ifBlank { context.getString(R.string.widget_artist) },
-                track?.album.orEmpty(),
-                snapshot?.transport == Transport.PLAYING ||
-                    snapshot?.transport == Transport.LOADING,
-                PlaybackService.running,
+                title,
+                rawArtist.orEmpty().ifBlank { context.getString(R.string.widget_artist) },
+                album,
+                playing,
+                held,
                 artwork,
             )
-        if (song == latest) return
         latest = song
         publishing?.cancel()
         publishing = scope.launch {
