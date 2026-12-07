@@ -151,13 +151,18 @@ struct SignalPlot: View {
 
     var body: some View {
         Canvas { context, size in
-            let levels = values.map { $0.isFinite ? CGFloat(abs($0)) : 0 }
-            guard levels.count > 1 else { return }
-            let peak = levels.max() ?? 1
+            guard values.count > 1 else { return }
+            var peak: CGFloat = 0
+            for value in values where value.isFinite {
+                let level = CGFloat(abs(value))
+                if level > peak { peak = level }
+            }
             let scale = fittedToPeak && peak > 0 ? 1 / peak : 1
-            let step = size.width / CGFloat(levels.count - 1)
+            let step = size.width / CGFloat(values.count - 1)
             var path = Path()
-            for (index, raw) in levels.enumerated() {
+            for index in values.indices {
+                let value = values[index]
+                let raw = value.isFinite ? CGFloat(abs(value)) : 0
                 let x = CGFloat(index) * step
                 let level = min(raw * scale, 1)
                 if mirrored {

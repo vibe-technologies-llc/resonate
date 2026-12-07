@@ -897,9 +897,13 @@ final class HeardLevel: Sendable {
         spread.withLock { $0 }
     }
 
-    func hear(_ rms: Float, bands: HeardBands) {
+    func hear(_ rms: Float, bands: HeardBands?) {
         bits.store(rms.bitPattern, ordering: .relaxed)
-        spread.withLock { $0 = bands }
+        if let bands { spread.withLock { $0 = bands } }
+    }
+
+    func clearBands() {
+        spread.withLock { $0 = .silence }
     }
 }
 

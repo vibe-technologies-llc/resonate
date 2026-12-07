@@ -55,9 +55,14 @@ actor ArtworkCache {
     private static let decodesAtOnce = 4
     private static let lookupsAtOnce = 4
     private static let fetchesAtOnce = 6
+    private static let missingAtMost = 20_000
 
     private let pictures = DecodedPictures()
-    private let missing = NSCache<NSString, NSNull>()
+    private let missing: NSCache<NSString, NSNull> = {
+        let cache = NSCache<NSString, NSNull>()
+        cache.countLimit = missingAtMost
+        return cache
+    }()
     private let songs = PicturesOfSongs()
     private let slots = DecodeSlots(decodesAtOnce)
     private let lookups = DecodeSlots(lookupsAtOnce)

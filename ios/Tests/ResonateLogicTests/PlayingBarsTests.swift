@@ -39,6 +39,39 @@ import Testing
         #expect(HeardBands(heard: Self.tone(atBin: 4, length: 512)).decibels.count == HeardBands.count)
         #expect(Self.loudest(HeardBands(heard: Self.tone(atBin: 4, length: 512))) == 0)
         #expect(HeardBands(heard: Self.tone(atBin: 2, length: 32)).decibels.count == HeardBands.count)
+        #expect(HeardBands(heard: Self.tone(atBin: 3, length: 300)).decibels.count == HeardBands.count)
+    }
+
+    @Test func fftPowerMatchesDirectDftForMixedSignals() {
+        let samples: [Float] = (0..<Self.window).map { index in
+            let phase = 2 * Double.pi * Double(index) / Double(Self.window)
+            return Float(0.5 * sin(2 * phase) + 0.3 * cos(5.5 * phase) + 0.2 * sin(14 * phase) + 0.1 * sin(60 * phase))
+        }
+        let bands = HeardBands(heard: samples)
+        let edges = [1, 3, 7, 21, 91]
+        let span = Float(samples.count - 1)
+        let windowed = samples.enumerated().map { index, sample in
+            sample * (0.5 - 0.5 * cos(2 * .pi * Float(index) / span))
+        }
+        let fullScale = Float(samples.count - 1) / 4
+
+        for band in 0..<HeardBands.count {
+            let bins = edges[band]..<edges[band + 1]
+            var total: Float = 0
+            for bin in bins {
+                var re: Double = 0
+                var im: Double = 0
+                for (index, sample) in windowed.enumerated() {
+                    let angle = -2 * Double.pi * Double(bin * index) / Double(samples.count)
+                    re += Double(sample) * cos(angle)
+                    im += Double(sample) * sin(angle)
+                }
+                total += Float(re * re + im * im)
+            }
+            let power = total / Float(bins.count)
+            let expected = max(10 * log10(power / (fullScale * fullScale)), HeardBands.silentDecibels)
+            #expect(abs(bands.decibels[band] - expected) < 0.01)
+        }
     }
 
     @Test func aBandHeldLoudRisesToTheTopAndSilenceLetsItFallToRest() {

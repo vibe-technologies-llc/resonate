@@ -490,3 +490,23 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
         #expect(marked.map { String("Example Band"[$0]) } == ["Example"])
     }
 }
+
+@Suite struct SearchFoldedTests {
+    @Test func searchFoldedMatchesRustAcrossAsciiAndUnicode() {
+        let samples = [
+            "",
+            "slow water",
+            "Slow Water 1998 — (Remastered)!",
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+            "Sölvi",
+            "Édith Moreau",
+            "Straße · Æon · Łódź · Øresund",
+            "Ελλάδα",
+            "Йога",
+            "ガラス",
+        ]
+        for sample in samples {
+            #expect(sample.searchFolded == foldedText(text: sample), "\(sample)")
+        }
+    }
+}

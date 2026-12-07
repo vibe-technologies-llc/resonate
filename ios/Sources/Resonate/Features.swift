@@ -2667,6 +2667,7 @@ final class Features {
 
     @ObservationIgnored private var visualizers = 0
     @ObservationIgnored private var loudnessListeners = 0
+    @ObservationIgnored private var bandListeners = 0
     @ObservationIgnored let heardLevel = HeardLevel()
     @ObservationIgnored private let tapWatch = TapWatch()
 
@@ -2680,19 +2681,29 @@ final class Features {
         tapHoldersChanged()
     }
 
+    func hearBands(_ enabled: Bool) {
+        bandListeners = max(bandListeners + (enabled ? 1 : -1), 0)
+        tapHoldersChanged()
+    }
+
     private var visualizersWatching: Bool {
         visualizers > 0 && foreground && library.transport == .playing
     }
 
+    private var bandsWatching: Bool {
+        bandListeners > 0 && foreground && library.transport == .playing
+    }
+
     private var loudnessWatching: Bool {
-        loudnessListeners > 0 && foreground && library.transport == .playing
+        (loudnessListeners > 0 || bandListeners > 0) && foreground && library.transport == .playing
     }
 
     func tapHoldersChanged() {
         let watching = visualizersWatching || loudnessWatching
         watchClosely(closely: watching)
-        tapWatch.watch(visualizersWatching)
+        tapWatch.watch(visualizing: visualizersWatching, bands: bandsWatching)
         if !visualizersWatching, !samples.isEmpty { samples = [] }
+        if !bandsWatching { heardLevel.clearBands() }
         guard watching else {
             visualization?.cancel()
             visualization = nil
@@ -2720,9 +2731,10 @@ final class Features {
     ) async {
         while !Task.isCancelled {
             let visualizing = watch.visualizing
+            let needBands = watch.bands
             var wait = visualizing ? paces.visualizing : paces.hearing
             do {
-                let heard = try await Work.aside { HeardSignal(try native.visualizer(enabled: true)) }
+                let heard = try await Work.aside { HeardSignal(try native.visualizer(enabled: true), bands: needBands) }
                 level.hear(heard.rms, bands: heard.bands)
                 if visualizing { await showing(heard.samples) }
             } catch {
@@ -2746,26 +2758,32 @@ struct TapPaces: Sendable {
 
 final class TapWatch: Sendable {
     private let visualizes = Atomic<Bool>(false)
+    private let hearsBands = Atomic<Bool>(false)
 
     var visualizing: Bool {
         visualizes.load(ordering: .relaxed)
     }
 
-    func watch(_ visualizing: Bool) {
+    var bands: Bool {
+        hearsBands.load(ordering: .relaxed)
+    }
+
+    func watch(visualizing: Bool, bands: Bool) {
         visualizes.store(visualizing, ordering: .relaxed)
+        hearsBands.store(bands, ordering: .relaxed)
     }
 }
 
 struct HeardSignal: Sendable {
     let samples: [Float]
     let rms: Float
-    let bands: HeardBands
+    let bands: HeardBands?
 
-    init(_ samples: [Float]) {
+    init(_ samples: [Float], bands wantBands: Bool) {
         self.samples = samples
         let power = samples.isEmpty ? 0 : samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count)
         rms = power.squareRoot()
-        bands = HeardBands(heard: samples)
+        bands = wantBands ? HeardBands(heard: samples) : nil
     }
 }
 

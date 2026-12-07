@@ -119,7 +119,7 @@ final class PlayingBarsView: UIView {
         let started = CADisplayLink(target: self, selector: #selector(tick))
         started.preferredFrameRateRange = Self.heardAt
         started.add(to: .main, forMode: .common)
-        features.hearLoudness(true)
+        features.hearBands(true)
         listening = features
         link = started
     }
@@ -136,7 +136,7 @@ final class PlayingBarsView: UIView {
     private func stop() {
         link?.invalidate()
         link = nil
-        listening?.hearLoudness(false)
+        listening?.hearBands(false)
         listening = nil
     }
 

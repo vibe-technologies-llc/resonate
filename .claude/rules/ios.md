@@ -1785,12 +1785,13 @@ in; it never opens on another colour first.
 - **Energy** is the RMS of the visualizer tap (`Features.heardLevel`, worked out off the main thread
   with the read, `HeardSignal`), with a 120 ms attack and a 600 ms
   release, raising drift speed and blob size by at most a quarter. Paused, energy falls to zero and
-  the drift slows to 18 %. The tap has two reference counts, `hearLoudness` (a backdrop or a now-playing indicator) and
-  `visualize` (the visualizer page), so neither switches off the other's; the observed
+  the drift slows to 18 %. The tap has three reference counts, `hearLoudness` (a backdrop), `hearBands`
+  (a now-playing indicator) and `visualize` (the visualizer page), so none switches off another's; the observed
   `Features.samples` is assigned only while a visualizer page holds it, the scene is in the foreground and a song is playing (`visualizersWatching`; otherwise it is emptied and the page says to play a song), so thirty reads a second
   invalidate nothing behind Now Playing. The tap's loop runs off the main actor (`Features.tap`, a
-  detached task): it writes the loudness to `HeardLevel` where it reads it and hops to the main actor
-  only to hand a watching visualizer its samples (`TapWatch`, an atomic the main actor sets with the
+  detached task): it writes the loudness to `HeardLevel` where it reads it, skips computing bands whenever
+  no indicator is watching (`TapWatch.bands`), and hops to the main actor
+  only to hand a watching visualizer its samples (`TapWatch`, atomics the main actor sets with the
   holders), so the backdrop's twenty reads a second wake nothing on the main thread. A backdrop holds it only
   while visible, active, moving and playing, so a paused page leaves the tap off; a tap that fails
   is asked again after 2 s, not at once.
@@ -1798,10 +1799,10 @@ in; it never opens on another colour first.
   the palette changes.
 - **The now-playing indicator moves with the song** (`NowPlayingIndicator`, over the playing row's
   cover or in place of its number): four bottom-aligned capsules, low to high frequency, read from
-  the same tap. The tap's loop splits each read into four bands (`HeardBands`, `ResonateLogic`: a
-  Hann window and a Goertzel power per bin over bins 1–2, 3–6, 7–20 and 21–90 of a 256-sample read,
+  the same tap. While an indicator is watching (`hearBands`), the tap's loop splits each read into four bands (`HeardBands`, `ResonateLogic`: a
+  Hann window and a radix-2 FFT with cached tables for 256-sample reads, falling back to Goertzel for non-power-of-two lengths, over bins 1–2, 3–6, 7–20 and 21–90,
   scaled with the read's length) and keeps them beside the loudness (`HeardLevel.bands`). While the
-  scene is active, the song playing and Reduce Motion off, the indicator holds `hearLoudness` and
+  scene is active, the song playing and Reduce Motion off, the indicator holds `hearBands` and
   reads them every 50 ms into `PlayingBars`, which levels each band against a reference of its own
   (its loudest, falling 0.15 dB a read, never under -60 dB, over a 24 dB span) so the bars move as
   much at any volume and in any mix, and eases toward each read (70 % of the way up, 35 % down).
@@ -1809,7 +1810,7 @@ in; it never opens on another colour first.
   `PlayingBarsLayers.swift`, as the scrubber's fill is): `PlayingBarsView` holds four bottom-anchored
   layers and a `CADisplayLink` fixed at 20 Hz whose tick reads the bands and adds a linear
   `CABasicAnimation` on each bar's `bounds.size.height` from its presentation value, so the render
-  server moves the bars between reads; the link exists, and `hearLoudness` is held, only while the
+  server moves the bars between reads; the link exists, and `hearBands` is held, only while the
   view is in a window and not hidden beneath Now Playing (`liftedField || !navigation.nowPlaying`), so a row scrolled away or a list under the cover stops both. Animated by
   SwiftUI, four heights were laid out on the main thread at every display frame for as long as a
   song played, in every list showing the playing row and in Up next over the field. The ink is a
