@@ -977,10 +977,16 @@ so `editing` sees it.
     of `BACKDROPS_KEPT`; a cover still being read keeps the backdrop shown; a song with no picture
     (`is_pictureless`) takes `Backdrop::of_the_accent`. Each glow is a disc cast through
     `Casts::glowing` (a coloured `BoxShadow` blurred by `GLOW_BLURRED_BY` of its radius) on a path
-    `backdrop::glow` gives, and the palette's own `background` lies over them at `scrim()` (more on
-    a light ground). **What is written over it takes inks chosen against it**: `under_the_scrim`
-    lists the ground and the four glows of the backdrop shown (and of the one leaving) as each
-    reads under the scrim, a glow at its brightest, and `Inks::legible_over` walks each of the
+    `backdrop::glow` gives. **The scrim is folded into the backdrop's colours (`scrimmed`) and
+    topped with 1:1 device-pixel blue-noise grain (`backdrop_grain`, `backdrop::grain_bgra`)**: GPUI
+    renders `BoxShadow` straight into an 8-bit UNORM surface with no dithering, and a separate
+    full-viewport scrim quad compressed the already-quantized dark ramp a second time; folding the
+    scrim into the ground and glows recovers that precision while dropping a full-screen overdraw
+    pass, and tiling a seamless toroidal high-pass `GRAIN_SIDE` (256) `RenderImage` at exact device
+    pixels dissolves residual banding on both 8-bit and 10-bit panels. **What is written over it
+    takes inks chosen against it**: `under_the_scrim` lists the scrimmed ground and four glows of
+    the backdrop shown (and of the one leaving), a glow at its brightest, and `Inks::legible_over`
+    walks each of the
     palette's `text`, `muted` and `faint` toward whichever of `pitch` and `paper` reads better
     over all of them, in twentieths, until it reaches 4.5:1 over every one (`LEGIBLE_AT_LEAST`),
     stopping at the extreme where none does. The title, the by-line, the clocks under the seek

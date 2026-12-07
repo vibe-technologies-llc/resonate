@@ -1,8 +1,24 @@
 use std::f32::consts::TAU;
 
+use resonate_core::Ground;
+
 use crate::{motion, theme};
 
 pub(crate) const GLOWS: usize = 4;
+
+pub(crate) const GRAIN_SIDE: usize = 256;
+
+const GRAIN_MASK: usize = GRAIN_SIDE - 1;
+
+const GRAIN_SEED: u64 = 0x5245_534f_4e41_5445;
+
+const GRAIN_HIGH_PASS_ROUNDS: usize = 2;
+
+const GRAIN_SIGMA_REACH: f32 = 3.0;
+
+const GRAIN_BRIGHT_REACH: f32 = 2.0;
+
+const GRAIN_DEEP_REACH: f32 = 7.0;
 
 const SAMPLED_AT_MOST: usize = 4_096;
 
@@ -247,6 +263,86 @@ pub(crate) fn glow(nth: usize, seconds: f32) -> Glow {
     }
 }
 
+pub(crate) fn grain_bgra(ground: Ground) -> Vec<u8> {
+    let field = high_pass_grain();
+    let mut bgra = Vec::with_capacity(GRAIN_SIDE * GRAIN_SIDE * 4);
+    let (light_reach, dark_reach) = match ground {
+        Ground::Dark => (GRAIN_BRIGHT_REACH, GRAIN_DEEP_REACH),
+        Ground::Light => (GRAIN_DEEP_REACH, GRAIN_BRIGHT_REACH),
+    };
+
+    for sample in field {
+        let (shade, alpha) = if sample >= 0.0 {
+            (
+                u8::MAX,
+                (sample * light_reach).round().clamp(0.0, 255.0) as u8,
+            )
+        } else {
+            (0_u8, (-sample * dark_reach).round().clamp(0.0, 255.0) as u8)
+        };
+
+        bgra.extend_from_slice(&[shade, shade, shade, alpha]);
+    }
+    bgra
+}
+
+fn high_pass_grain() -> Vec<f32> {
+    let total = GRAIN_SIDE * GRAIN_SIDE;
+    let mut state = GRAIN_SEED;
+    let mut field = Vec::with_capacity(total);
+
+    for _ in 0..total {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+
+        let mut mixed = state;
+
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        mixed ^= mixed >> 31;
+
+        let unit = ((mixed >> 40) as f32) * (1.0 / ((1_u32 << 24) as f32));
+
+        field.push(unit.mul_add(2.0, -1.0));
+    }
+
+    let mut next = vec![0.0_f32; total];
+
+    for _ in 0..GRAIN_HIGH_PASS_ROUNDS {
+        for y in 0..GRAIN_SIDE {
+            let up = ((y + GRAIN_MASK) & GRAIN_MASK) * GRAIN_SIDE;
+            let row = y * GRAIN_SIDE;
+            let down = ((y + 1) & GRAIN_MASK) * GRAIN_SIDE;
+
+            for x in 0..GRAIN_SIDE {
+                let left = (x + GRAIN_MASK) & GRAIN_MASK;
+                let right = (x + 1) & GRAIN_MASK;
+
+                let blurred = (field[up + left]
+                    + field[up + x] * 2.0
+                    + field[up + right]
+                    + field[row + left] * 2.0
+                    + field[row + x] * 4.0
+                    + field[row + right] * 2.0
+                    + field[down + left]
+                    + field[down + x] * 2.0
+                    + field[down + right])
+                    * (1.0 / 16.0);
+
+                next[row + x] = field[row + x] - blurred;
+            }
+        }
+        std::mem::swap(&mut field, &mut next);
+    }
+
+    let variance = field.iter().map(|sample| sample * sample).sum::<f32>() / total as f32;
+    let reach = (variance.sqrt() * GRAIN_SIGMA_REACH).max(f32::EPSILON);
+
+    for sample in &mut field {
+        *sample = (*sample / reach).clamp(-1.0, 1.0);
+    }
+    field
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -415,6 +511,46 @@ mod tests {
 
                 assert!(travelled > 1.2, "{nth} from {from}: {travelled}");
             }
+        }
+    }
+
+    #[test]
+    fn grain_tile_is_achromatic_zero_mean_and_mirrors_between_grounds() {
+        for (ground, base) in [(Ground::Dark, 40.0_f32), (Ground::Light, 215.0_f32)] {
+            let bgra = grain_bgra(ground);
+
+            assert_eq!(bgra.len(), GRAIN_SIDE * GRAIN_SIDE * 4);
+
+            let mut sum_delta = 0.0_f64;
+            let mut lifted = 0_usize;
+            let mut darkened = 0_usize;
+
+            for pixel in bgra.as_chunks::<4>().0 {
+                assert_eq!(pixel[0], pixel[1]);
+                assert_eq!(pixel[1], pixel[2]);
+                assert!(pixel[0] == 0 || pixel[0] == u8::MAX);
+                assert!(pixel[3] <= GRAIN_DEEP_REACH as u8);
+
+                let alpha = f32::from(pixel[3]) / 255.0;
+                let blended = (f32::from(pixel[0]) - base).mul_add(alpha, base).round();
+                let delta = blended - base;
+
+                sum_delta += f64::from(delta);
+                if delta > 0.0 {
+                    lifted += 1;
+                } else if delta < 0.0 {
+                    darkened += 1;
+                }
+            }
+
+            let mean = sum_delta / (GRAIN_SIDE * GRAIN_SIDE) as f64;
+
+            assert!(mean.abs() < 0.5, "{ground:?} mean shift was {mean}");
+            assert!(lifted > 1_000, "{ground:?} lifted only {lifted} pixels");
+            assert!(
+                darkened > 1_000,
+                "{ground:?} darkened only {darkened} pixels"
+            );
         }
     }
 }

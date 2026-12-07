@@ -1,18 +1,24 @@
-use std::{iter, num::NonZeroUsize, time::Instant};
+use std::{
+    iter,
+    num::NonZeroUsize,
+    sync::{Arc, LazyLock},
+    time::Instant,
+};
 
 use gpui::{
-    AnyElement, Context, Div, FontWeight, ObjectFit, Pixels, SharedString, Size, Stateful, Task,
-    Window, div, img, prelude::*, px, relative, rgb,
+    AnyElement, Bounds, Context, Corners, Div, FontWeight, ObjectFit, Pixels, SharedString, Size,
+    Stateful, Task, Window, canvas, div, img, point, prelude::*, px, relative, rgb,
 };
 use resonate_core::{AlbumId, Ground, ZoneId};
 use resonate_engine::Command;
+use resonate_library::Raster;
 
 use crate::{
     Drawn, Look, Notice,
     backdrop::{self, Backdrop},
     icons::Icon,
     keymap::{self, KeyAction},
-    models::Picture,
+    models::{Picture, picture_of},
     motion::{self, Handover},
     recent::Recent,
     theme::{self, Inks},
@@ -750,20 +756,15 @@ impl RootView {
                     .absolute()
                     .inset_0()
                     .when_some(leaving, |backdrops, left| {
-                        backdrops.child(backdrop_drawn(left, viewport, seconds))
+                        backdrops.child(backdrop_drawn(scrimmed(left), viewport, seconds))
                     })
                     .child(handed_over(
-                        backdrop_drawn(shown, viewport, seconds),
+                        backdrop_drawn(scrimmed(shown), viewport, seconds),
                         ("listening-backdrop", serial),
                         handing,
                         motion::arriving_opacity,
                     ))
-                    .child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .bg(theme::tinted(theme::background(), scrim())),
-                    ),
+                    .child(backdrop_grain()),
                 "listening-backdrop-arrives",
                 motion::ARRIVES_OVER,
             ))
@@ -1046,15 +1047,92 @@ fn scrim() -> u8 {
     }
 }
 
-fn under_the_scrim(shown: Backdrop, leaving: Option<Backdrop>) -> Vec<u32> {
+fn scrimmed(backdrop: Backdrop) -> Backdrop {
     let veil = theme::background();
     let share = f32::from(scrim()) / f32::from(u8::MAX);
 
-    iter::once(shown)
-        .chain(leaving)
+    Backdrop {
+        ground: motion::blended(backdrop.ground, veil, share),
+        glows: backdrop
+            .glows
+            .map(|colour| motion::blended(colour, veil, share)),
+    }
+}
+
+fn under_the_scrim(shown: Backdrop, leaving: Option<Backdrop>) -> Vec<u32> {
+    iter::once(scrimmed(shown))
+        .chain(leaving.map(scrimmed))
         .flat_map(|backdrop| iter::once(backdrop.ground).chain(backdrop.glows))
-        .map(|colour| motion::blended(colour, veil, share))
         .collect()
+}
+
+fn grain_tile(ground: Ground) -> Option<Picture> {
+    static DARK: LazyLock<Option<Picture>> = LazyLock::new(|| make_grain_tile(Ground::Dark));
+    static LIGHT: LazyLock<Option<Picture>> = LazyLock::new(|| make_grain_tile(Ground::Light));
+
+    match ground {
+        Ground::Dark => DARK.clone(),
+        Ground::Light => LIGHT.clone(),
+    }
+}
+
+fn make_grain_tile(ground: Ground) -> Option<Picture> {
+    let side = backdrop::GRAIN_SIDE as u32;
+    picture_of(Raster {
+        width: side,
+        height: side,
+        bgra: backdrop::grain_bgra(ground),
+    })
+}
+
+fn backdrop_grain() -> AnyElement {
+    let ground = theme::ground();
+
+    canvas(
+        |_, _, _| {},
+        move |bounds, (), window, _| {
+            let Some(tile) = grain_tile(ground) else {
+                return;
+            };
+            let scale = window.scale_factor();
+
+            if !scale.is_finite() || scale <= 0.0 {
+                return;
+            }
+
+            let step = backdrop::GRAIN_SIDE as f32;
+            let origin_x = (f32::from(bounds.origin.x) * scale).floor();
+            let origin_y = (f32::from(bounds.origin.y) * scale).floor();
+            let right_px = (f32::from(bounds.right()) * scale).ceil();
+            let bottom_px = (f32::from(bounds.bottom()) * scale).ceil();
+
+            let cols = ((right_px - origin_x).max(0.0) / step).ceil() as u32;
+            let rows = ((bottom_px - origin_y).max(0.0) / step).ceil() as u32;
+
+            for row in 0..rows {
+                let y0 = px((row as f32).mul_add(step, origin_y) / scale);
+                let y1 = px(((row + 1) as f32).mul_add(step, origin_y) / scale);
+
+                for col in 0..cols {
+                    let x0 = px((col as f32).mul_add(step, origin_x) / scale);
+                    let x1 = px(((col + 1) as f32).mul_add(step, origin_x) / scale);
+
+                    let tile_bounds = Bounds::from_corners(point(x0, y0), point(x1, y1));
+                    let _ = window.paint_image(
+                        bounds,
+                        tile_bounds,
+                        Corners::default(),
+                        Arc::clone(&tile),
+                        0,
+                        false,
+                    );
+                }
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
 }
 
 fn backdrop_drawn(backdrop: Backdrop, viewport: Size<Pixels>, seconds: f32) -> Div {
