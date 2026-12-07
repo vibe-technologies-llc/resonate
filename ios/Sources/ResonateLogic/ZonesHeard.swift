@@ -50,6 +50,8 @@ extension Optional where Wrapped == Transport {
 extension Snapshot {
     public var anyZoneSounds: Bool { ZonesHeard.sounds(transport, heardElsewhere?.transport) }
 
+    public var anyZonePlays: Bool { transport == .playing || heardElsewhere?.transport == .playing }
+
     public var spokenElsewhere: HeardElsewhere? {
         guard let heard = heardElsewhere else { return nil }
         let speaksFor = ZonesHeard.speaksFor(

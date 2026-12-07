@@ -41,6 +41,26 @@ struct RemovedQueueRow {
     let at: UInt32
 }
 
+struct ClockReading {
+    var positionMs: UInt64 = 0
+    var durationMs: UInt64 = 0
+    var sleepRemainingMs: UInt64?
+    var outputRate: UInt32 = 0
+    var underruns: UInt64 = 0
+    var overs: UInt64 = 0
+
+    init() {}
+
+    init(_ state: Snapshot) {
+        positionMs = state.positionMs
+        durationMs = state.durationMs
+        sleepRemainingMs = state.sleepRemainingMs
+        outputRate = state.outputRate
+        underruns = state.underruns
+        overs = state.overs
+    }
+}
+
 @MainActor
 @Observable
 final class PlayClock {
@@ -48,26 +68,30 @@ final class PlayClock {
     private(set) var durationMs: UInt64 = 0
     private(set) var elapsedSeconds: UInt64 = 0
     private(set) var remainingSeconds: UInt64 = 0
-    @ObservationIgnored private(set) var sleepRemainingMs: UInt64?
     private(set) var sleepSecondsLeft: UInt64?
     private(set) var outputRate: UInt32 = 0
     private(set) var underruns: UInt64 = 0
     private(set) var overs: UInt64 = 0
+    @ObservationIgnored private(set) var live = ClockReading()
 
-    func follow(_ state: Snapshot) {
-        if positionMs != state.positionMs { positionMs = state.positionMs }
-        if durationMs != state.durationMs { durationMs = state.durationMs }
-        let shownMs = min(state.positionMs, state.durationMs)
+    func follow(_ state: Snapshot, drawn: Bool) {
+        live = ClockReading(state)
+        if drawn { draw() }
+    }
+
+    func draw() {
+        if positionMs != live.positionMs { positionMs = live.positionMs }
+        if durationMs != live.durationMs { durationMs = live.durationMs }
+        let shownMs = min(live.positionMs, live.durationMs)
         let elapsed = shownMs / 1000
-        let remaining = (state.durationMs - shownMs) / 1000
+        let remaining = (live.durationMs - shownMs) / 1000
         if elapsedSeconds != elapsed { elapsedSeconds = elapsed }
         if remainingSeconds != remaining { remainingSeconds = remaining }
-        sleepRemainingMs = state.sleepRemainingMs
-        let secondsLeft = Polling.wholeSecondsLeft(state.sleepRemainingMs)
+        let secondsLeft = Polling.wholeSecondsLeft(live.sleepRemainingMs)
         if sleepSecondsLeft != secondsLeft { sleepSecondsLeft = secondsLeft }
-        if outputRate != state.outputRate { outputRate = state.outputRate }
-        if underruns != state.underruns { underruns = state.underruns }
-        if overs != state.overs { overs = state.overs }
+        if outputRate != live.outputRate { outputRate = live.outputRate }
+        if underruns != live.underruns { underruns = live.underruns }
+        if overs != live.overs { overs = live.overs }
     }
 }
 
@@ -527,13 +551,14 @@ final class Library {
                     save(native)
                 }
                 let steeringFresh = steeringSettled && steering.asked == steeringAsked
+                let drawn = features.foreground
 
                 pollFailures[.snapshot] = nil
                 if steeringFresh { steered = Steered() }
                 let shown = steeringFresh ? state : steered.applied(to: state)
-                publish(shown)
-                listQueue(of: native, as: state)
-                listZones(as: state)
+                publish(shown, drawn: drawn)
+                listQueue(of: native, as: state, drawn: drawn)
+                if drawn { listZones(as: state) }
                 nowPlaying.update(shown, answered: state)
                 features.tick(state)
             } catch {
@@ -554,9 +579,11 @@ final class Library {
         }
     }
 
-    private func listQueue(of native: MobilePlayer, as state: Snapshot) {
+    private func listQueue(of native: MobilePlayer, as state: Snapshot, drawn: Bool) {
         let wanted = QueueListed(state)
-        guard queueReading == nil, wanted.isDue(after: queueUnreadable ?? queueListed, since: queueReadAt) else { return }
+        guard queueReading == nil, wanted.isDue(after: queueUnreadable ?? queueListed, since: queueReadAt, drawn: drawn) else {
+            return
+        }
         let asked = queueSettling.asked
         let settled = queueSettling.settled
         let shown = queue
@@ -853,6 +880,11 @@ final class Library {
         pollSleep?.cancel()
     }
 
+    func drawnAgain() {
+        clock.draw()
+        zonesListed = nil
+    }
+
     func wakePoll() {
         wakeOwed = true
         pollSleep?.cancel()
@@ -889,8 +921,8 @@ final class Library {
         }
     }
 
-    private func publish(_ state: Snapshot) {
-        clock.follow(state)
+    private func publish(_ state: Snapshot, drawn: Bool) {
+        clock.follow(state, drawn: drawn)
         if snapshot.map(Polling.steady) != Polling.steady(state) { snapshot = state }
         if currentId != state.current?.id {
             currentId = state.current?.id
@@ -1222,8 +1254,8 @@ final class Library {
     func previous() {
         guard
             !Steering.previousRestarts(
-                positionMs: clock.positionMs,
-                durationMs: clock.durationMs,
+                positionMs: clock.live.positionMs,
+                durationMs: clock.live.durationMs,
                 restarting: preferences?.previousRestarts ?? true
             )
         else {
@@ -1278,18 +1310,18 @@ final class Library {
 
     private func withLiveClock(_ state: Snapshot) -> Snapshot {
         var live = state
-        live.positionMs = clock.positionMs
-        live.durationMs = clock.durationMs
-        live.sleepRemainingMs = clock.sleepRemainingMs
-        live.outputRate = clock.outputRate
-        live.underruns = clock.underruns
-        live.overs = clock.overs
+        live.positionMs = clock.live.positionMs
+        live.durationMs = clock.live.durationMs
+        live.sleepRemainingMs = clock.live.sleepRemainingMs
+        live.outputRate = clock.live.outputRate
+        live.underruns = clock.live.underruns
+        live.overs = clock.live.overs
         return live
     }
 
     private func showSteered(_ expected: Snapshot) {
         snapshot = expected
-        clock.follow(expected)
+        clock.follow(expected, drawn: features.foreground)
         if currentId != expected.current?.id {
             currentId = expected.current?.id
             shownFailure = nil

@@ -236,7 +236,13 @@ final class Features {
     @ObservationIgnored var foreground = UIApplication.shared.applicationState != .background {
         didSet {
             guard foreground != oldValue else { return }
-            if foreground { library.nudgePoll() } else { library.wakePoll() }
+            tellWhilePlaying(told: !foreground)
+            if foreground {
+                library.drawnAgain()
+                library.nudgePoll()
+            } else {
+                library.wakePoll()
+            }
             wakeSyncPoll()
             wakeScrobbling()
             enrichment.foregroundChanged(foreground)
@@ -261,6 +267,7 @@ final class Features {
         historyKept = ListeningHistory.kept(in: settings)
         syncFolder = settings.string(forKey: "sync-folder")
         watchClosely(closely: false)
+        tellWhilePlaying(told: !foreground)
     }
 
     var correctionBusy: Bool { searchingCorrections || applyingCorrection }

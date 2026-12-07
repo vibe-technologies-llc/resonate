@@ -396,8 +396,8 @@ final class NowPlaying {
 
     private func rewrite() {
         guard native != nil, var state = library.snapshot else { return }
-        state.positionMs = library.clock.positionMs
-        state.durationMs = library.clock.durationMs
+        state.positionMs = library.clock.live.positionMs
+        state.durationMs = library.clock.live.durationMs
         update(state, forced: true)
     }
 
