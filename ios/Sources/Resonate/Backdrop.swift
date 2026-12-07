@@ -1062,9 +1062,12 @@ final class BackdropMetalView: UIView {
         metal.isOpaque = true
         metal.contentsScale = Self.drawingScale
         drawer = FieldDrawer(layer: metal, renderer: renderer) { [weak self] in self?.liveFrameDrawn() }
-        for coming in [UIApplication.willEnterForegroundNotification, UIApplication.didBecomeActiveNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(cameForward), name: coming, object: nil)
-        }
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(cameForward),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
     }
 
     @objc private func cameForward() {
