@@ -99,7 +99,8 @@ struct Shared {
     learnt: Mutex<Learnt>,
     located: Mutex<Located>,
     listeners: Mutex<Vec<Sender<SinkChange>>>,
-    turns: Sender<Turn>,
+    kept_for: Duration,
+    turns: Mutex<Option<Sender<Turn>>>,
 }
 
 #[derive(Default)]
@@ -178,7 +179,6 @@ impl Casting {
         searching: Searching,
         kept_for: Duration,
     ) -> Result<Self> {
-        let (turns, turned) = unbounded();
         let shared = Arc::new(Shared {
             searching,
             server: Mutex::new(None),
@@ -187,13 +187,9 @@ impl Casting {
             learnt: Mutex::new(Learnt::default()),
             located: Mutex::new(Located::default()),
             listeners: Mutex::new(Vec::new()),
-            turns,
+            kept_for,
+            turns: Mutex::new(None),
         });
-
-        thread::Builder::new()
-            .name("resonate-cast-turns".to_owned())
-            .spawn(move || turn_when_told(&turned, kept_for))
-            .map_err(spawn_failed)?;
 
         Ok(Self {
             shared,
@@ -495,21 +491,45 @@ impl Neighbours for Casting {
 
     fn turn_volume(&self, sink: SinkId, gain: Gain) -> SinkResult<()> {
         let device = self.device(sink)?;
-        let _ = self
-            .shared
-            .turns
-            .send(Turn::Volume(device, Volume::heard_at(gain)));
+
+        self.shared
+            .send_turn(Turn::Volume(device, Volume::heard_at(gain)));
         Ok(())
     }
 
     fn turn_mute(&self, sink: SinkId, muted: bool) -> SinkResult<()> {
         let device = self.device(sink)?;
-        let _ = self.shared.turns.send(Turn::Mute(device, muted));
+
+        self.shared.send_turn(Turn::Mute(device, muted));
         Ok(())
     }
 }
 
 impl Shared {
+    fn send_turn(&self, turn: Turn) {
+        let sender = {
+            let mut slot = self.turns.lock();
+            match slot.as_ref() {
+                Some(sender) => sender.clone(),
+                None => {
+                    let (turns, turned) = unbounded();
+                    let kept_for = self.kept_for;
+
+                    if let Err(error) = thread::Builder::new()
+                        .name("resonate-cast-turns".to_owned())
+                        .spawn(move || turn_when_told(&turned, kept_for))
+                    {
+                        tracing::warn!(%error, "a Cast receiver's volume or mute could not be turned");
+                        return;
+                    }
+                    *slot = Some(turns.clone());
+                    turns
+                }
+            }
+        };
+        let _ = sender.send(turn);
+    }
+
     fn first_round(&self, browsing: Option<&mdns_sd::Receiver<ServiceEvent>>, browse: bool) {
         if browse {
             self.browse_first(browsing);

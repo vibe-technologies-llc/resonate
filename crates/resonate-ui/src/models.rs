@@ -79,7 +79,8 @@ pub(crate) use self::{
     arranged::{missing_track_rows, queued_rows, unheld_release_rows},
     arriving::Streamed,
     pictures::{
-        AtSide, Forget, Magnifying, Picture, drawn_within, magnified_of, picture_of, renewed,
+        AtSide, Forget, Magnifying, Picture, drawn_within, magnified_of, picture_bytes, picture_of,
+        renewed,
     },
 };
 pub use self::{
@@ -117,13 +118,16 @@ const PREVIEWED_AT_MOST: usize = 500;
 const FAVOURITES_AT_MOST: usize = 5_000;
 const MOST_LISTENED: usize = 10;
 const COVERS_HELD: NonZeroUsize = held(512);
-const COVERS_WARMED: usize = 256;
+const COVERS_BUDGET: NonZeroUsize = held(32 * 1024 * 1024);
+const COVERS_WARMED: usize = 36;
 const NAMES_HELD: NonZeroUsize = held(4_096);
 const ALBUMS_HELD: NonZeroUsize = held(256);
 const FEELS_HELD: NonZeroUsize = held(64);
 const PORTRAITS_HELD: NonZeroUsize = held(256);
+const PORTRAITS_BUDGET: NonZeroUsize = held(16 * 1024 * 1024);
 const DECODES_KEPT_FOR_WHAT_IS_SHOWN: usize = 1;
 const RELEASED_COVERS_HELD: NonZeroUsize = held(512);
+const RELEASED_COVERS_BUDGET: NonZeroUsize = held(24 * 1024 * 1024);
 const ANSWERS_HELD: NonZeroUsize = held(128);
 
 const OWED_ASKED_AGAIN_AFTER: Duration = Duration::from_secs(30);
@@ -140,6 +144,7 @@ const ASKED_EVERY: Duration = Duration::from_secs(30 * 60);
 const RETRIES_ASKED_AT_LEAST: Duration = Duration::from_secs(30);
 const UNHEARD_RETRIES_DOUBLE_AT_MOST: u32 = 5;
 const WATCHED_EVERY: Duration = Duration::from_secs(2);
+const WATCHED_EVERY_UNSEEN: Duration = Duration::from_secs(30);
 const ROOTS_LOOKED_AT_EVERY: Duration = Duration::from_secs(1);
 const ROOTS_LOOKED_AT_EVERY_UNSEEN: Duration = Duration::from_secs(60);
 const ROOTS_READ_EVERY: Duration = Duration::from_secs(5);
@@ -953,6 +958,7 @@ struct Pictures {
     portraits: Recent<AtSide<ArtistId>, Option<Picture>>,
     decoding_portraits: Underway<AtSide<ArtistId>>,
     scale: Scale,
+    albums_shown: bool,
 }
 
 struct Shelf {
@@ -1354,14 +1360,15 @@ impl LibraryModel {
                 written: Vec::new(),
             },
             pictures: Pictures {
-                covers: Recent::new(COVERS_HELD),
+                covers: Recent::with_budget(COVERS_HELD, COVERS_BUDGET),
                 decoding: Underway::decoding(),
-                released_covers: Recent::new(RELEASED_COVERS_HELD),
+                released_covers: Recent::with_budget(RELEASED_COVERS_HELD, RELEASED_COVERS_BUDGET),
                 fetching_covers: Underway::fetching(),
                 magnified: None,
-                portraits: Recent::new(PORTRAITS_HELD),
+                portraits: Recent::with_budget(PORTRAITS_HELD, PORTRAITS_BUDGET),
                 decoding_portraits: Underway::decoding(),
                 scale: Scale::ONE,
+                albums_shown: false,
             },
             shelf: Shelf {
                 playlists: Arc::default(),

@@ -452,10 +452,10 @@ impl RootView {
         cx.on_release(|this, cx| this.keep_what_the_window_leaves(cx))
             .detach();
 
-        let opened_on_statistics = view.pane == Pane::Statistics;
+        let opened = view.pane;
 
         view.library.update(cx, |library, cx| {
-            library.statistics_shown(opened_on_statistics, cx);
+            library.panes_shown(opened == Pane::Statistics, opened == Pane::Albums, cx);
         });
         view
     }

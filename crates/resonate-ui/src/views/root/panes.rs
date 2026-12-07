@@ -129,7 +129,7 @@ impl RootView {
         self.server
             .update(cx, |server, cx| server.shown(pane == Pane::Server, cx));
         self.library.update(cx, |library, cx| {
-            library.statistics_shown(pane == Pane::Statistics, cx);
+            library.panes_shown(pane == Pane::Statistics, pane == Pane::Albums, cx);
         });
         if opens_the_queue {
             self.queue.update(cx, |queue, _| queue.follow_afresh());

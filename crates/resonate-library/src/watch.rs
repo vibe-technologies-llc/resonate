@@ -111,6 +111,11 @@ impl Overheard {
         }
     }
 
+    pub fn has_pending(&self) -> bool {
+        let moved = self.moved.lock();
+        moved.last.is_some() || !moved.gone.is_empty()
+    }
+
     pub fn settled(&self, quiet: Duration) -> Vec<PathBuf> {
         self.settled_or_deferred_too_long(quiet, DEFERRED_AT_MOST)
     }
@@ -291,6 +296,10 @@ impl RootsWatch {
                 .min(OUT_OF_WATCHES_TRIED_AGAIN_AT_MOST),
             false => at_first,
         }
+    }
+
+    pub fn has_pending(&self) -> bool {
+        self.overheard.has_pending()
     }
 
     pub fn settled(&self, quiet: Duration) -> Vec<PathBuf> {

@@ -25,6 +25,7 @@ use crate::{
 };
 
 pub(in crate::views) const READ_EVERY: Duration = Duration::from_secs(1);
+const IDLE_READ_EVERY: Duration = Duration::from_secs(5);
 pub(in crate::views) const QUIET_READS_HELD: u32 = 15;
 const ROOM_MOVES_BY_AT_LEAST: Pixels = px(0.5);
 const SHARE_OF_THE_WINDOW: f32 = 0.45;
@@ -140,11 +141,12 @@ impl SettingsPane {
             let mut previous_syncing: Option<Arc<dyn Syncing>> = None;
             let mut previous_songs: Vec<RemoteSong> = Vec::new();
             let mut previous_stamp = None;
+            let mut wait = READ_EVERY;
 
             loop {
-                cx.background_executor().timer(READ_EVERY).await;
+                cx.background_executor().timer(wait).await;
 
-                let Ok((mut songs, library)) = this.update(cx, |_, cx| {
+                let Ok((mut songs, library, active)) = this.update(cx, |_, cx| {
                     let syncing = cx.global::<ResonateApp>().syncing.clone();
 
                     if let Some(previous) = previous_syncing.as_ref()
@@ -180,14 +182,38 @@ impl SettingsPane {
                         }
                         watched = current;
                     }
+
+                    let active = syncing.is_some();
+
                     previous_syncing = syncing;
                     (
                         standing(&previous_songs, heard),
                         Arc::clone(&cx.global::<ResonateApp>().library),
+                        active,
                     )
                 }) else {
                     break;
                 };
+
+                wait = if active { READ_EVERY } else { IDLE_READ_EVERY };
+
+                if songs.is_empty() {
+                    if !previous_songs.is_empty() {
+                        previous_songs.clear();
+                        if this
+                            .update(cx, |this, cx| {
+                                if !this.remotely.songs.is_empty() {
+                                    this.remotely.songs.clear();
+                                    cx.notify();
+                                }
+                            })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    continue;
+                }
 
                 let (enriched, stamp) = cx
                     .background_executor()

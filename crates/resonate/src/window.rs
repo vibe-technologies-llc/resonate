@@ -1,8 +1,9 @@
+#[cfg(target_os = "macos")]
+use std::time::Duration;
 use std::{
     ffi::OsString,
     sync::{Arc, atomic::AtomicBool},
     thread,
-    time::Duration,
 };
 
 use crossbeam_channel::bounded;
@@ -197,7 +198,10 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
     let together_for_the_window = None;
     let (opening, opened) = crossbeam_channel::unbounded();
 
+    #[cfg(target_os = "macos")]
     queue_what_the_system_opens(opened, Arc::clone(&library), served.clone());
+    #[cfg(not(target_os = "macos"))]
+    drop(opened);
 
     let present = Arc::clone(&presenter) as Arc<dyn resonate_ui::Present>;
     let leaving: resonate_ui::Leaving = {
@@ -390,10 +394,13 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 const WHAT_IS_OPENED_WAITS_FOR_THE_WINDOW: Duration = Duration::from_secs(15);
 
+#[cfg(target_os = "macos")]
 const THE_WINDOW_IS_LOOKED_FOR_EVERY: Duration = Duration::from_millis(100);
 
+#[cfg(target_os = "macos")]
 fn queue_what_the_system_opens(
     opened: crossbeam_channel::Receiver<Vec<String>>,
     library: Arc<Library>,
@@ -418,6 +425,7 @@ fn queue_what_the_system_opens(
     }
 }
 
+#[cfg(target_os = "macos")]
 fn the_window_once_it_answers() -> Option<Running> {
     let deadline = std::time::Instant::now() + WHAT_IS_OPENED_WAITS_FOR_THE_WINDOW;
     loop {

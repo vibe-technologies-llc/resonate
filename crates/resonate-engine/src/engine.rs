@@ -63,7 +63,7 @@ const DOWNSTREAM_RESTARTED_AFTER_QUIET_FOR: Duration = Duration::from_millis(300
 const PUBLISH_TICK: Duration = Duration::from_millis(16);
 const LOOSE_TICK: Duration = Duration::from_millis(200);
 const IDLE_TICK: Duration = Duration::from_millis(100);
-const AT_REST_TICK: Duration = Duration::from_secs(1);
+const AT_REST_TICK: Duration = Duration::from_secs(10);
 const EVENTS_A_PASS_HELD_INLINE: usize = 4;
 
 type Drained = SmallVec<[StreamEvent; EVENTS_A_PASS_HELD_INLINE]>;

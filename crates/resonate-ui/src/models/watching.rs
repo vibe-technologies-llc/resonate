@@ -11,7 +11,7 @@ use resonate_library::RootsWatch;
 
 use super::{
     ASKED_EVERY, INBOX_LOOKED_AT_EVERY, INBOX_QUIET_FOR, LibraryModel, Prompted,
-    ROOTS_LOOKED_AT_EVERY, Reading, WATCHED_EVERY,
+    ROOTS_LOOKED_AT_EVERY, Reading, WATCHED_EVERY, WATCHED_EVERY_UNSEEN,
     pictures::landed_since,
     told::retried_after,
     watched::{Watching, roots_looked_at_now},
@@ -19,6 +19,11 @@ use super::{
 
 impl LibraryModel {
     pub(super) fn watch_the_inbox(&mut self, cx: &mut Context<Self>) {
+        if self.sourcing.inbox.is_none() {
+            self.watchers._inbox = Task::ready(());
+            return;
+        }
+
         let library = Arc::clone(&self.library);
 
         self.watchers._inbox = cx.spawn(async move |this, cx| {
@@ -30,31 +35,28 @@ impl LibraryModel {
                 let Ok(inbox) = this.update(cx, |this, _| this.sourcing.inbox.clone()) else {
                     return;
                 };
+                let Some(folder) = inbox else {
+                    return;
+                };
 
-                if watched.as_ref().map(|(folder, _)| folder) != inbox.as_ref() {
-                    owed = false;
-                    watched = match inbox {
-                        Some(folder) => {
-                            let over = folder.clone();
-                            let asked = Arc::clone(&library);
+                if watched.as_ref().map(|(held, _)| held) != Some(&folder) {
+                    let over = folder.clone();
+                    let asked = Arc::clone(&library);
 
-                            let (watch, landed) = cx
-                                .background_executor()
-                                .spawn(async move {
-                                    let landed = asked
-                                        .last_tried()
-                                        .ok()
-                                        .flatten()
-                                        .is_some_and(|tried| landed_since(&over, tried));
-                                    (RootsWatch::over(slice::from_ref(&over)), landed)
-                                })
-                                .await;
+                    let (watch, landed) = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let landed = asked
+                                .last_tried()
+                                .ok()
+                                .flatten()
+                                .is_some_and(|tried| landed_since(&over, tried));
+                            (RootsWatch::over(slice::from_ref(&over)), landed)
+                        })
+                        .await;
 
-                            owed = landed;
-                            Some((folder, watch))
-                        }
-                        None => None,
-                    };
+                    owed = landed;
+                    watched = Some((folder, watch));
                 }
 
                 if let Some(watch) = watched.as_ref().and_then(|(_, watch)| watch.as_ref()) {
@@ -99,35 +101,37 @@ impl LibraryModel {
                 }
                 looked_at = Some(Instant::now());
 
-                let reading = Arc::clone(&library);
-                let (followed, settled, forgotten) = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let mut followed = if watching.is_due_to_read_the_roots() {
-                            watching.following(&reading)
-                        } else {
-                            watching
-                        };
+                if watching.needs_a_turn() {
+                    let reading = Arc::clone(&library);
+                    let (followed, settled, forgotten) = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let mut followed = if watching.is_due_to_read_the_roots() {
+                                watching.following(&reading)
+                            } else {
+                                watching
+                            };
 
-                        let forgotten = followed.forget_what_went(&reading);
-                        let mut settled = followed.came_back();
+                            let forgotten = followed.forget_what_went(&reading);
+                            let mut settled = followed.came_back();
 
-                        if !busy {
-                            settled.extend(followed.settled());
+                            if !busy {
+                                settled.extend(followed.settled());
+                            }
+                            (followed, settled, forgotten)
+                        })
+                        .await;
+
+                    watching = followed;
+
+                    if forgotten > 0 && this.update(cx, |this, cx| this.reload(cx)).is_err() {
+                        return;
+                    }
+
+                    for root in settled {
+                        if !owed.contains(&root) {
+                            owed.push(root);
                         }
-                        (followed, settled, forgotten)
-                    })
-                    .await;
-
-                watching = followed;
-
-                if forgotten > 0 && this.update(cx, |this, cx| this.reload(cx)).is_err() {
-                    return;
-                }
-
-                for root in settled {
-                    if !owed.contains(&root) {
-                        owed.push(root);
                     }
                 }
                 if busy {
@@ -205,8 +209,19 @@ impl LibraryModel {
             let mut loaded = library.written_elsewhere();
 
             let mut seen = loaded;
+            let mut wait = WATCHED_EVERY;
             loop {
-                cx.background_executor().timer(WATCHED_EVERY).await;
+                cx.background_executor().timer(wait).await;
+
+                let Ok(window_seen) = this.update(cx, |this, _| this.window_seen) else {
+                    return;
+                };
+
+                wait = if window_seen {
+                    WATCHED_EVERY
+                } else {
+                    WATCHED_EVERY_UNSEEN
+                };
 
                 let reading = Arc::clone(&library);
                 let now = cx

@@ -155,7 +155,8 @@ codec are dev-dependencies, for the end-to-end tests.
   `a_receiver_the_browse_stopped_hearing_goes_with_its_address`,
   `a_receiver_only_the_browse_held_goes_when_the_browse_stops_hearing_it`).
   No Cast receiver has been addressed so (`TESTING.md`'s Cast entry).
-- **`Casting` rests like `Network`**: `resting` runs only the `resonate-cast-turns` thread;
+- **`Casting` rests like `Network`**: `resting` spawns no threads (`resonate-cast-turns` starts
+  lazily on the first volume or mute turn via `Shared::send_turn`);
   `look` starts the stream server once, the daemon and the browse thread; `rest` stops browsing,
   shuts the daemon down and forgets every receiver, each told `SinkChange::Removed`.
 

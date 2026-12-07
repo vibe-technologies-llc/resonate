@@ -64,7 +64,13 @@ impl LibraryModel {
                 let decoded = picture_or_trouble(read, words::models::read_a_cover(), cx);
 
                 this.pictures.decoding.answered(&wanted, ask);
-                this.pictures.covers.insert(wanted, decoded).forget(cx);
+
+                let bytes = picture_bytes(&decoded);
+
+                this.pictures
+                    .covers
+                    .insert_sized(wanted, decoded, bytes)
+                    .forget(cx);
                 cx.notify();
             });
             let _ = landed;
@@ -205,9 +211,12 @@ impl LibraryModel {
             let landed = this.update(cx, |this, cx| {
                 if answered || decoded.is_some() {
                     this.pictures.fetching_covers.answered(&wanted.key, ask);
+
+                    let bytes = picture_bytes(&decoded);
+
                     this.pictures
                         .released_covers
-                        .insert(wanted, decoded)
+                        .insert_sized(wanted, decoded, bytes)
                         .forget(cx);
                     cx.notify();
                 } else {
@@ -253,7 +262,13 @@ impl LibraryModel {
                 let decoded = picture_or_trouble(read, words::models::read_a_portrait(), cx);
 
                 this.pictures.decoding_portraits.answered(&wanted, ask);
-                this.pictures.portraits.insert(wanted, decoded).forget(cx);
+
+                let bytes = picture_bytes(&decoded);
+
+                this.pictures
+                    .portraits
+                    .insert_sized(wanted, decoded, bytes)
+                    .forget(cx);
                 cx.notify();
             });
             let _ = landed;
@@ -338,6 +353,13 @@ impl Portrayed {
 }
 
 pub(crate) type Picture = Arc<RenderImage>;
+
+pub(crate) fn picture_bytes(picture: &Option<Picture>) -> usize {
+    picture
+        .as_ref()
+        .and_then(|image| image.as_bytes(0))
+        .map_or(0, <[u8]>::len)
+}
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub(crate) struct AtSide<K> {

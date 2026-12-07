@@ -111,7 +111,9 @@ the root's list:
   (`finding_holds_the_caret`), and the tasks reading them), `Accounts` (each service's sign-in under way) and `Remotely` (the other
   devices' songs and their card's fold and scroll, its own `Controls`, the device driven with its rails and
   rows, and the `Pulse`s redrawing the driven zones and a mirror's build or update). What feeds it is its own:
-  `SettingsPane::new` starts the watch of what other devices play (`watch_remote_playback`) and the
+  `SettingsPane::new` starts the watch of what other devices play (`watch_remote_playback`, which
+  skips background reads while no remote songs are listed and backs off to `IDLE_READ_EVERY` when
+  sync is off) and the
   look for a newer release (`SettingsPane::look_for_a_newer_release`), each landing on the pane,
   which the root observes. The armed press's gestures are the pane's (`SettingsPane::arm`,
   `is_armed`, `lower`, `disarm`), and the root's `arm`, `is_armed`, `lower` and `disarm` reach them;
@@ -444,7 +446,7 @@ so `editing` sees it.
   never run there (`what_is_done_on_leaving_is_done_once_whichever_way_the_window_leaves`).
 - **What the system opens is handed to the window as a second launch hands it.**
   `Application::on_open_urls` (a file opened from Finder, a `resonate://` link) sends each batch
-  down `Bus::opened`; the binary's `resonate-opened` thread waits for the window to answer
+  down `Bus::opened`; on macOS the binary's `resonate-opened` thread waits for the window to answer
   (`WHAT_IS_OPENED_WAITS_FOR_THE_WINDOW`, 15 s, for a cold start) and queues it through
   `queued_in`, the half of `handed_to` after the tuning, so an invitation link is taken as an
   argument is. Only macOS sends any.
@@ -1576,28 +1578,35 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     processor hands `RootView::covers_ahead` the albums of the `COVERS_AHEAD` (48) rows past each end of
     the range, nearest first, to `LibraryModel::cover_ahead`, which leaves `DECODES_KEPT_FOR_WHAT_IS_SHOWN`
     (1) of the `DECODES_AT_ONCE` slots free for rows on screen and says when none is spare.
-  - `LibraryModel::warm_the_covers` fills the album cache ahead of the grid once a run: `COVERS_WARMED`
-    (256) albums, one decode at a time, bounded under `COVERS_HELD` (warming more evicts its own work).
-    `DECODES_AT_ONCE` (4) bounds in-flight decodes in the album and per-file caches: a cell asking while
-    full is refused *without* being marked decoding, so it asks again next frame.
-  - **What a cache lets go of, gpui lets go of**: `Recent::insert` returns what it pushed out as a
-    `Leaving`; `Forget` turns it into `App::drop_image`, removing its tiles from every window's sprite
-    atlas, so GPU memory is bounded by the caches (the Listen sheet's picture:
-    `Image::remove_asset`). 256 per-file pictures (`PlayerModel`, `PICTURES_HELD`) beside 512 album
-    covers (`LibraryModel`, `COVERS_HELD`), a `BTreeMap` from use clock to key beside the entries so
-    eviction is `pop_first`, never emptying itself. `LibraryModel::named` is emptied by `reload`, by no
-    plain `read`.
+  - `LibraryModel::warm_the_covers` fills the album cache ahead of the grid once a run, only while
+    the albums pane is shown (`LibraryModel::panes_shown`, `albums_shown`): `COVERS_WARMED` (36)
+    albums, one decode at a time, bounded under `COVERS_HELD` and `COVERS_BUDGET` (leaving the grid
+    cancels an unfinished pass; `warmed` is marked on completion). `DECODES_AT_ONCE` (4) bounds
+    in-flight decodes in the album and per-file caches: a cell asking while full is refused
+    *without* being marked decoding, so it asks again next frame.
+  - **What a cache lets go of, gpui lets go of**: `Recent::insert` and `Recent::insert_sized` return
+    what they pushed out as a `Leaving`; `Forget` turns it into `App::drop_image`, removing its
+    tiles from every window's sprite atlas, so GPU and decoded-pixel memory are bounded by entry
+    count and byte budget (`Recent::with_budget`: `PICTURES_HELD` / `PICTURES_BUDGET` 16 MiB on
+    `PlayerModel`, `COVERS_HELD` / `COVERS_BUDGET` 32 MiB, `RELEASED_COVERS_HELD` /
+    `RELEASED_COVERS_BUDGET` 24 MiB, `PORTRAITS_HELD` / `PORTRAITS_BUDGET` 16 MiB on
+    `LibraryModel`, and `COVERS_BUDGET` 16 MiB in `serving.rs`; the Listen sheet's picture:
+    `Image::remove_asset`). `Recent` grows its map lazily rather than preallocating to `limit`,
+    with a `BTreeMap` from use clock to key beside the entries so eviction is `pop_first`, never
+    emptying itself. `LibraryModel::named` is emptied by `reload`, by no plain `read`.
 - **A cover is drawn at twice the device pixels it is shown at, at that side alone.** gpui's atlas
   sampler is bilinear without mipmaps, reading four texels however far it reduces. `Drawn` names the
   cell (`InARow`, `NowPlaying`, `InAGrid`, `OnThePage`); `Drawn::side` asks the window's `Scale`
   (`Scale::texels_for`): twice the cell's device pixels below scale factor two, device pixels from two
   on. `RootView` hands the scale to both models whenever it moves; keyed by drawn side, a window dragged
   to another display redraws at the new size. Scaling is `CatmullRom` in linear light; a cover smaller
-  than the cell is handed over as it came. `artwork::drawn_smaller` walks `image::imageops::resize`'s
-  weights in memory order (the crate's vertical pass strides columns with a linear-light conversion per
-  tap: two thirds of a cover's decode), bit-identical to it
+  than the cell is handed over as it came. `artwork::drawn_smaller` and `artwork::drawn_smaller_bgra`
+  walk `image::imageops::resize`'s weights in memory order (the crate's vertical pass strides columns
+  with a linear-light conversion per tap: two thirds of a cover's decode), bit-identical to it
   (`a_cover_is_drawn_exactly_as_the_image_crate_would_draw_it`): whole source rows added into a column of
-  sums, each converted to linear light once into `Held`, the transfer function a 256-entry table.
+  sums, each converted to linear light once into flat `Held` storage, the sRGB-to-linear transfer a
+  256-entry table and the linear-to-sRGB transfer a lookup table (`EIGHT_BIT_FROM_LINEAR`) with no
+  per-pixel `powf`, writing BGRA directly for gpui.
 - **The magnifier reads its picture when it opens, not kept beside every thumbnail.**
   `LibraryModel::whole_cover` and `PlayerModel::whole_art` read on a `Drawer` thread, no larger than
   `MAGNIFIED_AT_MOST` (4 096), keeping one `Magnifying` (the key being read, then the key with what it
@@ -1976,8 +1985,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `Parts::the_clock_moved` (bar, plus pane where `Pane::follows_the_clock`: inspector latency,
     analysis playhead), or the root while the listening view is open.
   - **`Grain`** (`EveryPoll`|`Stepped`) = how often the clock moves, told by the render to the model.
-    Every poll: visualiser, listening view, held seek thumb. Else a quarter device pixel of the seek rail
-    (`STEPS_PER_PIXEL`), never coarser than `CLOCK_STEP` (1 s), so `Listening`/`Keeping` never see a
+    Every poll: visualiser, listening view, held seek thumb. Else one physical device pixel of the
+    seek rail (`STEPS_PER_PIXEL`, 1.0, since the rail passes width scaled by display scale factor),
+    never coarser than `CLOCK_STEP` (1 s), so `Listening`/`Keeping` never see a
     step near the `A_SEEK` they read as a seek. A synced lyric set asks a frame at display rate while
     it moves. `Grain::shows` passes anything but position/latency at once; an unpainted rail is every
     poll.
@@ -2499,9 +2509,11 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   - `watch_the_roots` looks every `ROOTS_LOOKED_AT_EVERY` (1 s) at what the watch heard, only every
     `ROOTS_LOOKED_AT_EVERY_UNSEEN` (60 s) while the window is not seen (gpui's `WindowVisibility`:
     minimised, suspended or covered, told to `LibraryModel::window_seen` by `RootView`; a look is
-    owed at once when it is seen again, `roots_looked_at_now`), and reads
-    `Library::roots` and stats each (`Watching::following`) only every `ROOTS_READ_EVERY` (5 s)
-    (`the_roots_are_read_once_in_a_while_and_not_at_every_look`), rebuilding the watch wherever
+    owed at once when it is seen again, `roots_looked_at_now`), spawning onto the background executor
+    only when `Watching::needs_a_turn` (due to read roots, `RootsWatch::has_pending`, or pending
+    removals/returns), and reads `Library::roots` and stats each (`Watching::following`) only every
+    `ROOTS_READ_EVERY` (5 s) (`the_roots_are_read_once_in_a_while_and_not_at_every_look`), rebuilding
+    the watch wherever
     they moved, over roots present as directories (`RootsWatch::replacing` drops the old watch first,
     so two never hold inotify watches at once, and carries what it heard and had not handed out; one
     that cannot be laid is tried again at the next read, through `RootsWatch::over_again`). **A watch
@@ -4004,7 +4016,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   entries beside the whole listing: counts and total length are one grouped pass over the entries.
 - **A second process's edit is seen once its writes settle.** `watch_for_writes_elsewhere` reads
   `Library::written_elsewhere` (the writer connection's `PRAGMA data_version`, a `WrittenElsewhere`
-  that is only compared) on a background thread every `WATCHED_EVERY` (2 s) and reloads once the stamp
+  that is only compared) on a background thread every `WATCHED_EVERY` (2 s) while seen and every
+  `WATCHED_EVERY_UNSEEN` (30 s) while unseen, reloading once the stamp
   moved since the last reload *and* read the same the tick before, so a scan committing batch after
   batch costs one reload when it pauses. This process's own writes never move the stamp; a busy writer
   answers nothing and the tick is passed over. **A model's playlist edits come with it onto *Undo***:

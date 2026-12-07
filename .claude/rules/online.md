@@ -442,12 +442,15 @@ nothing asked** (`no_account_asks_nothing_of_the_api_and_a_pasted_link_keeps_its
   a state: every one held when a token is first given is told. `Scrobbler::token_held` asks
   `validate-token` via `Client::json_as` (the one GET carrying an `Authorization`), answering
   `TokenHeld::By` the user, or `Unknown` (also for 400, 401, 403).
-- **The binary's half is a thread per service, following the file.** `submitting.rs` starts one
-  `resonate-submit` lane per service in `LANES` for the window and every playing command, each a
-  thread of its own with its own `Telling`, so a slow or stalled Last.fm holds back nothing told to
-  ListenBrainz (`a_stalled_lastfm_leaves_listenbrainz_told_what_was_heard`), and a refused session
-  only its own lane. Dropping `Submitting` drops the one sender every lane waits on, ending them
-  all. After `FIRST_AFTER`, then every `SUBMITTED_EVERY`, a lane asks `Library::submit_listens`,
+- **The binary's half is a thread per configured service, following the file.** `submitting.rs`
+  starts one `resonate-submit` lane per configured service in `LANES` for the window and every
+  playing command, each a thread of its own with its own `Telling`, so a slow or stalled Last.fm
+  holds back nothing told to ListenBrainz
+  (`a_stalled_lastfm_leaves_listenbrainz_told_what_was_heard`), and a refused session only its own
+  lane. While any service is unconfigured and a settings file path exists, one watcher thread checks
+  it every `UNCONFIGURED_LOOKED_AT_EVERY` (10 s) and spawns that service's lane once an account
+  appears; a lane whose account later disappears backs off to `UNCONFIGURED_LOOKED_AT_EVERY`.
+  Dropping `Submitting` drops the one sender every lane and watcher waits on, ending them all. After `FIRST_AFTER`, then every `SUBMITTED_EVERY`, a lane asks `Library::submit_listens`,
   doubling the wait per failure up to `WAITED_AT_MOST`; loves have their own `Pace`. A round
   another process is telling (`Error::AlreadySubmitting`, `library.md`) waits its turn without
   backing off (`a_round_another_process_is_submitting_waits_its_turn_without_backing_off`). Every

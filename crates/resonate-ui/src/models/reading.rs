@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::Context;
+use gpui::{Context, Task};
 use resonate_core::AlbumId;
 use resonate_engine::QueueItem;
 use resonate_library::{Measured, Search, Track};
@@ -13,7 +13,7 @@ use super::{
     ALBUMS_HELD, AroundTheRows, Asked, Browsed, COVERS_WARMED, Forget, Grew, Grown, Held,
     LibraryModel, Loaded, Paged, Reached, Selection, Shelves, ShortOf, Wanted, WantsRead,
     arranged::{Named, queued_rows},
-    pictures::{AtSide, Drawn, renewed},
+    pictures::{AtSide, Drawn, picture_bytes, renewed},
     watched::{drawn_cover, grew, load, picture_or_trouble, rows_renewed},
 };
 use crate::{drawing::Drawer, held::Rows, recent::Recent, toast, words};
@@ -366,10 +366,24 @@ impl LibraryModel {
         rows_renewed(&mut self.browse.scoped, paged.scoped);
     }
 
+    pub(crate) fn panes_shown(&mut self, statistics: bool, albums: bool, cx: &mut Context<Self>) {
+        self.statistics_shown(statistics, cx);
+        self.albums_shown(albums, cx);
+    }
+
     pub(crate) fn statistics_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
         self.hearing.shown = shown;
         if shown && self.hearing.owed {
             self.read(Wanted::Everything, cx);
+        }
+    }
+
+    pub(crate) fn albums_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.pictures.albums_shown = shown;
+        if shown {
+            self.warm_the_covers(cx);
+        } else {
+            self._warming = Task::ready(());
         }
     }
 
@@ -450,10 +464,9 @@ impl LibraryModel {
     }
 
     fn warm_the_covers(&mut self, cx: &mut Context<Self>) {
-        if self.warmed {
+        if self.warmed || !self.pictures.albums_shown {
             return;
         }
-        self.warmed = true;
 
         let wanted: Vec<AlbumId> = self
             .browse
@@ -465,7 +478,6 @@ impl LibraryModel {
             .collect();
 
         if wanted.is_empty() {
-            self.warmed = false;
             return;
         }
 
@@ -478,8 +490,10 @@ impl LibraryModel {
                         key: id,
                         side: Drawn::InAGrid.side(this.pictures.scale),
                     };
-                    (!this.pictures.covers.holds(&sized) && !this.pictures.decoding.holds(&sized))
-                        .then_some(sized)
+                    (this.pictures.albums_shown
+                        && !this.pictures.covers.holds(&sized)
+                        && !this.pictures.decoding.holds(&sized))
+                    .then_some(sized)
                 }) else {
                     return;
                 };
@@ -500,14 +514,26 @@ impl LibraryModel {
 
                 let landed = this.update(cx, |this, cx| {
                     let decoded = picture_or_trouble(read, words::models::read_a_cover(), cx);
+                    let bytes = picture_bytes(&decoded);
 
-                    this.pictures.covers.insert(sized, decoded).forget(cx);
-                    cx.notify();
+                    this.pictures
+                        .covers
+                        .insert_sized(sized, decoded, bytes)
+                        .forget(cx);
+                    if this.pictures.albums_shown {
+                        cx.notify();
+                    }
                 });
                 if landed.is_err() {
                     return;
                 }
             }
+
+            let _ = this.update(cx, |this, _| {
+                if this.pictures.albums_shown {
+                    this.warmed = true;
+                }
+            });
         });
     }
 }

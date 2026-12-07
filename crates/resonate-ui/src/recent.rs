@@ -8,22 +8,34 @@ pub(crate) type Leaving<V> = SmallVec<[V; 1]>;
 struct Held<V> {
     value: V,
     used: u64,
+    bytes: usize,
 }
 
 pub(crate) struct Recent<K, V> {
     held: AHashMap<K, Held<V>>,
     order: BTreeMap<u64, K>,
     limit: NonZeroUsize,
+    budget: Option<NonZeroUsize>,
+    bytes: usize,
     clock: u64,
 }
 
 impl<K: Clone + Eq + Hash, V> Recent<K, V> {
     pub(crate) fn new(limit: NonZeroUsize) -> Self {
         Self {
-            held: AHashMap::with_capacity(limit.get()),
+            held: AHashMap::new(),
             order: BTreeMap::new(),
             limit,
+            budget: None,
+            bytes: 0,
             clock: 0,
+        }
+    }
+
+    pub(crate) fn with_budget(limit: NonZeroUsize, budget: NonZeroUsize) -> Self {
+        Self {
+            budget: Some(budget),
+            ..Self::new(limit)
         }
     }
 
@@ -50,32 +62,42 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
     }
 
     pub(crate) fn insert(&mut self, key: K, value: V) -> Leaving<V> {
+        self.insert_sized(key, value, 0)
+    }
+
+    pub(crate) fn insert_sized(&mut self, key: K, value: V, bytes: usize) -> Leaving<V> {
         let now = self.tick();
         let mut leaving = Leaving::new();
 
-        match self.held.get(&key) {
-            Some(held) => {
-                self.order.remove(&held.used);
-            }
-            None => self.evict_until_one_fits(&mut leaving),
+        if let Some(replaced) = self.held.remove(&key) {
+            self.order.remove(&replaced.used);
+            self.bytes = self.bytes.saturating_sub(replaced.bytes);
+            leaving.push(replaced.value);
         }
+        self.evict_until_one_fits(bytes, &mut leaving);
         self.order.insert(now, key.clone());
-        leaving.extend(
-            self.held
-                .insert(key, Held { value, used: now })
-                .map(|replaced| replaced.value),
+        self.bytes = self.bytes.saturating_add(bytes);
+        self.held.insert(
+            key,
+            Held {
+                value,
+                used: now,
+                bytes,
+            },
         );
         leaving
     }
 
     pub(crate) fn forget_where(&mut self, forgotten: impl Fn(&V) -> bool) {
         let order = &mut self.order;
+        let bytes = &mut self.bytes;
 
         self.held.retain(|_, held| {
             let keeps = !forgotten(&held.value);
 
             if !keeps {
                 order.remove(&held.used);
+                *bytes = bytes.saturating_sub(held.bytes);
             }
             keeps
         });
@@ -88,19 +110,27 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
         for key in gone {
             if let Some(held) = self.held.remove(&key) {
                 self.order.remove(&held.used);
+                self.bytes = self.bytes.saturating_sub(held.bytes);
                 leaving.push(held.value);
             }
         }
         leaving
     }
 
-    fn evict_until_one_fits(&mut self, leaving: &mut Leaving<V>) {
-        while self.held.len() >= self.limit.get() {
+    fn evict_until_one_fits(&mut self, incoming: usize, leaving: &mut Leaving<V>) {
+        while self.held.len() >= self.limit.get()
+            || self
+                .budget
+                .is_some_and(|budget| !self.held.is_empty() && self.bytes + incoming > budget.get())
+        {
             let Some((_, stale)) = self.order.pop_first() else {
                 return;
             };
 
-            leaving.extend(self.held.remove(&stale).map(|held| held.value));
+            if let Some(held) = self.held.remove(&stale) {
+                self.bytes = self.bytes.saturating_sub(held.bytes);
+                leaving.push(held.value);
+            }
         }
     }
 
@@ -258,5 +288,28 @@ mod tests {
 
         assert_eq!(cache.get(&1), None);
         assert_eq!(cache.get(&2), Some(&20));
+    }
+
+    #[test]
+    fn a_byte_budget_evicts_oldest_entries_before_exceeding_its_limit() {
+        let mut cache = Recent::with_budget(bound(16), bound(100));
+
+        assert!(cache.insert_sized(1, "a", 40).is_empty());
+        assert!(cache.insert_sized(2, "b", 40).is_empty());
+        assert_eq!(cache.get(&1), Some(&"a"));
+        assert_eq!(cache.insert_sized(3, "c", 40).as_slice(), ["b"]);
+        assert_eq!(cache.peek(&1), Some(&"a"));
+        assert_eq!(cache.peek(&2), None);
+        assert_eq!(cache.peek(&3), Some(&"c"));
+        assert_eq!(cache.bytes, 80);
+
+        cache.forget_where(|value| *value == "a");
+
+        assert_eq!(cache.bytes, 40);
+        assert!(cache.insert_sized(4, "d", 60).is_empty());
+        assert_eq!(cache.bytes, 100);
+        assert_eq!(cache.insert_sized(5, "e", 120).as_slice(), ["c", "d"]);
+        assert_eq!(cache.peek(&5), Some(&"e"));
+        assert_eq!(cache.bytes, 120);
     }
 }

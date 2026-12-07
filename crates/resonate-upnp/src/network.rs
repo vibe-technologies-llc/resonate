@@ -83,7 +83,7 @@ struct Shared {
     exchanging: Mutex<()>,
     changed: AtomicU64,
     listeners: Mutex<Vec<Sender<SinkChange>>>,
-    turns: Sender<Turn>,
+    turns: Mutex<Option<Sender<Turn>>>,
 }
 
 #[derive(Default)]
@@ -120,7 +120,6 @@ impl Network {
         searching: Searching,
         describing_within: Duration,
     ) -> Result<Self> {
-        let (turns, turned) = unbounded();
         let shared = Arc::new(Shared {
             searching,
             describing_within,
@@ -135,13 +134,8 @@ impl Network {
             exchanging: Mutex::new(()),
             changed: AtomicU64::new(0),
             listeners: Mutex::new(Vec::new()),
-            turns,
+            turns: Mutex::new(None),
         });
-
-        thread::Builder::new()
-            .name("resonate-upnp-turns".to_owned())
-            .spawn(move || turn_when_told(&turned))
-            .map_err(spawn_failed)?;
 
         Ok(Self {
             shared,
@@ -381,16 +375,16 @@ impl Network {
 
     pub(crate) fn turn_volume(&self, sink: SinkId, gain: Gain) -> Result<()> {
         let renderer = self.renderer(sink)?;
-        let _ = self
-            .shared
-            .turns
-            .send(Turn::Volume(renderer, Volume::heard_at(gain)));
+
+        self.shared
+            .send_turn(Turn::Volume(renderer, Volume::heard_at(gain)));
         Ok(())
     }
 
     pub(crate) fn turn_mute(&self, sink: SinkId, muted: bool) -> Result<()> {
         let renderer = self.renderer(sink)?;
-        let _ = self.shared.turns.send(Turn::Mute(renderer, muted));
+
+        self.shared.send_turn(Turn::Mute(renderer, muted));
         Ok(())
     }
 
@@ -640,6 +634,29 @@ impl Shared {
             known.held.remove(id);
         }
         gone.into_iter().map(SinkChange::Removed).collect()
+    }
+
+    fn send_turn(&self, turn: Turn) {
+        let sender = {
+            let mut slot = self.turns.lock();
+            match slot.as_ref() {
+                Some(sender) => sender.clone(),
+                None => {
+                    let (turns, turned) = unbounded();
+
+                    if let Err(error) = thread::Builder::new()
+                        .name("resonate-upnp-turns".to_owned())
+                        .spawn(move || turn_when_told(&turned))
+                    {
+                        tracing::warn!(%error, "a renderer's volume or mute could not be turned");
+                        return;
+                    }
+                    *slot = Some(turns.clone());
+                    turns
+                }
+            }
+        };
+        let _ = sender.send(turn);
     }
 
     fn announce(&self, changes: &[SinkChange]) {

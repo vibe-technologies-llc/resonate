@@ -45,7 +45,7 @@ use crate::{
     measure::Measures,
     models::{
         AtSide, Consulted, Drawn, FirstRead, Forget, Magnifying, Picture, Scale, drawn_within,
-        held, magnified_of,
+        held, magnified_of, picture_bytes,
     },
     pace::{self, POLL_INTERVAL, Pace, Poll, Presses, Woken},
     recent::Recent,
@@ -65,9 +65,11 @@ const WIND_DOWN_WITHIN: Duration = Duration::from_secs(10);
 
 const CLOCK_STEP: Duration = Duration::from_secs(1);
 
-const STEPS_PER_PIXEL: f32 = 4.0;
+const STEPS_PER_PIXEL: f32 = 1.0;
 
 const PICTURES_HELD: NonZeroUsize = held(256);
+
+const PICTURES_BUDGET: NonZeroUsize = held(16 * 1024 * 1024);
 
 enum Drew {
     Settled(Option<Picture>),
@@ -434,7 +436,7 @@ impl PlayerModel {
             carried_lines: None,
             queued: player.queued(),
             reads: player.media_revision(),
-            pictures: Recent::new(PICTURES_HELD),
+            pictures: Recent::with_budget(PICTURES_HELD, PICTURES_BUDGET),
             decoding: Underway::decoding(),
             unsettled: AHashMap::new(),
             scale: Scale::ONE,
@@ -646,8 +648,13 @@ impl PlayerModel {
                 match drawn {
                     Drew::Settled(decoded) => {
                         this.decoding.answered(&wanted, ask);
+
+                        let bytes = picture_bytes(&decoded);
+
                         this.unsettled.remove(&wanted);
-                        this.pictures.insert(wanted, decoded).forget(cx);
+                        this.pictures
+                            .insert_sized(wanted, decoded, bytes)
+                            .forget(cx);
                     }
                     Drew::NotYet => {
                         this.decoding.left(&wanted, ask);
@@ -2011,7 +2018,7 @@ mod tests {
 
     #[test]
     fn a_track_as_long_as_the_rail_is_wide_redraws_once_a_step() {
-        let grain = Grain::across(200.0, Some(Duration::from_secs(200)));
+        let grain = Grain::across(400.0, Some(Duration::from_secs(100)));
 
         assert_eq!(grain, Grain::Stepped(Duration::from_millis(250)));
         assert!(!grain.shows(&playing_at(10.01), &playing_at(10.2)));

@@ -36,6 +36,51 @@ static LINEAR_FROM_EIGHT_BIT: LazyLock<[f32; 256]> = LazyLock::new(|| {
     std::array::from_fn(|encoded| linear_from_srgb(encoded as f32 / EIGHT_BIT_FULL_SCALE))
 });
 
+const SRGB_TABLE_SIZE: usize = 4_096;
+const SRGB_TABLE_MAX: f32 = (SRGB_TABLE_SIZE - 1) as f32;
+
+struct SrgbTable {
+    coarse: [u8; SRGB_TABLE_SIZE],
+    boundaries: [f32; 255],
+}
+
+static EIGHT_BIT_FROM_LINEAR: LazyLock<SrgbTable> = LazyLock::new(|| {
+    let coarse =
+        std::array::from_fn(|slot| eight_bit(srgb_from_linear(slot as f32 / SRGB_TABLE_MAX)));
+    let boundaries = std::array::from_fn(|step| {
+        let target = step as u8;
+        let mut boundary = linear_from_srgb((step as f32 + 0.5) / EIGHT_BIT_FULL_SCALE);
+
+        while eight_bit(srgb_from_linear(boundary)) <= target {
+            boundary = f32::from_bits(boundary.to_bits() + 1);
+        }
+        while boundary > 0.0 {
+            let below = f32::from_bits(boundary.to_bits() - 1);
+
+            if eight_bit(srgb_from_linear(below)) > target {
+                boundary = below;
+            } else {
+                break;
+            }
+        }
+        boundary
+    });
+    SrgbTable { coarse, boundaries }
+});
+
+#[inline]
+fn eight_bit_srgb(linear: f32, table: &SrgbTable) -> u8 {
+    let clamped = linear.clamp(0.0, 1.0);
+    let slot = (clamped * SRGB_TABLE_MAX) as usize;
+    let code = table.coarse[slot];
+
+    if code < u8::MAX && clamped >= table.boundaries[usize::from(code)] {
+        code + 1
+    } else {
+        code
+    }
+}
+
 type Linear = [f32; RGBA];
 
 pub struct Drawing(Decoded);
@@ -105,12 +150,10 @@ impl Drawing {
         if plane.width == 0 || plane.height == 0 {
             return None;
         }
-        Some(Raster::of(
-            match sides_within(plane.width, plane.height, side.get()) {
-                Some((width, height)) => drawn_smaller(plane, width, height),
-                None => plane.to_rgba(),
-            },
-        ))
+        Some(match sides_within(plane.width, plane.height, side.get()) {
+            Some((width, height)) => drawn_smaller_bgra(plane, width, height),
+            None => plane.to_bgra(),
+        })
     }
 
     pub fn squared(&self, side: NonZeroU32) -> Option<Raster> {
@@ -126,13 +169,11 @@ impl Drawing {
             (plane.height - square) / 2,
             square,
         );
-        let drawn = if square > side.get() {
-            drawn_smaller(cropped, side.get(), side.get())
+        Some(if square > side.get() {
+            drawn_smaller_bgra(cropped, side.get(), side.get())
         } else {
-            cropped.to_rgba()
-        };
-
-        Some(Raster::of(drawn))
+            cropped.to_bgra()
+        })
     }
 
     pub fn likeness(&self) -> Option<Likeness> {
@@ -220,83 +261,164 @@ impl<'a> Plane<'a> {
         }
     }
 
-    fn row(&self, y: u32) -> impl Iterator<Item = &'a [u8]> {
+    fn row_bytes(&self, y: u32) -> &'a [u8] {
         let start = (self.top + y) as usize * self.stride + self.left as usize * self.channels;
         let end = start + self.width as usize * self.channels;
-        self.samples[start..end].chunks_exact(self.channels)
+        &self.samples[start..end]
     }
 
     fn linear(&self, y: u32, into: &mut [Linear]) {
         let linear = &*LINEAR_FROM_EIGHT_BIT;
-        for (held, pixel) in into.iter_mut().zip(self.row(y)) {
-            let alpha = match pixel.get(RGB) {
-                Some(&alpha) => f32::from(alpha) / EIGHT_BIT_FULL_SCALE,
-                None => OPAQUE,
-            };
+        let bytes = self.row_bytes(y);
 
-            *held = [
-                linear[usize::from(pixel[0])],
-                linear[usize::from(pixel[1])],
-                linear[usize::from(pixel[2])],
-                alpha,
-            ];
+        if self.channels == RGB {
+            for (held, pixel) in into.iter_mut().zip(bytes.as_chunks::<RGB>().0) {
+                *held = [
+                    linear[usize::from(pixel[0])],
+                    linear[usize::from(pixel[1])],
+                    linear[usize::from(pixel[2])],
+                    OPAQUE,
+                ];
+            }
+        } else {
+            for (held, pixel) in into.iter_mut().zip(bytes.as_chunks::<RGBA>().0) {
+                *held = [
+                    linear[usize::from(pixel[0])],
+                    linear[usize::from(pixel[1])],
+                    linear[usize::from(pixel[2])],
+                    f32::from(pixel[RGB]) / EIGHT_BIT_FULL_SCALE,
+                ];
+            }
         }
     }
 
     fn premultiplied(&self, y: u32, into: &mut [Linear]) {
-        self.linear(y, into);
-        for held in into {
-            let alpha = held[RGB];
-            for channel in &mut held[..RGB] {
-                *channel *= alpha;
+        let linear = &*LINEAR_FROM_EIGHT_BIT;
+        let bytes = self.row_bytes(y);
+
+        if self.channels == RGB {
+            for (held, pixel) in into.iter_mut().zip(bytes.as_chunks::<RGB>().0) {
+                *held = [
+                    linear[usize::from(pixel[0])],
+                    linear[usize::from(pixel[1])],
+                    linear[usize::from(pixel[2])],
+                    OPAQUE,
+                ];
+            }
+        } else {
+            for (held, pixel) in into.iter_mut().zip(bytes.as_chunks::<RGBA>().0) {
+                let alpha = f32::from(pixel[RGB]) / EIGHT_BIT_FULL_SCALE;
+
+                *held = [
+                    linear[usize::from(pixel[0])] * alpha,
+                    linear[usize::from(pixel[1])] * alpha,
+                    linear[usize::from(pixel[2])] * alpha,
+                    alpha,
+                ];
             }
         }
     }
 
-    fn to_rgba(self) -> RgbaImage {
-        let mut rgba = RgbaImage::new(self.width, self.height);
+    fn to_bgra(self) -> Raster {
+        let mut bgra = vec![0; self.width as usize * self.height as usize * RGBA];
+        let row_out = self.width as usize * RGBA;
 
-        for (y, into) in (0..self.height).zip(rgba.rows_mut()) {
-            for (drawn, pixel) in into.zip(self.row(y)) {
-                drawn.0[..RGB].copy_from_slice(&pixel[..RGB]);
-                drawn.0[RGB] = pixel.get(RGB).copied().unwrap_or(u8::MAX);
+        if self.channels == RGB {
+            for (y, into) in (0..self.height).zip(bgra.chunks_exact_mut(row_out)) {
+                for (drawn, pixel) in into
+                    .as_chunks_mut::<RGBA>()
+                    .0
+                    .iter_mut()
+                    .zip(self.row_bytes(y).as_chunks::<RGB>().0)
+                {
+                    drawn[0] = pixel[2];
+                    drawn[1] = pixel[1];
+                    drawn[2] = pixel[0];
+                    drawn[3] = u8::MAX;
+                }
+            }
+        } else {
+            for (y, into) in (0..self.height).zip(bgra.chunks_exact_mut(row_out)) {
+                for (drawn, pixel) in into
+                    .as_chunks_mut::<RGBA>()
+                    .0
+                    .iter_mut()
+                    .zip(self.row_bytes(y).as_chunks::<RGBA>().0)
+                {
+                    drawn[0] = pixel[2];
+                    drawn[1] = pixel[1];
+                    drawn[2] = pixel[0];
+                    drawn[3] = pixel[3];
+                }
             }
         }
-        rgba
+        Raster {
+            width: self.width,
+            height: self.height,
+            bgra,
+        }
     }
 }
 
-struct Taps {
+struct TapSpan {
     first: u32,
-    weights: Vec<f32>,
+    start: usize,
+    len: usize,
 }
 
-fn taps(from: u32, to: u32) -> Vec<Taps> {
-    let ratio = from as f32 / to as f32;
-    let widened = if ratio < 1.0 { 1.0 } else { ratio };
-    let reach = CATMULL_ROM_SUPPORT * widened;
+struct TapsTable {
+    spans: Vec<TapSpan>,
+    weights: Vec<f32>,
+    deepest: usize,
+}
 
-    (0..to)
-        .map(|out| {
+impl TapsTable {
+    fn of(from: u32, to: u32) -> Self {
+        let ratio = from as f32 / to as f32;
+        let widened = if ratio < 1.0 { 1.0 } else { ratio };
+        let reach = CATMULL_ROM_SUPPORT * widened;
+        let approx_taps = ((2.0 * reach).ceil() as usize).saturating_add(2);
+        let mut spans = Vec::with_capacity(to as usize);
+        let mut weights = Vec::with_capacity(to as usize * approx_taps);
+        let mut deepest = 0;
+
+        for out in 0..to {
             let centre = (out as f32 + 0.5) * ratio;
             let first = ((centre - reach).floor() as i64).clamp(0, i64::from(from) - 1) as u32;
 
             let last = ((centre + reach).ceil() as i64).clamp(i64::from(first) + 1, i64::from(from))
                 as u32;
             let centre = centre - 0.5;
+            let start = weights.len();
 
-            let mut weights: Vec<f32> = (first..last)
-                .map(|at| catmull_rom((at as f32 - centre) / widened))
-                .collect();
+            for at in first..last {
+                weights.push(catmull_rom((at as f32 - centre) / widened));
+            }
 
-            let sum: f32 = weights.iter().fold(0.0, |sum, weight| sum + weight);
+            let slice = &mut weights[start..];
+            let sum: f32 = slice.iter().fold(0.0, |sum, weight| sum + weight);
 
-            for weight in &mut weights {
+            for weight in slice.iter_mut() {
                 *weight /= sum;
             }
-            Taps { first, weights }
-        })
-        .collect()
+
+            let len = slice.len();
+
+            deepest = deepest.max(len);
+            spans.push(TapSpan { first, start, len });
+        }
+        Self {
+            spans,
+            weights,
+            deepest,
+        }
+    }
+
+    fn iter(&self) -> impl Iterator<Item = (u32, &[f32])> {
+        self.spans
+            .iter()
+            .map(|span| (span.first, &self.weights[span.start..span.start + span.len]))
+    }
 }
 
 fn unpremultiplied(value: f32, alpha: f32) -> f32 {
@@ -328,64 +450,136 @@ fn catmull_rom(x: f32) -> f32 {
 }
 
 struct Held {
-    rows: Vec<Vec<Linear>>,
+    rows: Vec<Linear>,
+    width: usize,
+    slots: usize,
     reached: u32,
 }
 
 impl Held {
-    fn over(plane: &Plane<'_>, down: &[Taps]) -> Self {
-        let deepest = down.iter().map(|row| row.weights.len()).max().unwrap_or(0);
+    fn over(plane: &Plane<'_>, down: &TapsTable) -> Self {
+        let width = plane.width as usize;
+        let slots = down.deepest.max(1);
         Self {
-            rows: vec![vec![[0.0; RGBA]; plane.width as usize]; deepest],
+            rows: vec![[0.0; RGBA]; width * slots],
+            width,
+            slots,
             reached: 0,
         }
     }
 
-    fn row(&mut self, plane: &Plane<'_>, y: u32) -> &[Linear] {
-        let slot = y as usize % self.rows.len();
+    fn ensure_through(&mut self, plane: &Plane<'_>, last_y: u32) {
+        while self.reached <= last_y {
+            let y = self.reached;
+            let start = (y as usize % self.slots) * self.width;
 
-        if y >= self.reached {
-            plane.premultiplied(y, &mut self.rows[slot]);
+            plane.premultiplied(y, &mut self.rows[start..start + self.width]);
             self.reached = y + 1;
         }
-        &self.rows[slot]
+    }
+
+    #[inline]
+    fn row(&self, y: u32) -> &[Linear] {
+        let start = (y as usize % self.slots) * self.width;
+        &self.rows[start..start + self.width]
     }
 }
 
-fn drawn_smaller(plane: Plane<'_>, width: u32, height: u32) -> RgbaImage {
-    let across = taps(plane.width, width);
-    let down = taps(plane.height, height);
+#[inline]
+fn accumulate_row(column: &mut [Linear], src: &[Linear], weight: f32) {
+    for (sum, value) in column.iter_mut().zip(src) {
+        sum[0] += value[0] * weight;
+        sum[1] += value[1] * weight;
+        sum[2] += value[2] * weight;
+        sum[3] += value[3] * weight;
+    }
+}
+
+#[inline]
+fn set_row(column: &mut [Linear], src: &[Linear], weight: f32) {
+    for (sum, value) in column.iter_mut().zip(src) {
+        sum[0] = value[0] * weight;
+        sum[1] = value[1] * weight;
+        sum[2] = value[2] * weight;
+        sum[3] = value[3] * weight;
+    }
+}
+
+fn drawn_smaller_into<const BLUE_FIRST: bool>(
+    plane: Plane<'_>,
+    width: u32,
+    height: u32,
+    out: &mut [u8],
+) {
+    let across = TapsTable::of(plane.width, width);
+    let down = TapsTable::of(plane.height, height);
     let mut held = Held::over(&plane, &down);
     let mut column = vec![[0.0; RGBA]; plane.width as usize];
-    let mut drawn = RgbaImage::new(width, height);
+    let srgb = &*EIGHT_BIT_FROM_LINEAR;
+    let row_bytes = width as usize * RGBA;
 
-    for (row, into) in down.iter().zip(drawn.rows_mut()) {
-        column.fill([0.0; RGBA]);
-        for (y, &weight) in (row.first..).zip(&row.weights) {
-            for (sum, value) in column.iter_mut().zip(held.row(&plane, y)) {
-                for (channel, value) in sum.iter_mut().zip(value) {
-                    *channel += value * weight;
-                }
+    for ((first_y, y_weights), into_row) in down.iter().zip(out.chunks_exact_mut(row_bytes)) {
+        if let Some((&w0, rest)) = y_weights.split_first() {
+            held.ensure_through(&plane, first_y + y_weights.len() as u32 - 1);
+            set_row(&mut column, held.row(first_y), w0);
+            for (offset, &weight) in rest.iter().enumerate() {
+                accumulate_row(&mut column, held.row(first_y + 1 + offset as u32), weight);
             }
+        } else {
+            column.fill([0.0; RGBA]);
         }
-        for (tap, pixel) in across.iter().zip(into) {
-            let mut sum = [0.0; RGBA];
 
-            for (value, &weight) in column[tap.first as usize..].iter().zip(&tap.weights) {
-                for (channel, value) in sum.iter_mut().zip(value) {
-                    *channel += value * weight;
-                }
+        for ((first_x, x_weights), pixel) in across.iter().zip(into_row.as_chunks_mut::<RGBA>().0) {
+            let mut s0 = 0.0_f32;
+            let mut s1 = 0.0_f32;
+            let mut s2 = 0.0_f32;
+            let mut s3 = 0.0_f32;
+
+            for (value, &weight) in column[first_x as usize..].iter().zip(x_weights) {
+                s0 += value[0] * weight;
+                s1 += value[1] * weight;
+                s2 += value[2] * weight;
+                s3 += value[3] * weight;
             }
 
-            let alpha = sum[RGB].clamp(0.0, 1.0);
+            let alpha = s3.clamp(0.0, 1.0);
+            let r = eight_bit_srgb(unpremultiplied(s0, alpha), srgb);
+            let g = eight_bit_srgb(unpremultiplied(s1, alpha), srgb);
+            let b = eight_bit_srgb(unpremultiplied(s2, alpha), srgb);
+            let a = eight_bit(alpha);
 
-            for (drawn, &value) in pixel.0.iter_mut().zip(&sum[..RGB]) {
-                *drawn = eight_bit(srgb_from_linear(unpremultiplied(value, alpha)));
+            if BLUE_FIRST {
+                pixel[0] = b;
+                pixel[1] = g;
+                pixel[2] = r;
+                pixel[3] = a;
+            } else {
+                pixel[0] = r;
+                pixel[1] = g;
+                pixel[2] = b;
+                pixel[3] = a;
             }
-            pixel.0[RGB] = eight_bit(alpha);
         }
     }
-    drawn
+}
+
+fn drawn_smaller_bgra(plane: Plane<'_>, width: u32, height: u32) -> Raster {
+    let mut bgra = vec![0; width as usize * height as usize * RGBA];
+
+    drawn_smaller_into::<true>(plane, width, height, &mut bgra);
+    Raster {
+        width,
+        height,
+        bgra,
+    }
+}
+
+#[cfg(test)]
+fn drawn_smaller(plane: Plane<'_>, width: u32, height: u32) -> RgbaImage {
+    let mut rgba = vec![0; width as usize * height as usize * RGBA];
+
+    drawn_smaller_into::<false>(plane, width, height, &mut rgba);
+    RgbaImage::from_raw(width, height, rgba).expect("buffer matches dimensions")
 }
 
 impl CoverArt {
@@ -683,6 +877,36 @@ mod tests {
             assert_eq!(
                 eight_bit(srgb_from_linear(linear_from_srgb(value))),
                 step as u8
+            );
+        }
+    }
+
+    #[test]
+    fn the_srgb_table_matches_the_transfer_function_at_every_boundary_and_across_the_range() {
+        let table = &*super::EIGHT_BIT_FROM_LINEAR;
+
+        for &boundary in &table.boundaries {
+            for bits in [
+                boundary.to_bits().saturating_sub(1),
+                boundary.to_bits(),
+                boundary.to_bits().saturating_add(1),
+            ] {
+                let value = f32::from_bits(bits);
+
+                assert_eq!(
+                    super::eight_bit_srgb(value, table),
+                    eight_bit(srgb_from_linear(value)),
+                    "value={value:?}"
+                );
+            }
+        }
+        for step in 0..=100_000u32 {
+            let value = step as f32 / 100_000.0;
+
+            assert_eq!(
+                super::eight_bit_srgb(value, table),
+                eight_bit(srgb_from_linear(value)),
+                "step={step}"
             );
         }
     }

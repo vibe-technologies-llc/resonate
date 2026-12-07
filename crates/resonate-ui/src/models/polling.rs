@@ -25,7 +25,11 @@ impl LibraryModel {
     }
 
     pub fn set_inbox(&mut self, inbox: Option<PathBuf>, cx: &mut Context<Self>) {
+        if self.sourcing.inbox == inbox {
+            return;
+        }
         self.sourcing.inbox = inbox;
+        self.watch_the_inbox(cx);
         cx.notify();
     }
 

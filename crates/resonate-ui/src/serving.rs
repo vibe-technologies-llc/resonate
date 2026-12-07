@@ -17,13 +17,16 @@ use crate::{
     ResonateApp,
     asking::Underway,
     drawing::Drawer,
-    models::{AtSide, Drawn, Forget as _, Picture, Scale, drawn_within},
+    models::{AtSide, Drawn, Forget as _, Picture, Scale, drawn_within, picture_bytes},
     recent::Recent,
     served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedSong, Serves},
     words,
 };
 
 const COVERS_HELD: NonZeroUsize = NonZeroUsize::new(256).expect("a cache holds an entry");
+
+const COVERS_BUDGET: NonZeroUsize =
+    NonZeroUsize::new(16 * 1024 * 1024).expect("a byte budget is non-zero");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -291,7 +294,7 @@ impl ServerModel {
             page: Page::Reading,
             reading: 0,
             _read: None,
-            covers: Recent::new(COVERS_HELD),
+            covers: Recent::with_budget(COVERS_HELD, COVERS_BUDGET),
             fetching: Underway::fetching_from_one_server(),
             favoured: AHashMap::new(),
             explored: VecDeque::new(),
@@ -564,7 +567,7 @@ impl ServerModel {
                 picture.forget(cx);
             }
         }
-        self.covers = Recent::new(COVERS_HELD);
+        self.covers = Recent::with_budget(COVERS_HELD, COVERS_BUDGET);
         self.fetching.forget();
     }
 
@@ -672,7 +675,9 @@ impl ServerModel {
                     return;
                 }
                 if answered {
-                    this.covers.insert(wanted, decoded).forget(cx);
+                    let bytes = picture_bytes(&decoded);
+
+                    this.covers.insert_sized(wanted, decoded, bytes).forget(cx);
                 }
                 cx.notify();
             });

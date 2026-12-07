@@ -191,8 +191,9 @@ engine is a dev-dependency, for the end-to-end test.
   lists `audio/flac;channels=6` is sent all six. The ring's channel order is the order of the
   layouts' positions, which is both FLAC's order for 1 to 8 channels and ascending
   `WAVE_FORMAT_EXTENSIBLE` mask bits, so no channel is moved on the way out.
-- **A `Network` may rest.** `Network::resting` binds nothing and sends nothing (only the
-  `resonate-upnp-turns` thread runs); `Network::look` starts the stream server once and a
+- **A `Network` may rest.** `Network::resting` binds nothing, sends nothing and spawns no threads
+  (`resonate-upnp-turns` starts lazily on the first volume or mute turn via `Shared::send_turn`);
+  `Network::look` starts the stream server once and a
   `resonate-upnp-search` thread, `Network::rest` stops searching and forgets every renderer, each
   told `SinkChange::Removed`. `Network::start` is `resting` and `look` together. So the window can
   hold a network behind every zone's `Beside` from the start and the settings pane switch it.

@@ -47,6 +47,13 @@ impl Watching {
             .is_none_or(|at| at.elapsed() >= ROOTS_READ_EVERY)
     }
 
+    pub(super) fn needs_a_turn(&self) -> bool {
+        self.is_due_to_read_the_roots()
+            || !self.gone.is_empty()
+            || !self.returned.is_empty()
+            || self.watch.as_ref().is_some_and(RootsWatch::has_pending)
+    }
+
     pub(super) fn following(mut self, library: &Library) -> Self {
         self.read_at = Some(Instant::now());
 
