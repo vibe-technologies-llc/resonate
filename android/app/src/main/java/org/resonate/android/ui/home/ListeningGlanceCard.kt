@@ -1,7 +1,6 @@
 package org.resonate.android.ui.home
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -139,37 +139,43 @@ private fun WeekChart(glance: ListeningGlance, locale: Locale) {
     val height = CHART_HEIGHT
     Column(Modifier.fillMaxWidth().testTag("glance-chart")) {
         Row(Modifier.fillMaxWidth()) {
-            Canvas(Modifier.weight(1f).height(height)) {
-                val slot = size.width / glance.week.size
-                val width = slot * BAR_WIDTH_OF_A_DAY
-                val corner = CornerRadius(BAR_CORNER.toPx(), BAR_CORNER.toPx())
-                glance.week.forEachIndexed { index, day ->
-                    val shown = maxOf(minutes(day.listenedMs), stub)
-                    val barHeight = (shown / domain).toFloat() * size.height
-                    val fill =
-                        when {
-                            day.listenedMs == 0uL -> resting
-                            day.isToday -> worn
-                            else -> worn.copy(alpha = QUIET_BAR_ALPHA)
+            Box(
+                Modifier.weight(1f).height(height).drawWithCache {
+                    val corner = CornerRadius(BAR_CORNER.toPx(), BAR_CORNER.toPx())
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
+                    val stroke = 1.dp.toPx()
+                    onDrawBehind {
+                        val slot = size.width / glance.week.size
+                        val width = slot * BAR_WIDTH_OF_A_DAY
+                        glance.week.forEachIndexed { index, day ->
+                            val shown = maxOf(minutes(day.listenedMs), stub)
+                            val barHeight = (shown / domain).toFloat() * size.height
+                            val fill =
+                                when {
+                                    day.listenedMs == 0uL -> resting
+                                    day.isToday -> worn
+                                    else -> worn.copy(alpha = QUIET_BAR_ALPHA)
+                                }
+                            drawRoundRect(
+                                fill,
+                                Offset(index * slot + (slot - width) / 2f, size.height - barHeight),
+                                Size(width, barHeight),
+                                corner,
+                            )
                         }
-                    drawRoundRect(
-                        fill,
-                        Offset(index * slot + (slot - width) / 2f, size.height - barHeight),
-                        Size(width, barHeight),
-                        corner,
-                    )
+                        if (average > 0.0) {
+                            val y = size.height - (average / domain).toFloat() * size.height
+                            drawLine(
+                                rule,
+                                Offset(0f, y),
+                                Offset(size.width, y),
+                                strokeWidth = stroke,
+                                pathEffect = dash,
+                            )
+                        }
+                    }
                 }
-                if (average > 0.0) {
-                    val y = size.height - (average / domain).toFloat() * size.height
-                    drawLine(
-                        rule,
-                        Offset(0f, y),
-                        Offset(size.width, y),
-                        strokeWidth = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
-                    )
-                }
-            }
+            )
             if (average > 0.0) {
                 val chartPx = with(density) { height.roundToPx() }
                 val lineAt = (chartPx - average / domain * chartPx).toInt()

@@ -224,7 +224,7 @@ private fun SongCollection(
     val heldDownloads = DownloadPlan.held(jobs)
     val tracks = loaded.valueOrNull().orEmpty()
     val selection = rememberSelection<ULong>()
-    LaunchedEffect(tracks) { selection.retain(tracks.map { it.id }) }
+    LaunchedEffect(tracks) { selection.retain(tracks) { it.id } }
     val playBlended: (List<Track>, Int, Boolean) -> Unit = { shown, startAt, shuffled ->
         if (mixExplore && suggested.isNotEmpty()) {
             scope.launch {

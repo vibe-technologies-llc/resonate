@@ -36,8 +36,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -96,6 +95,38 @@ fun EqualiserGraph(
             WIDEST_LEVELS.maxOf { measurer.measure(it, labels).size.width } +
                 with(density) { LABEL_GAP.toPx() }
         }
+    val hertzLabels =
+        remember(labels, density) {
+            GraphScale.labelledHertz.map { (hertz, label) -> hertz to measurer.measure(label, labels) }
+        }
+    val levelLabels =
+        remember(span, labels, density) {
+            GraphScale.marks(span)
+                .filter { abs(it) < 0.001f || abs(abs(it) - span) < 0.001f }
+                .map { level -> level to measurer.measure(levelLabel(level), labels) }
+        }
+    val bandCount = curve.bands.size
+    val chosenNumbers =
+        remember(bandCount, numbers, scheme.onPrimary, density) {
+            val style = numbers.copy(color = scheme.onPrimary)
+            List(bandCount) { index -> measurer.measure("${index + 1}", style) }
+        }
+    val idleNumbers =
+        remember(bandCount, numbers, scheme.primary, density) {
+            val style = numbers.copy(color = scheme.primary)
+            List(bandCount) { index -> measurer.measure("${index + 1}", style) }
+        }
+    val tracePath = remember { Path() }
+    val washPath = remember { Path() }
+    val handleStroke = remember(density) { Stroke(with(density) { 2.dp.toPx() }) }
+    val responseStroke =
+        remember(density) {
+            Stroke(
+                width = with(density) { 2.5.dp.toPx() },
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            )
+        }
     val chosenIndex = selected
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val height = graphHeightDp(maxWidth.value).dp
@@ -107,6 +138,16 @@ fun EqualiserGraph(
                 inset,
                 gutter,
             )
+        val responseBrush =
+            remember(scheme.primary, frame.plotHeight) {
+                Brush.verticalGradient(
+                    0f to scheme.primary.copy(alpha = 0.28f),
+                    0.5f to scheme.primary.copy(alpha = 0.08f),
+                    1f to scheme.primary.copy(alpha = 0.28f),
+                    startY = 0f,
+                    endY = frame.plotHeight,
+                )
+            }
         Canvas(
             Modifier.fillMaxWidth()
                 .height(height)
@@ -162,10 +203,10 @@ fun EqualiserGraph(
                 }
         ) {
             inset(frame.left, inset, inset, inset) {
-                drawGrid(span, scheme.outlineVariant, scheme.outline, measurer, labels)
-                drawResponse(response, span, scheme.primary)
+                drawGrid(span, scheme.outlineVariant, scheme.outline, hertzLabels)
+                drawResponse(response, span, scheme.primary, responseBrush, responseStroke, tracePath, washPath)
             }
-            drawLevels(frame, measurer, labels)
+            drawLevels(frame, levelLabels)
             curve.bands.indices.forEach { index ->
                 val handle = frame.handle(curve, index)
                 val centre = Offset(handle.x, handle.y)
@@ -175,12 +216,8 @@ fun EqualiserGraph(
                     drawCircle(scheme.primary.copy(alpha = HALO_ALPHA), HANDLE_HALO.toPx(), centre)
                 }
                 drawCircle(if (chosen) scheme.primary else scheme.surface, radius, centre)
-                drawCircle(scheme.primary, radius, centre, style = Stroke(2.dp.toPx()))
-                val text =
-                    measurer.measure(
-                        "${index + 1}",
-                        numbers.copy(color = if (chosen) scheme.onPrimary else scheme.primary),
-                    )
+                drawCircle(scheme.primary, radius, centre, style = handleStroke)
+                val text = if (chosen) chosenNumbers[index] else idleNumbers[index]
                 drawText(
                     text,
                     topLeft = centre - Offset(text.size.width / 2f, text.size.height / 2f),
@@ -262,18 +299,16 @@ private fun DrawScope.drawGrid(
     span: Float,
     faint: Color,
     marked: Color,
-    measurer: TextMeasurer,
-    labels: TextStyle,
+    hertzLabels: List<Pair<Float, TextLayoutResult>>,
 ) {
     val thin = 1.dp.toPx() / 2
     GraphScale.faintHertz.forEach { hertz ->
         val x = GraphScale.x(hertz, size.width)
         drawLine(faint.copy(alpha = 0.5f), Offset(x, 0f), Offset(x, size.height), thin)
     }
-    GraphScale.labelledHertz.forEach { (hertz, label) ->
+    hertzLabels.forEach { (hertz, text) ->
         val x = GraphScale.x(hertz, size.width)
         drawLine(faint, Offset(x, 0f), Offset(x, size.height), thin * 1.5f)
-        val text = measurer.measure(label, labels)
         drawText(
             text,
             topLeft = Offset(x + 4.dp.toPx(), size.height - text.size.height - 2.dp.toPx()),
@@ -291,18 +326,18 @@ private fun DrawScope.drawGrid(
     }
 }
 
-private fun DrawScope.drawLevels(frame: GraphFrame, measurer: TextMeasurer, labels: TextStyle) {
-    GraphScale.marks(frame.span)
-        .filter { abs(it) < 0.001f || abs(abs(it) - frame.span) < 0.001f }
-        .forEach { level ->
-            val text = measurer.measure(levelLabel(level), labels)
-            val y = frame.inset + GraphScale.y(level, frame.plotHeight, frame.span)
-            val right = frame.left - LABEL_GAP.toPx() / 2
-            drawText(
-                text,
-                topLeft = Offset(right - text.size.width, y - text.size.height / 2f),
-            )
-        }
+private fun DrawScope.drawLevels(
+    frame: GraphFrame,
+    levelLabels: List<Pair<Float, TextLayoutResult>>,
+) {
+    val right = frame.left - LABEL_GAP.toPx() / 2
+    levelLabels.forEach { (level, text) ->
+        val y = frame.inset + GraphScale.y(level, frame.plotHeight, frame.span)
+        drawText(
+            text,
+            topLeft = Offset(right - text.size.width, y - text.size.height / 2f),
+        )
+    }
 }
 
 fun levelLabel(level: Float): String =
@@ -314,37 +349,30 @@ fun levelLabel(level: Float): String =
         }
     }
 
-private fun DrawScope.drawResponse(response: List<Float>, span: Float, line: Color) {
+private fun DrawScope.drawResponse(
+    response: List<Float>,
+    span: Float,
+    line: Color,
+    washBrush: Brush,
+    stroke: Stroke,
+    trace: Path,
+    wash: Path,
+) {
     if (response.size < 2) return
-    val trace = Path()
+    trace.reset()
     response.forEachIndexed { index, decibels ->
         val x = GraphScale.responseX(index, response.size, size.width)
         val y = GraphScale.y(decibels, size.height, span)
         if (index == 0) trace.moveTo(x, y) else trace.lineTo(x, y)
     }
     val zero = GraphScale.y(0f, size.height, span)
-    val wash =
-        Path().apply {
-            addPath(trace)
-            lineTo(size.width, zero)
-            lineTo(0f, zero)
-            close()
-        }
-    drawPath(
-        wash,
-        Brush.verticalGradient(
-            0f to line.copy(alpha = 0.28f),
-            0.5f to line.copy(alpha = 0.08f),
-            1f to line.copy(alpha = 0.28f),
-            startY = 0f,
-            endY = size.height,
-        ),
-    )
-    drawPath(
-        trace,
-        line,
-        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-    )
+    wash.reset()
+    wash.addPath(trace)
+    wash.lineTo(size.width, zero)
+    wash.lineTo(0f, zero)
+    wash.close()
+    drawPath(wash, washBrush)
+    drawPath(trace, line, style = stroke)
 }
 
 fun graphDescription(words: Words, curve: EqualiserCurve, selected: Int?): String {

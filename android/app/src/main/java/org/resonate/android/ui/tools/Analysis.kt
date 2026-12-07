@@ -1,6 +1,5 @@
 package org.resonate.android.ui.tools
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -301,23 +301,32 @@ private fun Plot(content: @Composable () -> Unit) {
 private fun WaveformPlot(values: List<Float>) {
     val primary = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
+    val heights = remember(values) { waveformHeights(values) }
     val described = stringResource(R.string.analysis_waveform_described)
-    Canvas(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = described }) {
-        if (values.isEmpty()) return@Canvas
-        val step = size.width / values.size
-        val middle = size.height / 2
-        val bar = (step * 0.7f).coerceAtLeast(1f)
-        val brush = Brush.verticalGradient(listOf(tertiary, primary, tertiary))
-        waveformHeights(values).forEachIndexed { index, value ->
-            val reach = (value.coerceIn(0f, 1f) * middle).coerceAtLeast(1f)
-            drawRoundRect(
-                brush,
-                topLeft = Offset(index * step + (step - bar) / 2, middle - reach),
-                size = Size(bar, reach * 2),
-                cornerRadius = CornerRadius(bar / 2),
-            )
-        }
-    }
+    Box(
+        Modifier.fillMaxWidth()
+            .height(120.dp)
+            .semantics { contentDescription = described }
+            .drawWithCache {
+                val brush = Brush.verticalGradient(listOf(tertiary, primary, tertiary))
+                onDrawBehind {
+                    if (heights.isEmpty()) return@onDrawBehind
+                    val step = size.width / heights.size
+                    val middle = size.height / 2
+                    val bar = (step * 0.7f).coerceAtLeast(1f)
+                    val corner = CornerRadius(bar / 2)
+                    heights.forEachIndexed { index, value ->
+                        val reach = (value.coerceIn(0f, 1f) * middle).coerceAtLeast(1f)
+                        drawRoundRect(
+                            brush,
+                            topLeft = Offset(index * step + (step - bar) / 2, middle - reach),
+                            size = Size(bar, reach * 2),
+                            cornerRadius = corner,
+                        )
+                    }
+                }
+            }
+    )
 }
 
 @Composable
@@ -328,32 +337,46 @@ private fun SpectrumPlot(levels: List<Float>, stepHz: Float) {
     val heights = remember(levels) { spectrumHeights(levels) }
     val marks = remember(levels, stepHz) { spectrumMarks(levels.size, stepHz) }
     val described = stringResource(R.string.analysis_spectrum_described)
-    Canvas(Modifier.fillMaxWidth().height(160.dp).semantics { contentDescription = described }) {
-        if (heights.size < 2) return@Canvas
-        val texts = marks.map { (share, label) -> share to measurer.measure(label, labels) }
-        val strip = (texts.maxOfOrNull { it.second.size.height } ?: 0) + 4.dp.toPx()
-        val floor = size.height - strip
-        texts.forEach { (share, text) ->
-            val x = share * size.width
-            drawLine(scheme.outlineVariant, Offset(x, 0f), Offset(x, floor), 1.dp.toPx() / 2)
-            drawText(text, topLeft = Offset(x - text.size.width / 2f, size.height - text.size.height))
-        }
-        val trace = Path()
-        heights.forEachIndexed { index, height ->
-            val x = index.toFloat() / (heights.size - 1) * size.width
-            val y = floor - height * floor
-            if (index == 0) trace.moveTo(x, y) else trace.lineTo(x, y)
-        }
-        val fill =
-            Path().apply {
-                addPath(trace)
-                lineTo(size.width, floor)
-                lineTo(0f, floor)
-                close()
+    Box(
+        Modifier.fillMaxWidth()
+            .height(160.dp)
+            .semantics { contentDescription = described }
+            .drawWithCache {
+                val texts = marks.map { (share, label) -> share to measurer.measure(label, labels) }
+                val strip = (texts.maxOfOrNull { it.second.size.height } ?: 0) + 4.dp.toPx()
+                val floor = size.height - strip
+                val trace = Path()
+                val fill = Path()
+                if (heights.size >= 2) {
+                    heights.forEachIndexed { index, height ->
+                        val x = index.toFloat() / (heights.size - 1) * size.width
+                        val y = floor - height * floor
+                        if (index == 0) trace.moveTo(x, y) else trace.lineTo(x, y)
+                    }
+                    fill.addPath(trace)
+                    fill.lineTo(size.width, floor)
+                    fill.lineTo(0f, floor)
+                    fill.close()
+                }
+                val wash =
+                    Brush.verticalGradient(
+                        listOf(scheme.primary.copy(alpha = 0.45f), scheme.primary.copy(alpha = 0.04f)),
+                        endY = floor,
+                    )
+                val stroke = Stroke(1.5.dp.toPx())
+                val rule = 1.dp.toPx() / 2
+                onDrawBehind {
+                    if (heights.size < 2) return@onDrawBehind
+                    texts.forEach { (share, text) ->
+                        val x = share * size.width
+                        drawLine(scheme.outlineVariant, Offset(x, 0f), Offset(x, floor), rule)
+                        drawText(text, topLeft = Offset(x - text.size.width / 2f, size.height - text.size.height))
+                    }
+                    drawPath(fill, wash)
+                    drawPath(trace, scheme.primary, style = stroke)
+                }
             }
-        drawPath(fill, Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.45f), scheme.primary.copy(alpha = 0.04f)), endY = floor))
-        drawPath(trace, scheme.primary, style = Stroke(1.5.dp.toPx()))
-    }
+    )
 }
 
 @Composable

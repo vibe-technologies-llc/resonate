@@ -114,7 +114,7 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
             queue.upNext.forEachIndexed { index, track -> putIfAbsent(rowKey(track), index) }
         }
     }
-    LaunchedEffect(rows) { selection.retain(rows.map { rowKey(it) }) }
+    LaunchedEffect(rows) { selection.retain(rows) { rowKey(it) } }
     val currentRows = if (queue.current != null) 2 else 0
     val removeFromQueue = stringResource(R.string.queue_remove)
     val saveAsPlaylist = stringResource(R.string.queue_save_as_playlist)

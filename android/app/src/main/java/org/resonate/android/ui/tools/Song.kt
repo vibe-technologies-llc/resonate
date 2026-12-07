@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.resonate.android.R
 import org.resonate.android.nativecore.LyricsStanding
@@ -50,7 +51,15 @@ class SongViewModel(resonate: Resonate, id: ULong) : ViewModel() {
     private val library = resonate.library
 
     val track: StateFlow<Track?> =
-        combine(library.tracks, library.queue, library.snapshot) { _, _, _ -> library.findTrack(id) }
+        combine(
+                library.tracks,
+                library.queue,
+                library.snapshot
+                    .map { it?.current?.takeIf { song -> song.id == id } }
+                    .distinctUntilChanged(),
+            ) { _, _, current ->
+                library.findTrack(id) ?: current
+            }
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), library.findTrack(id))
 }

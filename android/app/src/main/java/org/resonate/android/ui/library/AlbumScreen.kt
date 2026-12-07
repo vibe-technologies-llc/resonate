@@ -113,7 +113,7 @@ fun AlbumScreen(screen: Screen.Album) {
     val seed = rememberSeedOf(rememberArtwork(cover, 0u, SEED_EDGE))
     val songs = page?.tracks.orEmpty()
     val selection = rememberSelection<ULong>()
-    LaunchedEffect(songs) { selection.retain(songs.map { it.id }) }
+    LaunchedEffect(songs) { selection.retain(songs) { it.id } }
     ArtworkTheme(seed) {
         CollectionPage(
             title,

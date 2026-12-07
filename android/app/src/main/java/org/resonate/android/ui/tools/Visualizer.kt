@@ -159,9 +159,12 @@ private fun LiveVisual() {
             try {
                 val stream = if (calm.reduced) features.samples.sample(CALM_EVERY_MS) else features.samples
                 stream.collect { samples ->
-                    val next = withContext(Dispatchers.Default) { bands.levels(samples) }
+                    val (next, loudness) =
+                        withContext(Dispatchers.Default) {
+                            bands.levels(samples) to loudnessOf(samples)
+                        }
                     val levels = if (calm.reduced) next else eased(heard.levels, next)
-                    heard = Heard(levels, samples, loudnessOf(samples))
+                    heard = Heard(levels, samples, loudness)
                 }
             } finally {
                 features.visualize(false)
@@ -264,19 +267,29 @@ private fun DrawScope.drawRing(heard: Heard, turn: Float, primary: Color, glow: 
     )
     drawCircle(primary.copy(alpha = 0.18f), inner * swell * 0.92f, centre)
     val spokes = heard.levels.size * 2
+    val directions =
+        if (spokes == RING_SPOKES.size) RING_SPOKES
+        else spokeDirections(spokes)
     val stroke = (2 * PI * inner / spokes * 0.55f).toFloat()
     rotate(turn, centre) {
         repeat(spokes) { spoke ->
             val band = if (spoke < heard.levels.size) spoke else spokes - 1 - spoke
             val level = heard.levels[band]
-            val angle = 2 * PI * spoke / spokes - PI / 2
             val start = inner + stroke
             val end = start + (outer - start) * (0.04f + 0.96f * level)
-            val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+            val direction = directions[spoke]
             drawLine(brush, centre + direction * start, centre + direction * end, stroke, StrokeCap.Round)
         }
     }
 }
+
+private fun spokeDirections(spokes: Int): Array<Offset> =
+    Array(spokes) { spoke ->
+        val angle = 2 * PI * spoke / spokes - PI / 2
+        Offset(cos(angle).toFloat(), sin(angle).toFloat())
+    }
+
+private val RING_SPOKES: Array<Offset> = spokeDirections(BAND_COUNT * 2)
 
 private fun DrawScope.drawCalmBars(levels: List<Float>, brush: Brush, track: Color) {
     if (levels.isEmpty()) return

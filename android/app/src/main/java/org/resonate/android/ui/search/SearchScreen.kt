@@ -108,7 +108,7 @@ fun SearchScreen() {
     val chosen by model.scope.collectAsStateWithLifecycle()
     val songs = (library as? LibraryShown.Answered)?.let { shownSongs(chosen, it.answer.found) }.orEmpty()
     val selection = rememberSelection<ULong>()
-    LaunchedEffect(songs) { selection.retain(songs.map { it.id }) }
+    LaunchedEffect(songs) { selection.retain(songs) { it.id } }
     LaunchedEffect(onlinePage) { if (onlinePage) selection.clear() }
     BackHandler(enabled = trail.nested) { model.back() }
 

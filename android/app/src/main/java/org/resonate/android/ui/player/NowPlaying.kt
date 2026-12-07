@@ -213,16 +213,11 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
                     .focusable()
                     .testTag("now-playing"),
         ) {
+            val backdrop = remember { BackdropWash() }
             Box(
                 Modifier.fillMaxSize().drawBehind {
                     drawRect(ground.value)
-                    drawRect(
-                        Brush.verticalGradient(
-                            0f to wash.value.copy(alpha = strength),
-                            0.55f to foot.value,
-                            1f to foot.value,
-                        )
-                    )
+                    drawRect(backdrop.brush(wash.value, foot.value, strength, size.height))
                 }
             ) {
                 BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -509,7 +504,7 @@ private fun ScrubberSlider(
     val skips = remember(model, words, duration) { model.skipActions(words, duration) }
     key(song) {
         CommitSlider(
-            value = shown.value,
+            value = shown,
             onCommit = { if (song == heard) model.seek(it.toLong()) },
             onDraft = onDraft,
             range = 0f..duration.coerceAtLeast(1L).toFloat(),
@@ -522,6 +517,34 @@ private fun ScrubberSlider(
             skips = skips,
             band = band,
         )
+    }
+}
+
+private class BackdropWash {
+    private var top = Color.Unspecified
+    private var bottom = Color.Unspecified
+    private var alpha = -1f
+    private var height = -1f
+    private var cached: Brush? = null
+
+    fun brush(wash: Color, foot: Color, strength: Float, span: Float): Brush {
+        val existing = cached
+        if (existing != null && top == wash && bottom == foot && alpha == strength && height == span) {
+            return existing
+        }
+        val built =
+            Brush.verticalGradient(
+                0f to wash.copy(alpha = strength),
+                0.55f to foot,
+                1f to foot,
+                endY = span,
+            )
+        top = wash
+        bottom = foot
+        alpha = strength
+        height = span
+        cached = built
+        return built
     }
 }
 

@@ -119,7 +119,7 @@ fun PlaylistScreen(screen: Screen.Playlist) {
     val tracks = entries.map { it.track }
     val list = rememberLazyListState()
     val selection = rememberSelection<String>()
-    LaunchedEffect(entries) { selection.retain(entries.map { it.key }) }
+    LaunchedEffect(entries) { selection.retain(entries) { it.key } }
     val reorder =
         rememberReorder(
             items = entries,

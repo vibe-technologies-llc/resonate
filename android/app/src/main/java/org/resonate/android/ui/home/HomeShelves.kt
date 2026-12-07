@@ -31,7 +31,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,7 +81,8 @@ import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.screen
 import org.resonate.android.words
 
-class HomeSections(
+@Immutable
+data class HomeSections(
     val tiles: List<JumpBackTile>,
     val columns: Int,
     val mixes: List<SuggestedList>,
@@ -104,8 +107,9 @@ fun rememberCatalogSections(model: HomeViewModel): HomeSections {
             .windowSizeClass
             .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val columns = JumpBackGrid.columns(wide, rememberLargeText())
+    val tiles = remember(played, favourite, columns) { JumpBackIn.shown(played, favourite, columns) }
     return HomeSections(
-        tiles = JumpBackIn.shown(played, favourite, columns),
+        tiles = tiles,
         columns = columns,
         mixes = mixes,
         recent = recent,

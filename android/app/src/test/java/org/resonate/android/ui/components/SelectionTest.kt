@@ -111,4 +111,25 @@ class SelectionTest {
 
         assertTrue(selection.row(2).selected)
     }
+
+    @Test
+    fun unchangedRowsCompareEqualAndRetainSkipsMappingWhenIdle() {
+        val selection = Selection<Int>()
+        var read = 0
+
+        selection.retain(listOf("a", "b")) {
+            read++
+            it.length
+        }
+
+        assertEquals(0, read)
+        assertEquals(selection.row(1), selection.row(1))
+        assertEquals(selection.row(1).hashCode(), selection.row(1).hashCode())
+        assertFalse(selection.row(1) == selection.row(2))
+
+        selection.begin(2)
+        selection.retain(listOf("ab", "cde")) { it.length }
+
+        assertEquals(setOf(2), selection.chosen)
+    }
 }

@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -15,11 +17,9 @@ import kotlinx.coroutines.launch
 class PlayerExpansion(private val scope: CoroutineScope, opened: Boolean = false) {
     val progress = Animatable(if (opened) 1f else 0f)
 
-    val shown: Boolean
-        get() = progress.value > 0f || progress.isRunning
+    val shown: Boolean by derivedStateOf { progress.value > 0f || progress.isRunning }
 
-    val expanded: Boolean
-        get() = progress.targetValue == 1f
+    val expanded: Boolean by derivedStateOf { progress.targetValue == 1f }
 
     fun expand() {
         scope.launch { progress.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 380f)) }

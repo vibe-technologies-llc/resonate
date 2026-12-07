@@ -184,7 +184,7 @@ fun ArtistScreen(screen: Screen.Artist) {
     val every = page?.tracks.orEmpty()
     val listed = if (everySong || every.size <= SONGS_FOLDED) every else every.take(SONGS_FOLDED)
     val selection = rememberSelection<ULong>()
-    LaunchedEffect(listed) { selection.retain(listed.map { it.id }) }
+    LaunchedEffect(listed) { selection.retain(listed) { it.id } }
     ArtworkTheme(seed) {
         CollectionPage(
             name,

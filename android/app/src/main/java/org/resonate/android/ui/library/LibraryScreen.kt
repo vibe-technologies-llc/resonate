@@ -61,11 +61,10 @@ fun LibraryScreen() {
     val ready by model.ready.collectAsStateWithLifecycle()
     val empty by model.catalogEmpty.collectAsStateWithLifecycle()
     val unread by model.unread.collectAsStateWithLifecycle()
-    val songs by model.songs.collectAsStateWithLifecycle()
     val selection = rememberSelection<ULong>()
     val onPlaylists = pager.currentPage == LibraryShelf.PLAYLISTS.ordinal
     LaunchedEffect(pager.currentPage) { selection.clear() }
-    LaunchedEffect(songs) { selection.retain(songs.map { it.id }) }
+    LaunchedEffect(model, selection) { model.songs.collect { selection.retain(it) { song -> song.id } } }
     val newPlaylistTitle = stringResource(R.string.library_new_playlist)
     val newPlaylist = { sheets.name(newPlaylistTitle) { model.createOrJoin(it) } }
     val opening by resonate.features.libraryOpening.collectAsStateWithLifecycle()
@@ -109,6 +108,7 @@ fun LibraryScreen() {
             if (!selection.active) null
             else {
                 {
+                    val songs by model.songs.collectAsStateWithLifecycle()
                     SongSelectionBar(
                         tracks = selection.picked(songs) { it.id },
                         onSelectAll = { selection.selectAll(songs.map { it.id }) },

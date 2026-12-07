@@ -1,7 +1,10 @@
 package org.resonate.android.ui.tools
 
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.log10
 import kotlin.math.sin
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -203,6 +206,46 @@ class ReadingsTest {
         assertTrue(levels.first() < 0.5f)
         assertEquals(List(32) { 0f }, bands.levels(List(256) { 0f }))
         assertEquals(List(32) { 0f }, bands.levels(emptyList()))
+    }
+
+    @Test
+    fun theFastTransformMatchesDirectFrequenciesAcrossAMixedSignal() {
+        val window = 256
+        val count = 32
+        val bands = Bands(count = count, window = window)
+        val signal =
+            List(window) { index ->
+                (0.5 * sin(2 * PI * 7 * index / window) +
+                        0.3 * cos(2 * PI * 31 * index / window) +
+                        0.2 * sin(2 * PI * 95 * index / window))
+                    .toFloat()
+            }
+        val shaped =
+            FloatArray(window) { index ->
+                signal[index] * (0.5 - 0.5 * cos(2 * PI * index / (window - 1))).toFloat()
+            }
+        val actual = bands.levels(signal)
+        var next = 1
+        val highest = window / 2 - 1
+        repeat(count) { band ->
+            val edge = Math.round(Math.pow(highest.toDouble(), (band + 1).toDouble() / count)).toInt()
+            val end = maxOf(next, edge).coerceAtMost(highest)
+            var loudest = 0f
+            for (bin in next..end) {
+                var re = 0.0
+                var im = 0.0
+                for (index in shaped.indices) {
+                    val angle = 2 * PI * bin * index / window
+                    re += shaped[index] * cos(angle)
+                    im -= shaped[index] * sin(angle)
+                }
+                val level = (sqrt(re * re + im * im) * 4.0 / window).toFloat()
+                if (level > loudest) loudest = level
+            }
+            val expected = ((20 * log10(loudest.coerceAtLeast(1e-6f)) + 72f) / 72f).coerceIn(0f, 1f)
+            assertEquals(expected, actual[band], 1e-4f)
+            next = (end + 1).coerceAtMost(highest)
+        }
     }
 
     @Test
