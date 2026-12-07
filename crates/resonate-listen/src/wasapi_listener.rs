@@ -8,7 +8,7 @@ use crate::{
     endpoints::{Endpoint, Microphone, Tap, microphones_of, output_of, tap_of},
     recording::Recorder,
     session::{Played, Sitting, finished},
-    wasapi_apartment::{Apartment, backend_error},
+    wasapi_apartment::{backend_error, enter_the_apartment},
     wasapi_capture::Capture,
     wasapi_playback::Playback,
 };
@@ -108,7 +108,9 @@ fn reopened(tap: &Tap, recorder: Recorder) -> Option<Capture> {
 fn surveyed() -> Result<Vec<Microphone>> {
     let connect =
         |error| Error::capture(CaptureOp::Connect, backend_error(Operation::Connect, error));
-    let _apartment = Apartment::enter();
+
+    enter_the_apartment();
+
     let enumerator = DeviceEnumerator::new().map_err(connect)?;
     let default = enumerator
         .get_default_device(Direction::Capture)

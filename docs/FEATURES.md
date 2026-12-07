@@ -115,9 +115,11 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   families 2 and 3 would also need projection decoding
 
 ## Tagging
-- [M · blocked: lofty] `.caf` and the DSD containers have no writer (lofty 0.25.5 has no such file
-  type); `.oga` alone could be mapped to Vorbis by hand; `.mka` is written by hand (`library.md`) and
-  has no way to take a picture back out
+- [M · 0.22.0] `.dsf` and `.dff` have no writer: lofty 0.26.0 writes both (an ID3v2 tag, and
+  DSDIFF's text chunks), but the tag writer maps neither file type yet
+- [M · blocked: lofty] `.caf` has no writer (lofty 0.26.0 has no such file type); `.oga` alone could
+  be mapped to Vorbis by hand; `.mka` is written by hand (`library.md`) and has no way to take a
+  picture back out
 
 ## Providers and network
 - [L · blocked: Apple] An Apple Music library cannot be synced: reading a listener's library and

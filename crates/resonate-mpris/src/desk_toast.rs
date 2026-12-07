@@ -12,7 +12,7 @@ use windows::{
 
 use crate::{
     Error, Result, WindowsOp,
-    apartment::Apartment,
+    apartment::enter_the_apartment,
     desktop::Errand,
     identity::APP_USER_MODEL_ID,
     interfaces::Shared,
@@ -37,13 +37,11 @@ impl Desk {
         errands: &Receiver<Errand>,
         _wanted: &AtomicBool,
     ) {
-        let _apartment = match Apartment::enter() {
-            Ok(apartment) => apartment,
-            Err(error) => {
-                tracing::warn!(%error, "a track change will not be told to Windows");
-                return;
-            }
-        };
+        if let Err(error) = enter_the_apartment() {
+            tracing::warn!(%error, "a track change will not be told to Windows");
+            return;
+        }
+
         let mut toaster = match Toaster::new(shared) {
             Ok(toaster) => toaster,
             Err(error) => {

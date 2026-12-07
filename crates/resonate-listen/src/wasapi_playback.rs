@@ -18,7 +18,7 @@ use crate::{
     CaptureOp, Error, Result,
     endpoints::Output,
     session::{BYTES_PER_FRAME, HEARD_AT, HEARD_IN_CHANNELS, Played},
-    wasapi_apartment::{Apartment, backend_error, initialize_error},
+    wasapi_apartment::{backend_error, enter_the_apartment, initialize_error},
 };
 
 const OPEN_WITHIN: Duration = Duration::from_secs(5);
@@ -87,7 +87,8 @@ impl Drop for Playback {
 }
 
 fn run(output: &Output, mut played: Played, ready: &SyncSender<Result<()>>, stop: &AtomicBool) {
-    let _apartment = Apartment::enter();
+    enter_the_apartment();
+
     let rendering = match rendering_for(output) {
         Ok(rendering) => rendering,
         Err(error) => {

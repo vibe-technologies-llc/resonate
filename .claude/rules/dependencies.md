@@ -325,7 +325,7 @@ here, add it there.
   (derived from SQLite's `update_hook`, so no later write path leaves a stale spelling suggestion);
   `functions` lets `schema::configure` register the `words_of` fold.
 - **`lofty`**: tag *writer*, `resonate-codec`'s alone; `id3v2_compression_support` required (0.25.4
-  does not compile without it). Reading stays symphonia's: two disagreeing readers are worse.
+  did not compile without it, and it stays on). Reading stays symphonia's: two disagreeing readers are worse.
 - **`opus-rs`**: `resonate-codec`'s; `std`, `heap`. Pure Rust: `forbid` rules out bindings and a C
   dependency is one more thing a package must link.
 - **`imbl`** (no default features): the engine's queue alone. `order`, `next` and
@@ -427,16 +427,16 @@ here, add it there.
   `wgpu-sync`, `crossterm` and `hdf5-reader` (under `resonate-codec`'s SOFA reader) take 0.12, and
   `resonate-ui`'s `RecursiveRwLock` (`theme.rs`) exists from 0.13, so the workspace cannot come down
   to share one copy.
-- **`base64` 0.22** beside the workspace's 0.23: `usvg` (under gpui) takes 0.22 while `ureq`,
-  `ureq-proto` and `wry` take 0.23, so the workspace could not come down to 0.22 without still
-  building 0.23 for the HTTP client every provider crate reaches. **`sha2` 0.10** beside 0.11 (with
-  `digest`, `block-buffer` and `crypto-common`): `oo7` (gpui) takes 0.10 and `wry` too; the
-  workspace's `sha2` and `md-5` are 0.11, and moving both to 0.10 would still build `digest` 0.11
-  for the `sha1` `tungstenite` (under `resonate-sync`) takes, so a held-back pair would remove two
-  crates and keep the third.
-- **`md-5` 0.10** beside the workspace's 0.11: `ape-decoder`, `flacenc` and `oo7` take it; **`miniz_oxide`
-  0.8** beside 0.9: `png` and `exr` (under `image`, and `gpui`'s) take it while `flate2` takes 0.9.
-  None is ours to move; each goes when its dependent moves.
+- **`md-5` 0.10** (with `digest`, `block-buffer` and `crypto-common` 0.10) beside the workspace's
+  0.11: `ape-decoder` and `flacenc` take it; **`miniz_oxide` 0.8** beside 0.9: `png` and `exr`
+  (under `image`, and `gpui`'s) take it while `flate2` takes 0.9. None is ours to move; each goes
+  when its dependent moves.
+- **gpui's rev brings its own older lines**: `jiff` 0.2 beside the workspace's 1.1 (with its
+  `-core`, `-static` and time-zone crates), `ashpd` 0.13 for gpui's Linux platform beside the 0.14 `oo7`
+  takes under it, and `rand` and `getrandom` 0.3 beside the newer ones; they go when Zed moves.
+- **`if-addrs` is held at 0.15, `mdns-sd`'s line**: `mdns-sd` 0.22.1, the latest, takes 0.15, and
+  `resonate-sync` and `resonate-upnp` use nothing 0.16 added, so a 0.16 of ours would build a second
+  copy for nothing; it moves with `mdns-sd`.
 - **`wide` 0.7 and `safe_arch` 0.7** beside the workspace's 1.7 (`resonate-dsp`'s sum, and `zenjpeg`'s
   under `jxl-encoder`): `imbl` 7.0.2, the latest published, takes `wide` 0.7 unconditionally for its HAMT's
   `u8x16` group, with no feature to drop it. It is in the engine's tree, so on every target the engine

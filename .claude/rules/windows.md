@@ -616,8 +616,8 @@ on the host: `session.rs` (the spec heard, the sitting's `until_full` loop over 
 PipeWire sink is `admit`) and `endpoints.rs` (naming, the listing, the choice of tap and output).
 
 - **A microphone is `wasapi-capture:<endpoint id>`**, the endpoint id being the system's stable one
-  (`Listener::microphones` surveys `Direction::Capture` on a short thread of its own with COM entered
-  and left through `Apartment`, the system's order kept, the default endpoint marked, the friendly name
+  (`Listener::microphones` surveys `Direction::Capture` on a short thread of its own that enters the
+  multithreaded apartment through `enter_the_apartment`, the system's order kept, the default endpoint marked, the friendly name
   the description, the id where the name cannot be read). `Listening::Microphone(None)` is the default
   capture endpoint; a name that is not a `wasapi-capture:` one (a PipeWire name left in the settings)
   is `Error::NoSuchMicrophone`, not a guess.
@@ -672,7 +672,9 @@ the features `Data_Xml_Dom`, `Foundation`, `Networking_Connectivity` and `UI_Not
 the media transport below adds `Media`, `Media_Playback`, `Storage` and `Storage_Streams`, and
 nothing else is enabled). `RoInitialize` and `CoInitializeEx` are `unsafe fn`s there, so a thread enters the
 multithreaded apartment through the `wasapi` crate's safe `initialize_mta` (`apartment.rs`'s
-`Apartment`, left on drop), as the render and capture threads do; a Windows Runtime call on a thread
+`enter_the_apartment`), as the render and capture threads do, and never leaves it: since wasapi
+0.28 leaving (`deinitialize`) is an `unsafe fn`, and the system lets the apartment
+go with the thread; a Windows Runtime call on a thread
 in no apartment fails `CO_E_NOTINITIALIZED`. Errors are `Error::Windows { op: WindowsOp, source }`.
 
 - **A toast is the song-change notification of Linux, word for word** (`mpris.md`: `Shown`,
@@ -739,7 +741,7 @@ from MPRIS on Linux (`smtc.rs`, `cfg(windows)`; `transport.rs`, portable and tes
   reach; it hands over or is driven from the window.
 - **One thread, the bus's poll and arithmetic.** `Mpris::start` spawns `resonate-transport` on
   Windows whether the zone is served on a bus or on the pipe, beside the `Answering` and the
-  `resonate-toasts` thread. It enters the apartment (`Apartment`), opens the `Transport`, and every
+  `resonate-toasts` thread. It enters the apartment (`enter_the_apartment`), opens the `Transport`, and every
   `POLL` (200 ms) takes the same `snapshot` the bus publishes from and maps it by `controls_of`
   into a portable `transport::Controls`: `Status::of` is `PlaybackStatus`'s mapping (`Buffering`
   plays, `Idle` stops) with `Closed` where nothing is queued; `Buttons::of` offers Play, Pause,

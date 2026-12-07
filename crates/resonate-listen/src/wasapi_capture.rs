@@ -18,7 +18,7 @@ use crate::{
     endpoints::{Tap, TappedDefault},
     recording::Recorder,
     session::{BYTES_PER_FRAME, HEARD_AT, HEARD_IN_CHANNELS, Held},
-    wasapi_apartment::{Apartment, backend_error, initialize_error},
+    wasapi_apartment::{backend_error, enter_the_apartment, initialize_error},
     wasapi_serve::{Delivery, Device, Running, serve},
 };
 
@@ -121,7 +121,8 @@ fn run(
     ready: &SyncSender<Result<()>>,
     running: &Running,
 ) -> Result<()> {
-    let _apartment = Apartment::enter();
+    enter_the_apartment();
+
     let mut opened = match opened_for(tap) {
         Ok(opened) => opened,
         Err(error) => {

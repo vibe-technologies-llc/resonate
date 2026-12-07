@@ -303,13 +303,11 @@ fn transporting(shared: &Arc<Shared>, stop: &Arc<AtomicBool>) -> Option<JoinHand
 
 #[cfg(windows)]
 fn transport_what_plays(shared: &Arc<Shared>, stop: &AtomicBool) {
-    let _apartment = match crate::apartment::Apartment::enter() {
-        Ok(apartment) => apartment,
-        Err(error) => {
-            tracing::warn!(%error, "media keys and the Windows media controls are unavailable");
-            return;
-        }
-    };
+    if let Err(error) = crate::apartment::enter_the_apartment() {
+        tracing::warn!(%error, "media keys and the Windows media controls are unavailable");
+        return;
+    }
+
     let mut transport = match crate::smtc::Transport::open(shared) {
         Ok(transport) => transport,
         Err(error) => {

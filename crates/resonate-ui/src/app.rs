@@ -1509,7 +1509,7 @@ pub fn run(
             ..WindowOptions::default()
         };
 
-        let opened = cx.open_window(options, |window, cx| {
+        let opening = cx.open_window(options, |window, cx| {
             window.set_window_title(WINDOW_TITLE);
             window.on_window_should_close(cx, chrome::closed_by_the_system);
             cx.new(|cx| {
@@ -1521,13 +1521,16 @@ pub fn run(
             })
         });
 
-        if let Err(source) = opened {
-            tracing::error!(window = ?WindowKind::Main, error = ?source, "gpui failed to open a window");
-            *recorded.borrow_mut() = Some(Error::WindowOpen {
-                kind: WindowKind::Main,
-            });
-            cx.quit();
-        }
+        cx.spawn(async move |cx| {
+            if let Err(source) = opening.await {
+                tracing::error!(window = ?WindowKind::Main, error = ?source, "gpui failed to open a window");
+                *recorded.borrow_mut() = Some(Error::WindowOpen {
+                    kind: WindowKind::Main,
+                });
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
     });
 
     left.leave();
