@@ -29,6 +29,8 @@ final class PlayingBarsView: UIView {
     private static let settlesOver: CFTimeInterval = 0.3
     private static let heightKey = "height"
     private static let unmoved: CGFloat = 0.01
+    private static let linear = CAMediaTimingFunction(name: .linear)
+    private static let easeInEaseOut = CAMediaTimingFunction(name: .easeInEaseOut)
     private static let unanimated: [String: any CAAction] = [
         "bounds": NSNull(),
         "position": NSNull(),
@@ -153,7 +155,7 @@ final class PlayingBarsView: UIView {
             let from = bar.presentation()?.bounds.height ?? bar.bounds.height
             bar.removeAnimation(forKey: Self.heightKey)
             bar.bounds.size.height = target
-            guard let moving = Self.timed(pace), abs(from - target) > Self.unmoved else { continue }
+            guard abs(from - target) > Self.unmoved, let moving = Self.timed(pace) else { continue }
 
             moving.fromValue = from
             moving.toValue = target
@@ -162,17 +164,19 @@ final class PlayingBarsView: UIView {
     }
 
     private static func timed(_ pace: Pace) -> CABasicAnimation? {
-        let animation = CABasicAnimation(keyPath: "bounds.size.height")
         switch pace {
         case .atOnce:
             return nil
         case .flowing:
+            let animation = CABasicAnimation(keyPath: "bounds.size.height")
             animation.duration = flowsOver
-            animation.timingFunction = CAMediaTimingFunction(name: .linear)
+            animation.timingFunction = linear
+            return animation
         case .settling:
+            let animation = CABasicAnimation(keyPath: "bounds.size.height")
             animation.duration = settlesOver
-            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animation.timingFunction = easeInEaseOut
+            return animation
         }
-        return animation
     }
 }

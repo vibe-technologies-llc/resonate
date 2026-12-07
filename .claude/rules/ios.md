@@ -271,7 +271,8 @@ sync seals its records and talks QUIC (TLS) of its own.
   offline, or paused and caught up in the background. `NowPlaying.configureSession` requests a
   power-friendly `AVAudioSession` IO buffer duration (`playbackBufferDuration`, ~46 ms) for playback
   and restores it after Listen returns from `.playAndRecord`.
-- **What moves every tick lives in `PlayClock`** (`library.clock`): position, duration, sleep time
+- **What moves every tick lives in `PlayClock`** (`library.clock`): position, duration, elapsed and
+  remaining whole seconds (`elapsedSeconds`, `remainingSeconds`), sleep time
   left, output rate, underruns and clamped samples. The sleep time left is published as whole
   seconds, rounded up (`sleepSecondsLeft`, `Polling.wholeSecondsLeft`), assigned only when the
   second changes; the milliseconds are kept unobserved for a steer (`withLiveClock`), so the sleep
@@ -782,10 +783,13 @@ every route change (a pair of headphones at the same rate included), not from th
   hold on a seek ends with the song** (`onChange` of the playing song's key): a seek sent just before
   a skip held its target for up to four seconds, so the new song showed the old song's place.
   The times stay on the reading. **The fill is a Core Animation layer, never a SwiftUI animation**
-  (`ScrubberFill`, `ScrubberFill.swift`): each reading is a `ScrubberCourse` (its target and a `ScrubberPace`: snap,
-  linear flow, or the flip's settle), and `ScrubberFillView` adds a `CABasicAnimation` on the fill's
-  `transform.scale.x` from its presentation value, so the render server moves it and the main thread does nothing
-  between polls. Only a new course animates; a fraction moved by a drag, a held seek or a new duration is set at once.
+  (`ScrubberFill`, `ScrubberFill.swift`): `ScrubberFillView` watches `PlayClock.positionMs` itself
+  through `withObservationTracking` while in a window, turns each reading into a `ScrubberCourse`
+  (its target and a `ScrubberPace`: snap, linear flow, or the flip's settle), and adds a
+  `CABasicAnimation` on the fill's `transform.scale.x` from its presentation value, so the render
+  server moves it, `PlayerScrubber`'s body never evaluates on a poll tick, and only the whole-second
+  time views (`ScrubberElapsed`, `ScrubberRemaining`) and `ScrubberAccessibility` update once a second.
+  Only a new course animates; a fraction moved by a drag, a held seek or a new duration is set at once.
   Animated by SwiftUI, the bar was interpolated on the main thread at every display frame while a song played
   (a whole update and commit at 120 Hz for a bar moving a few pixels a second), and any pause of the main thread
   (a poll landing, a song change) stalled it; a `withAnimation` around it, four times a second, also re-gathered
@@ -1806,7 +1810,7 @@ in; it never opens on another colour first.
   layers and a `CADisplayLink` fixed at 20 Hz whose tick reads the bands and adds a linear
   `CABasicAnimation` on each bar's `bounds.size.height` from its presentation value, so the render
   server moves the bars between reads; the link exists, and `hearLoudness` is held, only while the
-  view is in a window, so a row scrolled away or a list under the cover stops both. Animated by
+  view is in a window and not hidden beneath Now Playing (`liftedField || !navigation.nowPlaying`), so a row scrolled away or a list under the cover stops both. Animated by
   SwiftUI, four heights were laid out on the main thread at every display frame for as long as a
   song played, in every list showing the playing row and in Up next over the field. The ink is a
   value the row passes (`Color.worn` or white), resolved in `updateUIView`; the geometry is
@@ -1984,9 +1988,7 @@ track change, pause or drift past 250 ms takes the position as is): the position
 per display frame from the 250 ms poll's reading, never held between polls, and never read from
 `Features.tick`. The pane's body never reads `PlayClock`: `LyricSetting` carries the clock and the
 playing song (`LyricHeard`), and `LyricLayerView` watches `positionMs` itself
-(`withObservationTracking`, renewed at each change) and draws at once only while its link is
-paused and the pane is awake (a ticking link's next frame reads the clock anyway, and drawing at every reading too
-rendered a playing word-synced sheet two or three times a poll; a pane left open behind a locked
+(`withObservationTracking`, registered only while in a window, awake and paused, and re-armed when `pace` pauses its link) and draws at once when the clock moves (a ticking link's next frame reads the clock anyway, and skipping registration while ticking or off-screen avoids four main-actor wakeups a second; a pane left open behind a locked
 screen drew a frame at every background poll), so a poll redraws a frame, not the
 pane's SwiftUI body; nor does it read the whole environment, the accent being resolved in
 values holding only the scheme and contrast. **The frame drawn is the frame of the tick drawing it**: `kept_lyric_frame` answers

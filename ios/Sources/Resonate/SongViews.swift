@@ -742,6 +742,8 @@ struct StandardTrackMenus: ViewModifier {
 
 struct NowPlayingIndicator: View {
     @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
+    @Environment(\.liftedField) private var liftedField
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @ScaledMetric(relativeTo: .callout) private var height: CGFloat = 14
@@ -750,7 +752,7 @@ struct NowPlayingIndicator: View {
     var body: some View {
         PlayingBarsLayers(
             features: library.features,
-            following: phase == .active && library.transport == .playing && !reduceMotion,
+            following: phase == .active && library.transport == .playing && !reduceMotion && (liftedField || !navigation.nowPlaying),
             calm: reduceMotion,
             ink: ink
         )

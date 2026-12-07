@@ -46,6 +46,8 @@ struct RemovedQueueRow {
 final class PlayClock {
     private(set) var positionMs: UInt64 = 0
     private(set) var durationMs: UInt64 = 0
+    private(set) var elapsedSeconds: UInt64 = 0
+    private(set) var remainingSeconds: UInt64 = 0
     @ObservationIgnored private(set) var sleepRemainingMs: UInt64?
     private(set) var sleepSecondsLeft: UInt64?
     private(set) var outputRate: UInt32 = 0
@@ -55,6 +57,11 @@ final class PlayClock {
     func follow(_ state: Snapshot) {
         if positionMs != state.positionMs { positionMs = state.positionMs }
         if durationMs != state.durationMs { durationMs = state.durationMs }
+        let shownMs = min(state.positionMs, state.durationMs)
+        let elapsed = shownMs / 1000
+        let remaining = (state.durationMs - shownMs) / 1000
+        if elapsedSeconds != elapsed { elapsedSeconds = elapsed }
+        if remainingSeconds != remaining { remainingSeconds = remaining }
         sleepRemainingMs = state.sleepRemainingMs
         let secondsLeft = Polling.wholeSecondsLeft(state.sleepRemainingMs)
         if sleepSecondsLeft != secondsLeft { sleepSecondsLeft = secondsLeft }
