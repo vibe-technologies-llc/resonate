@@ -173,7 +173,17 @@ engine already knows. The thread and `snapshot` both drain the events (whichever
 reads one stores its failure or wait through `take_in`); a poll that finds none was just told
 (`engine_events_that_change_what_is_shown_tell_the_watch_once_however_many_arrive`,
 `an_underrun_alone_does_not_wake_the_watch`,
-`a_command_another_device_carried_out_tells_the_watch_and_a_refused_one_does_not`).
+`a_command_another_device_carried_out_tells_the_watch_and_a_refused_one_does_not`). **A front end
+may rest its own clock on the watch's**: `tell_while_playing(told)`, a free function (a process-wide
+flag, off by default), makes every zone's watch also call `moved()` once each
+`COUNTED_EVERY_WHILE_PLAYING` while that zone plays and once as it stops playing (`WatchPace`; a tell
+an event already made counts as the period's), after the count, so a backgrounded phone wakes once
+per period rather than once for the count and again for its own poll. iOS sets it while its scene is
+in the background (`ios.md`); Android never does, so its watch tells only what it told before
+(`a_front_end_resting_its_own_clock_is_told_once_each_count_period_while_a_zone_plays`,
+`a_zone_that_stops_playing_tells_once_and_then_rests`,
+`a_front_end_keeping_its_own_clock_is_told_nothing_while_a_zone_plays_or_stops`). Listening is
+counted exactly as without it.
 
 **A song being opened is the song a snapshot names.** The engine opens every row off its thread and
 publishes no `current` meanwhile (`audio.md`'s *Every track opens off the engine thread*), so a

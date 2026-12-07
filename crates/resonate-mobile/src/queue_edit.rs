@@ -1177,11 +1177,12 @@ mod tests {
             .send(Event::TrackStarted(TrackId::new(1).expect("an id")))
             .expect("an event sent");
 
-        harness
+        let moved = harness
             .player
             .absorbed(ZoneId::FIRST, Event::QueueFinished, &arrives)
             .expect("absorbed");
 
+        assert!(moved);
         assert_eq!(told.load(Ordering::Relaxed), 1);
         assert!(arrives.is_empty());
     }
@@ -1197,7 +1198,7 @@ mod tests {
 
         let (_sends, arrives) = unbounded();
 
-        harness
+        let moved = harness
             .player
             .absorbed(
                 ZoneId::FIRST,
@@ -1206,6 +1207,7 @@ mod tests {
             )
             .expect("absorbed");
 
+        assert!(!moved);
         assert_eq!(told.load(Ordering::Relaxed), 0);
     }
 
