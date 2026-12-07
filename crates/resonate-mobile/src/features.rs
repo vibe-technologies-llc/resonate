@@ -636,7 +636,7 @@ impl MobilePlayer {
         let mut left = vec![0.0; 256];
 
         if enabled && let Tapped::Samples(tap) = player.tap() {
-            let mut right = vec![0.0; 256];
+            let mut right = [0.0; 256];
 
             tap.around(Instant::now(), &mut left, &mut right);
             for (left, right) in left.iter_mut().zip(right) {

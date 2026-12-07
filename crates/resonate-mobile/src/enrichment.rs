@@ -2595,14 +2595,13 @@ impl Catalog {
     }
 
     fn portrait(&self, mbid: &str) -> Result<Option<Vec<u8>>> {
-        Ok(self
-            .0
-            .lock()
-            .query_row(
-                "SELECT portrait FROM artists WHERE mbid = ?1",
-                [mbid],
-                |row| row.get(0),
-            )
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT portrait FROM artists WHERE mbid = ?1")
+            .map_err(read_error)?;
+
+        Ok(query
+            .query_row([mbid], |row| row.get(0))
             .optional()
             .map_err(read_error)?
             .flatten())
@@ -2635,21 +2634,26 @@ impl Catalog {
 
     fn art_changed_since(&self, revision: u64) -> Result<ChangedArt> {
         let connection = self.0.lock();
-        let current: i64 = connection
-            .query_row(
-                "SELECT coalesce(max(art_changed), 0) FROM documents",
-                [],
-                |row| row.get(0),
-            )
+        let mut latest = connection
+            .prepare_cached("SELECT coalesce(max(art_changed), 0) FROM documents")
             .map_err(read_error)?;
+
+        let current: i64 = latest.query_row([], |row| row.get(0)).map_err(read_error)?;
+        let since = i64::try_from(revision).unwrap_or(i64::MAX);
+
+        if current <= since {
+            return Ok(ChangedArt {
+                revision: u64::try_from(current).unwrap_or_default(),
+                tracks: Vec::new(),
+            });
+        }
+
         let mut query = connection
-            .prepare("SELECT id FROM documents WHERE art_changed > ?1 ORDER BY art_changed")
+            .prepare_cached("SELECT id FROM documents WHERE art_changed > ?1 ORDER BY art_changed")
             .map_err(read_error)?;
 
         let tracks = query
-            .query_map([i64::try_from(revision).unwrap_or(i64::MAX)], |row| {
-                row.get::<_, i64>(0).map(|id| id as u64)
-            })
+            .query_map([since], |row| row.get::<_, i64>(0).map(|id| id as u64))
             .map_err(read_error)?
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(read_error)?;
@@ -2667,19 +2671,21 @@ impl Catalog {
     }
 
     pub(crate) fn picture_of(&self, id: u64) -> Result<Option<i64>> {
-        let (own, album): (Option<i64>, Option<i64>) = self
-            .0
-            .lock()
-            .query_row(
-                "SELECT (SELECT picture FROM artwork WHERE track = d.id),
-                        (SELECT a.picture FROM album_art a WHERE a.album_key = d.album_key)
-                 FROM documents d WHERE d.id = ?1",
-                [id as i64],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()
-            .map_err(read_error)?
-            .unwrap_or((None, None));
+        let (own, album): (Option<i64>, Option<i64>) = {
+            let connection = self.0.lock();
+            let mut query = connection
+                .prepare_cached(
+                    "SELECT (SELECT picture FROM artwork WHERE track = d.id),
+                            (SELECT a.picture FROM album_art a WHERE a.album_key = d.album_key)
+                     FROM documents d WHERE d.id = ?1",
+                )
+                .map_err(read_error)?;
+            query
+                .query_row([id as i64], |row| Ok((row.get(0)?, row.get(1)?)))
+                .optional()
+                .map_err(read_error)?
+                .unwrap_or((None, None))
+        };
 
         match (own, album) {
             (Some(own), Some(album)) if own != album => self.better_of(own, album).map(Some),

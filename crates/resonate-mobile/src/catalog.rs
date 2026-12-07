@@ -1114,18 +1114,26 @@ impl Catalog {
     }
 
     pub(crate) fn track(&self, id: u64) -> Result<Track> {
-        self.0
-            .lock()
-            .query_row("SELECT * FROM documents WHERE id = ?1", [id as i64], read)
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT * FROM documents WHERE id = ?1")
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_row([id as i64], read)
             .optional()
             .map_err(|source| Error::store(StoreOp::Read, source))?
             .ok_or(Error::UnknownTrack)
     }
 
     pub(crate) fn track_uri(&self, uri: &str) -> Result<Track> {
-        self.0
-            .lock()
-            .query_row("SELECT * FROM documents WHERE uri = ?1", [uri], read)
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT * FROM documents WHERE uri = ?1")
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_row([uri], read)
             .optional()
             .map_err(|source| Error::store(StoreOp::Read, source))?
             .ok_or(Error::UnknownTrack)

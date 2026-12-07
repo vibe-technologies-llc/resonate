@@ -126,6 +126,11 @@ impl KeptSheets {
         let mut held = self.0.lock();
 
         let at = held.iter().position(|(kept, _)| *kept == id)?;
+
+        if at + 1 == held.len() {
+            return held.last().map(|(_, kept)| kept.clone());
+        }
+
         let read = held.remove(at);
         let kept = read.1.clone();
 
@@ -550,6 +555,10 @@ fn wipe_of(line: &LyricLine, index: usize, position: Duration) -> Option<LyricWi
 }
 
 fn utf16_within(text: &str, bytes: usize) -> u32 {
+    if text.is_ascii() {
+        return u32::try_from(bytes.min(text.len())).unwrap_or(u32::MAX);
+    }
+
     let units: usize = text
         .char_indices()
         .take_while(|&(at, _)| at < bytes)

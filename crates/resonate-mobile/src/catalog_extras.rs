@@ -327,25 +327,27 @@ impl Catalog {
     }
 
     pub(crate) fn picture(&self, picture: u64) -> Result<Option<Vec<u8>>> {
-        self.0
-            .lock()
-            .query_row(
-                "SELECT bytes FROM pictures WHERE id = ?1",
-                [picture as i64],
-                |row| row.get(0),
-            )
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT bytes FROM pictures WHERE id = ?1")
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_row([picture as i64], |row| row.get(0))
             .optional()
             .map_err(|source| Error::store(StoreOp::Read, source))
     }
 
     pub(crate) fn lyric_text(&self, id: u64) -> Result<Option<StoredLyrics>> {
-        self.0
-            .lock()
-            .query_row(
-                "SELECT text, document, origin FROM lyrics WHERE track = ?1",
-                [id as i64],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-            )
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare_cached("SELECT text, document, origin FROM lyrics WHERE track = ?1")
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_row([id as i64], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
             .optional()
             .map_err(|source| Error::store(StoreOp::Read, source))
     }
