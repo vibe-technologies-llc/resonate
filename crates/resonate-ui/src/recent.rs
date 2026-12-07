@@ -1,13 +1,21 @@
-use std::{collections::BTreeMap, hash::Hash, num::NonZeroUsize};
+use std::{
+    collections::BTreeMap,
+    hash::Hash,
+    num::NonZeroUsize,
+    time::{Duration, Instant},
+};
 
 use ahash::AHashMap;
 use smallvec::SmallVec;
 
 pub(crate) type Leaving<V> = SmallVec<[V; 1]>;
 
+const IN_USE_FOR: Duration = Duration::from_secs(2);
+
 struct Held<V> {
     value: V,
     used: u64,
+    seen: Instant,
     bytes: usize,
 }
 
@@ -52,11 +60,16 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
     }
 
     pub(crate) fn get(&mut self, key: &K) -> Option<&V> {
+        self.get_seen_at(key, Instant::now())
+    }
+
+    fn get_seen_at(&mut self, key: &K, seen: Instant) -> Option<&V> {
         let now = self.tick();
         let held = self.held.get_mut(key)?;
 
         self.order.remove(&held.used);
         held.used = now;
+        held.seen = seen;
         self.order.insert(now, key.clone());
         Some(&held.value)
     }
@@ -66,6 +79,10 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
     }
 
     pub(crate) fn insert_sized(&mut self, key: K, value: V, bytes: usize) -> Leaving<V> {
+        self.insert_sized_at(key, value, bytes, Instant::now())
+    }
+
+    fn insert_sized_at(&mut self, key: K, value: V, bytes: usize, seen: Instant) -> Leaving<V> {
         let now = self.tick();
         let mut leaving = Leaving::new();
 
@@ -74,7 +91,7 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
             self.bytes = self.bytes.saturating_sub(replaced.bytes);
             leaving.push(replaced.value);
         }
-        self.evict_until_one_fits(bytes, &mut leaving);
+        self.evict_until_one_fits(bytes, seen, &mut leaving);
         self.order.insert(now, key.clone());
         self.bytes = self.bytes.saturating_add(bytes);
         self.held.insert(
@@ -82,6 +99,7 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
             Held {
                 value,
                 used: now,
+                seen,
                 bytes,
             },
         );
@@ -117,11 +135,9 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
         leaving
     }
 
-    fn evict_until_one_fits(&mut self, incoming: usize, leaving: &mut Leaving<V>) {
+    fn evict_until_one_fits(&mut self, incoming: usize, now: Instant, leaving: &mut Leaving<V>) {
         while self.held.len() >= self.limit.get()
-            || self
-                .budget
-                .is_some_and(|budget| !self.held.is_empty() && self.bytes + incoming > budget.get())
+            || (self.over_budget_with(incoming) && self.least_used_is_idle_at(now))
         {
             let Some((_, stale)) = self.order.pop_first() else {
                 return;
@@ -132,6 +148,18 @@ impl<K: Clone + Eq + Hash, V> Recent<K, V> {
                 leaving.push(held.value);
             }
         }
+    }
+
+    fn over_budget_with(&self, incoming: usize) -> bool {
+        self.budget
+            .is_some_and(|budget| self.bytes.saturating_add(incoming) > budget.get())
+    }
+
+    fn least_used_is_idle_at(&self, now: Instant) -> bool {
+        self.order
+            .first_key_value()
+            .and_then(|(_, key)| self.held.get(key))
+            .is_some_and(|held| now.saturating_duration_since(held.seen) >= IN_USE_FOR)
     }
 
     fn tick(&mut self) -> u64 {
@@ -291,13 +319,18 @@ mod tests {
     }
 
     #[test]
-    fn a_byte_budget_evicts_oldest_entries_before_exceeding_its_limit() {
+    fn a_byte_budget_evicts_the_oldest_idle_entries_before_exceeding_its_limit() {
         let mut cache = Recent::with_budget(bound(16), bound(100));
+        let began = Instant::now();
+        let later = |by: u64| began + IN_USE_FOR * 2 + Duration::from_secs(by);
 
-        assert!(cache.insert_sized(1, "a", 40).is_empty());
-        assert!(cache.insert_sized(2, "b", 40).is_empty());
-        assert_eq!(cache.get(&1), Some(&"a"));
-        assert_eq!(cache.insert_sized(3, "c", 40).as_slice(), ["b"]);
+        assert!(cache.insert_sized_at(1, "a", 40, began).is_empty());
+        assert!(cache.insert_sized_at(2, "b", 40, began).is_empty());
+        assert_eq!(cache.get_seen_at(&1, later(0)), Some(&"a"));
+        assert_eq!(
+            cache.insert_sized_at(3, "c", 40, later(0)).as_slice(),
+            ["b"]
+        );
         assert_eq!(cache.peek(&1), Some(&"a"));
         assert_eq!(cache.peek(&2), None);
         assert_eq!(cache.peek(&3), Some(&"c"));
@@ -306,10 +339,55 @@ mod tests {
         cache.forget_where(|value| *value == "a");
 
         assert_eq!(cache.bytes, 40);
-        assert!(cache.insert_sized(4, "d", 60).is_empty());
+        assert!(cache.insert_sized_at(4, "d", 60, later(0)).is_empty());
         assert_eq!(cache.bytes, 100);
-        assert_eq!(cache.insert_sized(5, "e", 120).as_slice(), ["c", "d"]);
+        assert_eq!(
+            cache
+                .insert_sized_at(5, "e", 120, later(0) + IN_USE_FOR)
+                .as_slice(),
+            ["c", "d"]
+        );
         assert_eq!(cache.peek(&5), Some(&"e"));
         assert_eq!(cache.bytes, 120);
+    }
+
+    #[test]
+    fn a_page_drawing_more_than_the_budget_keeps_every_picture_it_draws_until_it_is_left() {
+        let mut cache = Recent::with_budget(bound(64), bound(100));
+        let drawn: Vec<u32> = (0..10).collect();
+        let began = Instant::now();
+        let frame = |at: u32| began + Duration::from_millis(u64::from(at) * 16);
+
+        for (at, key) in drawn.iter().enumerate() {
+            let at = u32::try_from(at).expect("a few frames");
+
+            for shown in &drawn {
+                cache.get_seen_at(shown, frame(at));
+            }
+
+            assert!(
+                cache
+                    .insert_sized_at(*key, key * 10, 40, frame(at))
+                    .is_empty(),
+                "picture {key} pushed out one the page still draws"
+            );
+        }
+
+        for (at, key) in drawn.iter().enumerate() {
+            let at = u32::try_from(at).expect("a few frames");
+
+            assert_eq!(
+                cache.get_seen_at(key, frame(at + 10)),
+                Some(&(key * 10)),
+                "picture {key} was asked for again while drawn"
+            );
+        }
+
+        assert_eq!(cache.bytes, 400);
+
+        let left = frame(20) + IN_USE_FOR;
+
+        assert_eq!(cache.insert_sized_at(99, 990, 80, left).len(), 10);
+        assert_eq!(cache.bytes, 80);
     }
 }

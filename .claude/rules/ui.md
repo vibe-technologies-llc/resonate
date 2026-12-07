@@ -1597,7 +1597,13 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     `PlayerModel`, `COVERS_HELD` / `COVERS_BUDGET` 32 MiB, `RELEASED_COVERS_HELD` /
     `RELEASED_COVERS_BUDGET` 24 MiB, `PORTRAITS_HELD` / `PORTRAITS_BUDGET` 16 MiB on
     `LibraryModel`, and `COVERS_BUDGET` 16 MiB in `serving.rs`; the Listen sheet's picture:
-    `Image::remove_asset`). `Recent` grows its map lazily rather than preallocating to `limit`,
+    `Image::remove_asset`). **A byte budget never takes a picture still drawn**: an entry looked at
+    within `IN_USE_FOR` (2 s) is spared, so the budget evicts only what has gone idle and the entry
+    count alone is a hard bound. The Suggestions pane draws every card's four covers each frame,
+    more than 32 MiB holds; under a hard budget each decode landing pushed out a cover still on
+    screen, which the next frame asked for again, and the mosaics flickered forever
+    (`a_page_drawing_more_than_the_budget_keeps_every_picture_it_draws_until_it_is_left`).
+    `Recent` grows its map lazily rather than preallocating to `limit`,
     with a `BTreeMap` from use clock to key beside the entries so eviction is `pop_first`, never
     emptying itself. `LibraryModel::named` is emptied by `reload`, by no plain `read`.
 - **A cover is drawn at twice the device pixels it is shown at, at that side alone.** gpui's atlas
