@@ -11006,6 +11006,33 @@ mod tests {
     }
 
     #[gpui::test]
+    fn the_listening_views_speaker_stands_centred_under_its_volume_rail(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let album = an_album_of_three(&folder);
+        let library = catalog();
+
+        Driven::scanned(&library, &folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.play(&album);
+        driven.until_drawn("listening-view");
+        driven.click("listening-view");
+
+        let rail = driven.cx.debug_bounds("volume").expect("the volume rail");
+        let speaker = driven.cx.debug_bounds("volume-icon").expect("the speaker");
+
+        assert!(
+            (f32::from(speaker.center().x) - f32::from(rail.center().x)).abs() <= 1.0,
+            "the speaker stands off the rail's axis: speaker {speaker:?}, rail {rail:?}"
+        );
+        assert!(
+            speaker.top() >= rail.bottom(),
+            "the speaker stands beside the rail rather than under it: speaker {speaker:?}, rail {rail:?}"
+        );
+    }
+
+    #[gpui::test]
     fn a_press_during_a_song_change_reaches_the_arriving_song_alone(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let album = an_album_of_three(&folder);

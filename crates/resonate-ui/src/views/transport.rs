@@ -1333,6 +1333,7 @@ impl RootView {
             "volume-icon",
             div()
                 .id("volume-icon")
+                .debug_selector(|| "volume-icon".to_owned())
                 .flex_in_reading_order()
                 .items_center()
                 .cursor_pointer()
@@ -1403,20 +1404,10 @@ impl RootView {
                 }),
             VolumeBar::Centred => bar
                 .w_full()
-                .child(
-                    div()
-                        .flex_in_reading_order()
-                        .flex_1()
-                        .justify_at_the_end()
-                        .child(
-                            div()
-                                .flex_in_reading_order()
-                                .end_padding(VOLUME_STANDS_OFF)
-                                .child(icon),
-                        ),
-                )
+                .flex_col()
+                .gap_1()
                 .child(rail(self, cx))
-                .child(div().flex_1()),
+                .child(icon),
         }
     }
 
