@@ -79,7 +79,18 @@ object ResonateWidgets {
     private val io = Dispatchers.IO.limitedParallelism(1)
     @Volatile private var latest: WidgetSong? = null
     @Volatile private var kept: WidgetSong? = null
+    @Volatile private var rendered: RenderedArtwork? = null
     private var publishing: Job? = null
+
+    private class RenderedArtwork(
+        val bytes: ByteArray?,
+        val art: Bitmap?,
+        val backdrop: Bitmap,
+    )
+
+    fun trimMemory() {
+        rendered = null
+    }
 
     private data class WidgetSong(
         val title: String,
@@ -300,8 +311,10 @@ object ResonateWidgets {
     ) {
         if (installed.isEmpty()) return
         val manager = AppWidgetManager.getInstance(context)
-        val art = song.artwork?.let(::decoded)
-        val background = backdrop(art)
+        val cached = rendered?.takeIf { it.bytes === song.artwork }
+        val art = if (cached != null) cached.art else song.artwork?.let(::decoded)
+        val background = cached?.backdrop ?: backdrop(art)
+        if (cached == null) rendered = RenderedArtwork(song.artwork, art, background)
         for ((ids, layout) in installed) {
             val views = RemoteViews(context.packageName, layout)
             views.setTextViewText(R.id.widget_title, song.title)

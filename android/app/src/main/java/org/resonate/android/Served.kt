@@ -87,11 +87,14 @@ class Served(
     val serving: StateFlow<Boolean> =
         services.map { it.isNotEmpty() }.stateIn(scope, SharingStarted.Eagerly, false)
 
+    private class Bound(val native: MobilePlayer, val accounts: List<DownloadAccount>)
+
+    @Volatile private var bound: Bound? = null
     private var applying: Job? = null
     private val slots = Semaphore(COVERS_AT_ONCE)
     private val pictures =
         object : LruCache<String, Bitmap>(COVER_BYTES_AT_MOST) {
-            override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+            override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
         }
     private val missing =
         object : LinkedHashMap<String, Unit>() {
@@ -105,25 +108,33 @@ class Served(
 
     fun begin(native: MobilePlayer) {
         applying?.cancel()
+        bound = null
         applying =
             scope.launch {
                 accounts.collect { asked ->
                     forgetCovers()
+                    bound = null
                     given.value =
                         withContext(Dispatchers.IO) {
                             native.serveFrom(asked)
                             keepMintedDevices(native)
+                            bound = Bound(native, asked)
                             native.servedServices()
                         }
                 }
             }
     }
 
-    suspend fun bind(native: MobilePlayer) =
+    suspend fun bind(native: MobilePlayer) {
+        val asked = accounts.value
+        val current = bound
+        if (current != null && current.native === native && current.accounts == asked) return
         withContext(Dispatchers.IO) {
-            native.serveFrom(accounts.value)
+            native.serveFrom(asked)
             keepMintedDevices(native)
+            bound = Bound(native, asked)
         }
+    }
 
     private fun keepMintedDevices(native: MobilePlayer) {
         val minted = native.mintedJellyfinDevices()

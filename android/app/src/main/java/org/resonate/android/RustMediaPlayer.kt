@@ -156,14 +156,22 @@ class RustMediaPlayer(private val context: Context, private val library: Library
                     track
                 }
                 .collectLatest { track ->
-                    artwork = null
-                    artworkKey = null
-                    invalidateState()
-                    if (track != null) {
-                        artwork = library.features.mediaArtwork(track)
+                    val cached = track?.let(library.features::cachedMediaArtwork)
+                    if (track != null && cached != null) {
+                        artwork = cached
                         artworkKey = track.pictureKey
                         ResonateWidgets.publish(context, snapshot, artwork)
                         invalidateState()
+                    } else {
+                        artwork = null
+                        artworkKey = null
+                        invalidateState()
+                        if (track != null) {
+                            artwork = library.features.mediaArtwork(track)
+                            artworkKey = track.pictureKey
+                            ResonateWidgets.publish(context, snapshot, artwork)
+                            invalidateState()
+                        }
                     }
                 }
         }

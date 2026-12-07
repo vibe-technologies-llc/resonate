@@ -1640,16 +1640,18 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     fun refreshArtwork() {
+        seenPictures.clear()
         artworkGeneration.value++
     }
 
     fun artworkChangedFor(songs: List<ULong>) {
+        songs.forEach(seenPictures::remove)
         mutableArtChanges.tryEmit(songs)
     }
 
     suspend fun artworkBitmap(track: Track, edge: Int): Bitmap? =
         if (track.served || track.streamed) served.bitmap(track.uri, null, edge, track.artRevision)
-        else artworkBitmap(track.id, edge)
+        else artworkBitmap(track.id, edge, track.artRevision, artworkGeneration.value)
 
     private class SeenPicture(
         val picture: ULong,
@@ -1681,10 +1683,23 @@ class LibraryFeatures(private val context: Context, private val library: Library
         stamp: Int = 0,
     ): Bitmap? =
         withContext(Dispatchers.IO) {
+            val known =
+                seenPictures[song]?.takeIf {
+                    it.revision == revision && it.generation == generation && it.stamp == stamp
+                }
+            if (known != null) {
+                pictures.get("${known.picture}:$edge")?.let {
+                    return@withContext it
+                }
+            }
             try {
                 library.holding { native ->
-                    val picture = native.artworkPicture(song) ?: return@withContext null
-                    seenPictures[song] = SeenPicture(picture, revision, generation, stamp)
+                    val picture =
+                        known?.picture
+                            ?: native.artworkPicture(song)?.also {
+                                seenPictures[song] = SeenPicture(it, revision, generation, stamp)
+                            }
+                            ?: return@withContext null
                     bitmapOf(native, picture, edge)
                 }
             } catch (cancelled: CancellationException) {
@@ -1732,32 +1747,94 @@ class LibraryFeatures(private val context: Context, private val library: Library
         return decoded(bytes, edge)?.also { pictures.put(key, it) }
     }
 
+    private fun servedMediaKey(track: Track): String =
+        "media-served:${track.uri}#${track.artRevision}@${artworkGeneration.value}"
+
+    fun cachedMediaArtwork(track: Track): ByteArray? =
+        if (track.served || track.streamed) {
+            encoded.get(servedMediaKey(track))
+        } else {
+            val seen = seenPictures[track.id]
+            if (
+                seen != null &&
+                    seen.revision == track.artRevision &&
+                    seen.generation == artworkGeneration.value
+            ) {
+                encoded.get("media:${seen.picture}")
+            } else {
+                null
+            }
+        }
+
     suspend fun mediaArtwork(track: Track): ByteArray? =
         withContext(Dispatchers.IO) {
-            val source = artworkBitmap(track, ArtworkSizes.MEDIA_EDGE) ?: return@withContext null
-            for (edge in listOf(384, 192)) {
-                val scale = minOf(1f, edge.toFloat() / maxOf(source.width, source.height))
-                val thumbnail =
-                    Bitmap.createScaledBitmap(
-                        source,
-                        (source.width * scale).toInt().coerceAtLeast(1),
-                        (source.height * scale).toInt().coerceAtLeast(1),
-                        true,
-                    )
-                val encoded =
-                    try {
-                        java.io.ByteArrayOutputStream().use { output ->
-                            if (thumbnail.compress(Bitmap.CompressFormat.JPEG, 85, output))
-                                output.toByteArray()
-                            else null
-                        }
-                    } finally {
-                        if (thumbnail !== source) thumbnail.recycle()
-                    }
-                if (encoded != null && encoded.size <= 128 * 1024) return@withContext encoded
+            cachedMediaArtwork(track)?.let {
+                return@withContext it
             }
-            null
+            if (track.served || track.streamed) {
+                val source =
+                    served.bitmap(track.uri, null, ArtworkSizes.MEDIA_EDGE, track.artRevision)
+                        ?: return@withContext null
+                return@withContext encodeMediaThumbnail(source)?.also {
+                    encoded.put(servedMediaKey(track), it)
+                }
+            }
+            val generation = artworkGeneration.value
+            val (picture, source) =
+                try {
+                    library.holding { native ->
+                        val picture =
+                            seenPictures[track.id]
+                                ?.takeIf {
+                                    it.revision == track.artRevision && it.generation == generation
+                                }
+                                ?.picture
+                                ?: native.artworkPicture(track.id)?.also {
+                                    seenPictures[track.id] =
+                                        SeenPicture(it, track.artRevision, generation, 0)
+                                }
+                                ?: return@withContext null
+                        encoded.get("media:$picture")?.let {
+                            return@withContext it
+                        }
+                        val decoded =
+                            bitmapOf(native, picture, ArtworkSizes.MEDIA_EDGE)
+                                ?: return@withContext null
+                        picture to decoded
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    android.util.Log.w("Resonate", "A cover could not be drawn", failure)
+                    return@withContext null
+                }
+            encodeMediaThumbnail(source)?.also { encoded.put("media:$picture", it) }
         }
+
+    private fun encodeMediaThumbnail(source: Bitmap): ByteArray? {
+        for (edge in listOf(384, 192)) {
+            val scale = minOf(1f, edge.toFloat() / maxOf(source.width, source.height))
+            val thumbnail =
+                Bitmap.createScaledBitmap(
+                    source,
+                    (source.width * scale).toInt().coerceAtLeast(1),
+                    (source.height * scale).toInt().coerceAtLeast(1),
+                    true,
+                )
+            val jpeg =
+                try {
+                    java.io.ByteArrayOutputStream().use { output ->
+                        if (thumbnail.compress(Bitmap.CompressFormat.JPEG, 85, output))
+                            output.toByteArray()
+                        else null
+                    }
+                } finally {
+                    if (thumbnail !== source) thumbnail.recycle()
+                }
+            if (jpeg != null && jpeg.size <= 128 * 1024) return jpeg
+        }
+        return null
+    }
 
     fun songDeletable(track: Track): Boolean =
         track.uri.startsWith(OpenedNames.LOCAL_PREFIX) ||
