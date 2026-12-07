@@ -302,6 +302,8 @@ impl RootView {
                 .into_any_element()
             }
             Region::Transport => self.transport(chrome::rounded_within_the_frame(window), cx),
+            Region::Backdrop => self.listening_backdrop(window, cx),
+            Region::Stage => self.listening_stage_drawn(window, cx),
         }
     }
 

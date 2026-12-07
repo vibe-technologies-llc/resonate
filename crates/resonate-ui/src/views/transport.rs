@@ -240,7 +240,7 @@ impl RootView {
 
     pub(crate) fn grain(&self, window: &Window, cx: &App) -> Grain {
         if self.pane == Pane::Visualiser
-            || self.listening_view.read(cx).is_open()
+            || self.listening_view.read(cx).is_open() && self.lyrics.read(cx).is_synced()
             || self.grabbed_fraction(Handle::Seek, cx).is_some()
         {
             return Grain::EveryPoll;

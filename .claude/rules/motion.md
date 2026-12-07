@@ -151,12 +151,13 @@ the stage more than once a minute (`every_glow_crosses_the_stage_more_than_once_
 jumps more than a twelfth of the stage in a second
 (`every_glow_flows_without_jumping_and_stays_over_the_stage`). The position is a function
 of the time since the view first opened, read in render; nothing is stepped. While the view is open
-`drift_later` wakes the root every `DRIFTS_EVERY` (50 ms) to draw it: a glow moves a few pixels a
-step, which a blur hundreds of pixels wide does not show as a step, and a paused view redraws twenty times a
-second rather than at the display's rate. Measured on a Ryzen 7 7700 at 1600×900, the open view took
-about 5.5 % of one core paused (0.1 % with motion reduced) and about 13 % playing, where the clock
-already redraws the root every poll and the drift adds next to nothing. The timer ends when the view
-closes or motion is reduced.
+`drift_later` wakes the backdrop's part every `DRIFTS_EVERY` (50 ms) to draw it
+(`Parts::the_backdrop_drifted`), the stage's part kept cached (`ui.md`'s *The listening view*): a
+glow moves a few pixels a step, which a blur hundreds of pixels wide does not show as a step, and a
+paused view redraws twenty times a second rather than at the display's rate. When the drift woke the
+root, which drew the whole stage, the open view took about 5.5 % of one core paused on a Ryzen 7 7700
+at 1600×900; with the stage cached it takes about 1.7 % paused at 1600×1000 (0.1 % with motion
+reduced). The timer ends when the view closes or motion is reduced.
 
 ## Reduced motion
 

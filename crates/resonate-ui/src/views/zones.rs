@@ -465,7 +465,9 @@ impl RootView {
         self.follow_the_playing_row(&player, cx);
         self.look_for_lyrics(cx);
         match player.read(cx).moved() {
-            Moved::Clock if self.listening_view.read(cx).is_open() => cx.notify(),
+            Moved::Clock if self.listening_view.read(cx).is_open() => {
+                self.parts.the_stage_moved(cx)
+            }
             Moved::Clock => self
                 .parts
                 .the_clock_moved(self.pane.follows_the_clock(), cx),

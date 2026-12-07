@@ -1,6 +1,7 @@
 use std::{
     iter,
     num::NonZeroUsize,
+    rc::Rc,
     sync::{Arc, LazyLock},
     time::Instant,
 };
@@ -368,6 +369,7 @@ pub(crate) struct ListeningView {
     drifting: Option<Task<()>>,
     drifting_since: Option<Instant>,
     sampling: Option<Magnified>,
+    inked: Option<Inks>,
     sampled: Recent<Magnified, Option<Backdrop>>,
     backdrops: Handover<Option<Magnified>, Backdrop>,
     covers: Handover<Option<Magnified>, Option<Picture>>,
@@ -385,6 +387,7 @@ impl Default for ListeningView {
             drifting: None,
             drifting_since: None,
             sampling: None,
+            inked: None,
             sampled: Recent::new(BACKDROPS_KEPT),
             backdrops: Handover::default(),
             covers: Handover::default(),
@@ -570,7 +573,7 @@ impl RootView {
                     let drifts = this.listening_view.read(cx).is_open() && !cx.reduce_motion();
 
                     if drifts {
-                        cx.notify();
+                        this.parts.the_backdrop_drifted(cx);
                     } else {
                         this.listening_view
                             .update(cx, |view, _| view.drifting = None);
@@ -663,42 +666,60 @@ impl RootView {
         )
     }
 
-    pub(crate) fn listening_view_drawn(
+    pub(crate) fn listening_view_drawn(&self) -> AnyElement {
+        div()
+            .id("listening-stage")
+            .debug_selector(|| "listening-stage".to_owned())
+            .regioned(words::listening_view::the_view())
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(px(0.0))
+            .w_full()
+            .overflow_hidden()
+            .bg(rgb(theme::background()))
+            .child(self.parts.backdrop())
+            .child(self.parts.stage())
+            .into_any_element()
+    }
+
+    fn on_stage(&mut self, cx: &mut Context<Self>) -> Option<WhatPlays> {
+        let (state, digest) = {
+            let model = self.player.read(cx);
+            (model.state().clone(), model.digest())
+        };
+
+        if self.shows_nothing(&state, cx) {
+            return None;
+        }
+
+        let playing = self.playing(&state, digest.as_deref(), cx);
+        let drawn = playing
+            .cover
+            .pictured()
+            .and_then(|pictured| self.drawn_cover(pictured, Drawn::OnThePage, cx));
+        Some(WhatPlays { playing, drawn })
+    }
+
+    pub(crate) fn listening_backdrop(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        self.look_for_lyrics(cx);
-
         let viewport = window.viewport_size();
         let now = Instant::now();
         let reduced = cx.reduce_motion();
 
         self.drift_later(reduced, cx);
 
-        let (state, digest) = {
-            let model = self.player.read(cx);
-            (model.state().clone(), model.digest())
-        };
-        let idle = self.shows_nothing(&state, cx);
-
-        let playing = (!idle).then(|| {
-            let playing = self.playing(&state, digest.as_deref(), cx);
-            let drawn = playing
-                .cover
-                .pictured()
-                .and_then(|pictured| self.drawn_cover(pictured, Drawn::OnThePage, cx));
+        let backdrop = self.on_stage(cx).and_then(|WhatPlays { playing, drawn }| {
             let pictureless = playing
                 .cover
                 .pictured()
                 .is_none_or(|pictured| self.is_pictureless(pictured, Drawn::OnThePage, cx));
 
-            let backdrop = self.backdrop_of(drawn.as_ref(), pictureless, cx);
-
-            ((playing, drawn), backdrop)
-        });
-        let (playing, backdrop) = playing.map_or((None, None), |(playing, backdrop)| {
-            (Some(playing), backdrop)
+            self.backdrop_of(drawn.as_ref(), pictureless, cx)
         });
 
         let seconds = self.listening_view.read(cx).drifted_for(now, reduced);
@@ -717,8 +738,52 @@ impl RootView {
         let handing = leaving.is_some();
 
         let inks = Inks::legible_over(&under_the_scrim(shown, leaving));
+        let inked_anew = self
+            .listening_view
+            .update(cx, |view, _| view.inked.replace(inks) != Some(inks));
 
-        let (stage, arrangement) = match playing {
+        if inked_anew {
+            self.parts.the_stage_moved(cx);
+        }
+
+        motion::faded_in(
+            div()
+                .absolute()
+                .inset_0()
+                .when_some(leaving, |backdrops, left| {
+                    backdrops.child(backdrop_drawn(scrimmed(left), viewport, seconds))
+                })
+                .child(handed_over(
+                    backdrop_drawn(scrimmed(shown), viewport, seconds),
+                    ("listening-backdrop", serial),
+                    handing,
+                    motion::arriving_opacity,
+                ))
+                .child(backdrop_grain()),
+            "listening-backdrop-arrives",
+            motion::ARRIVES_OVER,
+        )
+        .into_any_element()
+    }
+
+    pub(crate) fn listening_stage_drawn(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        self.look_for_lyrics(cx);
+
+        let viewport = window.viewport_size();
+        let now = Instant::now();
+
+        let raised = sounds(self.player.read(cx).state().playback);
+        let inks = self
+            .listening_view
+            .read(cx)
+            .inked
+            .unwrap_or_else(Inks::of_the_theme);
+
+        let (stage, arrangement) = match self.on_stage(cx) {
             None => {
                 let stage = kit::empty(
                     Icon::Expand,
@@ -728,57 +793,28 @@ impl RootView {
 
                 (stage, Arrangement::Idle)
             }
-            Some((playing, drawn)) => {
+            Some(WhatPlays { playing, drawn }) => {
                 let on_stage = OnStage {
                     playing: &playing,
                     drawn,
-                    raised: sounds(state.playback),
+                    raised,
                 };
 
                 self.listening_stage(on_stage, viewport, now, inks, cx)
             }
         };
 
-        div()
-            .id("listening-stage")
-            .debug_selector(|| "listening-stage".to_owned())
-            .regioned(words::listening_view::the_view())
-            .relative()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h(px(0.0))
-            .w_full()
-            .overflow_hidden()
-            .bg(rgb(theme::background()))
-            .child(motion::faded_in(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .when_some(leaving, |backdrops, left| {
-                        backdrops.child(backdrop_drawn(scrimmed(left), viewport, seconds))
-                    })
-                    .child(handed_over(
-                        backdrop_drawn(scrimmed(shown), viewport, seconds),
-                        ("listening-backdrop", serial),
-                        handing,
-                        motion::arriving_opacity,
-                    ))
-                    .child(backdrop_grain()),
-                "listening-backdrop-arrives",
-                motion::ARRIVES_OVER,
-            ))
-            .child(motion::lifted_in(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h(px(0.0))
-                    .w_full()
-                    .child(stage),
-                arrangement.arrives_as(),
-            ))
-            .into_any_element()
+        motion::lifted_in(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h(px(0.0))
+                .w_full()
+                .child(stage),
+            arrangement.arrives_as(),
+        )
+        .into_any_element()
     }
 
     fn listening_stage(
@@ -999,6 +1035,11 @@ impl RootView {
                 motion::arriving_opacity,
             ))
     }
+}
+
+struct WhatPlays {
+    playing: Rc<Playing>,
+    drawn: Option<(Picture, Magnified)>,
 }
 
 struct OnStage<'a> {

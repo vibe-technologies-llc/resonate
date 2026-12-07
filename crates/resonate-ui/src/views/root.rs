@@ -921,9 +921,7 @@ impl Render for RootView {
                     this.dragged_over(&paths, cx);
                 },
             ))
-            .when(listening, |app| {
-                app.child(self.listening_view_drawn(window, cx))
-            })
+            .when(listening, |app| app.child(self.listening_view_drawn()))
             .when(!listening, |app| {
                 app.child(self.parts.header())
                     .child(

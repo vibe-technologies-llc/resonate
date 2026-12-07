@@ -998,9 +998,18 @@ so `editing` sees it.
   - **The window goes full screen with it and leaves only what it entered**: the render reconciles
     (`settle_the_screen`), so open and close need no window; a window already full screen when the
     view opened stays so when it closes.
-  - **While open the clock notifies the root** (`Moved::Clock`) and the grain is every poll, the
-    stage being drawn by the root rather than a part; the drift asks no more than that
-    (`motion.md`'s *The listening view*).
+  - **The view is two cached parts, so neither the clock nor the drift rebuilds it whole.** The root
+    draws only the frame (`listening_view_drawn`); `Region::Backdrop` draws the backdrop
+    (`listening_backdrop`, which also hands the backdrop over and keeps the inks it chose in
+    `ListeningView::inked`, notifying the stage when they change) and `Region::Stage` the cover,
+    words, controls and lyric card (`listening_stage_drawn`, reading those inks), the backdrop
+    first so a song change reaches both in one frame. A moving clock (`Moved::Clock`) notifies the
+    stage alone (`Parts::the_stage_moved`), the drift the backdrop alone
+    (`Parts::the_backdrop_drifted`), and anything else the root, which every part observes. The
+    clock's grain is the seek rail's step, as in the bar, but every poll while the song has synced
+    lyrics, so the card lights each line on time. Measured at 1600×1000 on a Ryzen with a 96 kHz
+    song and no lyrics: 3.8 % of a core playing when the root drew the stage every poll, 2.4 %
+    now (`motion.md`'s *The listening view*).
   - **An album plays through as one piece while the view is open.** The queue of the zone shown is
     an album when it holds two to 200 rows (`ROWS_OF_AN_ALBUM_AT_LEAST`, `ROWS_OF_AN_ALBUM_AT_MOST`)
     and every row is in the catalog with one `album_id` (`one_album`, read again only when the
@@ -1973,9 +1982,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   counted and a listen time kept (`picture_or_trouble`, `tell_of_listen_time`).
 - **No device name in the playback bar** (the sink description pushed the album title off). The
   inspector's OUTPUT stage names the device; the signal path's hint says *Playing through …*.
-- **Thin root over four cached regions: a moving clock redraws only the playback bar.** gpui re-runs the
+- **Thin root over cached regions: a moving clock redraws only the playback bar.** gpui re-runs the
   root view each frame, reusing layout/paint only for a child drawn as a *cached* `AnyView` nothing
-  notified. `views/part.rs`: a `Part` per region (header, sidebar, pane, bar) renders
+  notified. `views/part.rs`: a `Part` per region (header, sidebar, pane, bar, and the listening
+  view's backdrop and stage, *The listening view* above) renders
   `RootView::region` via a weak handle (panes stay `RootView` methods, listeners bind to the root);
   `RootView::render` = shell (actions, overlays, menus, toasts). Each `Part` observes the root; a
   hover/scroll/frame asked inside a region notifies it alone. **A pane's own pulse redraws the pane
@@ -1996,9 +2006,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   - `PlayerModel::refresh` reports a poll as `Moved`: `Clock` if only position and sink latency changed
     (`held_still`, `Grain::shows`), else `More`. `More` notifies the root; `Clock` →
     `Parts::the_clock_moved` (bar, plus pane where `Pane::follows_the_clock`: inspector latency,
-    analysis playhead), or the root while the listening view is open.
+    analysis playhead), or `Parts::the_stage_moved` while the listening view is open.
   - **`Grain`** (`EveryPoll`|`Stepped`) = how often the clock moves, told by the render to the model.
-    Every poll: visualiser, listening view, held seek thumb. Else one physical device pixel of the
+    Every poll: visualiser, the listening view while the song has synced lyrics (its card lights
+    each line on time), held seek thumb. Else one physical device pixel of the
     seek rail (`STEPS_PER_PIXEL`, 1.0, since the rail passes width scaled by display scale factor),
     never coarser than `CLOCK_STEP` (1 s), so `Listening`/`Keeping` never see a
     step near the `A_SEEK` they read as a seek. A synced lyric set asks a frame at display rate while

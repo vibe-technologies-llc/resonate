@@ -14,6 +14,8 @@ pub(crate) enum Region {
     Sidebar,
     Pane,
     Transport,
+    Backdrop,
+    Stage,
 }
 
 impl Region {
@@ -27,13 +29,17 @@ impl Region {
                 .flex_none()
                 .w_full()
                 .h(px(theme::transport_height() + TRANSPORT_RULE)),
+            Self::Backdrop => style.absolute().inset_0(),
+            Self::Stage => style.flex_1().min_h(px(0.0)).w_full(),
         }
     }
 
     fn holding(self, drawn: AnyElement) -> AnyElement {
         let holder = div().size_full();
         match self {
-            Self::Header | Self::Transport | Self::Pane => holder.flex().flex_col(),
+            Self::Header | Self::Transport | Self::Pane | Self::Backdrop | Self::Stage => {
+                holder.flex().flex_col()
+            }
             Self::Sidebar => holder.flex_in_reading_order(),
         }
         .child(drawn)
@@ -65,6 +71,8 @@ pub(crate) struct Parts {
     sidebar: Entity<Part>,
     pane: Entity<Part>,
     transport: Entity<Part>,
+    backdrop: Entity<Part>,
+    stage: Entity<Part>,
 }
 
 impl Parts {
@@ -84,6 +92,8 @@ impl Parts {
             sidebar: part(Region::Sidebar),
             pane: part(Region::Pane),
             transport: part(Region::Transport),
+            backdrop: part(Region::Backdrop),
+            stage: part(Region::Stage),
         }
     }
 
@@ -103,6 +113,14 @@ impl Parts {
         cached(&self.transport, Region::Transport)
     }
 
+    pub(crate) fn backdrop(&self) -> impl IntoElement {
+        cached(&self.backdrop, Region::Backdrop)
+    }
+
+    pub(crate) fn stage(&self) -> impl IntoElement {
+        cached(&self.stage, Region::Stage)
+    }
+
     #[cfg(test)]
     pub(crate) fn each(&self) -> [(Region, Entity<Part>); 4] {
         [
@@ -115,6 +133,14 @@ impl Parts {
 
     pub(crate) fn the_pane_moved(&self, cx: &mut Context<RootView>) {
         self.pane.update(cx, |_, cx| cx.notify());
+    }
+
+    pub(crate) fn the_backdrop_drifted(&self, cx: &mut Context<RootView>) {
+        self.backdrop.update(cx, |_, cx| cx.notify());
+    }
+
+    pub(crate) fn the_stage_moved(&self, cx: &mut Context<RootView>) {
+        self.stage.update(cx, |_, cx| cx.notify());
     }
 
     pub(crate) fn the_clock_moved(&self, pane_follows: bool, cx: &mut Context<RootView>) {
