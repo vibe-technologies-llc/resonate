@@ -76,9 +76,9 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   manifest's own permissions have never been in the path
 
 ## Mobile catalog
-- [S · 0.21.1] The look for new releases is proved on iOS by the host alone (`NewReleasesTests`):
+- [S · 0.22.1] The look for new releases is proved on iOS by the host alone (`NewReleasesTests`):
   neither the *New releases* shelf on Home nor the notice a release raises has been seen on an iPhone
-- [S · 0.21.1] Wrapped recalled in December is proved on the host alone (the boundary's tests,
+- [S · 0.22.1] Wrapped recalled in December is proved on the host alone (the boundary's tests,
   `WrappedRemindersTest`, `WrappedReminderTests`): neither Android's snackbar nor the iPhone's status
   offer has been seen on a device, nor the deck either one opens over the screen standing
 
