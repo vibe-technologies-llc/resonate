@@ -35,9 +35,20 @@ class NewReleasesTest {
     }
 
     @Test
-    fun aLookIsAskedAgainAnHourAfterItRanAndSoonAfterOneThatCouldNotRun() {
-        assertEquals(NewReleases.LOOKED_AT_EVERY_MS, NewReleases.waitAfter(looked = true))
-        assertEquals(NewReleases.FIRST_LOOK_MS, NewReleases.waitAfter(looked = false))
+    fun aFirstLookWaitsTwoMinutesAndLaterLooksWaitAnHourFromTheLast() {
+        assertEquals(NewReleases.FIRST_LOOK_MS, NewReleases.waitUntil(lookedAtMs = null, nowMs = 1_000L))
+        assertEquals(
+            NewReleases.LOOKED_AT_EVERY_MS,
+            NewReleases.waitUntil(lookedAtMs = 10_000L, nowMs = 10_000L),
+        )
+        assertEquals(
+            NewReleases.LOOKED_AT_EVERY_MS - 15_000L,
+            NewReleases.waitUntil(lookedAtMs = 10_000L, nowMs = 25_000L),
+        )
+        assertEquals(
+            0L,
+            NewReleases.waitUntil(lookedAtMs = 10_000L, nowMs = 10_000L + NewReleases.LOOKED_AT_EVERY_MS + 5_000L),
+        )
     }
 
     @Test

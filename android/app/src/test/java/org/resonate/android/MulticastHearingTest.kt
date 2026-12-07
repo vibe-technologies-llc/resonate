@@ -70,4 +70,28 @@ class MulticastHearingTest {
 
         assertFalse(lock.isHeld)
     }
+
+    @Test
+    fun stayingSilentDoesNotAskForTheLockOrReportAChange() {
+        var lookedUp = 0
+        val quiet =
+            MulticastHearing<Any> {
+                lookedUp++
+                lock
+            }
+        val engine = Any()
+
+        assertFalse(quiet.needsChange(false))
+        assertFalse(quiet.needsChange(true))
+
+        quiet.begin(engine)
+
+        assertFalse(quiet.needsChange(false))
+        assertTrue(quiet.needsChange(true))
+
+        quiet.hear(engine, false)
+        quiet.stop()
+
+        assertEquals(0, lookedUp)
+    }
 }

@@ -548,22 +548,35 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     private suspend fun keepLinkedPlaylistsInStep() {
-        delay(LINKED_PLAYLISTS_FIRST_LOOK_MS)
-        while (currentCoroutineContext().isActive) {
-            if (foreground && online.value) {
-                inStepQuietly { native ->
-                    native.profilesDueARefresh().forEach { link ->
-                        inStepQuietly { follow(it, link, keptInStep = true, asked = false) }
+        var lookedAtMs: Long? = null
+        combine(shown, online) { visible, isOnline -> visible && isOnline }
+            .distinctUntilChanged()
+            .collectLatest { allowed ->
+                if (!allowed) return@collectLatest
+                while (currentCoroutineContext().isActive) {
+                    val wait =
+                        when (val last = lookedAtMs) {
+                            null -> LINKED_PLAYLISTS_FIRST_LOOK_MS
+                            else ->
+                                (LINKED_PLAYLISTS_LOOKED_AT_EVERY_MS -
+                                        (SystemClock.elapsedRealtime() - last))
+                                    .coerceAtLeast(0L)
+                        }
+                    if (wait > 0L) delay(wait)
+                    if (!foreground || !online.value) break
+                    inStepQuietly { native ->
+                        native.profilesDueARefresh().forEach { link ->
+                            inStepQuietly { follow(it, link, keptInStep = true, asked = false) }
+                        }
                     }
-                }
-                inStepQuietly { native ->
-                    native.playlistsDueARefresh().forEach { id ->
-                        inStepQuietly { refreshLinked(it, id, asked = false) }
+                    inStepQuietly { native ->
+                        native.playlistsDueARefresh().forEach { id ->
+                            inStepQuietly { refreshLinked(it, id, asked = false) }
+                        }
                     }
+                    lookedAtMs = SystemClock.elapsedRealtime()
                 }
             }
-            delay(LINKED_PLAYLISTS_LOOKED_AT_EVERY_MS)
-        }
     }
 
     private suspend fun inStepQuietly(action: suspend (MobilePlayer) -> Unit) {
@@ -997,6 +1010,10 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     private fun updateSyncMulticast() {
+        val wanted =
+            syncStatus.value?.standing?.runs == true &&
+                (foreground || backgroundSyncs.get() > 0 || transferring.value)
+        if (!beaconsHeard.needsChange(wanted)) return
         work { native ->
             val heard =
                 syncStatus.value?.standing?.runs == true &&

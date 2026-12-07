@@ -1044,7 +1044,7 @@ refresh per playlist at a time (`claimRefresh`), reads the playlists and the ope
 when something moved and says it (`LinkedPlaylistWords.refreshed`: added, taken out, saved for later).
 While the Activity is visible and online is on, `keepLinkedPlaylistsInStep` looks a minute after
 start and then every ten minutes at `playlists_due_a_refresh` (six hours since the last read) and
-refreshes each; a quiet refresh says nothing, a moved one is a finding (`tellFinding`), and a failure
+refreshes each, resting without a timer whenever the app leaves the foreground or goes offline; a quiet refresh says nothing, a moved one is a finding (`tellFinding`), and a failure
 is said once per distinct message (`LinkedPlaylistWordsTest`).
 **A public profile is followed the same way** (`profile_links.rs`). Where `profile_link_service` names
 the pasted text's service (a Deezer profile), Search shows a profile card in place of the empty
@@ -1865,11 +1865,11 @@ the row and asks nothing more. iOS reaches the same call and shows nothing yet.
 
 **The phone looks for what the held artists have newly released** (`NewReleases.kt`, over
 `mobile.md`'s *New releases*). `NewReleasesLook`, begun with the rest of `LibraryFeatures` once the
-engine opens, waits `FIRST_LOOK_MS` (two minutes) and then, while the look is chosen, online is on
-and the app is in front (`NewReleases.mayLook`), calls `look_for_new_releases` until it answers a
-`stopped` (`NewReleases.goesOn`), each call holding the engine only for itself, and looks again
-`LOOKED_AT_EVERY_MS` (an hour) later, or two minutes later where it could not look
-(`NewReleases.waitAfter`). After a look it reads `new_releases_untold`, raises one notification a
+engine opens, rests without a timer whenever the look is off, offline or in the background, and
+while `NewReleases.mayLook` holds waits `FIRST_LOOK_MS` (two minutes) for its first look and then
+`LOOKED_AT_EVERY_MS` (an hour) from the last (`NewReleases.waitUntil`), calling
+`look_for_new_releases` until it answers a `stopped` (`NewReleases.goesOn`), each call holding the
+engine only for itself. After a look it reads `new_releases_untold`, raises one notification a
 release on the `new-releases` channel (*New from* the artist, the title, kind and day; tagged by
 the release group, so wanting or dismissing it takes the notification down), or one in-app notice
 counting them where notifications are not allowed, and marks them told. The switch is Library

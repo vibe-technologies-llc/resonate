@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.resonate.android.R
 import org.resonate.android.WrappedReminders
@@ -28,6 +29,9 @@ fun WrappedReminded(snackbar: SnackbarHostState) {
         delay(WrappedReminders.REMINDED_AFTER_MS)
         val year = reminder.due() ?: return@LaunchedEffect
         while (true) {
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+            }
             val quiet =
                 WrappedReminders.quiet(
                     resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),

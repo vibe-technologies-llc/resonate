@@ -129,7 +129,7 @@ class ArtworkEnrichment(
     fun playing(id: ULong?) {
         if (id == sought) return
         sought = id
-        if (id != null && status.value?.running == true) {
+        if (id != null && foreground && !pausedByBackground && status.value?.running == true) {
             work { native -> native.seekEnrichment(id) }
         }
     }

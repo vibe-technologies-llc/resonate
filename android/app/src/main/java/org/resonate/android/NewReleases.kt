@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.resonate.android.Bidi
@@ -37,7 +41,9 @@ object NewReleases {
 
     fun goesOn(looked: NewReleasesLooked): Boolean = looked.stopped == null
 
-    fun waitAfter(looked: Boolean): Long = if (looked) LOOKED_AT_EVERY_MS else FIRST_LOOK_MS
+    fun waitUntil(lookedAtMs: Long?, nowMs: Long): Long =
+        if (lookedAtMs == null) FIRST_LOOK_MS
+        else (LOOKED_AT_EVERY_MS - (nowMs - lookedAtMs)).coerceAtLeast(0L)
 
     fun detailLinesAt(fontScale: Float): Int = maxOf(titleLinesAt(fontScale), DETAIL_LINES)
 
@@ -65,6 +71,7 @@ class NewReleasesLook(
 ) {
     private val mutableChosen = MutableStateFlow(settings.getBoolean(NewReleases.KEY, true))
     private val mutableFound = MutableStateFlow<List<NewReleaseFound>>(emptyList())
+    private var lookedAtMs: Long? = null
     private var looking: Job? = null
 
     val chosen: StateFlow<Boolean> = mutableChosen.asStateFlow()
@@ -100,13 +107,20 @@ class NewReleasesLook(
     private fun mayLook(): Boolean = NewReleases.mayLook(chosen.value, online.value, shown.value)
 
     private suspend fun lookNowAndThen() {
-        var wait = NewReleases.FIRST_LOOK_MS
-        while (currentCoroutineContext().isActive) {
-            delay(wait)
-            val looked = mayLook()
-            if (looked) quietly { lookNow() }
-            wait = NewReleases.waitAfter(looked)
-        }
+        combine(mutableChosen, online, shown) { chosen, isOnline, visible ->
+                NewReleases.mayLook(chosen, isOnline, visible)
+            }
+            .distinctUntilChanged()
+            .collectLatest { allowed ->
+                if (!allowed) return@collectLatest
+                while (currentCoroutineContext().isActive) {
+                    val wait = NewReleases.waitUntil(lookedAtMs, SystemClock.elapsedRealtime())
+                    if (wait > 0L) delay(wait)
+                    if (!mayLook()) break
+                    quietly { lookNow() }
+                    lookedAtMs = SystemClock.elapsedRealtime()
+                }
+            }
     }
 
     private suspend fun lookNow() {

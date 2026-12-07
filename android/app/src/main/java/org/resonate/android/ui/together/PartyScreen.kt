@@ -53,6 +53,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import org.resonate.android.R
 import org.resonate.android.TogetherWords
@@ -81,10 +84,17 @@ class PartyViewModel(private val resonate: Resonate) : ViewModel() {
     val party = together.party
 
     suspend fun follow() {
-        while (currentCoroutineContext().isActive) {
-            resonate.read { together.readParty() }
-            delay(PARTY_READ_EVERY_MS)
-        }
+        resonate.read { together.readParty() }
+        party
+            .map { it != null }
+            .distinctUntilChanged()
+            .collectLatest { active ->
+                if (!active) return@collectLatest
+                while (currentCoroutineContext().isActive) {
+                    delay(PARTY_READ_EVERY_MS)
+                    resonate.read { together.readParty() }
+                }
+            }
     }
 }
 
