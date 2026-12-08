@@ -1594,18 +1594,21 @@ fn speed_candidates(speed: SpeedState) -> impl Iterator<Item = Candidate> {
     let paces = [
         (
             Pace::Faster,
+            Icon::SpeedFaster,
             words::command_palette::cmd_faster(),
             CommandKey::Faster,
             chosen != Speed::FASTEST,
         ),
         (
             Pace::Slower,
+            Icon::SpeedSlower,
             words::command_palette::cmd_slower(),
             CommandKey::Slower,
             chosen != Speed::SLOWEST,
         ),
         (
             Pace::Normal,
+            Icon::Speed,
             words::command_palette::cmd_normal_speed(),
             CommandKey::NormalSpeed,
             !chosen.is_normal(),
@@ -1614,10 +1617,10 @@ fn speed_candidates(speed: SpeedState) -> impl Iterator<Item = Candidate> {
 
     paces
         .into_iter()
-        .filter(move |(_, _, _, moves)| *moves && !held)
-        .map(move |(pace, title, key, _)| Candidate {
+        .filter(move |(_, _, _, _, moves)| *moves && !held)
+        .map(move |(pace, icon, title, key, _)| Candidate {
             section: SectionKind::Playback,
-            leading: Leading::Icon(Icon::Speed),
+            leading: Leading::Icon(icon),
             title: SharedString::new_static(title),
             subtitle: None,
             keywords: words::command_palette::kw_speed().to_owned(),

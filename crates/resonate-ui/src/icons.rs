@@ -1,6 +1,7 @@
-use std::{borrow::Cow, sync::LazyLock};
+use std::{borrow::Cow, cmp::Ordering, sync::LazyLock};
 
 use gpui::{AssetSource, Result, SharedString, Svg, prelude::*, rgb, svg};
+use resonate_core::Speed;
 
 use crate::{theme, views::kit};
 
@@ -109,6 +110,8 @@ icons! {
     RepeatTrack => "repeat-track",
     Sleep => "sleep",
     Speed => "speed",
+    SpeedSlower => "speed-slower",
+    SpeedFaster => "speed-faster",
     Equaliser => "equaliser",
     Albums => "albums",
     Artists => "artists",
@@ -193,6 +196,14 @@ icons! {
 }
 
 impl Icon {
+    pub(crate) fn for_speed(speed: Speed) -> Self {
+        match speed.cmp(&Speed::NORMAL) {
+            Ordering::Less => Self::SpeedSlower,
+            Ordering::Equal => Self::Speed,
+            Ordering::Greater => Self::SpeedFaster,
+        }
+    }
+
     const fn points_along_the_line(self) -> bool {
         matches!(
             self,
@@ -263,6 +274,15 @@ pub(crate) fn lit_on_hover(icon: Svg, group: &'static str) -> Svg {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_speed_gauge_leans_left_when_slower_and_right_when_faster() {
+        assert_eq!(Icon::for_speed(Speed::SLOWEST), Icon::SpeedSlower);
+        assert_eq!(Icon::for_speed(Speed::NORMAL.slower()), Icon::SpeedSlower);
+        assert_eq!(Icon::for_speed(Speed::NORMAL), Icon::Speed);
+        assert_eq!(Icon::for_speed(Speed::NORMAL.faster()), Icon::SpeedFaster);
+        assert_eq!(Icon::for_speed(Speed::FASTEST), Icon::SpeedFaster);
+    }
 
     #[test]
     fn every_icon_is_embedded_under_the_path_it_is_drawn_from() {

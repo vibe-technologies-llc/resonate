@@ -572,7 +572,11 @@ impl RootView {
             .min_w(px(theme::toggle_control()))
             .px_2()
             .rounded_md()
-            .child(lit(Icon::Speed, colour, paced && !speed.held))
+            .child(lit(
+                Icon::for_speed(chosen.speed),
+                colour,
+                paced && !speed.held,
+            ))
             .when(paced, |button| {
                 button.child(
                     kit::figure(format::speed(chosen.speed))
