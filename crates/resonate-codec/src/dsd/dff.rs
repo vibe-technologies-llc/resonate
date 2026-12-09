@@ -7,7 +7,7 @@ use crate::{
     Error, Result,
     dsd::{
         BitOrder, Compressed, Container, DsdChunk, Edited, Interleave, Layout, MAX_DSD_CHANNELS,
-        Placed, dst, in_order, placed, rate::DsdRate,
+        Placed, TagRoom, dst, in_order, placed, rate::DsdRate,
     },
     prescan::read_exact,
     source::MediaStream,
@@ -120,6 +120,43 @@ pub(crate) fn read(bytes: &mut dyn MediaStream, location: &MediaLocation) -> Res
         metadata_at: found.metadata_at,
         edited: found.edited,
         packed: None,
+    })
+}
+
+pub(crate) fn tag_room(bytes: &mut dyn MediaStream, location: &MediaLocation) -> Result<TagRoom> {
+    bytes.seek(SeekFrom::Start(0)).map_err(|source| Error::Io {
+        location: location.clone(),
+        source,
+    })?;
+
+    let head = read_exact::<16, _>(bytes).ok_or_else(|| missing(location, DsdChunk::Format))?;
+
+    if !head.starts_with(b"FRM8") || head.get(12..16) != Some(b"DSD ".as_slice()) {
+        return Err(missing(location, DsdChunk::Format));
+    }
+
+    let ends = FORM_HEADER_BYTES.saturating_add(u64::from_be_bytes(take8(&head, 4)));
+
+    let mut held_to = FORM_HEADER_BYTES + FORM_TYPE_BYTES;
+
+    let mut at = held_to;
+
+    for _ in 0..MAX_CHUNKS {
+        if at >= ends {
+            break;
+        }
+
+        let Some((_, size)) = header(bytes, at) else {
+            break;
+        };
+        let body = at + CHUNK_HEADER_BYTES;
+
+        held_to = held_to.max(body.saturating_add(size));
+        at = body.saturating_add(size).saturating_add(size % 2);
+    }
+    Ok(TagRoom {
+        lands_at: ends,
+        held_to,
     })
 }
 

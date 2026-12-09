@@ -138,6 +138,7 @@ impl Failure {
             | Codec::ResetRequired { .. }
             | Codec::Unwritable { .. }
             | Codec::Id3ChunkTooLarge { .. }
+            | Codec::TagWouldLandInside { .. }
             | Codec::TagsUnread { .. }
             | Codec::TagsUnwritten { .. }
             | Codec::ChangedWhileWritten { .. }

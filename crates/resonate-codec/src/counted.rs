@@ -4,11 +4,12 @@ use lofty::{
     aac::AacFile,
     ape::{ApeFile, ApeItem, ApeTag},
     config::{ParseOptions, WriteOptions},
+    dsf::DsfFile,
     error::{FileEncodingError, FileParseError},
     file::{AudioFile, FileType},
     flac::FlacFile,
     id3::v2::{Id3v2Tag, Id3v2Version},
-    iff::{aiff::AiffFile, wav::WavFile},
+    iff::{aiff::AiffFile, dff::DffFile, wav::WavFile},
     io::FileLike,
     mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4File},
     mpeg::MpegFile,
@@ -105,6 +106,14 @@ impl Counted {
                 .id3v2()
                 .cloned()
                 .map(Self::Framed),
+            FileType::Dsf => DsfFile::read_from(file, options)?
+                .id3v2()
+                .cloned()
+                .map(Self::Framed),
+            FileType::Dff => DffFile::read_from(file, options)?
+                .id3v2()
+                .cloned()
+                .map(Self::Framed),
             _ => None,
         })
     }
@@ -112,7 +121,12 @@ impl Counted {
     pub(crate) fn holds_id3v2_3(file: &mut File, kind: FileType) -> bool {
         let framed = matches!(
             kind,
-            FileType::Mpeg | FileType::Aac | FileType::Aiff | FileType::Wav
+            FileType::Mpeg
+                | FileType::Aac
+                | FileType::Aiff
+                | FileType::Wav
+                | FileType::Dsf
+                | FileType::Dff
         );
         framed
             && matches!(

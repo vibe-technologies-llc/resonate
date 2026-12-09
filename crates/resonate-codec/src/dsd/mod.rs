@@ -1,6 +1,6 @@
-mod dff;
+pub(crate) mod dff;
 mod dop;
-mod dsf;
+pub(crate) mod dsf;
 mod dst;
 mod pcm;
 mod rate;
@@ -65,6 +65,12 @@ pub(crate) struct Layout {
     pub(crate) metadata_at: Option<u64>,
     pub(crate) edited: Edited,
     pub(crate) packed: Option<Compressed>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TagRoom {
+    pub(crate) lands_at: u64,
+    pub(crate) held_to: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

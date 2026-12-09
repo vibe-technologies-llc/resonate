@@ -366,7 +366,9 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   hole that error: the vault calls it on what it keeps, so a damaged source is refused
   `NotValidated`.
 - **A DSD file's tags are read whole** (ID3 to its declared length up to `MAX_METADATA_BYTES`: a flat
-  cut made symphonia refuse a tag with a large cover; DSDIFF `DIIN` fills only what ID3 left empty).
+  cut made symphonia refuse a tag with a large cover; DSDIFF `DIIN` fills only what ID3 left empty;
+  a DSDIFF's last `ID3 ` chunk is the one read). The tag writer writes both containers' ID3 tag and
+  leaves `DIIN` but for a field taken away (`library.md`).
   **Channels are placed where the file says, never by count** (DSF `fmt ` channel type, DSDIFF
   `CHNL` ids; `dsd::placed`; disagreement gives an unnamed layout by count). **DSF bit-reverses, DFF
   does not** (DSF `fmt ` `1` = LSB-first, `8` = MSB-first; wrong order is distorted music, not an

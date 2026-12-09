@@ -32,6 +32,7 @@ use resonate_core::{
 use crate::{
     CoverArt, Error, Picturing, Result, TagSet,
     counted::{Counted, counts},
+    dsd,
     insert::{Fallocate, Shifting, lengthened},
     journal::{
         Torn, Unsettled, WholeCopy, mend_what_a_dead_writer_left, mend_what_was_left_in,
@@ -603,7 +604,28 @@ fn held_by_an_id3_chunk(bytes: u64, location: &MediaLocation) -> Result<()> {
 }
 
 const fn chunks_its_id3(kind: FileType) -> bool {
-    matches!(kind, FileType::Wav | FileType::Aiff)
+    matches!(
+        kind,
+        FileType::Wav | FileType::Aiff | FileType::Dsf | FileType::Dff
+    )
+}
+
+fn lands_clear_of_the_sound(kind: FileType, file: File, location: &MediaLocation) -> Result<()> {
+    let mut stream = Reading::new(file);
+
+    let room = match kind {
+        FileType::Dsf => dsd::dsf::tag_room(&mut stream, location)?,
+        FileType::Dff => dsd::dff::tag_room(&mut stream, location)?,
+        _ => return Ok(()),
+    };
+    match room.lands_at < room.held_to {
+        true => Err(Error::TagWouldLandInside {
+            location: location.clone(),
+            at: room.lands_at,
+            held_to: room.held_to,
+        }),
+        false => Ok(()),
+    }
 }
 
 fn tag_in_front_of_a_riff(path: &Path) -> io::Result<Option<u64>> {
@@ -798,6 +820,9 @@ impl FileTags {
         let mut tagged = opened_in(read_of(staged, path, location)?, location)?;
 
         let kind = tagged.file_type();
+
+        lands_clear_of_the_sound(kind, read_of(staged, path, location)?, location)?;
+
         let options = WriteOptions::default().use_id3v23(Counted::holds_id3v2_3(
             &mut read_of(staged, path, location)?,
             kind,
@@ -2088,6 +2113,8 @@ const fn read_back_here(kind: FileType) -> bool {
         FileType::Aac
             | FileType::Aiff
             | FileType::Ape
+            | FileType::Dff
+            | FileType::Dsf
             | FileType::Flac
             | FileType::Mp4
             | FileType::Mpeg
@@ -2178,7 +2205,7 @@ mod tests {
     use crate::{
         ImageFormat, Pictured,
         insert::{Copying, Refusing},
-        journal::{WHOLE_SUFFIX, recorded_against},
+        journal::{Change, Undo, WHOLE_SUFFIX, recorded_against},
         left_alone::left_long_ago,
         riff,
     };
@@ -4012,6 +4039,8 @@ mod tests {
             ("slow water.wav", wave()),
             ("slow water.mp3", mp3()),
             ("slow water.opus", opus()),
+            ("slow water.dsf", dsf()),
+            ("slow water.dff", dsdiff()),
         ] {
             let location = folder.holding(name, &bytes);
 
@@ -4157,6 +4186,8 @@ mod tests {
             ("slow water.flac", flac()),
             ("slow water.aiff", aiff()),
             ("slow water.wav", wave()),
+            ("slow water.dsf", dsf()),
+            ("slow water.dff", dsdiff()),
         ] {
             let location = folder.holding(name, &bytes);
 
@@ -4249,6 +4280,8 @@ mod tests {
             ("slow water.flac", flac()),
             ("slow water.aiff", aiff()),
             ("slow water.wav", wave()),
+            ("slow water.dsf", dsf()),
+            ("slow water.dff", dsdiff()),
         ] {
             let location = folder.holding(name, &bytes);
             let heard = Popularity {
@@ -5293,5 +5326,525 @@ mod tests {
 
         assert_eq!(fs::read(&path).expect("the track"), tagged);
         assert!(!whole.exists(), "the whole copy was left after the mend");
+    }
+
+    const DSD64: u32 = 2_822_400;
+    const DSF_BLOCK: usize = 4_096;
+    const DSF_BLOCKS: usize = 3;
+    const DSF_SOUND_AT: usize = 92;
+    const DSF_DATA_CHUNK_AT: usize = 80;
+    const DSD_LANES: usize = 2;
+    const DSDIFF_SOUND_BYTES: usize = 8_192;
+    const DST_FRAMES: u32 = 2;
+    const DST_FRAMES_A_SECOND: u16 = 75;
+    const DSDIFF_FORM_AT: usize = 16;
+    const DSDIFF_CHUNK_HEADER: usize = 12;
+
+    fn sound(bytes: usize) -> Vec<u8> {
+        (0..bytes).map(|at| (at * 37 % 251) as u8).collect()
+    }
+
+    fn le_u64(bytes: &[u8], at: usize) -> u64 {
+        u64::from_le_bytes(bytes[at..at + 8].try_into().expect("eight bytes"))
+    }
+
+    fn be_u64(bytes: &[u8], at: usize) -> u64 {
+        u64::from_be_bytes(bytes[at..at + 8].try_into().expect("eight bytes"))
+    }
+
+    fn dsf() -> Vec<u8> {
+        let data = sound(DSD_LANES * DSF_BLOCKS * DSF_BLOCK);
+        let samples = (DSF_BLOCKS * DSF_BLOCK * 8) as u64;
+        let total = (DSF_SOUND_AT + data.len()) as u64;
+
+        let mut file = b"DSD ".to_vec();
+
+        file.extend_from_slice(&28_u64.to_le_bytes());
+        file.extend_from_slice(&total.to_le_bytes());
+        file.extend_from_slice(&0_u64.to_le_bytes());
+        file.extend_from_slice(b"fmt ");
+        file.extend_from_slice(&52_u64.to_le_bytes());
+        file.extend_from_slice(&1_u32.to_le_bytes());
+        file.extend_from_slice(&0_u32.to_le_bytes());
+        file.extend_from_slice(&2_u32.to_le_bytes());
+        file.extend_from_slice(&(DSD_LANES as u32).to_le_bytes());
+        file.extend_from_slice(&DSD64.to_le_bytes());
+        file.extend_from_slice(&1_u32.to_le_bytes());
+        file.extend_from_slice(&samples.to_le_bytes());
+        file.extend_from_slice(&(DSF_BLOCK as u32).to_le_bytes());
+        file.extend_from_slice(&0_u32.to_le_bytes());
+        file.extend_from_slice(b"data");
+        file.extend_from_slice(&((data.len() + 12) as u64).to_le_bytes());
+        file.extend_from_slice(&data);
+        file
+    }
+
+    fn dsdiff_chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut held = id.to_vec();
+
+        held.extend_from_slice(&(body.len() as u64).to_be_bytes());
+        held.extend_from_slice(body);
+        if body.len() % 2 == 1 {
+            held.push(0);
+        }
+        held
+    }
+
+    fn dsdiff_of(compression: &[u8; 4], chunks: &[Vec<u8>]) -> Vec<u8> {
+        let mut named = compression.to_vec();
+
+        named.extend_from_slice(&[0, 0]);
+
+        let mut sound = b"SND ".to_vec();
+
+        sound.extend(dsdiff_chunk(b"FS  ", &DSD64.to_be_bytes()));
+        sound.extend(dsdiff_chunk(b"CHNL", b"\x00\x02SLFTSRGT"));
+        sound.extend(dsdiff_chunk(b"CMPR", &named));
+
+        let mut form = b"DSD ".to_vec();
+
+        form.extend(dsdiff_chunk(b"FVER", &[1, 5, 0, 0]));
+        form.extend(dsdiff_chunk(b"PROP", &sound));
+        for chunk in chunks {
+            form.extend_from_slice(chunk);
+        }
+        dsdiff_chunk(b"FRM8", &form)
+    }
+
+    fn dsdiff() -> Vec<u8> {
+        dsdiff_of(
+            b"DSD ",
+            &[dsdiff_chunk(b"DSD ", &sound(DSDIFF_SOUND_BYTES))],
+        )
+    }
+
+    fn dst_dsdiff() -> Vec<u8> {
+        let frame_bytes = (DSD64 / u32::from(DST_FRAMES_A_SECOND) / 8) as usize * DSD_LANES;
+        let raw = sound(frame_bytes * DST_FRAMES as usize);
+
+        let mut counted = DST_FRAMES.to_be_bytes().to_vec();
+
+        counted.extend_from_slice(&DST_FRAMES_A_SECOND.to_be_bytes());
+
+        let mut packed = dsdiff_chunk(b"FRTE", &counted);
+
+        for frame in raw.chunks(frame_bytes) {
+            let mut plain = vec![0_u8];
+
+            plain.extend_from_slice(frame);
+            packed.extend(dsdiff_chunk(b"DSTF", &plain));
+        }
+        dsdiff_of(b"DST ", &[dsdiff_chunk(b"DST ", &packed)])
+    }
+
+    fn edited_master(artist: &str, title: &str) -> Vec<u8> {
+        let counted = |text: &str| {
+            let mut held = (text.len() as u32).to_be_bytes().to_vec();
+
+            held.extend_from_slice(text.as_bytes());
+            held
+        };
+
+        let mut named = dsdiff_chunk(b"DIAR", &counted(artist));
+
+        named.extend(dsdiff_chunk(b"DITI", &counted(title)));
+        dsdiff_chunk(b"DIIN", &named)
+    }
+
+    fn dsdiff_chunks(bytes: &[u8]) -> Vec<([u8; 4], usize, usize)> {
+        let ends = DSDIFF_CHUNK_HEADER + be_u64(bytes, 4) as usize;
+        let mut at = DSDIFF_FORM_AT;
+        let mut chunks = Vec::new();
+
+        while at < ends {
+            let id: [u8; 4] = bytes[at..at + 4].try_into().expect("an id");
+            let size = be_u64(bytes, at + 4) as usize;
+            let body = at + DSDIFF_CHUNK_HEADER;
+
+            chunks.push((id, body, size));
+            at = body + size + size % 2;
+        }
+
+        assert_eq!(at, ends, "a chunk runs past the form");
+        chunks
+    }
+
+    fn sound_in(bytes: &[u8]) -> &[u8] {
+        if bytes.starts_with(b"DSD ") {
+            let declared = le_u64(bytes, DSF_DATA_CHUNK_AT + 4) as usize;
+
+            return &bytes[DSF_SOUND_AT..DSF_DATA_CHUNK_AT + declared];
+        }
+
+        let (_, body, size) = dsdiff_chunks(bytes)
+            .into_iter()
+            .find(|(id, ..)| id == b"DSD " || id == b"DST ")
+            .expect("a sound chunk");
+        &bytes[body..body + size]
+    }
+
+    fn assert_headed_as_it_lies(bytes: &[u8]) {
+        let length = bytes.len() as u64;
+
+        if bytes.starts_with(b"DSD ") {
+            let tag_at = le_u64(bytes, 20);
+            let sound_ends = (DSF_DATA_CHUNK_AT as u64) + le_u64(bytes, DSF_DATA_CHUNK_AT + 4);
+
+            assert_eq!(
+                le_u64(bytes, 12),
+                length,
+                "the total size is not the file's"
+            );
+            assert!(
+                tag_at == 0 || tag_at == sound_ends,
+                "the tag is not where the sound ends"
+            );
+            assert!(tag_at == 0 || bytes[tag_at as usize..].starts_with(b"ID3"));
+
+            return;
+        }
+
+        assert_eq!(
+            be_u64(bytes, 4) + DSDIFF_CHUNK_HEADER as u64,
+            length,
+            "the form is not the file's length"
+        );
+        assert!(
+            dsdiff_chunks(bytes)
+                .iter()
+                .filter(|(id, ..)| id == b"ID3 ")
+                .count()
+                <= 1
+        );
+    }
+
+    #[test]
+    fn every_field_two_artists_and_a_cover_written_into_a_dsd_file_read_back_with_its_sound_whole()
+    {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+        let edits = named_and_identified();
+        let cover = painted(91);
+        let artists = [
+            edited(TagField::Artist, "Ada"),
+            edited(TagField::Artist, "Grace"),
+        ];
+
+        for (name, bytes) in [
+            ("slow water.dsf", dsf()),
+            ("slow water.dff", dsdiff()),
+            ("slow water packed.dff", dst_dsdiff()),
+        ] {
+            let location = folder.holding(name, &bytes);
+            let path = location.as_path().expect("a local file").to_path_buf();
+
+            assert!(tags.writes(&location), "{name} was not offered for writing");
+
+            tags.write(
+                &location,
+                Writing {
+                    picture: Some(&cover),
+                    ..just(&edits)
+                },
+            )
+            .expect(name);
+
+            let read = tags.read(&location, Picturing::Copied).expect(name);
+            let landed = fs::read(&path).expect(name);
+
+            assert_read_back(&read.tags, &edits, &[]);
+
+            assert_eq!(read.picture.into_copied(), Some(cover.clone()), "{name}");
+            assert_eq!(sound_in(&landed), sound_in(&bytes), "{name}");
+
+            assert_headed_as_it_lies(&landed);
+
+            tags.write(&location, just(&artists)).expect(name);
+
+            let again = fs::read(&path).expect(name);
+            let read = tags.read(&location, Picturing::Whether).expect(name).tags;
+
+            assert_eq!(read.artist.as_deref(), Some("Ada; Grace"), "{name}");
+            assert_eq!(read.title.as_deref(), Some("Slow Water"), "{name}");
+            assert_eq!(sound_in(&again), sound_in(&bytes), "{name}");
+
+            assert_headed_as_it_lies(&again);
+
+            assert!(
+                opened(&path, &location).is_ok(),
+                "lofty could not read {name} back"
+            );
+        }
+    }
+
+    #[test]
+    fn a_dsd_files_tag_grows_and_shrinks_where_it_stands_with_its_sound_whole() {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+        let cover = painted(23);
+        let longer = "Slow Water ".repeat(300);
+
+        for (name, bytes) in [("echo.dsf", dsf()), ("echo.dff", dsdiff())] {
+            let location = folder.holding(name, &bytes);
+            let path = location.as_path().expect("a local file").to_path_buf();
+
+            tags.write(&location, just(&[edited(TagField::Title, "Echo")]))
+                .expect(name);
+
+            let small = fs::read(&path).expect(name);
+
+            tags.write(
+                &location,
+                Writing {
+                    picture: Some(&cover),
+                    ..just(&[edited(TagField::Title, &longer)])
+                },
+            )
+            .expect(name);
+
+            let grown = fs::read(&path).expect(name);
+            let read = tags.read(&location, Picturing::Copied).expect(name);
+
+            assert!(grown.len() > small.len(), "{name} did not grow");
+            assert_eq!(read.tags.title.as_deref(), Some(longer.trim()), "{name}");
+            assert_eq!(read.picture.into_copied(), Some(cover.clone()), "{name}");
+            assert_eq!(sound_in(&grown), sound_in(&bytes), "{name}");
+
+            assert_headed_as_it_lies(&grown);
+
+            tags.write(
+                &location,
+                Writing {
+                    unpictured: true,
+                    ..just(&[edited(TagField::Title, "Echo")])
+                },
+            )
+            .expect(name);
+
+            let shrunk = fs::read(&path).expect(name);
+            let read = tags.read(&location, Picturing::Copied).expect(name);
+
+            assert!(shrunk.len() < grown.len(), "{name} did not shrink");
+            assert_eq!(read.tags.title.as_deref(), Some("Echo"), "{name}");
+            assert_eq!(read.picture.into_copied(), None, "{name}");
+            assert_eq!(sound_in(&shrunk), sound_in(&bytes), "{name}");
+
+            assert_headed_as_it_lies(&shrunk);
+        }
+    }
+
+    #[test]
+    fn a_title_edited_in_a_dsdiff_file_its_edited_master_names_reads_back_as_the_edit() {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+        let bytes = dsdiff_of(
+            b"DSD ",
+            &[
+                edited_master("The Master", "Master Take"),
+                dsdiff_chunk(b"DSD ", &sound(DSDIFF_SOUND_BYTES)),
+            ],
+        );
+
+        let location = folder.holding("master.dff", &bytes);
+        let path = location.as_path().expect("a local file").to_path_buf();
+        let standing = tags.read(&location, Picturing::Whether).expect("a DSDIFF");
+
+        assert_eq!(standing.tags.title.as_deref(), Some("Master Take"));
+        assert_eq!(standing.tags.artist.as_deref(), Some("The Master"));
+
+        tags.write(&location, just(&[edited(TagField::Title, "Slow Water")]))
+            .expect("a retitled DSDIFF");
+
+        let retitled = fs::read(&path).expect("the file");
+        let read = tags.read(&location, Picturing::Whether).expect("a DSDIFF");
+
+        assert_eq!(read.tags.title.as_deref(), Some("Slow Water"));
+        assert_eq!(read.tags.artist.as_deref(), Some("The Master"));
+        assert_eq!(sound_in(&retitled), sound_in(&bytes));
+
+        assert_headed_as_it_lies(&retitled);
+
+        tags.write(
+            &location,
+            Writing {
+                taken: &[TagField::Title],
+                ..just(&[])
+            },
+        )
+        .expect("a DSDIFF whose title was taken away");
+
+        let untitled = fs::read(&path).expect("the file");
+        let read = tags.read(&location, Picturing::Whether).expect("a DSDIFF");
+
+        assert_eq!(read.tags.title, None);
+        assert_eq!(read.tags.artist.as_deref(), Some("The Master"));
+        assert_eq!(sound_in(&untitled), sound_in(&bytes));
+
+        assert_headed_as_it_lies(&untitled);
+
+        assert!(opened(&path, &location).is_ok());
+    }
+
+    #[test]
+    fn a_dsd_file_whose_header_would_put_its_tag_inside_what_it_holds_is_refused_and_left_whole() {
+        let folder = Folder::new();
+        let tags = FileTags::default();
+
+        let mut short_of_its_sound = dsf();
+
+        short_of_its_sound[12..20].copy_from_slice(&200_u64.to_le_bytes());
+
+        let mut pointing_into_its_sound = dsf();
+
+        let length = pointing_into_its_sound.len() as u64;
+
+        pointing_into_its_sound[20..28].copy_from_slice(&(length / 2).to_le_bytes());
+
+        let mut overrun = dsdiff_of(
+            b"DSD ",
+            &[
+                dsdiff_chunk(b"DSD ", &sound(DSDIFF_SOUND_BYTES)),
+                dsdiff_chunk(b"MANF", &[7; 100]),
+            ],
+        );
+
+        let shortened = be_u64(&overrun, 4) - 50;
+
+        overrun[4..12].copy_from_slice(&shortened.to_be_bytes());
+
+        for (name, bytes) in [
+            ("short.dsf", short_of_its_sound),
+            ("pointing.dsf", pointing_into_its_sound),
+            ("overrun.dff", overrun),
+        ] {
+            let location = folder.holding(name, &bytes);
+
+            let refused = tags.write(&location, just(&[edited(TagField::Title, "Slow Water")]));
+
+            assert!(
+                matches!(refused, Err(Error::TagWouldLandInside { .. })),
+                "{name}: {refused:?}"
+            );
+            assert_eq!(
+                fs::read(location.as_path().expect("a local file")).expect(name),
+                bytes,
+                "{name}"
+            );
+        }
+
+        assert_eq!(staged_in(&folder), 0, "a copy was left behind");
+    }
+
+    #[test]
+    fn a_picture_that_would_grow_a_dsd_files_tag_past_what_it_is_read_at_is_refused_before_anything_is_staged()
+     {
+        let folder = Folder::new();
+        let picture = CoverArt {
+            format: ImageFormat::Png,
+            bytes: vec![0; usize::try_from(MAX_ID3_CHUNK_BYTES).expect("a picture held in memory")],
+        };
+
+        for (name, bytes) in [("slow water.dsf", dsf()), ("slow water.dff", dsdiff())] {
+            let location = folder.holding(name, &bytes);
+
+            let written = FileTags::default().write(&location, only(&picture));
+
+            assert!(
+                matches!(written, Err(Error::Id3ChunkTooLarge { .. })),
+                "{name}: {written:?}"
+            );
+            assert!(
+                fs::read(location.as_path().expect("a local file")).expect(name) == bytes,
+                "{name} was changed"
+            );
+        }
+
+        assert_eq!(staged_in(&folder), 0, "a copy was left behind");
+    }
+
+    fn pages_changed(stood: &[u8], landed: &[u8]) -> Vec<(u64, Vec<u8>, Vec<u8>)> {
+        let pages = stood.len().max(landed.len()).div_ceil(PAGE);
+
+        (0..pages)
+            .filter_map(|page| {
+                let start = page * PAGE;
+                let before =
+                    stood[start.min(stood.len())..(start + PAGE).min(stood.len())].to_vec();
+                let after =
+                    landed[start.min(landed.len())..(start + PAGE).min(landed.len())].to_vec();
+
+                (before != after).then_some((start as u64, before, after))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_dsd_write_cut_short_where_it_stands_is_rolled_back_by_its_undo_to_the_bytes_it_had() {
+        let tags = FileTags::default();
+        let edits = [
+            edited(TagField::Title, "Slow Water"),
+            edited(TagField::Artist, "Example Band"),
+        ];
+
+        for (name, bytes) in [("torn.dsf", dsf()), ("torn.dff", dsdiff())] {
+            let elsewhere = Folder::new();
+            let reference = elsewhere.holding(name, &bytes);
+
+            tags.write(&reference, just(&edits)).expect(name);
+
+            let tagged =
+                fs::read(reference.as_path().expect("a local file")).expect("the tagged file");
+
+            let folder = Folder::new();
+            let location = folder.holding(name, &bytes);
+            let path = location.as_path().expect("a local file").to_path_buf();
+            let pages = pages_changed(&bytes, &tagged);
+            let changes: Vec<Change<'_>> = pages
+                .iter()
+                .map(|(start, before, after)| Change {
+                    start: *start,
+                    before: before.clone(),
+                    after,
+                })
+                .collect();
+
+            assert!(changes.len() > 1, "{name} changed in one page alone");
+
+            let undo = Undo::kept_beside(&path, bytes.len() as u64, tagged.len() as u64, &changes)
+                .expect("an undo kept beside the track");
+
+            OpenOptions::new()
+                .write(true)
+                .open(&path)
+                .and_then(|track| track.write_all_at(changes[0].after, changes[0].start))
+                .expect("the first page laid");
+            drop(undo);
+
+            let journals = staged_beside(&folder)
+                .into_iter()
+                .filter(|left| *left != path)
+                .collect::<Vec<_>>();
+
+            assert_eq!(journals.len(), 1, "{name}: {journals:?}");
+            assert_ne!(fs::read(&path).expect(name), bytes, "{name} was not torn");
+
+            left_long_ago(&journals[0]);
+            mend_what_a_dead_writer_left(&path);
+
+            assert_eq!(
+                fs::read(&path).expect(name),
+                bytes,
+                "{name} was not rolled back"
+            );
+            assert!(!journals[0].exists(), "the undo of {name} was left");
+
+            tags.write(&location, just(&edits)).expect(name);
+
+            let read = tags.read(&location, Picturing::Whether).expect(name).tags;
+
+            assert_eq!(read.title.as_deref(), Some("Slow Water"), "{name}");
+            assert_eq!(read.artist.as_deref(), Some("Example Band"), "{name}");
+            assert_eq!(fs::read(&path).expect(name).len(), tagged.len(), "{name}");
+        }
     }
 }

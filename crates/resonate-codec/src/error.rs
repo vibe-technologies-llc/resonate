@@ -266,6 +266,15 @@ pub enum Error {
         most: u64,
     },
 
+    #[error(
+        "a tag written into {location} would land at byte {at}, inside what its header declares up to byte {held_to}, so it was not written"
+    )]
+    TagWouldLandInside {
+        location: MediaLocation,
+        at: u64,
+        held_to: u64,
+    },
+
     #[error("the tags in {location} could not be read to be written")]
     TagsUnread {
         location: MediaLocation,
@@ -346,6 +355,7 @@ impl Error {
             | Self::NotARegularFile { location }
             | Self::Unwritable { location }
             | Self::Id3ChunkTooLarge { location, .. }
+            | Self::TagWouldLandInside { location, .. }
             | Self::TagsUnread { location, .. }
             | Self::ChangedWhileWritten { location }
             | Self::HeldOpenElsewhere { location }

@@ -1776,9 +1776,10 @@ Write-back is a seam; this build writes only what it reads back. `resonate-codec
 writable field), `TagEdit`, `Writing` (edits, `taken` fields, optional front cover, `unpictured`,
 `popularity`: one call), `TagSink` (seam over `TagSource`), `FileTags` (lofty writes, symphonia
 reads, so a write is weighed against what the rest of the build sees). `FileTags::writes` refuses
-formats this build would not read back: it answers for AAC, AIFF, Monkey's Audio, FLAC, Matroska
-audio (`.mka`), MP3, MP4, Ogg Vorbis, Opus, WAV, WavPack (WAV: `riff.rs` reads the `id3 ` chunk lofty
-writes); `.caf`, `.oga` and the DSD containers are passed over. `Library::retag` is the pass behind `resonate tag`
+formats this build would not read back: it answers for AAC, AIFF, DSF, DSDIFF, Monkey's Audio, FLAC,
+Matroska audio (`.mka`), MP3, MP4, Ogg Vorbis, Opus, WAV, WavPack (WAV: `riff.rs` reads the `id3 `
+chunk lofty writes; DSF and DSDIFF: the DSD reader reads the ID3v2 tag lofty writes, below); `.caf`
+and `.oga` are passed over. `Library::retag` is the pass behind `resonate tag`
 (preview until `--apply`, like `organise`); the settings pane's *Rescan, refresh and retag* group has the same
 preview-then-arm shape as *Organising*.
 
@@ -2224,12 +2225,37 @@ NUL, MP4 holds an atom each, Matroska a `SimpleTag` each), which the reader join
   read allocation limit (`GlobalOptions::DEFAULT_ALLOCATION_LIMIT`, 16 MiB), so a chunk the writer
   lays down is one both readers take. A leading tag past it is refused before anything is staged,
   and so is a tag (a picture, mostly) that would grow a WAVE's or AIFF's chunk past it, its size
-  measured by dumping the tag as it would be saved (`Saving::id3_bytes`): both answer
+  measured by dumping the tag as it would be saved (`Saving::id3_bytes`; a DSF's or DSDIFF's tag is
+  held to the same bound by `chunks_its_id3`, since lofty reads theirs under the same limit): both answer
   `Error::Id3ChunkTooLarge`, naming the size and the bound, rather than lofty's `TagsUnread` on
   the staged copy
   (`a_leading_id3_tag_past_what_its_chunk_is_read_at_is_refused_by_its_size_before_anything_is_staged`,
   `a_picture_that_would_grow_a_waves_id3_chunk_past_what_it_is_read_at_is_refused_before_anything_is_staged`,
   `a_waves_id3_chunk_is_read_up_to_the_bound_its_writer_keeps_to_and_passed_over_past_it`).
+- **A DSF or DSDIFF file takes its tags as an ID3v2 tag, lofty's writer laying it where the DSD
+  reader looks**: a DSF's at the end of the file, the header's metadata pointer and total size
+  rewritten to it; a DSDIFF's as an `ID3 ` chunk at the end of the `FRM8` form, the form's size
+  rewritten (an `ID3 ` chunk elsewhere is taken out and the new one appended, so it is the last,
+  the one the reader reads). Both take the same staged or in-place landing, undo and read-back as
+  every other format; the sound, DST frames included, stays byte for byte
+  (`every_field_two_artists_and_a_cover_written_into_a_dsd_file_read_back_with_its_sound_whole`,
+  `a_dsd_files_tag_grows_and_shrinks_where_it_stands_with_its_sound_whole`,
+  `a_dsd_write_cut_short_where_it_stands_is_rolled_back_by_its_undo_to_the_bytes_it_had`).
+  **A header that would put the tag inside what the file holds is refused before anything is
+  written**: lofty lays a DSF's tag where the metadata pointer points, else at the declared total
+  size, and a DSDIFF's at the end of the form, trusting either, so a total short of the `data`
+  chunk or a form ending inside a chunk would splice the tag into the sound. `lands_clear_of_the_sound`
+  reads where it would land and how far the header declares the file to reach (`tag_room` in
+  `dsd/dsf.rs` and `dsd/dff.rs`, a `TagRoom`) and answers `Error::TagWouldLandInside`
+  (`a_dsd_file_whose_header_would_put_its_tag_inside_what_it_holds_is_refused_and_left_whole`).
+  **A DSDIFF's edited-master chunk (`DIIN`) is left as it is but for what is taken away**: the
+  reader prefers the ID3 tag and `DIIN` fills only what it leaves empty (`audio.md`), so a title or
+  artist edited into the ID3 tag reads back as the edit with `DIIN` untouched, the master's own
+  words kept as it wrote them, and nothing past `DIIN` moved. A title or artist
+  *taken* would read back from `DIIN`, so `cleared_elsewhere` takes it out of `DIIN` too (lofty
+  rewrites the chunk's `DITI` or `DIAR`)
+  (`a_title_edited_in_a_dsdiff_file_its_edited_master_names_reads_back_as_the_edit`). Another
+  player reading `DIIN` first still sees the master's own title.
 - **`Library::retag` takes the `Walk` guard** (the pass rewrites sizes and mtimes a scan's snapshot
   was taken against); a second caller gets `Error::AlreadyWalking`. A vaulted row is
   `Unwritten::Vaulted` (`vault.md`).
