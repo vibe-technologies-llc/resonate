@@ -3347,7 +3347,12 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   while the pointer is within `DRAGGING_EDGE` (36) of an edge. gpui reports drags only on movement,
   so `Creep`'s task repeats every `DRAGGING_STEP` (60 ms) until the pointer leaves the band or
   `App::has_active_drag` says the drag is over; one task serves both ends and panes and alone clears
-  the cell.
+  the cell. **A step moves the list one row, read off the handle's `last_item_size`, never off the
+  child bounds the scroll handle reports**: a `uniform_list` records none, so the handle's first and
+  last visible row both answer 0 and a step would jump to the first row or move nothing. `crept_by_a_row` takes the offset by a row (the
+  contents' height over the rows held), clamped between the top and the last row in view
+  (`a_creeping_step_moves_the_list_one_row_and_stops_at_either_end`,
+  `a_row_held_at_the_bottom_of_a_queue_creeps_it_down_a_row_at_a_time_and_stops_at_the_last`).
 
 - **Settings pane: a rail of categories beside a centred column of boxed groups; one table says what
   a group is and where it is drawn.** `views/settings/` is a folder. `find.rs` = vocabulary:

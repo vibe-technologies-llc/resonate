@@ -4314,6 +4314,27 @@ mod tests {
         driven.read(|root, cx| root.queue.read(cx).rows().0.borrow().base_handle.offset().y)
     }
 
+    fn a_queue_row(driven: &mut Driven, queued: &[TrackId]) -> Pixels {
+        let drawn: Vec<_> = queued
+            .iter()
+            .filter_map(|id| driven.cx.debug_bounds(named("queued", id.get())))
+            .collect();
+
+        let last = drawn.len() - 1;
+
+        drawn[last].origin.y - drawn[last - 1].origin.y
+    }
+
+    fn the_queue_runs_past_its_room_by(driven: &mut Driven) -> Pixels {
+        driven.read(|root, cx| {
+            let rows = root.queue.read(cx).rows();
+            let size = rows.0.borrow().last_item_size;
+            let size = size.expect("a queue list that was drawn");
+
+            size.contents.height - size.item.height
+        })
+    }
+
     const A_CREEPING_STEP: Duration = Duration::from_millis(60);
 
     fn held_for(driven: &mut Driven, steps: u32) {
@@ -4373,12 +4394,35 @@ mod tests {
             "a row held away from either edge crept the queue"
         );
 
+        let row = a_queue_row(&mut driven, &queued);
+
         move_to(&mut driven, point(held.x, listed.top() + px(4.0)));
-        held_for(&mut driven, 4);
+
+        assert_eq!(
+            queue_scrolled(&mut driven) - scrolled,
+            row,
+            "a row carried to the top edge never crept the queue up a row"
+        );
+
+        held_for(&mut driven, 2);
+
+        let crept = queue_scrolled(&mut driven) - scrolled;
 
         assert!(
-            queue_scrolled(&mut driven) > scrolled,
-            "a row held at the top never crept the queue up"
+            crept >= row * 2.0 && crept <= row * 4.0,
+            "a row held at the top did not creep the queue up a row a step: {crept:?} over {row:?} a row"
+        );
+        assert!(
+            queue_scrolled(&mut driven) < px(0.0),
+            "a row held at the top jumped the queue to its first row"
+        );
+
+        held_for(&mut driven, 60);
+
+        assert_eq!(
+            queue_scrolled(&mut driven),
+            px(0.0),
+            "a row held at the top never brought the queue to its first row"
         );
 
         move_to(&mut driven, middle);
@@ -4393,6 +4437,87 @@ mod tests {
             queue_scrolled(&mut driven),
             scrolled_again,
             "the queue crept on once the row left the band"
+        );
+
+        driven
+            .cx
+            .simulate_mouse_up(middle, MouseButton::Left, Modifiers::none());
+        driven.settle();
+    }
+
+    #[gpui::test]
+    fn a_row_held_at_the_bottom_of_a_queue_creeps_it_down_a_row_at_a_time_and_stops_at_the_last(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let files: Vec<PathBuf> = (0..30)
+            .map(|nth| folder.tone(&format!("song {nth}.wav"), 1))
+            .collect();
+        let mut driven = Driven::opened_in(cx, catalog(), &folder);
+
+        driven.cx.simulate_resize(size(px(WIDE), px(600.0)));
+        driven.play(&files);
+        driven.click("queue");
+
+        let queued = driven.queue();
+        let listed =
+            driven.read(|root, cx| root.queue.read(cx).rows().0.borrow().base_handle.bounds());
+        let middle = listed.center();
+        let move_to = |driven: &mut Driven, at: Point<Pixels>| {
+            driven
+                .cx
+                .simulate_mouse_move(at, Some(MouseButton::Left), Modifiers::none());
+            driven.settle();
+        };
+
+        let held = queued
+            .iter()
+            .filter_map(|id| driven.cx.debug_bounds(named("queued", id.get())))
+            .find(|bounds| bounds.contains(&middle))
+            .expect("a queued row under the middle of the list")
+            .center();
+        let row = a_queue_row(&mut driven, &queued);
+        let runs_past = the_queue_runs_past_its_room_by(&mut driven);
+
+        assert_eq!(queue_scrolled(&mut driven), px(0.0));
+        assert!(runs_past > row * 4.5, "a queue too short to creep");
+
+        driven
+            .cx
+            .simulate_mouse_down(held, MouseButton::Left, Modifiers::none());
+        driven.settle();
+        move_to(&mut driven, point(held.x, held.y + px(8.0)));
+        move_to(&mut driven, point(held.x, listed.bottom() - px(4.0)));
+
+        assert_eq!(
+            -queue_scrolled(&mut driven),
+            row,
+            "a row carried to the bottom edge never crept the queue a row"
+        );
+
+        held_for(&mut driven, 2);
+
+        let crept = -queue_scrolled(&mut driven);
+
+        assert!(
+            crept >= row * 2.0 && crept <= row * 4.0,
+            "a row held at the bottom did not creep the queue down a row a step: {crept:?} over {row:?} a row"
+        );
+
+        held_for(&mut driven, 60);
+
+        assert_eq!(
+            -queue_scrolled(&mut driven),
+            runs_past,
+            "a row held at the bottom never brought the last row into view"
+        );
+
+        held_for(&mut driven, 4);
+
+        assert_eq!(
+            -queue_scrolled(&mut driven),
+            runs_past,
+            "the queue crept past its last row"
         );
 
         driven
