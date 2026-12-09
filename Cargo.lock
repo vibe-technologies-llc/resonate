@@ -536,17 +536,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "async-net"
-version = "2.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b948000fad4873c1c9339d60f2623323a0cfd3816e5181033c6a5cb68b2accf7"
-dependencies = [
- "async-io",
- "blocking",
- "futures-lite",
-]
-
-[[package]]
 name = "async-process"
 version = "2.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -782,17 +771,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba62675e8242a4c4e806d12f11d136e626e6c8361d6b829310732241652a178a"
 dependencies = [
  "serde",
-]
-
-[[package]]
-name = "bench_metrics"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "anyhow",
- "criterion",
- "libc",
- "perf-event2",
 ]
 
 [[package]]
@@ -1885,16 +1863,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "derive_refineable"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2202,7 +2170,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2861,7 +2829,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 9.0.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2983,15 +2951,14 @@ dependencies = [
 
 [[package]]
 name = "gpui"
-version = "0.2.2"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
 dependencies = [
  "accesskit",
  "anyhow",
  "async-channel",
  "async-task",
  "backtrace",
- "bench_metrics",
  "bitflags",
  "derive_more",
  "embed-resource",
@@ -2999,11 +2966,15 @@ dependencies = [
  "futures",
  "futures-concurrency",
  "getrandom 0.3.4",
- "gpui_macros",
+ "gpui-macros",
+ "gpui_bench_metrics",
+ "gpui_http_client",
+ "gpui_refineable",
+ "gpui_scheduler",
  "gpui_shared_string",
+ "gpui_sum_tree",
  "gpui_util",
  "heapless 0.9.4",
- "http_client",
  "icu_segmenter",
  "image",
  "inventory",
@@ -3024,10 +2995,8 @@ dependencies = [
  "proptest",
  "rand 0.9.5",
  "raw-window-handle",
- "refineable",
  "regex",
  "resvg",
- "scheduler",
  "schemars",
  "seahash",
  "serde",
@@ -3036,7 +3005,6 @@ dependencies = [
  "smallvec",
  "spin 0.10.1",
  "strum",
- "sum_tree",
  "taffy",
  "thiserror 2.0.21",
  "tiny-skia-path",
@@ -3052,9 +3020,74 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_apple"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
+name = "gpui-macros"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "heck 0.5.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "gpui_bench_metrics"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "anyhow",
+ "criterion",
+ "libc",
+ "perf-event2",
+]
+
+[[package]]
+name = "gpui_derive_refineable"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "gpui_http_client"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "futures",
+ "http",
+ "http-body",
+ "log",
+ "parking_lot 0.12.5",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "url",
+]
+
+[[package]]
+name = "gpui_platform"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "anyhow",
+ "console_error_panic_hook",
+ "gpui",
+ "gpui_platform_ios",
+ "gpui_platform_linux",
+ "gpui_platform_macos",
+ "gpui_platform_web",
+ "gpui_platform_windows",
+]
+
+[[package]]
+name = "gpui_platform_apple"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
 dependencies = [
  "anyhow",
  "async-task",
@@ -3084,37 +3117,22 @@ dependencies = [
  "objc2-security",
  "parking_lot 0.12.5",
  "pathfinder_geometry",
+ "serde_json",
  "smallvec",
  "thiserror 2.0.21",
  "zed-font-kit",
 ]
 
 [[package]]
-name = "gpui_d3d11"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "anyhow",
- "etagere",
- "find-msvc-tools",
- "gpui",
- "gpui_util",
- "itertools 0.14.0",
- "log",
- "parking_lot 0.12.5",
- "windows 0.62.2",
-]
-
-[[package]]
-name = "gpui_ios"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
+name = "gpui_platform_ios"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
  "futures",
  "gpui",
- "gpui_apple",
+ "gpui_platform_apple",
  "log",
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -3127,23 +3145,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_linux"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
+name = "gpui_platform_linux"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
 dependencies = [
  "accesskit",
  "accesskit_unix",
  "anyhow",
  "ashpd 0.13.13",
+ "async-process",
  "bytemuck",
  "calloop",
  "calloop-wayland-source",
  "filedescriptor",
  "futures",
  "gpui",
+ "gpui_http_client",
+ "gpui_renderer_wgpu",
  "gpui_util",
- "gpui_wgpu",
- "http_client",
  "libc",
  "log",
  "notify-rust",
@@ -3152,7 +3171,6 @@ dependencies = [
  "parking_lot 0.12.5",
  "raw-window-handle",
  "smallvec",
- "smol",
  "strum",
  "url",
  "uuid",
@@ -3166,9 +3184,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_macos"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
+name = "gpui_platform_macos"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -3182,7 +3200,8 @@ dependencies = [
  "foreign-types",
  "futures",
  "gpui",
- "gpui_apple",
+ "gpui_platform_apple",
+ "gpui_scheduler",
  "gpui_util",
  "image",
  "itertools 0.14.0",
@@ -3196,7 +3215,6 @@ dependencies = [
  "objc2-user-notifications",
  "parking_lot 0.12.5",
  "raw-window-handle",
- "scheduler",
  "semver",
  "serde_json",
  "smallvec",
@@ -3205,70 +3223,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_macros"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "heck 0.5.0",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "gpui_platform"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "anyhow",
- "console_error_panic_hook",
- "gpui",
- "gpui_ios",
- "gpui_linux",
- "gpui_macos",
- "gpui_web",
- "gpui_windows",
-]
-
-[[package]]
-name = "gpui_shared_string"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "schemars",
- "serde",
- "smol_str",
-]
-
-[[package]]
-name = "gpui_util"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "anyhow",
- "log",
- "rustc-hash 2.1.4",
- "which",
-]
-
-[[package]]
-name = "gpui_web"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
+name = "gpui_platform_web"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
 dependencies = [
  "anyhow",
  "async-channel",
  "console_error_panic_hook",
  "futures",
  "gpui",
+ "gpui_http_client",
+ "gpui_renderer_wgpu",
+ "gpui_scheduler",
  "gpui_util",
- "gpui_wgpu",
- "http_client",
  "js-sys",
  "log",
  "parking_lot 0.12.5",
  "raw-window-handle",
- "scheduler",
  "smallvec",
  "unicode-properties",
  "unicode-script",
@@ -3281,9 +3252,61 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_wgpu"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
+name = "gpui_platform_windows"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "accesskit",
+ "accesskit_windows",
+ "anyhow",
+ "dunce",
+ "futures",
+ "gpui",
+ "gpui_renderer_d3d11",
+ "gpui_scheduler",
+ "gpui_util",
+ "image",
+ "itertools 0.14.0",
+ "log",
+ "parking_lot 0.12.5",
+ "rand 0.9.5",
+ "raw-window-handle",
+ "smallvec",
+ "uuid",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-numerics 0.3.1",
+ "windows-registry",
+]
+
+[[package]]
+name = "gpui_refineable"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "gpui_derive_refineable",
+]
+
+[[package]]
+name = "gpui_renderer_d3d11"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "anyhow",
+ "etagere",
+ "find-msvc-tools",
+ "gpui",
+ "gpui_util",
+ "itertools 0.14.0",
+ "log",
+ "parking_lot 0.12.5",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "gpui_renderer_wgpu"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3308,31 +3331,47 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui_windows"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
+name = "gpui_scheduler"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
 dependencies = [
- "accesskit",
- "accesskit_windows",
- "anyhow",
- "dunce",
+ "async-task",
+ "backtrace",
+ "flume",
  "futures",
- "gpui",
- "gpui_d3d11",
- "gpui_util",
- "image",
- "itertools 0.14.0",
- "log",
  "parking_lot 0.12.5",
  "rand 0.9.5",
- "raw-window-handle",
- "scheduler",
- "smallvec",
- "uuid",
- "windows 0.62.2",
- "windows-core 0.62.2",
- "windows-numerics 0.3.1",
- "windows-registry",
+ "web-time",
+]
+
+[[package]]
+name = "gpui_shared_string"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "schemars",
+ "serde",
+ "smol_str",
+]
+
+[[package]]
+name = "gpui_sum_tree"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "heapless 0.9.4",
+ "rayon",
+]
+
+[[package]]
+name = "gpui_util"
+version = "0.3.0"
+source = "git+https://github.com/zed-industries/gpui?rev=1595841379ee08c06aa439d4351b5d327e0c0c1e#1595841379ee08c06aa439d4351b5d327e0c0c1e"
+dependencies = [
+ "anyhow",
+ "log",
+ "rustc-hash 2.1.4",
+ "which",
 ]
 
 [[package]]
@@ -3599,24 +3638,6 @@ checksum = "ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c"
 dependencies = [
  "bytes",
  "http",
-]
-
-[[package]]
-name = "http_client"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "anyhow",
- "bytes",
- "futures",
- "http",
- "http-body",
- "log",
- "parking_lot 0.12.5",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "url",
 ]
 
 [[package]]
@@ -6633,7 +6654,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6962,14 +6983,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
-]
-
-[[package]]
-name = "refineable"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "derive_refineable",
 ]
 
 [[package]]
@@ -7994,7 +8007,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -8119,20 +8132,6 @@ name = "schannel"
 version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d6a5ee0111f29595ffb95fc780133e0761a4482075b081b45b35a75aa526078"
-
-[[package]]
-name = "scheduler"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "async-task",
- "backtrace",
- "flume",
- "futures",
- "parking_lot 0.12.5",
- "rand 0.9.5",
- "web-time",
-]
 
 [[package]]
 name = "schemars"
@@ -8561,23 +8560,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8e2fb0f499abb4d162f2bedad68f5ef91a1682b5a03596ddb67efd37768d100"
 
 [[package]]
-name = "smol"
-version = "2.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a33bd3e260892199c3ccfc487c88b2da2265080acb316cd920da72fdfd7c599f"
-dependencies = [
- "async-channel",
- "async-executor",
- "async-fs",
- "async-io",
- "async-lock",
- "async-net",
- "async-process",
- "blocking",
- "futures-lite",
-]
-
-[[package]]
 name = "smol_str"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8743,15 +8725,6 @@ name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
-
-[[package]]
-name = "sum_tree"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?rev=fb4fcc2084f0fe9015d68f2abac6b162c85bfd93#fb4fcc2084f0fe9015d68f2abac6b162c85bfd93"
-dependencies = [
- "heapless 0.9.4",
- "rayon",
-]
 
 [[package]]
 name = "svg_fmt"
@@ -9191,7 +9164,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -10692,7 +10665,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

@@ -1524,8 +1524,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
 
 ## Drawing
 
-- **A plot is quads, never a path.** gpui 0.2.2 rasterises each vector-path batch through a
-  window-sized 4× MSAA texture every frame, costlier on an integrated GPU than the plots. `views/plot.rs`
+- **A plot is quads, never a path.** gpui 0.2.2 rasterised each vector-path batch through a
+  window-sized 4× MSAA texture every frame, costlier on an integrated GPU than the plots; 0.3.0 draws
+  paths as tiles instead, not yet weighed against the quads. `views/plot.rs`
   uses batched `paint_quad`: `stroke` = quad over each segment's bounding box; `wash` = quad from each
   segment's middle height to a level; `between` = quad per column from the higher of two traces to the
   lower. `PathBuilder` has no caller.
@@ -1724,7 +1725,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   centred toast. A control built without a name (a field, a row with no hint) shows nothing
   (`tabbing_onto_an_icon_only_control_names_it_where_a_pointer_would_have_shown_a_hint`).
 - **A screen reader hears the window through gpui's AccessKit tree, built only while one listens.**
-  gpui 0.2.2 (the pinned zed rev) publishes a node for every element with an `id` *and* a `role`
+  gpui publishes a node for every element with an `id` *and* a `role`
   over `accesskit_unix` (AT-SPI) on Wayland; text children make no node, so every node carries its
   own label. `views/spoken.rs` is the one vocabulary: `spoken::listened_to` is a thread-local written
   once a frame by `RootView::render` from `Window::is_a11y_active`, and every `Spoken` builder
@@ -2412,7 +2413,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (default) or `List`, a `kit::segmented` beside the sort icon, kept for the run. Grid has the albums
   pane's shape (`grid_width`, `grid_columns`, `grid_row`): mosaic at `theme::grid_cover()`, name, count
   and when last played; the pin sits in the card's corner (hidden until hovered unless pinned), a round
-  accent Play rises under the pointer. List rows carry a context menu beside their controls; gpui 0.2.2
+  accent Play rises under the pointer. List rows carry a context menu beside their controls; gpui
   starts a click only on a left press, so a right press on a control opens the row's menu and fires
   none. A pinned row wears a `kit::badge` beside `SEARCH` and `KEPT`. `Listed::Playlists` makes either
   shape a reach-key listing.
@@ -3624,7 +3625,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `Option<Menu>` in the `ContextMenu` entity, one arm in escape's chain, one at the head of `dismiss_search`. Not built
   on `tooltip` (`hint.rs`'s source-walking test forbids it). No key context: `reach_row` and
   `play_reached_rows` step/press the menu before reaching for a row. **`on_click` never fires for a
-  right press** (gpui 0.2.2 records a pending press only for `MouseButton::Left`), so a menu-opening
+  right press** (gpui records a pending press only for `MouseButton::Left`), so a menu-opening
   press plays, scopes and seeks nothing. Track row entries: plays, queues, holds for a playlist, reaches
   artist and album (*Go to album* lives only here), file manager, copies. **A row's destination is read
   when the entry is pressed, not when the menu opened**: `Menu::reaches` takes the row's catalog id and
@@ -3650,8 +3651,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `enter` press any entry
   (`the_menu_key_opens_the_reached_rows_menu_and_the_arrows_and_enter_press_an_entry`).
 - **Copies go to the compositor over `ext-data-control`, not gpui.** gpui 0.2.2's Wayland
-  `write_to_clipboard` sets the selection under the last *key* press's serial, so a pointer copy left
-  KWin's old clipboard. `clipboard::copy` is the one way to copy: own connection, binds
+  `write_to_clipboard` set the selection under the last *key* press's serial, so a pointer copy left
+  KWin's old clipboard; 0.3.0 takes the latest press of either kind, not yet tried here. `clipboard::copy` is the one way to copy: own connection, binds
   `ext_data_control_manager_v1` and the seat, sets a source offering the text types, waits
   `ANSWERED_WITHIN` (250 ms) for the round trip; thread `resonate-clipboard` answers each `send` until
   the next copy cancels the source. No data control (GNOME restricts it): gpui's own write. **The UI
@@ -3712,7 +3713,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `.tab_stop(true)` and `key_context(CONTROL_CONTEXT)` (`RootView::ringed`): `space`/`enter` bound under
   it fire the control's own `on_action`; escape lets go; every window binding that carried `!Search`
   carries `!Search && !Control`; `tab`/`shift-tab` bind with no predicate. Focus is drawn as hover is.
-  - **A press by key is the action's alone.** gpui 0.2.2 also turns the key-up on a focused element
+  - **A press by key is the action's alone.** gpui also turns the key-up on a focused element
     with click listeners into a `ClickEvent::Keyboard`, so every `on_click` beside a `PressControl`
     action (`ringed`, `in_the_ring_at`, `option_in_the_ring`, the device and root rows) answers only
     `focus::by_the_pointer`; `space`/`enter` would otherwise press twice (a switch flips back, Next

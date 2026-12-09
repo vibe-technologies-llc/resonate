@@ -244,7 +244,7 @@ Invariants the layering protects (the rules files have the rest):
   the macOS build (every clippy line), type-checked from Linux against the SDK `xtool setup` built
   (`~/.swiftpm/swift-sdks/darwin.artifactbundle/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk`),
   after `rustup target add aarch64-apple-darwin`; gpui's shader source is written on a Mac alone, so an
-  empty `stitched_shaders.metal` goes into `gpui_apple`'s `OUT_DIR` once (`macos.md`). CI lints (the headless and per-feature lines too) and
+  empty `stitched_shaders.metal` goes into `gpui_platform_apple`'s `OUT_DIR` once (`macos.md`). CI lints (the headless and per-feature lines too) and
   tests it natively in the `macos`, `macos-tests` and `macos-window` jobs. `packaging/macos/build.sh` builds the disk image on a Mac.
 
 - **`cargo xtask check` is the gate before a push**: `rust-formatter --check` of the workspace,

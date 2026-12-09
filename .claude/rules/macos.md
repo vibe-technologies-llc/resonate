@@ -32,10 +32,10 @@ builds it and runs its tests, with no display and no output device. It is checke
   `RUSTFLAGS= SDKROOT=<MacOSX.sdk> CC_aarch64_apple_darwin=clang AR_aarch64_apple_darwin=llvm-ar
   CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos13.0 -isysroot <MacOSX.sdk>"
   cargo xtask lint --target aarch64-apple-darwin`, every clippy line with the phones' boundary, its
-  binding tool and PipeWire left out. `gpui_apple`'s build
+  binding tool and PipeWire left out. `gpui_platform_apple`'s build
   script writes its Metal shader source only on a macOS host (its body is gated on the host's
   `cfg`), so the first run stops at `include_str!` of a missing `stitched_shaders.metal`; an empty
-  file of that name in `target/aarch64-apple-darwin/debug/build/gpui_apple-*/out/` lets the check
+  file of that name in `target/aarch64-apple-darwin/debug/build/gpui_platform_apple-*/out/` lets the check
   go on, and is made again after a `cargo clean` or a gpui bump. Nothing links.
 - **On the hosted runner, built and tested.** CI's `macos`, `macos-tests` and `macos-window` jobs
   (`macos-latest`, Apple Silicon) run the Windows jobs' clippy and tests natively, and

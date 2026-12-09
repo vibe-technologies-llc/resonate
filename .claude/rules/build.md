@@ -66,7 +66,7 @@ Linux, a Windows or Mac host) it is left out.
   crate fails like a vulnerability does, and **each known advisory is ignored by its RUSTSEC id,
   never by crate**, so a second advisory against the same crate still fails: the nine `heapless` 0.8
   advisories under `flacenc` (0.5.1, the latest, still takes `heapless` 0.8), and `paste`,
-  `basic-toml`, `chrono`, `ttf-parser`, zbus_names, zvariant and zvariant_derive under
+  `basic-toml`, `ttf-parser`, zbus_names, zvariant and zvariant_derive under
   gpui's and the build's trees. An id leaves the list when its crate leaves the lock. The tool is a
   requirement like nextest (`cargo install cargo-audit --locked`; `Error::NoCargoAudit` says so
   before any step runs), and the database is fetched on every run, so the step fails offline

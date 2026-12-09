@@ -187,8 +187,8 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 - [S · blocked: gpui] `cargo audit`'s other warnings are other crates' trees, each ignored by id in
   `.cargo/audit.toml`: zbus 5 under gpui's accesskit and ashpd, beside `resonate-mpris`'s zbus 6 (two
   built), with `zvariant`, `zvariant_derive` and `zbus_names` unmaintained since they were merged into
-  zbus 6; `ttf-parser` under gpui's `usvg`; `chrono` 0.4.45 unmaintained under gpui's `scheduler`;
-  and the build-time `paste` (lofty) and `basic-toml` (uniffi's askama)
+  zbus 6; `ttf-parser` under gpui's `usvg`; and the
+  build-time `paste` (lofty) and `basic-toml` (uniffi's askama)
 
 ## Later: Structure
 - [M · blocked: jxl-oxide reading jxl-encoder's ANS-coded output] The vault builds two JPEG XL

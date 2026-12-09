@@ -242,13 +242,13 @@ zbus = {
 }
 
 gpui = {
-    git = "https://github.com/zed-industries/zed",
-    rev = "fb4fcc2084f0fe9015d68f2abac6b162c85bfd93",
+    git = "https://github.com/zed-industries/gpui",
+    rev = "1595841379ee08c06aa439d4351b5d327e0c0c1e",
     default-features = false
 }
 gpui_platform = {
-    git = "https://github.com/zed-industries/zed",
-    rev = "fb4fcc2084f0fe9015d68f2abac6b162c85bfd93",
+    git = "https://github.com/zed-industries/gpui",
+    rev = "1595841379ee08c06aa439d4351b5d327e0c0c1e",
     default-features = false,
     features = ["wayland"]
 }

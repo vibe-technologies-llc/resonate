@@ -221,7 +221,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   are Apple's own, with no published specification to build against
 
 ## Later: Lyrics
-- [L · blocked: gpui] The sung line cannot grow as it lights: gpui 0.2.2 on Linux draws a glyph on a
+- [L · blocked: gpui] The sung line cannot grow as it lights: gpui 0.3.0 on Linux draws a glyph on a
   whole pixel vertically (`SUBPIXEL_VARIANTS_Y = 1`) and cosmic-text hints every size, so a type
   size in motion shimmers and hops; the line only brightens
 - [M · blocked: format] Where a sheet gives a line no end (a plain LRC never; only an enhanced one
