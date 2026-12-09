@@ -18,6 +18,14 @@ fn this_test() -> String {
         .to_owned()
 }
 
+fn told_by(ran: &std::process::Output) -> String {
+    let said = String::from_utf8_lossy(&ran.stdout).into_owned();
+
+    print!("{said}");
+    eprint!("{}", String::from_utf8_lossy(&ran.stderr));
+    said
+}
+
 fn ran_one_test(report: &str) -> bool {
     report.contains(" 1 passed;")
 }

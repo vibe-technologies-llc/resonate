@@ -4,9 +4,6 @@ Proof and plumbing: what no test, fuzz target, hardware or CI step yet covers, a
 packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Playback and output
-- [S · 0.22.1] `teardown::a_capture_answered_after_its_asker_gave_up_is_dropped_and_never_stands_in_the_graph`
-  fails about once in twenty runs: the run under its hosted daemon exits unsuccessfully within a
-  tenth of a second, and the parent prints only that run's stdout, so why is not yet known
 - [L · blocked: hardware] No forced graph rate change proved against hardware (the only card here
   offers 48 kHz alone), nor DoP against a DAC that decodes it
 

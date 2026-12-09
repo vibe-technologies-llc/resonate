@@ -877,7 +877,14 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   answers `OpenUnanswered` (`Disconnected` once the client knows the daemon gone), which
   `parked_for_a_device` reads as the graph lost; read as `LoopStopped` it failed every queued row
   five seconds apiece. The ask and the loop settle one `Awaiting` by compare-and-swap, so a stream
-  built after its asker gave up is closed on the loop rather than left playing as an orphan. A
+  built after its asker gave up is closed on the loop rather than left playing as an orphan.
+  **An ask carries its deadline, taken before it is sent** (`Awaiting::within`): the loop gives up
+  on an ask whose deadline has passed before it builds anything for it, and keeps a stream only before
+  that deadline (`given_up_for_want_of_time`). The asker waits until that same instant and reads a reply
+  the loop dropped after giving up as `OpenUnanswered`, never `LoopStopped`. Where the asker alone
+  noticed the deadline, a zero wait under load lost the race: crossbeam's `recv_timeout` yields before
+  it times out, and on a busy core the woken loop thread built and kept the capture first, all
+  twenty times (`an_ask_whose_time_has_run_out_is_given_up_before_anything_is_built_for_it`). A
   capture is asked the same way (`PipeWire::capture_within`, `capture` waiting
   `STREAM_OPENED_WITHIN`): one given up on is never built, or dropped once built
   (`a_capture_answered_after_its_asker_gave_up_is_dropped_and_never_stands_in_the_graph`). A start

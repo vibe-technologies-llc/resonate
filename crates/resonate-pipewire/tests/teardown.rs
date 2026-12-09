@@ -515,31 +515,20 @@ fn capture_given_up_on(folder: &Path, _: Hosted) {
 
     the_hosted_sink(&pipewire);
 
+    let let_go = Arc::new(AtomicBool::new(false));
     let kept_let_go = Arc::new(AtomicBool::new(false));
-    let mut given_up = None;
 
-    for _ in 0..TIMES_TRIED {
-        let let_go = Arc::new(AtomicBool::new(false));
-
-        match pipewire.capture_within(
+    let given_up = pipewire
+        .capture_within(
             &capture_request(),
             Box::new(Kept {
                 let_go: Arc::clone(&let_go),
             }),
             Duration::ZERO,
-        ) {
-            Ok(answered) => answered.stop().expect("a capture answered in time stops"),
-            Err(error) => {
-                given_up = Some((error, let_go));
-                break;
-            }
-        }
-    }
-
+        )
+        .err();
     let caught_up = pipewire.enumerate_sinks(PATIENCE);
-    let abandoned_dropped = given_up
-        .as_ref()
-        .is_some_and(|(_, let_go)| let_go.load(Ordering::Acquire));
+    let abandoned_dropped = let_go.load(Ordering::Acquire);
     let none_left = the_nodes_of_class(folder, "Stream/Input/Audio").is_empty();
 
     let kept = pipewire
@@ -562,9 +551,8 @@ fn capture_given_up_on(folder: &Path, _: Hosted) {
     let _ = pipewire.shutdown();
 
     assert!(
-        matches!(given_up, Some((Error::OpenUnanswered, _))),
-        "no capture was given up on as unanswered: {:?}",
-        given_up.map(|(error, _)| error)
+        matches!(given_up, Some(Error::OpenUnanswered)),
+        "a capture asked with no time to wait was not given up on as unanswered: {given_up:?}"
     );
     assert!(caught_up.is_ok(), "the client stopped answering");
     assert!(
@@ -713,12 +701,11 @@ fn hosted_as(tag: &str, under: fn(&Path, Hosted)) {
         .args([this_test.as_str(), "--exact", "--nocapture"])
         .env(HOSTED_AT, &folder)
         .env("PIPEWIRE_RUNTIME_DIR", &folder)
+        .env("RUST_BACKTRACE", "1")
         .output()
         .expect("the test binary runs again under the hosted daemon");
     let _ = fs::remove_dir_all(&folder);
-    let said = String::from_utf8_lossy(&ran.stdout);
-
-    print!("{said}");
+    let said = crate::told_by(&ran);
 
     assert!(
         ran.status.success(),

@@ -319,12 +319,11 @@ fn hosted_as(tag: &str, under: fn(&Path)) {
         .args([this_test.as_str(), "--exact", "--nocapture"])
         .env(HOSTED_AT, &folder)
         .env("PIPEWIRE_RUNTIME_DIR", &folder)
+        .env("RUST_BACKTRACE", "1")
         .output()
         .expect("the test binary runs again under the hosted daemon");
     let _ = fs::remove_dir_all(&folder);
-    let said = String::from_utf8_lossy(&ran.stdout);
-
-    print!("{said}");
+    let said = crate::told_by(&ran);
 
     assert!(
         ran.status.success(),

@@ -238,7 +238,9 @@ Linux sound server or GUI libraries are needed.
   no typed string can outlive a rename) and names another test through the function itself
   (`named(&the_function)`, which a rename breaks at compile time). The parent reads the child's
   report for one test run (`ran_one_test`), since a name under `--exact` that matches nothing runs
-  nothing and exits 0, and fails when the child was not found to run one.
+  nothing and exits 0, and fails when the child was not found to run one. The PipeWire suite's hosted
+  runs print the child's stderr beside its stdout (`told_by`, the child run with `RUST_BACKTRACE=1`),
+  so the panic behind a failed run under the hosted daemon is seen.
 - **A skip fails where its requirement is meant to be present.** A suite that prints
   `skipped: <the missing requirement>` and passes says so through `passed_over!` (a macro in its
   `suite.rs`; a single-file crate holds it itself), which panics when the file's `REQUIRED_BY`

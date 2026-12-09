@@ -290,28 +290,56 @@ struct OpenRequest {
     awaiting: Awaiting,
 }
 
-#[derive(Clone, Default)]
-struct Awaiting(Arc<AtomicU8>);
+#[derive(Clone)]
+struct Awaiting {
+    settled: Arc<AtomicU8>,
+    until: Option<Instant>,
+}
 
 impl Awaiting {
     const WAITED_ON: u8 = 0;
     const KEPT: u8 = 1;
     const GIVEN_UP: u8 = 2;
 
+    fn within(within: Duration) -> Self {
+        Self {
+            settled: Arc::new(AtomicU8::new(Self::WAITED_ON)),
+            until: Instant::now().checked_add(within),
+        }
+    }
+
     fn kept(&self) -> bool {
-        self.settle(Self::KEPT)
+        !self.given_up_for_want_of_time() && self.settle(Self::KEPT)
     }
 
     fn given_up(&self) -> bool {
-        self.settle(Self::GIVEN_UP)
+        self.settle(Self::GIVEN_UP) || self.is_given_up()
     }
 
     fn is_given_up(&self) -> bool {
-        self.0.load(Ordering::Acquire) == Self::GIVEN_UP
+        self.settled.load(Ordering::Acquire) == Self::GIVEN_UP
+    }
+
+    fn no_longer_waited_on(&self) -> bool {
+        self.is_given_up() || self.given_up_for_want_of_time()
+    }
+
+    fn given_up_for_want_of_time(&self) -> bool {
+        self.until.is_some_and(|until| Instant::now() >= until) && self.given_up()
+    }
+
+    fn answer(
+        &self,
+        outcome: &Receiver<Result<()>>,
+    ) -> std::result::Result<Result<()>, RecvTimeoutError> {
+        match self.until {
+            Some(until) => outcome.recv_deadline(until),
+            None => outcome.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        }
     }
 
     fn settle(&self, into: u8) -> bool {
-        self.0
+        self.settled
             .compare_exchange(Self::WAITED_ON, into, Ordering::AcqRel, Ordering::Acquire)
             .is_ok()
     }
@@ -657,7 +685,7 @@ impl Survey {
         let (events, incoming) = bounded(256);
         let clock = Arc::new(StreamClock::default());
         let (reply, outcome) = bounded(1);
-        let awaiting = Awaiting::default();
+        let awaiting = Awaiting::within(STREAM_OPENED_WITHIN);
         let stream = self.keys.next();
 
         self.commands
@@ -675,14 +703,7 @@ impl Survey {
             })))
             .map_err(|_| Error::LoopStopped)?;
 
-        match outcome.recv_timeout(STREAM_OPENED_WITHIN) {
-            Ok(opened) => opened?,
-            Err(RecvTimeoutError::Disconnected) => return Err(Error::LoopStopped),
-            Err(RecvTimeoutError::Timeout) if awaiting.given_up() => {
-                return Err(self.unanswered_open());
-            }
-            Err(RecvTimeoutError::Timeout) => outcome.recv().map_err(|_| Error::LoopStopped)??,
-        }
+        self.answer_to(&awaiting, &outcome)?;
 
         let steering = Steering {
             stream,
@@ -713,6 +734,18 @@ impl Survey {
             Error::LoopStopped
         } else {
             Error::Disconnected
+        }
+    }
+
+    fn answer_to(&self, awaiting: &Awaiting, outcome: &Receiver<Result<()>>) -> Result<()> {
+        match awaiting.answer(outcome) {
+            Ok(opened) => opened,
+            Err(RecvTimeoutError::Disconnected) if awaiting.is_given_up() => {
+                Err(self.unanswered_open())
+            }
+            Err(RecvTimeoutError::Disconnected) => Err(Error::LoopStopped),
+            Err(RecvTimeoutError::Timeout) if awaiting.given_up() => Err(self.unanswered_open()),
+            Err(RecvTimeoutError::Timeout) => outcome.recv().map_err(|_| Error::LoopStopped)?,
         }
     }
 
@@ -837,7 +870,7 @@ impl PipeWire {
     ) -> Result<CaptureStream> {
         let (events, incoming) = bounded(64);
         let (reply, outcome) = bounded(1);
-        let awaiting = Awaiting::default();
+        let awaiting = Awaiting::within(within);
         let stream = self.survey.keys.next();
 
         self.survey
@@ -852,14 +885,7 @@ impl PipeWire {
             })))
             .map_err(|_| Error::LoopStopped)?;
 
-        match outcome.recv_timeout(within) {
-            Ok(opened) => opened?,
-            Err(RecvTimeoutError::Disconnected) => return Err(Error::LoopStopped),
-            Err(RecvTimeoutError::Timeout) if awaiting.given_up() => {
-                return Err(self.survey.unanswered_open());
-            }
-            Err(RecvTimeoutError::Timeout) => outcome.recv().map_err(|_| Error::LoopStopped)??,
-        }
+        self.survey.answer_to(&awaiting, &outcome)?;
 
         let control = self.survey.commands.clone();
         Ok(CaptureStream::new(
@@ -1772,7 +1798,7 @@ fn open_stream(core: &pipewire::core::CoreRc, open: OpenRequest, active: &Playin
         awaiting,
     } = open;
 
-    if awaiting.is_given_up() {
+    if awaiting.no_longer_waited_on() {
         return;
     }
 
@@ -1803,7 +1829,7 @@ fn open_capture(core: &pipewire::core::CoreRc, open: CaptureOpen, heard: &Hearin
         awaiting,
     } = open;
 
-    if awaiting.is_given_up() {
+    if awaiting.no_longer_waited_on() {
         return;
     }
 
@@ -2268,8 +2294,8 @@ mod tests {
 
     #[test]
     fn a_stream_its_asker_gave_up_on_is_not_kept_and_one_kept_is_still_waited_for() {
-        let abandoned = Awaiting::default();
-        let answered = Awaiting::default();
+        let abandoned = Awaiting::within(STREAM_OPENED_WITHIN);
+        let answered = Awaiting::within(STREAM_OPENED_WITHIN);
 
         assert!(abandoned.given_up());
         assert!(abandoned.is_given_up());
@@ -2278,6 +2304,36 @@ mod tests {
         assert!(answered.kept());
         assert!(!answered.given_up());
         assert!(!answered.is_given_up());
+    }
+
+    #[test]
+    fn an_ask_whose_time_has_run_out_is_given_up_before_anything_is_built_for_it() {
+        let ran_out = Awaiting::within(Duration::ZERO);
+        let never_runs_out = Awaiting::within(Duration::MAX);
+
+        assert!(ran_out.no_longer_waited_on());
+        assert!(!ran_out.kept());
+        assert!(ran_out.given_up());
+
+        assert!(!never_runs_out.no_longer_waited_on());
+        assert!(never_runs_out.kept());
+        assert!(!never_runs_out.no_longer_waited_on());
+    }
+
+    #[test]
+    fn an_ask_the_loop_gave_up_on_is_read_as_unanswered_and_not_as_a_stopped_loop() {
+        let (reply, outcome) = bounded::<Result<()>>(1);
+        let ran_out = Awaiting::within(Duration::ZERO);
+
+        assert!(ran_out.no_longer_waited_on());
+
+        drop(reply);
+
+        assert!(matches!(
+            ran_out.answer(&outcome),
+            Err(RecvTimeoutError::Disconnected)
+        ));
+        assert!(ran_out.is_given_up());
     }
 
     #[test]
