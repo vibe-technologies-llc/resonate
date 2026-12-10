@@ -432,9 +432,8 @@ here, add it there.
   0.11: `ape-decoder` and `flacenc` take it; **`miniz_oxide` 0.8** beside 0.9: `png` and `exr`
   (under `image`, and `gpui`'s) take it while `flate2` takes 0.9. None is ours to move; each goes
   when its dependent moves.
-- **gpui's rev brings its own older lines**: `jiff` 0.2 beside the workspace's 1.1 (with its
-  `-core`, `-static` and time-zone crates), `ashpd` 0.13 for gpui's Linux platform beside the 0.14 `oo7`
-  takes under it, and `rand` and `getrandom` 0.3 beside the newer ones; they go when Zed moves.
+- **gpui's rev brings its own older lines**: `rand` 0.9 and `getrandom` 0.3 beside the newer ones;
+  they go when gpui moves. Its `jiff` and `ashpd` are the workspace's lines (1.1 and 0.14).
 - **`if-addrs` is held at 0.15, `mdns-sd`'s line**: `mdns-sd` 0.22.1, the latest, takes 0.15, and
   `resonate-sync` and `resonate-upnp` use nothing 0.16 added, so a 0.16 of ours would build a second
   copy for nothing; it moves with `mdns-sd`.

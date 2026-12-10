@@ -185,7 +185,7 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   `main`) brings, carries nine unsound advisories fixed in 0.9.4 (RUSTSEC-2026-0574 to 0582), ignored
   by id in `.cargo/audit.toml` until a `flacenc` on `heapless` 0.9 is published
 - [S · blocked: gpui] `cargo audit`'s other warnings are other crates' trees, each ignored by id in
-  `.cargo/audit.toml`: zbus 5 under gpui's accesskit and ashpd, beside `resonate-mpris`'s zbus 6 (two
+  `.cargo/audit.toml`: zbus 5 under gpui's accesskit, beside `resonate-mpris`'s zbus 6 (two
   built), with `zvariant`, `zvariant_derive` and `zbus_names` unmaintained since they were merged into
   zbus 6; `ttf-parser` under gpui's `usvg`; and the
   build-time `paste` (lofty) and `basic-toml` (uniffi's askama)

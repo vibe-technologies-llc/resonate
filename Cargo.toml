@@ -85,7 +85,7 @@ objc2-core-audio-types = {
 }
 
 thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
-ahash = { version = "0.8.16", default-features = false, features = ["std", "runtime-rng"] }
+ahash = { version = "0.8.17", default-features = false, features = ["std", "runtime-rng"] }
 imbl = { version = "7.0.2", default-features = false }
 qrcode = { version = "0.15.0", default-features = false }
 parking_lot = { version = "0.13.0", default-features = false }
@@ -194,7 +194,7 @@ wasapi = { version = "0.28.0", default-features = false }
 windows = { version = "0.62.2", default-features = false }
 windows-core = { version = "0.62.2", default-features = false, features = ["std"] }
 rusqlite = {
-    version = "0.43.0",
+    version = "0.44.0",
     default-features = false,
     features = ["bundled", "cache", "functions", "hooks"]
 }
@@ -243,12 +243,12 @@ zbus = {
 
 gpui = {
     git = "https://github.com/zed-industries/gpui",
-    rev = "1595841379ee08c06aa439d4351b5d327e0c0c1e",
+    rev = "fff4fc1a98860f7ad9df3b543baec3b7f0c19743",
     default-features = false
 }
 gpui_platform = {
     git = "https://github.com/zed-industries/gpui",
-    rev = "1595841379ee08c06aa439d4351b5d327e0c0c1e",
+    rev = "fff4fc1a98860f7ad9df3b543baec3b7f0c19743",
     default-features = false,
     features = ["wayland"]
 }
