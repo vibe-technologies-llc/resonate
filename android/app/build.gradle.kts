@@ -36,7 +36,7 @@ android {
     ndkVersion = "30.0.16248370"
     defaultConfig {
         applicationId = "org.resonate.android"
-        minSdk = 33
+        minSdk = 34
         targetSdk = 36
         versionCode = versionCodeOf(releaseVersion)
         versionName = releaseVersion

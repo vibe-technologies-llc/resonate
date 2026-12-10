@@ -37,9 +37,9 @@ for triple, abi in selected:
     native = environment.copy()
     key = triple.replace("-", "_")
     native.update({
-        f"CARGO_TARGET_{key.upper()}_LINKER": str(toolchain / f"{triple}31-clang{compiler_suffix}"),
-        f"CC_{key}": str(toolchain / f"{triple}31-clang{compiler_suffix}"),
-        f"CXX_{key}": str(toolchain / f"{triple}31-clang++{compiler_suffix}"),
+        f"CARGO_TARGET_{key.upper()}_LINKER": str(toolchain / f"{triple}34-clang{compiler_suffix}"),
+        f"CC_{key}": str(toolchain / f"{triple}34-clang{compiler_suffix}"),
+        f"CXX_{key}": str(toolchain / f"{triple}34-clang++{compiler_suffix}"),
         f"AR_{key}": str(toolchain / f"llvm-ar{executable_suffix}"),
         "ANDROID_NDK_HOME": str(ndk),
         "ANDROID_NDK_ROOT": str(ndk),

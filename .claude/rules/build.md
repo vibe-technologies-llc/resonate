@@ -201,7 +201,7 @@ Three Android jobs run side by side. `android` builds the Compose APK against co
 Android lint, the JVM tests and `check-native.py`; `android-release` builds the release variant (R8, ARM64 alone, unsigned there) and holds it to
 `android/check-release.py`, which takes the signed `app-release.apk` where it exists and the unsigned
 one otherwise (16 KB zip and ELF alignment, no other ABI, the JNA and boundary classes R8 must keep
-by name); `android-emulator`, a matrix of two, instruments an x86_64 emulator at API 33, the
+by name); `android-emulator`, a matrix of two, instruments an x86_64 emulator at API 34, the
 minimum, or API 36, Compose UI tests included, its debug APK built for x86_64 alone
 (`-Presonate.debugAbis=x86_64`, a comma-separated list the debug variant's ABIs default to both
 without), each run's report and result XML uploaded as `resonate-android-tests-api-<level>` whether or not it passed, since the log names no failing test. The Gradle task compiles ARM64 and x86_64 Rust libraries with baseline CPU settings, NDK

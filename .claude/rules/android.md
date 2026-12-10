@@ -11,7 +11,7 @@ The Android front end is Jetpack Compose with Material 3 (`material3` 1.5, expre
 in the Gradle project under `android/`. Android Studio opens `android/` and runs the shared
 `Resonate Android` configuration in `android/.run/` (or the generated `app` configuration), which
 runs Gradle before deploying the default Activity, preserving app storage. Gradle builds Rust and
-the generated Kotlin bindings before Kotlin. Android 13 (API 33) is the minimum. ARM64 phones and
+the generated Kotlin bindings before Kotlin. Android 14 (API 34) is the minimum, and the native libraries link against it. ARM64 phones and
 x86_64 emulators share the debug APK; compile SDK 37.1 (required by Compose 1.13), target SDK 36,
 AGP 9.5, Gradle 9.9, Kotlin 2.4 (built-in
 Kotlin, with the Compose and serialization compiler plugins at the same version) and NDK
@@ -156,8 +156,7 @@ across a Binder timeline. Art revision and cache generation refresh the session 
 Dismissing the app task pauses every zone that sounds (`pause_sounding_zones`) and stops the
 foreground service. Going Home
 keeps playback running; an active download may retain the engine but never keeps music playing
-across task dismissal. The media notification offers Close as a session command, including on
-Android 13's system controls: it stops every zone (`stop_every_zone`), abandons audio focus and
+across task dismissal. The media notification offers Close as a session command: it stops every zone (`stop_every_zone`), abandons audio focus and
 stops the started service. A stopped transport is Media3 idle and idle players show no notification, so the card
 disappears even while an Activity or another controller remains bound. Playing again restores it;
 pausing keeps the card. Stop clears pending audio-focus resumption so a later focus gain cannot
@@ -292,7 +291,7 @@ here**, since the only formats it adds are unmixed ones and an exclusive stream 
 mode) has the surveyor offer, beside that mixer format, what the route takes unmixed, so the engine's
 plan (`prefer_bit_perfect`, `best_spec_for`) picks the song's own rate and a word that holds it whole
 (a 24-bit song in a 32-bit word is `Repacked`) where one is offered, and resamples into the mixer
-where none is: **the bit-perfect mixer** (Android 14+, USB): `OutputWatch` reads the route's
+where none is: **the bit-perfect mixer** (USB): `OutputWatch` reads the route's
 `AudioManager.getSupportedMixerAttributes` of `MIXER_BEHAVIOR_BIT_PERFECT` (`bitPerfectFormats`, PCM
 16, 32 and float, one or two channels) on every route change and hands them over with the route's
 device id (`output_offers_changed`; used only while the system default or that device is chosen);
@@ -2122,15 +2121,12 @@ thresholds, offline enrichment, wants and playlist import, a loopback provider d
 MediaStore Downloads publication and stable rescan identity, encrypted account storage,
 favourites, playlist edit/undo, navigation, Activity recreation, Media3 background controls and
 notification, task-dismissal pause, audio focus and noisy-output events, a controller's queue
-edits, the service's destruction giving the repository back and a failing poll tick said once. CI uses API 33 (the minimum) and API 36 x86_64
+edits, the service's destruction giving the repository back and a failing poll tick said once. CI uses API 34 (the minimum) and API 36 x86_64
 emulators; the local Pixel_10_Pro AVD additionally exercises 16 KB pages. Real hardware
 remains necessary for Bluetooth, USB DAC and device-fidelity claims. UI checks clear the
 accessibility cache before each poll (`forgetTheCachedTree`): an API 36 screenshot can show current controls while the
-cached tree still reports the preceding value. `UiAutomation.clearCache` is API 34, so below it the
-cache is cleared by setting the automation's own `serviceInfo` again, which clears it first; left
-alone on API 33, the settings list's cached node stopped reporting a row once the tree moved under
-a swipe and `UiSmokeTest` scrolled past *Online features* for good. All write tests use copies.
-The API 33 emulator image reports an output latency that climbs to about six seconds (Oboe's
+cached tree still reports the preceding value. All write tests use copies.
+An emulator image can report an output latency that climbs to about six seconds (Oboe's
 `calculateLatencyMillis` against a deep sink), so the heard position trails the decode by that much,
 the visualiser's tap (which reaches back the ring, half a second and 32 768 frames) draws silence,
 and a song shorter than the latency is never heard to its end. `LibraryFeaturesTest` therefore
@@ -2191,7 +2187,7 @@ year is kept and nothing told. A year kept is never told again, whether taken, d
   the scrubber ten second skips; `PlayerKeys.kt` binds Space, media play-pause and the arrows on Now Playing.
 - **Now Playing hides what is under it.** While open it has a pane title, the screens behind are hidden from
   accessibility, and the snackbar host is drawn above it. Pages carry a pane title and a heading.
-- **Contrast follows the system.** `schemeOf` and `ArtworkTheme` take `UiModeManager.contrast` (API 34) joined
+- **Contrast follows the system.** `schemeOf` and `ArtworkTheme` take `UiModeManager.contrast` joined
   with the stored *High contrast* switch (the higher wins); Now Playing drops its cover wash at high contrast.
   Lyrics' quiet ink is `QUIET_ALPHA` 0.85 with the active line bold, held by the contrast test.
 - **Held by** `ThemeContrastTest` (JVM: every accent in light, dark and pitch black, standard and high contrast;

@@ -3,7 +3,6 @@ package org.resonate.android.ui.theme
 import android.app.UiModeManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.Build
 import android.util.LruCache
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -61,7 +60,6 @@ const val STANDARD_CONTRAST = 0.0
 const val HIGH_CONTRAST = 1.0
 
 fun systemContrastLevel(context: Context): Double {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return STANDARD_CONTRAST
     val modes = context.getSystemService(UiModeManager::class.java) ?: return STANDARD_CONTRAST
     return modes.contrast.toDouble().coerceIn(STANDARD_CONTRAST, HIGH_CONTRAST)
 }

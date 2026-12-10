@@ -43,9 +43,9 @@ for abi in ("arm64-v8a", "x86_64"):
     key = triple.replace("-", "_")
     environment.update({
         "CARGO_TARGET_DIR": str(repository / "android/.cargo-target"),
-        f"CARGO_TARGET_{key.upper()}_LINKER": str(toolchain / f"{triple}31-clang{compiler}"),
-        f"CC_{key}": str(toolchain / f"{triple}31-clang{compiler}"),
-        f"CXX_{key}": str(toolchain / f"{triple}31-clang++{compiler}"),
+        f"CARGO_TARGET_{key.upper()}_LINKER": str(toolchain / f"{triple}34-clang{compiler}"),
+        f"CC_{key}": str(toolchain / f"{triple}34-clang{compiler}"),
+        f"CXX_{key}": str(toolchain / f"{triple}34-clang++{compiler}"),
         f"AR_{key}": str(toolchain / f"llvm-ar{executable}"),
         "RUSTFLAGS": "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--no-undefined",
         "CARGO_PROFILE_DEV_DEBUG": "0",

@@ -51,7 +51,7 @@ playback is the guiding constraint.
 - A **Windows** build of the same window and engine, playing through WASAPI (`windows.md`).
 - A **macOS** build of the same window and engine for Apple Silicon and Intel, playing through Core Audio,
   cross-checked and built in CI and run on one Mac (`macos.md`).
-- An **Android 13+ Jetpack Compose** front end (Material 3), with the same Rust playback engine,
+- An **Android 14+ Jetpack Compose** front end (Material 3), with the same Rust playback engine,
   opened and run from the `android/` project in Android Studio.
 - An **iOS 26+ SwiftUI** front end on the same engine and boundary, built, signed and installed from
   Linux with xtool from the `ios/` package.
