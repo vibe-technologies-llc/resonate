@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    env, fs, io,
     num::NonZeroUsize,
     path::{Path, PathBuf},
     process,
@@ -60,23 +60,33 @@ pub(crate) const MUSICBRAINZ_ARTIST: &str = "MusicBrainz Artist Id";
 
 pub(crate) const MUSICBRAINZ_RELEASE_GROUP: &str = "MusicBrainz Release Group Id";
 
+pub(crate) fn fresh_folder_in(parent: &Path, named: &str) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    loop {
+        let folder = parent.join(format!(
+            "{named}-{}-{}",
+            process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+
+        match fs::create_dir(&folder) {
+            Ok(()) => return folder.canonicalize().expect("a canonical path"),
+            Err(left_by_an_earlier_process)
+                if left_by_an_earlier_process.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(refused) => panic!("a writable temporary directory: {refused}"),
+        }
+    }
+}
+
 pub(crate) struct Tree {
     pub(crate) root: PathBuf,
 }
 
 impl Tree {
     pub(crate) fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-
-        let root = env::temp_dir().join(format!(
-            "resonate-library-{}-{}",
-            process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-
-        fs::create_dir_all(&root).expect("a writable temporary directory");
         Self {
-            root: root.canonicalize().expect("a canonical path"),
+            root: fresh_folder_in(&env::temp_dir(), "resonate-library"),
         }
     }
 

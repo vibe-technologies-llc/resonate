@@ -2,7 +2,6 @@ use std::{
     env, fs,
     num::NonZeroUsize,
     path::{Path, PathBuf},
-    process,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -50,17 +49,8 @@ struct Tree {
 
 impl Tree {
     fn new() -> Self {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-
-        let root = env::temp_dir().join(format!(
-            "resonate-studies-{}-{}",
-            process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-
-        fs::create_dir_all(&root).expect("a writable temporary directory");
         Self {
-            root: root.canonicalize().expect("a canonical path"),
+            root: crate::support::fresh_folder_in(&env::temp_dir(), "resonate-studies"),
         }
     }
 
