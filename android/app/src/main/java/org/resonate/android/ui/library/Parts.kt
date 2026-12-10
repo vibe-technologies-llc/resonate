@@ -303,6 +303,7 @@ fun CollectionHeader(
     link: (@Composable () -> Unit)? = null,
     extra: (@Composable (TextAlign) -> Unit)? = null,
     coverShape: Shape = MaterialTheme.shapes.extraLarge,
+    below: (@Composable () -> Unit)? = null,
     cover: @Composable (Dp) -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -358,6 +359,10 @@ fun CollectionHeader(
                     Spacer(Modifier.height(20.dp))
                     PlayShuffleButtons(onPlay, onShuffle, modifier = Modifier.widthIn(max = 520.dp))
                 }
+                if (below != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = Sizes.gutter)) { below() }
+                }
             }
         } else {
             Column(
@@ -372,6 +377,10 @@ fun CollectionHeader(
                 if (playable) {
                     Spacer(Modifier.height(20.dp))
                     PlayShuffleButtons(onPlay, onShuffle)
+                }
+                if (below != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter)) { below() }
                 }
             }
         }

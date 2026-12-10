@@ -1,7 +1,6 @@
 package org.resonate.android.ui.library
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -9,7 +8,6 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +19,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -221,6 +218,7 @@ private fun SongCollection(
         } else {
             emptyList()
         }
+    val offersSuggestions = exploreScope != null && exploreEnabled
     val heldDownloads = DownloadPlan.held(jobs)
     val tracks = loaded.valueOrNull().orEmpty()
     val selection = rememberSelection<ULong>()
@@ -326,41 +324,22 @@ private fun SongCollection(
                 onPlay = { playBlended(shown, 0, false) },
                 onShuffle = { playBlended(shown, 0, true) },
                 playable = shown.isNotEmpty(),
+                below =
+                    if (!offersSuggestions) null
+                    else {
+                        {
+                            ExploreMixToggle(
+                                enabled = mixExplore,
+                                onToggle = { mixExplore = !mixExplore },
+                                note = exploreNote(mixExplore, online, mixFeed, suggested),
+                                onRetry = if (mixFeed is Loaded.Failed) ({ exploreRetry++ }) else null,
+                            )
+                        }
+                    },
                 cover = cover,
             )
         }
-        if (exploreScope != null && exploreEnabled) {
-            item("explore-toggle") {
-                ExploreMixToggle(enabled = mixExplore, onToggle = { mixExplore = !mixExplore })
-            }
-            if (mixExplore) {
-                item("explore-downloads") { DownloadCard(downloads) }
-                val note =
-                    when {
-                        !online -> R.string.explore_offline
-                        mixFeed is Loaded.Loading -> R.string.explore_loading
-                        mixFeed is Loaded.Failed -> R.string.explore_failed
-                        mixFeed.valueOrNull()?.services == 0u -> R.string.explore_services
-                        suggested.isEmpty() -> R.string.explore_empty
-                        else -> null
-                    }
-                if (note != null) {
-                    item("explore-note") {
-                        Text(
-                            stringResource(note),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (mixFeed is Loaded.Failed) {
-                            TextButton(onClick = { exploreRetry++ }) {
-                                Text(stringResource(R.string.explore_retry))
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        if (offersSuggestions && mixExplore) item("explore-downloads") { DownloadCard(downloads) }
         if (shown.isEmpty()) item("empty") { EmptyCollection(detail = empty) }
         val entries =
             if (mixExplore && suggested.isNotEmpty()) weaveAndroidMix(shown, suggested)

@@ -1,6 +1,5 @@
 package org.resonate.android.ui.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +26,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -43,7 +40,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -58,11 +54,14 @@ import org.resonate.android.LibraryFeatures
 import org.resonate.android.R
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.SuggestedList
+import org.resonate.android.ui.components.CoverTile
+import org.resonate.android.ui.components.CoverTiles
 import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.SectionHeader
-import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SongArtwork
 import org.resonate.android.ui.components.SuppliedText
+import org.resonate.android.ui.components.SymbolArt
 import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.icon
@@ -200,10 +199,10 @@ private fun LazyListScope.recentlyAdded(
 private fun JumpBackGridOf(tiles: List<JumpBackTile>, columns: Int, onOpen: (JumpBackTile) -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp).testTag("jump-back-in"),
-        verticalArrangement = Arrangement.spacedBy(TILE_GAP),
+        verticalArrangement = Arrangement.spacedBy(CoverTiles.gap),
     ) {
         tiles.chunked(columns).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(CoverTiles.gap)) {
                 row.forEach { tile ->
                     JumpBackTileView(tile, Modifier.weight(1f).fillMaxHeight()) { onOpen(tile) }
                 }
@@ -215,37 +214,18 @@ private fun JumpBackGridOf(tiles: List<JumpBackTile>, columns: Int, onOpen: (Jum
 
 @Composable
 private fun JumpBackTileView(tile: JumpBackTile, modifier: Modifier, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     val words = words()
-    val spoken = tile.spoken(words)
-    val edge = TILE_COVER * LocalDensity.current.fontScale.coerceAtMost(TILE_COVER_GROWS_TO)
-    Row(
-        modifier
-            .heightIn(min = edge)
-            .clip(MaterialTheme.shapes.medium)
-            .background(scheme.surfaceContainerHigh)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = spoken }
-            .testTag("jump-back-tile"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(edge).clearAndSetSemantics {}) {
-            when (tile) {
-                is JumpBackTile.Album -> SongArtwork(tile.cover, edge, shape = RectangleShape)
-                JumpBackTile.Favourites ->
-                    Box(Modifier.size(edge).background(scheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Favorite, contentDescription = null, tint = scheme.primary)
-                    }
-            }
+    CoverTile(
+        tile.title(words),
+        onClick = onClick,
+        modifier = modifier.testTag("jump-back-tile"),
+        supplied = tile is JumpBackTile.Album,
+        spoken = tile.spoken(words),
+    ) { edge ->
+        when (tile) {
+            is JumpBackTile.Album -> SongArtwork(tile.cover, edge, shape = RectangleShape)
+            JumpBackTile.Favourites -> SymbolArt(Icons.Rounded.Favorite, edge)
         }
-        Spacer(Modifier.width(10.dp))
-        SuppliedText(
-            tile.title(words),
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = maxOf(TILE_TITLE_LINES, rememberTitleMaxLines()),
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(end = 10.dp, top = 6.dp, bottom = 6.dp).clearAndSetSemantics {},
-        )
     }
 }
 
@@ -336,14 +316,10 @@ private fun PlayOnCover(named: String, onClick: () -> Unit, modifier: Modifier =
     }
 }
 
-private val TILE_GAP = 10.dp
-private val TILE_COVER = 56.dp
 private val RECENT_COVER = 200.dp
 private val RECENT_COVER_WIDEST = 260.dp
 private val PLAY_BUTTON = 44.dp
 
-private const val TILE_COVER_GROWS_TO = 1.3f
-private const val TILE_TITLE_LINES = 2
 private const val MIX_TITLE_LINES = 2
 private const val MIX_DETAIL_LINES = 2
 private const val REASON_BADGE_ALPHA = 0.88f
