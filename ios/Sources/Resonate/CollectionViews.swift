@@ -704,7 +704,7 @@ struct NotHeldSongRow: View {
                             .titleLines()
                     }
                     if standing != .available {
-                        OnlineSongCaption(song: song, standing: standing)
+                        OnlineSongCaption(standing: standing)
                     }
                 }
                 Spacer(minLength: 0)

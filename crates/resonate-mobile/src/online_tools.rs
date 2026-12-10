@@ -22,6 +22,13 @@ use crate::{
     features::{Listing, SearchSong},
 };
 
+fn named_by(id: &str) -> Result<Option<Mbid>> {
+    if id.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(Mbid::new(id)?))
+}
+
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct AutoEqDevice {
     pub id: String,
@@ -173,6 +180,19 @@ impl MobilePlayer {
                     })
                     .collect()
             })
+    }
+
+    pub fn online_cover(&self, release: String, group: String) -> Result<Option<Vec<u8>>> {
+        self.require_online()?;
+
+        let release = named_by(&release)?;
+        let group = named_by(&group)?;
+
+        self.services
+            .online
+            .thumbnail(release.as_ref(), group.as_ref())
+            .map(|art| art.map(|art| art.bytes))
+            .map_err(|source| Error::reference(LookupOp::Cover, source))
     }
 
     pub fn release_songs(&self, id: String) -> Result<Vec<SearchSong>> {

@@ -55,6 +55,14 @@ impl Online {
     pub fn client(&self) -> &Arc<Client> {
         &self.client
     }
+
+    pub fn thumbnail(
+        &self,
+        release: Option<&Mbid>,
+        group: Option<&Mbid>,
+    ) -> resonate_library::Result<Option<CoverArt>> {
+        Ok(coverart::thumbnail(&self.client, release, group)?)
+    }
 }
 
 impl Reference for Online {

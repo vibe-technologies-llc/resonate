@@ -755,7 +755,7 @@ while Now Playing zooms back into it, so the artist showed only once the zoom en
 hardware rate and latency from `Library.routeReading`, which `NowPlaying.reportRoute` reads again on
 every route change (a pair of headphones at the same rate included), not from the session in its body.
 
-- **Words a song's lyrics sing are offered as `SungInSongs`** (*Sung in N songs*, `search.sung-in`) under the search's readings, from `LibrarySearch.sung` (`mobile.md`'s *Lyrics*); pressed, it puts its `lyrics:"…"` query in the field.
+- **Words a song's lyrics sing are offered as a chip of `SearchHints`** (*Sung in N songs*, `search.sung-in`, a lit `ShelfChip`) leading the row that also holds the search's readings (`SearchReadings`, monospaced capsules on the neutral ground, never glass, since they scroll with the rows), from `LibrarySearch.sung` (`mobile.md`'s *Lyrics*); pressed, it puts its `lyrics:"…"` query in the field.
 - **With shuffle on, a song pressed in the Search tab's results plays `Library.allTracks` shuffled from that song**, not the results alone (the results from that song, shuffle on, where it has left the catalog); with it off the results are the queue.
 - **Now Playing** is a full-screen cover zoomed out of the mini player's artwork
   (`matchedTransitionSource`, `.zoom`), dismissed by dragging down. **The cover's band closes it
@@ -1618,11 +1618,23 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   no scope chooser or save-search bar above the results, so the list sits directly under the
   navigation bar. A query shows the *Library* section (full Top with up to five songs, six albums
   and six artists, each with *See all*) followed by the *Online* section (songs, albums and artists,
-  each with *See all* through `OnlineSeeAll`). `SearchHeading` and `SearchSubheader` live as rows
-  within each group's `Section` (tight `listRowInsets`, `defaultMinListRowHeight` 1, hidden
-  separators) rather than separate plain-list `Section` headers, so the gap between *Online* and
-  its first present subheading (*Songs*, or *Albums* when there are no track results) stays compact
-  and uniform. Search text from typing and Listen's *Find it* follows the same path.
+  each with *See all* through `OnlineSeeAll`). **The two halves are drawn alike**, so the page reads
+  as one: a source heading (`SearchHeading`, *Library* or *Online*, title 2 bold, 36 pt above the
+  second), then per kind a `SearchSubheader` (headline in the primary ink, *See all* in the tint),
+  songs as rows with a 48 pt cover, title, artist and album and the length or heart trailing, albums
+  as a `Shelf` of 140 pt covers (`AlbumShelf`, `OnlineAlbumShelf`) and artists as a `Shelf` of
+  96 pt circles (`ArtistShelf`, `OnlineArtistShelf`). A kind with nothing found draws no heading,
+  and the first heading drawn sits close under its source. The headings are rows within each
+  group's `Section` (tight `listRowInsets`, `defaultMinListRowHeight` 1, hidden separators) rather
+  than plain-list `Section` headers, which a plain list pins and draws under a blur.
+  **An online result wears its sleeve**: `OnlineCover` asks the boundary's `online_cover(release,
+  group)` (Cover Art Archive's 250 px front of the release, else of its group; `online.md`) through
+  `OnlineCovers`, which keeps the bytes (8 MiB) and the pictures decoded at the size drawn (16 MiB),
+  remembers for the process a release that has none, asks each release once however many rows show
+  it, and asks nothing while online is off; until it lands, and where none exists, the tile is the
+  placeholder an uncovered library cover wears. An online song row, an album card or row, a
+  release row and an online album page's header wear it; an online artist, which MusicBrainz gives
+  no picture, wears its initials on that neutral ground (`ArtistMonogram`). Search text from typing and Listen's *Find it* follows the same path.
   A shared link asks online only and omits the Library section. With online features off no request
   leaves and `OnlineOffRow` opens Settings.
   Downloads live on a toolbar button's page (`DownloadsButton`), also on the online Songs and
@@ -1685,9 +1697,9 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   the chain and its generation refuses whatever was still in flight. The Top view shows the best
   five songs (download, save, *In your library*), six albums and six artists, each with *See all*,
   and a progress row naming the section still awaited; the previous spelling's sections stay until
-  the new one's first lands. `OnlineSongRow` reserves the full height of its text with space at
-  the separators. `OnlineSongCaption` puts the status below the duration when both cannot fit on
-  one line, leaving room for the localized *In your library* label and its checkmark. Text starting
+  the new one's first lands. `OnlineSongRow` is a library song row's shape (48 pt cover, the title
+  in body, artist and album beneath, the length trailing), and `OnlineSongCaption` adds a third
+  line only while the song has a standing to say (the percentage, *In your library*, a failure). Text starting
   `http://`, `https://` or `spotify:` is one request,
   opened as a link. Nothing is asked while online features are off; turning them on asks again.
   The query and the last answer live on `Features`, so they outlive the page. An artist, an

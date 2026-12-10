@@ -6,6 +6,7 @@ use crate::{Client, Error, Host, Result, client::LARGEST_PICTURE};
 const FRONT_AT_THE_LARGEST_THUMBNAIL: &str = "front-1200";
 const FRONT_AS_UPLOADED: &str = "front";
 const FRONT_UNDER_THE_PICTURE_CAP: &str = "front-500";
+const FRONT_AS_A_THUMBNAIL: &str = "front-250";
 
 pub(crate) fn cover(
     client: &Client,
@@ -23,6 +24,30 @@ pub(crate) fn cover(
 
 pub(crate) fn group_cover(client: &Client, group: &Mbid) -> Result<Option<CoverArt>> {
     front(client, "release-group", group)
+}
+
+pub(crate) fn thumbnail(
+    client: &Client,
+    release: Option<&Mbid>,
+    group: Option<&Mbid>,
+) -> Result<Option<CoverArt>> {
+    let asked = [("release", release), ("release-group", group)];
+
+    for (kind, id) in asked {
+        if let Some(id) = id
+            && let Some(art) = too_large_passed_over(fetched(client, &thumbnail_of(kind, id)))?
+        {
+            return Ok(Some(art));
+        }
+    }
+    Ok(None)
+}
+
+fn thumbnail_of(kind: &str, id: &Mbid) -> String {
+    format!(
+        "{}/{kind}/{id}/{FRONT_AS_A_THUMBNAIL}",
+        Host::CoverArtArchive.base()
+    )
 }
 
 fn front(client: &Client, kind: &str, id: &Mbid) -> Result<Option<CoverArt>> {
@@ -109,6 +134,20 @@ mod tests {
                 format!("https://coverartarchive.org/release-group/{RELEASE}/front"),
                 format!("https://coverartarchive.org/release-group/{RELEASE}/front-500"),
             ]
+        );
+    }
+
+    #[test]
+    fn a_thumbnail_is_asked_at_the_smallest_front_the_archive_keeps() {
+        let id = Mbid::new(RELEASE).expect("an mbid");
+
+        assert_eq!(
+            thumbnail_of("release", &id),
+            format!("https://coverartarchive.org/release/{RELEASE}/front-250")
+        );
+        assert_eq!(
+            thumbnail_of("release-group", &id),
+            format!("https://coverartarchive.org/release-group/{RELEASE}/front-250")
         );
     }
 

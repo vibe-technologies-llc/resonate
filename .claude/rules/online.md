@@ -228,6 +228,14 @@ passed over like a miss, any other failure ends the walk. Bytes
 sniffed by `ImageFormat::sniff`: no picture = `Error::Unreadable`. Paced at
 `COVER_ARCHIVE_INTERVAL` (100 ms).
 
+**A search result's sleeve is the 250 px thumbnail, nothing larger** (`Online::thumbnail`,
+`coverart::thumbnail`, `thumbnail_of`): `/release/<mbid>/front-250`, then
+`/release-group/<mbid>/front-250`, each asked only where its id is known, a thumbnail past the cap
+passed over like a miss. It is drawn at a row's or a shelf card's size and never kept, so the larger
+fronts would cost a search's dozen covers megabytes for nothing; a cover uploaded within hours has
+no thumbnail yet and reads as none until the next launch. The phones ask it through
+`online_cover` (`ios.md`'s *The Search tab*).
+
 `Reference::portrait` takes `&[Link]`, walking until one answers: every `image` relation (Commons;
 all tried, the first may be a shop's photograph), Wikidata, Wikipedia, Apple Music, Spotify,
 Deezer, SoundCloud. A link to any source counts toward `may_be_pictured`, so a catalog enriched
