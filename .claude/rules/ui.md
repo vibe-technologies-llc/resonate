@@ -1525,8 +1525,12 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
 ## Drawing
 
 - **A plot is quads, never a path.** gpui 0.2.2 rasterised each vector-path batch through a
-  window-sized 4× MSAA texture every frame, costlier on an integrated GPU than the plots; 0.3.0 draws
-  paths as tiles instead, not yet weighed against the quads. `views/plot.rs`
+  window-sized 4× MSAA texture every frame; 0.3.0 draws paths as tiles in the main pass, and the
+  quads still win: four 960-point traces, stroked and washed, animated at 1600×900, cost 1.2 ms of
+  CPU a frame as quads and 1.9 ms as `PathBuilder` fill and stroke on radv (RX 9070), and 24 ms
+  against 50 ms on lavapipe, the stand-in for a weak GPU (gpui skips a software adapter while
+  another answers, so it takes `VK_ICD_FILENAMES` naming lavapipe and `LIBGL_ALWAYS_SOFTWARE=1`
+  together). `views/plot.rs`
   uses batched `paint_quad`: `stroke` = quad over each segment's bounding box; `wash` = quad from each
   segment's middle height to a level; `between` = quad per column from the higher of two traces to the
   lower. `PathBuilder` has no caller.

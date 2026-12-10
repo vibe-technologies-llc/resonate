@@ -141,6 +141,7 @@ const OTHER_PROGRAMS_AND_PROTOCOLS: &[&str] = &[
     "UIMenu",
     "UIPanGestureRecognizer",
     "UnsatisfiedLinkError",
+    "VK_ICD_FILENAMES",
     "WindowVisibility",
     "XF86Back",
     "accesskit_unix",

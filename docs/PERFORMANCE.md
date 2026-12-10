@@ -8,10 +8,6 @@ are in [ROADMAP.md](ROADMAP.md).
 ## Android
 
 ## Performance and scale
-- [S · 0.22.1] gpui 0.3.0 draws a vector path as tiles, no longer through a window-sized 4× MSAA
-  texture, so the reason plots are batched quads (`ui.md`'s *A plot is quads, never a path*) is
-  unmeasured: a path-drawn waveform and spectrum weighed against `views/plot.rs`'s quads on an
-  integrated GPU decides whether the quads stay
 - [L · blocked: gpui] Every frame the visualiser or lyrics pane asks for is a whole-window GPU
   paint: gpui 0.3.0, its repository's `main`, draws the scene whole; damage tracking open upstream (zed
   #62455)
