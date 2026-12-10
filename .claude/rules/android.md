@@ -346,6 +346,8 @@ NDK libc++ is packaged beside the Rust library. Native linking rejects undefined
 sets a 16 KB maximum page size; APK native libraries are uncompressed and aligned by AGP.
 The emulator's native playback test must load and play audio, not merely install the APK.
 
+Words a song's lyrics sing in the order typed are offered as a *Sung in N songs* chip among the search's hints (`search_sung_in`, `LibrarySearch.sung`, `mobile.md`'s *Lyrics*), which searches its `lyrics:"…"` query.
+
 With shuffle on, a song pressed in the Search tab's library results plays the whole catalog (`Playback.playFromSearch`) from that song, shuffle sent after the load (the load resumes with shuffle off) and so left on, the results themselves where the song is not in the catalog; with shuffle off the results are the queue.
 
 ## Documents and catalog

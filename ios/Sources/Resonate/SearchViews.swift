@@ -45,6 +45,9 @@ struct SearchResults: View, Equatable {
         if !found.reads.isEmpty {
             SearchReadings(reads: found.reads)
         }
+        if let sung = found.sung {
+            SungInSongs(songs: sung.songs) { search.text = sung.query }
+        }
         if search.matchedNothing {
             NothingFound(search: search, kind: scope == .albums ? "albums" : scope == .artists ? "artists" : "songs")
         } else if search.hasAnswer {
@@ -258,6 +261,20 @@ struct NothingFound: View {
 
     var body: some View {
         NoneMatch(kind: kind, query: search.answered, symbol: "magnifyingglass")
+    }
+}
+
+struct SungInSongs: View {
+    let songs: UInt32
+    let chosen: () -> Void
+
+    var body: some View {
+        Button(action: chosen) {
+            Label(said("search.sung-in", Int(songs)), systemImage: "quote.bubble")
+                .font(.subheadline)
+        }
+        .buttonStyle(.bordered)
+        .listRowSeparator(.hidden)
     }
 }
 

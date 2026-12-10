@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.AssistChip
@@ -568,6 +569,31 @@ private fun LazyListScope.hints(answer: LibraryAnswer, search: (String) -> Unit)
                 )
             }
         }
+    found.sung?.let { sung ->
+        item(key = "sung") {
+            AssistChip(
+                onClick = { search(sung.query) },
+                label = {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.search_sung_in,
+                            sung.songs.toInt(),
+                            sung.songs.toInt(),
+                        )
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Rounded.Lyrics,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(AssistChipDefaults.IconSize),
+                    )
+                },
+                modifier = Modifier.padding(horizontal = Sizes.gutter).testTag("sung-in"),
+            )
+        }
+    }
     if (answer.completions.isNotEmpty()) {
         item(key = "completions") {
             LazyRow(

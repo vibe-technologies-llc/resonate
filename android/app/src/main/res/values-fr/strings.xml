@@ -1322,6 +1322,10 @@
     <string name="search_show_more">Afficher plus</string>
     <string name="search_online">En ligne</string>
     <string name="search_did_you_mean">Vous vouliez dire %1$s ?</string>
+    <plurals name="search_sung_in">
+        <item quantity="one">Chanté dans %1$d morceau</item>
+        <item quantity="other">Chanté dans %1$d morceaux</item>
+    </plurals>
     <string name="search_reading">Recherche de %1$s</string>
     <string name="search_songs">Morceaux</string>
     <string name="online_unreached">Impossible d’atteindre le service de musique</string>

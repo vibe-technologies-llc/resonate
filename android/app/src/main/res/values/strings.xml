@@ -1322,6 +1322,10 @@
     <string name="search_show_more">Show more</string>
     <string name="search_online">Online</string>
     <string name="search_did_you_mean">Did you mean %1$s?</string>
+    <plurals name="search_sung_in">
+        <item quantity="one">Sung in %1$d song</item>
+        <item quantity="other">Sung in %1$d songs</item>
+    </plurals>
     <string name="search_reading">Searching for %1$s</string>
     <string name="search_songs">Songs</string>
     <string name="online_unreached">Couldn’t reach the music service</string>

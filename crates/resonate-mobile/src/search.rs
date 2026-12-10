@@ -124,6 +124,14 @@ pub struct LibrarySearch {
     pub reads: Vec<String>,
     pub did_you_mean: Option<String>,
     pub completions: Vec<String>,
+    #[uniffi(default)]
+    pub sung: Option<SungOffer>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SungOffer {
+    pub query: String,
+    pub songs: u32,
 }
 
 #[uniffi::export]
@@ -315,9 +323,10 @@ impl Searching {
             .collect();
         let albums = index.albums_among(&found, &asking, shown);
         let artists = index.artists_among(&found, &asking, shown);
+        let sung_offer = self.sung_offer(catalog, &index, &search)?;
         let spellings = index.spellings();
-        let did_you_mean = found
-            .is_empty()
+
+        let did_you_mean = (found.is_empty() && sung_offer.is_none())
             .then(|| spellings.did_you_mean(text))
             .flatten();
         let completions = spellings
@@ -334,7 +343,29 @@ impl Searching {
             reads: search.reads(),
             did_you_mean,
             completions,
+            sung: sung_offer,
         })
+    }
+
+    fn sung_offer(
+        &self,
+        catalog: &Catalog,
+        index: &Index,
+        search: &Search,
+    ) -> Result<Option<SungOffer>> {
+        let Some(sung) = search.as_sung() else {
+            return Ok(None);
+        };
+
+        let asking = self.asking(catalog, &sung)?;
+        let words = self.sung_for(catalog, &asking)?;
+
+        let songs = index.ranked(&asking, words.as_deref()).len();
+
+        Ok((songs > 0).then(|| SungOffer {
+            query: sung.to_string(),
+            songs: counted(songs),
+        }))
     }
 
     pub(crate) fn ranked_tracks(
@@ -3638,6 +3669,61 @@ mod tests {
         assert_eq!(before.track_count, 0);
         assert_eq!(titles(&after.tracks), vec!["Money"]);
         assert_eq!(stamp.track_count, 0);
+    }
+
+    #[test]
+    fn words_typed_bare_are_offered_as_the_lyrics_that_sing_them() {
+        let catalog = library();
+        let searching = Searching::default();
+
+        let money = searching
+            .search(&catalog, "money", 1)
+            .expect("a search")
+            .tracks
+            .remove(0);
+
+        let before = searching
+            .search(&catalog, "carry the light", 10)
+            .expect("a search");
+
+        catalog
+            .keep_lyrics(
+                money.id,
+                Some("[00:01.00]Slow water, hold on\n[00:05.00]Carry the light"),
+                None,
+                "embedded",
+            )
+            .expect("kept lyrics");
+
+        let after = searching
+            .search(&catalog, "carry the light", 10)
+            .expect("a search");
+        let out_of_order = searching
+            .search(&catalog, "light the carry", 10)
+            .expect("a search");
+        let columned = searching
+            .search(&catalog, "title:carry", 10)
+            .expect("a search");
+
+        assert_eq!(before.sung, None);
+        assert_eq!(after.track_count, 0);
+        assert_eq!(after.did_you_mean, None);
+        assert_eq!(
+            after.sung,
+            Some(SungOffer {
+                query: "lyrics:\"carry the light\"".to_owned(),
+                songs: 1,
+            })
+        );
+        assert_eq!(out_of_order.sung, None);
+        assert_eq!(columned.sung, None);
+
+        let offered = after.sung.expect("an offer");
+        let sung = searching
+            .search(&catalog, &offered.query, 10)
+            .expect("a lyric search");
+
+        assert_eq!(titles(&sung.tracks), vec!["Money"]);
     }
 
     #[test]

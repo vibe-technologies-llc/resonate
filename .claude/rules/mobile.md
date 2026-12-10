@@ -637,6 +637,8 @@ only for a timed sheet
 (`a_sheet_moved_earlier_lights_its_lines_sooner_and_seeks_to_where_they_are_heard`,
 `a_sheet_moved_later_is_kept_for_its_song_and_put_back_as_written`).
 
+**Words typed bare are offered as the lyrics that sing them**, as the desktop's search offers them: `search_library` answers `LibrarySearch.sung`, a `SungOffer` (the `lyrics:"…"` query and how many songs it finds) where every clause is a lone word with no column or quote and some song's kept words hold them in that order (`Searching::sung_offer`, over the library's `Search::as_sung`), and no *did you mean* is offered beside it; a bare word still never ranks a song by its lyrics (`words_typed_bare_are_offered_as_the_lyrics_that_sing_them`). Android draws it as a chip among the search's hints and iOS as `SungInSongs`, each searching the query when pressed.
+
 `kept_lyric_frame` is the same frame answered only from a kept sheet (`None` where none is, unlit
 for a `Wordless` song), never the catalog, so a front end may ask it inside a display tick
 (`a_kept_frame_answers_only_from_a_sheet_already_held`).

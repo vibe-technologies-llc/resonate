@@ -146,6 +146,24 @@
 			<string>%lld השמעות</string>
 		</dict>
 	</dict>
+	<key>search.sung-in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>מושר בשיר אחד</string>
+			<key>two</key>
+			<string>מושר בשני שירים</string>
+			<key>other</key>
+			<string>מושר ב-%lld שירים</string>
+		</dict>
+	</dict>
 	<key>counted.songs</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

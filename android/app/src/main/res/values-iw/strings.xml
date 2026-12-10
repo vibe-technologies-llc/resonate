@@ -1406,6 +1406,11 @@
     <string name="search_show_more">הצגת עוד</string>
     <string name="search_online">ברשת</string>
     <string name="search_did_you_mean">האם הכוונה היא %1$s?</string>
+    <plurals name="search_sung_in">
+        <item quantity="one">מושר בשיר אחד</item>
+        <item quantity="two">מושר בשני שירים</item>
+        <item quantity="other">מושר ב-%1$d שירים</item>
+    </plurals>
     <string name="search_reading">חיפוש של %1$s</string>
     <string name="search_songs">שירים</string>
     <string name="online_unreached">לא ניתן היה להגיע לשירות המוזיקה</string>

@@ -755,6 +755,7 @@ while Now Playing zooms back into it, so the artist showed only once the zoom en
 hardware rate and latency from `Library.routeReading`, which `NowPlaying.reportRoute` reads again on
 every route change (a pair of headphones at the same rate included), not from the session in its body.
 
+- **Words a song's lyrics sing are offered as `SungInSongs`** (*Sung in N songs*, `search.sung-in`) under the search's readings, from `LibrarySearch.sung` (`mobile.md`'s *Lyrics*); pressed, it puts its `lyrics:"…"` query in the field.
 - **With shuffle on, a song pressed in the Search tab's results plays `Library.allTracks` shuffled from that song**, not the results alone (the results from that song, shuffle on, where it has left the catalog); with it off the results are the queue.
 - **Now Playing** is a full-screen cover zoomed out of the mini player's artwork
   (`matchedTransitionSource`, `.zoom`), dismissed by dragging down. **The cover's band closes it
