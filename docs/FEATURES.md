@@ -135,7 +135,7 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   lyric text (LRCLIB's text search finds none)
 
 ## Language
-- [S · 0.22.0] Right-to-left languages: Hebrew is spoken by every catalog, and the desktop window
+- [S · 0.23.0] Right-to-left languages: Hebrew is spoken by every catalog, and the desktop window
   and Android mirror and order mixed-direction text, but the iPhone's mirroring, its lyric lines and
   a signed figure inside a Hebrew sentence are unseen on a device, and Windows's and macOS's ordering
   of mixed-direction runs unseen on either
