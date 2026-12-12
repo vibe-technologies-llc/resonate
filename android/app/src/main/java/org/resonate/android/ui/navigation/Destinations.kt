@@ -45,6 +45,7 @@ import org.resonate.android.ui.tools.AnalysisScreen
 import org.resonate.android.ui.tools.DetailsScreen
 import org.resonate.android.ui.tools.LyricsScreen
 import org.resonate.android.ui.tools.VisualizerScreen
+import org.resonate.android.ui.welcome.WelcomeTour
 
 @Composable
 fun ScreenContent(screen: Screen) {
@@ -90,6 +91,7 @@ fun ScreenContent(screen: Screen) {
         is Screen.SyncDevice -> SyncDeviceScreen(screen.id)
         Screen.Party -> PartyScreen()
         Screen.Appearance -> AppearanceScreen()
+        Screen.Welcome -> WelcomeTour()
         Screen.Server -> ServerScreen()
         is Screen.ServedArtist -> ServedArtistScreen(screen)
         is Screen.ServedAlbum -> ServedAlbumScreen(screen)

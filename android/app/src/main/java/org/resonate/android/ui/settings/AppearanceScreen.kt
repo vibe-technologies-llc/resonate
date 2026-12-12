@@ -82,7 +82,7 @@ class AppearanceViewModel(resonate: Resonate) : ViewModel() {
     fun chooseNowPlayingIntensity(intensity: Float) = store.chooseNowPlayingIntensity(intensity)
 }
 
-private val ThemeMode.icon
+internal val ThemeMode.icon
     get() =
         when (this) {
             ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
@@ -243,7 +243,7 @@ private fun NowPlayingIntensity(stored: Float, onCommit: (Float) -> Unit) {
 }
 
 @Composable
-private fun Swatches(appearance: Appearance, onChoose: (Accent?) -> Unit) {
+internal fun Swatches(appearance: Appearance, onChoose: (Accent?) -> Unit) {
     val context = LocalContext.current
     val dark = LocalDarkTheme.current
     val wallpaper = remember(context, dark) { schemeOf(wallpaperSeed(context), dark).primary }

@@ -333,6 +333,12 @@ enum class Setting(
         R.string.settings_updates_detail,
         listOf(R.string.settings_inner_newer_release),
     ),
+    WELCOME_TOUR(
+        SettingsGroup.APP,
+        R.string.settings_welcome_tour_title,
+        R.string.settings_welcome_tour_detail,
+        listOf(R.string.welcome_hello_title, R.string.welcome_guide_title),
+    ),
     VERSION(
         SettingsGroup.APP,
         R.string.settings_version_title,

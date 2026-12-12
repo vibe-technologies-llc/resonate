@@ -23,15 +23,24 @@ private val MARK_BARS =
         Bar(20f, 10f, 14f),
     )
 
+const val MARK_BAR_COUNT = 5
+
 @Composable
-fun ResonateMark(size: Dp, color: Color, modifier: Modifier = Modifier) {
+fun ResonateMark(
+    size: Dp,
+    color: Color,
+    modifier: Modifier = Modifier,
+    lift: (bar: Int) -> Float = { 1f },
+) {
     Canvas(modifier.size(size)) {
         val unit = this.size.minDimension / MARK_VIEWPORT
-        MARK_BARS.forEach { bar ->
+        MARK_BARS.forEachIndexed { index, bar ->
+            val middle = (bar.top + bar.bottom) / 2
+            val half = (bar.bottom - bar.top) / 2 * lift(index)
             drawLine(
                 color = color,
-                start = Offset(bar.x * unit, bar.top * unit),
-                end = Offset(bar.x * unit, bar.bottom * unit),
+                start = Offset(bar.x * unit, (middle - half) * unit),
+                end = Offset(bar.x * unit, (middle + half) * unit),
                 strokeWidth = BAR_WIDTH * unit,
                 cap = StrokeCap.Round,
             )

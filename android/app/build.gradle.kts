@@ -40,7 +40,7 @@ android {
         targetSdk = 36
         versionCode = versionCodeOf(releaseVersion)
         versionName = releaseVersion
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "org.resonate.android.WelcomedRunner"
     }
     signingConfigs {
         if (releaseKeystore != null) {

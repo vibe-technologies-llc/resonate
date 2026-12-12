@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tour
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -103,6 +104,8 @@ class SettingsViewModel(private val resonate: Resonate) : ViewModel() {
     fun openRelease(page: String) = resonate.host.open(Uri.parse(page))
 
     fun dismissRelease(version: String) = resonate.features.releases.dismiss(version)
+
+    fun openTour() = resonate.welcoming.again()
 }
 
 private val Setting.icon: ImageVector
@@ -134,6 +137,7 @@ private val Setting.icon: ImageVector
             Setting.APPEARANCE -> Icons.Rounded.Palette
             Setting.NOTIFICATIONS -> Icons.Rounded.Notifications
             Setting.UPDATES -> Icons.Rounded.SystemUpdate
+            Setting.WELCOME_TOUR -> Icons.Rounded.Tour
             Setting.VERSION -> Icons.Rounded.Info
         }
 
@@ -166,6 +170,7 @@ private val Setting.destination: Screen?
             Setting.EXPLORE,
             Setting.NOTIFICATIONS,
             Setting.UPDATES,
+            Setting.WELCOME_TOUR,
             Setting.VERSION -> null
         }
 
@@ -323,6 +328,14 @@ fun SettingsScreen() {
                                 checked = checksForUpdates,
                                 onCheckedChange = model::checkForUpdates,
                                 modifier = Modifier.testTag("setting-updates"),
+                            )
+                        Setting.WELCOME_TOUR ->
+                            SettingRow(
+                                title = title,
+                                icon = setting.icon,
+                                supporting = detail ?: ownDetail,
+                                modifier = Modifier.testTag("setting-welcome-tour"),
+                                onClick = model::openTour,
                             )
                         Setting.VERSION ->
                             Column {

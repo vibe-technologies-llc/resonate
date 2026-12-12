@@ -110,6 +110,8 @@ sealed interface Screen : NavKey {
     ) : Screen
 
     @Serializable data object Appearance : Screen
+
+    @Serializable data object Welcome : Screen
 }
 
 val rootScreens = listOf(Screen.Home, Screen.Library, Screen.Search)

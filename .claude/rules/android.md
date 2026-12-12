@@ -511,7 +511,7 @@ arriving on a first scan never squeeze its buttons.
 *Library* (Music folders, Library tools, Listening statistics, Made for you, Saved for later, Manage storage), *Online &
 services* (Online features, the root's one switch; Download sources; Server, only while serving;
 Scrobbling; Spotify), *Devices* (Device sync), *Appearance* (Appearance) and *App* (Playback
-notifications, with *Allow* while refused; Check for updates, Android's alone so far; and the version, a
+notifications, with *Allow* while refused; Check for updates, Android's alone so far; Welcome tour, opening the first-launch tour again; and the version, a
 newer release told under it). Every row is an icon, its page's title and
 a one-line status, live where there is one to tell (the equaliser's *On · <curve>* or *Off*, the output
 in use, the theme and accent). Search folds accents and matches word starts across a row's title, line,
@@ -2111,11 +2111,57 @@ controller when that device was playing.
 
 Remaining desktop capabilities are open work in `docs/FEATURES.md`.
 
+## The welcome tour
+
+**A fresh install is welcomed once; an install already in use never is.** `Welcoming` is built in
+`ResonateApplication.onCreate`, before the engine opens a catalog, and reads `welcomed` in
+`library-features` (`Welcomes.WELCOMED`). Where the key is absent it is settled at once by
+`Welcomes.welcomed`: an install that left a trace from before the tour (`EarlierInstall.of`: the catalog
+file `documents.sqlite`, any key in the `appearance`, `library-features` or `playback` preferences, or a
+persisted folder grant) is written as welcomed, so an upgrade never sees the tour, and anything else is
+written as not yet. Only finishing or skipping writes true (`Welcoming.welcomed`), so a listener who leaves
+midway meets the tour again at the next launch (`WelcomingTest`, each older shape among its cases).
+*Settings › Welcome tour* (`setting-welcome-tour`, in the App group) opens it again through
+`Welcoming.again`; opened that way, Back on its first step closes it (`TourFlow.backward` answers
+`Finish` while `returning`).
+
+**The tour is drawn over the shell, not pushed on its back stack.** `rememberTouring` mirrors
+`Welcoming.shown` into saved state, so after process death the tour comes back on the step it was on (both
+pager states are saveable), and while it is shown the shell beneath is hidden from accessibility as it is
+under Now Playing. `WelcomeHost` keeps a back stack of its own (`Screen.Welcome`, drawn by `WelcomeTour`)
+through the shell's `Pages`, so a step that opens an existing page pushes it inside the tour and Back
+returns to the step. Only `StatusNotice` stands under the tour, not the banners, since the Library step
+shows the scan itself.
+
+**Six steps** (`WelcomeStep`), the content held to `TOUR_WIDTH` and every step scrolling:
+
+- **Hello**: the mark, its bars lifted in turn through `ResonateMark`'s `lift`, a one-line promise and
+  three more, *Get started* and *Skip setup*.
+- **Look**: three previews drawn from each scheme (System split by the system's own dark setting, never the
+  app's), choosing through the Appearance page's store so the whole app changes at once, then the same
+  accent `Swatches` and the pitch-black switch.
+- **Library**: *Choose a folder* and *Use Downloads*, the host's own flows. A refused permission is
+  explained with *Try again* and *Open app settings*, and coming back from the app's settings with it
+  granted takes Downloads in at once. The scan's live count reads `scanRead`; the folders chosen are listed.
+- **Accounts**: cards opening Music services, Scrobbling, Spotify and Device sync, each telling its state
+  live, an *Online* switch above them while offline. `AccountsHeld` counts only what the listener
+  brought: `servicesBrought` passes over the default Monochrome account and `otherDevices` over this
+  device in the sync list.
+- **How it works**: five swipeable cards (`GuideCard`), each a Canvas illustration that moves only while
+  it is the card shown, drawn left to right in a right-to-left language (`LeftToRight`).
+- **Done**: the look, the music and the accounts summed up (`TourWords`), and *Start listening*.
+
+Every step but the first and the last has Back, Next and *Skip setup* (`TourFlow.skips`); system back goes
+back a card or a step. `rememberCalm` stops every loop and turns each move into a snap (`Calm.still`).
+`TourWordsTest` holds the flow and the summary's words. **Instrumented tests start welcomed**:
+`WelcomedRunner` writes `welcomed` before the application is created, so the tour never covers the
+screens they drive.
+
 ## Checks
 
 From the repository root, `android/gradlew -p android :app:assembleDebug :app:lintDebug` builds
 both native ABIs and checks Kotlin and the manifest, and `:app:testDebugUnitTest` runs the plain
-JVM tests (`android/app/src/test`: queue edit arithmetic, queue read pacing, the loves sentence, the settings search, the search words, the lyric lines, the accents, the organising of a tree against a fake one).
+JVM tests (`android/app/src/test`: queue edit arithmetic, queue read pacing, the loves sentence, the settings search, the search words, the lyric lines, the accents, the organising of a tree against a fake one, the welcome tour's first-launch decision and its steps).
 `python3 android/check-native.py --sdk "$ANDROID_HOME"` checks ELF/APK alignment and runs
 clippy for both native targets. With an emulator or device connected,
 `android/gradlew -p android :app:connectedDebugAndroidTest` exercises native loading, document

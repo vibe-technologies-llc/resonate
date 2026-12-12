@@ -66,7 +66,19 @@ private data class PollSignature(
 class ResonateApplication : Application() {
     val library by lazy { LibraryRepository(this) }
     val current by lazy { CurrentActivity() }
-    val resonate by lazy { Resonate(library, Playback(library) { current.controller }, current) }
+    val welcoming by lazy {
+        Welcoming(getSharedPreferences("library-features", MODE_PRIVATE)) {
+            EarlierInstall.of(this)
+        }
+    }
+    val resonate by lazy {
+        Resonate(library, Playback(library) { current.controller }, current, welcoming)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        welcoming
+    }
 
     fun inBackgroundUnlessShown() {
         if (!current.attached) library.features.foreground(false)
@@ -143,6 +155,7 @@ class LibraryRepository(private val context: Context) {
     val place = mutablePlace.asStateFlow()
     private val mutableStatus = MutableStateFlow<String?>(null)
     private val mutableScanning = MutableStateFlow(false)
+    private val mutableScanRead = MutableStateFlow(0)
     private val mutablePreferences = MutableStateFlow<PlaybackPreferences?>(null)
     private val mutableRoute = MutableStateFlow<OutputRoute?>(null)
     private val mutableFollowsSongRate = MutableStateFlow(false)
@@ -155,6 +168,7 @@ class LibraryRepository(private val context: Context) {
     val snapshot = mutableSnapshot.asStateFlow()
     val status = mutableStatus.asStateFlow()
     val scanning = mutableScanning.asStateFlow()
+    val scanRead = mutableScanRead.asStateFlow()
     val preferences = mutablePreferences.asStateFlow()
     val route = mutableRoute.asStateFlow()
     val followsSongRate = mutableFollowsSongRate.asStateFlow()
@@ -713,6 +727,7 @@ class LibraryRepository(private val context: Context) {
 
     private suspend fun scanFolder(tree: Uri) {
         mutableScanning.value = true
+        mutableScanRead.value = 0
         mutableStatus.value = words.string(R.string.scan_reading)
         val began = System.currentTimeMillis() / 1000
         var indexed = 0
@@ -740,6 +755,7 @@ class LibraryRepository(private val context: Context) {
                             failed++
                         }
                         mutableStatus.value = scanSummary(indexed, failed)
+                        mutableScanRead.value = indexed
                     }
                 } else {
                     val root = DocumentsContract.getTreeDocumentId(tree)
@@ -825,6 +841,7 @@ class LibraryRepository(private val context: Context) {
                                 failed++
                             }
                             mutableStatus.value = scanSummary(indexed, failed)
+                            mutableScanRead.value = indexed
                         }
                         if (cover != null && covered.isNotEmpty()) {
                             try {

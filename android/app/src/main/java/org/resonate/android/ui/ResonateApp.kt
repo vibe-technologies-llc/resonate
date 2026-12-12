@@ -1,6 +1,7 @@
 package org.resonate.android.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,7 +44,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.ui.NavDisplay
 import org.resonate.android.ArrivalPage
 import org.resonate.android.R
+import org.resonate.android.Welcoming
 import org.resonate.android.ui.components.ArtworkClock
 import org.resonate.android.ui.components.Banners
 import org.resonate.android.ui.components.FollowArtworkChanges
@@ -75,6 +79,7 @@ import org.resonate.android.ui.components.StatusNotice
 import org.resonate.android.ui.library.LibraryOpening
 import org.resonate.android.ui.library.showLibrary
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.navigation.ScreenContent
 import org.resonate.android.ui.navigation.isServed
@@ -87,6 +92,7 @@ import org.resonate.android.ui.player.PlayerViewModel
 import org.resonate.android.ui.player.rememberPlayerExpansion
 import org.resonate.android.ui.settings.ConfirmDialog
 import org.resonate.android.ui.theme.ResonateTheme
+import org.resonate.android.ui.welcome.WelcomeHost
 import org.resonate.android.ui.wrapped.WrappedReminded
 
 private class Destination(
@@ -134,6 +140,7 @@ fun ResonateApp(resonate: Resonate) {
             LocalPlayerExpansion provides expansion,
         ) {
             FollowArtworkChanges(clock)
+            val touring = rememberTouring(resonate.welcoming)
             val serving by resonate.features.served.serving.collectAsStateWithLifecycle()
             LaunchedEffect(serving) {
                 if (!serving) navigator.leave { it.isServed }
@@ -153,7 +160,7 @@ fun ResonateApp(resonate: Resonate) {
             ) {
                 NavigationSuiteScaffold(
                     modifier =
-                        if (expansion.shown)
+                        if (expansion.shown || touring)
                             Modifier.clearAndSetSemantics { hideFromAccessibility() }
                         else Modifier,
                     navigationSuiteType = suite,
@@ -192,23 +199,7 @@ fun ResonateApp(resonate: Resonate) {
                     val footerPadding = with(LocalDensity.current) { footerHeight.toDp() }
                     Box(Modifier.fillMaxSize().then(bottom)) {
                         CompositionLocalProvider(LocalPageBottomPadding provides footerPadding) {
-                            NavDisplay(
-                                entries = navigator.entries { ScreenContent(it) },
-                                onBack = navigator::back,
-                                transitionSpec = {
-                                    (slideInHorizontally(tween(300)) { it / 6 } +
-                                        fadeIn(tween(300))) togetherWith fadeOut(tween(150))
-                                },
-                                popTransitionSpec = {
-                                    fadeIn(tween(300)) togetherWith
-                                        (slideOutHorizontally(tween(300)) { it / 6 } +
-                                            fadeOut(tween(200)))
-                                },
-                                predictivePopTransitionSpec = {
-                                    slideInHorizontally(tween(300)) { -it / 6 } togetherWith
-                                        slideOutHorizontally(tween(300)) { it }
-                                },
-                            )
+                            Pages(navigator)
                         }
                         Column(
                             Modifier.align(Alignment.BottomCenter),
@@ -247,6 +238,9 @@ fun ResonateApp(resonate: Resonate) {
                         StatusNotice()
                     }
                 }
+                AnimatedVisibility(touring, enter = fadeIn(tween(400)), exit = fadeOut(tween(400))) {
+                    WelcomeHost()
+                }
                 SheetHost()
                 PairingOffer()
                 PartyOffer()
@@ -256,6 +250,37 @@ fun ResonateApp(resonate: Resonate) {
             }
         }
     }
+}
+
+@Composable
+fun Pages(navigator: Navigator) {
+    NavDisplay(
+        entries = navigator.entries { ScreenContent(it) },
+        onBack = navigator::back,
+        transitionSpec = {
+            (slideInHorizontally(tween(300)) { it / 6 } + fadeIn(tween(300))) togetherWith
+                fadeOut(tween(150))
+        },
+        popTransitionSpec = {
+            fadeIn(tween(300)) togetherWith
+                (slideOutHorizontally(tween(300)) { it / 6 } + fadeOut(tween(200)))
+        },
+        predictivePopTransitionSpec = {
+            slideInHorizontally(tween(300)) { -it / 6 } togetherWith
+                slideOutHorizontally(tween(300)) { it }
+        },
+    )
+}
+
+@Composable
+private fun rememberTouring(welcoming: Welcoming): Boolean {
+    val shown by welcoming.shown.collectAsStateWithLifecycle()
+    var touring by rememberSaveable { mutableStateOf(shown) }
+    LaunchedEffect(welcoming) {
+        if (touring) welcoming.again()
+        welcoming.shown.collect { touring = it }
+    }
+    return shown
 }
 
 @Composable
