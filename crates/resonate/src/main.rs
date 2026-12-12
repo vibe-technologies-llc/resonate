@@ -104,6 +104,8 @@ mod versions;
 mod vocabulary;
 mod wanting;
 #[cfg(feature = "ui")]
+mod welcoming;
+#[cfg(feature = "ui")]
 mod window;
 mod wrapped;
 #[cfg(feature = "online")]

@@ -25,6 +25,14 @@ pub(crate) const DRIFTS_EVERY: Duration = Duration::from_millis(50);
 
 pub(crate) const LIFT: Pixels = px(4.0);
 
+pub(crate) const STEPS_OVER: Duration = Duration::from_millis(320);
+
+pub(crate) const SLIDES_BY: Pixels = px(28.0);
+
+pub(crate) const SKETCHES_OVER: Duration = Duration::from_millis(1_100);
+
+pub(crate) const STAGGERED_BY: Duration = Duration::from_millis(70);
+
 const POPPED_FROM: f32 = 0.82;
 
 const STARRED_FROM: f32 = 0.6;
@@ -123,6 +131,59 @@ pub(crate) fn faded_in<E: IntoElement + Styled + 'static>(
         Animation::new(over).with_easing(settling),
         |arriving, share| arriving.opacity(share),
     )
+}
+
+pub(crate) fn slid_in<E: IntoElement + Styled + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+    from: Pixels,
+) -> AnimationElement<E> {
+    element.with_animation(
+        key,
+        Animation::new(STEPS_OVER).with_easing(settling),
+        move |arriving, share| {
+            arriving
+                .relative()
+                .left(from * (1.0 - share))
+                .opacity(share)
+        },
+    )
+}
+
+pub(crate) fn waited(place: usize, over: Duration) -> (Duration, impl Fn(f32) -> f32) {
+    let waits = STAGGERED_BY.saturating_mul(u32::try_from(place).unwrap_or(u32::MAX));
+    let whole = waits.saturating_add(over);
+
+    let begins = waits.as_secs_f32() / whole.as_secs_f32().max(f32::EPSILON);
+
+    (whole, move |share: f32| {
+        settling(((share - begins) / (1.0 - begins).max(f32::EPSILON)).clamp(0.0, 1.0))
+    })
+}
+
+pub(crate) fn staggered_in<E: IntoElement + Styled + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+    place: usize,
+) -> AnimationElement<E> {
+    let (whole, eased) = waited(place, ARRIVES_OVER);
+
+    element.with_animation(
+        key,
+        Animation::new(whole).with_easing(eased),
+        |arriving, share| arriving.relative().top(LIFT * (1.0 - share)).opacity(share),
+    )
+}
+
+pub(crate) fn sketched<E: IntoElement + 'static>(
+    element: E,
+    key: impl Into<ElementId>,
+    place: usize,
+    drawn: impl Fn(E, f32) -> E + 'static,
+) -> AnimationElement<E> {
+    let (whole, eased) = waited(place, SKETCHES_OVER);
+
+    element.with_animation(key, Animation::new(whole).with_easing(eased), drawn)
 }
 
 pub(crate) fn faded_out<E: IntoElement + Styled + 'static>(
@@ -417,6 +478,19 @@ impl<K: PartialEq, T> Handover<K, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_later_place_waits_its_turn_and_every_place_lands_whole() {
+        let (first, first_eased) = waited(0, SKETCHES_OVER);
+        let (third, third_eased) = waited(2, SKETCHES_OVER);
+
+        assert_eq!(first, SKETCHES_OVER);
+        assert_eq!(third, SKETCHES_OVER + STAGGERED_BY * 2);
+        assert!(first_eased(0.1) > 0.0);
+        assert!(third_eased(0.1).abs() < f32::EPSILON);
+        assert!((first_eased(1.0) - 1.0).abs() < f32::EPSILON);
+        assert!((third_eased(1.0) - 1.0).abs() < f32::EPSILON);
+    }
 
     #[test]
     fn the_same_song_drawn_again_hands_nothing_over() {

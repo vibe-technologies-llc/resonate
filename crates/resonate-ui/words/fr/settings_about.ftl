@@ -29,3 +29,6 @@ reset-everything = Réinitialisez tout
 newer-is-out = Resonate { $version } est sorti
 this-build-is = Cette construction est { $version }.
 newer-is-out-toast = Resonate { $version } est dehors · Paramètres, A propos a-t-il
+welcome-tour = Visite d’accueil
+welcome-tour-about = La visite qui ouvre le premier lancement : l’apparence, votre musique, vos comptes et comment tout fonctionne.
+show-the-welcome-tour = Montrer la visite

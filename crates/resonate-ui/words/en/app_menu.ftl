@@ -33,3 +33,4 @@ window = Window
 minimise = Minimise
 zoom = Zoom
 close = Close
+welcome-tour = Welcome Tour

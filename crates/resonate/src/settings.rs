@@ -360,6 +360,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         }),
         Setting::UpdateDismissed(version) => given_or_cleared(version),
         Setting::WrappedReminded(year) => Some((*year).into()),
+        Setting::Welcomed(welcomed) => Some((*welcomed).into()),
         Setting::Discord(on) => Some((*on).into()),
         Setting::DiscordApp(app) => app.map(|app| app.to_string().into()),
         Setting::DiscordShows(shown) => Some(shown.as_str().into()),

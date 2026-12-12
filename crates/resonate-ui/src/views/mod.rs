@@ -54,6 +54,7 @@ mod suggestions;
 pub(crate) mod transport;
 mod typing;
 pub(crate) mod visualiser;
+mod welcome;
 pub(crate) mod wrapped;
 mod wrapped_reminder;
 pub(crate) mod zones;

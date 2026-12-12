@@ -211,7 +211,9 @@ the root's list:
   being named (`Naming`) and the rows the picker holds (`Held`) with the picker's scroll, one at a
   time since both are named in `Typed::name`, and the bookmark being named; whether the list of keys
   stands (`Sheets::shortcuts_open`, `show_the_shortcuts`, `turn_the_shortcuts_over`, each notifying),
-  a sheet holding nothing else and so no entity of its own; and the `Standing` of the
+  a sheet holding nothing else and so no entity of its own; the welcome tour standing
+  (`Sheets::welcome`, a `WelcomeTour` entity, `welcome_with`, `let_the_welcome_go`, below under
+  *Panes*); and the `Standing` of the
   sheet in front (the one standing last frame, its opener, whether the focus was welcomed in), which
   `RootView::keep_the_focus_with_the_sheets` updates each frame without a notify. The root observes
   it. Asking and answering stay the root's (`ask_to_delete`, `delete_the_track`, `open_replacing`,
@@ -2352,6 +2354,52 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `the_year_is_recalled_only_in_december_and_only_once_it_was_heard`,
   `a_year_already_recalled_is_never_recalled_again_and_a_later_one_still_is`). There is no switch to
   turn it off: it asks once a year and writes that it did.
+- **A new listener is welcomed once, by a tour that stands in place of the window.**
+  `views/welcome.rs` (`welcome/steps.rs`, `accounts.rs`, `guide.rs`): `run` calls
+  `RootView::welcome` as the window is made where `Stored::welcome` says so (the binary's
+  `welcomed` key, `binary.md`), and *Welcome tour* reopens it from the About category
+  (`show-the-welcome-tour`) and the app menu (`ShowTheWelcome`, under About). Its state is a
+  `WelcomeTour` entity the `Sheets` entity holds (the steps offered, the one shown, which way the
+  last turn went, the turns for the animation keys, the account opened), never a root field. It is
+  `Sheet::Welcome` (`WELCOME_PANEL`, the focus welcomed onto `WELCOME_NEXT`), so it is
+  `something_stands_in_front` and escape leaves it; while it stands the root draws
+  `welcome_drawn` in place of the four parts and the listening view, so no control of the pane
+  beneath is drawn into the ring twice, and the tour draws its own bar (the wordmark, the progress
+  dots, *Skip setup*, the window controls, a drag on it moving the window).
+  - **The steps**: Greeting (the mark's rings drawn out, *Get started* and a quiet *Skip setup*),
+    Look, Library, Accounts, Guide, Done (`Step::offered`). Look draws the Appearance category's
+    own `Group::Colour`, `Group::Layout` and `Group::Language` through `RootView::groups_drawn`,
+    Library a card of the songs and folders held, *Choose a folder* (`choose_music_folder`, the
+    pane's own picker; a cancelled dialog changes nothing) and the scan's progress as the library
+    reads it, then `Group::Folders`. So a choice there is the pane's: written through the same
+    `Setting`, worn at once, nothing copied.
+  - **Accounts offers only what this build and these settings can sign in to**
+    (`Account::offered_in`): TIDAL where `signs_in` is held, a media server (Jellyfin and Subsonic)
+    where `signs_in_to_jellyfin` is, YouTube Music where `signs_in_to_youtube_music` is, Spotify
+    where `spotify` is, scrobbling where `scrobblers` are, each also asking Online on; your devices
+    where `syncing` is. A card says whether it is set up (`is_linked_in`, read from the settings
+    each frame, so a sign-in landing turns it at once) and *Set up* (*Change* once set up) opens the account's own
+    settings groups under it, the sign-in flows and their failures being theirs. With nothing
+    offered (a build without `online` and `sync`, or Online off without sync) the step is not
+    there.
+  - **The guide is drawn, not pictured**: five `Lesson` cards (browsing and search, playing and the
+    queue, the sound, lyrics and analysis, together), each a sketch built of the window's own
+    surfaces and icons (`Lesson::sketch`, over `sketch_ground`), a heading and two lines.
+  - **Keys**: the arrows turn the steps in reading order whether the panel or one of its buttons
+    holds the focus (`arrowed` asks `turn_the_welcome` before a Wrapped slide, and
+    `welcome_heard` hears an arrow a ringed control's bindings let through), Tab walks the tour's
+    own controls, enter presses, escape leaves. Each step is read as *Step n of m: name*
+    (`place_said`), and the focus lands back on *Next* after a turn unless *Back* or *Next* held it.
+  - **Leaving writes it once**: *Skip setup*, escape and *Start listening* on Done all call
+    `leave_the_welcome`, which stores `Setting::Welcomed(true)`; quitting midway writes nothing, so
+    the next start shows it again, and what was set on the way stays set
+    (`the_welcome_stands_in_place_of_the_window_and_the_arrows_turn_its_steps`,
+    `skipping_the_setup_records_the_listener_as_welcomed_and_lets_the_window_back`,
+    `escape_leaves_the_welcome_as_skipping_does`,
+    `the_last_step_starts_listening_and_records_the_welcome_once`,
+    `a_build_reaching_no_service_skips_the_accounts`,
+    `the_welcome_opens_again_from_the_menu_and_from_the_about_settings`,
+    `a_hebrew_welcome_mirrors_its_bar`).
 - **The Statistics pane reads top down from one figure to the rankings** (`views/statistics.rs`):
   *Time listened* and its pace over every day the window spans (`the_pace_of`) set on the page at
   `text_lyric`, no card and no gradient under it, beside four counts; the number ones with their

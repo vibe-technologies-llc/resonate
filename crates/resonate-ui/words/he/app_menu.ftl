@@ -33,3 +33,4 @@ window = חלון
 minimise = מזעור
 zoom = הגדלה
 close = סגירה
+welcome-tour = סיור היכרות

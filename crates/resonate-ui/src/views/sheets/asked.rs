@@ -15,6 +15,7 @@ use crate::{
         playlists::{Held, Naming},
         replacing::ReplacingSheet,
         root::Deleting,
+        welcome::WelcomeTour,
     },
     words,
 };
@@ -29,6 +30,7 @@ pub(crate) struct Sheets {
     picker_rows: UniformListScrollHandle,
     naming_a_bookmark: Option<BookmarkId>,
     shortcuts: bool,
+    welcome: Option<Entity<WelcomeTour>>,
     library: Entity<LibraryModel>,
 }
 
@@ -44,6 +46,7 @@ impl Sheets {
             picker_rows: UniformListScrollHandle::default(),
             naming_a_bookmark: None,
             shortcuts: false,
+            welcome: None,
             library,
         }
     }
@@ -79,6 +82,10 @@ impl Sheets {
     pub(crate) const fn shortcuts_open(&self) -> bool {
         self.shortcuts
     }
+
+    pub(crate) const fn welcome(&self) -> Option<&Entity<WelcomeTour>> {
+        self.welcome.as_ref()
+    }
 }
 
 impl Sheets {
@@ -112,6 +119,16 @@ impl Sheets {
     pub(crate) fn stop_naming(&mut self, cx: &mut Context<Self>) {
         self.naming = None;
         self.adding = None;
+        cx.notify();
+    }
+
+    pub(crate) fn welcome_with(&mut self, tour: Entity<WelcomeTour>, cx: &mut Context<Self>) {
+        self.welcome = Some(tour);
+        cx.notify();
+    }
+
+    pub(crate) fn let_the_welcome_go(&mut self, cx: &mut Context<Self>) {
+        self.welcome = None;
         cx.notify();
     }
 

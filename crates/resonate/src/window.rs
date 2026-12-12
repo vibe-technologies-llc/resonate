@@ -72,6 +72,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
         library: library_path(&cli, &config)?,
         equaliser: config::equaliser_dir()?,
     };
+    let welcome = crate::welcoming::at_launch(&config, &places.config, &library);
     let settings =
         crate::settings::File::at(places.config.clone(), config.clone()).signing_out_in(&library);
     let served = Served::for_the_window(&config, settings_path(&cli).ok());
@@ -375,6 +376,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             check_for_updates: config.is_on(Switch::CheckForUpdates),
             update_dismissed: config.update_dismissed.clone(),
             wrapped_reminded: config.wrapped_reminded,
+            welcome,
             keys: config.keys.clone(),
         },
         config.appearance_where_the_desktop_asks(desktop.more_contrast),

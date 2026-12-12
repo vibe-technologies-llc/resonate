@@ -63,9 +63,10 @@ use crate::{
         PlayReached, Previous, PreviousPane, Quit, RaiseRow, ReachAbove, ReachBelow,
         ReachEverything, ReachFirst, ReachLast, ReachNext, ReachPageAbove, ReachPageBelow,
         ReachPrevious, RedoEdit, SeekBackward, SeekForward, SeekFurtherBackward,
-        SeekFurtherForward, ShowShortcuts, Stop, TabOnward, ToggleFullScreen, ToggleListeningView,
-        ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, UndoEdit, VolumeDown, VolumeUp,
-        WINDOW_CONTEXT, WidenAbove, WidenBelow, Zoom, seek_further, seek_step,
+        SeekFurtherForward, ShowShortcuts, ShowTheWelcome, Stop, TabOnward, ToggleFullScreen,
+        ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue, ToggleShuffle, UndoEdit,
+        VolumeDown, VolumeUp, WINDOW_CONTEXT, WidenAbove, WidenBelow, Zoom, seek_further,
+        seek_step,
     },
     icons::Icon,
     keymap::Pressed,
@@ -650,6 +651,7 @@ impl RootView {
         };
 
         if moved_in_the_menu
+            || self.turn_the_welcome(arrow.step(), cx)
             || self.turn_the_slide(arrow.step() as isize, cx)
             || self.something_stands_in_front(cx)
         {
@@ -713,6 +715,10 @@ impl Render for RootView {
         self.settle_the_screen(window, cx);
 
         let listening = self.listening_view.read(cx).is_open();
+        let welcoming = self.sheets.read(cx).welcome().cloned();
+        let welcomed = welcoming
+            .as_ref()
+            .map(|tour| self.welcome_drawn(tour, window, cx));
 
         let app = div()
             .track_focus(&self.focus)
@@ -907,6 +913,7 @@ impl Render for RootView {
                 window.toggle_fullscreen();
             })
             .on_action(cx.listener(|this, _: &About, _, cx| this.say_what_this_is(cx)))
+            .on_action(cx.listener(|this, _: &ShowTheWelcome, _, cx| this.welcome(cx)))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 this.typed(event, window, cx);
             }))
@@ -921,8 +928,11 @@ impl Render for RootView {
                     this.dragged_over(&paths, cx);
                 },
             ))
-            .when(listening, |app| app.child(self.listening_view_drawn()))
-            .when(!listening, |app| {
+            .when_some(welcomed, ParentElement::child)
+            .when(listening && welcoming.is_none(), |app| {
+                app.child(self.listening_view_drawn())
+            })
+            .when(!listening && welcoming.is_none(), |app| {
                 app.child(self.parts.header())
                     .child(
                         div()

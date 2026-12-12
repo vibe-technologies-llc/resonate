@@ -1148,6 +1148,10 @@ const ORDER_WIDTH: f32 = 280.0;
 
 const WRAPPED_WIDTH: f32 = 640.0;
 const WRAPPED_STAGE: f32 = 380.0;
+const WELCOME_COLUMN: f32 = 680.0;
+const WELCOME_HERO: f32 = 132.0;
+const GUIDE_CARD: f32 = 184.0;
+const GUIDE_SKETCH: f32 = 92.0;
 const LISTEN_COVER: f32 = 112.0;
 const PAIRING_TILE: f32 = 176.0;
 const STANDING_MARK: f32 = 40.0;
@@ -1349,6 +1353,10 @@ measures! {
     order_width => ORDER_WIDTH,
     wrapped_width => WRAPPED_WIDTH,
     wrapped_stage => WRAPPED_STAGE,
+    welcome_column => WELCOME_COLUMN,
+    welcome_hero => WELCOME_HERO,
+    guide_card => GUIDE_CARD,
+    guide_sketch => GUIDE_SKETCH,
     listen_cover => LISTEN_COVER,
     pairing_tile => PAIRING_TILE,
     standing_mark => STANDING_MARK,

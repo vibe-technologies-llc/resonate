@@ -3,8 +3,8 @@ use gpui::{App, Menu, MenuItem, OsAction, SystemMenuType};
 use crate::{
     app::{
         About, CloseTheWindow, CycleRepeat, FocusFilter, FocusSearch, Hide, HideOthers, Listen,
-        Minimise, Next, OpenCommandPalette, Previous, Quit, ShowAll, ShowShortcuts, Stop,
-        ToggleFullScreen, ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue,
+        Minimise, Next, OpenCommandPalette, Previous, Quit, ShowAll, ShowShortcuts, ShowTheWelcome,
+        Stop, ToggleFullScreen, ToggleListeningView, ToggleMute, TogglePlayPause, ToggleQueue,
         ToggleShuffle, VolumeDown, VolumeUp, WINDOW_TITLE, Zoom,
     },
     views::field::{CopySelection, CutSelection, PasteClipboard, Redo, SelectEverything, Undo},
@@ -35,6 +35,7 @@ fn menus() -> Vec<Menu> {
 fn the_apps_own() -> Menu {
     Menu::new(WINDOW_TITLE).items([
         MenuItem::action(words::app_menu::about(), About),
+        MenuItem::action(words::app_menu::welcome_tour(), ShowTheWelcome),
         MenuItem::separator(),
         MenuItem::action(words::app_menu::settings(), FocusFilter),
         MenuItem::separator(),

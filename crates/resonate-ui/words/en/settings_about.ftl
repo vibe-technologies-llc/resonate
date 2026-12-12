@@ -29,3 +29,6 @@ reset-everything = Reset everything
 newer-is-out = Resonate { $version } is out
 this-build-is = This build is { $version }.
 newer-is-out-toast = Resonate { $version } is out · Settings, About has it
+welcome-tour = Welcome tour
+welcome-tour-about = The tour a first launch opens on: the look, your music, your accounts and how it all works.
+show-the-welcome-tour = Show the tour

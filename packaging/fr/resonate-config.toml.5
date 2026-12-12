@@ -646,6 +646,13 @@ Entier. La dernière année dont la fenêtre a rappelé le Resonate Wrapped en d
 le rappel n’est montré qu’une fois par an; une année ultérieure est rappelée à nouveau. Écrit par
 la fenêtre. Par défaut: none.
 .TP
+.B welcomed
+Booléen. Indique si la visite d’accueil a été terminée ou passée: false tant qu’elle attend
+d’être montrée au prochain démarrage de la fenêtre, true une fois faite. Absente, la fenêtre
+décide à son premier démarrage: un fichier de réglages qui en contient déjà, ou un catalogue
+qui contient un dossier ou un morceau, est une installation d’avant la visite et reçoit true;
+tout le reste est une installation neuve et reçoit false. Écrit par la fenêtre. Par défaut: none.
+.TP
 .B minimise-button
 Booléen. Dessinez le bouton minimiser de la fenêtre. Par défaut : true.
 .TP

@@ -29,3 +29,6 @@ reset-everything = איפוס הכול
 newer-is-out = Resonate { $version } יצא
 this-build-is = הגרסה הזו היא { $version }.
 newer-is-out-toast = Resonate { $version } יצא · מופיע בהגדרות, בדף אודות
+welcome-tour = סיור היכרות
+welcome-tour-about = הסיור שנפתח בהפעלה הראשונה: המראה, המוזיקה שלך, החשבונות שלך ואיך הכול עובד.
+show-the-welcome-tour = הצגת הסיור

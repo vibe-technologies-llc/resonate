@@ -88,7 +88,7 @@ impl RootView {
             )
     }
 
-    pub(super) fn wordmark(&self, window: &Window) -> Div {
+    pub(crate) fn wordmark(&self, window: &Window) -> Div {
         div()
             .flex_in_reading_order()
             .flex_none()

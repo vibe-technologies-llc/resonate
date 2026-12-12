@@ -244,6 +244,7 @@ pub enum Setting {
     RecompressTo(Ceiling),
     UpdateDismissed(String),
     WrappedReminded(i64),
+    Welcomed(bool),
     MinimiseButton(bool),
     MaximiseButton(bool),
     ReducedMotion(bool),
@@ -380,6 +381,7 @@ impl Setting {
             Self::RecompressTo(_) => ConfigKey::RecompressTo,
             Self::UpdateDismissed(_) => ConfigKey::UpdateDismissed,
             Self::WrappedReminded(_) => ConfigKey::WrappedReminded,
+            Self::Welcomed(_) => ConfigKey::Welcomed,
             Self::MinimiseButton(_) => ConfigKey::MinimiseButton,
             Self::MaximiseButton(_) => ConfigKey::MaximiseButton,
             Self::ReducedMotion(_) => ConfigKey::ReducedMotion,
@@ -969,6 +971,7 @@ pub struct Stored {
     pub check_for_updates: bool,
     pub update_dismissed: Option<String>,
     pub wrapped_reminded: Option<i64>,
+    pub welcome: bool,
     pub keys: crate::Rebinding,
 }
 

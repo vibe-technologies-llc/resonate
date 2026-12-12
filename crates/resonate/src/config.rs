@@ -117,6 +117,7 @@ pub struct Config {
     pub recompress_to: Option<Ceiling>,
     pub update_dismissed: Option<String>,
     pub wrapped_reminded: Option<i64>,
+    pub welcomed: Option<bool>,
     pub minimise_button: Option<bool>,
     pub maximise_button: Option<bool>,
     pub reduced_motion: Option<bool>,
@@ -264,6 +265,7 @@ impl fmt::Debug for Config {
             recompress_to,
             update_dismissed,
             wrapped_reminded,
+            welcomed,
             minimise_button,
             maximise_button,
             reduced_motion,
@@ -393,6 +395,7 @@ impl fmt::Debug for Config {
             .field("recompress_to", recompress_to)
             .field("update_dismissed", update_dismissed)
             .field("wrapped_reminded", wrapped_reminded)
+            .field("welcomed", welcomed)
             .field("minimise_button", minimise_button)
             .field("maximise_button", maximise_button)
             .field("reduced_motion", reduced_motion)

@@ -703,6 +703,16 @@ impl RootView {
         self.grouped(group, standing, body, cx)
     }
 
+    pub(crate) fn groups_drawn(&mut self, groups: &[Group], cx: &mut Context<Self>) -> Vec<Div> {
+        let standing = self.standing(cx);
+        let mut drawn = Vec::with_capacity(groups.len());
+
+        for group in groups {
+            drawn.push(self.group(*group, &standing, cx));
+        }
+        drawn
+    }
+
     fn grouped(
         &self,
         group: Group,

@@ -230,6 +230,8 @@ impl RootView {
             if !self.back_out_of_the_menu(cx) {
                 self.close_the_menu(cx);
             }
+        } else if self.sheets.read(cx).welcome().is_some() {
+            self.leave_the_welcome(cx);
         } else {
             return self.close_the_listening_view(cx);
         }
@@ -253,6 +255,7 @@ impl RootView {
             || self.command_palette.read(cx).is_open()
             || self.listen.read(cx).is_open()
             || asked.shortcuts_open()
+            || asked.welcome().is_some()
             || asked.deleting().is_some()
             || asked.replacing().is_some()
             || self.matching.read(cx).is_open()

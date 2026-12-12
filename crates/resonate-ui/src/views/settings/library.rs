@@ -617,7 +617,7 @@ impl RootView {
         )
     }
 
-    fn choose_music_folder(&self, cx: &mut Context<Self>) {
+    pub(crate) fn choose_music_folder(&self, cx: &mut Context<Self>) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,

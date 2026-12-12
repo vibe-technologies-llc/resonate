@@ -825,6 +825,23 @@ subject.
   Resonate Wrapped it recalled in December (`ui.md`), an integer (`Valued::WrappedReminded`); a file
   from before it reads as never reminded
   (`the_year_wrapped_was_recalled_for_is_kept_beside_a_file_written_before_it`).
+- **`welcomed` is written by the window alone, and an install from before it is never welcomed.**
+  A boolean (`Valued::Welcomed`, `Setting::Welcomed`): false while the welcome tour (`ui.md`) waits
+  to be shown at the next start, true once it was finished or skipped. `welcoming::at_launch` decides
+  as the window is made, after a second launch has handed its files to a running window and before
+  anything writes a setting: a key present is obeyed; with none, `install_at` reads the install, an
+  older one (`Install::Older`) being a settings file holding any key (`settings_hold_anything`, a
+  file of nothing but a reader's lines being fresh) or a catalog holding a folder or a song
+  (`catalog_holds_anything`), either unreadable counting as older so a fault never welcomes someone
+  who was already here. `decided` writes `welcomed = true` for an older install and shows nothing,
+  and `welcomed = false` for a fresh one and shows the tour, so a theme chosen in the tour's first
+  step and the window quit midway still shows it at the next start rather than reading the file as
+  an older install's. The write goes through `config::store`, keeping the file's other lines. A
+  terminal subcommand never reaches it (`a_fresh_install_is_welcomed_until_the_welcome_is_finished`,
+  `a_settings_file_written_before_the_welcome_is_upgraded_to_welcomed`,
+  `a_catalog_holding_folders_counts_as_welcomed_though_no_settings_were_written`,
+  `a_file_holding_nothing_but_words_for_a_reader_is_a_fresh_install`,
+  `the_marker_once_written_outranks_what_the_install_holds`).
 - `enrich-after-scan` off leaves the reference to `enrich`, the Library card's *Look up*. `study` off starts no study pool from a lookup. `fetch-lyrics` off asks LRCLIB
   only as a track plays. `identify-by-sound`: `online::fingerprinters` always puts `ByEar` behind
   the AcoustID printer; it answers only while the switch is on (an `Arc<AtomicBool>` shared with it,

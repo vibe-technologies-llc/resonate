@@ -43,6 +43,19 @@ impl RootView {
                     words::settings_about::none_this_run_the_feature_is()
                 },
             ))
+            .child(kit::row(
+                words::settings_about::welcome_tour(),
+                words::settings_about::welcome_tour_about(),
+                action(
+                    "show-the-welcome-tour",
+                    words::settings_about::show_the_welcome_tour(),
+                    Icon::Info,
+                    false,
+                    |this, _, cx| this.welcome(cx),
+                    self,
+                    cx,
+                ),
+            ))
             .note(words::settings_about::this_build())
     }
 

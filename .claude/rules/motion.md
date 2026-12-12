@@ -20,6 +20,12 @@ scrollbar thumb, the listening view's drifting backdrop).
 - **`lifted_in`**: fade in + rise `LIFT` (4 px) via `relative().top`, so an `anchored` menu still
   measures and snaps to the window as at rest. **`risen_in`**: same for an absolute element placed
   by `bottom`. **`faded_in`**: opacity only (scrim, pane body, hint).
+- **The welcome tour's own**: `slid_in` (a step arriving `SLIDES_BY`, 28 px, from the side it was
+  turned toward, fading in over `STEPS_OVER`, 320 ms, on `settling`; keyed by the turn, so a redraw
+  replays nothing), `staggered_in` (a card lifting in after `STAGGERED_BY`, 70 ms, a place) and
+  `sketched` (a drawing handed its share over `SKETCHES_OVER`, 1100 ms, after its place's wait), each
+  `waited` before it moves. All land and ask for no frames after; under reduced motion each is drawn
+  at its end (`a_later_place_waits_its_turn_and_every_place_lands_whole`).
 - **`raised_while`**: a picture drawn whole while a state holds and at `RESTS_AT` (0.92) of its
   size while it does not, moved between by a `Flip` over `HANDS_OVER` on `smooth`, the pace and
   curve a cover already changes at: a picture hundreds of pixels across snapped over `FLIPS_OVER`

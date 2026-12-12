@@ -159,6 +159,7 @@ keys! {
     CheckForUpdates = "check-for-updates", on;
     UpdateDismissed = "update-dismissed";
     WrappedReminded = "wrapped-reminded";
+    Welcomed = "welcomed";
     MinimiseButton = "minimise-button";
     MaximiseButton = "maximise-button";
     ScrollVolume = "scroll-volume", on;

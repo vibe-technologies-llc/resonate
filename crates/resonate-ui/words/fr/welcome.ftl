@@ -1,0 +1,90 @@
+dialog = Bienvenue dans Resonate
+step-place = Étape { $at } sur { $count } : { $step }
+step-of = Étape { $at } sur { $count }
+step-greeting = Bienvenue
+step-look = Apparence
+step-library = Bibliothèque
+step-accounts = Comptes
+step-guide = Guide
+step-done = Terminé
+greeting-title = Bienvenue dans Resonate
+greeting-lead = Votre musique, jouée au bit près : votre propre bibliothèque, vos services et vos appareils, dans une fenêtre calme.
+get-started = Commencer
+get-started-hint = Régler l’apparence, votre musique et vos comptes
+skip-setup = Passer la configuration
+skip-setup-hint = Quitter la configuration maintenant ; les Réglages en gardent chaque partie
+look-title = À votre goût
+look-lead = Choisissez une palette, un accent et une taille de texte. Toute la fenêtre les adopte aussitôt, et les Réglages les gardent sous Apparence.
+library-title = Où est votre musique ?
+library-lead = Choisissez les dossiers qui contiennent votre musique. Resonate les lit, puis les surveille pour y trouver les nouveaux morceaux.
+choose-a-folder = Choisir un dossier
+choose-a-folder-hint = Choisir un dossier de musique à ajouter à la bibliothèque
+songs-held = { $count ->
+    [one] { $count } morceau
+   *[other] { $count } morceaux
+}
+in-folders = { $count ->
+    [one] dans un dossier
+   *[other] dans { $count } dossiers
+}
+no-folder-yet = Aucun dossier choisi pour l’instant
+reading-the-folders = Lecture de votre musique : { $read } fichiers sur { $found }
+library-later = Vous pouvez remettre cela à plus tard : ajoutez des dossiers depuis les Réglages sous Bibliothèque, ou déposez-en un sur la fenêtre.
+accounts-title = Vos services
+accounts-lead = Connectez-vous là où vous écoutez déjà. Chacun est facultatif, et les Réglages les gardent tous sous Comptes.
+account-tidal = TIDAL
+account-tidal-about = Votre abonnement TIDAL, sans perte et joué sur place.
+account-media-server = Votre serveur multimédia
+account-media-server-about = Jellyfin, Emby ou Subsonic, joué sur place depuis votre propre serveur.
+account-youtube-music = YouTube Music
+account-youtube-music-about = Gardez dans votre bibliothèque des morceaux de votre compte YouTube Music.
+account-spotify = Spotify
+account-spotify-about = Importez vos listes de lecture Spotify et gardez-les à jour.
+account-scrobbling = Scrobbling
+account-scrobbling-about = Dites à Last.fm ou à ListenBrainz ce que vous écoutez.
+account-devices = Vos appareils
+account-devices-about = Gardez listes de lecture, favoris et lecture en cours en phase entre vos ordinateurs et vos téléphones.
+signed-in = Connecté
+syncing-on = Activé
+not-set-up = Pas configuré
+set-up = Configurer
+set-up-hint = Montrer comment se connecter à { $service }
+change = Modifier
+change-hint = Montrer les réglages de { $service }
+fold = Terminé
+fold-hint = Replier { $service }
+accounts-later = Rien de tout cela n’est nécessaire pour écouter votre propre musique.
+guide-title = Comment ça marche
+guide-lead = Cinq choses bonnes à savoir avant d’appuyer sur lecture.
+lesson-browsing = Parcourir et chercher
+lesson-browsing-about = Albums, artistes et morceaux sont dans la barre latérale. Tapez n’importe où pour chercher dans toute la bibliothèque.
+lesson-playing = Écouter et la file
+lesson-playing-about = Appuyez sur un morceau pour l’écouter ou le mettre en file pour la suite. Les zones donnent à chaque pièce sa propre file.
+lesson-sound = Le son
+lesson-sound-about = Joué au bit près là où l’appareil le permet et rééchantillonné proprement ailleurs, avec un égaliseur dans les Réglages.
+lesson-words = Paroles et analyse
+lesson-words-about = Les paroles suivent le morceau ligne par ligne. L’analyse dessine le spectre d’un morceau et dit s’il est vraiment sans perte.
+lesson-together = Ensemble
+lesson-together-about = Synchronisez vos appareils, partagez une liste de lecture avec des amis ou lancez une écoute partagée.
+done-title = Tout est prêt
+done-lead = Voici ce que vous avez réglé. Tout peut être changé plus tard dans les Réglages.
+done-look = Apparence
+done-library = Bibliothèque
+done-accounts = Comptes
+look-worn = { $palette }, texte { $size }
+library-held = { $songs ->
+    [one] { $songs } morceau
+   *[other] { $songs } morceaux
+} dans { $folders ->
+    [one] un dossier
+   *[other] { $folders } dossiers
+}
+no-library = Aucun dossier pour l’instant : ajoutez-en un dans les Réglages sous Bibliothèque
+no-accounts = Aucun pour l’instant
+start-listening = Commencer l’écoute
+start-listening-hint = Fermer l’accueil et ouvrir votre bibliothèque
+back = Précédent
+back-hint = L’étape précédente
+next = Suivant
+next-hint = L’étape suivante
+leave-hint = Quitter la configuration

@@ -545,6 +545,13 @@ release is still told. Written by the window. Default: none.
 Integer. The last year whose Resonate Wrapped the window recalled in December, so the reminder
 is shown once a year; a later year is recalled again. Written by the window. Default: none.
 .TP
+.B welcomed
+Boolean. Whether the welcome tour has been finished or skipped: false while it waits to be shown at
+the window's next start, true once it is done. Absent, the window decides at its first start: a
+settings file already holding settings, or a catalog holding a folder or a song, is an install
+from before the tour and is written true; anything else is a fresh install and is written false.
+Written by the window. Default: none.
+.TP
 .B minimise-button
 Boolean. Draw the window's minimise button. Default: true.
 .TP

@@ -178,6 +178,7 @@ actions!(
         PalettePageBelow,
         ShowShortcuts,
         ToggleListeningView,
+        ShowTheWelcome,
         ClearTheQueue,
         SwitchTheEqualiser,
         ChooseATheme,
@@ -1509,14 +1510,18 @@ pub fn run(
             ..WindowOptions::default()
         };
 
-        let opening = cx.open_window(options, |window, cx| {
+        let welcomes = stored.welcome;
+        let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(WINDOW_TITLE);
             window.on_window_should_close(cx, chrome::closed_by_the_system);
-            cx.new(|cx| {
+            cx.new(move |cx| {
                 let mut root = RootView::new(window, cx);
                 let today = Calendar::local().date_at(SystemTime::now());
 
                 root.remind_of_wrapped(today, window, cx);
+                if welcomes {
+                    root.welcome(cx);
+                }
                 root
             })
         });

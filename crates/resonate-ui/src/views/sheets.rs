@@ -37,6 +37,10 @@ pub(crate) const PALETTE_PANEL: &str = "command-palette-panel";
 
 pub(crate) const SHORTCUTS_PANEL: &str = "shortcuts-panel";
 
+pub(crate) const WELCOME_PANEL: &str = "welcome-panel";
+
+pub(crate) const WELCOME_NEXT: &str = "welcome-next";
+
 pub(crate) const KEEP_THE_TRACK: &str = "keep-the-track";
 
 pub(crate) const KEEP_THE_LOSSY_SONGS: &str = "keep-the-lossy-songs";
@@ -63,6 +67,7 @@ pub(crate) enum Sheet {
     Shortcuts,
     Ordering,
     CommandPalette,
+    Welcome,
     Menu,
 }
 
@@ -90,6 +95,7 @@ impl Sheet {
             Self::Shortcuts => Some(SHORTCUTS_PANEL),
             Self::Ordering => Some(ORDER_PANEL),
             Self::CommandPalette => Some(PALETTE_PANEL),
+            Self::Welcome => Some(WELCOME_PANEL),
             Self::Menu => None,
         }
     }
@@ -107,6 +113,7 @@ impl Sheet {
             Self::Sharing => Welcome::Panel(SHARING_PANEL),
             Self::Shortcuts => Welcome::Panel(SHORTCUTS_PANEL),
             Self::Ordering => Welcome::Panel(ORDER_PANEL),
+            Self::Welcome => Welcome::Control(WELCOME_NEXT),
             Self::Naming | Self::Typing | Self::CommandPalette | Self::Menu => Welcome::Nowhere,
         }
     }
@@ -232,6 +239,8 @@ impl RootView {
             Some(Sheet::CommandPalette)
         } else if self.orders(cx).ordering.is_some() {
             Some(Sheet::Ordering)
+        } else if asked.welcome().is_some() {
+            Some(Sheet::Welcome)
         } else if self.menu_is_open(cx) {
             Some(Sheet::Menu)
         } else {

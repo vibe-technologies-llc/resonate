@@ -33,3 +33,4 @@ window = Fenêtre
 minimise = Réduire
 zoom = Agrandir
 close = Fermer
+welcome-tour = Visite d’accueil
