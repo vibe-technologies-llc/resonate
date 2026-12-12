@@ -206,7 +206,7 @@ struct FolderRow: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(folder.name)
-                    Text(standing)
+                    Text(folder.standing)
                         .font(.caption)
                         .foregroundStyle(folder.readable ? Color.secondary : Color.failure)
                     if !folder.path.isEmpty {
@@ -238,10 +238,12 @@ struct FolderRow: View {
             Button("folders.remove-access", systemImage: "xmark.circle", role: .destructive, action: remove)
         }
     }
+}
 
-    private var standing: String {
-        if !folder.readable { return said("folders.standing.unavailable") }
-        return folder.writable ? said("folders.standing.available") : said("folders.standing.read-only")
+extension MusicFolder {
+    var standing: String {
+        if !readable { return said("folders.standing.unavailable") }
+        return writable ? said("folders.standing.available") : said("folders.standing.read-only")
     }
 }
 

@@ -8,9 +8,11 @@ import UniformTypeIdentifiers
 @main
 struct ResonateApp: App {
     @State private var library: Library
+    @State private var welcoming: Welcoming
     @Environment(\.scenePhase) private var phase
 
     init() {
+        _welcoming = State(initialValue: Welcoming())
         BackdropPipeline.prepare()
         BackgroundHold.register()
         let library = Library()
@@ -23,6 +25,7 @@ struct ResonateApp: App {
             RootView()
                 .monospacedDigit()
                 .environment(library)
+                .environment(welcoming)
                 .onAppear { library.start() }
         }
         .onChange(of: phase) { _, now in
@@ -271,11 +274,13 @@ struct ErasingOverlay: View {
 
 struct RootView: View {
     @Environment(Library.self) private var library
+    @Environment(Welcoming.self) private var welcoming
     @State private var navigation = Navigation()
     @Namespace private var player
 
     var body: some View {
         @Bindable var navigation = navigation
+        @Bindable var welcoming = welcoming
         TabView(selection: $navigation.tab) {
             Tab("tabs.home", systemImage: "house", value: Root.home) {
                 stack(.home) { HomeView() }
@@ -296,7 +301,8 @@ struct RootView: View {
         }
         .background { NavigationKeeper() }
         .task { await PlayerWarmup.warm() }
-        .task { await library.features.wrappedReminding.remind { navigation.presenting } }
+        .onAppear { welcoming.arrive() }
+        .task { await library.features.wrappedReminding.remind { navigation.presenting || welcoming.shown } }
         .tint(AppearanceState.shared.tint)
         .modifier(PlayerAccessory(loaded: library.loaded, zoom: player))
         .safeAreaInset(edge: .top) { StatusBanner() }
@@ -305,6 +311,13 @@ struct RootView: View {
                 .tint(AppearanceState.shared.tint)
                 .navigationTransition(.zoom(sourceID: PlayerTransition.source, in: player))
                 .environment(navigation)
+        }
+        .fullScreenCover(isPresented: $welcoming.shown) {
+            WelcomeTour()
+                .tint(AppearanceState.shared.tint)
+                .environment(library)
+                .environment(navigation)
+                .environment(welcoming)
         }
         .fullScreenCover(isPresented: wrappedOffered) {
             if let year = library.features.wrappedReminding.offered {
@@ -348,12 +361,7 @@ struct RootView: View {
                 .presentationDetents([.medium, .large])
                 .environment(navigation)
         }
-        .fileImporter(isPresented: $navigation.choosingFolder, allowedContentTypes: [.folder]) { result in
-            switch result {
-            case .success(let url): library.addFolder(url)
-            case .failure(let failure): library.report(failure)
-            }
-        }
+        .fileImporter(isPresented: $navigation.choosingFolder, allowedContentTypes: [.folder]) { library.chose($0) }
         .disabled(library.erasing)
         .onOpenURL(perform: open)
         .overlay { ErasingOverlay() }
@@ -382,6 +390,7 @@ struct RootView: View {
     }
 
     private func open(_ url: URL) {
+        welcoming.leave()
         guard WidgetLink.recognizes(url) else {
             library.open(url)
             return

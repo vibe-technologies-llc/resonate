@@ -348,7 +348,7 @@ struct AppearanceView: View {
         .navigationTitle("appearance.accent")
     }
 
-    private static let packaged = LinearGradient(
+    static let packaged = LinearGradient(
         colors: [Color(red: 0x6E / 255, green: 0xA8 / 255, blue: 0xFE / 255), Color(red: 0x63 / 255, green: 0xD2 / 255, blue: 0x9B / 255)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing

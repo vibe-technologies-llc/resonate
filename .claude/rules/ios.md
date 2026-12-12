@@ -2284,6 +2284,50 @@ runs on `Track.lyricsKey` (the boundary's `StreamedKey`), which `LyricHeard`, `L
   made, and awaited before a clip is asked), typed in the sheet's *Recognition* section;
   blank, only Shazam is asked (`online.md`).
 
+## The welcome tour
+
+**A new listener is welcomed once, over the tabs** (`WelcomeTour.swift`): a full-screen cover of six
+steps, *Welcome* (the five bars of `ResonateMark` with rings rippling out of them, and what the player
+promises), *Look*, *Library*, *Accounts*, *How it works* and the summary, with the progress as a row of
+capsules (one element for VoiceOver, *Step 3 of 6, Bring your music*), *Skip setup* at the top of every
+step but the last and *Back* and *Next* at the bottom (*Get started* on the first, *Start listening*
+on the last), in a `GlassEffectContainer`, stacked under accessibility sizes. Each step is a scroll
+view of glass cards, so large text scrolls rather than clips, and its title is a header VoiceOver is
+moved to as the step arrives. A step slides in from the side it lies on (mirrored in Hebrew, the edges
+being leading and trailing) while the one left recedes and fades: a removal transition is read from the
+view as last drawn, so one keyed to the direction would leave the wrong way after a turn back; Reduce
+Motion makes both a cross-fade and stills every drawing. Behind it is the app's own `AppBackdrop`, or
+the plain ground when the background is off, so the background chosen is seen at once.
+
+- **Nothing is set up twice.** *Look* is `AccentSwatch` over `AppearanceState.wear` and three tiles
+  (flowing, still, plain) writing the two switches the Background page writes; *Library* is the
+  document picker into `Library.chose`, the one way a folder is granted (the root's picker goes through
+  it too), with the folders chosen and the scan's count live from `Library`; *Accounts* is the Online
+  switch (`OnlineSwitch`) and a card for each of `WelcomeAccount` (Download sources, Scrobbling,
+  Spotify, Device sync), whose line is the status the Settings row shows (`SettingsPlace.status`) and
+  whose page opens in a sheet as Settings opens it (`AccountSheet`, `DestinationView` in a stack of its
+  own). A card counts as signed in by `WelcomeAccount.setUp`: a provider other than a hosted one, a
+  ListenBrainz token or Last.fm session, a Spotify sign-in, another device paired. *How it works* is a
+  page view of `GuideCard`s (Home and the library, playing and zones, the sound, lyrics and analysis,
+  together), each a drawing of shapes and symbols animated by a `TimelineView` only while its page
+  shows. The summary is `WelcomeSummary`. The order of steps and cards is `WelcomePlace` (`WelcomeTests`).
+- **When it shows is `ResonateLogic`'s `Welcome.owed`**, asked once in `ResonateApp`'s init before
+  anything else runs, and kept as `welcome` (`owed` or `seen`) in the `library-features` suite
+  (`WelcomeStore`). With no marker the install is weighed by `InstallTraces`: a stored setting in any of
+  `Erasure.suites`, one of `keptByAnEarlierLaunch` in the support folder (the catalog, which every
+  earlier build opened at its first launch, and the folder bookmarks) or an account in the keychain
+  (`AccountStore.holdsAnAccount`, every secret but the sync code, which each launch mints) means an
+  install that predates the tour, marked `seen` and never shown it; nothing at all is a fresh install,
+  marked `owed` at once so what it then chooses does not make it look old. A keychain that cannot be
+  read (before the first unlock) decides nothing that launch. `owed` stays until *Skip setup* or *Start
+  listening* writes `seen`, so leaving midway shows the tour again next launch with whatever was set
+  still set, and a value a newer build wrote reads as `seen`. `Welcoming` presents it as the root
+  appears, without the cover's slide, and a link opened (a widget, a shared playlist, a party) closes
+  it unrecorded, since the listener came for that. *Erase all data* empties the suite, so the next
+  launch weighs the install again. Settings › App › *Welcome tour* opens it again (`SettingsPlace`'s
+  `welcome`).
+- **Not seen on a device**: the build and the host tests hold it; no iPhone has shown the tour yet.
+
 ## Settings
 
 - **The Settings tab is a stack of pages, one row each** (`SettingsView`, `SettingsViews.swift`),
@@ -2291,9 +2335,9 @@ runs on `Track.lyricsKey` (the boundary's `StreamedKey`), which `LyricHeard`, `L
   processing, Audio output, Sleep timer), *Library* (Music folders, Artwork and details, MusicBrainz copy, Manage storage), *Online &
   services* (Online features, a switch; Download sources; Server while serving; Scrobbling;
   Spotify), *Devices* (Device sync), *Appearance* (Accent colour, Background) and *App* (Search
-  history, Notices, the version, *Erase all data* last). Every row is a `ToolRow` (the symbol in a
+  history, Notices, *Welcome tour*, the version, *Erase all data* last). Every row is a `ToolRow` (the symbol in a
   scaled column, the title, a one-line status) opening a `Destination`, but for the Online switch,
-  the sleep timer's sheet, the version and Erase; each row reads its status in a view of its own
+  the sleep timer's sheet, the welcome tour, the version and Erase; each row reads its status in a view of its own
   (`SettingsStatusRow`, `SleepTimerRow`, `SearchHistoryStatus`), so a tick or a sync poll rebuilds
   that row alone. Settings stays a stack on every width (*Orientation and iPad*).
 - **What the rows are is `ResonateLogic`'s `SettingsCatalog.swift`** (`SettingsPlace`,

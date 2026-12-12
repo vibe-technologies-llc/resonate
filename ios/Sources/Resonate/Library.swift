@@ -1986,6 +1986,13 @@ final class Library {
         }
     }
 
+    func chose(_ folder: Result<URL, any Swift.Error>) {
+        switch folder {
+        case .success(let url): addFolder(url)
+        case .failure(let failure): report(failure)
+        }
+    }
+
     func addFolder(_ url: URL) {
         let folders = folders
         Task { [weak self] in

@@ -88,6 +88,8 @@ private struct SettingsEntry: View {
             ExploreSwitch(matched: matched)
         case .version:
             ToolRow(title: place.title, detail: Self.version, symbol: place.symbol, detailLines: 1)
+        case .welcome:
+            WelcomeTourRow(matched: matched)
         case .erase:
             EraseRow(erase: erase)
         }
@@ -125,20 +127,26 @@ private struct SettingsStatusRow: View {
     }
 
     private var status: String {
+        match.place.status(in: library)
+    }
+}
+
+extension SettingsPlace {
+    @MainActor
+    func status(in library: Library) -> String {
         let features = library.features
-        let place = match.place
-        switch place {
+        switch self {
         case .equaliser:
-            guard let preferences = library.preferences else { return place.summary }
+            guard let preferences = library.preferences else { return summary }
             return preferences.equaliserEnabled ? said("settings.equaliser.on", preferences.equaliser.summary) : said("common.off")
         case .processing:
             switch library.preferences?.replayGain {
             case .track: return said("settings.processing.track-gain")
             case .album: return said("settings.processing.album-gain")
-            default: return place.summary
+            default: return summary
             }
         case .output:
-            return library.routeReading.outputs.first.map { said("settings.output.playing-through", $0.name) } ?? place.summary
+            return library.routeReading.outputs.first.map { said("settings.output.playing-through", $0.name) } ?? summary
         case .folders:
             let folders = library.folderList
             let readable = folders.filter(\.readable).count
@@ -152,7 +160,7 @@ private struct SettingsStatusRow: View {
             return MusicbrainzCopyReading(features.musicbrainzCopy, keeping: features.syncConfig?.musicbrainzCopy ?? false).line
         case .storage:
             let run = library.recompressing
-            guard run.running, run.total > 0 else { return place.summary }
+            guard run.running, run.total > 0 else { return summary }
             return said("storage.run.progress", min(run.tally.done + 1, run.total), run.total)
         case .providers:
             return providersDetail(features.downloadAccounts)
@@ -180,7 +188,7 @@ private struct SettingsStatusRow: View {
         case .roomCorrection:
             return RoomCorrectionRow.status(of: features.room)
         default:
-            return place.summary
+            return summary
         }
     }
 }
@@ -213,7 +221,7 @@ private struct NoticesStatus: View {
     }
 }
 
-private struct OnlineSwitch: View {
+struct OnlineSwitch: View {
     @Environment(Library.self) private var library
     let matched: String?
 
@@ -243,6 +251,23 @@ private struct ExploreSwitch: View {
                 symbol: SettingsPlace.explore.symbol
             )
         }
+    }
+}
+
+private struct WelcomeTourRow: View {
+    @Environment(Welcoming.self) private var welcoming
+    let matched: String?
+
+    var body: some View {
+        Button { welcoming.open() } label: {
+            ToolRow(
+                title: SettingsPlace.welcome.title,
+                detail: matched ?? SettingsPlace.welcome.summary,
+                symbol: SettingsPlace.welcome.symbol,
+                detailLines: 1
+            )
+        }
+        .accessibilityHint("settings.welcome.hint")
     }
 }
 

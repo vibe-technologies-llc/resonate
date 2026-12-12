@@ -27,6 +27,7 @@ public enum SettingsOpening: Equatable, Sendable {
     case sleepTimer
     case online
     case explore
+    case welcome
     case version
     case erase
 }
@@ -60,6 +61,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
     case background
     case searchHistory
     case notices
+    case welcome
     case version
     case erase
 
@@ -74,7 +76,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .online, .explore, .providers, .server, .scrobbling, .spotify: .online
         case .sync, .syncSongs, .syncConnection, .syncControl: .devices
         case .accent, .background: .appearance
-        case .searchHistory, .notices, .version, .erase: .app
+        case .searchHistory, .notices, .welcome, .version, .erase: .app
         }
     }
 
@@ -116,6 +118,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .background: .page(.background)
         case .searchHistory: .page(.searchHistory)
         case .notices: .page(.notices)
+        case .welcome: .welcome
         case .version: .version
         case .erase: .erase
         }
@@ -151,6 +154,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .background: said("settings.background.title")
         case .searchHistory: said("settings.search-history.title")
         case .notices: said("settings.notices.title")
+        case .welcome: said("settings.welcome.title")
         case .version: "Resonate"
         case .erase: said("settings.erase.title")
         }
@@ -186,6 +190,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .background: said("settings.background.summary")
         case .searchHistory: said("settings.search-history.summary")
         case .notices: said("settings.notices.summary")
+        case .welcome: said("settings.welcome.summary")
         case .version: said("settings.version.summary")
         case .erase: said("settings.erase.summary")
         }
@@ -221,6 +226,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .background: "square.2.layers.3d"
         case .searchHistory: "clock.arrow.circlepath"
         case .notices: "bell.badge"
+        case .welcome: "hand.wave"
         case .version: "info.circle"
         case .erase: "trash"
         }
@@ -463,6 +469,13 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
                 said("settings.notices.inner.hidden-songs"),
                 said("settings.notices.inner.songs-kept-from-your-devices"),
                 said("settings.notices.inner.notifications"),
+            ]
+        case .welcome:
+            [
+                said("settings.welcome.inner.onboarding"),
+                said("settings.welcome.inner.quick-guide"),
+                said("settings.welcome.inner.set-up-again"),
+                said("settings.welcome.inner.how-it-works"),
             ]
         case .version:
             [said("settings.version.inner.version"), said("settings.version.inner.about")]
