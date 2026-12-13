@@ -39,11 +39,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Lyrics
 
 ## Window
-- [S · 0.23.0] A Hebrew lyric line being swept, and a search match or palette entry whose text wraps,
-  still break through gpui's wrapper, which takes a right-to-left run's glyphs as running left to right
-  (the first letter alone, then the rest overflowing): they are `StyledText::with_highlights`, and
-  `kit::paragraph` carries one run where they need a highlight per word or letter (`ui.md`'s
-  *Right to left*)
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked
