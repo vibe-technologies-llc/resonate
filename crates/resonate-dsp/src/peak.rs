@@ -197,7 +197,7 @@ impl<const PHASES: usize> Oversampler<PHASES> {
             let (block, _) = block.as_chunks::<BOUND_LANES>();
             let (reach, _) = reach.as_chunks::<BOUND_LANES>();
             for ((sum, block), reach) in sums.iter_mut().zip(block).zip(reach) {
-                *sum = f32x8::new(*reach).mul_add(f32x8::new(*block), *sum);
+                *sum = f32x8::from_array(*reach).mul_add(f32x8::from_array(*block), *sum);
             }
         }
 

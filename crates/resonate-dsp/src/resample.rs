@@ -1184,7 +1184,7 @@ impl Polyphase {
             .iter()
             .zip(Self::blocks_of(history))
             .fold(f64x8::ZERO, |sum, (batch, block)| {
-                f64x8::new(*block).mul_add(f64x8::new(*batch), sum)
+                f64x8::from_array(*block).mul_add(f64x8::from_array(*batch), sum)
             })
     }
 
@@ -1193,10 +1193,10 @@ impl Polyphase {
         Self::blocks_of(weights).iter().zip(first).zip(second).fold(
             [f64x8::ZERO; 2],
             |[one, two], ((batch, first), second)| {
-                let batch = f64x8::new(*batch);
+                let batch = f64x8::from_array(*batch);
                 [
-                    f64x8::new(*first).mul_add(batch, one),
-                    f64x8::new(*second).mul_add(batch, two),
+                    f64x8::from_array(*first).mul_add(batch, one),
+                    f64x8::from_array(*second).mul_add(batch, two),
                 ]
             },
         )
@@ -1212,11 +1212,11 @@ impl Polyphase {
             .fold(
                 [f64x8::ZERO; 3],
                 |[one, two, three], (((batch, first), second), third)| {
-                    let batch = f64x8::new(*batch);
+                    let batch = f64x8::from_array(*batch);
                     [
-                        f64x8::new(*first).mul_add(batch, one),
-                        f64x8::new(*second).mul_add(batch, two),
-                        f64x8::new(*third).mul_add(batch, three),
+                        f64x8::from_array(*first).mul_add(batch, one),
+                        f64x8::from_array(*second).mul_add(batch, two),
+                        f64x8::from_array(*third).mul_add(batch, three),
                     ]
                 },
             )
@@ -1233,12 +1233,12 @@ impl Polyphase {
             .fold(
                 [f64x8::ZERO; FRAMES_AT_ONCE],
                 |[one, two, three, four], ((((batch, first), second), third), fourth)| {
-                    let batch = f64x8::new(*batch);
+                    let batch = f64x8::from_array(*batch);
                     [
-                        f64x8::new(*first).mul_add(batch, one),
-                        f64x8::new(*second).mul_add(batch, two),
-                        f64x8::new(*third).mul_add(batch, three),
-                        f64x8::new(*fourth).mul_add(batch, four),
+                        f64x8::from_array(*first).mul_add(batch, one),
+                        f64x8::from_array(*second).mul_add(batch, two),
+                        f64x8::from_array(*third).mul_add(batch, three),
+                        f64x8::from_array(*fourth).mul_add(batch, four),
                     ]
                 },
             )
