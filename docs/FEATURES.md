@@ -94,6 +94,15 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   `MACOS_NOTARY_ISSUER` are set
 
 ## Playback and output
+- [S] Add a visible X button to the desktop Listening view so a listener can return to the
+  normal window while a song plays or the view is idle.
+- [L] Bring the live signal path to Now Playing on Android and iOS. Show the source format,
+  processing applied by Resonate and the active route with its negotiated format where reported.
+  Update the path when the song or output changes so a listener can see what changed after plugging
+  in a USB DAC or switching to Bluetooth.
+- [L] Save several named setups for one output and switch between them from the output picker.
+  Each setup keeps its own EQ profile, preamp and processing settings, so a listener can switch
+  between headphones and speakers connected to the same DAC.
 - [M · blocked: pipewire-rs] A rebind or turn inside a row that moves the rate while
   `force-graph-rate` pins it (on by default), or switches the pin, still reopens the PipeWire stream:
   the pin is the node's `node.rate` property, which only `pw_stream_update_properties` moves, and
