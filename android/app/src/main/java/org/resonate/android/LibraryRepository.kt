@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.resonate.android.nativecore.Documents
 import org.resonate.android.nativecore.MobilePlayer
+import org.resonate.android.nativecore.OutputDevice
 import org.resonate.android.nativecore.OutputFormat
 import org.resonate.android.nativecore.PlaybackPreferences
 import org.resonate.android.nativecore.PlayerWatch
@@ -629,6 +630,10 @@ class LibraryRepository(private val context: Context) {
 
     fun outputOffersChanged(device: Int, bitPerfect: List<OutputFormat>) {
         request { native -> native.outputOffersChanged(device, bitPerfect) }
+    }
+
+    fun describeOutputDevices(devices: List<OutputDevice>) {
+        request { native -> native.describeOutputDevices(devices) }
     }
 
     fun followSongRate(follows: Boolean) {

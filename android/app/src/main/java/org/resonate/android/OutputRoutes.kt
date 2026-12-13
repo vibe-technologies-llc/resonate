@@ -6,7 +6,9 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import org.resonate.android.nativecore.OutputDevice
 import org.resonate.android.nativecore.OutputFormat
+import org.resonate.android.nativecore.RouteKind
 
 data class OutputRoute(val id: String, val name: String)
 
@@ -96,6 +98,44 @@ fun oneForEachRoute(outputs: List<AudioOutput>): List<AudioOutput> {
     }
 }
 
+fun routeKindOf(type: Int): RouteKind =
+    when (type) {
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE,
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> RouteKind.BUILT_IN
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_LINE_ANALOG,
+        AudioDeviceInfo.TYPE_LINE_DIGITAL,
+        AudioDeviceInfo.TYPE_AUX_LINE -> RouteKind.WIRED
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_BLE_HEADSET,
+        AudioDeviceInfo.TYPE_BLE_SPEAKER,
+        AudioDeviceInfo.TYPE_BLE_BROADCAST,
+        AudioDeviceInfo.TYPE_HEARING_AID -> RouteKind.BLUETOOTH
+        AudioDeviceInfo.TYPE_USB_DEVICE,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_USB_ACCESSORY -> RouteKind.USB
+        AudioDeviceInfo.TYPE_HDMI,
+        AudioDeviceInfo.TYPE_HDMI_ARC,
+        AudioDeviceInfo.TYPE_HDMI_EARC -> RouteKind.HDMI
+        AudioDeviceInfo.TYPE_BUS -> RouteKind.CAR
+        else -> RouteKind.OTHER
+    }
+
+fun outputDevices(outputs: List<AudioOutput>, expected: List<Int>): List<OutputDevice> {
+    val chosen = expected.firstOrNull { id -> outputs.any { it.id == id } }
+    return outputs.map { output ->
+        OutputDevice(
+            output.id,
+            routeKindOf(output.type),
+            outputName(output.type, output.kind, output.name),
+            output.id == chosen,
+        )
+    }
+}
+
 fun deviceInUse(outputs: List<AudioOutput>, actual: Int, expected: List<Int>): Int? =
     outputs.firstOrNull { it.id == actual }?.id
         ?: expected.firstOrNull { id -> outputs.any { it.id == id } }
@@ -105,6 +145,7 @@ class OutputWatch(
     private val offered: (Int, List<OutputFormat>) -> Unit,
     private val changed: (OutputRoute?, List<AudioOutput>) -> Unit,
     private val dispatch: (() -> Unit) -> Unit = { it() },
+    private val described: (List<OutputDevice>) -> Unit = {},
 ) {
     private var registered: AudioDeviceCallback? = null
     @Volatile private var actual = 0
@@ -155,6 +196,7 @@ class OutputWatch(
         val device = deviceInUse(outputs, actual, expected)
         val info = device?.let { id -> devices.firstOrNull { it.id == id } }
         offered(device ?: 0, info?.let { bitPerfectFormats(manager, it) }.orEmpty())
+        described(outputDevices(outputs, expected))
         changed(routeInUse(outputs, actual, expected), outputs)
     }
 }

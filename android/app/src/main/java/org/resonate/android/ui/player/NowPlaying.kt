@@ -483,11 +483,27 @@ private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
             derivedStateOf { (draft.value ?: position.value.toFloat()).coerceIn(0f, end) }
         }
     val band = remember(playing?.looped, duration) { Looping.band(playing?.looped, duration) }
+    val words = words()
+    val path = playing?.signalPath
+    val line = path?.let { SignalWords.compact(words, it) } ?: playing?.track?.quality.orEmpty()
+    var tracing by rememberSaveable { mutableStateOf(false) }
     LeftToRight {
         ScrubberSlider(model, song, duration, shown, band) { draft.value = it }
-        ScrubberTimes(playing?.track?.quality.orEmpty(), duration, shown)
+        ScrubberTimes(
+            SignalLine(
+                text = line,
+                icon = path?.let { SignalWords.icon(it.route) } ?: Icons.Rounded.GraphicEq,
+                described = path?.let { SignalWords.described(words, it) },
+            ),
+            duration,
+            shown,
+            onOpen = path?.let { { tracing = true } },
+        )
     }
+    if (tracing) SignalPathSheet(model, onDismiss = { tracing = false })
 }
+
+private class SignalLine(val text: String, val icon: ImageVector, val described: String?)
 
 @Composable
 private fun ScrubberSlider(
@@ -556,7 +572,12 @@ private data class ClockSeconds(val elapsed: Long, val remaining: Long) {
 }
 
 @Composable
-private fun ScrubberTimes(line: String, duration: Long, shown: State<Float>) {
+private fun ScrubberTimes(
+    line: SignalLine,
+    duration: Long,
+    shown: State<Float>,
+    onOpen: (() -> Unit)?,
+) {
     val seconds by
         remember(shown, duration) {
             derivedStateOf { ClockSeconds.of(shown.value.toLong(), duration) }
@@ -569,28 +590,39 @@ private fun ScrubberTimes(line: String, duration: Long, shown: State<Float>) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            if (line.isNotEmpty()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(50),
-                ) {
+            if (line.text.isNotEmpty()) {
+                val chip: @Composable () -> Unit = {
                     Row(
                         Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.Rounded.GraphicEq,
-                            null,
-                            modifier = Modifier.size(14.dp),
-                        )
+                        Icon(line.icon, null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            line,
+                            line.text,
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                if (onOpen == null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(50),
+                        content = chip,
+                    )
+                } else {
+                    Surface(
+                        onClick = onOpen,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(50),
+                        modifier =
+                            Modifier.testTag("signal-path").semantics {
+                                line.described?.let { contentDescription = it }
+                            },
+                        content = chip,
+                    )
                 }
             }
         }

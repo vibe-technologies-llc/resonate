@@ -22,6 +22,7 @@ import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.LoopNudge
 import org.resonate.android.nativecore.LoopSide
 import org.resonate.android.nativecore.LoopedPassage
+import org.resonate.android.nativecore.SignalPath
 import org.resonate.android.nativecore.SleepTimer
 import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Track
@@ -42,6 +43,7 @@ data class Playing(
     val queueIndex: Int,
     val pace: Pace = Pace.NORMAL,
     val looped: LoopedPassage? = null,
+    val signalPath: SignalPath? = null,
 ) {
     val active: Boolean
         get() = transport == Transport.PLAYING || transport == Transport.LOADING
@@ -85,6 +87,7 @@ private fun Snapshot.playing() =
         queueIndex = queueIndex.toInt(),
         pace = Pacing.of(this),
         looped = looped,
+        signalPath = signalPath,
     )
 
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -554,7 +554,19 @@ it (`jump_to_bookmark`) and its menu offering *Name* (`NameBookmarkDialog`, a bl
 back to the time alone, `Looping.nameKept`) and *Forget*; the list is read again after each change.
 **The seek bar draws the loop**: `CommitSlider`'s `band` (`Looping.band`, A and B as shares of the
 length) lays a `tertiary` band over the 4 dp track, `LOOP_BAND_SEEN_THROUGH` opaque so the played
-part shows through, with an edge (`LOOP_EDGE`) at each end set (`LoopingTest`). The title opens the album and the artist the artist; sliders draw a 4 dp track (`CommitSlider`'s `trackHeight`). The cover's gradient strength is *Player background* in Settings › Appearance (`backgroundStrength`, 0.7 by default, kept in the `appearance` preferences); at 0 the player has no coloured background, and with *Pitch black* it is black. *Now Playing intensity* (`nowPlayingIntensity`, 0.5 by default, `now-playing-intensity` in the same preferences, the slider under it with *Reset to default*) darkens or enriches that colour as iOS's does (`PlayerTone.top`, in HCT: at 0.5 the colour as it was, below it the tone dimmed by up to half in the dark theme and a quarter in the light and the chroma down to 0.6, above it the tone up 12 % to at most 95 and the chroma up 50 %), applied to the gradient's top before the strength sets its alpha (`PlayerToneTest`).
+part shows through, with an edge (`LOOP_EDGE`) at each end set (`LoopingTest`). **The signal path
+is the chip between the times** (`ScrubberTimes`): while `Snapshot.signal_path` names one it reads the
+source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz · 16 bit · Bit-perfect*), wears the
+route's icon (`SignalWords.icon`: phone, headphones, USB, Bluetooth, HDMI, car, renderer, Cast) and
+says the route too to TalkBack (`SignalWords.described`); a press opens `SignalPathSheet`, which reads
+the same flow so it moves while open: *Source* (codec, rate, depth, channels), *Processing* (each
+stage in the chain's order, a resample or remix saying what it went from and to and a dither or
+rounding the depth it went to, or *Nothing is done to the signal*), *Output* (the route's name under
+its kind where the two differ, `SignalWords.kindAbove`, the negotiated format, the Oboe path in the
+output settings' words where it passes the mixer by, `SignalWords.way` and `outputPathWords`, since a
+mixed path is the mode already, and the mode with a sentence of what it means). With no path (nothing open yet) the chip is the song's
+`Track.quality` and opens nothing. Its words are the `signal_*` resources
+(`SignalWordsTest`). The title opens the album and the artist the artist; sliders draw a 4 dp track (`CommitSlider`'s `trackHeight`). The cover's gradient strength is *Player background* in Settings › Appearance (`backgroundStrength`, 0.7 by default, kept in the `appearance` preferences); at 0 the player has no coloured background, and with *Pitch black* it is black. *Now Playing intensity* (`nowPlayingIntensity`, 0.5 by default, `now-playing-intensity` in the same preferences, the slider under it with *Reset to default*) darkens or enriches that colour as iOS's does (`PlayerTone.top`, in HCT: at 0.5 the colour as it was, below it the tone dimmed by up to half in the dark theme and a quarter in the light and the chroma down to 0.6, above it the tone up 12 % to at most 95 and the chroma up 50 %), applied to the gradient's top before the strength sets its alpha (`PlayerToneTest`).
 Album, artist and playlist pages wear the same theme from their first cover.
 
 **Zones are the player's *Zones* sheet** (`ZonesSheet`, `PlayerZones`, `ZonePlan`; `mobile.md`'s
@@ -828,7 +840,11 @@ product name (a USB card number moves between plugs; neither needs a permission)
 the output page's title (`outputName`). `OutputWatch` (started by `LibraryFeatures.initialize`, stopped
 by `stop`) registers an `AudioDeviceCallback` and is told the stream's device every tick; each change
 reaches `LibraryRepository.outputRouteChanged` on the ordered worker, which sends the bound curve, else
-the shared one, where it differs from the one playing (`followRoute`), writing nothing.
+the shared one, where it differs from the one playing (`followRoute`), writing nothing. Each change
+also describes every output to the boundary (`outputDevices`: the device id, its `RouteKind` by
+`routeKindOf`, its `outputName`, and whether `getAudioDevicesForAttributes` names it for music;
+`LibraryRepository.describeOutputDevices`), which is how the signal path names the route
+(`mobile.md`'s *The signal path*, `OutputRoutesTest`).
 `PlaybackPreferencesStore` keeps a bound curve in `playback` beside the shared one:
 `equaliser-curve-for.<id>` (EqualizerAPO text), `equaliser-curve-name-for.<id>` and
 `equaliser-route-names.<id>`. While the output in use is bound every edit (graph, band card, AutoEq,

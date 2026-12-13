@@ -192,6 +192,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
                 library.request { native -> zones.bindRoutes(native, listed) }
             },
             dispatch = { task -> scope.launch(Dispatchers.IO) { task() } },
+            described = { devices -> library.describeOutputDevices(devices) },
         )
     private var lastDeviceZone: UInt? = null
     private var lastDeviceRate: UInt = 0u
