@@ -38,6 +38,22 @@ pub enum Error {
 
     #[error(transparent)]
     Library(#[from] resonate_library::Error),
+
+    #[cfg(any(test, feature = "lab"))]
+    #[error("the {scene} scene could not be built")]
+    Scene {
+        scene: resonate_lab::SceneName,
+        #[source]
+        source: resonate_lab::Error,
+    },
+
+    #[cfg(any(test, feature = "lab"))]
+    #[error("the songs of the {scene} scene could not be read into its catalog")]
+    SceneCatalog {
+        scene: resonate_lab::SceneName,
+        #[source]
+        source: Box<resonate_library::Error>,
+    },
 }
 
 pub type Result<T> = result::Result<T, Error>;

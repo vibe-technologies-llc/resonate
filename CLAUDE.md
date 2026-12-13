@@ -21,6 +21,7 @@ Rules live in `.claude/rules/` and load where their `paths:` match:
 | `eq.md` | resonate-eq, `core::eq`, the DSP stage and convolver, `impulse.rs`, `sofa.rs`, `autoeq.rs`, the equaliser panes, the phones' `equaliser.rs`, `measurement.rs`, `room.rs` and graph | the vocabulary, the biquads, the per-sink binding, the formats, a measurement of your own fitted to a target, AutoEq, the phones' curve, measurement fit and room correction |
 | `ui.md` | resonate-ui | chrome, input, drawing, the palettes, what a screen reader hears, panes |
 | `motion.md` | resonate-ui | the motion vocabulary, what arrives and flips, the song handover, the scrollbar fade |
+| `lab.md` | resonate-lab, the window's `staged.rs` and `driven.rs`, the phones' `lab.rs` and `scenes.rs`, the library's `scan.rs`, Android's lab fixtures | the UI lab's scenes: the eight named states, songs synthesised with their tags, art and lyrics, the backend with no graph, a scene staged in the window and on the phones, a catalog read from no disk, the JSON Android's JVM tests read |
 | `vault.md` | resonate-vault, `Library::import`, `vaulted.rs`, `supply.rs`, the Vault group | the forms, the keys, validation, what the catalog holds |
 | `online.md` | resonate-online, the binary's `online.rs` | the paced client, the identity, what each service is asked and how its answer is read |
 | `providers.md` | resonate-providers, resonate-fetch, providers/*, resonate-signin, the binary's `providers.rs`, `served.rs`, `supply.rs`, `arriving.rs`, `filed.rs`, `keeps.rs`, `signing_in.rs` | the seam, the registry, the last resort, a pressed song heard from its own download, the inbox, Jellyfin and Emby (played in place), Subsonic (fetched and played in place, with covers, live in the window), TIDAL, hifi-api, Monochrome, a YouTube Music account and its sign-in window (`resonate-signin`, `signing_in.rs`), a keep's queue, a media server on the network (`resonate-dlna`), what a delivery is and where it lands |
@@ -80,7 +81,7 @@ added or a standing rule of how work is done moves.
 
 ## Architecture
 
-Forty-five crates. `resonate-core` is the only universal dependency, beside `resonate-words`, the
+Forty-six crates. `resonate-core` is the only universal dependency, beside `resonate-words`, the
 leaf every crate that says words reaches; `resonate-codec`, `resonate-dsp` and `resonate-pipewire`
 never depend on each other; `resonate-engine` joins them.
 
@@ -110,6 +111,7 @@ resonate            bin: CLI, tracing, wiring
   ├── resonate-analysis   one whole decode: waveform, spectrum, verdict, loudness, Chromaprint
   ├── resonate-listen     capture the desktop or a microphone, and the recogniser seam
   ├── resonate-eq         profile formats, profile store, AutoEq catalogue and its seam
+  ├── resonate-lab        the UI lab's scenes: made-up songs synthesised, a queue, lyrics, a party, the backend with no graph  [dev, `lab`]
   ├── resonate-providers  the provider seam: an identity in, media out  (filled by providers/*)
   ├── resonate-fetch      what network providers share: agents, trust, Retry-After, resuming
   ├── providers/dlna      resonate-dlna, a DLNA or UPnP media server on the network played in place  [`online`]
@@ -143,6 +145,7 @@ alone on Linux (its own PipeWire client per recording) and core, `resonate-audio
 (a microphone through the HAL input unit, never `resonate-coreaudio`); `resonate-analysis` reaches `resonate-dsp`;
 `resonate-sync` reaches core alone and is reached by the binary, `resonate-driven`, `resonate-mobile` and the server, the server without its `device` feature (discovery, peers, STUN, the relay, dialling);
 `resonate-driven` joins it to the engine and is reached by the binary and `resonate-mobile` alone;
+`resonate-lab` reaches core, `resonate-audio`, `resonate-codec` and `resonate-words` alone and is reached by `resonate-ui` and `resonate-mobile` alone, as a dev-dependency or under their `lab` feature, never in what ships (`lab.md`);
 `resonate-signin` reaches core and `resonate-words` alone and is reached by the binary alone, never with its `window`
 feature, so `wry`, `tao` and WebKitGTK stay out of the binary's tree;
 `resonate-win32` reaches no workspace crate and is reached by `resonate-wasapi`, `resonate-codec`,

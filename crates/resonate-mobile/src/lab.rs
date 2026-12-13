@@ -1,0 +1,631 @@
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+
+use resonate_core::{Frames, MediaLocation, Resumable, Resumption, SourceId, TrackId, ZoneId};
+use resonate_engine::{Command, EngineConfig, Player, SinkId};
+use resonate_lab::{Party, Reaction, Saying, Scene, SceneName, SongId, Unplugged, speakers};
+
+use crate::{
+    Documents, Error, LabScene, MobilePlayer, Result,
+    documents::{DOCUMENT_REFUSED, location},
+    launch::Launch,
+    offering::Offered,
+    rendering::Rendering,
+    together::{
+        ListeningParty, PartyChatLine, PartyConnection, PartyFollowing, PartyReactionKind,
+        PartyRequest, PartySaying, TogetherPerson,
+    },
+};
+
+const LAB_SCHEME: &str = "content";
+const LAB_AUTHORITY: &str = "//resonate.lab";
+const IN_MEMORY: &str = ":memory:";
+
+pub(crate) fn scenes() -> Vec<LabScene> {
+    SceneName::ALL
+        .iter()
+        .map(|name| {
+            let scene = name.scene();
+
+            LabScene {
+                name: name.as_str().to_owned(),
+                language: scene.language.tag().to_owned(),
+                online: scene.online.is_on(),
+            }
+        })
+        .collect()
+}
+
+struct Refused;
+
+impl Documents for Refused {
+    fn open_document(&self, _: String) -> i32 {
+        DOCUMENT_REFUSED
+    }
+}
+
+fn uri_of(name: SceneName, key: &str) -> String {
+    format!("{LAB_SCHEME}:{LAB_AUTHORITY}/{name}/{key}")
+}
+
+const fn reaction_kind(reaction: Reaction) -> PartyReactionKind {
+    match reaction {
+        Reaction::Love => PartyReactionKind::Love,
+        Reaction::Fire => PartyReactionKind::Fire,
+        Reaction::Laugh => PartyReactionKind::Laugh,
+        Reaction::Clap => PartyReactionKind::Clap,
+        Reaction::Dance => PartyReactionKind::Dance,
+        Reaction::Wow => PartyReactionKind::Wow,
+    }
+}
+
+fn listening_party(scene: &Scene, party: &Party) -> ListeningParty {
+    let request_of = |placed: resonate_lab::Placed<'_>| PartyRequest {
+        id: u64::try_from(placed.id.song)
+            .unwrap_or(u64::MAX)
+            .to_be_bytes()
+            .to_vec(),
+        title: placed.song.title.clone(),
+        artist: placed.song.artist.clone(),
+    };
+
+    ListeningParty {
+        hosting: false,
+        link: party.link.clone(),
+        connection: PartyConnection::Here,
+        people: party
+            .people
+            .iter()
+            .map(|person| TogetherPerson {
+                id: person.id.to_vec(),
+                name: person.name.clone(),
+                is_me: person.me,
+                is_host: person.host,
+            })
+            .collect(),
+        following: PartyFollowing::InStep,
+        song: scene.placed(party.song).map(request_of),
+        requests: Vec::new(),
+        round_trip_ms: Some(u64::try_from(party.round_trip.as_millis()).unwrap_or(u64::MAX)),
+        apart: None,
+        chat: party
+            .chat
+            .iter()
+            .map(|line| {
+                let person = party.people.get(line.from);
+
+                PartyChatLine {
+                    id: line.id,
+                    name: person.map(|person| person.name.clone()).unwrap_or_default(),
+                    is_me: person.is_some_and(|person| person.me),
+                    saying: match &line.saying {
+                        Saying::Words(text) => PartySaying::Words { text: text.clone() },
+                        Saying::Reaction(reaction) => PartySaying::Reaction {
+                            reaction: reaction_kind(*reaction),
+                        },
+                    },
+                }
+            })
+            .collect(),
+        handing: None,
+        streamed_by: None,
+    }
+}
+
+fn lab_engine(
+    zone: ZoneId,
+    config: EngineConfig,
+    sources: &Arc<resonate_codec::Sources>,
+) -> resonate_engine::Result<Player> {
+    let sink = speakers(SinkId::new(zone.get()));
+
+    Player::with_sources_and_backend(config, Arc::clone(sources), move |_| {
+        Ok(Box::new(Unplugged::sounding(vec![sink])))
+    })
+}
+
+fn resumed(player: &MobilePlayer, scene: &Scene, indexed: &BTreeMap<SongId, u64>) -> Result<()> {
+    let (Some(queue), Some(playing)) = (&scene.queue, scene.playing()) else {
+        return Ok(());
+    };
+    let rows = queue
+        .rows
+        .iter()
+        .filter_map(|row| indexed.get(row).copied())
+        .map(|id| {
+            let track = player.catalog.track(id)?;
+
+            Ok(Resumable {
+                location: location(&track.uri)?,
+                span: None,
+                held: Some(TrackId::new(id)?),
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    player.command_landed(Command::Resume(Resumption {
+        order: (0..rows.len()).collect(),
+        rows,
+        row: queue.row,
+        at: Frames::from_duration(queue.at, playing.album.sound.rate),
+        ..Resumption::default()
+    }))
+}
+
+pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
+    let name: SceneName = asked.parse().map_err(|_| Error::NoSuchScene {
+        asked: asked.to_owned(),
+    })?;
+    let scene = name.scene();
+
+    let unbuilt = |error: resonate_lab::Error| {
+        tracing::warn!(%error, scene = %name, "a lab scene could not be built");
+        Error::SceneUnbuilt {
+            scene: name.as_str().to_owned(),
+        }
+    };
+    let source = SourceId::new(LAB_SCHEME)?;
+
+    let files = Arc::new(
+        scene
+            .files(source.clone(), |placed| {
+                MediaLocation::new(
+                    source.clone(),
+                    format!("{LAB_AUTHORITY}/{name}/{}", placed.key()),
+                )
+            })
+            .map_err(unbuilt)?,
+    );
+    let player = MobilePlayer::launched(
+        folder,
+        Arc::new(Refused),
+        Launch {
+            rendering: Rendering::default(),
+            offered: Offered::under(PathBuf::from(folder)),
+            engine: Arc::new(|zone, config, sources, _, _| lab_engine(zone, config, sources)),
+            catalog: PathBuf::from(IN_MEMORY),
+            beside: Some(Arc::clone(&files) as Arc<_>),
+        },
+    )?;
+
+    resonate_words::speak(scene.language);
+
+    let mut indexed = BTreeMap::new();
+
+    for placed in scene.songs() {
+        let track = player.index_document(uri_of(name, &placed.key()), placed.file_name())?;
+
+        indexed.insert(placed.id, track.id);
+    }
+    files.vanish();
+    player.configure_online(false);
+
+    if let Some(queue) = &scene.queue {
+        resumed(&player, &scene, &indexed)?;
+        if queue.playing {
+            player.play()?;
+        }
+    }
+    if let Some(party) = &scene.party {
+        *player.together.staged.lock() = Some(listening_party(&scene, party));
+    }
+    Ok(player)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        env, fs,
+        path::{Path, PathBuf},
+        process, thread,
+        time::{Duration, Instant},
+    };
+
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use serde_json::{Map, Value, json};
+
+    use super::*;
+    use crate::{
+        Snapshot, Track, Transport,
+        features::TrackFilter,
+        lab_scenes,
+        lyrics::{LyricDetail, LyricSheet},
+        together::PartyHandingOver,
+    };
+
+    const SETTLED_WITHIN: Duration = Duration::from_secs(20);
+    const LOOKED_AGAIN_AFTER: Duration = Duration::from_millis(10);
+    const EXPORTED_PAGE: u32 = 100;
+    const LISTED_A_PAGE_AT_A_TIME: u32 = 200;
+    const EXPORTED_TO: &str = "../../android/app/src/test/resources/lab";
+    const EXPORT_WRITTEN_WHEN: &str = "RESONATE_LAB_EXPORT";
+    const WRITTEN: &str = "write";
+
+    struct Stage {
+        folder: PathBuf,
+        player: Arc<MobilePlayer>,
+        scene: Scene,
+    }
+
+    impl Drop for Stage {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.folder);
+        }
+    }
+
+    fn staged_for_a_test(name: SceneName) -> Stage {
+        let folder = env::temp_dir().join(format!("resonate-mobile-lab-{}-{name}", process::id()));
+        let player = staged(name.as_str(), &folder.to_string_lossy())
+            .unwrap_or_else(|error| panic!("the {name} scene was not staged: {error}"));
+
+        Stage {
+            folder,
+            player,
+            scene: name.scene(),
+        }
+    }
+
+    impl Stage {
+        fn settled(&self, until: impl Fn(&Snapshot) -> bool) -> Snapshot {
+            let began = Instant::now();
+            loop {
+                let snapshot = self.player.snapshot().expect("a snapshot");
+
+                if until(&snapshot) {
+                    return snapshot;
+                }
+
+                assert!(
+                    began.elapsed() < SETTLED_WITHIN,
+                    "never settled: {snapshot:?}"
+                );
+
+                thread::sleep(LOOKED_AGAIN_AFTER);
+            }
+        }
+
+        fn at_rest(&self) -> Snapshot {
+            let Some(queue) = &self.scene.queue else {
+                return self.player.snapshot().expect("a snapshot");
+            };
+            let playing = self.scene.playing().expect("a song queued");
+            let at = u64::try_from(queue.at.as_millis()).expect("a moment in milliseconds");
+            let transport = if queue.playing {
+                Transport::Playing
+            } else {
+                Transport::Paused
+            };
+
+            if matches!(playing.song.body, resonate_lab::Body::Vanishes) {
+                return self.settled(|snapshot| snapshot.failure.is_some());
+            }
+            self.settled(|snapshot| {
+                snapshot.transport == transport
+                    && snapshot.queue_index as usize == queue.row
+                    && snapshot.position_ms.abs_diff(at) < 1_000
+                    && snapshot
+                        .current
+                        .as_ref()
+                        .is_some_and(|current| current.title == playing.song.title)
+            })
+        }
+
+        fn library(&self) -> Vec<Track> {
+            let mut listed = Vec::new();
+
+            loop {
+                let offset = u32::try_from(listed.len()).expect("an offset");
+                let page = self
+                    .player
+                    .filtered_tracks(TrackFilter::default(), offset, LISTED_A_PAGE_AT_A_TIME)
+                    .expect("the library listed");
+
+                if page.is_empty() {
+                    return listed;
+                }
+                listed.extend(page);
+            }
+        }
+
+        fn sheet(&self) -> Option<LyricSheet> {
+            let playing = self.scene.playing()?;
+
+            playing.song.lyrics.as_ref()?;
+
+            let current = self.at_rest().current?;
+
+            Some(
+                self.player
+                    .lyrics(current.id, false)
+                    .expect("a lyric sheet"),
+            )
+        }
+    }
+
+    #[test]
+    fn every_scene_is_named_to_the_phones_with_its_language_and_its_reach() {
+        let named = lab_scenes();
+
+        assert_eq!(named.len(), SceneName::ALL.len());
+        assert!(
+            named
+                .iter()
+                .any(|scene| scene.name == "hebrew-rtl" && scene.language == "he")
+        );
+        assert!(
+            named
+                .iter()
+                .any(|scene| scene.name == "offline" && !scene.online)
+        );
+    }
+
+    #[test]
+    fn a_scene_nobody_wrote_is_refused_by_name() {
+        let folder = env::temp_dir().join(format!("resonate-mobile-lab-{}-none", process::id()));
+        let refused =
+            MobilePlayer::staged("no-such-scene".to_owned(), folder.to_string_lossy().into());
+
+        assert!(matches!(refused, Err(Error::NoSuchScene { asked }) if asked == "no-such-scene"));
+    }
+
+    #[test]
+    fn the_empty_scene_holds_nothing_and_plays_nothing() {
+        let stage = staged_for_a_test(SceneName::Empty);
+
+        assert!(stage.library().is_empty());
+        assert!(stage.at_rest().current.is_none());
+        assert!(stage.player.queue().expect("a queue").is_empty());
+    }
+
+    #[test]
+    fn the_huge_library_scene_indexes_every_song() {
+        let stage = staged_for_a_test(SceneName::HugeLibrary);
+
+        assert_eq!(stage.library().len(), stage.scene.song_count());
+
+        stage.at_rest();
+    }
+
+    #[test]
+    fn the_long_titles_scene_plays_its_longest_title() {
+        let stage = staged_for_a_test(SceneName::LongTitles);
+        let playing = stage.scene.playing().expect("a song playing");
+
+        assert_eq!(stage.library().len(), stage.scene.song_count());
+        assert_eq!(
+            stage.at_rest().current.expect("a song playing").artist,
+            playing.song.artist
+        );
+    }
+
+    #[test]
+    fn the_hebrew_scene_speaks_hebrew_and_sings_its_lines() {
+        let stage = staged_for_a_test(SceneName::HebrewRtl);
+        let sheet = stage.sheet().expect("the song's lines");
+
+        assert_eq!(resonate_words::spoken(), resonate_words::Language::Hebrew);
+        assert_eq!(sheet.detail, LyricDetail::Lines);
+        assert!(!sheet.lines.is_empty());
+    }
+
+    #[test]
+    fn the_lyrics_scene_holds_its_cover_and_its_timed_lines() {
+        let stage = staged_for_a_test(SceneName::PlayingWithLyrics);
+        let sheet = stage.sheet().expect("the song's lines");
+        let current = stage.at_rest().current.expect("a song playing");
+
+        assert_eq!(sheet.detail, LyricDetail::Lines);
+        assert!(sheet.lines.iter().any(|line| line.at_ms.is_some()));
+        assert_eq!(current.bits, Some(24));
+        assert!(
+            stage
+                .player
+                .artwork(current.id)
+                .expect("the artwork read")
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn the_offline_scene_says_it_is_offline_and_reaches_for_nothing() {
+        let stage = staged_for_a_test(SceneName::Offline);
+
+        assert!(!stage.scene.online.is_on());
+        assert!(!stage.player.services.online.client().is_reaching());
+
+        stage.at_rest();
+    }
+
+    #[test]
+    fn the_errors_scene_tells_of_the_song_that_vanished() {
+        let stage = staged_for_a_test(SceneName::Errors);
+
+        assert!(stage.at_rest().failure.is_some());
+    }
+
+    #[test]
+    fn the_party_guest_scene_sits_at_the_party_with_everyone_in_it() {
+        let stage = staged_for_a_test(SceneName::PartyGuest);
+        let party = stage.player.party_shown().expect("a party");
+
+        assert!(!party.hosting);
+        assert_eq!(
+            party.people.len(),
+            stage.scene.party.as_ref().expect("a party").people.len()
+        );
+        assert!(party.people.iter().any(|person| person.is_me));
+        assert!(party.song.is_some());
+
+        stage.at_rest();
+    }
+
+    fn track_exported(track: &Track) -> Value {
+        json!({
+            "id": track.id,
+            "uri": track.uri,
+            "name": track.name,
+            "title": track.title,
+            "artist": track.artist,
+            "album": track.album,
+            "durationMs": track.duration_ms,
+            "rate": track.rate,
+            "codec": track.codec,
+            "favourite": track.favourite,
+            "albumArtist": track.album_artist,
+            "genre": track.genre,
+            "date": track.date,
+            "trackNumber": track.track_number,
+            "discNumber": track.disc_number,
+            "bits": track.bits,
+            "channels": track.channels,
+            "recording": track.recording,
+            "release": track.release,
+            "artistMbid": track.artist_mbid,
+            "artRevision": track.art_revision,
+        })
+    }
+
+    fn sheet_exported(sheet: &LyricSheet) -> Value {
+        json!({
+            "detail": format!("{:?}", sheet.detail),
+            "lines": sheet
+                .lines
+                .iter()
+                .map(|line| json!({ "text": line.text, "atMs": line.at_ms }))
+                .collect::<Vec<_>>(),
+        })
+    }
+
+    fn party_exported(party: &ListeningParty) -> Value {
+        let bytes = |id: &[u8]| STANDARD.encode(id);
+
+        json!({
+            "hosting": party.hosting,
+            "link": party.link,
+            "connection": format!("{:?}", party.connection),
+            "following": format!("{:?}", party.following),
+            "people": party
+                .people
+                .iter()
+                .map(|person| json!({
+                    "id": bytes(&person.id),
+                    "name": person.name,
+                    "isMe": person.is_me,
+                    "isHost": person.is_host,
+                }))
+                .collect::<Vec<_>>(),
+            "song": party.song.as_ref().map(|song| json!({
+                "id": bytes(&song.id),
+                "title": song.title,
+                "artist": song.artist,
+            })),
+            "roundTripMs": party.round_trip_ms,
+            "chat": party
+                .chat
+                .iter()
+                .map(|line| json!({
+                    "id": line.id,
+                    "name": line.name,
+                    "isMe": line.is_me,
+                    "saying": match &line.saying {
+                        PartySaying::Words { text } => json!({ "words": text }),
+                        PartySaying::Reaction { reaction } => {
+                            json!({ "reaction": format!("{reaction:?}") })
+                        }
+                    },
+                }))
+                .collect::<Vec<_>>(),
+            "handing": party.handing.as_ref().map(|handing| match handing {
+                PartyHandingOver::Handing { name } | PartyHandingOver::NotTaken { name } => {
+                    name.clone()
+                }
+            }),
+        })
+    }
+
+    fn exported(name: SceneName) -> Value {
+        let stage = staged_for_a_test(name);
+        let library = stage.library();
+        let page: Vec<Track> = library
+            .iter()
+            .take(EXPORTED_PAGE as usize)
+            .cloned()
+            .collect();
+        let queued = stage.player.queue().expect("the queue");
+        let rested = stage.at_rest();
+        let mut covers: Vec<String> = Vec::new();
+        let mut covered = Map::new();
+
+        for track in page.iter().chain(&queued) {
+            let Some(picture) = stage.player.artwork(track.id).expect("the artwork read") else {
+                continue;
+            };
+            let encoded = STANDARD.encode(picture);
+            let at = covers
+                .iter()
+                .position(|cover| *cover == encoded)
+                .unwrap_or_else(|| {
+                    covers.push(encoded);
+                    covers.len() - 1
+                });
+
+            covered.insert(track.id.to_string(), json!(at));
+        }
+
+        json!({
+            "scene": name.as_str(),
+            "language": stage.scene.language.tag(),
+            "rightToLeft": stage.scene.language.is_right_to_left(),
+            "online": stage.scene.online.is_on(),
+            "songs": library.len(),
+            "library": page.iter().map(track_exported).collect::<Vec<_>>(),
+            "queue": stage.scene.queue.as_ref().map(|queue| json!({
+                "tracks": queued.iter().map(track_exported).collect::<Vec<_>>(),
+                "row": queue.row,
+                "positionMs": u64::try_from(queue.at.as_millis()).expect("a moment"),
+                "playing": queue.playing,
+            })),
+            "failure": rested.failure,
+            "lyrics": stage.sheet().as_ref().map(sheet_exported),
+            "party": stage.player.party_shown().as_ref().map(party_exported),
+            "covers": covers,
+            "coverOf": covered,
+        })
+    }
+
+    fn written(value: &Value) -> String {
+        let mut text = serde_json::to_string_pretty(value).expect("the scene as JSON");
+
+        text.push('\n');
+        text
+    }
+
+    fn export_of(name: SceneName) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(EXPORTED_TO)
+            .join(format!("{name}.json"))
+    }
+
+    #[test]
+    fn the_scenes_exported_for_the_android_previews_are_what_the_scenes_load_to() {
+        let writing = env::var(EXPORT_WRITTEN_WHEN).is_ok_and(|asked| asked == WRITTEN);
+        let mut stale = Vec::new();
+
+        for name in SceneName::ALL {
+            let text = written(&exported(name));
+            let path = export_of(name);
+
+            if writing {
+                fs::create_dir_all(path.parent().expect("the export folder"))
+                    .expect("the export folder made");
+                fs::write(&path, &text).expect("the export written");
+            } else if fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+                stale.push(path.display().to_string());
+            }
+        }
+
+        assert!(
+            stale.is_empty(),
+            "stale exports, written again by {EXPORT_WRITTEN_WHEN}={WRITTEN}: {stale:?}"
+        );
+    }
+}

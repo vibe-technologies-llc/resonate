@@ -23,6 +23,8 @@ mod foreign;
 mod harness;
 mod hinted;
 mod history;
+#[cfg(any(test, feature = "lab"))]
+mod lab;
 mod language;
 mod launch;
 mod learnt;
@@ -60,6 +62,7 @@ mod rewriting;
 mod room;
 mod saved_searches;
 mod saving_lyrics;
+mod scenes;
 mod search;
 #[cfg(test)]
 mod search_parity;
@@ -131,6 +134,7 @@ pub use crate::{
     saving_lyrics::{
         DocumentBeside, LyricsSaved, LyricsStanding, MadeBeside, SheetsBeside, lyric_folders,
     },
+    scenes::{LabScene, lab_scenes},
     signal_path::{
         OutputDevice, RouteKind, SignalFormat, SignalMode, SignalPath, SignalRoute, SignalSource,
         SignalStage,

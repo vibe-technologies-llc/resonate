@@ -274,6 +274,12 @@ jobs:
           reached_only_by resonate-sync resonate resonate-driven resonate-mobile resonate-server
           refuse resonate-driven gpui resonate-library ureq serde serde_json
           reached_only_by resonate-driven resonate resonate-mobile
+          refuse resonate-lab gpui resonate-engine resonate-pipewire pipewire libspa resonate-library resonate-online resonate-fetch ureq quinn tokio
+          only resonate-lab resonate-core resonate-audio resonate-codec resonate-linux resonate-words
+          reached_only_by resonate-lab resonate resonate-ui resonate-mobile
+          refuse_shipped resonate resonate-lab
+          refuse_shipped resonate-ui resonate-lab
+          refuse_shipped resonate-mobile resonate-lab
           reached_by_the_binary_alone resonate-mcp
           reached_by_the_binary_alone resonate-discord
           refuse_headless resonate serde_json gpui ureq quinn tokio

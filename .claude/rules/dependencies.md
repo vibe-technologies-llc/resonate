@@ -195,6 +195,12 @@ here, add it there.
   reached it) for the resampler and dither a FLAC re-compressed under a ceiling goes through
   (`library.md`'s *Re-compressing a FLAC*). `resonate-mobile` takes `resonate-vault` as a
   dev-dependency alone, writing the FLAC its re-compression tests read through `FlacWriter`.
+- `resonate-lab`: core, `resonate-audio`, `resonate-codec` and `resonate-words` alone, with `png`
+  (a cover painted and encoded, as the binary's own `png` is), `ahash`, `parking_lot`,
+  `crossbeam-channel` and `thiserror`; no gpui, engine, PipeWire, library or network crate. A
+  dev-dependency of `resonate-ui` and `resonate-mobile`, and an optional dependency of each behind
+  its `lab` feature, so neither ships it (`lab.md`). `resonate-mobile` takes `serde_json` and
+  `base64` as dev-dependencies alone, writing the scenes' JSON for Android's JVM tests.
 - `resonate-musicbrainz`: core and `resonate-library` among workspace crates, with `resonate-fetch`
   and `ureq` only under its `download` feature (the binary's `online` turns it on, the phones
   leave it off); no gpui, engine, `resonate-online`, `resonate-sync`, serde, quinn or tokio;
@@ -312,7 +318,7 @@ here, add it there.
   for a sealed record's deflate (`seal.rs`).
 - **`serde`** (`std`, `derive`), **`serde_json`** (`std`): `resonate-online`, `-mcp`, `-discord` and
   the Subsonic, Jellyfin, TIDAL, Monochrome and YouTube Music providers alone (`serde_json` also a
-  dev-dependency of `resonate-cast`); `serde` alone in `resonate-lyrics`. Every struct
+  dev-dependency of `resonate-cast` and `resonate-mobile`); `serde` alone in `resonate-lyrics`. Every struct
   deriving `Deserialize` is private (online: a `...Doc` mapped by hand; mcp: an argument struct made
   a domain value before a tool runs; discord: a frame doc; mcp's unit enums `Action`, `Pass` are the
   only public derives), so a renamed field breaks one mapping in one crate. The layering job refuses

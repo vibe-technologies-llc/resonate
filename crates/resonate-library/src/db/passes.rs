@@ -142,6 +142,10 @@ impl Library {
         )
     }
 
+    pub fn read_unwalked(&self, root: &Path, files: &[PathBuf], sources: &Sources) -> Result<u64> {
+        scan::read_unwalked(&self.inner, root, files, sources)
+    }
+
     fn settle_after_a_scan(self) -> impl FnOnce() -> Replaced + Send + 'static {
         move || {
             self.settle_replacements().unwrap_or_else(|error| {

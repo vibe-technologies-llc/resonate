@@ -37,6 +37,8 @@ mod served;
 mod serving;
 mod settings;
 mod spectrum;
+#[cfg(any(test, feature = "lab"))]
+mod staged;
 mod stereo;
 mod system;
 mod theme;
@@ -50,6 +52,8 @@ mod wrapped_card;
 
 pub(crate) use resonate_core::ConfigKey;
 
+#[cfg(any(test, feature = "lab"))]
+pub use crate::staged::{Staged, lab_root, stage};
 pub use crate::{
     app::{Bus, Leaving, Lookups, PlayerModel, ResonateApp, run},
     equaliser::{Curve, EqualiserModel, Sounding},

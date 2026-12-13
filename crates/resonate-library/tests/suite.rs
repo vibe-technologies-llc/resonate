@@ -49,6 +49,7 @@ mod suggestions;
 mod support;
 mod synced;
 mod undo;
+mod unwalked;
 mod vault;
 mod wants;
 mod watching;

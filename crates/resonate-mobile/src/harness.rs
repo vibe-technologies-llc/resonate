@@ -73,7 +73,7 @@ impl CatalogFile {
     }
 
     fn path(&self) -> PathBuf {
-        self.0.join("documents.sqlite")
+        self.0.join(crate::launch::CATALOG_FILE)
     }
 }
 
@@ -425,6 +425,8 @@ impl Harness {
             engine: Arc::new(move |zone, config, sources, _, kinds| {
                 engine_over(Device::None, zone, config, Arc::clone(sources), kinds)
             }),
+            catalog: file.path(),
+            beside: None,
         };
         let player = MobilePlayer::launched(
             file.0.to_str().expect("a folder named in text"),

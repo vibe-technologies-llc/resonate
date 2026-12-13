@@ -228,14 +228,14 @@ pub struct OwedCovers(Vec<(i64, PathBuf)>);
 pub struct ReadCovers(Vec<(i64, CoverArt)>);
 
 impl OwedCovers {
-    pub fn read(self) -> ReadCovers {
+    pub fn read_through(self, sources: &Sources) -> ReadCovers {
         let mut read: Vec<(i64, CoverArt)> = Vec::new();
 
         for (album, path) in self.0 {
             if read.iter().any(|(held, _)| *held == album) {
                 continue;
             }
-            match probe_cover_art(&Sources::local(), &MediaLocation::local(&path)) {
+            match probe_cover_art(sources, &MediaLocation::local(&path)) {
                 Ok(Some(art)) => read.push((album, art)),
                 Ok(None) => {}
                 Err(error) => {
@@ -3100,7 +3100,7 @@ mod tests {
         );
         assert!(cache.take_owed_covers().0.is_empty());
 
-        let read = owed.read();
+        let read = owed.read_through(&Sources::local());
 
         assert!(read.is_empty(), "a file that is not there gave a cover");
 

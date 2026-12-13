@@ -4,7 +4,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_codec::Sources;
+use resonate_codec::{MediaProvider, Sources};
 use resonate_core::ZoneId;
 use resonate_engine::{EngineConfig, Player};
 
@@ -38,10 +38,14 @@ pub(crate) type Engine = dyn Fn(
     + Send
     + Sync;
 
+pub(crate) const CATALOG_FILE: &str = "documents.sqlite";
+
 pub(crate) struct Launch {
     pub(crate) rendering: Rendering,
     pub(crate) offered: Offered,
     pub(crate) engine: Arc<Engine>,
+    pub(crate) catalog: PathBuf,
+    pub(crate) beside: Option<Arc<dyn MediaProvider>>,
 }
 
 impl Launch {
@@ -52,6 +56,8 @@ impl Launch {
             engine: Arc::new(|_, config, sources, routing, kinds| {
                 output::player(config, Arc::clone(sources), routing, kinds)
             }),
+            catalog: folder.join(CATALOG_FILE),
+            beside: None,
         }
     }
 }
@@ -71,21 +77,27 @@ impl MobilePlayer {
             rendering,
             offered,
             engine,
+            catalog,
+            beside,
         } = launch;
-        let catalog = Arc::new(Catalog::open(&Path::new(folder).join("documents.sqlite"))?);
+        let catalog = Arc::new(Catalog::open(&catalog)?);
         let files = Arc::clone(&documents);
         let served = Arc::new(Served::default());
         let together = Together::default();
 
+        let granted = GRANTED_SCHEMES.iter().try_fold(
+            served.sources(Sources::local().spooling_under(Path::new(folder).to_path_buf())),
+            |sources, scheme| {
+                Ok::<_, Error>(
+                    sources.and(Arc::new(GrantedFiles::new(Arc::clone(&documents), scheme)?)),
+                )
+            },
+        )?;
         let sources = Arc::new(together.playing_from(
-            GRANTED_SCHEMES.iter().try_fold(
-                served.sources(Sources::local().spooling_under(Path::new(folder).to_path_buf())),
-                |sources, scheme| {
-                    Ok::<_, Error>(
-                        sources.and(Arc::new(GrantedFiles::new(Arc::clone(&documents), scheme)?)),
-                    )
-                },
-            )?,
+            match beside {
+                Some(beside) => granted.and(beside),
+                None => granted,
+            },
             Some(Arc::new(Hinted::over(Arc::clone(&catalog)))),
         ));
         let routing = Arc::new(Routing::new());

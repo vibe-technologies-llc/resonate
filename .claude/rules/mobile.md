@@ -1461,8 +1461,9 @@ whose stream nothing pulls, for a queue that plays) and WAVE documents through t
 analysis, snapshot and listening tests. `Harness::over_the_catalog_in` opens it over a catalog file
 (`CatalogFile`, a folder of its own that outlives each harness), so a save and shutdown are read back
 by the next harness as by the next start. `Harness::launched_over` goes the whole way a start does: `MobilePlayer::launched`
-(`launch.rs`, which `MobilePlayer::new` calls with `Launch::on_the_phone`: the network rendering, the offering and the
-platform's engine) opens the catalog folder, resumes the first zone and opens each kept zone, the harness giving
+(`launch.rs`, which `MobilePlayer::new` calls with `Launch::on_the_phone`: the network rendering, the offering,
+the platform's engine, the catalog file and no provider beside the documents; `MobilePlayer::staged` passes an
+in-memory catalog and a lab scene's songs instead, `lab.md`) opens the catalog, resumes the first zone and opens each kept zone, the harness giving
 `Launch` a backend with no device and no network, so `relaunch_tests.rs` reads each zone's queue, shuffle order,
 play-next span, volume and the carry-over switch off a new player over the saved catalog. A snapshot names
 the row still opening as `current` with a position of 0, so a test that reads where a restore landed waits on

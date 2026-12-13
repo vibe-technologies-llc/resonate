@@ -1051,9 +1051,14 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
 - **A file's picture is learnt on the open its tags came off; the picture is read after the commit,
   outside the write lock.** `probe_scanned` returns `Scanned { info, carries_a_picture, packets }`.
   Inside the batch's transaction `store::owe_a_cover` reads nothing: it notes `(album, path)` in
-  `Cache::owed_covers`; once the batch commits, `OwedCovers::read` opens the owed files with no lock
-  held and `store::land_covers` writes them in a second short transaction, weighing the archive's
-  picture and the album's standing again.
+  `Cache::owed_covers`; once the batch commits, `OwedCovers::read_through` opens the owed files
+  with no lock held, through the sources the songs were read by (`Sources::local()` for a scan), and
+  `store::land_covers` writes them in a second short transaction, weighing the archive's picture and
+  the album's standing again.
+- **`Library::read_unwalked` reads songs a scan cannot walk**: files named under a root, opened
+  through the `Sources` given (the UI lab's synthesised songs, `lab.md`), each read and committed as
+  a scan reads one and the root registered, with no walk, stat or watch and nothing created on disk
+  (`songs_held_on_no_disk_are_read_into_the_catalog_through_the_sources_given`).
 - **A play is a count, a date and a row.** `Library::track_played` writes in one transaction
   `tracks.plays` stepped, `tracks.played` set, one `listens (track_id, at)` row. `listens` has
   `tracks(id) ON DELETE CASCADE` and `configure` sets `PRAGMA foreign_keys = ON`, so forgetting a

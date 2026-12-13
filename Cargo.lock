@@ -7327,6 +7327,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "resonate-lab"
+version = "0.23.0"
+dependencies = [
+ "ahash",
+ "crossbeam-channel",
+ "parking_lot 0.13.0",
+ "png",
+ "resonate-audio",
+ "resonate-codec",
+ "resonate-core",
+ "resonate-words",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "resonate-library"
 version = "0.23.0"
 dependencies = [
@@ -7417,6 +7432,7 @@ dependencies = [
 name = "resonate-mobile"
 version = "0.23.0"
 dependencies = [
+ "base64",
  "crc32fast",
  "crossbeam-channel",
  "fs4",
@@ -7436,6 +7452,7 @@ dependencies = [
  "resonate-engine",
  "resonate-eq",
  "resonate-jellyfin",
+ "resonate-lab",
  "resonate-library",
  "resonate-listen",
  "resonate-lyrics",
@@ -7453,6 +7470,7 @@ dependencies = [
  "resonate-words-build",
  "rusqlite",
  "rustix",
+ "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -7701,6 +7719,7 @@ dependencies = [
  "resonate-core",
  "resonate-engine",
  "resonate-eq",
+ "resonate-lab",
  "resonate-library",
  "resonate-listen",
  "resonate-lyrics",

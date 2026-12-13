@@ -421,6 +421,7 @@ pub(crate) fn read_the_landed_while_walking(
             progress: &progress,
             generation,
             mounting: reading.mounting,
+            covers_through: &sources,
         },
         &mut Cache::default(),
         &mut batch,
@@ -444,6 +445,87 @@ pub(crate) fn read_the_landed_while_walking(
         inner.restate_the_statistics();
     }
     Ok(LandedRead::Read)
+}
+
+pub(crate) fn read_unwalked(
+    inner: &Arc<Inner>,
+    root: &Path,
+    files: &[PathBuf],
+    sources: &Sources,
+) -> Result<u64> {
+    let walking = inner.walk_the_tree()?;
+
+    Library::settle_removals_before_a_scan(inner, &walking)?;
+
+    let root = naming::composed(root.to_path_buf());
+    let root_id = inner.write(|transaction| store::register_root(transaction, &root))?;
+    let files: Vec<PathBuf> = files
+        .iter()
+        .map(|path| naming::composed(path.clone()))
+        .collect();
+    let known = Known::at(inner, &files)?;
+    let generation = store::to_nanos(SystemTime::now());
+    let progress = ScanProgress::default();
+    let mut batch = Vec::with_capacity(files.len());
+
+    for path in &files {
+        let file_size = sources
+            .open(&MediaLocation::local(path))
+            .ok()
+            .and_then(|media| media.stream.byte_len())
+            .unwrap_or(0);
+        let candidate = Candidate {
+            root_id,
+            path: path.clone(),
+            sleeve: None,
+            existing: known
+                .rows(&store::path_text(path))
+                .iter()
+                .map(|held| Some(held.id))
+                .collect(),
+            file_size,
+            modified: UNIX_EPOCH,
+        };
+
+        batch.extend(
+            read_candidate(sources, &candidate)?
+                .into_iter()
+                .map(|record| Outcome::Store(Box::new(record))),
+        );
+    }
+
+    commit(
+        inner,
+        &Writing {
+            extract_cover_art: true,
+            progress: &progress,
+            generation,
+            mounting: &volumes::Mounting::default(),
+            covers_through: sources,
+        },
+        &mut Cache::default(),
+        &mut batch,
+        &mut Vec::new(),
+        &mut Vec::new(),
+    )?;
+    drop(walking);
+
+    let stats = progress.snapshot();
+
+    if stats.added + stats.updated > 0 {
+        inner.write(store::sweep_orphans_if_owed)?;
+        inner.write(history::credit_the_unheld)?;
+        inner.write(|transaction| {
+            loose::gather_the_loose(
+                transaction,
+                &[root_id],
+                loose::Weighed::TitlesWrittenAt(generation),
+            )
+        })?;
+        inner.write(alternatives::settle_if_owed)?;
+        inner.restate_the_statistics();
+    }
+    Ok(stats.added + stats.updated)
 }
 
 struct LandedIn<'a> {
@@ -927,6 +1009,7 @@ fn run(
             progress,
             generation,
             mounting: &mounting,
+            covers_through: &Sources::local(),
         },
         &done_rx,
     );
@@ -2379,6 +2462,7 @@ struct Writing<'a> {
     progress: &'a ScanProgress,
     generation: i64,
     mounting: &'a volumes::Mounting,
+    covers_through: &'a Sources,
 }
 
 struct Written {
@@ -2437,6 +2521,7 @@ fn commit(
         progress,
         generation,
         mounting,
+        covers_through,
     } = *writing;
 
     if batch.is_empty() {
@@ -2501,7 +2586,7 @@ fn commit(
             Ok(())
         })?;
 
-        let covers = cache.take_owed_covers().read();
+        let covers = cache.take_owed_covers().read_through(covers_through);
         if !covers.is_empty() {
             inner.write(|transaction| store::land_covers(transaction, cache, covers))?;
         }

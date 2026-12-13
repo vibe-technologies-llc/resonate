@@ -205,6 +205,7 @@ fn streamed_by(followed: &PartyFollowed) -> Option<String> {
 pub(crate) struct Together {
     party: Mutex<Option<Room>>,
     streaming: Arc<PartyStreaming>,
+    pub(crate) staged: Mutex<Option<ListeningParty>>,
 }
 
 impl Together {
@@ -788,6 +789,10 @@ impl MobilePlayer {
     }
 
     pub fn party_shown(&self) -> Option<ListeningParty> {
+        if let Some(staged) = self.together.staged.lock().clone() {
+            return Some(staged);
+        }
+
         let guard = self.together.party.lock();
         let room = guard.as_ref()?;
         let shown = room.going.shown();

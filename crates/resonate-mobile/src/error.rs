@@ -341,6 +341,12 @@ pub enum Error {
     CatalogVersion { found: u32 },
     #[error("{}", words::errors::unknown_track())]
     UnknownTrack,
+    #[error("{}", words::errors::no_lab_scenes())]
+    NoLabScenes,
+    #[error("{}", words::errors::no_such_scene(asked.as_str()))]
+    NoSuchScene { asked: String },
+    #[error("{}", words::errors::scene_unbuilt(scene.as_str()))]
+    SceneUnbuilt { scene: String },
     #[error("{}", words::errors::TooManyBands { found: *found, most: MAX_BANDS }.said())]
     TooManyBands { found: u32 },
     #[error("{}", words::errors::BandFrequency { band: band + 1, hertz: hertz.to_string(), highest: (HIGHEST_HZ / 1000.0).to_string(), lowest: LOWEST_HZ.to_string() }.said())]

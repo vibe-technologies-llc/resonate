@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeSet,
     env, fs,
     num::NonZeroUsize,
     path::{Path, PathBuf},
@@ -12,33 +11,29 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crossbeam_channel::{Receiver, Sender, unbounded};
+use crossbeam_channel::Receiver;
 use gpui::{
     Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource,
     TestAppContext, TouchPhase, VisualTestContext, point, px, size,
 };
 use resonate_core::{
-    Appearance, DesktopLook, Frames, Gain, Gate, Ground, HeadYaw, MediaLocation, Metering,
-    QueueStamp, Resumable, Resumption, SpeakerAngle, SpeakerElevation, TextSize, Theme, TrackId,
-    ZoneId, ZoneName,
+    Appearance, DesktopLook, Frames, Gate, Ground, MediaLocation, Metering, QueueStamp, Resumable,
+    Resumption, TextSize, Theme, TrackId, ZoneId,
 };
-use resonate_engine::{
-    AudioSource, Backend, Command, EngineConfig, Opener, Opening, Opens, Player, SinkChange,
-    SinkError, SinkId, SinkInfo, SinkResult, SinkStream, Sources, StreamRequest, Surveyor, Zones,
-};
+use resonate_engine::{Command, Player, SinkId, SinkInfo, Sources};
 use resonate_eq::Corrected;
+use resonate_lab::SceneName;
 use resonate_library::{Fingerprinters, Library, Playing, Reference, ScanOptions};
-use resonate_listen::{Listener, Listening, Recognisers};
+use resonate_listen::Listening;
 use resonate_lyrics::Lyricists;
 use resonate_providers::Providers;
 
 use crate::{
-    AppIcon, Bindings, Consulted, Ephemeral, Launcher, Listens, Measurers, Online, Places, Present,
-    ResonateApp, RootView, SettingsCategory, Sourcing, Tabs, WindowButtons, app,
+    Ephemeral, Online, Places, ResonateApp, RootView, SettingsCategory, Staged, app,
     drawing::Drawer,
     settings::{Registering, Supplying},
+    staged::{self, Output, Parts, nobody_provides, player_over, zones_over},
     theme,
-    views::dropping::Copying,
 };
 
 pub(crate) const WIDE: f32 = 1_400.0;
@@ -51,10 +46,7 @@ const VOLUME_SETTLED_BY: Duration = Duration::from_secs(1);
 const WINDOW_SIZE_SETTLED_BY: Duration = Duration::from_secs(1);
 const RATE: u32 = 44_100;
 const CHANNELS: u16 = 2;
-
-fn nobody_provides() -> Registering {
-    Arc::new(|_: &Supplying<'_>| Providers::none())
-}
+const TESTS_LISTEN_AS: &str = "resonate-tests";
 
 pub(crate) struct Reaching {
     pub(crate) reference: Arc<dyn Reference>,
@@ -179,107 +171,8 @@ impl Drop for Folder {
     }
 }
 
-struct Unplugged {
-    changes: Receiver<SinkChange>,
-    _announcing: Sender<SinkChange>,
-    sinks: Vec<SinkInfo>,
-}
-
-struct Listed(Vec<SinkInfo>);
-
-impl Surveyor for Listed {
-    fn enumerate_sinks(&self, _timeout: Duration) -> SinkResult<Vec<SinkInfo>> {
-        Ok(self.0.clone())
-    }
-}
-
-impl Opener for Listed {
-    fn open(&self, _: &StreamRequest, _: Box<dyn AudioSource>) -> SinkResult<SinkStream> {
-        Err(SinkError::NoSink)
-    }
-}
-
-impl Backend for Unplugged {
-    fn subscribe_sinks(&self) -> Receiver<SinkChange> {
-        self.changes.clone()
-    }
-
-    fn surveyor(&self) -> Arc<dyn Surveyor> {
-        Arc::new(Listed(self.sinks.clone()))
-    }
-
-    fn opener(&self) -> Arc<dyn Opener> {
-        Arc::new(Listed(self.sinks.clone()))
-    }
-
-    fn set_device_volume(&self, _: SinkId, _: Gain) -> SinkResult<()> {
-        Ok(())
-    }
-
-    fn set_device_mute(&self, _: SinkId, _: bool) -> SinkResult<()> {
-        Ok(())
-    }
-
-    fn shutdown(self: Box<Self>) -> SinkResult<()> {
-        Ok(())
-    }
-}
-
-struct Unseen;
-
-impl Present for Unseen {
-    fn follow(&self, _: &resonate_core::Presence) {}
-}
-
-impl Launcher for Unseen {
-    fn show(&self, _: AppIcon) {}
-}
-
 pub(crate) fn unplugged_player() -> Arc<Player> {
-    player_over(Vec::new(), Arc::new(Sources::local()))
-}
-
-fn player_over(sinks: Vec<SinkInfo>, sources: Arc<Sources>) -> Arc<Player> {
-    let (announcing, changes) = unbounded();
-    Arc::new(
-        Player::with_sources_and_backend(EngineConfig::default(), sources, move |_| {
-            Ok(Box::new(Unplugged {
-                changes,
-                _announcing: announcing,
-                sinks,
-            }))
-        })
-        .expect("an engine over no graph starts"),
-    )
-}
-
-struct OverTheSame {
-    sinks: Vec<SinkInfo>,
-    sources: Arc<Sources>,
-}
-
-impl Opens for OverTheSame {
-    fn open(&self, _: &Opening, _: &Player) -> resonate_engine::Result<Arc<Player>> {
-        Ok(player_over(self.sinks.clone(), Arc::clone(&self.sources)))
-    }
-}
-
-pub(crate) fn zones_over(sinks: Vec<SinkInfo>, sources: Arc<Sources>) -> Arc<Zones> {
-    Zones::start(
-        player_over(sinks.clone(), Arc::clone(&sources)),
-        ZoneName::first_given_to(ZoneId::FIRST),
-        Arc::new(OverTheSame { sinks, sources }),
-    )
-}
-
-fn nobody_listening() -> Listens {
-    Listens {
-        listener: Listener::new("resonate-tests"),
-        recognisers: Arc::new(Recognisers::none()),
-        tell: Arc::new(|_| {}),
-        from: Listening::Desktop,
-        length: Duration::from_secs(12),
-    }
+    player_over(&Output::Refusing(Vec::new()), Arc::new(Sources::local()))
 }
 
 pub(crate) struct Driven {
@@ -507,103 +400,30 @@ impl Driven {
 
         theme::wear(Appearance::default());
 
-        let (attention, _) = unbounded();
-        let unseen = Arc::new(Unseen);
         let metering = Metering::new();
         let lookups = Gate::new(metering.clone(), true);
 
         cx.update(|cx| {
             cx.set_global(Drawer::new());
-            cx.set_global(ResonateApp {
-                zones: zones_over(sinks, Arc::new(library.sources())),
+            cx.set_global(staged::app_over(Parts {
+                zones: zones_over(Output::Refusing(sinks), Arc::new(library.sources())),
                 library,
-                lyricists: Arc::new(lyricists),
-                fingerprinters: Arc::clone(&fingerprinters),
-                corrections: Arc::new(corrections),
-                settings: Arc::new(Ephemeral),
+                lyricists,
+                corrections,
                 online,
-                bindings: Bindings::default(),
-                measurers: Measurers::default(),
-                measures: None,
-                for_the_pass: Consulted {
-                    reference: reference.clone(),
-                    fingerprinters,
-                    lookups,
-                    musicbrainz_itself: reference.clone(),
-                    tell_of_new: Arc::new(|_| {}),
-                },
                 reference,
-                scrobblers: None,
-                signs_in: None,
-                spotify: None,
-                checks_youtube_music: None,
-                signs_in_to_youtube_music: None,
-                signs_in_to_jellyfin: None,
-                attention,
+                register,
+                fingerprinters,
+                lookups,
                 places: Places {
                     config: folder.path().join("config.toml"),
                     library: folder.path().join("library.db"),
                     equaliser: folder.path().join("equaliser"),
                 },
-                resume: false,
-                history_kept: resonate_library::HistoryKept::Forever,
-                organise_as: String::new(),
-                recompress_to: resonate_library::Ceiling::Kept,
-                notify: Arc::new(AtomicBool::new(false)),
-                by_sound: Arc::new(AtomicBool::new(false)),
-                lyrics_by_the_locale: Arc::new(AtomicBool::new(false)),
-                flac_above_96k_for: BTreeSet::new(),
-                formats_learnt_for: resonate_engine::Learnt::default(),
-                convolution: None,
-                speaker_angle: SpeakerAngle::STANDARD,
-                speaker_elevation: SpeakerElevation::LEVEL,
-                head_yaw: HeadYaw::AHEAD,
-                music_folder: None,
-                file_dropped: true,
-                organise_new_songs: false,
-                window_buttons: WindowButtons::SHOWN,
-                scroll_volume: true,
-                mouse_navigation: true,
-                reduced_motion: false,
-                caret: crate::CaretBlink::as_built(),
-                scrollbars: resonate_core::ScrollbarMode::default(),
-                language: resonate_words::LanguageChoice::default(),
-                region: resonate_words::RegionChoice::default(),
-                spectral: resonate_core::Spectral::default(),
-                tabs: Tabs::AS_BUILT,
-                remember_tab: false,
-                last_tab: None,
-                artists_drawn: resonate_core::ArtistsDrawn::default(),
-                other_devices_folded: false,
-                remember_window_size: false,
-                window_size: None,
-                remember_settings_category: false,
-                last_settings_category: SettingsCategory::default(),
-                presence: resonate_core::Presence::default(),
-                present: unseen.clone(),
-                renderers: None,
-                catalog_shared: None,
-                synchronised: crate::Synchronised::default(),
-                syncing: None,
                 together: None,
-                reads_as_a_code: None,
-                launcher: unseen,
-                updates: None,
-                check_for_updates: false,
-                update_dismissed: None,
-                wrapped_reminded: None,
-                sourcing: Sourcing {
-                    inbox: None,
-                    register,
-                    unkept: Arc::new(|| false),
-                },
-                serving: crate::Serving::none(),
-                listens: nobody_listening(),
-                mirroring: None,
-                first_read: None,
-                copying: Copying::default(),
-                keys: crate::Rebinding::default(),
-            });
+                language: resonate_words::LanguageChoice::default(),
+                listener: TESTS_LISTEN_AS,
+            }));
             cx.bind_keys(app::bindings(cx.platform_info().os));
         });
 
@@ -619,6 +439,33 @@ impl Driven {
             metering,
             worn_by,
         }
+    }
+
+    pub(crate) fn staged(cx: &mut TestAppContext, name: SceneName) -> (Self, Staged) {
+        cx.executor().allow_parking();
+
+        let worn_by = Wearers::alongside();
+
+        theme::wear(Appearance::default());
+
+        let staged = cx
+            .update(|cx| crate::stage(name, cx))
+            .unwrap_or_else(|error| panic!("the {name} scene was not staged: {error}"));
+        let (root, cx) = cx.add_window_view(RootView::new);
+        let mut cx = cx.clone();
+
+        cx.update(|window, _| window.activate_window());
+        cx.simulate_resize(size(px(WIDE), px(TALL)));
+        cx.run_until_parked();
+        (
+            Self {
+                root,
+                cx,
+                metering: Metering::new(),
+                worn_by,
+            },
+            staged,
+        )
     }
 
     pub(crate) fn wearing_alone(&mut self) {
