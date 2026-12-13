@@ -1146,6 +1146,29 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   on its own reading side, the second voice across from it, a lone voice centred
   (`a_line_reads_from_the_side_its_first_strong_letter_reads_from`). Within a line, cosmic-text on
   Linux (DirectWrite on Windows, Core Text on macOS) orders the runs.
+- **Words that wrap and hold a right-to-left letter are broken into lines here, never by gpui.**
+  gpui's wrapper walks a shaped line's glyphs taking each x to lie right of the last, but
+  cosmic-text hands a right-to-left run's glyphs over in the text's order with x falling, so gpui
+  broke a Hebrew sentence after its first letter and drew the rest as one line past its box.
+  `kit::paragraph` gives a text with no right-to-left letter to gpui as it always did, and draws
+  any other as a `Paragraph` of its own: the whole text is shaped once to weigh each letter's
+  share of the width, broken in the order it is written at ICU's line-break opportunities
+  (`icu_segmenter`, the segmenter gpui itself uses; a word wider than the line is cut between
+  graphemes) with the spaces at a break hung, and each line shaped alone and drawn on the side
+  `text_align` names (`text_at_the_start` at the root, so the right in Hebrew). Shaped alone, a
+  line reads in the direction of its own first strong letter, so one that would read the other way
+  than its paragraph opens on the paragraph's mark (`RIGHT_TO_LEFT_MARK` or `LEFT_TO_RIGHT_MARK`)
+  and one opening inside an isolate (Fluent isolates every placeable) opens it again in the
+  direction it resolved to; each is a glyph of no width. It measures for whatever width the layout
+  offers and breaks again for the width it is laid out at, so a new box width, text size or face is
+  followed; where the style cuts its text short (`truncate`, `line_clamp`) it hands the text to gpui
+  whole. The kit's helpers that hold sentences (`note`, `row_name`, `row_under`, `group_title`,
+  `card_title`, `section_name`, an empty pane's words) and the welcome tour's words go through it,
+  and nothing selects or hit-tests across such text
+  (`a_hebrew_sentence_wider_than_its_box_is_drawn_line_by_line_each_from_the_right`,
+  `an_english_sentence_is_left_to_gpui_and_wraps_as_it_always_did`,
+  `a_hebrew_note_under_a_group_breaks_within_its_box_and_reads_from_the_right`,
+  `a_hebrew_welcome_breaks_its_lead_and_its_guide_cards_within_their_boxes`).
 - **An icon that points along the line is drawn turned.** `Icon::points_along_the_line` names the
   back arrow, the right chevron, the queue, playlist, lyrics, sort, volume and undo glyphs, as
   Compose's `AutoMirrored` set does; `drawn_path` serves `turned_path`, the drawing turned about

@@ -160,7 +160,7 @@ fn wave() -> AnimationElement<Div> {
 fn read(id: &'static str, text: impl Into<SharedString>) -> Stateful<Div> {
     let text = text.into();
 
-    div().id(id).read_plainly(&text).child(text)
+    div().id(id).read_plainly(&text).child(kit::paragraph(text))
 }
 
 fn progress(read_so_far: f32) -> Div {
@@ -236,7 +236,7 @@ impl RootView {
                             .line_height(px(theme::text_lyric() * 1.2))
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(theme::text()))
-                            .child(words::welcome::greeting_title()),
+                            .child(kit::paragraph(words::welcome::greeting_title())),
                     )
                     .child(
                         read("welcome-greeting-lead", words::welcome::greeting_lead())
@@ -487,7 +487,7 @@ impl RootView {
                                 div()
                                     .text_size(px(theme::text_sm()))
                                     .text_color(rgb(theme::muted()))
-                                    .child(account.about()),
+                                    .child(kit::paragraph(account.about())),
                             ),
                     )
                     .child(
@@ -633,7 +633,7 @@ fn summary_row(icon: Icon, label: &'static str, value: String, set: bool, ruled:
                 .min_w(px(0.0))
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::text()))
-                .child(said),
+                .child(kit::paragraph(said)),
         )
 }
 

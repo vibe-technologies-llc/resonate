@@ -550,7 +550,7 @@ fn step_heading(title: &'static str, lead: &'static str) -> Div {
                 .line_height(px(theme::text_title() * 1.2))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(theme::text()))
-                .child(title),
+                .child(kit::paragraph(title)),
         )
         .child(
             div()
@@ -559,7 +559,7 @@ fn step_heading(title: &'static str, lead: &'static str) -> Div {
                 .text_size(px(theme::text_base()))
                 .line_height(px(theme::text_base() * 1.5))
                 .text_color(rgb(theme::muted()))
-                .child(lead),
+                .child(kit::paragraph(lead)),
         )
 }
 

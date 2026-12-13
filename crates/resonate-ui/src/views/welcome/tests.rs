@@ -1,15 +1,20 @@
 use std::sync::Arc;
 
-use gpui::TestAppContext;
+use gpui::{TestAppContext, TextAlign};
 use resonate_library::Library;
 use resonate_words::Language;
 
-use super::{Account, Step, Travel, WelcomeTour};
+use super::{Account, Step, Travel, WelcomeTour, guide::Lesson};
 use crate::{
     Setting, SettingChange,
     app::ShowTheWelcome,
     driven::{Driven, recording_what_is_stored},
-    views::{settings::Category, sheets::Sheet},
+    views::{
+        kit::drawn::{self, Drawn},
+        settings::Category,
+        sheets::Sheet,
+    },
+    words,
 };
 
 fn opened(cx: &mut TestAppContext) -> Driven {
@@ -270,4 +275,64 @@ fn a_hebrew_welcome_mirrors_its_bar(cx: &mut TestAppContext) {
     resonate_words::speak(Language::English);
 
     assert!(hebrew.center().x < english.center().x);
+}
+
+fn broken_within_its_box(text: &str, align: TextAlign) -> Drawn {
+    let drawn = drawn::last(text).unwrap_or_else(|| panic!("{text} was not drawn"));
+
+    assert!(drawn.stands_as(align), "{:?}", drawn.words());
+    assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
+    assert!(drawn.goes_down_a_line_at_a_time(), "{:?}", drawn.words());
+    assert!(
+        drawn
+            .lines
+            .iter()
+            .all(drawn::DrawnLine::reads_from_the_right),
+        "{:?}",
+        drawn.words()
+    );
+    assert!(drawn.says(text), "{:?}", drawn.words());
+    drawn
+}
+
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn a_hebrew_welcome_breaks_its_lead_and_its_guide_cards_within_their_boxes(
+    cx: &mut TestAppContext,
+) {
+    const TURNS_AT_MOST: usize = 8;
+
+    let mut shaped = drawn::shaped_as_on_screen(cx);
+
+    resonate_words::speak(Language::Hebrew);
+
+    let mut driven = opened(&mut shaped);
+
+    driven.cx.update(|_, cx| cx.set_reduce_motion(true));
+    driven
+        .cx
+        .simulate_resize(gpui::size(gpui::px(900.0), gpui::px(1_100.0)));
+    driven.settle();
+
+    let lead = broken_within_its_box(words::welcome::greeting_lead(), TextAlign::Center);
+
+    for _ in 0..TURNS_AT_MOST {
+        if shown(&mut driven) == Some(Step::Guide) {
+            break;
+        }
+        driven.cx.simulate_keystrokes("left");
+        driven.settle();
+    }
+
+    let lessons = Lesson::ALL.map(|lesson| broken_within_its_box(lesson.about(), TextAlign::Right));
+
+    resonate_words::speak(Language::English);
+
+    assert_eq!(shown(&mut driven), Some(Step::Guide));
+    assert!(lead.lines.len() > 1, "{:?}", lead.words());
+    assert!(
+        lessons.iter().all(|lesson| lesson.lines.len() > 1),
+        "{:?}",
+        lessons.iter().map(Drawn::words).collect::<Vec<_>>()
+    );
 }

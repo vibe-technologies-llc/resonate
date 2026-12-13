@@ -21,8 +21,12 @@ use crate::{
     },
 };
 
+mod paragraph;
 mod reading;
 
+#[cfg(test)]
+pub(crate) use paragraph::drawn;
+pub(crate) use paragraph::paragraph;
 pub(crate) use reading::{Arrow, Reading, Side, foot_at_the_start, opening_corner, right_to_left};
 
 const BUTTON_GROUP: &str = "button";
@@ -1019,7 +1023,7 @@ pub(crate) fn section_name(text: impl Into<SharedString>) -> Stateful<Div> {
         .text_size(px(theme::text_xs()))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme::faint()))
-        .child(text)
+        .child(paragraph(text))
 }
 
 pub(crate) fn section_body() -> Div {
@@ -1041,7 +1045,7 @@ pub(crate) fn row_name(label: impl Into<SharedString>) -> Div {
         .text_size(px(theme::text_sm()))
         .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(theme::text()))
-        .child(label.into())
+        .child(paragraph(label))
 }
 
 pub(crate) fn row_under(text: impl Into<SharedString>) -> Div {
@@ -1049,7 +1053,7 @@ pub(crate) fn row_under(text: impl Into<SharedString>) -> Div {
         .min_w(px(0.0))
         .text_size(px(theme::text_xs()))
         .text_color(rgb(theme::muted()))
-        .child(text.into())
+        .child(paragraph(text))
 }
 
 pub(crate) fn named(name: impl Into<SharedString>, under: impl Into<SharedString>) -> Div {
@@ -1073,7 +1077,7 @@ pub(crate) fn note(text: impl Into<SharedString>) -> Stateful<Div> {
         .read_plainly(&text)
         .text_size(px(theme::text_sm()))
         .text_color(rgb(theme::faint()))
-        .child(text)
+        .child(paragraph(text))
 }
 
 pub(crate) struct Rows {
@@ -1168,7 +1172,7 @@ pub(crate) fn group_title(text: impl Into<SharedString>) -> Stateful<Div> {
         .text_size(px(theme::text_sm()))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme::text()))
-        .child(text)
+        .child(paragraph(text))
 }
 
 pub(crate) fn row(
@@ -1751,7 +1755,7 @@ pub(crate) fn card_title(text: impl Into<SharedString>) -> Stateful<Div> {
         .text_size(px(theme::text_sm()))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme::text()))
-        .child(text)
+        .child(paragraph(text))
 }
 
 pub(crate) fn sheet() -> Div {
@@ -2192,7 +2196,7 @@ fn stands_empty(icon: Icon, shade: u32, message: &'static str, more: Option<&'st
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(theme::text()))
                 .text_center()
-                .child(message),
+                .child(paragraph(message)),
         )
         .when_some(more, |empty, more| {
             empty.child(
@@ -2204,7 +2208,7 @@ fn stands_empty(icon: Icon, shade: u32, message: &'static str, more: Option<&'st
                     .text_size(px(theme::text_sm()))
                     .text_color(rgb(theme::muted()))
                     .text_center()
-                    .child(more),
+                    .child(paragraph(more)),
             )
         })
 }

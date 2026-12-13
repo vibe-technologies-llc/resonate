@@ -7693,6 +7693,7 @@ dependencies = [
  "futures-channel",
  "gpui",
  "gpui_platform",
+ "icu_segmenter",
  "image",
  "parking_lot 0.13.0",
  "proptest",
