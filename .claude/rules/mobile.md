@@ -989,6 +989,29 @@ it, corrections on pages of their own), every call that page needs already on th
 `fit_recorded_sweep`, `fitted_preamp`, AutoEq's search and profile, room correction and the listening
 test).
 
+## Setups of an output
+
+An output route keeps named setups (`eq.md`'s *Setups of one output*) in the catalog, so both
+phones share one model: Step 53 (`OUTPUTS_KEEP_NAMED_SETUPS`) made `output_setups` (a route's id,
+the name, the curve as EqualizerAPO text and its name, ReplayGain's mode, quality, phase,
+restoration and crossfeed spelt as words, and whether room correction is on) and
+`output_setups_chosen` (a route's chosen setup, gone with it). A curve or name that will not read
+passes the setup over and a word no build knows reads as its default
+(`a_catalog_laid_before_setups_opens_with_its_data_and_none_kept`). `output_setups.rs` is the
+boundary, every rule of a name being core's `Setups`: `output_setups(route)`,
+`save_output_setup(route, name, room_correction)` (what plays now, chosen), `rename_output_setup`,
+`forget_output_setup`, `choose_output_setup(route, name)` (`None` the standard settings),
+`worn_output_setup(route, standard)` (the chosen setup laid over the standard preferences, and its
+room, `None` where the standard plays), `keep_in_output_setup(route, preferences, room)` (a change
+made while a setup is chosen kept in it, `true` where one was; a room of `None` leaves the setup's)
+and `standard_beside_a_setup(changed, standard)` (what a phone writes to its own store then: the
+change, but for the setup's values, which stay the standard's). A switch is `configure_playback`
+with what `worn_output_setup` answers, so `PlaybackPreferences::commands` sends only what moved
+(`a_second_setup_kept_for_a_route_is_worn_over_the_standard_and_its_switch_sends_what_moved`,
+`a_setting_changed_while_a_setup_is_chosen_is_kept_in_it_and_the_standard_keeps_its_own`,
+`a_setup_is_renamed_refused_a_clashing_name_and_forgotten`). Each phone follows its route through
+it (`android.md`, `ios.md`): a phone with no setup kept plays its stored preferences as before.
+
 ## Output
 
 `output/mod.rs` picks one backend per target behind `output::player` and one `Routing`:

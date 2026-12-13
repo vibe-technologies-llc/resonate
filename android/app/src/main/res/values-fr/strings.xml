@@ -1756,6 +1756,16 @@
     <string name="output_pending">%1$s demandé ; Android n’y a pas encore envoyé le son</string>
     <string name="sync_background_says">Se mettre à jour toutes les 15 minutes tant qu’un réseau est disponible, et terminer les transferts en cours une fois l’application quittée</string>
     <string name="sync_starting">Démarrage…</string>
+    <string name="output_setups">Configurations de %1$s</string>
+    <string name="output_setup_standard">Standard</string>
+    <string name="output_setup_standard_note">Les réglages que lit chaque sortie tant qu’elle n’a pas de configuration propre</string>
+    <string name="output_setup_name">Nom d’une configuration</string>
+    <string name="output_setup_save">Enregistrer comme nouvelle configuration</string>
+    <string name="output_setup_rename">Renommer</string>
+    <string name="output_setup_remove">Supprimer</string>
+    <string name="output_setup_remove_title">Supprimer %1$s ?</string>
+    <string name="output_setup_remove_text">La sortie lit de nouveau les réglages standard.</string>
+    <string name="output_setups_note">Une configuration garde sa propre courbe d’égaliseur, la correction de pièce, le crossfeed, la qualité et la phase du rééchantillonneur, la restauration des sources avec perte et la normalisation du volume. En choisir une la lit aussitôt ; un réglage changé pendant qu’elle est choisie est gardé dans celle-ci, pas dans les réglages standard.</string>
     <string name="sync_headline_off">Désactivé</string>
     <string name="sync_headline_waiting_online">En attente des fonctions en ligne</string>
     <string name="sync_headline_connecting">Connexion…</string>

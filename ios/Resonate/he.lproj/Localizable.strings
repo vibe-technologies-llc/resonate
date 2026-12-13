@@ -785,6 +785,16 @@
 "output.milliseconds" = "%@ ms";
 "output.route" = "נתיב";
 "output.route.choose" = "בחירת מכשיר";
+"output.setups" = "התצורות של %@";
+"output.setups.standard" = "רגיל";
+"output.setups.standard.detail" = "ההגדרות שכל פלט מנגן כל עוד אין לו תצורה משלו";
+"output.setups.name" = "שם של תצורה";
+"output.setups.save" = "שמירה כתצורה חדשה";
+"output.setups.rename" = "שינוי שם התצורה";
+"output.setups.remove" = "הסרת התצורה";
+"output.setups.remove.title" = "להסיר את %@?";
+"output.setups.remove.message" = "הפלט מנגן שוב את ההגדרות הרגילות.";
+"output.setups.footer" = "תצורה שומרת עקומת אקולייזר משלה, תיקון חדר, crossfeed, איכות ופאזה של הדגימה מחדש, שחזור מקורות מאבדי מידע ואיזון עוצמה. בחירה בתצורה מנגנת אותה מיד; הגדרה שמשתנה בזמן שהיא נבחרה נשמרת בה, ולא בהגדרות הרגילות.";
 "output.stream" = "זרם";
 "output.stream.value" = "סטריאו float · %lld Hz";
 "output.title" = "פלט שמע";

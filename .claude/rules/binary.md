@@ -718,6 +718,12 @@ subject.
   is already the default config file, so no further location is tried. The same file is read again
   before each TIDAL sign-in where its mtime moved (`Renewed::heard_elsewhere`), so a rotation by another
   process is used, not overwritten (`providers.md`).
+- `[output-setups."<node.name>"]`: an output's named setups and the one chosen (`eq.md`'s *Setups
+  of one output*), read by `config/setups.rs` through the reader of each key a setup takes
+  (`SETUP_KEYS`), written whole per device by `settings/setups.rs`; the Output category's *Setups of
+  this device* group (`Group::Setups`, `views/settings/setups.rs`) creates, renames, removes and
+  switches them, and the device row carries the chosen one's name as a badge. A file without the
+  table plays as it did.
 - `equaliser-measurer`: the measurer whose AutoEq correction is preferred where several measured a
   device (for every device without one of its own); `[equaliser-measurer-for]` maps a sink's
   `node.name` to the measurer preferred for it alone (a blank or non-text entry is passed over with a

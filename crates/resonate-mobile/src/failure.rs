@@ -1,5 +1,5 @@
 use resonate_core::{
-    ChannelCount, SampleRate, Trim,
+    ChannelCount, LONGEST_SETUP_NAME, SETUPS_AT_MOST, SampleRate, Trim,
     abx::TRIALS_AT_MOST,
     eq::{BandGain, Frequency, HeadYaw, MAX_BANDS, Q, SpeakerAngle, SpeakerElevation},
     wrapped::{FIRST_YEAR_HELD, LAST_YEAR_HELD},
@@ -202,6 +202,16 @@ pub(crate) fn of_a_domain(refusal: &resonate_core::Error) -> String {
             year,
         }
         .said(),
+        Core::SetupUnnamed => domain::setup_unnamed().to_owned(),
+        Core::SetupNameTooLong(letters) => domain::SetupNameTooLong {
+            letters,
+            most: LONGEST_SETUP_NAME,
+        }
+        .said(),
+        Core::SetupNameUnwritable => domain::setup_name_unwritable().to_owned(),
+        Core::SetupNameTaken => domain::setup_name_taken().to_owned(),
+        Core::NoSuchSetup => domain::no_such_setup().to_owned(),
+        Core::TooManySetups => domain::too_many_setups(SETUPS_AT_MOST),
     }
 }
 

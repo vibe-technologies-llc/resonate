@@ -82,6 +82,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
     let offered = crate::offering::Offered::for_the_window(&config, &library);
 
     let engine = kinship::kin_from(engine_config(&cli, &config), Some(&library));
+    let setups = crate::engine_settings::setups_held(&cli, &config);
 
     let player = rendering.player(engine.clone(), Arc::clone(&sources))?;
     let player = Arc::new(match config::analyses_dir() {
@@ -257,7 +258,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             signs_in_to_youtube_music: providers::signs_in_to_youtube_music(),
             signs_in_to_jellyfin: providers::signs_in_to_jellyfin(),
             corrections: Arc::new(online::corrections(&config, Some(Arc::clone(&library)))),
-            bindings: equaliser::bound(&config),
+            bindings: setups.bindings_in_force(),
             measurers: equaliser::measured_by(&config),
             measures: Some(Arc::new(measuring::Sweeping)),
             online: resonate_ui::Online {
@@ -331,6 +332,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             flac_above_96k_for: config.flac_above_96k_for.clone(),
             formats_learnt_for: config.formats_learnt_for().clone(),
             convolution: config.convolution.clone(),
+            setups,
             speaker_angle: config.speaker_angle(),
             speaker_elevation: config.speaker_elevation(),
             head_yaw: config.head_yaw(),

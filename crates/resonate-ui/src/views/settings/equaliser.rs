@@ -1562,6 +1562,7 @@ fn handle(plot: Plot, band: Band, chosen: bool) -> gpui::PaintQuad {
 impl RootView {
     pub(crate) fn switch_the_equaliser(&mut self, on: bool, cx: &mut Context<Self>) {
         self.equaliser.update(cx, |model, _| model.switch(on));
+        cx.update_global::<ResonateApp, _>(|global, _| global.setups.switch_the_equaliser(on));
         self.store(&Setting::Switched(Switch::Equaliser, on), cx);
         self.tell_the_engine(cx);
     }
@@ -1828,8 +1829,14 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         self.curve_grip.update(cx, |grip, _| grip.let_go());
+
+        let in_force = cx.update_global::<ResonateApp, _>(|global, _| {
+            global.setups.follow_the_bindings(bindings);
+            global.setups.bindings_in_force()
+        });
+
         self.equaliser
-            .update(cx, |model, _| model.rebound(bindings));
+            .update(cx, |model, _| model.rebound(in_force));
         self.follow_the_binding(cx);
         cx.notify();
     }

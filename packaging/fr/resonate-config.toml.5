@@ -177,6 +177,17 @@ Table associant la valeur node.name d’une sortie à son profil, ou à true pou
 Une association qui ne désigne ni l’un ni l’autre est ignorée avec un avertissement. Par défaut
 : table vide.
 .TP
+.B output-setups
+Table associant la valeur node.name d’une sortie aux réglages nommés gardés pour elle : chosen, le
+nom du réglage en vigueur (absent pour le réglage standard, celui des clés ci\-dessus), et setups,
+une table des réglages par nom. Chaque réglage contient equaliser\-profile (un nom de profil, true
+pour la propre courbe de la sortie, ou vide pour la courbe des autres sorties), quality,
+filter\-phase, dither, noise\-shaping, restore\-lossy, crossfeed, replay\-gain,
+replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (vide pour aucune), speaker\-angle,
+speaker\-elevation et head\-yaw, écrits comme les clés de même nom ; une valeur absente est celle
+du réglage standard, et une valeur illisible est ignorée avec un avertissement. Par défaut : table
+vide.
+.TP
 .B equaliser-measurer
 String. Le mesureur dont la correction AutoEq est préférable lorsque plusieurs mesures d’un
 dispositif, pour resonate\-eq \-\-find et \-\-suggest (qui \-\-meater surpasse) et les

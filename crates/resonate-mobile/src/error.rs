@@ -653,6 +653,12 @@ mod tests {
             Core::NotAnIsrc,
             Core::NotAChromaprint,
             Core::YearNotHeld(-10_000),
+            Core::SetupUnnamed,
+            Core::SetupNameTooLong(80),
+            Core::SetupNameUnwritable,
+            Core::SetupNameTaken,
+            Core::NoSuchSetup,
+            Core::TooManySetups,
         ];
 
         for language in [

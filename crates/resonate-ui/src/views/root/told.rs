@@ -202,6 +202,13 @@ impl RootView {
         if crate::settings::is_the_zones_own(setting.key()) && !zone.is_first() {
             return;
         }
+
+        let written = self.redirected(zone, setting, cx);
+
+        self.write_unredirected(&written, cx);
+    }
+
+    pub(crate) fn write_unredirected(&mut self, setting: &Setting, cx: &mut Context<Self>) {
         self.settings_written
             .change(SettingChange::Store(setting.clone()));
         self.write_the_settings(cx);
@@ -211,8 +218,13 @@ impl RootView {
         if crate::settings::is_the_zones_own(key) && !self.zone_shown(cx).is_first() {
             return;
         }
-        self.settings_written.change(SettingChange::Forget(key));
-        self.write_the_settings(cx);
+        match self.redirected_forgetting(key, cx) {
+            Some(written) => self.write_unredirected(&written, cx),
+            None => {
+                self.settings_written.change(SettingChange::Forget(key));
+                self.write_the_settings(cx);
+            }
+        }
     }
 
     pub(super) fn write_the_settings(&mut self, cx: &mut Context<Self>) {

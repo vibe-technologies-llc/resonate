@@ -287,3 +287,6 @@ upnp-dlna-media-server-share-browse-kodi-vlc = שרת מדיה שיתוף הגש
 new-releases = הוצאות חדשות
 new-releases-hint = האם MusicBrainz נשאל מדי פעם מה האמנים שבספרייה הוציאו מאז הפעם האחרונה: כל אמן שהוא מזהה לכל היותר פעם ביום, אחד בכל פעם אחרי כל בירור אחר, מוחזק בזמן שמשחק רץ ובחיבור מוגבל בנפח אלא אם בירורים מותרים בו. מה שנמצא מוצג תחת הוצאות חדשות בהצעות, מסופר פעם אחת בהתראה, ואפשר לבקש אותו בשלמותו או להסתיר אותו. “רק מאמנים מועדפים” שואל על האמנים המסומנים בכוכב בלבד.
 new-releases-also-called = הוצאות חדשות טריות אחרונות קרובות אלבומים סינגלים דיסקוגרפיה אמן מעקב מועדף התראה קבוצות הוצאות new releases fresh latest upcoming albums singles eps discography artist follow followed favourite notify notification musicbrainz release groups
+output-setups = התצורות של ההתקן הזה
+output-setups-hint = כמה תצורות בעלות שם להתקן שבשימוש, לכל אחת עקומת אקולייזר ו-preamp משלה, תיקון חדר ו-crossfeed, איכות דגימה מחדש ו-dither, שחזור מקורות מאבדי מידע ואיזון עוצמה, כך שאוזניות ורמקולים על DAC אחד מנגנים כל אחד כראוי. בחירה בתצורה מנגנת אותה מיד.
+output-setups-also-called = תצורה תצורות פרופיל אוזניות רמקולים החלפה פלט התקן setup setups preset presets profile headphones speakers switch dac output device

@@ -36,6 +36,7 @@ mod serial;
 mod served;
 mod serving;
 mod settings;
+mod setups;
 mod spectrum;
 #[cfg(any(test, feature = "lab"))]
 mod staged;
@@ -79,6 +80,7 @@ pub use crate::{
         UpdateStanding, UpdateStep, UpdateUnmade, Updates, WindowButtons, WindowSize,
         YoutubeMusicConnection, YoutubeMusicSignIn,
     },
+    setups::{OutputSetup, SetupsHeld, Standard},
     together::{
         PartyApartSeen, PartyHandingSeen, PartyLineSeen, PartyReached, PartyReaction,
         PartyRequestId, PartyRequestSeen, PartySaying, PartySeen, PartyStanding, SharedPerson,

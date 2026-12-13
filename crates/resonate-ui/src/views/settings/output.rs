@@ -712,6 +712,7 @@ impl RootView {
         });
 
         let states: Vec<Div> = [
+            self.setup_badge(sink, cx),
             sink.is_default
                 .then(|| kit::badge(words::settings_output::default(), theme::faint())),
             unplugged.then(|| kit::badge(words::settings_output::unplugged(), theme::faint())),

@@ -27,6 +27,7 @@ use resonate_words::{Language, LanguageChoice, RegionChoice};
 
 mod places;
 mod reading;
+pub mod setups;
 mod writing;
 
 #[cfg(feature = "ui")]
@@ -43,6 +44,7 @@ pub use reading::a_path;
 pub use reading::{load, spoken_before_the_grammar};
 #[cfg(feature = "online")]
 pub use reading::{spotify_in, submitting_in, tidal_refresh_token_in};
+pub use setups::SetupSaid;
 #[cfg(feature = "ui")]
 pub use writing::Editing;
 #[cfg(any(feature = "online", feature = "ui"))]
@@ -107,6 +109,7 @@ pub struct Config {
     pub equaliser_for: Option<Bindings>,
     pub equaliser_measurer: Option<String>,
     pub equaliser_measurer_for: BTreeMap<NodeName, String>,
+    pub output_setups: BTreeMap<NodeName, resonate_core::Setups<SetupSaid>>,
     pub flac_above_96k_for: BTreeSet<NodeName>,
     pub formats_learnt_for: Learnt,
     pub renderers_at: BTreeSet<Located>,
@@ -255,6 +258,7 @@ impl fmt::Debug for Config {
             equaliser_for,
             equaliser_measurer,
             equaliser_measurer_for,
+            output_setups,
             flac_above_96k_for,
             formats_learnt_for,
             renderers_at,
@@ -385,6 +389,7 @@ impl fmt::Debug for Config {
             .field("equaliser_for", equaliser_for)
             .field("equaliser_measurer", equaliser_measurer)
             .field("equaliser_measurer_for", equaliser_measurer_for)
+            .field("output_setups", output_setups)
             .field("flac_above_96k_for", flac_above_96k_for)
             .field("formats_learnt_for", formats_learnt_for)
             .field("renderers_at", renderers_at)

@@ -1053,7 +1053,8 @@ pub fn resolved(config: &Config) -> resonate_engine::Equalisation {
 }
 
 fn resolved_in(store: &Store, config: &Config) -> resonate_engine::Equalisation {
-    let Some(bindings) = config.equaliser_for.as_ref() else {
+    let in_force = config.bindings_in_force();
+    let Some(bindings) = in_force.as_ref() else {
         return resonate_engine::Equalisation {
             enabled: config.is_on(Switch::Equaliser),
             ..resonate_engine::Equalisation::default()

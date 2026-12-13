@@ -785,6 +785,16 @@
 "output.milliseconds" = "%@ ms";
 "output.route" = "Route";
 "output.route.choose" = "Choose a device";
+"output.setups" = "Setups of %@";
+"output.setups.standard" = "Standard";
+"output.setups.standard.detail" = "The settings every output plays until it has a setup of its own";
+"output.setups.name" = "Name of a setup";
+"output.setups.save" = "Save as a new setup";
+"output.setups.rename" = "Rename the setup";
+"output.setups.remove" = "Remove the setup";
+"output.setups.remove.title" = "Remove %@?";
+"output.setups.remove.message" = "The output plays the standard settings again.";
+"output.setups.footer" = "A setup keeps its own equaliser curve, room correction, crossfeed, resampler quality and phase, lossy restoration and volume levelling. Choosing one plays it at once; a setting changed while it is chosen is kept in it, not in the standard settings.";
 "output.stream" = "Stream";
 "output.stream.value" = "Stereo float · %lld Hz";
 "output.title" = "Audio output";

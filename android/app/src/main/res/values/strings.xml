@@ -1750,6 +1750,16 @@
     <string name="output_catalog_name">Name on the network</string>
     <string name="output_catalog_name_note">What a control point lists this phone\'s catalog as. Left empty, it is Resonate.</string>
     <string name="output_rename_catalog">Rename</string>
+    <string name="output_setups">Setups of %1$s</string>
+    <string name="output_setup_standard">Standard</string>
+    <string name="output_setup_standard_note">The settings every output plays until it has a setup of its own</string>
+    <string name="output_setup_name">Name of a setup</string>
+    <string name="output_setup_save">Save as a new setup</string>
+    <string name="output_setup_rename">Rename</string>
+    <string name="output_setup_remove">Remove</string>
+    <string name="output_setup_remove_title">Remove %1$s?</string>
+    <string name="output_setup_remove_text">The output plays the standard settings again.</string>
+    <string name="output_setups_note">A setup keeps its own equaliser curve, room correction, crossfeed, resampler quality and phase, lossy restoration and volume levelling. Choosing one plays it at once; a setting changed while it is chosen is kept in it, not in the standard settings.</string>
     <string name="output_share_catalog_note">On, this phone\'s catalog is a UPnP and DLNA media server under the name below: a streamer\'s app, BubbleUPnP, Kodi or VLC on this Wi-Fi can browse its artists, albums, songs and playlists and play the files as they are. Only devices on the local network are answered, nothing can be changed from them, and the phone keeps listening while the player runs. Off, nothing is announced or served.</string>
     <string name="output_note">Android owns the physical route: choosing an output asks for it, and Android may still send sound elsewhere. Unless the current stream says it is exclusive or bit-perfect, Android\'s mixer may still convert what Resonate hands it.</string>
     <string name="output_playing_through">Playing through</string>

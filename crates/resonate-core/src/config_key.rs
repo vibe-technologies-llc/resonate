@@ -135,6 +135,7 @@ keys! {
     EqualiserMeasurer = "equaliser-measurer";
     EqualiserMeasurerFor = "equaliser-measurer-for";
     EqualiserProfile = "equaliser-profile";
+    OutputSetups = "output-setups";
     Convolution = "convolution";
     SpeakerAngle = "speaker-angle";
     SpeakerElevation = "speaker-elevation";

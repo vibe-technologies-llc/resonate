@@ -96,6 +96,34 @@ impl Editing<'_> {
         Ok(())
     }
 
+    #[cfg(feature = "ui")]
+    pub fn put_in_table(
+        &mut self,
+        key: ConfigKey,
+        entry: &str,
+        table: Option<Table>,
+    ) -> Result<()> {
+        let Some(table) = table else {
+            self.clear_in_table(key, entry);
+            return Ok(());
+        };
+        let held = self.document.entry(key.as_str()).or_insert_with(|| {
+            let mut fresh = Table::new();
+
+            fresh.set_implicit(true);
+            Item::Table(fresh)
+        });
+        let parent = held.as_table_mut().ok_or_else(|| Error::ConfigType {
+            path: self.target.to_path_buf(),
+            key,
+            expected: ValueKind::Table,
+        })?;
+
+        parent.insert(entry, Item::Table(table));
+        self.changed = true;
+        Ok(())
+    }
+
     pub fn clear_in_table(&mut self, key: ConfigKey, entry: &str) {
         let Some(table) = self
             .document

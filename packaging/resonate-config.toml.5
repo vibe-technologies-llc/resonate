@@ -172,6 +172,16 @@ own curve. Default: none.
 Table. Maps a sink's node.name to the profile it uses, or to true for its own curve. A binding that
 names neither is ignored with a warning. Default: empty.
 .TP
+.B output-setups
+Table. Maps a sink's node.name to the named setups kept for it: chosen, the name of the setup in
+force (absent for the standard one, which is the keys above), and setups, a table of setups by name.
+Each setup holds equaliser\-profile (a profile name, true for the device's own curve, or empty for
+the curve every other device uses), quality, filter\-phase, dither, noise\-shaping, restore\-lossy,
+crossfeed, replay\-gain, replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (empty for
+none), speaker\-angle, speaker\-elevation and head\-yaw, spelled as the keys of those names; one
+it leaves out is the standard setup's, and one that will not read is ignored with a warning.
+Default: empty.
+.TP
 .B equaliser-measurer
 String. The measurer whose AutoEq correction is preferred where several measured a device, for
 resonate\-eq \-\-find and \-\-suggest (which \-\-measurer outranks) and the pane's suggestions.

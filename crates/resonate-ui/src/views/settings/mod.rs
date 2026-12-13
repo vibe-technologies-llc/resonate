@@ -18,6 +18,7 @@ mod online;
 mod output;
 mod pane;
 mod processing;
+mod setups;
 pub(crate) mod spotify;
 mod storage;
 mod subsonic;
@@ -613,6 +614,7 @@ impl RootView {
     fn group(&mut self, group: Group, standing: &Standing, cx: &mut Context<Self>) -> Div {
         let body = match group {
             Group::Device => self.device_group(cx),
+            Group::Setups => self.setups_group(cx),
             Group::FlacRenderers => self.flac_renderers_group(cx),
             Group::LearntFormats => self.learnt_formats_group(cx),
             Group::SharedCatalog => self.shared_catalog_group(cx),
@@ -1373,6 +1375,7 @@ pub(crate) enum Armed {
     TellTheEarlierPlays,
     AgeTheHistory(HistoryKept),
     ForgetTheFolder(PathBuf),
+    ForgetTheSetup(resonate_core::SetupName),
 }
 
 impl RootView {

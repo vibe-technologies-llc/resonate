@@ -560,6 +560,9 @@ struct OutputView: View {
                     RoutePicker().frame(width: 44, height: 44)
                 }
             }
+            if let route = library.route {
+                OutputSetupsSection(route: route)
+            }
             Section {
                 LabeledContent("output.stream", value: said("output.stream.value", Int(library.clock.outputRate > 0 ? library.clock.outputRate : UInt32(reading.sampleRate))))
                 LabeledContent("output.hardware-rate", value: said("output.hertz", Int(reading.sampleRate)))
@@ -616,6 +619,74 @@ struct OutputView: View {
         .navigationTitle("output.title")
         .onAppear { catalogName = library.catalogName }
         .onChange(of: library.catalogName) { _, kept in catalogName = kept }
+    }
+}
+
+struct OutputSetupsSection: View {
+    @Environment(Library.self) private var library
+    let route: OutputRoute
+    @State private var typed = ""
+    @State private var removing: String?
+
+    var body: some View {
+        let setups = library.outputSetups
+        let blank = typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        Section {
+            setupChoice(said("output.setups.standard"), detail: said("output.setups.standard.detail"), chosen: setups.chosen == nil) {
+                library.chooseOutputSetup(nil)
+            }
+            ForEach(setups.names, id: \.self) { name in
+                setupChoice(name, detail: nil, chosen: setups.chosen == name) { library.chooseOutputSetup(name) }
+            }
+            TextField("output.setups.name", text: $typed)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+            Button("output.setups.save") {
+                library.saveOutputSetup(typed, roomCorrection: library.features.room.on)
+                typed = ""
+            }
+            .disabled(blank)
+            if let chosen = setups.chosen {
+                Button("output.setups.rename") {
+                    library.renameOutputSetup(chosen, to: typed)
+                    typed = ""
+                }
+                .disabled(blank)
+                Button("output.setups.remove", role: .destructive) { removing = chosen }
+            }
+        } header: {
+            Text(said("output.setups", route.name))
+        } footer: {
+            Text("output.setups.footer")
+        }
+        .confirmationDialog(
+            said("output.setups.remove.title", removing ?? ""),
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("output.setups.remove", role: .destructive) {
+                if let removing { library.forgetOutputSetup(removing) }
+                removing = nil
+            }
+        } message: {
+            Text("output.setups.remove.message")
+        }
+    }
+
+    private func setupChoice(_ title: String, detail: String?, chosen: Bool, choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(title)
+                    if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                if chosen { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 

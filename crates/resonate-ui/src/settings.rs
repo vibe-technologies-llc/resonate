@@ -21,7 +21,7 @@ use resonate_core::{
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learning, Learnt, NodeName, NoiseShaping, Plays,
-    PreviousRestarts, Quality, ReplayGainMode, Restoration, ShuffleStyle, SinkInfo,
+    PreviousRestarts, Quality, ReplayGainMode, Restoration, Setup, Setups, ShuffleStyle, SinkInfo,
     SkipUnderRepeat, Unlearnt,
 };
 use resonate_eq::Binding;
@@ -303,6 +303,10 @@ pub enum Setting {
         action: crate::KeyAction,
         chords: Option<Vec<crate::ChordSpelling>>,
     },
+    OutputSetupsFor {
+        sink: NodeName,
+        setups: Setups<Setup<Binding>>,
+    },
 }
 
 pub const fn is_the_zones_own(key: ConfigKey) -> bool {
@@ -437,6 +441,7 @@ impl Setting {
             Self::SyncSongs(_) => ConfigKey::SyncSongs,
             Self::SyncControl(_) => ConfigKey::SyncControl,
             Self::KeysFor { .. } => ConfigKey::Keys,
+            Self::OutputSetupsFor { .. } => ConfigKey::OutputSetups,
         }
     }
 }
@@ -935,6 +940,7 @@ pub struct Stored {
     pub flac_above_96k_for: BTreeSet<NodeName>,
     pub formats_learnt_for: Learnt,
     pub convolution: Option<PathBuf>,
+    pub setups: crate::SetupsHeld,
     pub speaker_angle: SpeakerAngle,
     pub speaker_elevation: SpeakerElevation,
     pub head_yaw: HeadYaw,

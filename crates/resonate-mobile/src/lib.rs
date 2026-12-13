@@ -41,6 +41,7 @@ mod one_file;
 mod online_tools;
 mod organising;
 mod output;
+mod output_setups;
 mod pacing;
 mod partials;
 mod party_streamed;

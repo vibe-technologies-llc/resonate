@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
@@ -36,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
@@ -61,7 +64,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.resonate.android.AudioOutput
+import org.resonate.android.OutputRoute
 import org.resonate.android.R
+import org.resonate.android.nativecore.OutputSetupsHeld
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
@@ -80,6 +85,8 @@ class OutputViewModel(resonate: Resonate) : ViewModel() {
     val followsSongRate = library.followsSongRate
     val catalogShared = features.catalogOffering.shared
     val catalogName = features.catalogOffering.name
+    val route = library.route
+    val setups = library.outputSetups
 
     val clamped: StateFlow<ULong> =
         library.snapshot
@@ -96,6 +103,14 @@ class OutputViewModel(resonate: Resonate) : ViewModel() {
     fun shareCatalog(on: Boolean) = features.catalogOffering.share(on)
 
     fun nameCatalog(typed: String) = features.catalogOffering.rename(typed)
+
+    fun chooseSetup(name: String?) = library.chooseOutputSetup(name)
+
+    fun saveSetup(name: String) = library.saveOutputSetup(name, features.room.view.value.on)
+
+    fun renameSetup(from: String, to: String) = library.renameOutputSetup(from, to)
+
+    fun forgetSetup(name: String) = library.forgetOutputSetup(name)
 }
 
 private fun iconFor(output: AudioOutput): ImageVector =
@@ -149,6 +164,9 @@ fun OutputScreen() {
     val followsSongRate by model.followsSongRate.collectAsStateWithLifecycle()
     val catalogShared by model.catalogShared.collectAsStateWithLifecycle()
     val catalogName by model.catalogName.collectAsStateWithLifecycle()
+    val route by model.route.collectAsStateWithLifecycle()
+    val setups by model.setups.collectAsStateWithLifecycle()
+    var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     FollowDevices(model::refresh)
     val words = words()
     val choices = offeredOutputs(outputs)
@@ -238,6 +256,9 @@ fun OutputScreen() {
             item(key = "note") {
                 Footnote(stringResource(R.string.output_note))
             }
+            route?.let { shown ->
+                outputSetups(shown, setups, model, ask = { forgetting = it })
+            }
             item(key = "catalog") {
                 SectionHeader(stringResource(R.string.output_catalog_on_the_network))
             }
@@ -272,6 +293,93 @@ fun OutputScreen() {
             }
         }
     }
+    forgetting?.let { asked ->
+        ConfirmDialog(
+            title = stringResource(R.string.output_setup_remove_title, asked),
+            text = stringResource(R.string.output_setup_remove_text),
+            confirm = stringResource(R.string.output_setup_remove),
+            onConfirm = {
+                model.forgetSetup(asked)
+                forgetting = null
+            },
+            onDismiss = { forgetting = null },
+            icon = Icons.Rounded.DeleteOutline,
+            destructive = true,
+        )
+    }
+}
+
+private fun LazyListScope.outputSetups(
+    route: OutputRoute,
+    setups: OutputSetupsHeld,
+    model: OutputViewModel,
+    ask: (String) -> Unit,
+) {
+    item(key = "setups") {
+        SectionHeader(stringResource(R.string.output_setups, route.name))
+    }
+    item(key = "setup-choices") {
+        Column(Modifier.selectableGroup()) {
+            RadioRow(
+                title = stringResource(R.string.output_setup_standard),
+                supporting = stringResource(R.string.output_setup_standard_note),
+                icon = Icons.Rounded.Tune,
+                selected = setups.chosen == null,
+                onClick = { model.chooseSetup(null) },
+                modifier = Modifier.testTag("setup-standard"),
+            )
+            setups.names.forEach { name ->
+                RadioRow(
+                    title = name,
+                    icon = Icons.Rounded.Tune,
+                    selected = setups.chosen == name,
+                    onClick = { model.chooseSetup(name) },
+                    modifier = Modifier.testTag("setup-$name"),
+                )
+            }
+        }
+    }
+    item(key = "setup-name") {
+        var typed by rememberSaveable(route.id) { mutableStateOf("") }
+        val chosen = setups.chosen
+        Field(
+            value = typed,
+            onValueChange = { typed = it },
+            label = stringResource(R.string.output_setup_name),
+            modifier = Modifier.testTag("setup-name"),
+        )
+        ButtonRow {
+            if (chosen != null) {
+                TextButton(
+                    onClick = { ask(chosen) },
+                    modifier = Modifier.testTag("remove-setup"),
+                ) {
+                    Text(stringResource(R.string.output_setup_remove))
+                }
+                TextButton(
+                    onClick = {
+                        model.renameSetup(chosen, typed)
+                        typed = ""
+                    },
+                    enabled = typed.isNotBlank(),
+                    modifier = Modifier.testTag("rename-setup"),
+                ) {
+                    Text(stringResource(R.string.output_setup_rename))
+                }
+            }
+            FilledTonalButton(
+                onClick = {
+                    model.saveSetup(typed)
+                    typed = ""
+                },
+                enabled = typed.isNotBlank(),
+                modifier = Modifier.testTag("save-setup"),
+            ) {
+                Text(stringResource(R.string.output_setup_save))
+            }
+        }
+    }
+    item(key = "setups-note") { Footnote(stringResource(R.string.output_setups_note)) }
 }
 
 @Composable

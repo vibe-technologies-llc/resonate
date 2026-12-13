@@ -839,10 +839,13 @@ a headset on either profile is one route), usb or hdmi, and `which` is the Bluet
 product name (a USB card number moves between plugs; neither needs a permission). The name shown is
 the output page's title (`outputName`). `OutputWatch` (started by `LibraryFeatures.initialize`, stopped
 by `stop`) registers an `AudioDeviceCallback` and is told the stream's device every tick; each change
-reaches `LibraryRepository.outputRouteChanged` on the ordered worker, which sends the bound curve, else
-the shared one, where it differs from the one playing (`followRoute`), writing nothing. Each change
-also describes every output to the boundary (`outputDevices`: the device id, its `RouteKind` by
-`routeKindOf`, its `outputName`, and whether `getAudioDevicesForAttributes` names it for music;
+reaches `LibraryRepository.outputRouteChanged` on the ordered worker, which reads the stored
+preferences with the bound curve, else the shared one, has `worn_output_setup` lay the route's chosen
+setup over them (`mobile.md`'s *Setups of an output*) and sends them where they differ from what
+plays (`followRoute`), writing nothing; the setup's room reaches `RoomCorrectionState` through
+`LibraryRepository.roomWorn`, applied without touching the stored switch. Each change also describes
+every output to the boundary (`outputDevices`: the device id, its `RouteKind` by `routeKindOf`, its
+`outputName`, and whether `getAudioDevicesForAttributes` names it for music;
 `LibraryRepository.describeOutputDevices`), which is how the signal path names the route
 (`mobile.md`'s *The signal path*, `OutputRoutesTest`).
 `PlaybackPreferencesStore` keeps a bound curve in `playback` beside the shared one:
@@ -854,7 +857,14 @@ on the equaliser page binds the curve playing to that output or unbinds it, fall
 curve at once; *Curves for other outputs* (`OutputCurvesScreen`, a Corrections row shown only while
 another output keeps one) lists the rest, each *Forget* confirmed and told in a notice (Android's idiom, where iOS offers Undo). The equaliser switch and
 room correction stay one for every output, as on the desktop and iOS
-(`OutputRoutesTest`, `OutputCurvesTest`, `PlaybackPreferencesTest`).
+(`OutputRoutesTest`, `OutputCurvesTest`, `PlaybackPreferencesTest`), but for a named setup.
+
+**Setups of the output in use are chosen on the output page** (`OutputScreen`, *Setups of <output>*):
+*Standard* and each named setup as radios, a name field, *Save as a new setup* (what plays now, room
+correction's switch included), *Rename* and *Remove* (confirmed) for the chosen one. While a named
+setup is chosen, `updatePreferences` keeps the change in it (`keep_in_output_setup`) and writes the
+store `standard_beside_a_setup`, so the standard choices stay as they were; room correction turned
+on or off is kept in the setup too (`roomKeptInSetup`).
 
 **A measurement of the listener's own is fitted on *Measure with a microphone*** (`MeasurementScreen`,
 its own `MeasurementViewModel`, `MeasurementAim.kt`): *Fit toward* is a row opening a `ChoiceDialog`

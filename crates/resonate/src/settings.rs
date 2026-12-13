@@ -23,6 +23,8 @@ use crate::{
     vocabulary::Meaning,
 };
 
+mod setups;
+
 const MILLIBELS_PER_DECIBEL: f64 = 100.0;
 
 pub struct File {
@@ -267,6 +269,9 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         }
         Setting::KeysFor { action, chords } => {
             return written_as_a_binding(setting, rebound(editing, *action, chords.as_deref()));
+        }
+        Setting::OutputSetupsFor { sink, setups } => {
+            return written_as_a_binding(setting, setups::put(editing, sink, setups));
         }
         Setting::EqualiserMeasurer(measurer) => given_or_cleared(measurer.as_deref().unwrap_or("")),
         Setting::EqualiserProfile(binding) => binding.as_ref().map(config::written),

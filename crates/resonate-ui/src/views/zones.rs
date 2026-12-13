@@ -296,6 +296,10 @@ impl ZoneSwitcher {
             .map(|zone| zone.id)
     }
 
+    pub(crate) fn ids(&self) -> impl Iterator<Item = ZoneId> {
+        self.shown.iter().map(|zone| zone.id)
+    }
+
     pub(crate) fn players(&self) -> impl Iterator<Item = &Entity<PlayerModel>> {
         self.shown.iter().map(|zone| &zone.player)
     }
@@ -457,6 +461,9 @@ impl RootView {
         self.keep_the_queue(id, &player, cx);
         self.keep_the_zone(id, &player, cx);
         self.carry_bindings_to_renamed_sinks(&player, cx);
+        if player.read(cx).moved() == Moved::More {
+            self.wear_the_setup_of(id, cx);
+        }
         if id != self.zone_shown(cx) {
             return;
         }
@@ -510,6 +517,7 @@ impl RootView {
         self.player.read(cx).listen_in(false);
         self.player = player;
         self.player.read(cx).listen_in(true);
+        self.show_the_room_worn(cx);
 
         let shown = self.player.clone();
 
@@ -568,6 +576,7 @@ impl RootView {
         }
         self.library
             .update(cx, |library, cx| library.forget_the_zone(id, cx));
+        cx.update_global::<ResonateApp, _>(|global, _| global.setups.let_go_of(id));
 
         let zones = Self::zones(cx);
         let together = cx.global::<ResonateApp>().together.clone();

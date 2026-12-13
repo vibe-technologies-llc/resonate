@@ -16,6 +16,7 @@ mod queue;
 mod ring;
 mod seat;
 mod seed;
+mod setups;
 mod shuffling;
 mod sleep;
 mod stages;
@@ -48,8 +49,8 @@ pub use resonate_codec::{
     StreamProfile, TagSet, TopLevelBox, Variability, WINDOW,
 };
 pub use resonate_core::{
-    KeptZone, Locator, MediaLocation, PlaybackSpeed, Resumable, Resumption, SourceId, Span, Speed,
-    SpeedPitch, ZoneId, ZoneName,
+    KeptZone, Locator, MediaLocation, PlaybackSpeed, Resumable, Resumption, SetupName, Setups,
+    SourceId, Span, Speed, SpeedPitch, ZoneId, ZoneName,
     eq::{
         Band, BandGain, BandKind, Biquad, Frequency, MAX_BANDS, Preamp, Profile, Q,
         RESPONSE_POINTS, sweep,
@@ -84,6 +85,7 @@ pub use crate::{
     queue::{Placement, QueueItem, QueueRows, Queued, Unclaimed, stamp_of, unclaimed_id},
     ring::{Entering, FADED_OVER, RingConsumer, RingMonitor, RingProducer, RingStamp, ring},
     seat::{Seat, SeatHeard, Sounding, TakenUp},
+    setups::{OutputSetups, Processing, Room, Setup},
     shuffling::{Kin, KinSource, Kinship, ShuffleStyle, SmartShuffle},
     sleep::{Asleep, Until},
     stages::{Stage, Stages},

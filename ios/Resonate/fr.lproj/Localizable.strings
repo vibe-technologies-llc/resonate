@@ -787,6 +787,16 @@
 "output.route.choose" = "Choisir un appareil";
 "output.stream" = "Streaming";
 "output.stream.value" = "Stéréo flottant · %lld Hz";
+"output.setups" = "Configurations de %@";
+"output.setups.standard" = "Standard";
+"output.setups.standard.detail" = "Les réglages que lit chaque sortie tant qu’elle n’a pas de configuration propre";
+"output.setups.name" = "Nom d’une configuration";
+"output.setups.save" = "Enregistrer comme nouvelle configuration";
+"output.setups.rename" = "Renommer la configuration";
+"output.setups.remove" = "Supprimer la configuration";
+"output.setups.remove.title" = "Supprimer %@ ?";
+"output.setups.remove.message" = "La sortie lit de nouveau les réglages standard.";
+"output.setups.footer" = "Une configuration garde sa propre courbe d’égaliseur, la correction de pièce, le crossfeed, la qualité et la phase du rééchantillonneur, la restauration des sources avec perte et la normalisation du volume. En choisir une la lit aussitôt ; un réglage changé pendant qu’elle est choisie est gardé dans celle-ci, pas dans les réglages standard.";
 "output.title" = "Sortie audio";
 "output.underruns" = "Sous-alimentations";
 "party.apart" = "Votre horloge a %@ ms d’écart avec celle de l’hôte";

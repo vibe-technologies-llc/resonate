@@ -257,6 +257,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         | Group::Vault
         | Group::Build
         | Group::Places
+        | Group::Setups
         | Group::Everything => false,
     }
 }

@@ -10,9 +10,10 @@ use std::{
 use clap::ValueEnum as _;
 use resonate_cast::Given;
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode, Shown,
-    Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls, SpectrumFloor,
-    SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize, Theme, Trim, Valued, Volume,
+    Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode, SetupName,
+    Setups, Shown, Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls,
+    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize, Theme, Trim,
+    Valued, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, Plays, Quality,
@@ -27,7 +28,11 @@ use toml_edit::{DocumentMut, Item};
 
 #[cfg(feature = "online")]
 use super::{Accounts, LastfmAccount};
-use super::{Config, config_path, places::home_dir};
+use super::{
+    Config, SetupSaid, config_path,
+    places::home_dir,
+    setups::{self},
+};
 use crate::{
     ConfigKey, Error, Result, ValueKind,
     cli::{DitherArg, FilterPhaseArg, LISTENS_FOR_SECONDS, NoiseShapingArg, QualityArg},
@@ -484,6 +489,7 @@ impl Config {
             Valued::EqualiserProfile => {
                 config.equaliser_for.get_or_insert_default().fallback = at.binding(value)?;
             }
+            Valued::OutputSetups => config.output_setups = output_setups(at, value)?,
             Valued::Discord => config.discord = Some(at.boolean(value)?),
             Valued::DiscordApp => config.discord_app = at.unless_blank(value, AppId::parse)?,
             Valued::DiscordShows => {
@@ -627,6 +633,83 @@ impl At<'_> {
             .as_table_like()
             .ok_or_else(|| self.mistyped(ValueKind::Table))
     }
+}
+
+fn output_setups(at: At<'_>, value: &Item) -> Result<BTreeMap<NodeName, Setups<SetupSaid>>> {
+    let mut by_output = BTreeMap::new();
+
+    for (output, held) in at.table(value)?.iter() {
+        let Some(held) = held.as_table_like() else {
+            tracing::warn!(
+                sink = output,
+                path = %at.path.display(),
+                "ignoring the setups of a device that are not a table"
+            );
+            continue;
+        };
+        let named = held
+            .get(setups::SETUPS)
+            .and_then(Item::as_table_like)
+            .map(|named| setups_named(at, output, named))
+            .unwrap_or_default();
+        let chosen = held
+            .get(setups::CHOSEN)
+            .and_then(Item::as_str)
+            .and_then(|chosen| SetupName::new(chosen).ok());
+
+        let setups = Setups::from_parts(named, chosen);
+
+        if !setups.is_empty() {
+            by_output.insert(NodeName::new(output), setups);
+        }
+    }
+    Ok(by_output)
+}
+
+fn setups_named(
+    at: At<'_>,
+    output: &str,
+    named: &dyn toml_edit::TableLike,
+) -> BTreeMap<SetupName, SetupSaid> {
+    let mut setups = BTreeMap::new();
+
+    for (name, held) in named.iter() {
+        let (Ok(name), Some(held)) = (SetupName::new(name), held.as_table_like()) else {
+            tracing::warn!(
+                sink = output,
+                setup = name,
+                path = %at.path.display(),
+                "ignoring a setup whose name or values will not read"
+            );
+            continue;
+        };
+        let mut said = SetupSaid::default();
+
+        for (spelt, value) in held.iter() {
+            let key = ConfigKey::parse(spelt).filter(|key| setups::SETUP_KEYS.contains(key));
+            let mut heard = Config::default();
+
+            let taken = key.map(|key| (key, heard.take(At { path: at.path, key }, value)));
+
+            match taken {
+                Some((key, Ok(()))) => said.heard(&heard, key),
+                Some((_, Err(error))) => tracing::warn!(
+                    %error,
+                    sink = output,
+                    setup = %name,
+                    "leaving a value of a setup that will not read at the standard setup's"
+                ),
+                None => tracing::warn!(
+                    sink = output,
+                    setup = %name,
+                    key = spelt,
+                    "ignoring a value a setup does not hold"
+                ),
+            }
+        }
+        setups.insert(name, said);
+    }
+    setups
 }
 
 fn bindings(at: At<'_>, value: &Item) -> Result<BTreeMap<NodeName, Binding>> {

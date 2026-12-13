@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,6 +69,21 @@ class RoomCorrectionState(
             )
         )
 
+    init {
+        scope.launch {
+            library.roomWorn.drop(1).collect { worn ->
+                step { library.holding { native -> wear(native, worn) } }
+            }
+        }
+    }
+
+    private fun wear(native: MobilePlayer, worn: Boolean?) {
+        val on = worn ?: settings.getBoolean(ON_KEY, false)
+        if (view.value.on == on) return
+        val applied = native.applyRoomCorrection(on)
+        view.value = view.value.copy(on = on && applied != null, kept = applied ?: view.value.kept)
+    }
+
     fun restore(native: MobilePlayer) = step {
         try {
             val defaultAngle = limits.angleStandardDegrees.toInt()
@@ -78,6 +94,7 @@ class RoomCorrectionState(
             native.setSpeakerElevation(view.value.elevation.toShort())
             native.setHeadYaw(view.value.yaw.toShort())
             view.value = view.value.copy(kept = native.keptRoomCorrection())
+            library.roomWorn.value?.let { worn -> view.value = view.value.copy(on = worn) }
             if (view.value.on && native.applyRoomCorrection(true) == null) gone()
         } catch (failure: Exception) {
             remember(false)
@@ -188,7 +205,9 @@ class RoomCorrectionState(
     private fun apply(native: MobilePlayer, wanted: Boolean) {
         val applied = native.applyRoomCorrection(wanted)
         view.value = view.value.copy(kept = applied ?: view.value.kept)
-        remember(wanted && applied != null)
+        val on = wanted && applied != null
+        if (library.roomKeptInSetup(native, on)) view.value = view.value.copy(on = on)
+        else remember(on)
         if (wanted && applied == null) gone()
     }
 

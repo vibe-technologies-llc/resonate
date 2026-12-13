@@ -2503,10 +2503,17 @@ the plain ground when the background is off, so the background chosen is seen at
   port to its text and name, `equaliser-route-names` to its name, all in the `playback` suite. While
   the output in use is bound, every edit (the graph, the card, AutoEq, an import) is written to its curve,
   else to the shared `equaliser-curve`. `NowPlaying.reportRoute` hands each route to
-  `Library.outputRouteChanged`, which sends the bound or shared curve where it differs from the one
-  playing (`followRoute`); unbinding, or forgetting the output in use on *Curves for other
+  `Library.outputRouteChanged`, which has `worn_output_setup` lay the route's chosen setup over the
+  stored preferences (bound or shared curve) and sends them where they differ from what plays
+  (`followRoute`), handing the setup's room to `RoomCorrectionState.wear`; unbinding, or forgetting the output in use on *Curves for other
   outputs* (swiped or from its menu), falls back to the shared curve at once. The switch stays one for every output, as on the
   desktop. The engine still gets one curve as its `Equalisation` fallback.
+- **Setups of the output in use are chosen on *Output*** (`OutputSetupsSection`, `mobile.md`'s
+  *Setups of an output*): *Standard* and each named setup, checked where chosen, a name field, *Save
+  as a new setup*, and *Rename* and *Remove* (confirmed) for the chosen one. While a named setup is
+  chosen, `Library.updatePreferences` keeps the change in it and writes the store
+  `standard_beside_a_setup`, and room correction turned on or off is kept in it
+  (`Library.roomKeptInSetup`).
 - **A measurement of the listener's own is fitted on its page** (`MicrophoneMeasurementView`,
   `MeasuredCorrection.swift`), in Android's sections: *Target* holds a *Fit toward* picker of the
   boundary's built-in targets (`measurementOffers()`, read once, the recommended one chosen first)

@@ -2,7 +2,7 @@ use std::{path::Path, sync::Arc};
 
 use resonate_codec::Sources;
 use resonate_core::{MediaLocation, PlaybackSpeed, Speakers};
-use resonate_engine::{BluetoothWake, EngineConfig, Impulse, Levelling, read_impulse};
+use resonate_engine::{BluetoothWake, EngineConfig, Impulse, Levelling, Processing, read_impulse};
 
 use crate::{
     cli::Cli,
@@ -44,6 +44,62 @@ const fn bit_perfect_asked(cli: &Cli) -> Option<bool> {
 }
 
 pub(crate) fn engine_config(cli: &Cli, config: &Config) -> EngineConfig {
+    let mut standard = standard_engine_config(cli, config);
+
+    wear_the_chosen_setup(cli, config, &mut standard);
+    standard
+}
+
+fn wear_the_chosen_setup(cli: &Cli, config: &Config, engine: &mut EngineConfig) {
+    let setups = config.setups(Processing::of(engine));
+    let Some((name, setup)) = engine
+        .sink
+        .as_ref()
+        .and_then(|sink| setups.chosen_for(sink))
+    else {
+        return;
+    };
+    let mut processing = setup.processing;
+
+    if let Some(quality) = cli.quality {
+        processing.quality = quality.meaning();
+    }
+    if let Some(phase) = cli.filter_phase {
+        processing.filter_phase = phase.meaning();
+    }
+    if let Some(dither) = cli.dither {
+        processing.dither = dither.meaning();
+    }
+    if let Some(shaping) = cli.noise_shaping {
+        processing.noise_shaping = shaping.meaning();
+    }
+    tracing::debug!(setup = %name, "the device named plays the setup chosen for it");
+    processing.worn_by(engine);
+    engine.convolution = setup
+        .room
+        .response
+        .as_deref()
+        .and_then(|path| impulse_at(path, setup.room.speakers));
+}
+
+#[cfg(feature = "ui")]
+pub(crate) fn setups_held(cli: &Cli, config: &Config) -> resonate_ui::SetupsHeld {
+    let processing = Processing::of(&standard_engine_config(cli, config));
+
+    resonate_ui::SetupsHeld::new(
+        config.setups(processing),
+        resonate_ui::Standard {
+            processing,
+            room: resonate_engine::Room {
+                response: config.convolution.clone(),
+                speakers: config.speakers(),
+            },
+        },
+        crate::equaliser::bound(config),
+    )
+}
+
+pub(crate) fn standard_engine_config(cli: &Cli, config: &Config) -> EngineConfig {
     let defaults = EngineConfig::default();
     EngineConfig {
         sink: wanted_sink(cli, config),

@@ -169,6 +169,7 @@ pub(crate) fn app_over(parts: Parts) -> ResonateApp {
         flac_above_96k_for: BTreeSet::new(),
         formats_learnt_for: resonate_engine::Learnt::default(),
         convolution: None,
+        setups: crate::SetupsHeld::default(),
         speaker_angle: SpeakerAngle::STANDARD,
         speaker_elevation: SpeakerElevation::LEVEL,
         head_yaw: HeadYaw::AHEAD,

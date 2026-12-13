@@ -173,6 +173,15 @@ DoP) ומסיבת האזנה מתנגנים במהירות 1 בכל מקרה. ב
 טבלה. ממפה את ה-node.name של פלט שמע לפרופיל שבו הוא משתמש, או ל-true לעקומה משלו. שיוך
 שאינו מציין אף אחד מהם אינו נלקח בחשבון, ומוצגת אזהרה. ברירת מחדל: ריקה.
 .TP
+.B output-setups
+טבלה. ממפה את ה-node.name של פלט שמע להגדרות בעלות שם שנשמרו עבורו: chosen, שם ההגדרה שבתוקף
+(חסר עבור ההגדרה הרגילה, זו של המפתחות שלמעלה), ו-setups, טבלה של הגדרות לפי שם. כל הגדרה מחזיקה
+equaliser\-profile (שם פרופיל, true לעקומה של ההתקן עצמו, או ריק לעקומה של שאר ההתקנים), quality,
+filter\-phase, dither, noise\-shaping, restore\-lossy, crossfeed, replay\-gain,
+replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (ריק לאף אחת), speaker\-angle,
+speaker\-elevation ו-head\-yaw, באיות של המפתחות בשמות אלה; ערך חסר הוא של ההגדרה הרגילה, וערך
+שאינו נקרא אינו נלקח בחשבון, ומוצגת אזהרה. ברירת מחדל: ריקה.
+.TP
 .B equaliser-measurer
 מחרוזת. המודד שתיקון ה-AutoEq שלו מועדף כשכמה מדדו התקן, עבור
 resonate\-eq \-\-find ו-\-\-suggest (ש-\-\-measurer גובר עליה) ועבור ההצעות בחלונית.

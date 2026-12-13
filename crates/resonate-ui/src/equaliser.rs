@@ -1231,6 +1231,36 @@ impl EqualiserModel {
         cx.notify();
     }
 
+    pub fn kept_apart(
+        &mut self,
+        owner: &NodeName,
+        binding: Option<Binding>,
+        called: &str,
+    ) -> resonate_eq::Result<Option<Binding>> {
+        if binding != Some(Binding::Own) {
+            return Ok(binding);
+        }
+        self.save_now();
+
+        let curve = self.store.own(Some(owner.as_str()))?;
+        let name = unused_name(&self.kept, called);
+
+        self.store.keep(&name, &curve)?;
+        self.reload();
+        Ok(Some(Binding::Profile(name)))
+    }
+
+    pub fn worn(&mut self, bindings: Bindings) {
+        if self.bindings == bindings {
+            return;
+        }
+        self.save_now();
+        self.bindings = bindings;
+        self.shown = None;
+        self.forget_the_rows();
+        self.gather();
+    }
+
     pub fn discard(&mut self, curve: &Curve, cx: &mut Context<Self>) {
         let discarded = match curve {
             Curve::Kept(name) => self.store.forget(name),

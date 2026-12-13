@@ -80,6 +80,24 @@ pub enum Error {
 
     #[error("the year {0} is outside {first}..={last}", first = crate::wrapped::FIRST_YEAR_HELD, last = crate::wrapped::LAST_YEAR_HELD)]
     YearNotHeld(i64),
+
+    #[error("a setup needs a name")]
+    SetupUnnamed,
+
+    #[error("a setup name of {0} letters is longer than {max}", max = crate::setups::LONGEST_SETUP_NAME)]
+    SetupNameTooLong(usize),
+
+    #[error("a setup name holds a control character")]
+    SetupNameUnwritable,
+
+    #[error("the output already keeps a setup of that name")]
+    SetupNameTaken,
+
+    #[error("the output keeps no setup of that name")]
+    NoSuchSetup,
+
+    #[error("an output keeps at most {max} setups", max = crate::setups::SETUPS_AT_MOST)]
+    TooManySetups,
 }
 
 pub type Result<T> = result::Result<T, Error>;

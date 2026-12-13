@@ -252,6 +252,7 @@ pub(crate) struct Described {
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub(crate) enum Group {
     Device,
+    Setups,
     DeviceVolume,
     SampleRate,
     GraphRate,
@@ -340,8 +341,9 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 86] = [
+    pub(crate) const ALL: [Self; 87] = [
         Self::Device,
+        Self::Setups,
         Self::DeviceVolume,
         Self::SampleRate,
         Self::GraphRate,
@@ -484,6 +486,14 @@ impl Group {
                 hint: words::settings_find::device_hint(),
                 also_called: words::settings_find::sink_output_card_dac_headphones_speakers(),
                 keys: &[ConfigKey::Sink, ConfigKey::Renderers],
+            },
+            Self::Setups => Described {
+                category: Category::Output,
+                page: None,
+                title: words::settings_find::output_setups(),
+                hint: words::settings_find::output_setups_hint(),
+                also_called: words::settings_find::output_setups_also_called(),
+                keys: &[ConfigKey::OutputSetups],
             },
             Self::DeviceVolume => Described {
                 category: Category::Output,

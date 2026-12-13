@@ -431,7 +431,30 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     PLACES_IN_A_SONG_ARE_KEPT,
     HELD_ARTISTS_ARE_ASKED_WHAT_THEY_RELEASED,
     EXPLORED_SONGS_NAME_EACH_ARTIST_APART,
+    OUTPUTS_KEEP_NAMED_SETUPS,
 ];
+
+pub(crate) const OUTPUTS_KEEP_NAMED_SETUPS: &str = "
+CREATE TABLE output_setups (
+    route             TEXT NOT NULL CHECK (route <> ''),
+    name              TEXT NOT NULL CHECK (trim(name) <> ''),
+    curve             TEXT NOT NULL,
+    curve_name        TEXT NOT NULL,
+    replay_gain       TEXT NOT NULL,
+    quality           TEXT NOT NULL,
+    phase             TEXT NOT NULL,
+    restoration       TEXT NOT NULL,
+    crossfeed         TEXT NOT NULL,
+    room_correction   INTEGER NOT NULL CHECK (room_correction IN (0, 1)),
+    PRIMARY KEY (route, name)
+) STRICT;
+CREATE TABLE output_setups_chosen (
+    route TEXT PRIMARY KEY,
+    name  TEXT NOT NULL,
+    FOREIGN KEY (route, name) REFERENCES output_setups(route, name)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) STRICT;
+";
 
 pub(crate) const EXPLORED_SONGS_NAME_EACH_ARTIST_APART: &str = "
 ALTER TABLE explore_songs RENAME COLUMN artist TO artists;

@@ -322,6 +322,8 @@ final class Library {
     var route: OutputRoute?
     var routeReading = RouteReading.unread
     var boundRoutes: [OutputRoute] = []
+    var outputSetups = OutputSetupsHeld(names: [], chosen: nil)
+    var roomWorn: Bool?
     nonisolated static let everything = SongBrowsing.defaultFilter
     nonisolated private static let favouritesSentTogether = 50
     var filter: TrackFilter = Library.everything
@@ -473,15 +475,18 @@ final class Library {
                 guard let self else { return }
                 route = current
                 let store = preferencesStore
-                let (routes, stored, shownVolume) = try await Work.inOrder {
+                let (routes, worn, setups, shownVolume) = try await Work.inOrder {
                     let routes = store.boundRoutes()
-                    let stored = store.read(for: current)
-                    try opened.configurePlayback(preferences: stored)
+                    let worn = try opened.wornOutputSetup(route: current?.id, standard: store.read(for: current))
+                    try opened.configurePlayback(preferences: worn.preferences)
+                    let setups = try Self.setups(of: current, in: opened)
                     let shownVolume = opened.zones().first { $0.shown }?.volume ?? 1
-                    return (routes, stored, shownVolume)
+                    return (routes, worn, setups, shownVolume)
                 }
                 boundRoutes = routes
-                preferences = stored
+                preferences = worn.preferences
+                outputSetups = setups
+                roomWorn = worn.roomCorrection
                 volume = shownVolume
                 native = opened
                 restoreRenderers()
@@ -1621,9 +1626,48 @@ final class Library {
         request({ native in
             let next = change(native.playbackPreferences())
             try native.configurePlayback(preferences: next)
-            store.write(next, for: route)
+            if try native.keepInOutputSetup(route: route?.id, preferences: next, roomCorrection: nil) {
+                store.write(standardBesideASetup(changed: next, standard: store.read(for: route)), for: route)
+            } else {
+                store.write(next, for: route)
+            }
             return next
         }) { [self] next in preferences = next }
+    }
+
+    nonisolated static func setups(of route: OutputRoute?, in native: MobilePlayer) throws -> OutputSetupsHeld {
+        guard let route else { return OutputSetupsHeld(names: [], chosen: nil) }
+        return try native.outputSetups(route: route.id)
+    }
+
+    nonisolated static func roomKeptInSetup(_ on: Bool, by native: MobilePlayer, on route: OutputRoute?) throws -> Bool {
+        try native.keepInOutputSetup(route: route?.id, preferences: native.playbackPreferences(), roomCorrection: on)
+    }
+
+    func saveOutputSetup(_ name: String, roomCorrection: Bool) {
+        changeSetups { native, route in
+            try native.saveOutputSetup(route: route.id, name: name, roomCorrection: roomCorrection)
+        }
+    }
+
+    func renameOutputSetup(_ from: String, to: String) {
+        changeSetups { native, route in try native.renameOutputSetup(route: route.id, from: from, to: to) }
+    }
+
+    func forgetOutputSetup(_ name: String) {
+        changeSetups { native, route in try native.forgetOutputSetup(route: route.id, name: name) }
+    }
+
+    func chooseOutputSetup(_ name: String?) {
+        changeSetups { native, route in try native.chooseOutputSetup(route: route.id, name: name) }
+    }
+
+    private func changeSetups(_ change: @escaping @Sendable (MobilePlayer, OutputRoute) throws -> OutputSetupsHeld) {
+        guard let route else { return }
+        request({ native in try change(native, route) }) { [self] setups in
+            outputSetups = setups
+            followRoute()
+        }
     }
 
     var equaliserBound: Bool {
@@ -1694,17 +1738,20 @@ final class Library {
         guard native != nil else { return }
         let store = preferencesStore
         let chosen = route
-        let current = preferences?.equaliser
         request({ native in
-            let curve = store.read(for: chosen).equaliser
-            guard curve != current else { return nil as PlaybackPreferences? }
-            var next = native.playbackPreferences()
-            next.equaliser = curve
-            try native.configurePlayback(preferences: next)
-            store.write(next, for: chosen)
-            return next
-        }) { [self] next in
+            let worn = try native.wornOutputSetup(route: chosen?.id, standard: store.read(for: chosen))
+            let setups = try Self.setups(of: chosen, in: native)
+            guard worn.preferences != native.playbackPreferences() else { return (nil as PlaybackPreferences?, worn, setups) }
+            try native.configurePlayback(preferences: worn.preferences)
+            return (worn.preferences, worn, setups)
+        }) { [self] read in
+            let (next, worn, setups) = read
             if let next { preferences = next }
+            outputSetups = setups
+            if roomWorn != worn.roomCorrection {
+                roomWorn = worn.roomCorrection
+                features.room.wear(worn.roomCorrection)
+            }
         }
     }
 

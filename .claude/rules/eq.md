@@ -1059,6 +1059,72 @@ The stereo image, apart from the transducer: both are stereo-only, off by defaul
   `a_fallback_bound_to_a_profile_that_is_gone_plays_flat_and_not_unbound`,
   `a_device_bound_to_a_profile_that_is_not_kept_is_told_to_the_engine_flat_beside_the_fallback`).
 
+## Setups of one output
+
+A listener with headphones and speakers on one DAC keeps several named setups for that output and
+switches between them; each holds its own equaliser binding (and so its curve's preamp), room
+correction (the response and the speaker pair it is read at) and crossfeed, resampler quality,
+filter phase, dither and noise shaping, lossy restoration and volume levelling (ReplayGain's mode,
+the preamp and the untagged level). What is not in one (the switch, bit-perfect, the buffer, DSD,
+the device's volume) stays the output's or the whole program's. There is no channel layout or
+downmix setting anywhere (the plan remixes on its own), so a setup holds none.
+
+- **The vocabulary is core's and the engine's.** `resonate_core::Setups<S>` is the named setups of
+  one output and the one chosen (`None`, the standard settings, until one is): a `SetupName`
+  (trimmed, never blank, at most `LONGEST_SETUP_NAME` letters, no control character) is unique
+  ignoring case (`SetupNameTaken`), an output keeps at most `SETUPS_AT_MOST` (16,
+  `TooManySetups`), a rename keeps the choice and forgetting the chosen one chooses the standard
+  settings. The engine's `Setup<E>` is a `Processing` (the eight values a setup sets on the engine),
+  an equaliser binding `E` and a `Room`; `OutputSetups<E>` maps an output's `NodeName` to its
+  `Setups`, and `owner_of` reads a sink's setups under its name or, failing that, an alias holding
+  some, as `Equalisation::for_sink` does.
+- **A switch sends the commands that exist, for what moved and nothing else**:
+  `Processing::commands_from(standing)` answers `SetQuality`, `SetFilterPhase`, `SetRestoration`,
+  `SetCrossfeed`, `SetDither`, `SetNoiseShaping`, `SetReplayGain` and `SetLevelling`, each only where
+  the value differs, so each follows its own rule (`realtime.md`, `audio.md`: a rebind where the
+  plan moves, a re-level, a plan alone); the room is a `SetConvolution` of the response read at its
+  speakers, and the curve is the whole `SetEqualisation` the engine already resolves per sink
+  (`a_setup_switched_to_sends_the_command_of_every_setting_it_moves_and_no_other`).
+- **`config.toml`: `[output-setups."<node.name>"]`** holds `chosen` and a `setups` table of named
+  tables, each taking the keys the standard settings take (`equaliser-profile` for its binding,
+  `""` for none; `quality`, `filter-phase`, `dither`, `noise-shaping`, `restore-lossy`, `crossfeed`,
+  `replay-gain`, `replay-gain-preamp`, `replay-gain-untagged`, `convolution`, `""` for none;
+  `speaker-angle`, `speaker-elevation`, `head-yaw`), read by the reader of those keys
+  (`SETUP_KEYS`). A key missing reads as the standard settings', a value that will not read is warned
+  and left at the standard's, a key a setup does not hold is passed over, a `chosen` naming none is
+  dropped. **A file without the table reads as it did and plays as it did**: every output plays the
+  standard settings, the top-level keys and `[equaliser-for]`
+  (`a_file_written_before_setups_reads_as_it_did_and_plays_the_standard_setup`,
+  `a_setup_naming_only_some_values_takes_the_rest_from_the_standard_setup`). The pane writes a
+  device's whole table at once (`Setting::OutputSetupsFor`, `Editing::put_in_table`), every key
+  spelled, and an output whose last setup goes loses its table
+  (`setups_the_pane_keeps_for_a_device_read_back_as_they_were_kept`).
+- **Bindings in force are the file's with each chosen setup's laid over them**:
+  `Config::bindings_in_force` (the binary's `resolved_in`) and `SetupsHeld::bindings_in_force` (the
+  window's) bind each output with a setup chosen to that setup's binding, so the engine resolves the
+  setup's curve as it resolves any; the fallback is never a setup's. At start `engine_config` wears
+  the chosen setup of the device named (`--sink` or `sink`), a flag still outranking it; a device
+  reached by following the system default is worn by the window once it is known.
+- **The window follows a zone's output** (`views/root/wearing.rs`): `wear_the_setup_of` runs as a
+  zone's state moves (`Moved::More`), and where the output in use (`sink_in_use`, its owner) or its
+  chosen setup differs from what the zone last wore (`SetupsHeld::worn_by`; a zone not yet seen
+  wore what its engine was started with) it sends `commands_from` against the zone's published
+  settings, the room where it differs (read off the window's thread) and the curves, and shows the
+  worn room in the pane. **A setting changed while a named setup is chosen is kept in it**:
+  `store_for` and `forget` pass every setting through `SetupsHeld::stored` and `forgotten`, which
+  write a setup-held key (and an `EqualiserFor` of an output with a setup chosen) into that setup and
+  leave the standard settings as they were
+  (`a_setting_changed_while_a_named_setup_is_chosen_is_kept_in_it_and_the_standard_is_left_alone`).
+  A new setup is what the output plays now, named and chosen; a binding to the device's own curve is
+  copied to a kept profile named for the setup (`EqualiserModel::kept_apart`), so each setup's curve
+  is its own (`a_second_setup_kept_for_a_device_is_chosen_and_worn_and_the_standard_one_is_kept_apart`).
+- **The terminal's `eq` binds the standard settings** (`[equaliser-for]`), and `play` wears only
+  the setup of a device it names.
+- **The phones keep theirs in the catalog**, per output route (`mobile.md`'s *Setups of an output*):
+  a setup there holds the curve, ReplayGain's mode, quality, phase, restoration, crossfeed and
+  whether room correction is on; the phones have no dither or levelling setting, and one room
+  response is kept for the phone.
+
 ## The formats
 
 - **Profiles are files, not rows**: `$XDG_DATA_HOME/resonate/equaliser/<name>.txt`, EqualizerAPO

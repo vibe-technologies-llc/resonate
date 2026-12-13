@@ -29,6 +29,7 @@ mod told;
 mod typed_ahead;
 mod typing_ahead;
 mod wayback;
+mod wearing;
 
 use std::{
     cell::Cell,

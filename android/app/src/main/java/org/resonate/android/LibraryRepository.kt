@@ -37,6 +37,7 @@ import org.resonate.android.nativecore.Documents
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.OutputDevice
 import org.resonate.android.nativecore.OutputFormat
+import org.resonate.android.nativecore.OutputSetupsHeld
 import org.resonate.android.nativecore.PlaybackPreferences
 import org.resonate.android.nativecore.PlayerWatch
 import org.resonate.android.nativecore.Snapshot
@@ -48,6 +49,7 @@ import org.resonate.android.nativecore.audioExtensions
 import org.resonate.android.nativecore.defaultTrackFilter
 import org.resonate.android.nativecore.documentNotFound
 import org.resonate.android.nativecore.documentRefused
+import org.resonate.android.nativecore.standardBesideASetup
 import org.resonate.android.ui.Playback
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.trimPictureMemory
@@ -101,6 +103,8 @@ class ResonateApplication : Application() {
         }
     }
 }
+
+val NO_SETUPS = OutputSetupsHeld(emptyList(), null)
 
 data class QueueRead(val first: Int, val total: Int, val tracks: List<Track>) {
     companion object {
@@ -161,6 +165,8 @@ class LibraryRepository(private val context: Context) {
     private val mutableRoute = MutableStateFlow<OutputRoute?>(null)
     private val mutableFollowsSongRate = MutableStateFlow(false)
     private val mutableBoundRoutes = MutableStateFlow<List<OutputRoute>>(emptyList())
+    private val mutableOutputSetups = MutableStateFlow(NO_SETUPS)
+    private val mutableRoomWorn = MutableStateFlow<Boolean?>(null)
     private val mutableFavourites = MutableSharedFlow<Favourited>(extraBufferCapacity = 64)
     val favourites: SharedFlow<Favourited> = mutableFavourites.asSharedFlow()
     val tracks = mutableTracks.asStateFlow()
@@ -174,6 +180,8 @@ class LibraryRepository(private val context: Context) {
     val route = mutableRoute.asStateFlow()
     val followsSongRate = mutableFollowsSongRate.asStateFlow()
     val boundRoutes = mutableBoundRoutes.asStateFlow()
+    val outputSetups = mutableOutputSetups.asStateFlow()
+    val roomWorn = mutableRoomWorn.asStateFlow()
     private var started = false
     private var owners = 0
 
@@ -364,9 +372,11 @@ class LibraryRepository(private val context: Context) {
                 native.setFollowSongRate(mutableFollowsSongRate.value)
                 mutableRoute.value = features.routeInUse()
                 mutableBoundRoutes.value = store.boundRoutes()
-                val preferences = store.read(mutableRoute.value)
-                native.configurePlayback(preferences)
-                mutablePreferences.value = preferences
+                val worn = native.wornOutputSetup(mutableRoute.value?.id, store.read(mutableRoute.value))
+                native.configurePlayback(worn.preferences)
+                mutablePreferences.value = worn.preferences
+                mutableOutputSetups.value = setupsOf(native, mutableRoute.value)
+                mutableRoomWorn.value = worn.roomCorrection
                 features.initialize(native)
                 native.watchPlayer(
                     object : PlayerWatch {
@@ -616,9 +626,47 @@ class LibraryRepository(private val context: Context) {
             val next = change(native.playbackPreferences())
             native.configurePlayback(next)
             mutablePreferences.value = next
-            preferencesStore().write(next, mutableRoute.value)
+            keep(native, next)
         }
     }
+
+    private fun keep(native: MobilePlayer, preferences: PlaybackPreferences) {
+        val route = mutableRoute.value
+        val store = preferencesStore()
+        if (native.keepInOutputSetup(route?.id, preferences, null))
+            store.write(standardBesideASetup(preferences, store.read(route)), route)
+        else store.write(preferences, route)
+    }
+
+    fun roomKeptInSetup(native: MobilePlayer, on: Boolean): Boolean =
+        native.keepInOutputSetup(mutableRoute.value?.id, native.playbackPreferences(), on)
+
+    fun saveOutputSetup(name: String, roomCorrection: Boolean) = changeSetups { native, route ->
+        native.saveOutputSetup(route.id, name, roomCorrection)
+    }
+
+    fun renameOutputSetup(from: String, to: String) = changeSetups { native, route ->
+        native.renameOutputSetup(route.id, from, to)
+    }
+
+    fun forgetOutputSetup(name: String) = changeSetups { native, route ->
+        native.forgetOutputSetup(route.id, name)
+    }
+
+    fun chooseOutputSetup(name: String?) = changeSetups { native, route ->
+        native.chooseOutputSetup(route.id, name)
+    }
+
+    private fun changeSetups(change: (MobilePlayer, OutputRoute) -> OutputSetupsHeld) {
+        request { native ->
+            val route = mutableRoute.value ?: return@request
+            mutableOutputSetups.value = change(native, route)
+            followRoute(native)
+        }
+    }
+
+    private fun setupsOf(native: MobilePlayer, route: OutputRoute?): OutputSetupsHeld =
+        route?.let { native.outputSetups(it.id) } ?: NO_SETUPS
 
     fun outputRouteChanged(now: OutputRoute?) {
         request { native ->
@@ -666,12 +714,13 @@ class LibraryRepository(private val context: Context) {
     }
 
     private fun followRoute(native: MobilePlayer) {
-        val curve = preferencesStore().read(mutableRoute.value).equaliser
-        val current = native.playbackPreferences()
-        if (curve == current.equaliser) return
-        val next = current.copy(equaliser = curve)
-        native.configurePlayback(next)
-        mutablePreferences.value = next
+        val route = mutableRoute.value
+        val worn = native.wornOutputSetup(route?.id, preferencesStore().read(route))
+        mutableOutputSetups.value = setupsOf(native, route)
+        mutableRoomWorn.value = worn.roomCorrection
+        if (worn.preferences == native.playbackPreferences()) return
+        native.configurePlayback(worn.preferences)
+        mutablePreferences.value = worn.preferences
     }
 
     private fun preferencesStore() =
