@@ -1,34 +1,35 @@
-ask-again = Appuyez encore une fois sur pour retirer chaque clé du fichier de configuration. Les dossiers musicaux et les fichiers eux-mêmes sont laissés seuls.
-put-back = Tout est de retour à ce que cette construction a été faite avec.
-this-build = Les visages sont ceux trouvés sur cette machine lorsque la fenêtre s’est ouverte, et la référence est ce que les recherches atteignent cette course.
-places = Le fichier de paramètres est celui --config nommé, ou l’habituel où il n’a nommé aucun; le catalogue est la bibliothèque chaque panneau lit. Ni d’ici.
-updates = Interrogé au plus une fois par jour pendant que la fenêtre est ouverte, du dépôt de ce build a été libéré de. La question nomme cette build et sa version, rien sur vous, et rien n’est demandé pendant que Online est désactivé.
-nowhere-to-ask = Ce build ne nomme aucun dépôt qu’il a été libéré, ou a été construit sans les parties en ligne, de sorte qu’il ne demande jamais.
-start-again = Mettre chaque réglage sur cette page et les autres retour à ce que cette construction commence par. La première presse l’arme et la seconde réinitialise; les dossiers de musique, le catalogue et les fichiers sont laissés seuls.
+ask-again = Appuyez de nouveau pour retirer chaque clé du fichier de paramètres. Les dossiers de musique et les fichiers eux-mêmes ne sont pas touchés.
+put-back = Tout est revenu aux valeurs d’origine de cette version.
+this-build = Les polices sont celles trouvées sur cette machine à l’ouverture de la fenêtre, et la référence est ce que les recherches interrogent pendant cette session.
+places = Le fichier de paramètres est celui que nomme --config, ou le fichier habituel s’il n’en nomme aucun ; le catalogue est la bibliothèque que lit chaque volet. Aucun des deux ne se déplace d’ici.
+updates = Vérifié au plus une fois par jour tant que la fenêtre est ouverte, auprès du dépôt d’où provient cette version. La requête indique cette version et son numéro, rien sur vous, et rien n’est demandé tant que le mode en ligne est désactivé.
+nowhere-to-ask = Cette version n’indique aucun dépôt d’origine, ou a été compilée sans les fonctions en ligne : elle ne vérifie donc jamais.
+start-again = Remet chaque réglage de cette page et des autres aux valeurs d’origine de cette version. Le premier appui l’arme et le second réinitialise ; les dossiers de musique, le catalogue et les fichiers ne sont pas touchés.
 version = Version
-body-face = Visage du corps
+body-face = Police du texte
 codes = Codes
-sinks = Éviers
-sinks-advertised = { $count ->
-    [0] aucune dans le graphique
-   *[other] { $count } annoncés
-}
+sinks = Sorties
+sinks-advertised =
+    { $count ->
+        [0] aucune dans le graphe
+       *[other] { $count } annoncées
+    }
 reference = Référence
-musicbrainz-the-cover-art-archive-commons = MusicBrainz, les Archives d’art de couverture, Commons, Apple Music, Deezer, LRCLIB et Better Lyrics
-none-this-run-the-feature-is = aucun de ces lancers — la fonctionnalité est hors de cette construction, ou il a commencé hors ligne
+musicbrainz-the-cover-art-archive-commons = MusicBrainz, le Cover Art Archive, Commons, Apple Music, Deezer, LRCLIB et Better Lyrics
+none-this-run-the-feature-is = aucune pendant cette session — la fonction est absente de cette version, ou elle a démarré hors ligne
 check-for-updates = Vérifier les mises à jour
-tell-me-when-a-newer-release = Dites-moi quand une nouvelle version est sortie.
-off-nothing-is-asked = Rien n’est demandé.
+tell-me-when-a-newer-release = Me prévenir quand une nouvelle version sort
+off-nothing-is-asked = Désactivé, rien n’est demandé
 open-the-release = Ouvrir la version
-dismiss = Rejet
-settings = Réglages
+dismiss = Ignorer
+settings = Paramètres
 catalog = Catalogue
-every-setting = Chaque réglage
+every-setting = Tous les réglages
 press-again-to-reset-everything = Appuyez à nouveau pour tout réinitialiser
-reset-everything = Réinitialisez tout
+reset-everything = Tout réinitialiser
 newer-is-out = Resonate { $version } est sorti
-this-build-is = Cette construction est { $version }.
-newer-is-out-toast = Resonate { $version } est dehors · Paramètres, A propos a-t-il
-welcome-tour = Visite d’accueil
-welcome-tour-about = La visite qui ouvre le premier lancement : l’apparence, votre musique, vos comptes et comment tout fonctionne.
-show-the-welcome-tour = Montrer la visite
+this-build-is = Cette version est la { $version }.
+newer-is-out-toast = Resonate { $version } est sorti · voir Paramètres, À propos
+welcome-tour = Visite guidée
+welcome-tour-about = La visite qui s’ouvre au premier lancement : l’apparence, votre musique, vos comptes et le fonctionnement de l’ensemble.
+show-the-welcome-tour = Afficher la visite

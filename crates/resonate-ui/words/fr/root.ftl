@@ -1,43 +1,43 @@
-setting-unsaved = Impossible d’écrire dans le fichier de configuration
-setting-writer-stopped = Impossible d’enregistrer ce réglage. Le service d’écriture s’est arrêté.
+setting-unsaved = Impossible d’enregistrer ce réglage — le fichier de paramètres n’a pas pu être écrit
+setting-writer-stopped = Impossible d’enregistrer ce réglage — le processus qui écrit les paramètres s’est arrêté
 search-placeholder = Rechercher un titre, un artiste ou un album
 cut = Couper
 copy = Copier
 paste = Coller
-select-all = Sélectionner tout
-search-hint = La recherche porte sur les titres, artistes et albums. Tous les termes doivent correspondre. Séparez deux variantes par « or » ou précédez un terme de « - » pour l’exclure. Utilisez title:, artist: et album: pour limiter la recherche. Les filtres year:1970-1979, added:<30d, length:>5m, rate:>=96k, depth:24, codec:flac et is:lossless, lossy, mono, stereo, multichannel ou hires décrivent le fichier. plays:>5 compte toutes les écoutes et plays:>5@30d les limite à cette période. bpm:120..130, key:Am ou key:8A et energy:>=7 filtrent selon ce qu’une étude a mesuré, et key:~8A ou bpm:~124 retiennent aussi les tonalités et les tempos qui s’enchaînent avec. Tout terme non reconnu est recherché tel quel.
+select-all = Tout sélectionner
+search-hint = La recherche porte sur les titres, artistes et albums. Tous les termes doivent correspondre. Séparez deux variantes par « or » ou précédez un terme de « - » pour l’exclure. Utilisez title:, artist: et album: pour limiter la recherche. Les filtres year:1970-1979, added:<30d, length:>5m, rate:>=96k, depth:24, codec:flac et is:lossless, lossy, mono, stereo, multichannel ou hires décrivent le fichier. plays:>5 compte toutes les écoutes et plays:>5@30d les limite à cette période. bpm:120..130, key:Am ou key:8A et energy:>=7 filtrent selon ce qu’une analyse a mesuré, et key:~8A ou bpm:~124 retiennent aussi les tonalités et les tempos qui s’enchaînent avec. Tout terme non reconnu est recherché tel quel.
 search-region = Rechercher
 jumped-to = Aller à
-jumped-nowhere = Pas de correspondance
+jumped-nowhere = Aucune correspondance
 sidebar = Bibliothèque
-pinned-hint = Ouvrir cette liste de lecture épinglée
+pinned-hint = Ouvrir cette playlist épinglée
 downloads-panel-label = Téléchargements
-magnified-label = Couverture
-enriching-label = Recherche de métadonnées…
-enriching-hint = La référence est interrogée sur la bibliothèque; ouvre les paramètres en ligne
-show-downloads-hint = Montrez les chansons demandées et comment chacune d’entre elles se met en route
-hide-downloads-hint = Cacher les chansons demandées
-dismiss-download-hint = Enlevez cette chanson de la liste
-clear-downloads-hint = Enlevez chaque chanson finie de la liste
-ask-again-hint = Demandez encore aux fournisseurs cette chanson
-cancel-download-hint = Arrêtez de télécharger cette chanson
-keeping-songs = Téléchargements en cours
-stop-keeping-hint = Arrêtez de garder des chansons; le reste reste reste en attente pour la prochaine fois
-play-download-hint = Jouez cette chanson
-open-download-hint = Ouvrez l’album sur cette chanson
-delete-the-track-hint = Déplacez le fichier dans la poubelle et retirez la chanson de la bibliothèque
-moved-to-the-trash = Les écoutes restent dans vos statistiques.
-a-cut-goes-whole = Il est coupé à partir d’un fichier contenant d’autres pistes aussi, donc tout le fichier va à la poubelle, et chaque piste coupée à partir de lui.
-name-placeholder = Nommer la liste de lecture, puis appuyez sur Entrée
-acoustid-placeholder = Une touche client AcoustID, puis appuyez sur Entrée
+magnified-label = Pochette
+enriching-label = Enrichissement…
+enriching-hint = La bibliothèque est en cours d’enrichissement ; ouvre les paramètres En ligne
+show-downloads-hint = Afficher les morceaux demandés et l’avancement de chacun
+hide-downloads-hint = Masquer les morceaux demandés
+dismiss-download-hint = Retirer ce morceau de la liste
+clear-downloads-hint = Retirer de la liste chaque morceau terminé
+ask-again-hint = Redemander ce morceau aux fournisseurs
+cancel-download-hint = Arrêter le téléchargement de ce morceau
+keeping-songs = Conservation des morceaux
+stop-keeping-hint = Arrêter de conserver les morceaux ; le reste reste en attente pour la prochaine fois
+play-download-hint = Lire ce morceau
+open-download-hint = Ouvrir l’album de ce morceau
+delete-the-track-hint = Mettre le fichier à la corbeille et retirer le morceau de la bibliothèque
+moved-to-the-trash = Ses écoutes restent dans vos statistiques.
+a-cut-goes-whole = Il est découpé dans un fichier qui contient aussi d’autres pistes : le fichier entier part à la corbeille, avec chaque piste qui en est découpée.
+name-placeholder = Le nom de la playlist, puis appuyez sur Entrée
+acoustid-placeholder = Une clé client AcoustID, puis appuyez sur Entrée
 replication-token-placeholder = Un jeton d’accès MetaBrainz, puis appuyez sur Entrée
 audd-placeholder = Un jeton API AudD, puis appuyez sur Entrée
-listenbrainz-placeholder = Un jeton ListenBrainz utilisateur, puis appuyez sur Entrée
+listenbrainz-placeholder = Un jeton utilisateur ListenBrainz, puis appuyez sur Entrée
 discord-app-placeholder = L’identifiant de votre application Discord, puis appuyez sur Entrée
-discord-icon-placeholder = Une clé d’actif ou une adresse d’image, puis appuyez sur Entrée
-figure-placeholder = Un numéro, puis appuyez sur Entrée
+discord-icon-placeholder = Une clé de ressource ou une adresse d’image, puis appuyez sur Entrée
+figure-placeholder = Un nombre, puis appuyez sur Entrée
 looking-placeholder = Quel casque, puis appuyez sur Entrée
-organising-placeholder = Comment les fichiers sont déposés, puis appuyez sur Entrée
+organising-placeholder = Le modèle de rangement des fichiers, puis appuyez sur Entrée
 typed-root-placeholder = Ou tapez un dossier, puis appuyez sur Entrée
 section-library = Bibliothèque
 section-collection = Collection
@@ -48,88 +48,92 @@ pane-tracks = Pistes
 pane-statistics = Statistiques
 pane-listening-party = Écoute collective
 pane-queue = File d’attente
-pane-playlists = Listes de lecture
+pane-playlists = Playlists
 pane-favourites = Favoris
 pane-suggestions = Suggestions
-pane-missing = Manque
+pane-missing = Manquants
 pane-services = Services
 pane-lyrics = Paroles
 pane-inspector = Inspecteur
 pane-visualiser = Visualiseur
 pane-analysis = Analyse
-pane-settings = Réglages
-token-unknown = ListenBrainz ne sait pas que jeton, donc rien ne sera envoyé sous elle
-token-unchecked = ListenBrainz ne pouvait être demandé s’il connaissait le jeton
-seconds-from-0-to-600 = Deuxièmes, de 0 à 600
-read-that-playlist = lire cette liste de lecture
-read-those-playlists = lire ces listes de lecture
-acoustid-key-cleared = Rien n’est reconnu dès le prochain départ
-acoustid-key-taken = La clé est utilisée dès le prochain départ
+pane-settings = Paramètres
+token-unknown = ListenBrainz ne connaît pas ce jeton : rien ne sera envoyé avec
+token-unchecked = Impossible de demander à ListenBrainz s’il connaît le jeton
+seconds-from-0-to-600 = Secondes, de 0 à 600
+read-that-playlist = lire cette playlist
+read-those-playlists = lire ces playlists
+acoustid-key-cleared = Plus rien n’est identifié à partir du prochain démarrage
+acoustid-key-taken = La clé est utilisée à partir du prochain démarrage
 replication-token-cleared = La copie de MusicBrainz ne suit plus les modifications de MusicBrainz
-replication-token-taken = La copie de MusicBrainz suit les modifications de MusicBrainz de sa prochaine construction
-audd-token-cleared = AudD n’est pas demandé dès le prochain départ
-audd-token-taken = Le jeton est utilisé dès le prochain départ
-listens-not-sent = Rien entendu n’est envoyé à ListenBrainz dorénavant
-listens-sent = Ce qui est entendu à partir de maintenant est envoyé à ListenBrainz
+replication-token-taken = La copie de MusicBrainz suit les modifications de MusicBrainz à partir de sa prochaine construction
+audd-token-cleared = AudD n’est plus interrogé à partir du prochain démarrage
+audd-token-taken = Le jeton est utilisé à partir du prochain démarrage
+listens-not-sent = Plus aucune écoute n’est envoyée à ListenBrainz désormais
+listens-sent = Les écoutes sont désormais envoyées à ListenBrainz
 read-that-listing = lire cette liste
 read-the-library = lire la bibliothèque
 read-that-suggestion = lire cette suggestion
 read-those-tracks = lire ces pistes
 read-that-album = lire cet album
 downloads = Téléchargements
-clear-finished = Effacer terminé
-play-that-song = jouer cette chanson
+clear-finished = Effacer les terminés
+play-that-song = lire ce morceau
 cancel = Annuler
 delete = Supprimer
-listen-hint = Écoutez une chanson sur le bureau ou un microphone — { $keys }
+listen-hint = Identifier un morceau joué sur le bureau ou capté par un microphone — { $keys }
 keyboard-shortcuts-hint = Raccourcis clavier — { $keys }
 command-palette-hint = Palette de commandes — { $keys }
 clear-search-hint = Effacer la recherche — { $keys }
-keep-the-track-hint = Gardez la chanson — { $keys }
-about-albums = Chaque album que la bibliothèque a scanné
-about-artists = Chaque artiste la bibliothèque a scanné
-about-tracks = Chaque piste que la bibliothèque a scannée
-about-statistics = Combien a été joué, et ce qui est le plus
-about-party = Écoute la même chanson au même moment que tes amis.
-about-queue = Qu’est-ce qui est en attente, dans l’ordre où il jouera
-about-playlists = Listes que vous avez enregistrées, et ce qui y est
-about-favourites = Les artistes, les albums et les morceaux que vous avez joués
-about-suggestions = Liste les offres de catalogue pour faire de ce qu’il détient
-about-missing = Ce que les versions sont à court de, et ce que les artistes ont mis en évidence que la bibliothèque ne tient pas
-about-server = Ce que les services que vous avez mis en place tiennent, pour naviguer et pour jouer ou garder
-about-lyrics = Les mots sur la piste de jeu, où une source les a
-about-inspector = Qu’est-ce que le fichier de lecture, et ce qui atteint la sortie audio
+keep-the-track-hint = Conserver le morceau — { $keys }
+about-albums = Chaque album analysé par la bibliothèque
+about-artists = Chaque artiste analysé par la bibliothèque
+about-tracks = Chaque piste analysée par la bibliothèque
+about-statistics = Combien vous avez écouté, et quoi le plus
+about-party = Entendre le même morceau au même moment que vos amis
+about-queue = Ce qui est en file d’attente, dans l’ordre de lecture
+about-playlists = Les listes que vous avez enregistrées, et leur contenu
+about-favourites = Les artistes, albums et pistes que vous avez mis en favoris
+about-suggestions = Des listes que le catalogue propose à partir de ce qu’il contient
+about-missing = Ce qui manque aux parutions, et ce que les artistes ont sorti que la bibliothèque n’a pas
+about-server = Le contenu des services configurés, à parcourir et à lire ou conserver
+about-lyrics = Les paroles de la piste en cours, quand une source les a
+about-inspector = Ce qu’est le fichier en cours, et ce qui atteint la sortie
 about-visualiser = Le spectre et la forme d’onde de ce qui est entendu
-about-analysis = L’ensemble de la piste de lecture: sa forme d’onde, son spectre, si c’est le fichier sans perte qu’il prétend être et ce qu’est son audio
+about-analysis = Toute la piste en cours : sa forme d’onde, son spectre, si c’est bien le fichier sans perte qu’elle prétend être et ce qu’est son audio
 about-settings = Paramètres de sortie, de traitement et de bibliothèque
-token-held-by = Le jeton est { $user } sur ListenBrainz
-nothing-continued = Rien { $device } ne jouait dans cette bibliothèque
-delete-songs = { $count ->
-    [one] Supprimer cette chanson ?
-   *[other] Supprimer ces chansons ?
-}
-songs-moved-to-the-trash = { $count ->
-    [one] { $count } chanson est déplacée à la poubelle et sortie de la bibliothèque.
-   *[other] { $count } les chansons sont déplacées à la poubelle et retirées de la bibliothèque.
-}
-song-by-moved-to-the-trash = « { $title } » de { $artist } est déplacé dans la corbeille et retiré de la bibliothèque.
-song-moved-to-the-trash = « { $title } » est déplacé dans la corbeille et retiré de la bibliothèque.
+token-held-by = Le jeton appartient à { $user } sur ListenBrainz
+nothing-continued = Rien de ce que lisait { $device } n’est dans cette bibliothèque
+delete-songs =
+    { $count ->
+        [one] Supprimer ce morceau ?
+       *[other] Supprimer ces morceaux ?
+    }
+songs-moved-to-the-trash =
+    { $count ->
+        [one] { $count } morceau est mis à la corbeille et retiré de la bibliothèque.
+       *[other] { $count } morceaux sont mis à la corbeille et retirés de la bibliothèque.
+    }
+song-by-moved-to-the-trash = « { $title } » de { $artist } est mis à la corbeille et retiré de la bibliothèque.
+song-moved-to-the-trash = « { $title } » est mis à la corbeille et retiré de la bibliothèque.
 queued-and-playing = { $count ->
     [one] { $count } piste en attente et en lecture
    *[other] { $count } pistes en attente et en lecture
 }
-to-play-next = { $count ->
-    [one] { $count } piste à jouer suivante
-   *[other] { $count } pistes à jouer suivant
-}
+to-play-next =
+    { $count ->
+        [one] { $count } piste à lire ensuite
+       *[other] { $count } pistes à lire ensuite
+    }
 added-to-the-queue = { $count ->
     [one] { $count } piste ajoutée à la file d’attente
    *[other] { $count } pistes ajoutées à la file d’attente
 }
-measured-as-placeholder = mesurée
-delete-songs-from-every-device = { $count ->
-    [one] Supprimer cette chanson de chaque appareil ?
-   *[other] Supprimez ces chansons de chaque appareil ?
-}
-goes-from-every-device = Vos autres appareils qui laissent d’autres appareils supprimer des chansons déplacer leur copie à la poubelle aussi.
-told-when-sync-next-runs = La synchronisation est coupée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui laissent d’autres appareils supprimer des chansons mettront alors leur copie à la corbeille.
+measured-as-placeholder = mesuré
+delete-songs-from-every-device =
+    { $count ->
+        [one] Supprimer ce morceau de tous les appareils ?
+       *[other] Supprimer ces morceaux de tous les appareils ?
+    }
+goes-from-every-device = Ceux de vos autres appareils qui autorisent la suppression à distance mettent aussi leur copie à la corbeille.
+told-when-sync-next-runs = La synchronisation est désactivée : vos autres appareils seront prévenus à sa prochaine exécution, et ceux qui autorisent la suppression à distance mettront alors leur copie à la corbeille.

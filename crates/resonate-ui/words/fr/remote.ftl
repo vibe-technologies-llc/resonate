@@ -1,10 +1,10 @@
-expand = Étendre d’autres appareils
-collapse = Effacer d’autres dispositifs
-other-devices = Autres dispositifs
-playing = Jouer
-paused = Pausées
-previous-song = Chanson précédente
+expand = Déplier les autres appareils
+collapse = Replier les autres appareils
+other-devices = Autres appareils
+playing = Lecture
+paused = En pause
+previous-song = Morceau précédent
 pause = Pause
 play = Lire
-next-song = Chanson suivante
+next-song = Morceau suivant
 control-on = { $label } sur { $device } · { $zone }

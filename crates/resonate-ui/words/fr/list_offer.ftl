@@ -1,8 +1,8 @@
-asking = Joignez-vous à une playlist sur un autre serveur ?
-saying = Un lien demande à cet ordinateur de rejoindre une liste de lecture partagée conservée sur { $server }, un serveur autre que celui que vous utilisez, et de l’atteindre toutes les quelques minutes à partir de là.
-not-joining = Restez comme vous êtes
-join-hint = Atteindre ce serveur et rejoindre la liste de lecture partagée
+asking = Rejoindre une playlist sur un autre serveur ?
+saying = Un lien demande à cet ordinateur de rejoindre une playlist partagée hébergée sur { $server }, un autre serveur que le vôtre, et de le contacter régulièrement à partir de maintenant. Ne rejoignez que si vous faites confiance à l’expéditeur.
+not-joining = Ne rien changer
+join-hint = Contacter ce serveur et rejoindre la playlist partagée
 cancel = Annuler
-join = Joindre
-asking-from-a-program = Joignez-vous à une liste de lecture partagée ?
-saying-from-a-program = Un autre programme a demandé à cet ordinateur de rejoindre une liste de lecture partagée conservée sur { $server }, le serveur que vous utilisez, et de l’atteindre toutes les quelques minutes à partir de là. Ne rejoignez que si vous l’attendiez.
+join = Rejoindre
+asking-from-a-program = Rejoindre une playlist partagée ?
+saying-from-a-program = Un autre programme a demandé à cet ordinateur de rejoindre une playlist partagée hébergée sur { $server }, le serveur que vous utilisez, et de le contacter régulièrement à partir de maintenant. Ne rejoignez que si vous vous y attendiez.

@@ -1,5 +1,5 @@
 about = À propos de Resonate
-settings = Réglages…
+settings = Paramètres…
 services = Services
 hide = Masquer Resonate
 hide-others = Masquer les autres
@@ -33,4 +33,4 @@ window = Fenêtre
 minimise = Réduire
 zoom = Agrandir
 close = Fermer
-welcome-tour = Visite d’accueil
+welcome-tour = Visite guidée

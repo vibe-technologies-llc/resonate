@@ -1,9 +1,9 @@
-asking = Joignez-vous à cette soirée d’écoute ?
+asking = Rejoindre cette écoute collective ?
 this-computer = cet ordinateur
 the-zone = la zone { $zone }
-saying = Un lien demande { $named } d’arrêter ce qu’il joue et de suivre la fête de quelqu’un à la place.
-not-joining = Restez comme vous êtes
-join-hint = Arrêtez ce qui joue et suivez la fête à la place
-could-not-join = Ce parti n’a pas pu être rejoint
+saying = Un lien demande à { $named } d’arrêter ce qui est en cours et de suivre l’écoute collective de quelqu’un d’autre. Ne rejoignez que si vous avez été invité.
+not-joining = Ne rien changer
+join-hint = Arrêter ce qui est en cours et suivre l’écoute collective
+could-not-join = Impossible de rejoindre cette écoute collective
 cancel = Annuler
-join = Joindre
+join = Rejoindre
