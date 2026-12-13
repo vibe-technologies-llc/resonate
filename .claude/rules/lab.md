@@ -37,7 +37,10 @@ same data.
   with its album: `file()` (`Artist/Album/Title.wav`, so a front end that names a song by its file
   stem says its title) and `key()` (`album/song.wav`, the phones' document key). A song's `Body`
   is `Sound` or `Vanishes`, the `errors` scene's song that reads while the catalog is built and is
-  gone when played.
+  gone when played. That scene rests paused on it, so the one failure told is the queue's refused
+  resumption ("That song couldn't be opened"): a playing queue would be told twice, the refused
+  resumption and then the failed play, and a phone's snapshot takes whichever it is polled at, so
+  the export would race.
 - **The songs are synthesised, never stored.** `Scene::files` answers a `Files`, a
   `MediaProvider` under the source and locations the caller names, each song a WAVE built on the
   read: its header with an ID3v2.4 tag in an `id3 ` chunk (title, artists, album, number, year,

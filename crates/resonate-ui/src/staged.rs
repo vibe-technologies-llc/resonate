@@ -597,18 +597,20 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_errors_scene_says_its_song_could_not_be_found(cx: &mut TestAppContext) {
+    fn the_errors_scene_says_its_song_could_not_be_opened(cx: &mut TestAppContext) {
         let (mut driven, staged) = Driven::staged(cx, SceneName::Errors);
-        let gone = staged
-            .scene()
-            .playing()
-            .expect("a song queued")
-            .song
-            .title
-            .clone();
-        let said = words::toast::not_found(gone.as_str());
+        let gone = staged.scene().playing().expect("a song queued");
 
-        driven.until_said(|heard| heard == said);
+        assert!(matches!(gone.song.body, resonate_lab::Body::Vanishes));
+        assert!(
+            !staged
+                .scene()
+                .queue
+                .as_ref()
+                .is_some_and(|queue| queue.playing)
+        );
+
+        driven.until_said(|heard| heard == words::toast::could_not_open());
     }
 
     #[gpui::test]

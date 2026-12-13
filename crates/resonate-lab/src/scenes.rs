@@ -288,7 +288,7 @@ fn errors() -> Scene {
         album_rows(0, SONGS_IN_A_SMALL_ALBUM),
         0,
         Duration::ZERO,
-        true,
+        false,
     );
 
     english(SceneName::Errors, albums, queue)

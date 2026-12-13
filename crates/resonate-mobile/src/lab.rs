@@ -438,8 +438,13 @@ mod tests {
     #[test]
     fn the_errors_scene_tells_of_the_song_that_vanished() {
         let stage = staged_for_a_test(SceneName::Errors);
+        let told = crate::failure::would_not_do(
+            resonate_engine::CommandKind::Resume,
+            resonate_engine::Cause::Unreadable,
+        );
 
-        assert!(stage.at_rest().failure.is_some());
+        assert_eq!(stage.at_rest().failure, Some(told));
+        assert_eq!(stage.player.snapshot().expect("a snapshot").failure, None);
     }
 
     #[test]
