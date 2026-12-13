@@ -928,7 +928,18 @@ every route change (a pair of headphones at the same rate included), not from th
   the block's foot, against the scrubber, so the held room falls between the cover and the words;
   held at the top, a song shorter than the tallest left a gap above the bar and the heart floated
   in the middle of the block.
-  **The quality line holds the last output rate** (`QualityLine.lastOutput`) while the engine reads
+  **The quality line is the signal path once one is open** (`QualityLine`, `Library.signalPath`,
+  `mobile.md`'s *The signal path*): the source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz
+  · 16-bit · Bit-perfect*) beside the route's symbol (`SignalWords.symbol`), spoken with the route
+  (`SignalWords.described`), a button opening `SignalPathSheet` (*Source*, *Processing* in the
+  chain's order with what a resample, remix or dither went from and to, *Output*: the route's name,
+  the negotiated format and the mode with a sentence of what it means), which reads the library so
+  it moves while open. The words are `ResonateLogic`'s `SignalWords` over the `signal.*` strings
+  (`SignalWordsTests`). The route is described to the boundary by `NowPlaying.report` with every
+  route reading (`RouteReading.described`: the first output, device 0, its `RouteKind` from the port
+  type, `RouteReading.kind`), so a pair of headphones, a USB DAC, AirPlay or Bluetooth taken up
+  names itself on the next snapshot.
+  **Before a path is open the quality line holds the last output rate** (`QualityLine.lastOutput`) while the engine reads
   none: between songs there is no stream until the next row binds, and the line lost its *Output*
   part, drew unshrunk and shrank back once the rate returned. The backdrop keeps its own 1.2 s palette crossfade. Under Reduce
   Motion the song swaps at once.

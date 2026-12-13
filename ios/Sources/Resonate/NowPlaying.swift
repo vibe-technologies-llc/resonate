@@ -249,7 +249,11 @@ final class NowPlaying {
         let rate = UInt32(reading.sampleRate.rounded())
         let latency = reading.latencyMs
         reportedRate = rate
-        library.request { try $0.outputRouteChanged(rate: rate, latencyMs: latency, rebind: rebind) }
+        let described = reading.described
+        library.request { player in
+            player.describeOutputDevices(devices: described)
+            try player.outputRouteChanged(rate: rate, latencyMs: latency, rebind: rebind)
+        }
     }
 
     private func interrupted(_ type: AVAudioSession.InterruptionType?, _ options: AVAudioSession.InterruptionOptions?) {

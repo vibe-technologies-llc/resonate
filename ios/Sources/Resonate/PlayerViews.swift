@@ -997,24 +997,34 @@ struct QualityLine: View {
     @Environment(Library.self) private var library
     let track: Track?
     @State private var lastOutput: UInt32 = 0
+    @State private var tracing = false
 
     var body: some View {
         let reading = library.clock.outputRate
         let output = reading > 0 ? reading : lastOutput
-        let line = Self.line(track, output: output)
-        if !line.trimmingCharacters(in: .whitespaces).isEmpty {
-            Text(line)
-                .font(.caption2.weight(.semibold))
-                .nowPlayingInk()
-                .titleLines()
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(.quaternary, in: .capsule)
-                .onChange(of: reading, initial: true) { _, now in
-                    if now > 0 { lastOutput = now }
-                }
+        if let path = library.signalPath {
+            Button {
+                tracing = true
+            } label: {
+                Label(SignalWords.compact(path), systemImage: SignalWords.symbol(path.route))
+                    .labelStyle(.titleAndIcon)
+                    .qualityCapsule()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(SignalWords.described(path))
+            .accessibilityHint("signal.open")
+            .sheet(isPresented: $tracing) {
+                SignalPathSheet().sheetSized().presentationDetents([.medium, .large])
+            }
+        } else {
+            let line = Self.line(track, output: output)
+            if !line.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(line)
+                    .qualityCapsule()
+                    .onChange(of: reading, initial: true) { _, now in
+                        if now > 0 { lastOutput = now }
+                    }
+            }
         }
     }
 
@@ -1029,6 +1039,26 @@ struct QualityLine: View {
 
     private static func kilohertz(_ rate: UInt32) -> String {
         said("player.quality.rate", String(format: "%g", Double(rate) / 1000))
+    }
+}
+
+private struct QualityCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.caption2.weight(.semibold))
+            .nowPlayingInk()
+            .titleLines()
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(.quaternary, in: .capsule)
+    }
+}
+
+extension View {
+    fileprivate func qualityCapsule() -> some View {
+        modifier(QualityCapsule())
     }
 }
 

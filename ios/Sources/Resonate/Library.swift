@@ -298,6 +298,7 @@ final class Library {
     private(set) var repeatMode = RepeatMode.off
     private(set) var pace = Pace.normal
     private(set) var looped: LoopedPassage?
+    private(set) var signalPath: SignalPath?
     private(set) var sleepTimer: SleepTimer?
     private(set) var playingTrack: Track?
     private(set) var loaded = false
@@ -1009,6 +1010,7 @@ final class Library {
         let shownPace = state.map(Pace.init) ?? .normal
         if pace != shownPace { pace = shownPace }
         if looped != state?.looped { looped = state?.looped }
+        if signalPath != state?.signalPath { signalPath = state?.signalPath }
         if sleepTimer != state?.sleep { sleepTimer = state?.sleep }
         if playingTrack != state?.current {
             let anotherSong = playingTrack?.pictureKey != state?.current?.pictureKey
