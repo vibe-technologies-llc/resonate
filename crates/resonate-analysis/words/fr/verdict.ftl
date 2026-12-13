@@ -1,27 +1,28 @@
-genuine = Conformément au principe de l ’ absence de pertes
-suspect = Suspect : son spectre s’arrête là où s’arrêterait celui d’un encodage avec perte, mais un master à bande limitée peut aussi s’arrêter là
-fake = Faux: ce n’est pas le maître sans perte qu’il prétend être
-lossy = Perte par son codec
-not-judged = Non jugé
-wall-of-a-lossy-encode = Le spectre se termine dans un mur à { $kilohertz } kHz, { $decibels } dB de profondeur, où un code perdu près de { $kbps } kbps coupe
-wall-of-a-high-bitrate-encode = Le spectre se termine par une paroi à { $kilohertz } kHz, { $decibels } dB de profondeur, où un code de perte à haut débit coupe, ou un filtre anti-alias exceptionnellement bas
-wall-of-an-anti-alias-filter = Le spectre se termine à { $kilohertz } kHz, { $decibels } dB de profondeur, où un filtre anti-alias resterait
-wall-of-the-rates-anti-alias-filter = Le spectre s’arrête à { $kilohertz } kHz, { $decibels } dB plus bas, là où se tient le filtre anti-repliement d’un audio à { $rate } kHz
-rolloff = Le spectre s’efface par { $kilohertz } kHz sans mur pour juger par
-upsampled = Rien ne dépasse { $nyquist } kHz, là où s’arrête un audio à { $kilohertz } kHz, comme s’il en avait été suréchantillonné
-padded = Seulement { $effective } de ses bits { $declared } transportent de l’audio; les autres sont rembourrés
-too-little-heard = Trop peu, c’est assez fort pour juger.
-from-dsd = Un flux DSD n’est pas jugé par le spectre de ses feuilles de décimation
-mono-as-stereo = Les deux canaux transportent les mêmes échantillons
-clipped = { $samples ->
-    [one] { $samples } l’échantillon est assis
-   *[other] { $samples } échantillons assis
-} à l’échelle { $runs ->
-    [one] { $runs } lancer
-   *[other] { $runs } pistes
-}
-dc-offset = Le signal s’arrête au centre par { $decibels } dBFS
-quantiser-steps = Sa transformation sur les propres cadres de { $coding } atterrit sur les pas quantificateurs de { $coding } ({ $aligned }% aligné), donc il a été décodé de { $coding }
-quantiser-steps-resampled = Rajouté à { $kilohertz } kHz, sa transformation sur les propres cadres { $coding } atterrit sur les étapes de quantification { $coding } ({ $aligned }% aligné), de sorte qu’il a été décodé de { $coding } à ce taux et rééchantillonné
-intensity-stereo = Sur les propres cadres de { $coding } ses deux canaux se déplacent comme un dans { $share }% des bandes de { $coding }, exactement comme l’intensité stéréo de { $coding } les laisse et bien plus que hors de ces cadres, de sorte qu’il a été décodé de { $coding }
-intensity-stereo-resampled = Rajouté à { $kilohertz } kHz, sur les propres cadres de { $coding } ses deux canaux se déplacent comme un dans { $share }% des bandes de { $coding }, exactement comme { $coding } l’intensité stéréo les laisse et bien plus que ces cadres, il a donc été décodé de { $coding } à cette vitesse et rééchantillonné
+genuine = Compatible avec un fichier sans perte
+suspect = Suspect : son spectre s’arrête là où s’arrêterait celui d’un encodage avec perte, mais un master à bande limitée peut aussi s’arrêter là
+fake = Faux : ce n’est pas le master sans perte qu’il prétend être
+lossy = Avec perte, de par son codec
+not-judged = Non évalué
+wall-of-a-lossy-encode = Le spectre se termine par un mur à { $kilohertz } kHz, profond de { $decibels } dB, là où coupe un encodage avec perte à environ { $kbps } kbps
+wall-of-a-high-bitrate-encode = Le spectre se termine par un mur à { $kilohertz } kHz, profond de { $decibels } dB, là où coupe un encodage avec perte à haut débit, ou un filtre anti-repliement inhabituellement bas
+wall-of-an-anti-alias-filter = Le spectre s’arrête à { $kilohertz } kHz, profond de { $decibels } dB, là où se trouverait un filtre anti-repliement
+wall-of-the-rates-anti-alias-filter = Le spectre s’arrête à { $kilohertz } kHz, profond de { $decibels } dB, là où se trouve le filtre anti-repliement d’un audio à { $rate } kHz
+rolloff = Le spectre s’éteint vers { $kilohertz } kHz, sans mur qui permette d’en juger
+upsampled = Rien ne dépasse { $nyquist } kHz, là où s’arrête un audio à { $kilohertz } kHz, comme s’il avait été suréchantillonné à partir de celui-ci
+padded = Seuls { $effective } de ses { $declared } bits portent de l’audio ; les autres ne sont que du remplissage
+too-little-heard = Trop peu de passages sont assez forts pour en juger
+from-dsd = Un flux DSD n’est pas jugé sur le spectre que laisse sa décimation
+mono-as-stereo = Les deux canaux portent les mêmes échantillons
+clipped =
+    { $samples ->
+        [one] { $samples } échantillon atteint
+       *[other] { $samples } échantillons atteignent
+    } la pleine échelle en { $runs ->
+        [one] { $runs } série
+       *[other] { $runs } séries
+    }
+dc-offset = Le signal est décentré de { $decibels } dBFS
+quantiser-steps = Sa transformée sur les trames propres à { $coding } tombe sur les pas de quantification de { $coding } (alignement de { $aligned } %) : il a donc été décodé depuis du { $coding }
+quantiser-steps-resampled = Ramenée à { $kilohertz } kHz, sa transformée sur les trames propres à { $coding } tombe sur les pas de quantification de { $coding } (alignement de { $aligned } %) : il a donc été décodé depuis du { $coding } à cette fréquence, puis rééchantillonné
+intensity-stereo = Sur les trames propres à { $coding }, ses deux canaux évoluent comme un seul dans { $share } % des bandes de { $coding }, exactement comme les laisse la stéréo d’intensité de { $coding }, et bien plus qu’en dehors de ces trames : il a donc été décodé depuis du { $coding }
+intensity-stereo-resampled = Ramenés à { $kilohertz } kHz, sur les trames propres à { $coding }, ses deux canaux évoluent comme un seul dans { $share } % des bandes de { $coding }, exactement comme les laisse la stéréo d’intensité de { $coding }, et bien plus qu’en dehors de ces trames : il a donc été décodé depuis du { $coding } à cette fréquence, puis rééchantillonné

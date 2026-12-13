@@ -1,1 +1,1 @@
-unnamed = Synchronisé
+unnamed = Synchronisée

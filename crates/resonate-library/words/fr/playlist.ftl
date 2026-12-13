@@ -1,4 +1,5 @@
-copy-named = { $nth ->
-    [1] { $name } (copie)
-   *[other] { $name } (exemplaire { $nth })
-}
+copy-named =
+    { $nth ->
+        [1] { $name } (copie)
+       *[other] { $name } (copie { $nth })
+    }

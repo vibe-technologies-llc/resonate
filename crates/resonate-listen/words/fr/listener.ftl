@@ -1,2 +1,2 @@
-listening = Écouter
+listening = Écoute
 measuring = Mesure

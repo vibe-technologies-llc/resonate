@@ -1,3 +1,3 @@
-rew-text = Texte du REW
-headed-csv = tête CSV
-plain-text = texte clair
+rew-text = texte REW
+headed-csv = CSV avec en-têtes
+plain-text = texte brut

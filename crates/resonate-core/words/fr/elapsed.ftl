@@ -1,32 +1,34 @@
-just-now = Tout de suite
-now = Maintenant
-years-ago = { $count ->
-    [one] { $count } il y a un an
-   *[other] { $count } il y a des années
-}
-months-ago = { $count ->
-    [one] { $count } il y a un mois
-   *[other] { $count } il y a des mois
-}
-weeks-ago = { $count ->
-    [one] { $count } il y a une semaine
-   *[other] { $count } il y a des semaines
-}
-days-ago = { $count ->
-    [one] { $count } jour il y a
-   *[other] { $count } il y a des jours
-}
-hours-ago = { $count ->
-    [one] { $count } heure auparavant
-   *[other] { $count } il y a des heures
-}
-minutes-ago = { $count ->
-    [one] { $count } il y a une minute
-   *[other] { $count } il y a quelques minutes
-}
-years-briefly = { $count }y
-months-briefly = { $count }mo
-weeks-briefly = { $count }w
-days-briefly = { $count }d
-hours-briefly = { $count }h
-minutes-briefly = { $count }m
+just-now = à l’instant
+now = maintenant
+years-ago =
+    { $count ->
+        [one] il y a { $count } an
+       *[other] il y a { $count } ans
+    }
+months-ago = il y a { $count } mois
+weeks-ago =
+    { $count ->
+        [one] il y a { $count } semaine
+       *[other] il y a { $count } semaines
+    }
+days-ago =
+    { $count ->
+        [one] il y a { $count } jour
+       *[other] il y a { $count } jours
+    }
+hours-ago =
+    { $count ->
+        [one] il y a { $count } heure
+       *[other] il y a { $count } heures
+    }
+minutes-ago =
+    { $count ->
+        [one] il y a { $count } minute
+       *[other] il y a { $count } minutes
+    }
+years-briefly = { $count } a
+months-briefly = { $count } mois
+weeks-briefly = { $count } sem.
+days-briefly = { $count } j
+hours-briefly = { $count } h
+minutes-briefly = { $count } min

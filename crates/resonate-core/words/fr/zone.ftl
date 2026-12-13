@@ -1,10 +1,10 @@
 first-given = Zone { $zone }
-remote-trust-title = Dirigé par vos autres appareils
+remote-trust-title = Contrôle par vos autres appareils
 remote-trust-asked = Ce que vos autres appareils peuvent faire ici
-remote-trust-told = Vos autres appareils conduisent celui-ci à partir de leur liste d’appareils.
+remote-trust-told = Vos autres appareils contrôlent celui-ci depuis leur liste d’appareils.
 everything = Tout
-playback-only = Lecture seulement
-nothing = Rien.
-everything-means = Jouer, faire une pause, sauter, rechercher, définir le volume et changer la file d’attente
-playback-only-means = Jouer, faire une pause, sauter, chercher et définir le volume, mais ne pas déplacer ou supprimer des chansons
-nothing-means = Ils ne peuvent ni voir ni changer ce qui joue ici.
+playback-only = Lecture uniquement
+nothing = Rien
+everything-means = Lire, mettre en pause, passer, se déplacer dans le morceau, régler le volume et modifier la file d’attente
+playback-only-means = Lire, mettre en pause, passer, se déplacer dans le morceau et régler le volume, sans déplacer ni retirer de morceaux
+nothing-means = Ils ne peuvent ni voir ni modifier ce qui est lu ici
