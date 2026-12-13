@@ -280,7 +280,7 @@ impl Engine {
 
         track.decoding.deliver(delivery);
         track.decoded.retype(delivery.format);
-        output.plan = wanted;
+        output.plans(wanted);
     }
 
     pub(super) fn heard_track(&self) -> Option<&Track> {

@@ -1297,6 +1297,19 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   run loop publishes and tells once more as it stops, so what the commands taken beside the last
   one raised is not stranded
   (`an_event_raised_by_the_last_command_before_the_player_stops_is_still_told`).
+- **The stages a plan runs are published with it.** `OutputStatus::stages` is a `Stages` (a
+  `Copy` set of `Stage`, told in the chain's order by `Stages::in_order`, `Stage::IN_ORDER`), made by
+  `Stages::of` from the plan in force: remix, speed, restoration, sing-along, resample, convolution,
+  crossfeed, equaliser, a replay gain that adjusts, a volume below full (a gain stage at unity is
+  neither), the true-peak guard, dither and rounding (only into an integer word: the plan's
+  `rounds` marks any narrowing, but a float stream takes the samples as they are). `Output::plans` is the one way a plan is put in
+  force (`take_chain`, the same-shape retune, a boundary's retune; a listening test's arm swap
+  recounts it), so the stages never fall behind the plan, and a change that adds or drops one is
+  told by `OutputChanged` wherever the chain is rebuilt. The phones' signal path reads it
+  (`mobile.md`); the desktop's inspector still reads the mode and the digest
+  (`a_resample_beside_the_equaliser_names_every_stage_in_the_order_the_chain_runs_them`,
+  `a_volume_below_full_and_a_replay_gain_are_each_a_stage_and_a_unity_gain_is_neither`,
+  `a_narrowing_is_rounded_only_into_an_integer_word`).
 - **The inspector never rereads the playing file.** The engine samples `Decoder::last_packet`
   through a `ProfileBuilder` and publishes a `StreamDigest`; `resonate-ui` renders it without
   `resonate-codec`. The box layout is read by the open's own prescan (`Prescan::buffered`, whole

@@ -18,6 +18,7 @@ mod seat;
 mod seed;
 mod shuffling;
 mod sleep;
+mod stages;
 mod state;
 mod streaming;
 mod surveying;
@@ -85,6 +86,7 @@ pub use crate::{
     seat::{Seat, SeatHeard, Sounding, TakenUp},
     shuffling::{Kin, KinSource, Kinship, ShuffleStyle, SmartShuffle},
     sleep::{Asleep, Until},
+    stages::{Stage, Stages},
     state::{
         Event, FirstSurvey, MovesTold, OutputSettings, OutputStatus, PlaybackState, PlayerState,
         Published, Seeks, SingAlongState, SpeedState, StreamDigest, TrackState, TransportState,

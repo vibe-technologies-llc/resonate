@@ -16,7 +16,7 @@ use crate::{
     Asleep, BluetoothWake, CommandKind, Crossfeed, DitherKind, EngineConfig, Equalisation, Error,
     FilterPhase, HeardClock, Levelling, Loop, NoiseShaping, OutputMode, PreviousRestarts, Quality,
     Queued, RepeatMode, ReplayGainMode, Restoration, SingAlongRefused, SkipUnderRepeat,
-    SmartShuffle, Stepping, Tapped,
+    SmartShuffle, Stages, Stepping, Tapped,
 };
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -64,6 +64,7 @@ pub struct OutputStatus {
     pub negotiated: StreamSpec,
     pub words: Option<Words>,
     pub mode: OutputMode,
+    pub stages: Stages,
     pub graph_rate: Option<SampleRate>,
     pub latency: Frames,
     pub underruns: u64,

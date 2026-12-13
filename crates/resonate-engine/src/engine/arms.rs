@@ -8,7 +8,7 @@ use super::{
     CHAIN_BLOCK, Output, Track, carried_samples,
     splicing::{SPLICE_BLENDED_OVER, SPLICED_AHEAD_AT_LEAST, Splicing, recall_for},
 };
-use crate::{Audition, EngineConfig, Error, OutputPlan, Result, audition::plans_of};
+use crate::{Audition, EngineConfig, Error, OutputPlan, Result, Stages, audition::plans_of};
 
 pub(super) struct Other {
     chain: Chain,
@@ -341,6 +341,7 @@ impl Output {
 
         mem::swap(&mut self.chain, &mut arms.other.chain);
         mem::swap(&mut self.plan, &mut arms.other.plan);
+        self.status.stages = Stages::of(&self.plan);
         mem::swap(&mut arms.heard_gain, &mut arms.other.gain);
         mem::swap(&mut arms.heard_rendered, &mut arms.other.rendered);
         mem::swap(&mut self.carrier, &mut arms.other.carrier);

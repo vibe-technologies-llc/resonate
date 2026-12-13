@@ -17,7 +17,7 @@ use super::{
     ring_capacity, splicing::recall_for,
 };
 use crate::{
-    EngineConfig, Error, OutputPlan, OutputStatus, Result, Tapped,
+    EngineConfig, Error, OutputPlan, OutputStatus, Result, Stages, Tapped,
     pipeline::{Attenuator, plan_for, plan_output},
     ring::{Entering, FADED_OVER, Level, RingConsumer, RingMonitor, RingProducer, ring},
     streaming::close_unwanted,
@@ -183,6 +183,7 @@ impl Output {
                 negotiated: plan.stream,
                 words: None,
                 mode: plan.mode,
+                stages: Stages::of(&plan),
                 graph_rate: None,
                 latency: Frames::ZERO,
                 underruns: 0,
@@ -296,9 +297,14 @@ impl Output {
         self.arms = None;
         self.note_the_overs();
         self.status.hears(plan.mode);
-        self.plan = plan;
+        self.plans(plan);
         self.settles_into = None;
         self.status
+    }
+
+    pub(super) fn plans(&mut self, plan: OutputPlan) {
+        self.status.stages = Stages::of(&plan);
+        self.plan = plan;
     }
 
     fn held_by_the_chain(&self, carrying_the_front: bool) -> usize {

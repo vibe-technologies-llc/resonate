@@ -126,7 +126,7 @@ impl Engine {
                     arms.set_equalisation_of_the_other(profile);
                 }
             }
-            output.plan = wanted;
+            output.plans(wanted);
             return Ok(());
         }
         if auditioned {
