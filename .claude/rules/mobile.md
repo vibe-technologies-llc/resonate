@@ -1087,6 +1087,37 @@ also lists the renderers and Google Cast receivers found; the host build leaves 
 and its tests wrap their fake backends instead (`upnp.md`'s *On the phones*, `cast.md`'s *On the
 phones*).
 
+## The signal path
+
+**What reaches the output is one record, `Snapshot.signal_path`** (`signal_path.rs`), so both
+phones draw the same path from the same facts and it moves with the snapshot the watch already
+tells: a song change (`TrackStarted`), a reopened or reshaped stream and a setting that adds or
+drops a stage (`OutputChanged`, `audio.md`'s *The stages a plan runs are published with it*). A
+`SignalPath` is the `SignalSource` (codec, lossless, rate, coded depth, channels, from the playing
+row's `StreamDigest`, so it is `None` until the digest names the row the engine plays), the
+`SignalStage`s the plan runs in the chain's order (`OutputStatus::stages`), a `SignalMode` and the
+`SignalRoute`: its `RouteKind` and name where known, the negotiated `SignalFormat` (rate, valid bits,
+float, channels) and Android's `OutputPath` while an Oboe stream is open. **The mode is the engine's
+unless the system mixes**: an Android stream opened `Mixed` is `SignalMode::Mixed` whatever the plan
+did, since the mixer has the last word on the samples
+(`a_system_mixer_between_the_stream_and_the_route_is_the_mode_whatever_the_plan_did`).
+
+**A renderer names itself; a phone's device is described by the phone.** A sink named as a UPnP
+renderer or a Cast receiver (`names_a_upnp_renderer`, `names_a_cast_receiver`) is the route,
+`RouteKind::Renderer` or `CastReceiver`, named by its `SinkInfo` description (its friendly name).
+Anything else is the phone's: `describe_output_devices` hands the boundary every output as an
+`OutputDevice` (the Android device id, 0 on iOS, its kind, its name and whether the system chose it
+for music), kept in `Services` (`Devices`), and a zone's route is the device its `Routing` opened on,
+else the one it asked for, else the system's choice (`Devices::reached`); with none described the
+kind and name are `None`. A description that differs from the last tells the watch once, so a USB DAC
+plugged in or Bluetooth taken up is drawn with no poll waiting; the same list told again tells
+nothing (`a_song_the_route_takes_as_it_is_reaches_it_bit_perfect_with_nothing_done_to_it`,
+`a_song_resampled_for_the_route_with_the_equaliser_on_names_each_stage_in_the_chains_order`,
+`a_route_described_anew_tells_the_watch_once_and_the_path_names_it`,
+`the_device_a_zone_opened_on_names_its_route_before_the_one_the_system_would_choose`,
+`a_zone_playing_on_a_renderer_names_it_as_the_route_and_the_phone_again_once_it_comes_back`). The
+record carries no words: each platform says it from its own resources (`android.md`, `ios.md`).
+
 ## Zones
 
 **The boundary owns a `Zones`, never one player** (`zoning.rs`, `audio.md`'s zones). `Playing` holds

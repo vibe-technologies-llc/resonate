@@ -65,6 +65,7 @@ mod search;
 mod search_parity;
 mod served;
 mod sharing;
+mod signal_path;
 mod singing;
 mod sounding;
 mod spotify;
@@ -129,6 +130,10 @@ pub use crate::{
     saved_searches::{KeptSearch, SavedSearch, SearchOrder, search_order_reads_descending},
     saving_lyrics::{
         DocumentBeside, LyricsSaved, LyricsStanding, MadeBeside, SheetsBeside, lyric_folders,
+    },
+    signal_path::{
+        OutputDevice, RouteKind, SignalFormat, SignalMode, SignalPath, SignalRoute, SignalSource,
+        SignalStage,
     },
     sounding::HeardElsewhere,
     together::{
@@ -347,6 +352,8 @@ pub struct Snapshot {
     pub speed_held: Option<pacing::SpeedHold>,
     #[uniffi(default)]
     pub looped: Option<looping::LoopedPassage>,
+    #[uniffi(default)]
+    pub signal_path: Option<SignalPath>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -650,10 +657,14 @@ impl MobilePlayer {
         let zone = self.playing.shown();
         let zones_revision = self.playing.zones()?.revision();
         let zoned = self.playing.zoned(zone)?;
-        let (events, state, queue) = {
+
+        let (events, state, queue, signal_path) = {
             let player = self.playing.player_of(zone)?;
             let events = player.events().try_iter().collect::<Vec<_>>();
-            (events, player.state(), player.queued())
+            let state = player.state();
+
+            let signal_path = self.signal_path(&player, &zoned, &state);
+            (events, state, player.queued(), signal_path)
         };
 
         if !events.is_empty() {
@@ -706,6 +717,7 @@ impl MobilePlayer {
             speed_heard: pace.speed_heard,
             speed_held: pace.speed_held,
             looped: state.current.as_ref().and_then(looping::LoopedPassage::of),
+            signal_path,
         })
     }
 
@@ -973,7 +985,7 @@ impl MobilePlayer {
 #[cfg(test)]
 mod tests {
     use resonate_core::{ChannelLayout, Frames, SampleFormat, StreamSpec};
-    use resonate_engine::{OutputMode, SinkId, StreamVolume};
+    use resonate_engine::{OutputMode, SinkId, Stages, StreamVolume};
 
     use super::*;
     use crate::harness::{CatalogFile, Harness};
@@ -985,6 +997,7 @@ mod tests {
             negotiated: StreamSpec::new(rate, ChannelLayout::Stereo, SampleFormat::F32),
             words: None,
             mode: OutputMode::Converted,
+            stages: Stages::NONE,
             graph_rate: None,
             latency: Frames::ZERO,
             underruns,

@@ -161,12 +161,16 @@ struct Sounding {
     _announces: Sender<SinkChange>,
     changes: Receiver<SinkChange>,
     sink: SinkId,
+    rate: u32,
 }
 
-struct Heard(SinkId);
+struct Heard {
+    sink: SinkId,
+    rate: u32,
+}
 
-fn speakers(sink: SinkId) -> SinkInfo {
-    let rate = SampleRate::new(RATE).expect("a rate");
+fn speakers(sink: SinkId, rate: u32) -> SinkInfo {
+    let rate = SampleRate::new(rate).expect("a rate");
     SinkInfo {
         id: sink,
         name: NodeName::new("test.speakers"),
@@ -189,7 +193,7 @@ fn speakers(sink: SinkId) -> SinkInfo {
 
 impl Surveyor for Heard {
     fn enumerate_sinks(&self, _: Duration) -> SinkResult<Vec<SinkInfo>> {
-        Ok(vec![speakers(self.0)])
+        Ok(vec![speakers(self.sink, self.rate)])
     }
 }
 
@@ -208,17 +212,26 @@ impl Opener for Heard {
     }
 }
 
+impl Sounding {
+    const fn heard(&self) -> Heard {
+        Heard {
+            sink: self.sink,
+            rate: self.rate,
+        }
+    }
+}
+
 impl Backend for Sounding {
     fn subscribe_sinks(&self) -> Receiver<SinkChange> {
         self.changes.clone()
     }
 
     fn surveyor(&self) -> Arc<dyn Surveyor> {
-        Arc::new(Heard(self.sink))
+        Arc::new(self.heard())
     }
 
     fn opener(&self) -> Arc<dyn Opener> {
-        Arc::new(Heard(self.sink))
+        Arc::new(self.heard())
     }
 
     fn set_device_volume(&self, _: SinkId, _: Gain) -> SinkResult<()> {
@@ -282,7 +295,7 @@ impl Fixtures {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Device {
     None,
-    Speakers,
+    Speakers(u32),
 }
 
 pub(crate) struct Harness {
@@ -311,12 +324,16 @@ impl Harness {
     }
 
     pub(crate) fn sounding() -> Self {
-        Self::over(Device::Speakers)
+        Self::sounding_at(RATE)
+    }
+
+    pub(crate) fn sounding_at(rate: u32) -> Self {
+        Self::over(Device::Speakers(rate))
     }
 
     pub(crate) fn beside_renderers(searching: Searching) -> Self {
         Self::beside(
-            Device::Speakers,
+            Device::Speakers(RATE),
             Rendering::resting(searching, nothing_to_browse()),
             Path::new(IN_MEMORY),
         )
@@ -601,10 +618,11 @@ fn engine_over(
                 _announces: announces,
                 changes,
             }),
-            Device::Speakers => Box::new(Sounding {
+            Device::Speakers(rate) => Box::new(Sounding {
                 _announces: announces,
                 changes,
                 sink: SinkId::new(zone.get()),
+                rate,
             }),
         };
         Ok(output::beside(backend, kinds))

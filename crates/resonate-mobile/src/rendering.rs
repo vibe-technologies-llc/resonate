@@ -334,7 +334,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        Transport,
+        RouteKind, Transport,
         harness::{Harness, LOOKED_AGAIN_AFTER, SETTLED_WITHIN},
         zoning::KeptZone,
     };
@@ -651,6 +651,51 @@ mod tests {
 
         assert!(!harness.player.looking_for_renderers());
         assert!(harness.player.renderers().is_empty());
+    }
+
+    #[test]
+    fn a_zone_playing_on_a_renderer_names_it_as_the_route_and_the_phone_again_once_it_comes_back() {
+        let fake = Fake::start();
+        let harness = Harness::beside_renderers(fake.searching());
+
+        harness.player.look_for_renderers(true).expect("looking");
+
+        let renderer = found(&harness);
+
+        harness.resumed("abc", 0, 0);
+        harness
+            .player
+            .select_zone_renderer(1, Some(renderer.node))
+            .expect("the first zone on the renderer");
+        harness.player.play().expect("played");
+        fake.until_heard("Play", 1);
+
+        let on_the_renderer = harness.settled(|snapshot| {
+            snapshot
+                .signal_path
+                .as_ref()
+                .is_some_and(|path| path.route.kind == Some(RouteKind::Renderer))
+        });
+
+        harness
+            .player
+            .select_zone_renderer(1, None)
+            .expect("back on the phone");
+
+        let on_the_phone = harness.settled(|snapshot| {
+            snapshot
+                .signal_path
+                .as_ref()
+                .is_some_and(|path| path.route.kind.is_none())
+        });
+
+        let heard_there = on_the_renderer.signal_path.expect("a signal path");
+        let heard_here = on_the_phone.signal_path.expect("a signal path");
+
+        assert_eq!(heard_there.route.name.as_deref(), Some(NAME));
+        assert_eq!(heard_there.route.path, None);
+        assert_eq!(heard_here.route.name, None);
+        assert_eq!(heard_here.source, heard_there.source);
     }
 
     #[test]

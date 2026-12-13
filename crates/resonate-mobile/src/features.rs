@@ -51,6 +51,7 @@ pub(crate) struct Services {
     pub(crate) stages: crate::recompressing::Stages,
     pub(crate) removals: crate::deleting::HandedForRemoval,
     pub(crate) history_kept: Mutex<resonate_library::HistoryKept>,
+    pub(crate) devices: crate::signal_path::Devices,
 }
 
 impl Services {
@@ -93,6 +94,7 @@ impl Default for Services {
             stages: crate::recompressing::Stages::default(),
             removals: crate::deleting::HandedForRemoval::default(),
             history_kept: Mutex::default(),
+            devices: crate::signal_path::Devices::default(),
         }
     }
 }
