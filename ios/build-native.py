@@ -36,6 +36,7 @@ SWIFT_ACCENTS = """public struct ResonateAccent: Sendable, Hashable, Identifiabl
 parser = argparse.ArgumentParser()
 parser.add_argument("--profile", choices=("debug", "release"), default="debug")
 parser.add_argument("--sdk", type=Path, help="the iPhoneOS.sdk to compile C dependencies against")
+parser.add_argument("--free-space-floor", help="refuse to build with less free than this on the disk, as `cargo xtask sweep --floor` reads it (20G)")
 args = parser.parse_args()
 repository = Path(__file__).resolve().parent.parent
 target = repository / "ios/.cargo-target"
@@ -93,6 +94,7 @@ def run(command, env):
     subprocess.run(command, cwd=repository, env=env, check=True)
 
 
+building.swept_before_building("build-native.py", cargo, repository, args.free_space_floor)
 sdk = iphone_sdk()
 environment = os.environ.copy()
 environment.update(

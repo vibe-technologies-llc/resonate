@@ -1,5 +1,9 @@
-use super::{DEFAULT_SINCE, Scope, Task, parsed};
-use crate::{error::Error, run::Output};
+use super::{DEFAULT_SINCE, Scope, Task, USAGE, parsed};
+use crate::{
+    error::Error,
+    run::Output,
+    sweep::{self, FREE_SPACE_FLOOR, Kind, UNTOUCHED_FOR_DAYS},
+};
 
 fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_owned).collect()
@@ -114,4 +118,89 @@ fn audit_is_a_task_that_takes_no_cargo_flag() {
             task: "audit"
         })
     ));
+}
+
+#[test]
+fn sweep_reads_its_window_its_budgets_and_its_floor() {
+    let plain = parsed(words("sweep")).unwrap();
+    let asked = parsed(words(
+        "sweep --dry-run --older-than 3 --budget target=30G --budget ipa=100M --floor 25G --leave gradle --leave cxx",
+    ))
+    .unwrap();
+    let hook = parsed(words("sweep --budget-only")).unwrap();
+
+    assert_eq!(plain.task, Task::Sweep);
+    assert_eq!(plain.sweeping.untouched_for_days, UNTOUCHED_FOR_DAYS);
+    assert_eq!(plain.sweeping.floor, FREE_SPACE_FLOOR);
+    assert!(!plain.sweeping.refuse_under_floor && !plain.sweeping.dry_run);
+    assert!(asked.sweeping.dry_run && asked.sweeping.refuse_under_floor);
+    assert_eq!(asked.sweeping.untouched_for_days, 3);
+    assert_eq!(
+        asked.sweeping.budgets,
+        vec![(Kind::Target, 30 << 30), (Kind::Ipas, 100 << 20)]
+    );
+    assert_eq!(asked.sweeping.floor, 25 << 30);
+    assert_eq!(asked.sweeping.left_alone, vec![Kind::Gradle, Kind::Cxx]);
+    assert!(hook.sweeping.budget_only && !hook.sweeping.refuse_under_floor);
+}
+
+#[test]
+fn a_sweep_flag_is_refused_beside_another_task_and_a_bad_value_is_named() {
+    let lint_dry = parsed(words("lint --dry-run"));
+    let sweep_locked = parsed(words("sweep --locked"));
+    let days = parsed(words("sweep --older-than week"));
+    let size = parsed(words("sweep --floor plenty"));
+    let folder = parsed(words("sweep --budget targets=4G"));
+    let unsplit = parsed(words("sweep --budget 4G"));
+    let left = parsed(words("sweep --leave gradles"));
+
+    assert!(matches!(
+        lint_dry,
+        Err(Error::NotForTask {
+            flag: "--dry-run",
+            task: "lint"
+        })
+    ));
+    assert!(matches!(
+        sweep_locked,
+        Err(Error::NotForTask {
+            flag: "--locked",
+            task: "sweep"
+        })
+    ));
+    assert!(matches!(days, Err(Error::InvalidDays { value }) if value == "week"));
+    assert!(matches!(
+        size,
+        Err(Error::InvalidSize { flag: "--floor", value }) if value == "plenty"
+    ));
+    assert!(matches!(folder, Err(Error::UnknownFolder { word }) if word == "targets"));
+    assert!(matches!(left, Err(Error::UnknownFolder { word }) if word == "gradles"));
+    assert!(matches!(
+        unsplit,
+        Err(Error::InvalidSize { flag: "--budget", value }) if value == "4G"
+    ));
+}
+
+#[test]
+fn the_usage_names_every_folder_with_the_budget_it_has() {
+    for kind in Kind::ALL {
+        let named = format!("{} (", kind.word());
+        let at = USAGE
+            .find(&named)
+            .unwrap_or_else(|| panic!("the usage names {}", kind.word()));
+
+        let budget = &USAGE[at + named.len()..];
+        let budget = &budget[..budget.find(')').expect("a budget is closed")];
+
+        assert_eq!(
+            sweep::bytes_named(budget),
+            Some(kind.budget()),
+            "{}",
+            kind.word()
+        );
+    }
+
+    assert!(USAGE.contains(&format!("({UNTOUCHED_FOR_DAYS})")));
+    assert!(USAGE.contains(&format!("touched in {UNTOUCHED_FOR_DAYS} days")));
+    assert!(USAGE.contains(&format!("floor ({}G)", FREE_SPACE_FLOOR >> 30)));
 }

@@ -50,5 +50,15 @@ class Output(unittest.TestCase):
         self.assertFalse(building.completed("Building for debugging...\nerror: something broke\n"))
 
 
+class Sweep(unittest.TestCase):
+    def test_the_sweep_before_a_build_keeps_to_the_budget_and_refuses_under_the_floor(self):
+        self.assertEqual(
+            building.sweep_command("cargo"),
+            ["cargo", "xtask", "sweep", "--budget-only", "--refuse-under-floor"],
+        )
+        self.assertEqual(building.sweep_command("cargo", "10G")[-2:], ["--floor", "10G"])
+
+
 if __name__ == "__main__":
     unittest.main()
+

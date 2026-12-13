@@ -10,6 +10,7 @@ parser.add_argument("--sdk", required=True, type=Path)
 parser.add_argument("--profile", choices=("debug", "release"), default="debug")
 parser.add_argument("--output", type=Path)
 parser.add_argument("--abis", nargs="+", choices=("arm64-v8a", "x86_64"), default=["arm64-v8a", "x86_64"])
+parser.add_argument("--free-space-floor", help="refuse to build with less free than this on the disk, as `cargo xtask sweep --floor` reads it (20G)")
 args = parser.parse_args()
 repository = Path(__file__).resolve().parent.parent
 output = args.output or repository / "android/app/build/generated"
@@ -30,7 +31,20 @@ cargo = shutil.which("cargo") or str(Path.home() / ".cargo/bin/cargo")
 def run(command, env):
     subprocess.run(command, cwd=repository, env=env, check=True)
 
+
+def swept_before_building():
+    if os.environ.get("CI"):
+        return
+    command = [cargo, "xtask", "sweep", "--budget-only", "--refuse-under-floor", *GRADLE_S_OWN]
+    if args.free_space_floor:
+        command += ["--floor", args.free_space_floor]
+    if subprocess.run(command, cwd=repository).returncode != 0:
+        raise SystemExit("build-native.py: not building, since `cargo xtask sweep` refused above")
+
+
+GRADLE_S_OWN = ["--leave", "gradle", "--leave", "cxx"]
 TARGETS = [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]
+swept_before_building()
 selected = [entry for entry in TARGETS if entry[1] in args.abis]
 shutil.rmtree(output / "jniLibs", ignore_errors=True)
 for triple, abi in selected:

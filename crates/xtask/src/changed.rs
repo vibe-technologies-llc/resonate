@@ -184,7 +184,7 @@ pub fn files(root: &Path, since: &str) -> Result<BTreeSet<String>, Error> {
         .collect())
 }
 
-fn git(root: &Path) -> Command {
+pub fn git(root: &Path) -> Command {
     let mut command = Command::new("git");
 
     command.current_dir(root);

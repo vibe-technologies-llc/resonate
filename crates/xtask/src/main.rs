@@ -3,6 +3,7 @@ mod error;
 mod grammar;
 mod plan;
 mod run;
+mod sweep;
 
 use std::{collections::BTreeSet, env, path::Path, process::ExitCode};
 
@@ -34,6 +35,11 @@ fn done() -> Result<(), Error> {
     }
 
     let root = run::workspace_root()?;
+
+    if asked.task == Task::Sweep {
+        return sweep::run(&root, &asked.sweeping);
+    }
+
     let steps = steps_for(&asked, &root)?;
 
     run::all(&root, &steps, asked.output, asked.keep_going)
@@ -43,7 +49,7 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
     let host = Host::here();
 
     Ok(match asked.task {
-        Task::Help => Vec::new(),
+        Task::Help | Task::Sweep => Vec::new(),
         Task::Format => plan::format(asked.check),
         Task::Lint => plan::lint(
             &selection(asked, root)?,

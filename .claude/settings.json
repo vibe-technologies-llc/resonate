@@ -26,5 +26,19 @@
       "Bash(xtool devices:*)",
       "Bash(swift sdk list:*)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && cargo xtask sweep --budget-only",
+            "async": true
+          }
+        ]
+      }
+    ]
   }
 }

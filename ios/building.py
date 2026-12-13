@@ -1,9 +1,12 @@
+import os
 import re
+import subprocess
 
 STYLE = re.compile(r"\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b]*\x1b\\")
 WARNING = re.compile(r"^(?:\S.*?:\d+:\d+: |ld: )?warning: ")
 ERROR = re.compile(r"^(?:\S.*?:\d+:\d+: |ld: )?error: ")
 COMPLETE = re.compile(r"^Build complete!", re.MULTILINE)
+SWEEP = ["xtask", "sweep", "--budget-only", "--refuse-under-floor"]
 
 
 def widget_info(app):
@@ -33,3 +36,14 @@ def errors_in(output):
 
 def completed(output):
     return COMPLETE.search(plain(output)) is not None
+
+
+def sweep_command(cargo, floor=None):
+    return [cargo, *SWEEP, *(["--floor", floor] if floor else [])]
+
+
+def swept_before_building(script, cargo, repository, floor=None):
+    if os.environ.get("CI"):
+        return
+    if subprocess.run(sweep_command(cargo, floor), cwd=repository).returncode != 0:
+        raise SystemExit(f"{script}: not building, since `cargo xtask sweep` refused above")

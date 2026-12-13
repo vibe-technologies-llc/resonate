@@ -4,9 +4,12 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import urllib.request
+
+import building
 
 LATEST_RELEASE = "https://api.github.com/repos/xtool-org/xtool/releases/latest"
 CHUNK = 1 << 20
@@ -22,6 +25,7 @@ parser.add_argument(
     default=Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "resonate",
     help="where the xtool AppImage is kept between runs",
 )
+parser.add_argument("--free-space-floor", help="refuse to build with less free than this on the disk, as `cargo xtask sweep --floor` reads it (20G)")
 args = parser.parse_args()
 sys.stdout.reconfigure(line_buffering=True)
 ios = Path(__file__).resolve().parent
@@ -93,13 +97,18 @@ def ready(xtool):
         raise SystemExit(f"install.py: the darwin Swift SDK is missing; run `{xtool} setup` with Xcode's .xip, then this again")
 
 
+step("Sweeping the build folders")
+cargo = shutil.which("cargo") or str(Path.home() / ".cargo/bin/cargo")
+building.swept_before_building("install.py", cargo, ios.parent, args.free_space_floor)
+
 step("Fetching the latest xtool")
 xtool = latest_xtool()
 run([xtool, "--version"])
 ready(xtool)
 
 step(f"Building the native library ({args.configuration})")
-run([sys.executable, ios / "build-native.py", "--profile", args.configuration])
+floor = ["--free-space-floor", args.free_space_floor] if args.free_space_floor else []
+run([sys.executable, ios / "build-native.py", "--profile", args.configuration, *floor])
 
 step(f"Building the app ({args.configuration})")
 run([xtool, "dev", "build", "-c", args.configuration])

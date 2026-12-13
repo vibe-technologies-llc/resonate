@@ -9,6 +9,11 @@ paths:
   - "docs/RESAMPLING.md"
   - "docs/DSP.md"
   - "crates/xtask/**"
+  - "android/build-native.py"
+  - "ios/build-native.py"
+  - "ios/install.py"
+  - "ios/building.py"
+  - ".claude/settings.json"
 ---
 
 # Build, CI and fuzzing
@@ -17,8 +22,8 @@ paths:
 ## The check runner
 
 **`cargo xtask` runs the checks the way CI runs them**, so the lines are written once
-(`crates/xtask`, a workspace member reaching no workspace crate and only `thiserror` outside it,
-run through the `xtask` alias in `.cargo/config.toml`). `plan.rs` holds every line: `lint` is the
+(`crates/xtask`, a workspace member reaching no workspace crate and only `thiserror` and `fs4` (the
+sweep's free space) outside it, run through the `xtask` alias in `.cargo/config.toml`). `plan.rs` holds every line: `lint` is the
 default-feature workspace, that same line again with `--cfg fuzzing` in a target directory of its own
 (`target/fuzzing`, `FUZZING_CFG`; on Linux only, so the crates' `fuzzing` modules that
 `cargo +nightly fuzz build` compiles are linted as it compiles them and the main build cache is not
@@ -80,6 +85,77 @@ Linux, a Windows or Mac host) it is left out.
   fails. It speaks to whoever runs the checks, so its words are English literals, as an error's
   `Display` and a log line are (`language.md`).
 
+## The build folders
+
+**`cargo xtask sweep` keeps the build folders from only growing** (`sweep.rs` and `sweep/`): cargo
+keeps every artifact a changed feature set, `RUSTFLAGS` or dependency bump fingerprints anew and
+nothing evicts one, so rapid work on the phones filled the disk. It reads cargo-sweep's rule and is
+written here, since xtask reaches nothing but `thiserror` and `fs4`.
+
+- **The folders are every checkout's** (`folders::checkouts`: the workspace root, then each entry of
+  `git worktree list --porcelain` but a bare one and one gone from disk, so an agent's worktree and
+  its copy of `target` are swept from any checkout): `target`, `target/fuzzing` (a target directory
+  of its own, told by its `CACHEDIR.TAG`, so `target` neither measures nor sweeps it),
+  `android/.cargo-target`, `ios/.cargo-target`, Gradle's `build` and `.cxx` in `android` and in each
+  module beside a `build.gradle.kts`, `ios/.build`, `ios/xtool` and the IPAs in `ios/`. Each kind
+  has a budget (`Kind::budget`, `--budget <folder>=<size>`): `target` 48 GiB, since a worktree's warm
+  copy is about 28 GiB and the main checkout's passed 39 in a day of merging and checking, and a
+  budget under a day's working set would only evict what the next check builds again (at a budget
+  of nothing, a warm 28 GiB keeps 5.5 as the newest of each output: one build of a package serves
+  several lint lines and test builds, each its own unit of one group, so eviction is in practice
+  oldest-first, the newest of each group its last line); `fuzzing` 8 GiB (clippy alone, about 4); `android-target` 20 GiB
+  (two ABIs in two profiles and the host's binding tool); `ios-target` 16 GiB (one triple, the
+  binding tool in release and the host fallback); `gradle` 4 GiB, `cxx` 1 GiB, `swift-build` 8 GiB,
+  `xtool` 2 GiB, `ipa` 512 MiB. A `fuzz/target`, `dsp-lab/target` or a `CARGO_TARGET_DIR` elsewhere
+  is not swept.
+- **A unit is what one fingerprint describes, removed whole.** This cargo keeps a unit in
+  `<profile>/build/<package>/<hash>/` beside its `fingerprint/`; an older cargo's
+  `.fingerprint/<package>-<hash>/` takes with it every entry of `deps/` and `build/` named by the
+  same sixteen-digit hash (`old_hash_of`); `incremental/<crate>-<hash>/` is a unit of its own, since
+  rustc's hash there names no fingerprint. A profile is a folder holding a `.cargo-lock`, directly
+  under the target or under a triple (`profiles_of`). A cargo unit was last used at the newest access
+  or change time of its fingerprint's files, which cargo reads on every freshness check, so under
+  `relatime` a build that found the unit fresh moves them at least once a day (cargo-sweep reads the
+  access time alone, which `noatime` freezes); an incremental or other unit at the newest of every
+  file in it. Another folder's units are its entries at a depth (`Shape::Plain`): two in Gradle's
+  `build` (`intermediates/dex`, `outputs/apk`) and `.cxx` (`Debug/<hash>`), two in `ios/.build` but
+  what SwiftPM fetched (`checkouts`, `repositories`, `artifacts`, never swept), one in `ios/xtool`,
+  and each IPA.
+- **The rule** (`choice::chosen`): every unit no build touched within `UNTOUCHED_FOR_DAYS` (7,
+  `--older-than`) goes, then the oldest until the folder is within its budget. **The newest unit of
+  each group is kept by both** (`newest_of_each_group`): a cargo unit's group is its profile
+  (`debug`, `aarch64-linux-android/release`), its package and the targets its fingerprint names
+  (`lib-…`, `test-lib-…`, `run-build-script-…`), so what the last build of each target and profile
+  made stays and only what a later build superseded goes; an incremental unit's is its profile and
+  crate; the newest IPA and the unit holding the newest APK are kept the same way. `--budget-only`
+  leaves the window out. A folder still past its budget with only the newest left says so.
+- **A folder a running build holds is passed over.** Every `.cargo-*lock` of each profile is taken
+  with a non-blocking `try_lock` (a build holds `.cargo-lock`, `.cargo-build-lock` and
+  `.cargo-artifact-lock` for its whole length; `cargo run` lets go before the program starts, so the
+  sweep never finds its own checkout held) and kept while the folder is swept, so a build started
+  meanwhile waits for it; the folder is measured again under the locks. Measuring needs none, so a
+  folder within its budget under `--budget-only` is never locked, and a dry run lets each go at
+  once. Gradle and SwiftPM keep no such lock, so `android/build-native.py`, which Gradle's
+  `buildRust` task runs mid-build, passes `--leave gradle --leave cxx`.
+- **Sizes**: a file's length, a file of several hard links counted once in a folder and not at all
+  in a unit, since cargo hard-links its uplifted outputs beside the unit and removing the unit frees
+  none of it. The walk takes each entry's type from the directory and stats only files, relative to
+  their folder. Each folder is a thread.
+- **Output**: one line a folder, only where something went or a folder is still past its budget,
+  so a tree within its budgets prints nothing; `--dry-run` prints every folder, what would go and
+  why, and the largest units that would (`UNITS_LISTED_A_FOLDER`). The words are English literals,
+  as the runner's are.
+- **The hook and the scripts.** `.claude/settings.json`'s SessionStart hook (`startup`, `async`,
+  so a session never waits on the walk) runs `cargo xtask sweep --budget-only`, so a session start
+  evicts only from a folder past its budget, never by age. `android/build-native.py`,
+  `ios/build-native.py` and `ios/install.py` (through `swept_before_building` in `ios/building.py`)
+  run `sweep --budget-only --refuse-under-floor` before they build: with less free than
+  `FREE_SPACE_FLOOR` left after it (20 GiB, the largest phone budget, so a cold build can grow
+  `android/.cargo-target` to its budget without filling the disk; `--free-space-floor` on each
+  script, `--floor` on xtask), xtask lists every folder largest first and fails, and the script does
+  not start. Under `CI` the scripts skip both: a runner is fresh, and its free space is the
+  runner's to judge.
+
 ## CI
 
 - **`.github/workflows/ci.yml` runs what `CLAUDE.md`'s command list runs, and nothing it does not**
@@ -107,7 +183,7 @@ stage that has grown dearer stays over every time), the layering refusals, the f
   (`macos-latest`, Apple Silicon) the `macos` job (the same clippy lines) beside `macos-tests` (the headless tests and the `signals` test
   `windows-tests` runs, with its excludes, `resonate-engine`'s tests taken apart and run one at a time, `macos.md`) and `macos-window` (the tests of `resonate` and `resonate-ui`, since
   the window builds for macOS on a Mac alone), each test step run whatever the one before
-  answered, so one run names every failure of a build no machine here can run (`macos.md`). A command added to `CLAUDE.md` goes into the workflow (iOS and the DSP lab aside); a crate added to the
+  answered, so one run names every failure of a build no machine here can run (`macos.md`). A command added to `CLAUDE.md` goes into the workflow (iOS, the DSP lab and `cargo xtask sweep` aside); a crate added to the
   layering refusals gets a line. Every `cargo tree` result is captured into `held` on a line of its own, so a crate that does not exist or a target that stops resolving fails the job under `set -e`, never a refusal that checks nothing. A refused name is held to the packages `cargo metadata` knows over every target, read once at the job's start, so a typo or a renamed crate in a refusal fails the job (`check`). The layering job has eight shapes: `refuse`, `refuse_headless` (no
   default features), `refuse_shipped` (normal edges alone, so a dev-dependency's features stay out:
   `resonate-server` and `resonate-sync`'s `device` stack, `sync.md`), `only` (the workspace crates a crate may reach), `only_on` (the same in one
