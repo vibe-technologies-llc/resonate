@@ -49,17 +49,22 @@ fn number(word: &str) -> f64 {
 fn main() {
     let connection = Connection::connect_to_env().expect("a compositor to connect to");
     let (globals, mut queue) = registry_queue_init::<State>(&connection).expect("the globals");
+
     let fake: OrgKdeKwinFakeInput = globals
         .bind(&queue.handle(), FAKE_INPUT_VERSIONS, ())
         .expect("a compositor offering org_kde_kwin_fake_input");
+
     fake.authenticate("resonate-drive".into(), "a drag onto the window".into());
+
     let mut state = State;
+
     queue.roundtrip(&mut state).expect("the authentication");
     println!("fakein: ready");
 
     for line in io::stdin().lock().lines() {
         let line = line.expect("a line");
         let words: Vec<&str> = line.split_whitespace().collect();
+
         match words.as_slice() {
             ["move", x, y] => fake.pointer_motion_absolute(number(x), number(y)),
             ["down"] => fake.button(LEFT_BUTTON, 1),
@@ -74,6 +79,7 @@ fn main() {
                 let steps = number(steps) as u32;
                 for step in 1..=steps {
                     let share = f64::from(step) / f64::from(steps);
+
                     fake.pointer_motion_absolute(
                         from.0 + (to.0 - from.0) * share,
                         from.1 + (to.1 - from.1) * share,
