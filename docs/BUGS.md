@@ -29,6 +29,13 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   symphonia 0.6.1 reads it into its own buffer before `probe_cover_art` can weigh it; its
   `limit_visual_bytes` is honoured by no reader
 
+## Language
+- [M · 0.22.1] The French catalogs read in places as a word-for-word machine translation: the window's
+  *bit-perfect* chip said *Un peu parfait*, a setting's note opens *Sur,* for *On,*, a sample rate is a
+  *taux*, `settings_find.ftl`'s hints keep English word order (*Un DSD stream emballé comme DoP*);
+  every `words/fr` area, Android's `values-fr` and iOS's `fr.lproj` want a read by someone fluent, with
+  the audio terms French audio writing uses (*fréquence d'échantillonnage*, *bit-perfect* kept)
+
 ## Lyrics
 
 ## Window

@@ -25,6 +25,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   been seen: the emulator offers one output, so no other output keeps a curve and the equaliser
   never shows the row; its arithmetic is held by `OutputCurvesTest` alone
 
+- [S · blocked: hardware] The phones' signal path on Now Playing (`signal_path.rs`, `SignalPathSheet`) was
+  seen on the emulator's speaker alone: a route change to a USB DAC or Bluetooth redrawing it is proved
+  by host tests, and the iPhone's sheet has been built and its words tested but never seen on a device
+
 - [S · blocked: hardware] An iPhone following the song's rate (`follow-song-rate`) is not proved on
   a USB DAC: no device is attached here, so neither the route taking `preferredSampleRate` nor the
   gap of the RemoteIO reopen it causes has been heard
