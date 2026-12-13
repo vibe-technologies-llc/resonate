@@ -235,7 +235,7 @@ hdf5-reader = { version = "0.13.0", default-features = false }
 hdf5-writer = { version = "0.13.0", default-features = false }
 serde = { version = "1.0.230", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
-serde-saphyr = { version = "3.0.0", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 
 zbus = {
     version = "6.6.0",
