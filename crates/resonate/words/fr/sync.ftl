@@ -1,56 +1,63 @@
-joins = Ce dispositif rejoint les dispositifs de { $code }
-left = Ce périphérique a laissé ses périphériques ; un nouveau code d’appariement est fait lors de la prochaine synchronisation
-forgotten = { $device } est hors de la liste de vos appareils
-pairing-code = Code d’appariement
+joins = Cet appareil rejoint les appareils de { $code }
+left = Cet appareil a quitté ses appareils ; un nouveau code d’appairage sera créé à la prochaine synchronisation
+forgotten = { $device } ne figure plus dans la liste de vos appareils
+pairing-code = Code d’appairage
 server = Serveur
-no-server = aucun, les appareils sur ce réseau seulement
-standing = En position debout
+no-server = aucun, appareils de ce réseau seulement
+standing = Statut
 on-this-network = sur ce réseau
 online = en ligne
-away = loin d’ici
-this-device = { $where }, ce dispositif
-lacks-nothing = { $playlist } manque de rien { $from } pourrait envoyer
-came-from = { $landed } des { $missing ->
-    [one] { $missing } chanson
-   *[other] { $missing } chansons
-} vient de { $from }
-fetch-already-held = { $count ->
-    [one] { $count } chanson était déjà ici
-   *[other] { $count } chansons étaient déjà ici
-}
-fetch-claimed = { $count ->
-    [one] { $count } chanson était déjà en cours de récupération par un autre transfert
-   *[other] { $count } chansons étaient déjà en cours de récupération par un autre transfert
-}
-fetch-unreachable = { $count ->
-    [one] { $from } n’a pas pu être joint pour { $count } chanson
-   *[other] { $from } n’a pas pu être joint pour { $count } chansons
-}
-fetch-failed = { $count ->
-    [one] { $count } chanson n’est pas arrivée
-   *[other] { $count } chansons ne sont pas arrivées
-}
-fetch-unanswered = { $count ->
-    [one] { $count } chanson est restée sans réponse à temps
-   *[other] { $count } chansons sont restées sans réponse à temps
-}
+away = absent
+this-device = { $where }, cet appareil
+lacks-nothing = Il ne manque rien à { $playlist } que { $from } puisse envoyer
+came-from =
+    { $landed } sur { $missing ->
+        [one] { $missing } morceau reçu
+       *[other] { $missing } morceaux reçus
+    } de { $from }
+fetch-already-held =
+    { $count ->
+        [one] { $count } morceau était déjà là
+       *[other] { $count } morceaux étaient déjà là
+    }
+fetch-claimed =
+    { $count ->
+        [one] { $count } morceau était déjà en cours de récupération par un autre transfert
+       *[other] { $count } morceaux étaient déjà en cours de récupération par un autre transfert
+    }
+fetch-unreachable =
+    { $count ->
+        [one] { $from } est resté injoignable pour { $count } morceau
+       *[other] { $from } est resté injoignable pour { $count } morceaux
+    }
+fetch-failed =
+    { $count ->
+        [one] { $count } morceau n’est pas arrivé
+       *[other] { $count } morceaux ne sont pas arrivés
+    }
+fetch-unanswered =
+    { $count ->
+        [one] { $count } morceau n’a pas reçu de réponse à temps
+       *[other] { $count } morceaux n’ont pas reçu de réponse à temps
+    }
 zone = Zone
 state = État
-playing = Jouer
+playing = Lecture
 volume = Volume
-percent = { $percent }%
+percent = { $percent } %
 queue = File d’attente
-songs = { $songs ->
-    [one] { $songs } chanson
-   *[other] { $songs } chansons
-}
+songs =
+    { $songs ->
+        [one] { $songs } morceau
+       *[other] { $songs } morceaux
+    }
 billed = { $title } — { $artist }
 idle = inactif
-playing-now = jouer
-paused = pause
+playing-now = en lecture
+paused = en pause
 stopped = arrêté
-connecting = connexion
+connecting = connexion en cours
 connected = connecté
-unreachable = le serveur n’a pas pu être atteint
-refused = le serveur a refusé ce périphérique
+unreachable = le serveur est injoignable
+refused = le serveur a refusé cet appareil
 nearby = synchronisation avec les appareils de ce réseau

@@ -1,183 +1,194 @@
-cover-art = couvrir l’art
-taken-away = (tiré)
-rating = Note
+cover-art = pochette
+taken-away = (retiré)
+rating = note
 unknown = inconnu
 none = aucune
 the-network = le réseau
-a-device = un dispositif
-the-graph = le graphique
+a-device = un périphérique
+the-graph = le graphe
 nothing-plugged-in = { $port } (rien n’est branché)
 plugged-in = { $port } (branché)
-volume-in-software = { $port }, volume dans le logiciel
-volume-on-the-hardware = { $port }, volume sur le matériel
-volume-always-on-the-device = { $port }, volume toujours sur l’appareil
+volume-in-software = { $port }, volume logiciel
+volume-on-the-hardware = { $port }, volume matériel
+volume-always-on-the-device = { $port }, volume toujours géré par le périphérique
 heard-at = { $port } à { $level }
-muted = { $port }, muté
-scanned = découvert { $discovered }- ajouté { $added }- mis à jour { $updated }- déplacé { $moved }- enlevé { $removed }- échoué { $failed }
+muted = { $port }, en sourdine
+scanned = découverts { $discovered } | ajoutés { $added } | mis à jour { $updated } | déplacés { $moved } | retirés { $removed } | échecs { $failed }
 cancelled = annulé
-carrying-on = poursuivre la recherche une course gauche inachevée
-stopped-unreached = stoppé : la référence n’a pas pu être atteinte en demandant { $asked }
-stopped-refused-in-a-row = arrêté: la référence continue de refuser, la dernière fois demandant { $asked }
-stopped-offline = stoppé : la connexion en ligne est désactivée
-stopped-metered = stoppé : la connexion est mesurée, et l’enrichissement sur mesure est désactivé
+carrying-on = reprise de la recherche qu’une exécution précédente a laissée inachevée
+stopped-unreached = arrêté : la référence est restée injoignable pendant la demande de { $asked }
+stopped-refused-in-a-row = arrêté : la référence a refusé à répétition, la dernière fois pour { $asked }
+stopped-offline = arrêté : le mode en ligne est désactivé
+stopped-metered = arrêté : la connexion est limitée, et enrich-on-metered est désactivé
 nothing-asked = rien n’a été demandé
-asked-release = une libération
-asked-find-release = une recherche de libération
+asked-release = une parution
+asked-find-release = une recherche de parution
 asked-recording = un enregistrement
 asked-isrc = un enregistrement par son ISRC
 asked-find-recording = une recherche d’enregistrement
-asked-release-group = un groupe de libération
-asked-find-release-group = une recherche de groupe de libération
+asked-release-group = un groupe de parutions
+asked-find-release-group = une recherche de groupe de parutions
 asked-artist = un artiste
 asked-find-artist = une recherche d’artiste
-asked-release-groups-of-artist = les libérations d’un artiste
-asked-releases-of-group = les pressures d’un relâchement
-asked-releases-of-artist = les pressages d’un artiste
-asked-cover = une couverture
+asked-release-groups-of-artist = les parutions d’un artiste
+asked-releases-of-group = les éditions d’une parution
+asked-releases-of-artist = les éditions d’un artiste
+asked-cover = une pochette
 asked-portrait = un portrait
 asked-biography = une biographie d’artiste
 asked-lyrics = paroles
-asked-devices = les dispositifs mesurés
-asked-correction = a correction mesurée
+asked-devices = les modèles mesurés
+asked-correction = une correction mesurée
 asked-recognise = une reconnaissance
-asked-submit = une soumission de ce qui a été entendu
-asked-love = un favori raconté à un service d’écoute
+asked-submit = un envoi de ce qui a été entendu
+asked-love = un favori signalé à un service d’écoute
 asked-token = une vérification du jeton d’un service d’écoute
-asked-history = une page de ce qu’un service d’écoute a entendu
-asked-stream-link = un chercher où une piste coule
-asked-follow-link = quels noms de liens
-asked-share-file = un téléchargement de fichier public
-asked-latest-release = la dernière sortie de Resonate
+asked-history = une page de l’historique d’un service d’écoute
+asked-stream-link = une recherche des services où une piste est disponible en streaming
+asked-follow-link = ce que désigne un lien
+asked-share-file = un envoi de fichier public
+asked-latest-release = la dernière version de Resonate
 asked-spotify-account = une connexion au compte Spotify
-nothing-wanted = rien n’est recherché
-held = tenue
-gave-up = J’ai abandonné après { $tries ->
-    [one] { $tries } Essayez
-   *[other] { $tries } tente
-}
-again-in = { $standing }, de nouveau dans { $left }
-due-again = { $standing }, attendu
-offered = offert
-due = exigibles
+nothing-wanted = rien n’est demandé
+held = présent
+gave-up =
+    abandon après { $tries ->
+        [one] { $tries } essai
+       *[other] { $tries } essais
+    }
+again-in = { $standing }, nouvel essai dans { $left }
+due-again = { $standing }, à réessayer
+offered = proposé
+due = à essayer
 unanswered = sans réponse
-no-match = pas de correspondance { $misses } de { $tries }
-lasting-minutes = { $minutes }m
-lasting-hours = { $hours }h
-lasting-hours-and-minutes = { $hours }h { $minutes }m
-read-the-rest = lire { $releases ->
-    [one] { $releases } libération
-   *[other] { $releases } rejets
-} plus de la discographie de { $artist }
-dismissed-beside = { $dismissed } rejeté, --bring-back les énumère de nouveau
-brought-back = ramenés { $tracks ->
-    [one] { $tracks } voie rejetée
-   *[other] { $tracks } Voies abandonnées
-} et { $releases ->
-    [one] { $releases } non libéré
-   *[other] { $releases } rejets rejetés
-}
-nothing-missing = Il ne manque rien.
-nothing-of-missing = rien de { $artist } n’est manquant
-missing-across = { $tracks ->
-    [one] { $tracks } piste
-   *[other] { $tracks } voies
-} manquants de l’autre côté { $albums ->
-    [one] { $albums } album
-   *[other] { $albums } albums
-} · { $releases ->
-    [one] { $releases } libération
-   *[other] { $releases } rejets
-} non détenu
-tracks-missing = DÉPLACEMENTS
-every-track-held = chaque piste de sortie que le catalogue connaît est tenue
-releases-not-held = LIBÉRATIONS NON TENUES
-every-release-held = chaque libération d’un artiste détenu est tenue
-credits-unread = MusicBrainz crédits { $artist } { $groups ->
-    [one] { $groups } groupe de libération
-   *[other] { $groups } groupes de libération
-} plus qui n’étaient pas lus
+no-match = aucune correspondance ({ $misses } sur { $tries })
+lasting-minutes = { $minutes } min
+lasting-hours = { $hours } h
+lasting-hours-and-minutes = { $hours } h { $minutes } min
+read-the-rest =
+    { $releases ->
+        [one] { $releases } parution de plus lue
+       *[other] { $releases } parutions de plus lues
+    } dans la discographie de { $artist }
+dismissed-beside = écartés : { $dismissed }, --bring-back les fait réapparaître
+brought-back =
+    réapparition de { $tracks ->
+        [one] { $tracks } piste écartée
+       *[other] { $tracks } pistes écartées
+    } et de { $releases ->
+        [one] { $releases } parution écartée
+       *[other] { $releases } parutions écartées
+    }
+nothing-missing = rien ne manque
+nothing-of-missing = rien ne manque de { $artist }
+missing-across =
+    { $tracks ->
+        [one] { $tracks } piste manquante
+       *[other] { $tracks } pistes manquantes
+    } sur { $albums ->
+        [one] { $albums } album
+       *[other] { $albums } albums
+    } · { $releases ->
+        [one] { $releases } parution absente
+       *[other] { $releases } parutions absentes
+    }
+tracks-missing = PISTES MANQUANTES
+every-track-held = chaque piste de parution que connaît le catalogue est présente
+releases-not-held = PARUTIONS ABSENTES
+every-release-held = chaque parution d’un artiste de la bibliothèque est présente
+credits-unread =
+    MusicBrainz crédite { $artist } sur { $groups ->
+        [one] { $groups } autre groupe de parutions, non lu
+       *[other] { $groups } autres groupes de parutions, non lus
+    }
 yes = oui
 no-provider = aucun fournisseur n’est enregistré
-polled = demandé { $asked }-Offre { $offered }-Conservée { $kept }-Conservée { $unkept }-Rien { $nothing }-Ré refusée { $refused }-Délai { $late }
-forgot = Oublié { $root }
-forgot-delivered = oublié la livraison { $path }
-forgot-gone = Oublié { $tracks ->
-    [one] { $tracks } piste
-   *[other] { $tracks } voies
-} Parti de { $folder }
-forgot-nothing = { $path } n’était ni une racine de bibliothèque, ni une piste livrée, ni un dossier tenant une piste disparue
-copies = { $copy } exemplaires { $kept }
-differs = { $path } est numéroté comme une copie mais diffère, donc il reste
-to-fold = { $copies ->
-    [one] { $copies } copie
-   *[other] { $copies } exemplaires
-} à plier; --apply les replie
-folded = { $copies ->
-    [one] { $copies } copie
-   *[other] { $copies } exemplaires
-} plié et envoyé à la poubelle
-trash-refused = { $kept ->
-    [one] { $kept } la poubelle ne prendrait pas, donc elle reste
-   *[other] { $kept } la poubelle ne prendrait pas, donc ils restent
-}
-changed-since-found = { $path } a changé depuis qu’il a été trouvé, il reste donc
-left-beside = { $path } reste où il était, la poubelle ne le prendrait pas
-plays = { $plays ->
-    [one] { $plays } jouer
-   *[other] { $plays } pièces
-}
+polled = demandées { $asked } | proposées { $offered } | conservées { $kept } | non conservées { $unkept } | sans résultat { $nothing } | refusées { $refused } | en retard { $late }
+forgot = { $root } oublié
+forgot-delivered = livraison { $path } oubliée
+forgot-gone =
+    { $tracks ->
+        [one] { $tracks } piste disparue de { $folder } oubliée
+       *[other] { $tracks } pistes disparues de { $folder } oubliées
+    }
+forgot-nothing = { $path } n’était ni une racine de bibliothèque, ni une piste livrée, ni un dossier contenant une piste disparue
+copies = { $copy } est une copie de { $kept }
+differs = { $path } est numéroté comme une copie mais diffère : il reste
+to-fold =
+    { $copies ->
+        [one] { $copies } copie à fusionner
+       *[other] { $copies } copies à fusionner
+    } ; --apply les fusionne
+folded =
+    { $copies ->
+        [one] { $copies } copie fusionnée et envoyée à la corbeille
+       *[other] { $copies } copies fusionnées et envoyées à la corbeille
+    }
+trash-refused =
+    { $kept ->
+        [one] { $kept } refusé par la corbeille, il reste
+       *[other] { $kept } refusés par la corbeille, ils restent
+    }
+changed-since-found = { $path } a changé depuis qu’il a été trouvé : il reste
+left-beside = { $path } reste en place, la corbeille l’a refusé
+plays =
+    { $plays ->
+        [one] { $plays } écoute
+       *[other] { $plays } écoutes
+    }
 favourite-plays = favori · { $plays }
-not-favourite-plays = pas un favori · { $plays }
-nothing-to-tag = rien à marquer
+not-favourite-plays = pas en favori · { $plays }
+nothing-to-tag = rien à taguer
 lyric-lines = { $count ->
     [one] une ligne de paroles
    *[other] { $count } lignes de paroles
 }
-sheet-track = Voie { $number } { $field }
-written = Écrit { $written }-Champs { $fields }-Photos { $pictures }-Avis { $ratings }
-would-write = would write { $written }-champs { $fields }-photos { $pictures }-notes { $ratings }
-tagged = { $written }-- déjà dit { $unchanged }-- passé { $passed }-- marchait { $walked }
-nothing-written = rien n’a été écrit; passez --apply pour le faire
-nothing-to-put-back = aucun essai appliqué n’est retenu pour remettre en état
-nothing-to-organise = rien à organiser
-moved = mouvementé { $moved }
-folders-pruned = dossiers taillés { $folders }
-would-move = se déplacerait { $moved }
+sheet-track = piste { $number } { $field }
+written = écrits { $written } | champs { $fields } | images { $pictures } | notes { $ratings }
+would-write = à écrire { $written } | champs { $fields } | images { $pictures } | notes { $ratings }
+tagged = { $written } | déjà à jour { $unchanged } | ignorés { $passed } | parcourus { $walked }
+nothing-written = rien n’a été écrit ; ajoutez --apply pour l’effectuer
+nothing-to-put-back = aucune exécution appliquée n’est conservée à annuler
+nothing-to-organise = rien à ranger
+moved = déplacés { $moved }
+folders-pruned = dossiers supprimés { $folders }
+would-move = à déplacer { $moved }
 folders-to-empty = dossiers à vider { $folders }
-organised = { $moved } , en place { $unchanged } , non identifié { $unidentified } , entré en collision { $collided } , a échoué { $failed } , { $folders }
-nothing-moved = rien n’a été déplacé; passez --apply pour le faire
-refused-with = { $standing }: { $why } { $with }
-refused-kind = { $standing }: { $why } ({ $kind })
-refused = { $standing }: { $why }
-unidentified = rien ne nomme un album pour le déposer sous
-loose = il débarquerait dans la racine
-collided = Il serait en conflit avec
-shares-a-sheet = il serait séparé d’un autre fichier nommé par
-named-from-above = il est coupé par une feuille dans un dossier au-dessus,
-out-of-reach = son chemin serait plus long que Windows ne prend
-source-gone = ce n’est plus là où le catalogue dit
+organised = { $moved } | en place { $unchanged } | non identifiés { $unidentified } | en conflit { $collided } | échecs { $failed } | { $folders }
+nothing-moved = rien n’a été déplacé ; ajoutez --apply pour l’effectuer
+refused-with = { $standing } : { $why } { $with }
+refused-kind = { $standing } : { $why } ({ $kind })
+refused = { $standing } : { $why }
+unidentified = rien n’indique d’album sous lequel le ranger
+loose = il atterrirait en vrac à la racine
+collided = il entrerait en conflit avec
+shares-a-sheet = il serait séparé d’un autre fichier désigné par
+named-from-above = il est découpé par une feuille d’un dossier parent,
+out-of-reach = son chemin dépasserait la longueur qu’accepte Windows
+source-gone = il n’est plus là où l’indique le catalogue
 unmoved = le volume a refusé le déplacement
-explain-source = Source: { $spec }
-explain-dsd = { $rate } ({ $hertz } Hz, 1-bit)
-explain-sink = sortie audio: { $description } ({ $name })
-explain-output = sortie: { $stream } [{ $mode }]
-explain-words = mots: offerts comme { $offered }; les noms de l’appareil { $named }
-explain-remix = Remix: { $from } -> { $to }
-explain-resample = rééchantillonnage : { $from } → { $to } [{ $quality }, phase { $phase }]
-explain-eq = eq:      { $bands ->
-    [one] { $bands } bande
-   *[other] { $bands } bandes
-}, pic { $peak } dB, préampli { $preamp }
-explain-eq-unbound = eq: on, mais rien de ce dispositif n’est lié à façonner le son
-explain-room = chambre: { $taps } touche un canal sur { $channels } canaux, mesuré à { $rate }
-found-as-it-plays = trouvé comme il joue
-studied-at = étudié à { $kilohertz } kHz
-explain-restore = restaurer: { $restoration } une source { $tuning }, son mur { $wall }
-explain-sing-along = karaoké: le centre retiré au-dessus de { $hertz } Hz, les graves en dessous gardés
-explain-crossfeed = aliments croisés: { $crossfeed }
-explain-guard = garde: véritables pics maintenus sous -0.1 dBTP
-explain-dither = Dither: à { $depth } [{ $shaping }]
-explain-dop = Dop: { $reading }
+explain-source = source : { $spec }
+explain-dsd = dsd : { $rate } ({ $hertz } Hz, 1 bit)
+explain-sink = sortie : { $description } ({ $name })
+explain-output = flux : { $stream } [{ $mode }]
+explain-words = échantillons : proposés en { $offered } ; le périphérique indique { $named }
+explain-remix = remix : { $from } -> { $to }
+explain-resample = rééchantillonnage : { $from } -> { $to } [{ $quality }, phase { $phase }]
+explain-eq =
+    eq : { $bands ->
+        [one] { $bands } bande
+       *[other] { $bands } bandes
+    }, crête { $peak } dB, préampli { $preamp }
+explain-eq-unbound = eq : activé, mais rien de ce qui est associé à ce périphérique ne modifie le son
+explain-room = pièce : { $taps } coefficients par canal sur { $channels } canaux, mesurée à { $rate }
+found-as-it-plays = trouvé à la lecture
+studied-at = analysé à { $kilohertz } kHz
+explain-restore = restauration : { $restoration }, encodé en { $tuning }, son mur { $wall }
+explain-sing-along = karaoké : centre retiré au-dessus de { $hertz } Hz, graves conservés en dessous
+explain-crossfeed = crossfeed : { $crossfeed }
+explain-guard = protection : crêtes vraies maintenues sous -0,1 dBTP
+explain-dither = dither : vers { $depth } [{ $shaping }]
+explain-dop = dop : { $reading }
 quality-low-latency = faible latence
 quality-balanced = équilibrée
 quality-high = élevée
@@ -190,104 +201,118 @@ tuning-aac = AAC
 tuning-vorbis = Vorbis
 shaping-flat = plat
 shaping-lipshitz = lipshitz
-shaping-threshold = seuil
+shaping-threshold = threshold
 above-nyquist = { $bands ->
     [one] { $bands } bande est au-dessus du Nyquist de la sortie et n’est pas appliquée
    *[other] { $bands } bandes sont au-dessus du Nyquist de la sortie et ne sont pas appliquées
 }
-dop-packed = emballés sur PCM, intacts
-dop-off = décimé à PCM; la dop est éteinte
-dop-inexact = décimé à PCM; la sortie audio ne prend pas exactement le transporteur
-dop-gain = décimée en PCM; un stade de gain réécrirait les marqueurs
-a-list-kept-in = une liste conservée en { $order }
+dop-packed = empaqueté dans du PCM, intact
+dop-off = décimé en PCM ; dop est désactivé
+dop-inexact = décimé en PCM ; la sortie n’accepte pas exactement la porteuse
+dop-gain = décimé en PCM ; un étage de gain réécrirait les marqueurs
+a-list-kept-in = une liste triée { $order }
 a-list = une liste
-itself-with = lui-même, { $text }
-itself = lui-même
-in-order = { $order } ordre
-in-reverse-order = ordre inverse { $order }
+itself-with = elle-même, { $text }
+itself = elle-même
+in-order = par { $order }
+in-reverse-order = par { $order }, inversé
 by-album = album
 by-artist = artiste
 by-title = titre
-by-length = longueur
+by-length = durée
 by-file-name = nom du fichier
-renamed = { $name } s’appelle { $into } maintenant
-exported = { $rows ->
-    [one] écrit { $rows } ligne de { $name } à { $path } comme { $format }
-   *[other] écrit { $rows } lignes de { $name } à { $path } comme { $format }
-}
-back-in-hand = { $name } est de retour dans la main, et une rangée ajoutée à elle atterrit à la fin
-holds-nothing = { $name } ne tient rien à jouer
-copied = copie { $copied } de { $name } en { $target }, qui détient maintenant { $held }
-query-revised = { $name } se remplit maintenant{ $matching }, et détient { $held } maintenant
-query-saved = { $name } se remplit{ $matching }, et détient { $held } maintenant
-reads-as = qu’il se lit comme { $reads }
-whatever-matches = avec tout ce qui correspond { $text }
-the-whole-library = avec toute la bibliothèque
-added = ajouté { $added } à { $name }, qui détient maintenant { $held }
-imported = { $name }: lire { $format } comme { $encoding }, ajouté { $added }, qui détient maintenant { $held }
+renamed = { $name } s’appelle désormais { $into }
+exported =
+    { $rows ->
+        [one] { $rows } ligne de { $name } écrite dans { $path } au format { $format }
+       *[other] { $rows } lignes de { $name } écrites dans { $path } au format { $format }
+    }
+back-in-hand = { $name } est de nouveau ordonnée à la main, et une ligne ajoutée va à la fin
+holds-nothing = { $name } ne contient rien à lire
+copied =
+    { $copied ->
+        [one] { $copied } ligne de { $name } copiée dans { $target }, qui en contient désormais { $held }
+       *[other] { $copied } lignes de { $name } copiées dans { $target }, qui en contient désormais { $held }
+    }
+query-revised = { $name } se remplit désormais{ $matching } et en contient { $held }
+query-saved = { $name } se remplit{ $matching } et en contient { $held }
+reads-as = lu comme { $reads }
+whatever-matches = de tout ce qui correspond à { $text }
+the-whole-library = de toute la bibliothèque
+added = { $added } ajoutés à { $name }, qui en contient désormais { $held }
+imported = { $name } : { $format } lu en { $encoding }, { $added } ajoutés ; elle en contient désormais { $held }
 already-in-order = { $name } était déjà dans cet ordre
-reordered = { $moved ->
-    [one] déplacée { $moved } ligne de { $name } dans cet ordre
-   *[other] { $moved } lignes de { $name } ont été réordonnées
-}
-kept-already = { $name } est conservé en { $order }, et était déjà en lui
-now-kept = { $moved ->
-    [one] { $name } est conservé dans { $order }, et { $moved } rangée déplacée dans elle
-   *[other] { $name } est conservé dans { $order }, et { $moved } rangées y sont déplacées
-}
-all-there = chaque ligne de { $name } nomme toujours un fichier qui est là
-tidied = { $dropped ->
-    [one] largué { $dropped } ligne de { $name } dont le fichier est parti
-   *[other] largué { $dropped } lignes de { $name } dont les fichiers sont partis
-}
-none-doubled = chaque ligne de { $name } nomme un fichier qu’aucune autre ligne ne fait
-folded-doubles = { $dropped ->
-    [one] pliée { $dropped } rangée doublée de { $name } dans celle ci-dessus
-   *[other] plié { $dropped } rangées doubles de { $name } dans celles ci-dessus
-}
-pinned = { $name } est épinglé, et se trouve en haut de la liste
-unpinned = { $name } n’est pas épinglé, et prend sa place dans l’ordre où la liste se lit dans
-discarded-search = { $name } et la recherche qu’elle s’est remplie de
-discarded-empty = { $name }, qui ne tenait rien
-discarded = { $held ->
-    [one] { $name } rejeté et la ligne { $held } qu’il détenait; le fichier reste là où il est
-   *[other] { $name } et les lignes { $held } qu’il tenait; les fichiers restent là où ils sont
-}
-none-match = rien en { $name } matches { $text }, donc aucune ligne n’a été retirée
-took-out = { $dropped ->
-    [one] a pris { $dropped } ligne correspondant { $text } sur { $name }
-   *[other] a pris { $dropped } lignes correspondant à { $text } sur { $name }
-}
-already-in-it = { $already ->
-    [one] { $already } était déjà dedans
-   *[other] { $already } étaient déjà dedans
-}
-passed-over = transmis { $passed } n’appelant aucun fichier local
-fell-short = { $short ->
-    [one] la feuille déclarée { $short } ligne qu’elle ne tenait pas
-   *[other] la feuille déclarée { $short } lignes qu’elle ne tenait pas
-}
-not-on-disk = { $missing ->
-    [one] { $missing } nomme un fichier qui n’est pas là
-   *[other] { $missing } fichiers de noms qui ne sont pas là
-}
-queued-onto = en attente { $queued } sur { $player }
-moving-to = déplacer ce que { $player } joue dans la zone { $zone }
-no-player = aucun joueur de cette construction ne fonctionne
-nothing-queued = rien n’est en attente sur { $player }
-now-playing-playlist = { $player } joue { $playlist }
-in-the-background = jouer en arrière-plan, donc aucune clé n’est lue; fg et une interruption l’arrêtent
-unknown-key = clé inconnue { $key }; ? pour l’aide
-started = commencé { $track }
-finished = terminée { $track }
-output = sortie { $stream } [{ $mode }] sur sortie audio { $sink }
-underrun = cadres inférieurs { $missing }
-failed = { $track } échoué
-waits = { $track } attend un appareil
-rejected = { $command } rejeté
-untuned = la fenêtre déjà ouverte n’a pas pris les paramètres donnés pour cette exécution
-handed = à la fenêtre s’ouvre déjà comme { $window }
-output-bit-perfect = fidèle au bit
-output-repacked = reconditionné
-output-dithered = tramé
+reordered =
+    { $moved ->
+        [one] { $moved } ligne de { $name } déplacée dans cet ordre
+       *[other] { $moved } lignes de { $name } déplacées dans cet ordre
+    }
+kept-already = { $name } est maintenue triée { $order }, et l’était déjà
+now-kept =
+    { $moved ->
+        [one] { $name } est maintenue triée { $order }, et { $moved } ligne a été déplacée
+       *[other] { $name } est maintenue triée { $order }, et { $moved } lignes ont été déplacées
+    }
+all-there = chaque ligne de { $name } désigne toujours un fichier présent
+tidied =
+    { $dropped ->
+        [one] { $dropped } ligne de { $name } retirée, son fichier ayant disparu
+       *[other] { $dropped } lignes de { $name } retirées, leurs fichiers ayant disparu
+    }
+none-doubled = chaque ligne de { $name } désigne un fichier qu’aucune autre ne désigne
+folded-doubles =
+    { $dropped ->
+        [one] { $dropped } ligne en double de { $name } fusionnée avec celle qui la précède
+       *[other] { $dropped } lignes en double de { $name } fusionnées avec celles qui les précèdent
+    }
+pinned = { $name } est épinglée et figure en haut de la liste
+unpinned = { $name } n’est plus épinglée et reprend sa place dans l’ordre de la liste
+discarded-search = { $name } supprimée, avec la recherche qui la remplissait
+discarded-empty = { $name } supprimée ; elle était vide
+discarded =
+    { $held ->
+        [one] { $name } supprimée, avec la ligne qu’elle contenait ; le fichier reste où il est
+       *[other] { $name } supprimée, avec les { $held } lignes qu’elle contenait ; les fichiers restent où ils sont
+    }
+none-match = rien dans { $name } ne correspond à { $text } : aucune ligne n’a été retirée
+took-out =
+    { $dropped ->
+        [one] { $dropped } ligne correspondant à { $text } retirée de { $name }
+       *[other] { $dropped } lignes correspondant à { $text } retirées de { $name }
+    }
+already-in-it =
+    { $already ->
+        [one] { $already } y figurait déjà
+       *[other] { $already } y figuraient déjà
+    }
+passed-over = { $passed } ignorés, ne désignant aucun fichier local
+fell-short =
+    { $short ->
+        [one] la feuille annonçait { $short } ligne qu’elle ne contenait pas
+       *[other] la feuille annonçait { $short } lignes qu’elle ne contenait pas
+    }
+not-on-disk =
+    { $missing ->
+        [one] { $missing } désigne un fichier absent
+       *[other] { $missing } désignent des fichiers absents
+    }
+queued-onto = { $queued } mis en file sur { $player }
+moving-to = déplacement de ce que lit { $player } vers la zone { $zone }
+no-player = aucun lecteur de cette version n’est lancé
+nothing-queued = rien n’est en file d’attente sur { $player }
+now-playing-playlist = { $player } lit { $playlist }
+in-the-background = lecture en arrière-plan : aucune touche n’est lue ; fg ou une interruption l’arrêtent
+unknown-key = touche inconnue { $key } ; ? pour l’aide
+started = début    { $track }
+finished = fin      { $track }
+output = sortie   { $stream } [{ $mode }] sur { $sink }
+underrun = underrun { $missing } trames manquantes
+failed = échec de { $track }
+waits = { $track } attend un périphérique
+rejected = { $command } refusé
+untuned = la fenêtre déjà ouverte n’a pas pris en compte les réglages donnés pour cette exécution
+handed = transmis à la fenêtre déjà ouverte sous { $window }
+output-bit-perfect = bit-perfect
+output-repacked = réempaqueté
+output-dithered = avec dither
 output-converted = converti

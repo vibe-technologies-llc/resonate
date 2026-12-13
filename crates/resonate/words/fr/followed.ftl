@@ -1,61 +1,69 @@
-started-from = { $name }: a commencé à { $service }, { $kept }
-read-from = { $name }: lire { $service }, { $kept }
-followed-on = { $name }: suivi { $service }
-moved-once-on = { $name }: déplacé à Resonate une fois, et n’a plus suivi { $service }
-let-go = { $playlists ->
-    [one] { $playlists } playlist laissé aller
-   *[other] { $playlists } Listes de lecture abandonnées
-}
-deleted-there = { $playlists ->
-    [one] { $playlists } playlist supprimé là
-   *[other] { $playlists } playlists supprimées là
-}
+started-from = { $name } : créée depuis { $service }, { $kept }
+read-from = { $name } : lue depuis { $service }, { $kept }
+followed-on = { $name } : suivie sur { $service }
+moved-once-on = { $name } : transférée une fois dans Resonate, et plus suivie sur { $service }
+let-go =
+    { $playlists ->
+        [one] { $playlists } playlist abandonnée
+       *[other] { $playlists } playlists abandonnées
+    }
+deleted-there =
+    { $playlists ->
+        [one] { $playlists } playlist supprimée là-bas
+       *[other] { $playlists } playlists supprimées là-bas
+    }
 unread = { $playlists ->
     [one] { $playlists } playlist non lue
    *[other] { $playlists } playlists non lues
 }
-none-in-step = aucune liste de lecture n’est conservée en pas avec un lien; `resonate import <LINK> --upkeep in-step` en garde une
-spotify-not-signed-in = le compte Spotify est suivi mais n’est pas signé; `resonate spotify` signes
+none-in-step = aucune playlist n’est synchronisée avec un lien ; `resonate import <LINK> --upkeep in-step` en synchronise une
+spotify-not-signed-in = le compte Spotify est suivi, mais vous n’y êtes pas connecté ; `resonate spotify` vous y connecte
 its-link = son lien
 was-already = { $name } était déjà { $kept }
-in-step-now = { $name } est maintenu à l’étape { $link } maintenant
-left-as-it-stands = { $name } est laissé tel quel, et { $link } n’est pas lu de nouveau seul
-no-longer-follows = { $name } ne suit plus un lien; ses lignes restent
-came-from-no-link = { $name } vient d’aucun lien
+in-step-now = { $name } est désormais synchronisée avec { $link }
+left-as-it-stands = { $name } est laissée en l’état, et { $link } n’est plus relu de lui-même
+no-longer-follows = { $name } ne suit plus de lien ; ses lignes restent
+came-from-no-link = { $name } ne provient d’aucun lien
 came-from = { $service }, { $upkeep }
 once = une fois
-in-step = dans l’étape
-names-no-playlist = { $name }: { $service } n’appelle plus aucune liste de lecture; ses rangs restent tels qu’ils étaient
-read-again = { $name }: lire à nouveau du { $service }, { $moved }
-imported-once = importé une fois
-kept-in-step = tenue à l’étape
+in-step = synchronisée
+names-no-playlist = { $name } : { $service } ne désigne plus aucune playlist ; ses lignes restent telles quelles
+read-again = { $name } : relue depuis { $service }, { $moved }
+imported-once = importée une fois
+kept-in-step = synchronisée
 nothing-to-add = rien à ajouter
-added = ajouté { $songs ->
-    [one] { $songs } chanson
-   *[other] { $songs } chansons
-}
-took-out = sortie { $songs ->
-    [one] { $songs } chanson
-   *[other] { $songs } chansons
-}
-added-and-took-out = ajouté { $added ->
-    [one] { $added } chanson
-   *[other] { $added } chansons
-} et sortit { $removed ->
-    [one] { $removed } chanson
-   *[other] { $removed } chansons
-}
-wanted = recherché { $songs ->
-    [one] { $songs } chanson
-   *[other] { $songs } chansons
-} la bibliothèque manque, qui `resonate poll` récupère
-not-wanted = { $songs ->
-    [one] { $songs } chanson
-   *[other] { $songs } chansons
-} ne pouvait pas être voulu
-unnamed = { $songs ->
-    [one] { $songs } chanson
-   *[other] { $songs } chansons
-} Nommé rien MusicBrainz sait
-profile-not-read-again = { $page }: ne peut être relire à partir de { $service }: { $error }
-playlist-not-read-again = { $name }: ne peut être relire à partir de { $service }: { $error }
+added =
+    { $songs ->
+        [one] { $songs } morceau ajouté
+       *[other] { $songs } morceaux ajoutés
+    }
+took-out =
+    { $songs ->
+        [one] { $songs } morceau retiré
+       *[other] { $songs } morceaux retirés
+    }
+added-and-took-out =
+    { $added ->
+        [one] { $added } morceau ajouté
+       *[other] { $added } morceaux ajoutés
+    } et { $removed ->
+        [one] { $removed } retiré
+       *[other] { $removed } retirés
+    }
+wanted =
+    { $songs ->
+        [one] { $songs } morceau absent de la bibliothèque demandé
+       *[other] { $songs } morceaux absents de la bibliothèque demandés
+    }, que `resonate poll` récupère
+not-wanted =
+    { $songs ->
+        [one] { $songs } morceau n’a pas pu être demandé
+       *[other] { $songs } morceaux n’ont pas pu être demandés
+    }
+unnamed =
+    { $songs ->
+        [one] { $songs } morceau ne désigne rien que MusicBrainz connaisse
+       *[other] { $songs } morceaux ne désignent rien que MusicBrainz connaisse
+    }
+profile-not-read-again = { $page } : impossible de relire depuis { $service } : { $error }
+playlist-not-read-again = { $name } : impossible de relire depuis { $service } : { $error }

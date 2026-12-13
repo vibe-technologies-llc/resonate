@@ -1,90 +1,99 @@
-every-other-device = tout autre dispositif
+every-other-device = tout autre périphérique
 its-own-curve = sa propre courbe
 unreadable = illisible
-measured = mesurée
-switched = égaliseur: { $state }
-on = le
-off = Départ
+measured = mesuré
+switched = égaliseur : { $state }
+on = activé
+off = désactivé
 own-curve-of = la courbe propre de { $owner }
-bound = lié { $binding } à { $sink }
-unbound = non consolidé { $sink }
-shaped-from = en forme de { $own } à partir de { $from }, { $bands ->
-    [one] { $bands } bande
-   *[other] { $bands } bandes
-}
-kept-graphic = a maintenu une courbe graphique comme { $name }, { $bands ->
-    [one] { $bands } bande
-   *[other] { $bands } bandes
-} à { $rate } et rééquipé à nouveau à la vitesse qu’un flux joue à
-kept = conservé { $name }, { $bands ->
-    [one] { $bands } bande
-   *[other] { $bands } bandes
-}
-the-layout-file = le { $layout } { $file }
-fitted-toward = { $bands ->
-    [one] { $bands } bande
-   *[other] { $bands } bandes
-} montés vers { $target }, { $before } dB avant et { $after } dB après
-shaped-from-told = en forme { $own } à partir de { $origin }: { $told }
-kept-from-told = conservé { $name } à partir de { $origin }: { $told }
-what-the-desktop-plays = ce que le bureau joue
+bound = { $binding } associé à { $sink }
+unbound = { $sink } dissocié
+shaped-from =
+    { $own } façonnée à partir de { $from }, { $bands ->
+        [one] { $bands } bande
+       *[other] { $bands } bandes
+    }
+kept-graphic =
+    courbe graphique conservée sous le nom { $name }, { $bands ->
+        [one] { $bands } bande
+       *[other] { $bands } bandes
+    } à { $rate }, ajustée de nouveau à la fréquence de chaque flux
+kept =
+    { $name } conservé, { $bands ->
+        [one] { $bands } bande
+       *[other] { $bands } bandes
+    }
+the-layout-file = le fichier { $layout } { $file }
+fitted-toward =
+    { $bands ->
+        [one] { $bands } bande ajustée
+       *[other] { $bands } bandes ajustées
+    } vers { $target }, écart de { $before } dB avant et de { $after } dB après
+shaped-from-told = { $own } façonnée à partir de { $origin } : { $told }
+kept-from-told = { $name } conservé à partir de { $origin } : { $told }
+what-the-desktop-plays = ce que lit le bureau
 the-default-microphone = le microphone par défaut
 the-default-output = la sortie par défaut
-playing-a-sweep = en jouant un balayage { $through } et en écoutant { $heard } pour { $seconds } s
-wrote-the-measurement = écrit la mesure à { $path }
-the-sweep = le balayage qu’il a mesuré
-nothing-measured = rien n’a mesuré les réponses à cela
-no-correction = { $device }: aucune correction n’est retenue
-not-fetched = { $device }: elle n’a pas pu être récupérée
-kept-corrections = conservé { $kept } des { $asked ->
-    [one] { $asked } correction
-   *[other] { $asked } corrections
-}
-measurement-passed-over = { $lines ->
-    [one] { $lines } ligne de la mesure a été dépassée
-   *[other] { $lines } les lignes de mesure ont été dépassées
-}
+playing-a-sweep = lecture d’un balayage sur { $through } et écoute de { $heard } pendant { $seconds } s
+wrote-the-measurement = mesure écrite dans { $path }
+the-sweep = le balayage mesuré
+nothing-measured = aucun modèle mesuré ne correspond
+no-correction = { $device } : aucune correction disponible
+not-fetched = { $device } : impossible de la télécharger
+kept-corrections =
+    { $kept } { $asked ->
+        [one] correction conservée sur { $asked }
+       *[other] corrections conservées sur { $asked }
+    }
+measurement-passed-over =
+    { $lines ->
+        [one] { $lines } ligne de la mesure a été ignorée
+       *[other] { $lines } lignes de la mesure ont été ignorées
+    }
 replaced = { $name } a déjà été conservé et est remplacé
-already-kept = { $name } est déjà conservé et est passé; --replace conserve le nouveau par-dessus
-lines-passed-over = { $lines ->
-    [one] { $lines } la ligne a été dépassée
-   *[other] { $lines } lignes ont été dépassées
-}
-filters-approximated = { $filters ->
-    [one] { $filters } Le filtre nomme un rolloff cette construction se lit comme deuxième ordre
-   *[other] { $filters } filtres nom un rolloff cette construction se lit comme deuxième ordre
-}
-values-clamped = { $values ->
-    [one] { $values } valeur au-delà de ce que cette construction détient a été tenue à ses limites
-   *[other] { $values } valeurs passées ce que cette construction détient ont été maintenues à ses limites
-}
-wrote = écrit { $spoken } à { $path }
-forgot = Oublié { $name }
+already-kept = { $name } est déjà conservé et a été ignoré ; --replace le remplace par le nouveau
+lines-passed-over =
+    { $lines ->
+        [one] { $lines } ligne a été ignorée
+       *[other] { $lines } lignes ont été ignorées
+    }
+filters-approximated =
+    { $filters ->
+        [one] { $filters } filtre indique une pente que cette version traite comme du second ordre
+       *[other] { $filters } filtres indiquent une pente que cette version traite comme du second ordre
+    }
+values-clamped =
+    { $values ->
+        [one] { $values } valeur hors des limites de cette version a été ramenée à ces limites
+       *[other] { $values } valeurs hors des limites de cette version ont été ramenées à ces limites
+    }
+wrote = { $spoken } écrit dans { $path }
+forgot = { $name } oublié
 no-profiles = aucun profil n’est conservé dans { $folder }
-own-curve-heading = ENSEMBLE DES
+own-curve-heading = COURBE PROPRE DE
 bands-heading = BANDES
-preamp-heading = PRÉAMBULE
-bound-heading = FOND
+preamp-heading = PRÉAMPLI
+bound-heading = ASSOCIÉ
 yes = oui
 profile-heading = PROFIL
-bound-to-heading = POUR
-device-heading = DÉVISEZ
-nothing-bound = rien n’est lié à aucun appareil
-bound-but-not-kept = { $spoken } est lié mais aucun profil de ce nom n’est conservé, il joue donc à plat
-bound-but-unreadable = { $spoken } est lié mais ne peut pas être lu, il joue donc à plat
-for-sink = pour { $sink }: { $spoken }
-preamp = Préampli: { $preamp }
-fitted-to-graphic = monté sur une courbe graphique de { $points } points: les bandes ci-dessous sont sa position à { $rate }, et un courant à une autre vitesse est monté à nouveau à sa propre
-holds-no-bands = il ne tient pas de bandes
+bound-to-heading = ASSOCIÉ À
+device-heading = PÉRIPHÉRIQUE
+nothing-bound = aucun profil n’est associé à un périphérique
+bound-but-not-kept = { $spoken } est associé, mais aucun profil de ce nom n’est conservé : la lecture reste neutre
+bound-but-unreadable = { $spoken } est associé, mais illisible : la lecture reste neutre
+for-sink = pour { $sink } : { $spoken }
+preamp = préampli : { $preamp }
+fitted-to-graphic = ajusté à une courbe graphique de { $points } points : les bandes ci-dessous en sont l’ajustement à { $rate }, et un flux à une autre fréquence est ajusté de nouveau à la sienne
+holds-no-bands = il ne contient aucune bande
 type-heading = TYPE
 frequency-heading = FRÉQUENCE
-gain-heading = FEUILLES
-peak = pic: { $peak } dB
-measured-by-heading = MESUREE PAR
-rig-heading = RIG
-path-heading = PATH
-measurer-missed = { $asked } n’a rien mesuré pour elle : { $chosen }’s est le meilleur classement
-sink = sortie audio: { $description } ({ $name })
-looks-like = ressemble à : { $device }
-fetch-it = chercher: resonate eq --fetch « { $device } » --for { $sink }
-not-clear-enough = rien ne mesurait les réponses à ce nom assez clairement pour qu’il soit utile de deviner à
+gain-heading = GAIN
+peak = crête : { $peak } dB
+measured-by-heading = MESURÉ PAR
+rig-heading = BANC
+path-heading = CHEMIN
+measurer-missed = { $asked } n’a rien mesuré pour ce modèle : celle de { $chosen } est la mieux classée
+sink = sortie :   { $description } ({ $name })
+looks-like = ressemble à : { $device }
+fetch-it = pour la télécharger :   resonate eq --fetch "{ $device }" --for { $sink }
+not-clear-enough = aucun modèle mesuré ne correspond assez nettement à ce nom pour valoir une supposition

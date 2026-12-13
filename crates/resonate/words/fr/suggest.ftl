@@ -1,8 +1,8 @@
 the-whole-library = toute la bibliothèque
-too-little = le catalogue tient trop peu pour suggérer quelque chose encore
+too-little = le catalogue contient encore trop peu pour suggérer quoi que ce soit
 name = NOM
 why = POURQUOI
-tracks = VOYAGES
-fills-from = RECETTES DE
-now-fills-itself = { $name } se remplit maintenant de { $from }, et détient { $held } maintenant
-fills-itself = { $name } se remplit de { $from }, et détient { $held } maintenant
+tracks = PISTES
+fills-from = SE REMPLIT DE
+now-fills-itself = { $name } se remplit désormais de { $from } et contient { $held }
+fills-itself = { $name } se remplit de { $from } et contient { $held }

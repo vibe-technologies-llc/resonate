@@ -1,2 +1,2 @@
 kept = conservé
-taken-out = Décollé
+taken-out = retiré

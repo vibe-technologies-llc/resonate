@@ -1,8 +1,10 @@
-taken-up = { $count ->
-    [one] { $players } est en cours d’exécution et reprend ceci
-   *[other] { $players } sont en cours d’exécution et prennent ce
-}
-kept = { $count ->
-    [one] { $players } est en cours d’exécution et conserve les paramètres avec lesquels il a commencé; il n’entend cela que s’il lit ce fichier de paramètres, une fois qu’il a été redémarré
-   *[other] { $players } sont en cours d’exécution et gardent les paramètres avec lesquels ils ont commencé; ils n’entendent cela que s’ils lisent ce fichier de paramètres, une fois qu’ils sont recommencés
-}
+taken-up =
+    { $count ->
+        [one] { $players } est lancé et prend ceci en compte
+       *[other] { $players } sont lancés et prennent ceci en compte
+    }
+kept =
+    { $count ->
+        [one] { $players } est lancé et garde les réglages avec lesquels il a démarré ; il ne prendra ceci en compte que s’il lit ce fichier de réglages, une fois redémarré
+       *[other] { $players } sont lancés et gardent les réglages avec lesquels ils ont démarré ; ils ne prendront ceci en compte que s’ils lisent ce fichier de réglages, une fois redémarrés
+    }
