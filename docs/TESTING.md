@@ -108,6 +108,41 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   phone, the browser reaching the boundary's loopback listener (an `ASWebAuthenticationSession` on
   iOS, a browser in front of a backgrounded process on Android) has not been seen on a device
 
+## Tooling
+- [M · 0.23.1] The build folders only grow: cargo keeps every artifact a changed feature set,
+  `RUSTFLAGS` or dependency bump fingerprints anew and nothing here evicts one, across `target`
+  (with `target/fuzzing`), `android/.cargo-target`, `ios/.cargo-target`, Gradle's `android/**/build`
+  and `.cxx`, `ios/.build`, `ios/xtool`, the IPAs in `ios/` and a worktree agent's copy of `target`,
+  so rapid iteration on the phones fills the disk. A `cargo xtask sweep` measures each folder,
+  removes what no build has touched within a window (cargo-sweep's rule, read from the
+  fingerprints' times and written in xtask, which reaches no workspace crate), then the oldest
+  beyond a size budget per folder, keeping the newest output of each target and profile and the
+  last IPA and APK; a folder whose `.cargo-lock` a running build holds is passed over, and
+  `--dry-run` lists what would go. A `SessionStart` hook in `.claude/settings.json` runs it on the
+  budget alone, silent under it; `android/build-native.py`, `ios/build-native.py` and
+  `ios/install.py` run it before they build and refuse to start below a free-space floor, naming
+  the folders to sweep. Done when a day of phone iteration leaves every folder under its budget
+- [M · 0.23.1] UI lab scenes: named, fixed states every front end can open without the real app's
+  history, built from the real types so they cannot drift: an in-memory catalog of made-up songs
+  with generated covers, a queue, playback on `driven.rs`'s fake `Backend`, lyrics, toasts and the
+  online state, with no disk and no network (`empty`, `huge-library`, `long-titles`, `hebrew-rtl`,
+  `playing-with-lyrics`, `offline`, `errors`, `party-guest`). The desktop reads them directly and the
+  phones open them through `resonate-mobile` as a lab catalog, so all three show the same data; a
+  test fails when a scene no longer loads. The shared half of the three entries below
+- [L · 0.23.1] Desktop `ui-lab`, a binary beside `dsp-lab`: one view or pane opened on a scene, with
+  live switches for theme, language, region, text size and palette, reopening the last scene after a
+  rebuild; `ui-lab shoot <scene> --out FILE` renders in a hosted `kwin_wayland --virtual` (the
+  `drive-a-drag` recipe), so a screen is seen and compared without the live session, and a skill
+  says how. It reaches a state faster, not a build: relinking `resonate-ui` stays the floor
+- [L · 0.23.1] Android previews and screenshot tests: a `@Preview` per screen for Android Studio and
+  Roborazzi on Robolectric rendering each scene to a PNG on the JVM with no emulator, references
+  kept and diffed under `:app:testDebugUnitTest`. A JVM test cannot load the native library, so each
+  screen is reworked, one at a time, to take plain Kotlin state rather than reaching the boundary,
+  the scenes arriving as that state
+- [M · 0.23.1] iOS lab scenes: a debug build opens a scene from a launch argument (`-lab
+  hebrew-rtl`), so a change of state needs no reinstall, and `idevicescreenshot` captures it from
+  Linux. SwiftUI previews need Xcode on a Mac, so a Swift change still builds and installs
+
 ## Testing
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
   (`sway`, `weston`, `mutter`, `cage`, `labwc`) is installed here, so another's data-device and
