@@ -292,21 +292,21 @@ fn headline(said: impl Into<SharedString>) -> Div {
         .line_height(px(theme::text_base() * HEADLINE_LEADING))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme::text()))
-        .child(said.into())
+        .child(kit::paragraph(said.into()))
 }
 
 fn sentence(said: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(theme::text_sm()))
         .text_color(rgb(theme::muted()))
-        .child(said.into())
+        .child(kit::paragraph(said.into()))
 }
 
 fn under(said: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(theme::text_xs()))
         .text_color(rgb(theme::faint()))
-        .child(said.into())
+        .child(kit::paragraph(said.into()))
 }
 
 fn rail(share: f32) -> Div {
@@ -422,7 +422,9 @@ fn found_card(found: &Found) -> Div {
                     .text_size(px(theme::text_xs()))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(theme::faint()))
-                    .child(words::listen::named_by(service_named(&heard.by))),
+                    .child(kit::paragraph(words::listen::named_by(service_named(
+                        &heard.by,
+                    )))),
             )
             .child(
                 div()
@@ -469,7 +471,7 @@ fn setting_named(name: &'static str, said_under: Option<String>) -> Div {
                 .text_size(px(theme::text_sm()))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(rgb(theme::text()))
-                .child(name),
+                .child(kit::paragraph(name)),
         )
         .when_some(said_under, |named, said| named.child(under(said)))
 }

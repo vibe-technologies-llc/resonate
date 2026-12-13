@@ -1546,7 +1546,7 @@ impl RootView {
                             div()
                                 .text_size(px(theme::text_lg()))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child(asked),
+                                .child(kit::paragraph(asked)),
                         ),
                 )
                 .when(shown > 0, |panel| {

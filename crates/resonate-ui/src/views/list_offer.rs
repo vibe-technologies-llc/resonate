@@ -80,7 +80,7 @@ impl RootView {
                     })
                     .text_size(px(theme::text_sm()))
                     .text_color(rgb(theme::muted()))
-                    .child(SharedString::from(saying)),
+                    .child(kit::paragraph(SharedString::from(saying))),
             )
             .child(
                 kit::sheet_actions()

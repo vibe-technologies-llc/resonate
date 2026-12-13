@@ -99,7 +99,7 @@ fn chat_line(line: &PartyLineSeen) -> Stateful<Div> {
         PartySaying::Words(words) => div()
             .text_size(px(theme::text_sm()))
             .text_color(rgb(theme::text()))
-            .child(SharedString::from(words.clone())),
+            .child(kit::paragraph(SharedString::from(words.clone()))),
         PartySaying::Reaction(reaction) => div()
             .text_size(px(theme::text_lg()))
             .child(reaction_drawn(*reaction)),
@@ -257,7 +257,7 @@ fn said(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(theme::text_sm()))
         .text_color(rgb(theme::muted()))
-        .child(text.into())
+        .child(kit::paragraph(text.into()))
 }
 
 fn card(name: impl Into<SharedString>) -> Div {
@@ -331,7 +331,7 @@ fn step_card((icon, name, what): (Icon, &'static str, &'static str)) -> Div {
             div()
                 .text_size(px(theme::text_xs()))
                 .text_color(rgb(theme::muted()))
-                .child(what),
+                .child(kit::paragraph(what)),
         )
 }
 
@@ -509,7 +509,7 @@ impl RootView {
                     .text_size(px(theme::text_title()))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme::text()))
-                    .child(words::party::welcome_title()),
+                    .child(kit::paragraph(words::party::welcome_title())),
             )
             .child(
                 said(words::party::welcome())
@@ -540,7 +540,7 @@ impl RootView {
                 div()
                     .text_size(px(theme::text_sm()))
                     .text_color(rgb(theme::faint()))
-                    .child(words::party::joining()),
+                    .child(kit::paragraph(words::party::joining())),
             );
 
         div()

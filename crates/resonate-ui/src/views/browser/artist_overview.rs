@@ -878,7 +878,7 @@ impl RootView {
                     .text_size(px(theme::text_base()))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme::text()))
-                    .child(words::browser::about_artist()),
+                    .child(kit::paragraph(words::browser::about_artist())),
             );
 
         if let Some(bio) = biography {
@@ -889,7 +889,7 @@ impl RootView {
                     .text_size(px(theme::text_sm()))
                     .line_height(px(theme::text_sm() * 1.55))
                     .text_color(rgb(theme::muted()))
-                    .child(bio),
+                    .child(kit::paragraph(bio)),
             );
         }
 
@@ -898,7 +898,7 @@ impl RootView {
                 div()
                     .text_size(px(theme::text_xs()))
                     .text_color(rgb(theme::faint()))
-                    .child(note),
+                    .child(kit::paragraph(note)),
             );
         }
 
@@ -1008,7 +1008,7 @@ impl RootView {
                     .text_size(px(theme::text_base()))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme::text()))
-                    .child(words::browser::your_listening()),
+                    .child(kit::paragraph(words::browser::your_listening())),
             )
             .child(
                 div()
@@ -1049,7 +1049,7 @@ impl RootView {
                         div()
                             .text_size(px(theme::text_sm()))
                             .text_color(rgb(theme::muted()))
-                            .child(SharedString::from(in_library)),
+                            .child(kit::paragraph(SharedString::from(in_library))),
                     ),
             )
     }

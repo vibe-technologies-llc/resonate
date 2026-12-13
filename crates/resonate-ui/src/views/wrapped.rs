@@ -499,7 +499,7 @@ fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
                 .line_height(px(headline_size * 1.15))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(theme::text()))
-                .child(headline),
+                .child(kit::paragraph(headline)),
         )
         .when_some(detail, |body, detail| {
             body.child(
@@ -508,7 +508,7 @@ fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
                     .read_plainly(&detail)
                     .text_size(px(theme::text_lg()))
                     .text_color(rgb(theme::muted()))
-                    .child(SharedString::from(detail)),
+                    .child(kit::paragraph(SharedString::from(detail))),
             )
         })
         .when(tallied, |body| {

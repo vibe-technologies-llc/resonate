@@ -708,7 +708,7 @@ impl RootView {
                                     .text_color(rgb(unsung))
                                     .child(swept(shown, &sweep, unsung, sung))
                             }
-                            None => words.text_color(rgb(sung)).child(shown),
+                            None => words.text_color(rgb(sung)).child(kit::paragraph(shown)),
                         }
                     }),
             );
@@ -1061,7 +1061,7 @@ fn end_of_the_words(ending: Ending, measures: Measures) -> Div {
                         .text_size(measures.label_words)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(theme::muted()))
-                        .child(words::lyrics_pane::end_of_lyrics()),
+                        .child(kit::paragraph(words::lyrics_pane::end_of_lyrics())),
                 )
                 .child(rule()),
         )

@@ -322,6 +322,7 @@ impl RootView {
                     .child(
                         div()
                             .id("welcome-placed")
+                            .debug_selector(|| "welcome-placed".to_owned())
                             .read_plainly(&placed)
                             .flex()
                             .flex_col()

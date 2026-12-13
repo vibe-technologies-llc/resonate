@@ -1591,7 +1591,7 @@ impl RootView {
                     .text_size(px(theme::text_base()))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme::text()))
-                    .child(words::search::top_result()),
+                    .child(kit::paragraph(words::search::top_result())),
             )
             .child(card)
     }
@@ -1724,7 +1724,7 @@ impl RootView {
                                 div()
                                     .text_size(px(theme::text_xs()))
                                     .text_color(rgb(theme::faint()))
-                                    .child(words::search::asking()),
+                                    .child(kit::paragraph(words::search::asking())),
                             ),
                     );
                 }
@@ -1968,7 +1968,7 @@ impl RootView {
                             .text_size(px(theme::text_base()))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(theme::text()))
-                            .child(words::search::albums_not_held()),
+                            .child(kit::paragraph(words::search::albums_not_held())),
                     )
                     .child(kit::figure(format::count(found.len()))),
             )
@@ -2054,7 +2054,7 @@ impl RootView {
                             .text_size(px(theme::text_base()))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(theme::text()))
-                            .child(words::search::artists_not_held()),
+                            .child(kit::paragraph(words::search::artists_not_held())),
                     )
                     .child(kit::figure(format::count(found.len()))),
             )

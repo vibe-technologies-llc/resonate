@@ -1162,13 +1162,23 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   direction it resolved to; each is a glyph of no width. It measures for whatever width the layout
   offers and breaks again for the width it is laid out at, so a new box width, text size or face is
   followed; where the style cuts its text short (`truncate`, `line_clamp`) it hands the text to gpui
-  whole. The kit's helpers that hold sentences (`note`, `row_name`, `row_under`, `group_title`,
-  `card_title`, `section_name`, an empty pane's words) and the welcome tour's words go through it,
-  and nothing selects or hit-tests across such text
+  whole. Every text child that may wrap goes through it: the kit's helpers that hold sentences
+  (`note`, `row_name`, `row_under`, `group_title`, `card_title`, `section_name`, an empty pane's
+  words), the welcome tour's words, every sheet's body (deleting, replacing, matching, sharing, a
+  list or party offer, the shortcuts' note, Wrapped's headline and detail), toasts, the hint
+  plate, analysis's verdict, findings and recognition, the listening panel's sentences, a
+  settings reading's value, the party's lines and chat, the command palette's empty words, an
+  artist's biography and cards, a record's title, notes and labels, a missing album's caption, a
+  lyric line not being swept, and the panes' headings that stand in a column. gpui keeps what
+  cannot wrap or must stay its own: a truncated or clamped text (a row's title and by-line, the
+  inspector's values, a sheet heading), a label on one line by design (a button, a tab, a chip, a
+  column head, a footer hint), and a highlighted `StyledText` (a lyric line being swept, the letters a
+  search lit in a row or the palette), whose runs a `Paragraph` does not carry. Nothing selects or hit-tests across such text
   (`a_hebrew_sentence_wider_than_its_box_is_drawn_line_by_line_each_from_the_right`,
   `an_english_sentence_is_left_to_gpui_and_wraps_as_it_always_did`,
   `a_hebrew_note_under_a_group_breaks_within_its_box_and_reads_from_the_right`,
-  `a_hebrew_welcome_breaks_its_lead_and_its_guide_cards_within_their_boxes`).
+  `a_hebrew_welcome_breaks_its_lead_and_its_guide_cards_within_their_boxes`,
+  `a_hebrew_sheet_breaks_its_body_within_the_sheet_each_line_from_the_right`).
 - **An icon that points along the line is drawn turned.** `Icon::points_along_the_line` names the
   back arrow, the right chevron, the queue, playlist, lyrics, sort, volume and undo glyphs, as
   Compose's `AutoMirrored` set does; `drawn_path` serves `turned_path`, the drawing turned about
@@ -2434,6 +2444,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     `a_build_reaching_no_service_skips_the_accounts`,
     `the_welcome_opens_again_from_the_menu_and_from_the_about_settings`,
     `a_hebrew_welcome_mirrors_its_bar`).
+  - **The column stands in the window's middle in either direction**: `welcome-placed` is
+    `mx_auto` within the panel, its insets the same on both sides
+    (`the_welcome_column_stands_in_the_middle_of_the_window_in_either_language`).
 - **The Statistics pane reads top down from one figure to the rankings** (`views/statistics.rs`):
   *Time listened* and its pace over every day the window spans (`the_pace_of`) set on the page at
   `text_lyric`, no card and no gradient under it, beside four counts; the number ones with their

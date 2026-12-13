@@ -823,7 +823,7 @@ impl RootView {
                         .text_size(px(theme::text_base()))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(theme::text()))
-                        .child(words::command_palette::empty_title()),
+                        .child(kit::paragraph(words::command_palette::empty_title())),
                 )
                 .child(
                     div()
@@ -831,7 +831,7 @@ impl RootView {
                         .read_plainly(words::command_palette::empty_hint())
                         .text_size(px(theme::text_sm()))
                         .text_color(rgb(theme::muted()))
-                        .child(words::command_palette::empty_hint()),
+                        .child(kit::paragraph(words::command_palette::empty_hint())),
                 );
         }
 

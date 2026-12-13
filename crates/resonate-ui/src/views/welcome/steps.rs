@@ -623,7 +623,7 @@ fn summary_row(icon: Icon, label: &'static str, value: String, set: bool, ruled:
                 .w(px(SUMMARY_LABEL))
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::muted()))
-                .child(label),
+                .child(kit::paragraph(label)),
         )
         .child(
             div()

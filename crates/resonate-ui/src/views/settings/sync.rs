@@ -423,7 +423,7 @@ impl RootView {
                         div()
                             .text_size(px(theme::text_sm()))
                             .text_color(rgb(theme::muted()))
-                            .child(words::settings_sync::click_to_show()),
+                            .child(kit::paragraph(words::settings_sync::click_to_show())),
                     )
                     .on_click(cx.listener(|this, _, _, cx| this.show_the_pairing(true, cx)))
             };

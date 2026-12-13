@@ -202,7 +202,7 @@ fn pressing_note(said: &str) -> Div {
     div()
         .text_size(px(theme::text_sm()))
         .text_color(rgb(theme::faint()))
-        .child(SharedString::from(said.to_owned()))
+        .child(kit::paragraph(SharedString::from(said.to_owned())))
 }
 
 pub(super) fn pressings(media: &[HeldMedium]) -> Option<String> {

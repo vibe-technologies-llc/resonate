@@ -105,7 +105,7 @@ fn plate(text: SharedString) -> Div {
         .text_color(rgb(theme::text()))
         .text_at_the_start()
         .debug_selector(|| HINT_PLATE.to_owned())
-        .child(text)
+        .child(kit::paragraph(text))
 }
 
 impl Render for Hint {

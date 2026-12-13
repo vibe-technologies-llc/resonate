@@ -189,13 +189,13 @@ impl RootView {
         let under = match fetching {
             Some(fetching) => div()
                 .text_color(rgb(fetching_colour(fetching)))
-                .child(told.unwrap_or_else(|| fetching.saying())),
+                .child(kit::paragraph(told.unwrap_or_else(|| fetching.saying()))),
             None if opening => div()
                 .text_color(rgb(theme::accent()))
-                .child(words::browser::opening()),
+                .child(kit::paragraph(words::browser::opening())),
             None => div()
                 .text_color(rgb(theme::faint()))
-                .child(SharedString::from(album.caption)),
+                .child(kit::paragraph(SharedString::from(album.caption))),
         };
         let pressable = can_ask;
         let cell_id = listing::keyed_by("album-not-held", &group);

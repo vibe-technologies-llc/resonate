@@ -587,7 +587,7 @@ fn said(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(theme::text_xs()))
         .text_color(rgb(theme::muted()))
-        .child(text.into())
+        .child(kit::paragraph(text.into()))
 }
 
 #[cfg(test)]

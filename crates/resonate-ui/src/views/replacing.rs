@@ -315,7 +315,7 @@ impl RootView {
                     .read_plainly(words::replacing::beside_note())
                     .text_size(px(theme::text_sm()))
                     .text_color(rgb(theme::muted()))
-                    .child(words::replacing::beside_note()),
+                    .child(kit::paragraph(words::replacing::beside_note())),
             )
             .child(
                 kit::sheet_actions()
@@ -425,7 +425,7 @@ impl RootView {
             div()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::muted()))
-                .child(words)
+                .child(kit::paragraph(words))
         };
         let rows = match sheet.rows.as_deref() {
             None => return said(words::replacing::reading()),

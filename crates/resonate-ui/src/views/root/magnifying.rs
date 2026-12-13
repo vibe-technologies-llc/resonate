@@ -75,7 +75,7 @@ impl RootView {
                         .text_size(px(theme::text_lg()))
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .text_color(rgb(theme::text()))
-                        .child(title),
+                        .child(kit::paragraph(title)),
                 )
             })
             .on_click(cx.listener(|this, _, _, cx| this.shrink_cover(cx)))

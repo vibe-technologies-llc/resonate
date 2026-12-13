@@ -128,7 +128,7 @@ impl RootView {
                 .items_center()
                 .justify_center()
                 .text_color(rgb(theme::muted()))
-                .child(words::analysis::analysing())
+                .child(kit::paragraph(words::analysis::analysing()))
                 .into_any_element(),
             Studying::Failed => kit::trouble(
                 Icon::Analysis,
@@ -352,7 +352,7 @@ fn verdict_card(analysis: &Analysis) -> Div {
                 .child(
                     div()
                         .text_color(rgb(theme::text()))
-                        .child(judgement.verdict.told()),
+                        .child(kit::paragraph(judgement.verdict.told())),
                 ),
         )
         .when(!told.is_empty(), |card| {
@@ -398,7 +398,12 @@ fn finding_row(nth: usize, finding: &Finding) -> Stateful<Div> {
                     finding_colour(finding),
                 )),
         )
-        .child(div().flex_1().min_w(px(0.0)).child(finding.told()))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .child(kit::paragraph(finding.told())),
+        )
 }
 
 const FINDING_MARK_EMS: f32 = 1.2;
@@ -1021,7 +1026,7 @@ fn heard_card(hearing: &Hearing, recognises: bool) -> Div {
         div()
             .text_size(px(theme::text_sm()))
             .text_color(rgb(theme::muted()))
-            .child(text)
+            .child(kit::paragraph(text))
     };
     let panel = card(words::analysis::recognition());
     match hearing {
@@ -1062,7 +1067,10 @@ fn agreed(agreement: Agreement, top: Option<&HeardAs>) -> Div {
         Agreement::Unheard => (words::analysis::unheard().to_owned(), theme::faint()),
     };
 
-    div().pb_1().text_color(rgb(colour)).child(text)
+    div()
+        .pb_1()
+        .text_color(rgb(colour))
+        .child(kit::paragraph(text))
 }
 
 fn billed(heard: &HeardAs) -> String {

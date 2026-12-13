@@ -305,7 +305,7 @@ fn detail_card(title: &'static str) -> Stateful<Div> {
                 .text_size(px(theme::text_sm()))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(theme::text()))
-                .child(title),
+                .child(kit::paragraph(title)),
         )
 }
 
@@ -320,7 +320,7 @@ fn record_card(root: &RootView, record: &Record, cx: &mut Context<RootView>) -> 
             div()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::faint()))
-                .child(note.clone()),
+                .child(kit::paragraph(note.clone())),
         );
     }
     if !record.on.is_empty() {
@@ -401,7 +401,7 @@ pub(super) fn fact_row(fact: &Fact) -> Div {
                 .flex_none()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::faint()))
-                .child(fact.label),
+                .child(kit::paragraph(fact.label)),
         )
         .child(
             div()
@@ -442,7 +442,7 @@ fn record_services(root: &RootView, services: &[HeardOn], cx: &mut Context<RootV
                 .flex_none()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::faint()))
-                .child(words::browser::on()),
+                .child(kit::paragraph(words::browser::on())),
         )
         .child(links)
 }

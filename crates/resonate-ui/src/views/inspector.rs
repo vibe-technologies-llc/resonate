@@ -898,7 +898,7 @@ pub(crate) fn fields<'a, Told: Into<Cow<'a, str>>>(
             div()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::faint()))
-                .child(words::inspector::nothing_declared()),
+                .child(kit::paragraph(words::inspector::nothing_declared())),
         );
     }
 

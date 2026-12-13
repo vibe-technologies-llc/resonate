@@ -188,7 +188,7 @@ pub(crate) fn noticed(notice: &Notice) -> Stateful<Div> {
             div()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(colour))
-                .child(SharedString::from(notice.text().to_owned())),
+                .child(kit::paragraph(SharedString::from(notice.text().to_owned()))),
         )
 }
 

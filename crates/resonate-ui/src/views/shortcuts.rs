@@ -316,7 +316,7 @@ impl RootView {
                 div()
                     .text_size(px(theme::text_xs()))
                     .text_color(rgb(theme::muted()))
-                    .child(words::shortcuts::changed_in_the_settings()),
+                    .child(kit::paragraph(words::shortcuts::changed_in_the_settings())),
             )
             .children(groups.into_iter().map(group_drawn));
 

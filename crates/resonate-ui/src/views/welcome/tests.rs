@@ -336,3 +336,46 @@ fn a_hebrew_welcome_breaks_its_lead_and_its_guide_cards_within_their_boxes(
         lessons.iter().map(Drawn::words).collect::<Vec<_>>()
     );
 }
+
+fn the_column_off_the_middle(driven: &mut Driven) -> f32 {
+    let column = driven.bounds_of("welcome-placed");
+    let window = driven.cx.update(|window, _| window.viewport_size());
+
+    f32::from(column.center().x - window.width / 2.0).abs()
+}
+
+#[gpui::test]
+fn the_welcome_column_stands_in_the_middle_of_the_window_in_either_language(
+    cx: &mut TestAppContext,
+) {
+    const ROUNDING: f32 = 0.5;
+
+    let mut driven = opened(cx);
+
+    driven.cx.update(|_, cx| cx.set_reduce_motion(true));
+
+    let english = the_column_off_the_middle(&mut driven);
+
+    driven.cx.simulate_keystrokes("right");
+    driven.settle();
+
+    let english_further = the_column_off_the_middle(&mut driven);
+
+    resonate_words::speak(Language::Hebrew);
+    driven.cx.update(|window, _| window.refresh());
+    driven.settle();
+
+    let hebrew_further = the_column_off_the_middle(&mut driven);
+
+    driven.cx.simulate_keystrokes("right");
+    driven.settle();
+
+    let hebrew = the_column_off_the_middle(&mut driven);
+
+    resonate_words::speak(Language::English);
+
+    assert!(english <= ROUNDING, "{english}");
+    assert!(english_further <= ROUNDING, "{english_further}");
+    assert!(hebrew_further <= ROUNDING, "{hebrew_further}");
+    assert!(hebrew <= ROUNDING, "{hebrew}");
+}

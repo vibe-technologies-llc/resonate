@@ -1035,7 +1035,7 @@ fn discography_group_heading(label: &'static str, spaced: bool) -> Div {
         .text_size(px(theme::text_base()))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme::text()))
-        .child(label)
+        .child(kit::paragraph(label))
 }
 
 pub(super) fn saying(drawn: ArtistsDrawn) -> &'static str {

@@ -398,7 +398,7 @@ pub(crate) fn drawn(
                         .min_w(px(0.0))
                         .text_size(px(theme::text_sm()))
                         .text_color(rgb(theme::text()))
-                        .child(said),
+                        .child(kit::paragraph(said)),
                 )
                 .when_some(toast.offered, |pill, offered| {
                     pill.child(offer_drawn(offered, cx))

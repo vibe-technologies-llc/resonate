@@ -1425,7 +1425,7 @@ fn reading(label: impl Into<SharedString>, value: impl Into<SharedString>) -> St
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::muted()))
                 .text_at_the_end()
-                .child(value),
+                .child(kit::paragraph(value)),
         )
 }
 

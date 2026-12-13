@@ -274,7 +274,7 @@ impl RootView {
                 .py_2()
                 .text_size(px(theme::text_sm()))
                 .text_color(rgb(theme::muted()))
-                .child(words)
+                .child(kit::paragraph(words))
         };
 
         let rows = div().flex().flex_col().gap_1();
@@ -344,7 +344,7 @@ impl RootView {
             .read_plainly(words::matching::matching_saying())
             .text_size(px(theme::text_sm()))
             .text_color(rgb(theme::muted()))
-            .child(words::matching::matching_saying());
+            .child(kit::paragraph(words::matching::matching_saying()));
         let searching = div()
             .flex_in_reading_order()
             .items_center()
@@ -381,7 +381,7 @@ impl RootView {
             .text_size(px(theme::text_sm()))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(rgb(theme::text()))
-            .child(words::matching::isrc_heading());
+            .child(kit::paragraph(words::matching::isrc_heading()));
         let coding = div()
             .flex_in_reading_order()
             .items_center()
