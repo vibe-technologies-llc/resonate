@@ -899,6 +899,17 @@ so `editing` sees it.
     place of the header, the sidebar with the pane, and the bar, keeping the drag surface, the
     pointer and composition watches and every overlay (toasts, menus, sheets) over it. Nothing
     playing draws `kit::empty`.
+  - **A close button stands on the view itself, playing or idle.** `listening_close` is a ghost X
+    (`Icon::Close`, worn in the stage's `Inks::quiet` like the transport marks, so it reads over any
+    backdrop) at `CLOSE_INSET` from the top and the end corner (`inset_at_the_end`: top right, top
+    left in Hebrew), named and hinted `close_hint` with the view's key. It is drawn in the stage's part
+    over `kit::empty` as over the song, so it lifts in with the stage and is redrawn when the inks
+    move, and a standing control (`in_the_standing_ring` as `listening-close`), so `tab` reaches it and
+    `enter` or a press runs `close_the_listening_view`
+    (`a_close_button_stands_on_the_listening_view_while_a_song_plays_and_closes_it`,
+    `a_close_button_stands_on_the_idle_listening_view_and_closes_it`,
+    `the_close_button_stands_at_the_end_corner_right_in_english_and_left_in_hebrew`,
+    `tab_reaches_the_close_button_and_enter_closes_the_listening_view`).
   - **The stage is the song's column and the lyrics' card over a backdrop drawn from the cover.**
     `Stage::of` lays it out from the viewport and whether the card stands. Wide, the column (at
     least `theme::listening_column` across, so the controls fit) runs from the card's top to its

@@ -7,8 +7,8 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, Bounds, Context, Corners, Div, FontWeight, ObjectFit, Pixels, SharedString, Size,
-    Stateful, Task, Window, canvas, div, img, point, prelude::*, px, relative, rgb,
+    AnyElement, Bounds, Context, Corners, Div, FontWeight, ObjectFit, Pixels, Role, SharedString,
+    Size, Stateful, Task, Window, canvas, div, img, point, prelude::*, px, relative, rgb,
 };
 use resonate_core::{AlbumId, Ground, ZoneId};
 use resonate_engine::Command;
@@ -17,7 +17,7 @@ use resonate_library::Raster;
 use crate::{
     Drawn, Look, Notice,
     backdrop::{self, Backdrop},
-    icons::Icon,
+    icons::{self, Icon},
     keymap::{self, KeyAction},
     models::{Picture, picture_of},
     motion::{self, Handover},
@@ -25,6 +25,7 @@ use crate::{
     theme::{self, Inks},
     toast,
     views::{
+        hint::Names as _,
         kit::{self, Casts as _, Reading as _},
         lyrics::{Followed, Presented},
         root::{Magnified, RootView},
@@ -79,6 +80,10 @@ const BY_LINE_GAP: f32 = 2.0;
 const CARD_FILL: u8 = 0x5c;
 
 const CARD_EDGE: u8 = 0x16;
+
+const CLOSE_INSET: f32 = 16.0;
+
+const CLOSE_GROUP: &str = "listening-close-control";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Room {
@@ -684,6 +689,40 @@ impl RootView {
             .into_any_element()
     }
 
+    fn listening_close(&self, inks: Inks, cx: &mut Context<Self>) -> Stateful<Div> {
+        let saying = words::listening_view::close_hint(keymap::hinted(KeyAction::ListeningView));
+
+        let closer = div()
+            .id("listening-close")
+            .debug_selector(|| "listening-close".to_owned())
+            .group(CLOSE_GROUP)
+            .absolute()
+            .top(px(CLOSE_INSET))
+            .inset_at_the_end(px(CLOSE_INSET))
+            .flex_in_reading_order()
+            .items_center()
+            .justify_center()
+            .size(px(theme::row_control()))
+            .rounded_md()
+            .cursor_pointer()
+            .hover(|button| button.bg(rgb(theme::hover())))
+            .child(icons::lit_on_hover(
+                icons::icon(Icon::Close, theme::row_control_icon(), inks.quiet),
+                CLOSE_GROUP,
+            ))
+            .said_as(Role::Button, &saying)
+            .names(saying);
+
+        self.in_the_standing_ring(
+            "listening-close",
+            closer,
+            |this, _, cx| {
+                this.close_the_listening_view(cx);
+            },
+            cx,
+        )
+    }
+
     fn on_stage(&mut self, cx: &mut Context<Self>) -> Option<WhatPlays> {
         let (state, digest) = {
             let model = self.player.read(cx);
@@ -811,7 +850,8 @@ impl RootView {
                 .flex_1()
                 .min_h(px(0.0))
                 .w_full()
-                .child(stage),
+                .child(stage)
+                .child(self.listening_close(inks, cx)),
             arrangement.arrives_as(),
         )
         .into_any_element()
@@ -1281,6 +1321,7 @@ mod tests {
 
     use gpui::{TestAppContext, size};
     use resonate_library::Library;
+    use resonate_words::Language;
 
     use super::*;
     use crate::{
@@ -1817,5 +1858,126 @@ mod tests {
             "a song without words kept the card"
         );
         assert!(driven.cx.debug_bounds("listening-controls").is_some());
+    }
+
+    fn idle_listening_view(cx: &mut TestAppContext, folder: &Folder) -> Driven {
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+        let mut driven = Driven::opened_in(cx, library, folder);
+
+        driven.cx.update(|_, cx| cx.set_reduce_motion(true));
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.open_the_listening_view(cx);
+        });
+        driven
+    }
+
+    fn is_open(driven: &mut Driven) -> bool {
+        driven.read(|root, cx| root.listening_view.read(cx).is_open())
+    }
+
+    fn spoken_in(driven: &mut Driven, language: Language) {
+        resonate_words::speak(language);
+        driven.cx.update(|window, _| window.refresh());
+        driven.settle();
+    }
+
+    #[gpui::test]
+    fn a_close_button_stands_on_the_listening_view_while_a_song_plays_and_closes_it(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let sung = sung_in(&folder);
+
+        let mut driven = listening_to(cx, &folder, &[sung]);
+
+        driven.until_drawn("listening-close");
+
+        assert!(driven.cx.debug_bounds("listening-controls").is_some());
+        assert!(is_open(&mut driven));
+
+        driven.click("listening-close");
+        driven.until(|root, cx| !root.listening_view.read(cx).is_open());
+
+        assert!(driven.cx.debug_bounds("listening-close").is_none());
+    }
+
+    #[gpui::test]
+    fn a_close_button_stands_on_the_idle_listening_view_and_closes_it(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+
+        let mut driven = idle_listening_view(cx, &folder);
+
+        driven.until_drawn("listening-close");
+
+        assert!(driven.cx.debug_bounds("listening-controls").is_none());
+
+        driven.click("listening-close");
+        driven.until(|root, cx| !root.listening_view.read(cx).is_open());
+
+        assert!(driven.cx.debug_bounds("listening-close").is_none());
+    }
+
+    #[gpui::test]
+    fn the_close_button_stands_at_the_end_corner_right_in_english_and_left_in_hebrew(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let sung = sung_in(&folder);
+
+        let mut driven = listening_to(cx, &folder, &[sung]);
+
+        driven.cx.simulate_resize(size(px(1600.0), px(900.0)));
+        driven.until_drawn("listening-close");
+        spoken_in(&mut driven, Language::English);
+
+        let width = driven.cx.update(|window, _| window.viewport_size().width);
+        let english = driven.bounds_of("listening-close");
+
+        spoken_in(&mut driven, Language::Hebrew);
+
+        let hebrew = driven.bounds_of("listening-close");
+
+        assert!(
+            close(width - english.right(), px(CLOSE_INSET)),
+            "{english:?}"
+        );
+        assert!(close(hebrew.left(), px(CLOSE_INSET)), "{hebrew:?}");
+        assert!(close(english.top(), px(CLOSE_INSET)), "{english:?}");
+        assert!(close(hebrew.top(), px(CLOSE_INSET)), "{hebrew:?}");
+
+        driven.click("listening-close");
+        driven.until(|root, cx| !root.listening_view.read(cx).is_open());
+    }
+
+    #[gpui::test]
+    fn tab_reaches_the_close_button_and_enter_closes_the_listening_view(cx: &mut TestAppContext) {
+        const TAB_STOPS_AT_MOST: usize = 64;
+
+        let folder = Folder::new();
+
+        let mut driven = idle_listening_view(cx, &folder);
+
+        driven.until_drawn("listening-close");
+
+        let root = driven.root.clone();
+        let reached = (0..TAB_STOPS_AT_MOST).any(|_| {
+            driven.cx.simulate_keystrokes("tab");
+            driven.cx.update(|window, cx| {
+                root.read(cx)
+                    .standing_controls
+                    .at("listening-close", cx)
+                    .is_focused(window)
+            })
+        });
+
+        assert!(reached, "tab never reached the close button");
+
+        driven.cx.simulate_keystrokes("enter");
+
+        assert!(
+            !is_open(&mut driven),
+            "enter on the close button left the view open"
+        );
     }
 }
