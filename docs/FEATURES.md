@@ -94,9 +94,10 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   `MACOS_NOTARY_ISSUER` are set
 
 ## Playback and output
-- [L] Save several named setups for one output and switch between them from the output picker.
-  Each setup keeps its own EQ profile, preamp and processing settings, so a listener can switch
-  between headphones and speakers connected to the same DAC.
+- [M] A setup of an output (`eq.md`'s *Setups of one output*) keeps no channel layout or downmix:
+  there is no such setting to keep, the plan folding by position on its own (`audio.md`), so a
+  listener cannot hold a stereo fold for headphones beside a surround layout for speakers on one
+  device; and the phones' setups hold no dither or levelling, which the phones do not offer
 - [M · blocked: pipewire-rs] A rebind or turn inside a row that moves the rate while
   `force-graph-rate` pins it (on by default), or switches the pin, still reopens the PipeWire stream:
   the pin is the node's `node.rate` property, which only `pw_stream_update_properties` moves, and

@@ -58,6 +58,11 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   the network, playback with the screen off (no Wi-Fi lock is taken) and an iPhone's search being
   refused without the multicast entitlement have not been seen
 
+- [S · 0.23.0] Named setups on the phones (`OutputScreen`'s setups section, `OutputSetupsSection`)
+  landed with the Kotlin and Swift never compiled here: CI's Android job builds and tests the Kotlin,
+  while the Swift waits for `python3 ios/build-native.py` and `python3 ios/check-build.py`; neither
+  screen has been seen on a device or the emulator
+
 ## iOS
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
   the shared sink, a hog-mode rate switch and its restoration, a 24-bit ramp read back bit for bit
