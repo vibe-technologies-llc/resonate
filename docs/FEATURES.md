@@ -94,8 +94,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   `MACOS_NOTARY_ISSUER` are set
 
 ## Playback and output
-- [S] Add a visible X button to the desktop Listening view so a listener can return to the
-  normal window while a song plays or the view is idle.
 - [L] Bring the live signal path to Now Playing on Android and iOS. Show the source format,
   processing applied by Resonate and the active route with its negotiated format where reported.
   Update the path when the song or output changes so a listener can see what changed after plugging
