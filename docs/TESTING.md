@@ -117,14 +117,8 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   session's sizes: whether a day of phone iteration leaves every folder under its budget, and the
   sweep's own wake at a session start stays cheap on a busy disk (3 to 35 s measured), is unseen;
   `fuzz/target`, `dsp-lab/target` and a `CARGO_TARGET_DIR` outside the checkout are not swept
-- [M · 0.23.0] UI lab scenes: named, fixed states every front end can open without the real app's
-  history, built from the real types so they cannot drift: an in-memory catalog of made-up songs
-  with generated covers, a queue, playback on `driven.rs`'s fake `Backend`, lyrics, toasts and the
-  online state, with no disk and no network (`empty`, `huge-library`, `long-titles`, `hebrew-rtl`,
-  `playing-with-lyrics`, `offline`, `errors`, `party-guest`). The desktop reads them directly and the
-  phones open them through `resonate-mobile` as a lab catalog, so all three show the same data; a
-  test fails when a scene no longer loads. The shared half of the three entries below
-- [L · 0.23.0] Desktop `ui-lab`, a binary beside `dsp-lab`: one view or pane opened on a scene, with
+- [L · 0.23.0] Desktop `ui-lab`, a binary beside `dsp-lab`: one view or pane opened on a scene
+  (`lab.md`; `resonate-ui`'s `stage` under its `lab` feature), with
   live switches for theme, language, region, text size and palette, reopening the last scene after a
   rebuild; `ui-lab shoot <scene> --out FILE` renders in a hosted `kwin_wayland --virtual` (the
   `drive-a-drag` recipe), so a screen is seen and compared without the live session, and a skill
@@ -133,9 +127,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   Roborazzi on Robolectric rendering each scene to a PNG on the JVM with no emulator, references
   kept and diffed under `:app:testDebugUnitTest`. A JVM test cannot load the native library, so each
   screen is reworked, one at a time, to take plain Kotlin state rather than reaching the boundary,
-  the scenes arriving as that state
+  the scenes arriving as that state (`android/app/src/test/resources/lab/<scene>.json`, `lab.md`)
 - [M · 0.23.0] iOS lab scenes: a debug build opens a scene from a launch argument (`-lab
-  hebrew-rtl`), so a change of state needs no reinstall, and `idevicescreenshot` captures it from
+  hebrew-rtl`) through `MobilePlayer::staged`, its native library built with `resonate-mobile`'s `lab`
+  feature (`ios/build-native.py` has no switch for it yet), so a change of state needs no reinstall, and `idevicescreenshot` captures it from
   Linux. SwiftUI previews need Xcode on a Mac, so a Swift change still builds and installs
 
 ## Testing
