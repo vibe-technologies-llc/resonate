@@ -13,9 +13,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Afficher tout %lld chanson</string>
+			<string>Afficher %lld morceau</string>
 			<key>other</key>
-			<string>Montrer tout %lld chansons</string>
+			<string>Afficher les %lld morceaux</string>
 		</dict>
 	</dict>
 	<key>counted.albums</key>
@@ -61,9 +61,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld couverture</string>
+			<string>%lld pochette</string>
 			<key>other</key>
-			<string>%lld couvre</string>
+			<string>%lld pochettes</string>
 		</dict>
 	</dict>
 	<key>counted.hours</key>
@@ -125,9 +125,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld jouer</string>
+			<string>%lld écoute</string>
 			<key>other</key>
-			<string>%lld pièces</string>
+			<string>%lld écoutes</string>
 		</dict>
 	</dict>
 	<key>search.sung-in</key>
@@ -157,9 +157,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>deleting.files-kept</key>
@@ -173,9 +173,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld fichier ne pouvait pas être supprimé; son dossier ne laisserait pas aller</string>
+			<string>%lld fichier n’a pas pu être supprimé ; son dossier ne l’a pas libéré</string>
 			<key>other</key>
-			<string>%lld fichiers ne pouvaient pas être supprimés; leurs dossiers ne les laisseraient pas partir</string>
+			<string>%lld fichiers n’ont pas pu être supprimés ; leurs dossiers ne les ont pas libérés</string>
 		</dict>
 	</dict>
 	<key>deleting.copies-unconfirmed</key>
@@ -189,15 +189,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld copie a été gardée; elle ne pouvait plus être confirmée comme copie de la chanson gardée</string>
+			<string>%lld copie a été conservée ; elle ne pouvait plus être confirmée comme copie du morceau gardé</string>
 			<key>other</key>
-			<string>%lld copies ont été gardées; elles ne pouvaient plus être confirmées comme copies de la chanson gardée</string>
+			<string>%lld copies ont été conservées ; elles ne pouvaient plus être confirmées comme copies du morceau gardé</string>
 		</dict>
 	</dict>
 	<key>deleting.identical.deleted</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Supprimé %#@files@; chaque chanson en garde une</string>
+		<string>%#@files@ ; chaque morceau en garde un</string>
 		<key>files</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -205,9 +205,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld fichier identique</string>
+			<string>%lld fichier identique supprimé</string>
 			<key>other</key>
-			<string>%lld fichiers identiques</string>
+			<string>%lld fichiers identiques supprimés</string>
 		</dict>
 	</dict>
 	<key>deleting.songs.confirm</key>
@@ -221,9 +221,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Supprimer la chanson</string>
+			<string>Supprimer le morceau</string>
 			<key>other</key>
-			<string>Supprimer %lld chansons</string>
+			<string>Supprimer %lld morceaux</string>
 		</dict>
 	</dict>
 	<key>deleting.everywhere.message</key>
@@ -237,9 +237,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Son fichier est supprimé de votre iPhone, et vos autres appareils qui laissent d’autres appareils supprimer des chansons supprimer leur copie aussi.</string>
+			<string>Son fichier est supprimé de votre iPhone, et vos autres appareils qui autorisent les suppressions à distance suppriment aussi leur copie.</string>
 			<key>other</key>
-			<string>Leurs fichiers sont supprimés de votre iPhone, et vos autres appareils qui laissent d’autres appareils supprimer des chansons supprimer leurs copies aussi.</string>
+			<string>Leurs fichiers sont supprimés de votre iPhone, et vos autres appareils qui autorisent les suppressions à distance suppriment aussi leurs copies.</string>
 		</dict>
 	</dict>
 	<key>deleting.everywhere.later.message</key>
@@ -253,9 +253,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Son fichier est supprimé de votre iPhone dès maintenant. La synchronisation est coupée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui laissent d’autres appareils supprimer des chansons mettront alors leur copie à la corbeille.</string>
+			<string>Son fichier est supprimé de votre iPhone dès maintenant. La synchronisation est désactivée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui autorisent les suppressions à distance supprimeront alors leur copie.</string>
 			<key>other</key>
-			<string>Leurs fichiers sont supprimés de votre iPhone dès maintenant. La synchronisation est coupée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui laissent d’autres appareils supprimer des chansons mettront alors leurs copies à la corbeille.</string>
+			<string>Leurs fichiers sont supprimés de votre iPhone dès maintenant. La synchronisation est désactivée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui autorisent les suppressions à distance supprimeront alors leurs copies.</string>
 		</dict>
 	</dict>
 	<key>deleting.songs.deleted</key>
@@ -269,9 +269,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Chanson supprimée %lld</string>
+			<string>%lld morceau supprimé</string>
 			<key>other</key>
-			<string>Supprimé %lld chansons</string>
+			<string>%lld morceaux supprimés</string>
 		</dict>
 	</dict>
 	<key>deleting.songs.message</key>
@@ -287,7 +287,7 @@
 			<key>one</key>
 			<string>Son fichier est supprimé de votre iPhone, et il quitte la file d’attente, vos playlists et vos favoris.</string>
 			<key>other</key>
-			<string>Leurs fichiers sont supprimés de votre iPhone, et ils quittent la file d’attente, vos listes de lecture et vos favoris.</string>
+			<string>Leurs fichiers sont supprimés de votre iPhone, et ils quittent la file d’attente, vos playlists et vos favoris.</string>
 		</dict>
 	</dict>
 	<key>deleting.songs.title</key>
@@ -301,15 +301,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Supprimer %lld chanson?</string>
+			<string>Supprimer %lld morceau ?</string>
 			<key>other</key>
-			<string>Supprimer %lld chansons?</string>
+			<string>Supprimer %lld morceaux ?</string>
 		</dict>
 	</dict>
 	<key>downloads.background.progress</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%lld de %#@songs@</string>
+		<string>%lld sur %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -317,9 +317,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>downloads.folder.title</key>
@@ -333,15 +333,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>enrichment.covers-again.asking</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Demande de nouveau %#@albums@</string>
+		<string>Nouvelle demande pour %#@albums@</string>
 		<key>albums</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -357,7 +357,7 @@
 	<key>enrichment.refresh.detail</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Chercher des couvertures, des détails et des paroles pour %#@songs@ encore</string>
+		<string>Rechercher à nouveau pochettes, détails et paroles pour %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -365,15 +365,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>enrichment.refresh.message</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Les couvertures, les portraits d’artiste, les détails et les paroles sont regardés à nouveau pour %#@songs@. Cela fonctionne pendant que Resonate est ouvert et peut prendre un certain temps.</string>
+		<string>Pochettes, portraits d’artistes, détails et paroles sont recherchés à nouveau pour %#@songs@. Cela se fait tant que Resonate est ouvert et peut prendre un moment.</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -381,9 +381,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>equaliser.curve.custom</key>
@@ -405,7 +405,7 @@
 	<key>equaliser.loaded</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Charges %@: %#@bands@</string>
+		<string>%@ chargé : %#@bands@</string>
 		<key>bands</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -421,7 +421,7 @@
 	<key>equaliser.loaded.approximated</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@filters@ approximatif</string>
+		<string>%#@filters@</string>
 		<key>filters</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -429,15 +429,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld filtre</string>
+			<string>%lld filtre approximé</string>
 			<key>other</key>
-			<string>%lld filtres</string>
+			<string>%lld filtres approximés</string>
 		</dict>
 	</dict>
 	<key>equaliser.loaded.clamped</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@values@ détenus dans les limites</string>
+		<string>%#@values@</string>
 		<key>values</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -445,15 +445,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld valeur</string>
+			<string>%lld valeur ramenée dans les limites</string>
 			<key>other</key>
-			<string>%lld valeurs</string>
+			<string>%lld valeurs ramenées dans les limites</string>
 		</dict>
 	</dict>
 	<key>equaliser.loaded.passed-over</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@lines@ passé au-dessus</string>
+		<string>%#@lines@</string>
 		<key>lines</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -461,9 +461,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld ligne</string>
+			<string>%lld ligne ignorée</string>
 			<key>other</key>
-			<string>%lld lignes</string>
+			<string>%lld lignes ignorées</string>
 		</dict>
 	</dict>
 	<key>erasure.left.files</key>
@@ -477,9 +477,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld le fichier propre à l’application n’a pas pu être supprimé.</string>
+			<string>%lld fichier propre à l’application n’a pas pu être supprimé.</string>
 			<key>other</key>
-			<string>%lld les fichiers propres à l’application n’ont pas pu être supprimés.</string>
+			<string>%lld fichiers propres à l’application n’ont pas pu être supprimés.</string>
 		</dict>
 	</dict>
 	<key>erasure.left.keys</key>
@@ -493,9 +493,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld La clé sauvegardée n’a pas pu être supprimée.</string>
+			<string>%lld clé enregistrée n’a pas pu être supprimée.</string>
 			<key>other</key>
-			<string>%lld Les clés sauvegardées ne peuvent pas être supprimées.</string>
+			<string>%lld clés enregistrées n’ont pas pu être supprimées.</string>
 		</dict>
 	</dict>
 	<key>erasure.left.songs</key>
@@ -509,9 +509,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson ne pouvait pas être supprimé et reste dans son dossier, qui Resonate conserve.</string>
+			<string>%lld morceau n’a pas pu être supprimé et reste dans son dossier, que Resonate conserve.</string>
 			<key>other</key>
-			<string>%lld chansons ne pouvaient pas être supprimées et rester dans leurs dossiers, qui Resonate conserve.</string>
+			<string>%lld morceaux n’ont pas pu être supprimés et restent dans leurs dossiers, que Resonate conserve.</string>
 		</dict>
 	</dict>
 	<key>folders.scanning.detail</key>
@@ -525,15 +525,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson jusqu’à présent</string>
+			<string>%lld morceau jusqu’à présent</string>
 			<key>other</key>
-			<string>%lld chansons jusqu’à présent</string>
+			<string>%lld morceaux jusqu’à présent</string>
 		</dict>
 	</dict>
 	<key>headphone-correction.more</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@models@ correspondent. Tapez plus du nom pour restreindre la liste.</string>
+		<string>%#@models@. Saisissez davantage du nom pour affiner la liste.</string>
 		<key>models</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -541,15 +541,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld plus de modèle</string>
+			<string>%lld autre modèle correspond</string>
 			<key>other</key>
-			<string>%lld plus de modèles</string>
+			<string>%lld autres modèles correspondent</string>
 		</dict>
 	</dict>
 	<key>headphone-correction.replace.message</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%2$@ remplace le %1$#@bands@ que vous avez maintenant.</string>
+		<string>%2$@ remplace votre courbe actuelle de %1$#@bands@.</string>
 		<key>bands</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -573,9 +573,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Supprimer le fichier %lld</string>
+			<string>Supprimer %lld fichier</string>
 			<key>other</key>
-			<string>Supprimer les fichiers %lld</string>
+			<string>Supprimer %lld fichiers</string>
 		</dict>
 	</dict>
 	<key>identical.delete.title</key>
@@ -589,9 +589,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Supprimer le fichier %lld?</string>
+			<string>Supprimer %lld fichier ?</string>
 			<key>other</key>
-			<string>Supprimer les fichiers %lld?</string>
+			<string>Supprimer %lld fichiers ?</string>
 		</dict>
 	</dict>
 	<key>library.hidden-gone</key>
@@ -605,15 +605,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson dont le fichier est parti était cachée</string>
+			<string>%lld morceau dont le fichier a disparu a été masqué</string>
 			<key>other</key>
-			<string>%lld chansons dont les fichiers ont disparu étaient cachées</string>
+			<string>%lld morceaux dont les fichiers ont disparu ont été masqués</string>
 		</dict>
 	</dict>
 	<key>library.hidden-gone.fetching</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@songs@ · récupération de vos appareils</string>
+		<string>%#@songs@ · récupération depuis vos appareils</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -621,15 +621,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson dont le fichier est parti était cachée</string>
+			<string>%lld morceau dont le fichier a disparu a été masqué</string>
 			<key>other</key>
-			<string>%lld chansons dont les fichiers ont disparu étaient cachées</string>
+			<string>%lld morceaux dont les fichiers ont disparu ont été masqués</string>
 		</dict>
 	</dict>
 	<key>linked.imported.kept</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Garder %@ en phase avec %@ · %#@songs@</string>
+		<string>Synchronisation de %@ avec %@ · %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -637,15 +637,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson ici</string>
+			<string>%lld morceau ici</string>
 			<key>other</key>
-			<string>%lld chansons ici</string>
+			<string>%lld morceaux ici</string>
 		</dict>
 	</dict>
 	<key>linked.imported.kept.downloading</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Garder %@ en phase avec %@ · %#@songs@, %lld téléchargé</string>
+		<string>Synchronisation de %@ avec %@ · %#@songs@, %lld en cours de téléchargement</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -653,15 +653,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson ici</string>
+			<string>%lld morceau ici</string>
 			<key>other</key>
-			<string>%lld chansons ici</string>
+			<string>%lld morceaux ici</string>
 		</dict>
 	</dict>
 	<key>linked.imported.once</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Importé %#@songs@; %lld manquant encore</string>
+		<string>%#@songs@ ; il en manque encore %lld</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -669,15 +669,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson locale</string>
+			<string>%lld morceau local importé</string>
 			<key>other</key>
-			<string>%lld chansons locales</string>
+			<string>%lld morceaux locaux importés</string>
 		</dict>
 	</dict>
 	<key>linked.profile.following</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Après %@ le %@ · %#@playlists@</string>
+		<string>Suivi de %@ sur %@ · %#@playlists@</string>
 		<key>playlists</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -685,15 +685,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld Liste de lecture</string>
+			<string>%lld playlist</string>
 			<key>other</key>
-			<string>%lld Listes de lecture</string>
+			<string>%lld playlists</string>
 		</dict>
 	</dict>
 	<key>linked.profile.moved</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Transféré %#@playlists@ de %@ à Resonate</string>
+		<string>%#@playlists@ de %@ vers Resonate</string>
 		<key>playlists</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -701,9 +701,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld Liste de lecture</string>
+			<string>%lld playlist déplacée</string>
 			<key>other</key>
-			<string>%lld Listes de lecture</string>
+			<string>%lld playlists déplacées</string>
 		</dict>
 	</dict>
 	<key>linked.profile.new-playlists</key>
@@ -717,9 +717,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld nouvelle liste de lecture</string>
+			<string>%lld nouvelle playlist</string>
 			<key>other</key>
-			<string>%lld nouvelles listes de lecture</string>
+			<string>%lld nouvelles playlists</string>
 		</dict>
 	</dict>
 	<key>linked.refreshed.added</key>
@@ -733,15 +733,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson ajoutée</string>
+			<string>%lld morceau ajouté</string>
 			<key>other</key>
-			<string>%lld chansons ajoutées</string>
+			<string>%lld morceaux ajoutés</string>
 		</dict>
 	</dict>
 	<key>listening-test.begin</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Début %#@trials@</string>
+		<string>Commencer %#@trials@</string>
 		<key>trials</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -749,15 +749,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld procès</string>
+			<string>%lld essai</string>
 			<key>other</key>
-			<string>%lld procès</string>
+			<string>%lld essais</string>
 		</dict>
 	</dict>
 	<key>listening.fact.all-time.caption</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>en tout · %#@plays@</string>
+		<string>au total · %#@plays@</string>
 		<key>plays</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -765,15 +765,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld jouer</string>
+			<string>%lld écoute</string>
 			<key>other</key>
-			<string>%lld pièces</string>
+			<string>%lld écoutes</string>
 		</dict>
 	</dict>
 	<key>listening.fact.all-time.spoken</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%@ en tout, %#@plays@</string>
+		<string>%@ au total, %#@plays@</string>
 		<key>plays</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -781,9 +781,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld jouer</string>
+			<string>%lld écoute</string>
 			<key>other</key>
-			<string>%lld pièces</string>
+			<string>%lld écoutes</string>
 		</dict>
 	</dict>
 	<key>listening.fact.run</key>
@@ -813,15 +813,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld jour de suite</string>
+			<string>%lld jour d’affilée</string>
 			<key>other</key>
-			<string>%lld jours de suite</string>
+			<string>%lld jours d’affilée</string>
 		</dict>
 	</dict>
 	<key>listening.glance.resting.spoken</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Tous les temps, %@ écoutaient, %#@plays@</string>
+		<string>Depuis le début, %@ d’écoute, %#@plays@</string>
 		<key>plays</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -829,15 +829,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld jouer</string>
+			<string>%lld écoute</string>
 			<key>other</key>
-			<string>%lld pièces</string>
+			<string>%lld écoutes</string>
 		</dict>
 	</dict>
 	<key>measurement.fitted</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Monté %#@bands@ vers %@: éteint par %@ dB avant, %@ dB après</string>
+		<string>Ajustement de %#@bands@ vers %@ : écart de %@ dB avant, %@ dB après</string>
 		<key>bands</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -861,9 +861,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld valeur retenue aux limites</string>
+			<string>%lld valeur ramenée dans les limites</string>
 			<key>other</key>
-			<string>%lld valeurs retenues dans les limites</string>
+			<string>%lld valeurs ramenées dans les limites</string>
 		</dict>
 	</dict>
 	<key>measurement.fitted.passed-over</key>
@@ -877,15 +877,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld ligne du fichier passée</string>
+			<string>%lld ligne du fichier ignorée</string>
 			<key>other</key>
-			<string>%lld lignes du fichier passé</string>
+			<string>%lld lignes du fichier ignorées</string>
 		</dict>
 	</dict>
 	<key>not-in-library.heading.releases</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Pas dans votre bibliothèque · %#@releases@</string>
+		<string>Absent de votre bibliothèque · %#@releases@</string>
 		<key>releases</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -893,15 +893,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld libération</string>
+			<string>%lld parution</string>
 			<key>other</key>
-			<string>%lld rejets</string>
+			<string>%lld parutions</string>
 		</dict>
 	</dict>
 	<key>not-in-library.heading.songs</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Pas dans votre bibliothèque · %#@songs@</string>
+		<string>Absent de votre bibliothèque · %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -909,15 +909,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>online.imported</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Importé %#@songs@; %lld manquant encore</string>
+		<string>%#@songs@ ; il en manque encore %lld</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -925,9 +925,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson locale</string>
+			<string>%lld morceau local importé</string>
 			<key>other</key>
-			<string>%lld chansons locales</string>
+			<string>%lld morceaux locaux importés</string>
 		</dict>
 	</dict>
 	<key>organise.confirm.title</key>
@@ -941,15 +941,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Déplacer la chanson %lld ?</string>
+			<string>Déplacer %lld morceau ?</string>
 			<key>other</key>
-			<string>Déplacer %lld chansons ?</string>
+			<string>Déplacer %lld morceaux ?</string>
 		</dict>
 	</dict>
 	<key>organise.filed</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Classé %#@songs@</string>
+		<string>%#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -957,9 +957,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau rangé</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux rangés</string>
 		</dict>
 	</dict>
 	<key>organise.moves.more</key>
@@ -973,15 +973,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld plus de chanson</string>
+			<string>%lld autre morceau</string>
 			<key>other</key>
-			<string>%lld plus de chansons</string>
+			<string>%lld autres morceaux</string>
 		</dict>
 	</dict>
 	<key>organise.put-back</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Remettre %#@songs@ là où ils étaient</string>
+		<string>Remettre %#@songs@ à l’emplacement d’origine</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -989,15 +989,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>organise.unmoved</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%@; %#@songs@ ne pouvait être déplacé</string>
+		<string>%@ ; %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1005,9 +1005,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau n’a pas pu être déplacé</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux n’ont pas pu être déplacés</string>
 		</dict>
 	</dict>
 	<key>output.buffer.spoken</key>
@@ -1029,7 +1029,7 @@
 	<key>output.route.active</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Voie active · %#@channels@</string>
+		<string>Sortie active · %#@channels@</string>
 		<key>channels</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1045,7 +1045,7 @@
 	<key>player.handoff</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Continuer %#@songs@ de %@</string>
+		<string>Reprendre %#@songs@ depuis %@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1053,15 +1053,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>player.handoff.playing</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Continuer %#@songs@ de %@ · jouer</string>
+		<string>Reprendre %#@songs@ depuis %@ · en lecture</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1069,9 +1069,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>player.queue.earlier</key>
@@ -1085,9 +1085,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson antérieure</string>
+			<string>%lld morceau précédent</string>
 			<key>other</key>
-			<string>%lld chansons antérieures</string>
+			<string>%lld morceaux précédents</string>
 		</dict>
 	</dict>
 	<key>player.queue.more</key>
@@ -1101,9 +1101,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld plus de chanson</string>
+			<string>%lld autre morceau</string>
 			<key>other</key>
-			<string>%lld plus de chansons</string>
+			<string>%lld autres morceaux</string>
 		</dict>
 	</dict>
 	<key>playlist.adding.add</key>
@@ -1117,15 +1117,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Ajouter %lld chanson</string>
+			<string>Ajouter %lld morceau</string>
 			<key>other</key>
-			<string>Ajouter %lld chansons</string>
+			<string>Ajouter %lld morceaux</string>
 		</dict>
 	</dict>
 	<key>playlist.devices.fetch-missing</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Retirez %#@songs@ de %@</string>
+		<string>Récupérer %#@songs@ depuis %@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1133,15 +1133,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson manquante</string>
+			<string>%lld morceau manquant</string>
 			<key>other</key>
-			<string>%lld chansons manquantes</string>
+			<string>%lld morceaux manquants</string>
 		</dict>
 	</dict>
 	<key>playlists.imported.all</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Importé %@: %#@songs@</string>
+		<string>%@ importée : %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1149,15 +1149,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>playlists.imported.some</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Importé %@: %lld de %#@songs@ trouvé dans votre bibliothèque</string>
+		<string>%@ importée : %lld sur %#@songs@ présents dans votre bibliothèque</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1165,9 +1165,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>queue.added</key>
@@ -1183,7 +1183,7 @@
 			<key>one</key>
 			<string>Ajouté à la file d’attente</string>
 			<key>other</key>
-			<string>Ajout de %lld chansons dans la file d’attente</string>
+			<string>%lld morceaux ajoutés à la file d’attente</string>
 		</dict>
 	</dict>
 	<key>queue.playing-next</key>
@@ -1197,9 +1197,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Lecture suivante</string>
+			<string>Lu ensuite</string>
 			<key>other</key>
-			<string>Jouer %lld chansons suivant</string>
+			<string>%lld morceaux lus ensuite</string>
 		</dict>
 	</dict>
 	<key>release.download-all</key>
@@ -1213,9 +1213,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Télécharger tout %lld chanson</string>
+			<string>Télécharger %lld morceau</string>
 			<key>other</key>
-			<string>Télécharger toutes les chansons %lld</string>
+			<string>Télécharger les %lld morceaux</string>
 		</dict>
 	</dict>
 	<key>room.channels</key>
@@ -1237,7 +1237,7 @@
 	<key>scan.reading.counted</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Lecture du dossier musical... %#@songs@</string>
+		<string>Lecture du dossier de musique… %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1245,9 +1245,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>scrobbling.history.kept.days</key>
@@ -1269,7 +1269,7 @@
 	<key>scrobbling.history.exported</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Exportation %#@listens@</string>
+		<string>%#@listens@</string>
 		<key>listens</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1277,15 +1277,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld Écoute</string>
+			<string>%lld écoute exportée</string>
 			<key>other</key>
-			<string>%lld écoute</string>
+			<string>%lld écoutes exportées</string>
 		</dict>
 	</dict>
 	<key>scrobbling.history.brought-in</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Extrait %#@listens@</string>
+		<string>%#@listens@</string>
 		<key>listens</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1293,15 +1293,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld Écoute</string>
+			<string>%lld écoute importée</string>
 			<key>other</key>
-			<string>%lld écoute</string>
+			<string>%lld écoutes importées</string>
 		</dict>
 	</dict>
 	<key>scrobbling.history.forgotten</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Oublié %#@listens@ plus ancien que l’histoire est conservé pour</string>
+		<string>%#@listens@</string>
 		<key>listens</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1309,15 +1309,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld Écoute</string>
+			<string>%lld écoute plus ancienne que la durée de conservation de l’historique a été oubliée</string>
 			<key>other</key>
-			<string>%lld écoute</string>
+			<string>%lld écoutes plus anciennes que la durée de conservation de l’historique ont été oubliées</string>
 		</dict>
 	</dict>
 	<key>scrobbling.submitted</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Communication présentée %#@listens@</string>
+		<string>%#@listens@</string>
 		<key>listens</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1325,15 +1325,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld Écoute</string>
+			<string>%lld écoute envoyée</string>
 			<key>other</key>
-			<string>%lld écoute</string>
+			<string>%lld écoutes envoyées</string>
 		</dict>
 	</dict>
 	<key>scrobbling.told.loved</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>aimé %#@favourites@</string>
+		<string>%#@favourites@</string>
 		<key>favourites</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1341,15 +1341,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld favori</string>
+			<string>%lld favori ajouté</string>
 			<key>other</key>
-			<string>%lld Favoris</string>
+			<string>%lld favoris ajoutés</string>
 		</dict>
 	</dict>
 	<key>scrobbling.told.refused</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@loves@ refusé</string>
+		<string>%#@loves@</string>
 		<key>loves</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1357,15 +1357,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld amour</string>
+			<string>%lld favori refusé</string>
 			<key>other</key>
-			<string>%lld aime</string>
+			<string>%lld favoris refusés</string>
 		</dict>
 	</dict>
 	<key>scrobbling.told.taken-back</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>repris %#@loves@</string>
+		<string>%#@loves@</string>
 		<key>loves</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1373,15 +1373,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld amour</string>
+			<string>%lld favori retiré</string>
 			<key>other</key>
-			<string>%lld aime</string>
+			<string>%lld favoris retirés</string>
 		</dict>
 	</dict>
 	<key>settings.folders.available</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@folders@ · %lld disponible</string>
+		<string>%#@folders@ · disponibles : %lld</string>
 		<key>folders</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1397,7 +1397,7 @@
 	<key>settings.sync.fetching</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Récupération %#@songs@ de vos appareils</string>
+		<string>Récupération de %#@songs@ depuis vos appareils</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1405,15 +1405,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>statistics.chart.summary</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@periods@. Le plus était %@, %@</string>
+		<string>%#@periods@. Le plus : %@, %@</string>
 		<key>periods</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1445,7 +1445,7 @@
 	<key>sync.answer.synced</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Synthétisé avec %#@devices@</string>
+		<string>Synchronisé avec %#@devices@</string>
 		<key>devices</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1453,15 +1453,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld dispositif</string>
+			<string>%lld appareil</string>
 			<key>other</key>
-			<string>%lld dispositifs</string>
+			<string>%lld appareils</string>
 		</dict>
 	</dict>
 	<key>sync.devices.remove-away</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Supprimer %#@devices@ qui sont absents</string>
+		<string>Retirer %#@devices@</string>
 		<key>devices</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1469,15 +1469,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld dispositif</string>
+			<string>%lld appareil absent</string>
 			<key>other</key>
-			<string>%lld dispositifs</string>
+			<string>%lld appareils absents</string>
 		</dict>
 	</dict>
 	<key>sync.devices.removed</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Supprimé %#@devices@</string>
+		<string>%#@devices@</string>
 		<key>devices</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1485,15 +1485,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld dispositif</string>
+			<string>%lld appareil retiré</string>
 			<key>other</key>
-			<string>%lld dispositifs</string>
+			<string>%lld appareils retirés</string>
 		</dict>
 	</dict>
 	<key>sync.handoff.continuing</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Continu %#@songs@ de %@</string>
+		<string>Reprise de %#@songs@ depuis %@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1501,15 +1501,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>sync.landed</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Kept %#@songs@ de vos appareils</string>
+		<string>%#@songs@ depuis vos appareils</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1517,15 +1517,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau récupéré</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux récupérés</string>
 		</dict>
 	</dict>
 	<key>sync.playlist.asking</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Demande %@ pour %#@songs@</string>
+		<string>%@ est sollicité pour %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1533,15 +1533,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>sync.progress.fetching</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Récupération %#@songs@ de vos appareils</string>
+		<string>Récupération de %#@songs@ depuis vos appareils</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1549,9 +1549,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>sync.progress.left</key>
@@ -1565,9 +1565,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson gauche</string>
+			<string>%lld morceau restant</string>
 			<key>other</key>
-			<string>%lld chansons laissées</string>
+			<string>%lld morceaux restants</string>
 		</dict>
 	</dict>
 	<key>sync.standing.connected</key>
@@ -1637,7 +1637,7 @@
 	<key>sync.state.fetching</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Récupération %#@songs@</string>
+		<string>Récupération de %#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1645,15 +1645,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>sync.state.sending</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Envoi %#@changes@</string>
+		<string>Envoi de %#@changes@</string>
 		<key>changes</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1661,15 +1661,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld changement</string>
+			<string>%lld modification</string>
 			<key>other</key>
-			<string>%lld changements</string>
+			<string>%lld modifications</string>
 		</dict>
 	</dict>
 	<key>tags.failed.some</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%@ (%#@songs@ laissés tels quels)</string>
+		<string>%@ (%#@songs@)</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1677,15 +1677,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau laissé tel quel</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux laissés tels quels</string>
 		</dict>
 	</dict>
 	<key>tags.saved</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Enregistré les balises de %#@songs@</string>
+		<string>Tags de %#@songs@ enregistrés</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1693,9 +1693,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>tags.some-unwritable</key>
@@ -1709,9 +1709,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld la chanson ne peut pas être écrite et sera laissée seule.</string>
+			<string>%lld morceau ne peut pas être modifié et restera tel quel.</string>
 			<key>other</key>
-			<string>%lld les chansons ne peuvent pas être écrites et seront laissées seules.</string>
+			<string>%lld morceaux ne peuvent pas être modifiés et resteront tels quels.</string>
 		</dict>
 	</dict>
 	<key>tags.title</key>
@@ -1725,15 +1725,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>Modifier les étiquettes</string>
+			<string>Modifier les tags</string>
 			<key>other</key>
-			<string>Modifier les chansons %lld</string>
+			<string>Modifier %lld morceaux</string>
 		</dict>
 	</dict>
 	<key>tags.undone</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Remettez les étiquettes de %#@songs@</string>
+		<string>Tags de %#@songs@ rétablis</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1741,15 +1741,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>tally.found</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Trouvé %#@songs@</string>
+		<string>%#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1757,15 +1757,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson nouvelle ou modifiée</string>
+			<string>%lld morceau nouveau ou modifié trouvé</string>
 			<key>other</key>
-			<string>%lld chansons nouvelles ou modifiées</string>
+			<string>%lld morceaux nouveaux ou modifiés trouvés</string>
 		</dict>
 	</dict>
 	<key>tally.read</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Lire %#@songs@</string>
+		<string>%#@songs@</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1773,9 +1773,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau lu</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux lus</string>
 		</dict>
 	</dict>
 	<key>tally.stopped</key>
@@ -1789,9 +1789,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>tally.unreached</key>
@@ -1805,15 +1805,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld dossier ne pouvait pas être lu</string>
+			<string>%lld dossier n’a pas pu être lu</string>
 			<key>other</key>
-			<string>%lld les dossiers ne pouvaient pas être lus</string>
+			<string>%lld dossiers n’ont pas pu être lus</string>
 		</dict>
 	</dict>
 	<key>wanted.saved</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Enregistré %#@recordings@ pour plus tard</string>
+		<string>%#@recordings@</string>
 		<key>recordings</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1821,15 +1821,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld enregistrement</string>
+			<string>%lld enregistrement mis de côté</string>
 			<key>other</key>
-			<string>%lld enregistrements</string>
+			<string>%lld enregistrements mis de côté</string>
 		</dict>
 	</dict>
 	<key>wanted.saved.some</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Sauvé %lld de %#@recordings@ pour plus tard</string>
+		<string>%lld sur %#@recordings@ mis de côté</string>
 		<key>recordings</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1853,9 +1853,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson joue sa version de qualité supérieure à partir de maintenant</string>
+			<string>%lld morceau est désormais lu dans sa version de meilleure qualité</string>
 			<key>other</key>
-			<string>%lld chansons jouent leurs versions de meilleure qualité à partir de maintenant</string>
+			<string>%lld morceaux sont désormais lus dans leur version de meilleure qualité</string>
 		</dict>
 	</dict>
 	<key>higher.told.downloading</key>
@@ -1869,9 +1869,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld version est téléchargée en premier</string>
+			<string>%lld version est d’abord téléchargée</string>
 			<key>other</key>
-			<string>%lld versions sont téléchargées en premier</string>
+			<string>%lld versions sont d’abord téléchargées</string>
 		</dict>
 	</dict>
 	<key>higher.told.passed-over</key>
@@ -1885,9 +1885,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld version ne pouvait plus être conservée</string>
+			<string>%lld version n’a plus pu être conservée</string>
 			<key>other</key>
-			<string>%lld versions ne pouvaient plus être conservées</string>
+			<string>%lld versions n’ont plus pu être conservées</string>
 		</dict>
 	</dict>
 	<key>selection.count</key>
@@ -1903,7 +1903,7 @@
 			<key>one</key>
 			<string>%lld sélectionné</string>
 			<key>other</key>
-			<string>%lld sélectionné</string>
+			<string>%lld sélectionnés</string>
 		</dict>
 	</dict>
 	<key>storage.listed</key>
@@ -1917,15 +1917,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>storage.told.shrunk</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@songs@, %@ économisés</string>
+		<string>%#@songs@, %@ gagnés</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1933,9 +1933,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson recompressée</string>
+			<string>%lld morceau recompressé</string>
 			<key>other</key>
-			<string>%lld chansons recompressées</string>
+			<string>%lld morceaux recompressés</string>
 		</dict>
 	</dict>
 	<key>storage.told.kept</key>
@@ -1949,9 +1949,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson gardée telle quelle</string>
+			<string>%lld morceau gardé tel quel</string>
 			<key>other</key>
-			<string>%lld chansons gardées telles quelles</string>
+			<string>%lld morceaux gardés tels quels</string>
 		</dict>
 	</dict>
 	<key>storage.told.failed</key>
@@ -1965,9 +1965,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson n’a pas pu être recompressée</string>
+			<string>%lld morceau n’a pas pu être recompressé</string>
 			<key>other</key>
-			<string>%lld chansons n’ont pas pu être recompressées</string>
+			<string>%lld morceaux n’ont pas pu être recompressés</string>
 		</dict>
 	</dict>
 	<key>new-releases.told</key>
@@ -2008,9 +2008,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>welcome.done.songs</key>
@@ -2024,9 +2024,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 	<key>welcome.library.songs</key>
@@ -2040,9 +2040,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld chanson</string>
+			<string>%lld morceau</string>
 			<key>other</key>
-			<string>%lld chansons</string>
+			<string>%lld morceaux</string>
 		</dict>
 	</dict>
 </dict>
