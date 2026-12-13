@@ -80,6 +80,7 @@ RESONATE_BENCH_CEILINGS=1 cargo bench -p resonate-dsp --bench stages  # DSP cost
 RUSTFLAGS= cargo xwin check --target x86_64-pc-windows-msvc --workspace --exclude resonate-mobile --exclude resonate-bindgen --exclude resonate-pipewire --all-targets   # Windows; CI's `windows` job runs it natively; `--target aarch64-pc-windows-msvc` is ARM64
 RUSTFLAGS= SDKROOT=<MacOSX.sdk> CC_aarch64_apple_darwin=clang AR_aarch64_apple_darwin=llvm-ar CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos13.0 -isysroot <MacOSX.sdk>" cargo xtask lint --target aarch64-apple-darwin   # macOS, types alone; CI's `macos` jobs build and test it natively (`macos.md` has the SDK and the shader file)
 cargo xtask fmt --check                                               # rust-formatter --check of the workspace, fuzz/ and dsp-lab/; local only, not in CI
+cargo xtask sweep --dry-run                                           # what the build folders' sweep would remove: unused for 7 days, then the oldest past each budget; local only
 cd fuzz && cargo +nightly fuzz build                                  # the parsers' fuzz targets
 cargo xtask android                                                   # :app:assembleDebug :app:lintDebug :app:testDebugUnitTest, then check-native.py
 python3 android/check-release.py --sdk "$ANDROID_HOME"               # after :app:assembleRelease
