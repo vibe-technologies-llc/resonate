@@ -5,8 +5,7 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{
     AnyElement, Context, Div, Entity, FontWeight, HighlightStyle, MouseButton, MouseDownEvent,
-    Role, ScrollHandle, SharedString, Stateful, StyledText, Task, Window, div, prelude::*, px, rgb,
-    rgba,
+    Role, ScrollHandle, SharedString, Stateful, Task, Window, div, prelude::*, px, rgb, rgba,
 };
 use resonate_core::{Appearance, Following};
 use resonate_engine::{Command, RepeatMode};
@@ -1128,7 +1127,7 @@ pub(crate) fn keycap(text: impl Into<SharedString>) -> Div {
 
 fn highlighted_title(text: SharedString, ranges: &[std::ops::Range<usize>]) -> AnyElement {
     if ranges.is_empty() {
-        return text.into_any_element();
+        return kit::paragraph(text);
     }
 
     let struck = HighlightStyle {
@@ -1137,9 +1136,7 @@ fn highlighted_title(text: SharedString, ranges: &[std::ops::Range<usize>]) -> A
         ..HighlightStyle::default()
     };
 
-    StyledText::new(text)
-        .with_highlights(ranges.iter().cloned().map(|range| (range, struck)))
-        .into_any_element()
+    kit::highlighted(text, ranges.iter().cloned().map(|range| (range, struck)))
 }
 
 fn draw_leading(leading: &Leading, selected: bool) -> AnyElement {

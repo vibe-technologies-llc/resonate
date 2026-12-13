@@ -880,7 +880,7 @@ so `editing` sees it.
   highlighted entry, `DeleteBackward` on an empty sub-mode query pops back to `Mode::Root`, and
   `escape_command_palette` pops a sub-mode or closes and restores the opener's focus. Queries fold
   through `folded_letters` (`fuzzy_match`), support prefix scopes (`>` commands, `?` settings, `@`
-  music, `#` playlists), highlight matched runs via `StyledText` and reuse
+  music, `#` playlists), highlight matched runs via `kit::highlighted` and reuse
   `settings::find::{Category, Page, Group}` and `open_the_place` for settings deep-jumps
   (`arrows_and_paging_in_the_command_palette_outrank_the_field_and_window`,
   `command_palette_opens_on_ctrl_k_navigates_to_pane_and_closes`,
@@ -1169,12 +1169,23 @@ the window mirrors itself where it is drawn, through `views/kit/reading.rs`, who
   plate, analysis's verdict, findings and recognition, the listening panel's sentences, a
   settings reading's value, the party's lines and chat, the command palette's empty words, an
   artist's biography and cards, a record's title, notes and labels, a missing album's caption, a
-  lyric line not being swept, and the panes' headings that stand in a column. gpui keeps what
-  cannot wrap or must stay its own: a truncated or clamped text (a row's title and by-line, the
-  inspector's values, a sheet heading), a label on one line by design (a button, a tab, a chip, a
-  column head, a footer hint), and a highlighted `StyledText` (a lyric line being swept, the letters a
-  search lit in a row or the palette), whose runs a `Paragraph` does not carry. Nothing selects or hit-tests across such text
-  (`a_hebrew_sentence_wider_than_its_box_is_drawn_line_by_line_each_from_the_right`,
+  lyric line, and the panes' headings that stand in a column. **A text lit by runs goes through
+  `kit::highlighted`**, which takes the `(range, HighlightStyle)` pairs `StyledText::with_highlights`
+  takes and hands a text with no right-to-left letter to a `StyledText` as before. Any other is a
+  `Paragraph` carrying the runs: they are laid over the whole text as gpui lays them (the base style,
+  each highlight over its range), the paragraph is weighed with them (a weight changes a width),
+  and each line takes the part of them its bytes cover, the run opening it widened over the mark or
+  isolates it opens on, so a colour lands on the letters it names on whichever line and side they
+  are drawn. A swept lyric line, a search's lit letters in a row (`listing::matched`) and the
+  palette's matched title go through it, so a swept line breaks where the line unswept does. gpui
+  keeps what cannot wrap or must stay its own: a truncated or clamped text (a row's title and
+  by-line, the inspector's values, a sheet heading, where a `Paragraph` hands its runs to a
+  `StyledText` whole) and a label on one line by design (a button, a tab, a chip, a column head, a
+  footer hint). Nothing selects or hit-tests across such text
+  (`a_highlight_is_split_at_a_break_and_carries_the_mark_opening_its_line`,
+  `a_hebrew_line_being_swept_breaks_as_unswept_with_its_sung_letters_lit_on_the_right`,
+  `a_hebrew_title_a_search_lit_breaks_within_its_row_its_lit_letters_struck`,
+  `a_hebrew_sentence_wider_than_its_box_is_drawn_line_by_line_each_from_the_right`,
   `an_english_sentence_is_left_to_gpui_and_wraps_as_it_always_did`,
   `a_hebrew_note_under_a_group_breaks_within_its_box_and_reads_from_the_right`,
   `a_hebrew_welcome_breaks_its_lead_and_its_guide_cards_within_their_boxes`,
@@ -1522,9 +1533,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   other card is the `StreamDigest` or `OutputStatus`; play count and last play come off the `Track`
   `Playing` already resolves through `LibraryModel::track_of` (no query). A row no scan has seen
   answers *no library row*, not zero. `resonate_core::elapsed::since` (`format::since` re-exports it) reads dates as the largest span that fits.
-- **What a search matched is lit where drawn, by one element.** `listing::matched` answers the text
-  itself where nothing is lit, else a `StyledText` with `HighlightStyle` runs (a lit cell still
-  truncates, wraps, measures as one string). Runs are `Search::lit` for that cell's `Column`
+- **What a search matched is lit where drawn, by one element.** `listing::matched` answers
+  `kit::paragraph` of the text where nothing is lit, else `kit::highlighted` with `HighlightStyle`
+  runs (a lit cell still truncates, wraps, measures as one string, a right-to-left one broken by
+  the kit). Runs are `Search::lit` for that cell's `Column`
   (`library.md`), so a fold-reached name lights the spelling drawn. Only browse panes call it. A run
   is the accent at `FontWeight::MEDIUM`.
 - **A strip that scrolls sideways takes only a sideways gesture, and the page holding it only an

@@ -56,7 +56,10 @@ dependency (tested without a window).
   (`a_word_being_sung_is_wiped_across_letter_by_letter`).
 - **The pane sweeps a word-timed line** (only one `voices_in_play` names): unsung words sit at
   `UNSUNG_SHARE` of the way to the lit colour, the sung word is wiped letter by letter; the
-  highlight runs over one `StyledText` so the line wraps as unswept. **A mark never wraps alone**:
+  highlight runs over the line as one `kit::highlighted` text, which breaks it where the line
+  unswept breaks (a right-to-left line by the kit's `Paragraph`, the runs split across its lines;
+  `ui.md`'s *Right to left*), and the colours are the runs alone, so the sweep keeps the frame's
+  pace. **A mark never wraps alone**:
   gpui breaks before any non-word character, so a closing quote or `!` could stand on a line of its
   own; `kept_with_its_marks` asks gpui's `LineWrapper` where it would break and turns the space before
   that word into a newline (same byte length, so a sweep's offsets hold; a run of letters such as CJK

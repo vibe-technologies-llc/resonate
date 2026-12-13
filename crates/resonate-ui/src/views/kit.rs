@@ -26,7 +26,7 @@ mod reading;
 
 #[cfg(test)]
 pub(crate) use paragraph::drawn;
-pub(crate) use paragraph::paragraph;
+pub(crate) use paragraph::{highlighted, paragraph};
 pub(crate) use reading::{Arrow, Reading, Side, foot_at_the_start, opening_corner, right_to_left};
 
 const BUTTON_GROUP: &str = "button";

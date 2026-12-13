@@ -1,9 +1,9 @@
 use std::{cell::RefCell, iter, ops::Range, rc::Rc};
 
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
+    AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, HighlightStyle,
     InspectorElementId, IntoElement, LayoutId, LineLayout, Pixels, Point, ShapedLine, SharedString,
-    Size, Style, TextAlign, TextLayout, TextRun, TextStyle, WhiteSpace, Window, point, size,
+    Size, Style, StyledText, TextAlign, TextRun, TextStyle, WhiteSpace, Window, point, size,
 };
 use icu_segmenter::{LineSegmenter, options::LineBreakOptions};
 use unicode_bidi::{BidiClass, Direction};
@@ -19,13 +19,31 @@ const LEFT_TO_RIGHT_ISOLATE: char = '\u{2066}';
 
 const RIGHT_TO_LEFT_ISOLATE: char = '\u{2067}';
 
+pub(crate) type Highlight = (Range<usize>, HighlightStyle);
+
 pub(crate) fn paragraph(text: impl Into<SharedString>) -> AnyElement {
     let text = text.into();
 
     if reads_right_to_left_anywhere(&text) {
-        Paragraph { text }.into_any_element()
+        Paragraph::of(text, Rc::from([])).into_any_element()
     } else {
         text.into_any_element()
+    }
+}
+
+pub(crate) fn highlighted(
+    text: impl Into<SharedString>,
+    highlights: impl IntoIterator<Item = Highlight>,
+) -> AnyElement {
+    let text = text.into();
+    let highlights: Rc<[Highlight]> = highlights.into_iter().collect();
+
+    if reads_right_to_left_anywhere(&text) {
+        Paragraph::of(text, highlights).into_any_element()
+    } else {
+        StyledText::new(text)
+            .with_highlights(highlights.iter().cloned())
+            .into_any_element()
     }
 }
 
@@ -40,11 +58,30 @@ fn reads_right_to_left_anywhere(text: &str) -> bool {
 
 struct Paragraph {
     text: SharedString,
+    highlights: Rc<[Highlight]>,
+    whole: StyledText,
+}
+
+impl Paragraph {
+    fn of(text: SharedString, highlights: Rc<[Highlight]>) -> Self {
+        let whole = StyledText::new(text.clone());
+        let whole = if highlights.is_empty() {
+            whole
+        } else {
+            whole.with_highlights(highlights.iter().cloned())
+        };
+
+        Self {
+            text,
+            highlights,
+            whole,
+        }
+    }
 }
 
 enum Drawing {
     Broken(Rc<Laying>),
-    Whole(TextLayout),
+    Whole,
 }
 
 fn is_cut_short(style: &TextStyle) -> bool {
@@ -71,13 +108,14 @@ impl Element for Paragraph {
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
         if is_cut_short(&window.text_style()) {
-            let (layout, whole) = self.text.request_layout(id, inspector_id, window, cx);
+            let (layout, ()) = self.whole.request_layout(id, inspector_id, window, cx);
 
-            return (layout, Drawing::Whole(whole));
+            return (layout, Drawing::Whole);
         }
 
         let laying = Rc::new(Laying {
             text: self.text.clone(),
+            highlights: Rc::clone(&self.highlights),
             look: Look::of(window),
             laid: RefCell::default(),
         });
@@ -107,9 +145,9 @@ impl Element for Paragraph {
     ) -> Self::PrepaintState {
         match drawing {
             Drawing::Broken(laying) => Some(laying.laid(Some(bounds.size.width), window)),
-            Drawing::Whole(whole) => {
-                self.text
-                    .prepaint(id, inspector_id, bounds, whole, window, cx);
+            Drawing::Whole => {
+                self.whole
+                    .prepaint(id, inspector_id, bounds, &mut (), window, cx);
                 None
             }
         }
@@ -126,9 +164,9 @@ impl Element for Paragraph {
         cx: &mut App,
     ) {
         let (Drawing::Broken(laying), Some(laid)) = (&*drawing, laid.as_ref()) else {
-            if let Drawing::Whole(whole) = drawing {
-                self.text
-                    .paint(id, inspector_id, bounds, whole, &mut (), window, cx);
+            if let Drawing::Whole = drawing {
+                self.whole
+                    .paint(id, inspector_id, bounds, &mut (), &mut (), window, cx);
             }
             return;
         };
@@ -151,7 +189,7 @@ impl Element for Paragraph {
 }
 
 struct Look {
-    run: TextRun,
+    style: TextStyle,
     font_size: Pixels,
     line_height: Pixels,
     wraps: bool,
@@ -169,23 +207,74 @@ impl Look {
         );
 
         Self {
-            run: style.to_run(0),
+            wraps: style.white_space == WhiteSpace::Normal,
+            style,
             font_size,
             line_height,
-            wraps: style.white_space == WhiteSpace::Normal,
         }
     }
 
-    fn runs(&self, len: usize) -> [TextRun; 1] {
-        [TextRun {
-            len,
-            ..self.run.clone()
-        }]
+    fn styled(&self, len: usize, highlights: &[Highlight]) -> Vec<Stretch> {
+        let mut styled = Vec::with_capacity(highlights.len() * 2 + 1);
+        let mut at = 0;
+
+        for (range, highlight) in highlights {
+            let lit = range.start.max(at)..range.end.min(len);
+
+            if lit.is_empty() {
+                continue;
+            }
+            if at < lit.start {
+                styled.push(Stretch {
+                    bytes: at..lit.start,
+                    run: self.style.to_run(lit.start - at),
+                });
+            }
+            styled.push(Stretch {
+                run: self.style.clone().highlight(*highlight).to_run(lit.len()),
+                bytes: lit.clone(),
+            });
+            at = lit.end;
+        }
+        if at < len {
+            styled.push(Stretch {
+                bytes: at..len,
+                run: self.style.to_run(len - at),
+            });
+        }
+        styled
     }
+
+    fn runs_within(&self, styled: &[Stretch], bytes: Range<usize>, opened: usize) -> Vec<TextRun> {
+        let mut runs = styled
+            .iter()
+            .filter_map(|styled| {
+                let start = styled.bytes.start.max(bytes.start);
+                let end = styled.bytes.end.min(bytes.end);
+
+                (start < end).then(|| TextRun {
+                    len: end - start,
+                    ..styled.run.clone()
+                })
+            })
+            .collect::<Vec<_>>();
+
+        match runs.first_mut() {
+            Some(first) => first.len += opened,
+            None => runs.push(self.style.to_run(opened)),
+        }
+        runs
+    }
+}
+
+struct Stretch {
+    bytes: Range<usize>,
+    run: TextRun,
 }
 
 struct Laying {
     text: SharedString,
+    highlights: Rc<[Highlight]>,
     look: Look,
     laid: RefCell<Vec<Laid>>,
 }
@@ -206,12 +295,16 @@ impl Laying {
 
     fn lay(&self, within: Option<Pixels>, window: &Window) -> Laid {
         let mut lines = Vec::new();
+        let styled = self.look.styled(self.text.len(), &self.highlights);
+        let mut from = 0;
 
         for written in self.text.split('\n') {
             let shaped = window.text_system().layout_line(
                 written,
                 self.look.font_size,
-                &self.look.runs(written.len()),
+                &self
+                    .look
+                    .runs_within(&styled, from..from + written.len(), 0),
                 None,
             );
             let reaches = Reaches::of(&shaped, written.len());
@@ -222,8 +315,11 @@ impl Laying {
             let laid_from = laid_from(written);
 
             for words in broken {
-                let said = opened(written, words.clone(), laid_from) + &written[words.clone()];
-                let runs = self.look.runs(said.len());
+                let opening = opened(written, words.clone(), laid_from);
+                let bytes = from + words.start..from + words.end;
+
+                let runs = self.look.runs_within(&styled, bytes.clone(), opening.len());
+                let said = opening.clone() + &written[words.clone()];
 
                 let shaped = window.text_system().shape_line(
                     SharedString::from(said),
@@ -235,8 +331,15 @@ impl Laying {
                 lines.push(Line {
                     reach: reaches.across(words),
                     shaped,
+                    #[cfg(test)]
+                    source: drawn::Source {
+                        bytes,
+                        opened: opening.len(),
+                        runs,
+                    },
                 });
             }
+            from += written.len() + 1;
         }
 
         let widest = lines
@@ -286,6 +389,8 @@ impl Laid {
 struct Line {
     reach: Pixels,
     shaped: ShapedLine,
+    #[cfg(test)]
+    source: drawn::Source,
 }
 
 struct Reaches {
@@ -450,15 +555,17 @@ fn isolated_from(within: &str) -> Side {
 
 #[cfg(test)]
 pub(crate) mod drawn {
-    use std::cell::RefCell;
+    use std::{cell::RefCell, ops::Range};
 
     use gpui::{
-        Bounds, Pixels, Point, ShapedLine, SharedString, TestAppContext, TextAlign, px, size,
+        AnyElement, Bounds, Context, Pixels, Point, Render, ShapedLine, SharedString,
+        TestAppContext, TextAlign, TextRun, Window, div, prelude::*, px, size,
     };
 
     use super::{
         LEFT_TO_RIGHT_ISOLATE, LEFT_TO_RIGHT_MARK, Laid, RIGHT_TO_LEFT_ISOLATE, RIGHT_TO_LEFT_MARK,
     };
+    use crate::views::kit::Reading as _;
 
     const ROUNDING: Pixels = px(1.0);
 
@@ -472,6 +579,14 @@ pub(crate) mod drawn {
     pub(crate) struct DrawnLine {
         pub(crate) shaped: ShapedLine,
         pub(crate) bounds: Bounds<Pixels>,
+        pub(crate) source: Source,
+    }
+
+    #[derive(Clone)]
+    pub(crate) struct Source {
+        pub(crate) bytes: Range<usize>,
+        pub(crate) opened: usize,
+        pub(crate) runs: Vec<TextRun>,
     }
 
     impl Drawn {
@@ -536,6 +651,28 @@ pub(crate) mod drawn {
 
             last == first || self.shaped.x_for_index(first) > self.shaped.x_for_index(last)
         }
+
+        pub(crate) fn holds(&self, at: usize) -> bool {
+            self.source.bytes.contains(&at)
+        }
+
+        fn said_at(&self, at: usize) -> usize {
+            at - self.source.bytes.start + self.source.opened
+        }
+
+        pub(crate) fn run_at(&self, at: usize) -> Option<&TextRun> {
+            let said = self.said_at(at);
+            let mut end = 0;
+
+            self.source.runs.iter().find(|run| {
+                end += run.len;
+                said < end
+            })
+        }
+
+        pub(crate) fn x_of(&self, at: usize) -> Pixels {
+            self.bounds.left() + self.shaped.x_for_index(self.said_at(at))
+        }
     }
 
     fn is_a_mark(letter: char) -> bool {
@@ -556,6 +693,37 @@ pub(crate) mod drawn {
         )
     }
 
+    struct Boxed {
+        width: Pixels,
+        draw: Box<dyn Fn() -> AnyElement>,
+    }
+
+    impl Render for Boxed {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .font_family("sans-serif")
+                .text_size(px(14.0))
+                .text_at_the_start()
+                .child(div().w(self.width).child((self.draw)()))
+        }
+    }
+
+    pub(crate) fn in_a_box(
+        cx: &mut TestAppContext,
+        width: Pixels,
+        draw: impl Fn() -> AnyElement + 'static,
+    ) {
+        let (_, window) = cx.add_window_view(|_, _| Boxed {
+            width,
+            draw: Box::new(draw),
+        });
+
+        window.run_until_parked();
+    }
+
     thread_local! {
         static DRAWN: RefCell<Vec<(SharedString, Drawn)>> = const { RefCell::new(Vec::new()) };
     }
@@ -574,6 +742,7 @@ pub(crate) mod drawn {
             .map(|(line, origin)| DrawnLine {
                 shaped: line.shaped.clone(),
                 bounds: Bounds::new(*origin, size(line.shaped.width, line_height)),
+                source: line.source.clone(),
             })
             .collect();
         let drawn = Drawn { within, lines };
@@ -689,6 +858,34 @@ mod tests {
         assert!(reads_right_to_left_anywhere("Abbey Road שלום"));
         assert!(!reads_right_to_left_anywhere(ENGLISH));
         assert!(!reads_right_to_left_anywhere("123 · 96 kHz"));
+    }
+
+    #[test]
+    fn a_highlight_is_split_at_a_break_and_carries_the_mark_opening_its_line() {
+        let look = Look {
+            style: TextStyle::default(),
+            font_size: px(14.0),
+            line_height: px(20.0),
+            wraps: true,
+        };
+        let lit = HighlightStyle {
+            color: Some(gpui::red()),
+            ..HighlightStyle::default()
+        };
+
+        let styled = look.styled(10, &[(2..6, lit)]);
+        let opening = look.runs_within(&styled, 0..4, 0);
+        let marked = look.runs_within(&styled, 4..10, RIGHT_TO_LEFT_MARK.len_utf8());
+
+        let lens = |runs: &[TextRun]| runs.iter().map(|run| run.len).collect::<Vec<_>>();
+        let colours = |runs: &[TextRun]| runs.iter().map(|run| run.color).collect::<Vec<_>>();
+        let plain = TextStyle::default().color;
+
+        assert_eq!(lens(&opening), [2, 2]);
+        assert_eq!(colours(&opening), [plain, gpui::red()]);
+        assert_eq!(lens(&marked), [RIGHT_TO_LEFT_MARK.len_utf8() + 2, 4]);
+        assert_eq!(colours(&marked), [gpui::red(), plain]);
+        assert_eq!(lens(&look.runs_within(&styled, 3..3, 0)), [0]);
     }
 
     struct Boxed {
