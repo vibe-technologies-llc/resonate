@@ -146,5 +146,11 @@ same data.
   `Track`s, the queue's tracks with its row, moment and state, the failure the phone was told, the
   lyric lines, the party, and every cover once (base64 PNG, `covers`) with `coverOf` naming a
   track's. Field names are the Kotlin bindings' (camelCase), an enum by its variant's name. The test
-  fails when a file no longer matches its scene; `RESONATE_LAB_EXPORT=write cargo nextest run -p
+  fails when a file no longer matches its scene, naming each stale file and its first differing
+  line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo nextest run -p
   resonate-mobile lab::` writes them again, and the change is committed with the scene's.
+- **An export's keys are written in order whatever `serde_json` keeps** (`keyed_in_order`,
+  `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): gpui turns on
+  `serde_json`'s `preserve_order`, so a build that unifies it (a whole-workspace run, or any `-p`
+  list holding a gpui crate) keeps `json!`'s insertion order where `resonate-mobile`'s own build
+  sorts. Written as the map left them, the files would match one build and be stale in the other.

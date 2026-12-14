@@ -214,7 +214,7 @@ pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
 #[cfg(test)]
 mod tests {
     use std::{
-        env, fs,
+        env, fmt, fs,
         path::{Path, PathBuf},
         process, thread,
         time::{Duration, Instant},
@@ -239,6 +239,8 @@ mod tests {
     const EXPORTED_TO: &str = "../../android/app/src/test/resources/lab";
     const EXPORT_WRITTEN_WHEN: &str = "RESONATE_LAB_EXPORT";
     const WRITTEN: &str = "write";
+    const ENDED: &str = "<end of file>";
+    const SHOWN_OF_A_LINE: usize = 200;
 
     struct Stage {
         folder: PathBuf,
@@ -597,8 +599,27 @@ mod tests {
         })
     }
 
-    fn written(value: &Value) -> String {
-        let mut text = serde_json::to_string_pretty(value).expect("the scene as JSON");
+    fn keyed_in_order(value: Value) -> Value {
+        match value {
+            Value::Object(map) => {
+                let mut entries: Vec<(String, Value)> = map.into_iter().collect();
+
+                entries.sort_by(|(one, _), (other, _)| one.cmp(other));
+                Value::Object(
+                    entries
+                        .into_iter()
+                        .map(|(key, value)| (key, keyed_in_order(value)))
+                        .collect(),
+                )
+            }
+            Value::Array(values) => Value::Array(values.into_iter().map(keyed_in_order).collect()),
+            other => other,
+        }
+    }
+
+    fn written(value: Value) -> String {
+        let mut text =
+            serde_json::to_string_pretty(&keyed_in_order(value)).expect("the scene as JSON");
 
         text.push('\n');
         text
@@ -611,26 +632,93 @@ mod tests {
     }
 
     #[test]
+    fn an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in() {
+        let mut inner = Map::new();
+        let mut outer = Map::new();
+
+        inner.insert("later".to_owned(), json!(1));
+        inner.insert("earlier".to_owned(), json!(2));
+        outer.insert("songs".to_owned(), json!([Value::Object(inner)]));
+        outer.insert("covers".to_owned(), json!([]));
+
+        assert_eq!(
+            written(Value::Object(outer)),
+            "{\n  \"covers\": [],\n  \"songs\": [\n    {\n      \"earlier\": 2,\n      \"later\": 1\n    }\n  ]\n}\n"
+        );
+    }
+
+    #[test]
     fn the_scenes_exported_for_the_android_previews_are_what_the_scenes_load_to() {
         let writing = env::var(EXPORT_WRITTEN_WHEN).is_ok_and(|asked| asked == WRITTEN);
         let mut stale = Vec::new();
 
         for name in SceneName::ALL {
-            let text = written(&exported(name));
+            let text = written(exported(name));
             let path = export_of(name);
 
             if writing {
                 fs::create_dir_all(path.parent().expect("the export folder"))
                     .expect("the export folder made");
                 fs::write(&path, &text).expect("the export written");
-            } else if fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-                stale.push(path.display().to_string());
+            } else {
+                let committed = fs::read_to_string(&path).unwrap_or_default();
+
+                if committed != text {
+                    stale.push(Stale::between(&path, &committed, &text));
+                }
             }
         }
 
         assert!(
             stale.is_empty(),
-            "stale exports, written again by {EXPORT_WRITTEN_WHEN}={WRITTEN}: {stale:?}"
+            "stale exports, written again by {EXPORT_WRITTEN_WHEN}={WRITTEN}:\n{}",
+            stale
+                .iter()
+                .map(Stale::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
         );
+    }
+
+    struct Stale {
+        path: PathBuf,
+        line: usize,
+        committed: String,
+        loaded: String,
+    }
+
+    impl Stale {
+        fn between(path: &Path, committed: &str, loaded: &str) -> Self {
+            let mut committed_lines = committed.lines();
+            let mut loaded_lines = loaded.lines();
+            let mut line = 1;
+
+            loop {
+                let (was, now) = (committed_lines.next(), loaded_lines.next());
+
+                if was != now || (was.is_none() && now.is_none()) {
+                    return Self {
+                        path: path.to_owned(),
+                        line,
+                        committed: was.unwrap_or(ENDED).chars().take(SHOWN_OF_A_LINE).collect(),
+                        loaded: now.unwrap_or(ENDED).chars().take(SHOWN_OF_A_LINE).collect(),
+                    };
+                }
+                line += 1;
+            }
+        }
+    }
+
+    impl fmt::Display for Stale {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(
+                f,
+                "{} differs first at line {}: committed {:?}, loaded {:?}",
+                self.path.display(),
+                self.line,
+                self.committed,
+                self.loaded
+            )
+        }
     }
 }

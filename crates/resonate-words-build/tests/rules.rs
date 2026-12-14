@@ -186,6 +186,7 @@ const CRATES_AND_THEIR_FEATURES: &[&str] = &[
     "macos_kqueue",
     "miniz_oxide",
     "parking_lot_core",
+    "preserve_order",
     "rust_backend",
     "rwh_06",
     "safe_arch",
