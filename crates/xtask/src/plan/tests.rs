@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{DSP_LAB, Host, Program, Selection, Step, Summary, audit, format, lint, test};
+use super::{DSP_LAB, Host, Program, Selection, Step, Summary, UI_LAB, audit, format, lint, test};
 
 fn these(packages: &[&str]) -> Selection {
     Selection::These(
@@ -32,7 +32,7 @@ fn the_whole_workspace_is_linted_by_every_line_ci_runs() {
 
     let lines: Vec<String> = steps.iter().map(line).collect();
 
-    assert_eq!(steps.len(), 11);
+    assert_eq!(steps.len(), 12);
     assert_eq!(
         lines[0],
         "cargo clippy --locked --target x86_64-unknown-linux-gnu --workspace --all-targets -- -D warnings"
@@ -62,6 +62,10 @@ fn the_whole_workspace_is_linted_by_every_line_ci_runs() {
     assert_eq!(
         lines[10],
         "cargo clippy --locked --target x86_64-unknown-linux-gnu --manifest-path dsp-lab/Cargo.toml --all-targets --no-default-features -- -D warnings"
+    );
+    assert_eq!(
+        lines[11],
+        "cargo clippy --locked --target x86_64-unknown-linux-gnu --package resonate-ui-lab --all-targets --features window -- -D warnings"
     );
 }
 
@@ -103,6 +107,7 @@ fn off_linux_the_phones_boundary_its_binding_tool_and_pipewire_are_left_out() {
     ));
     assert!(changed.is_empty());
     assert!(steps.iter().all(|step| !line(step).contains("dsp-lab")));
+    assert!(steps.iter().all(|step| !line(step).contains("ui-lab")));
     assert!(steps.iter().all(|step| !line(step).contains("fuzzing")));
 }
 
@@ -116,7 +121,7 @@ fn changed_packages_are_linted_alone_and_the_binary_lines_come_only_with_the_bin
     let window = lint(&these(&["resonate-ui"]), Some(LINUX_TARGET), false);
     let binary = lint(&these(&["resonate"]), Some(LINUX_TARGET), false);
 
-    assert_eq!(library.len(), 3);
+    assert_eq!(library.len(), 4);
     assert!(
         line(&library[0])
             .contains("--package resonate-library --package resonate-ui --all-targets")
@@ -128,7 +133,7 @@ fn changed_packages_are_linted_alone_and_the_binary_lines_come_only_with_the_bin
         line(&library[2])
             .contains("--package resonate-library --all-targets --no-default-features")
     );
-    assert_eq!(window.len(), 2);
+    assert_eq!(window.len(), 3);
     assert_eq!(binary.len(), 9);
     assert!(
         lint(
@@ -184,6 +189,55 @@ fn the_dsp_lab_is_linted_and_tested_without_its_references_whenever_it_or_what_i
     );
     assert_eq!(tested[1].summary, Summary::Nextest);
     assert_eq!(alone.len(), 1);
+}
+
+#[test]
+fn the_ui_lab_is_linted_and_tested_with_its_window_whenever_it_or_the_window_changed() {
+    let lab = lint(&these(&[UI_LAB]), Some(LINUX_TARGET), true);
+    let window = lint(&these(&["resonate-ui"]), Some(LINUX_TARGET), false);
+    let scenes = lint(&these(&["resonate-lab"]), Some(LINUX_TARGET), false);
+    let unrelated = lint(&these(&["resonate-sync"]), Some(LINUX_TARGET), false);
+    let off_linux = lint(&these(&[UI_LAB]), Some("aarch64-apple-darwin"), false);
+    let tested = test(&these(&[UI_LAB]), true, &[], LINUX);
+    let beside = test(
+        &these(&["resonate-ui"]),
+        false,
+        &["sync::".to_owned()],
+        LINUX,
+    );
+    let alone = test(&these(&["resonate-sync"]), false, &[], LINUX);
+    let elsewhere = Host {
+        linux: false,
+        bus: false,
+    };
+    let mac = test(&these(&[UI_LAB, "resonate-ui"]), false, &[], elsewhere);
+
+    assert_eq!(lab.len(), 1);
+    assert_eq!(
+        line(&lab[0]),
+        "cargo clippy --locked --target x86_64-unknown-linux-gnu --package resonate-ui-lab --all-targets --features window -- -D warnings"
+    );
+    assert!(line(&window[window.len() - 1]).contains("--package resonate-ui-lab"));
+    assert!(line(&scenes[scenes.len() - 1]).contains("--features window"));
+    assert!(unrelated.iter().all(|step| !line(step).contains("ui-lab")));
+    assert!(off_linux.is_empty());
+    assert_eq!(tested.len(), 2);
+    assert_eq!(
+        line(&tested[0]),
+        "cargo nextest run --locked --package resonate-words-build"
+    );
+    assert_eq!(
+        line(&tested[1]),
+        "cargo nextest run --locked --package resonate-ui-lab --features window --no-tests pass"
+    );
+    assert_eq!(tested[1].summary, Summary::Nextest);
+    assert_eq!(
+        line(&beside[1]),
+        "cargo nextest run --package resonate-ui-lab --features window --no-tests pass sync::"
+    );
+    assert!(line(&beside[0]).contains("--package resonate-ui --package resonate-words-build"));
+    assert_eq!(alone.len(), 1);
+    assert_eq!(mac.len(), 1);
 }
 
 #[test]

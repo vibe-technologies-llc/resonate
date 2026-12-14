@@ -45,6 +45,14 @@ passed on that matches nothing there is no failure), so a change breaking the la
 `resonate-dsp-lab` (`DSP_LAB`): a file under `dsp-lab/` selects it, and so does a change to
 `resonate-dsp` or `resonate-engine` or anything depending on them. Off Linux (a `--target` that is not desktop
 Linux, a Windows or Mac host) it is left out.
+**The UI lab is in the gate on Linux too**: `lint` ends with `clippy --package resonate-ui-lab
+--all-targets --features window` and `test` with `nextest run --package resonate-ui-lab --features window
+--no-tests pass` (`UI_LAB`, `UI_LAB_FEATURES`), since a plain `--workspace` line resolves the member
+with no edge and builds nothing of it (*The UI lab*, below). Unlike the DSP lab it is a member, so a
+file under `crates/resonate-ui-lab` selects it as one, and `UI_LAB_NEEDS` (`resonate-ui` and
+`resonate-lab`, the two edges `cargo tree` does not show without the feature) adds it whenever either is
+in the selection, `resonate-ui`'s dependents included. Every other line drops it from its packages, and off Linux
+it is left out as the DSP lab is.
 
 - **`--changed`** (`changed.rs`) takes the files differing from the merge base with `origin/master`
   (`--since <rev>`), the working tree and untracked files included, gives each to the member whose
@@ -606,11 +614,11 @@ Linux sound server or GUI libraries are needed.
   that crate and relinks the lab, the binary's own cost; a touched file relinks in about 6 s.
   Lining the leaf features up by hand would share those units with the binary's, at the price of a
   dependency list that rots silently; it is not done.
-- **CI builds, lints and tests it on Linux**: the `clippy` job runs `cargo clippy --locked -p
-  resonate-ui-lab --features window --all-targets -- -D warnings` after `cargo xtask lint` (clippy
+- **CI builds, lints and tests it on Linux**: the `clippy` job's `cargo xtask lint` runs `cargo
+  clippy --package resonate-ui-lab --all-targets --features window` as its last line (clippy
   wraps every workspace member it compiles, so `resonate-ui`'s `on_stage.rs` is linted there too),
   and the `workspace` job names `-p resonate-ui-lab --features resonate-ui-lab/window` beside
   `resonate` and `resonate-ui`, so the lab's tests share that job's one build rather than a resolve
   of their own (the window and the binary tested there carry `lab`, which only adds). `cargo xtask
-  lint` and `test` do not name it yet, so locally the two lines are run by hand. Its shot needs a
-  compositor, a GPU and KDE's tools, so no job shoots; the Windows and macOS jobs never build it.
+  test` runs the lab's own nextest line as its last step, a resolve of its own locally, so
+  `cargo xtask check` covers what both jobs do. compositor, a GPU and KDE's tools, so no job shoots; the Windows and macOS jobs never build it.

@@ -40,7 +40,6 @@ jobs:
           shared-key: linux
           save-if: "false"
       - run: cargo xtask lint --locked --verbose
-      - run: cargo clippy --locked -p resonate-ui-lab --features window --all-targets -- -D warnings
 
   headless:
     name: Tests without the window

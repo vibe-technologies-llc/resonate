@@ -26,6 +26,7 @@ fn some_members() -> Vec<Member> {
     vec![
         member("resonate", "crates/resonate"),
         member("resonate-ui", "crates/resonate-ui"),
+        member("resonate-ui-lab", "crates/resonate-ui-lab"),
         member("resonate-dlna", "crates/providers/dlna"),
     ]
 }
@@ -81,6 +82,18 @@ fn a_file_of_the_detached_lab_belongs_to_the_lab_and_a_neighbour_of_its_name_to_
 
     assert_eq!(lab, Touch::These(files(&["resonate-dsp-lab"])));
     assert_eq!(neighbour, Touch::Everything);
+}
+
+#[test]
+fn a_file_of_the_ui_lab_belongs_to_it_and_not_to_the_window_whose_name_it_extends() {
+    let lab = owners(
+        &files(&["crates/resonate-ui-lab/src/main.rs"]),
+        &some_members(),
+    );
+    let window = owners(&files(&["crates/resonate-ui/src/lib.rs"]), &some_members());
+
+    assert_eq!(lab, Touch::These(files(&["resonate-ui-lab"])));
+    assert_eq!(window, Touch::These(files(&["resonate-ui"])));
 }
 
 #[test]
