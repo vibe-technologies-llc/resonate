@@ -58,10 +58,15 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   the network, playback with the screen off (no Wi-Fi lock is taken) and an iPhone's search being
   refused without the multicast entitlement have not been seen
 
-- [S · 0.23.0] Named setups on the phones (`OutputScreen`'s setups section, `OutputSetupsSection`)
-  landed with the Kotlin and Swift never compiled here: CI's Android job builds and tests the Kotlin,
-  while the Swift waits for `python3 ios/build-native.py` and `python3 ios/check-build.py`; neither
-  screen has been seen on a device or the emulator
+- [S · 0.23.0] Named setups on the iPhone (`OutputSetupsSection`) compile with no warning and their
+  logic passes on the host (`ios/check-build.py`, `ios/test-logic.py`), but have never been seen on a
+  device; Android's setups section was seen on the emulator in English, Hebrew, dark and at font
+  scale 2
+
+- [S · 0.22.1] In the fake-graph transport tests the published `OutputStatus::negotiated` can read a
+  new channel layout while the graph recorded no new open (seen under `--stress-count` while folding
+  5.1 to stereo): whether the status runs ahead of the stream or the fake graph misses the open is
+  not known, so the fold's transport test waits on what the graph was asked instead
 
 ## iOS
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
@@ -87,9 +92,9 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 ## Mobile catalog
 - [S · 0.22.1] The look for new releases is proved on iOS by the host alone (`NewReleasesTests`):
   neither the *New releases* shelf on Home nor the notice a release raises has been seen on an iPhone
-- [S · 0.22.1] Wrapped recalled in December is proved on the host alone (the boundary's tests,
-  `WrappedRemindersTest`, `WrappedReminderTests`): neither Android's snackbar nor the iPhone's status
-  offer has been seen on a device, nor the deck either one opens over the screen standing
+- [S · 0.22.1] Wrapped recalled in December is proved on the iPhone by the host alone
+  (`WrappedReminderTests`): the status offer and the deck it opens over the screen standing have not
+  been seen on a device; Android's snackbar and deck were seen on the emulator over Home and Output
 
 ## Device sync
 
