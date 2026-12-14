@@ -422,6 +422,8 @@ final class Library {
     @ObservationIgnored private var removedFromQueue: RemovedQueueRow?
     @ObservationIgnored private var forgottenEqualiser: ForgottenEqualiser?
     @ObservationIgnored let support: URL
+    @ObservationIgnored let lab: LabLaunch
+    private(set) var staged: LabScene?
     @ObservationIgnored private var pollSleep: Task<Void, Never>?
     @ObservationIgnored private var wakeOwed = false
     @ObservationIgnored private var busyUntil = ContinuousClock.now
@@ -430,8 +432,9 @@ final class Library {
     @ObservationIgnored lazy var librarySearch = SearchModel(library: self, remembering: true)
     @ObservationIgnored lazy var tabSearch = SearchModel(library: self, remembering: true, ignoringLinks: true)
 
-    init() {
+    init(lab: LabLaunch) {
         support = Self.supportFolder
+        self.lab = lab
         folders = Folders(support: support)
         (actions, enqueue) = AsyncStream.makeStream(of: QueuedAction.self)
         Task { [weak self] in await self?.serveActions() }
@@ -459,6 +462,7 @@ final class Library {
         let folder = support.path
         let documents = folders
         let support = support
+        let lab = lab
         openingFailure = nil
         volumeSending = false
         volumeOwed = nil
@@ -467,12 +471,15 @@ final class Library {
                 async let opening = Work.inOrder {
                     documents.prepare()
                     _ = speakLanguages(tags: Locale.preferredLanguages)
-                    return try MobilePlayer(folder: folder, documents: documents)
+                    return try LabStage.opened(lab, folder: folder, documents: documents)
                 }
                 async let routed = Work.inSession { OutputRoute.current }
-                let opened = try await opening
+                let stage = try await opening
+                let opened = stage.player
+                let scene = stage.scene
                 let current = await routed
                 guard let self else { return }
+                staged = scene
                 route = current
                 let store = preferencesStore
                 let (routes, worn, setups, shownVolume) = try await Work.inOrder {
@@ -489,15 +496,17 @@ final class Library {
                 roomWorn = worn.roomCorrection
                 volume = shownVolume
                 native = opened
-                restoreRenderers()
-                restoreCatalogShared()
+                if scene == nil {
+                    restoreRenderers()
+                    restoreCatalogShared()
+                }
                 opened.watchPlayer(watch: PlayerWake(self))
                 Task.detached(priority: .utility) { [support] in Backup.leaveOutDerived(in: support) }
                 waiting.forEach { $0.resume(returning: opened) }
                 waiting.removeAll()
                 nowPlaying.start(opened)
                 features.initialize(opened)
-                watchDocuments()
+                if scene == nil { watchDocuments() }
                 Task {
                     await refresh()
                     if UIApplication.shared.applicationState != .background { rescanUnasked(.everything) }
@@ -2111,6 +2120,7 @@ final class Library {
     }
 
     func scan(_ id: String) {
+        guard staged == nil else { return }
         guard !queuedScans.contains(QueuedScan(folder: id, asked: true)), scanningFolder != id || !scanTold else { return }
         if let unasked = queuedScans.firstIndex(of: QueuedScan(folder: id, asked: false)) {
             queuedScans[unasked] = QueuedScan(folder: id, asked: true)
@@ -2120,7 +2130,7 @@ final class Library {
     }
 
     func rescanUnasked(_ scope: RescanScope) {
-        guard !erasing, catalogRead else { return }
+        guard !erasing, catalogRead, staged == nil else { return }
         guard unaskedRescan == nil else {
             owedRescan = owedRescan.map { $0.joined(with: scope) } ?? scope
             return
@@ -2406,7 +2416,7 @@ final class Library {
 
     @discardableResult
     func forgetMissing() async -> MissingSongs? {
-        guard let native = try? await player() else { return nil }
+        guard let native = try? await player(), staged == nil else { return nil }
         let prefixes = await folders.refreshed()
             .filter(\.readable)
             .map { "\(Folders.scheme)://\($0.id)/" }

@@ -50,6 +50,26 @@ class Output(unittest.TestCase):
         self.assertFalse(building.completed("Building for debugging...\nerror: something broke\n"))
 
 
+class Native(unittest.TestCase):
+    def test_a_lab_build_takes_the_lab_feature_and_an_ordinary_one_does_not(self):
+        ordinary = building.native_command("cargo", "debug")
+        lab = building.native_command("cargo", "debug", lab=True)
+
+        self.assertNotIn("--features", ordinary)
+        self.assertEqual(lab[-2:], ["--features", "lab"])
+        self.assertEqual(lab[:len(ordinary)], ordinary)
+
+    def test_a_release_is_built_optimised_and_never_with_the_scenes(self):
+        self.assertEqual(building.native_command("cargo", "release")[-1], "--release")
+
+        with self.assertRaises(building.LabInRelease):
+            building.native_command("cargo", "release", lab=True)
+
+
+    def test_a_scene_is_asked_for_by_the_argument_the_app_reads(self):
+        self.assertEqual(building.lab_arguments("hebrew-rtl"), ["-lab", "hebrew-rtl"])
+
+
 class Sweep(unittest.TestCase):
     def test_the_sweep_before_a_build_keeps_to_the_budget_and_refuses_under_the_floor(self):
         self.assertEqual(

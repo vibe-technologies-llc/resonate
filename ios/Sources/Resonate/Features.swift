@@ -429,6 +429,10 @@ final class Features {
     }
 
     func initialize(_ native: MobilePlayer) {
+        if let scene = library.staged {
+            online = scene.online
+            return
+        }
         room.restore(native)
         native.configureOnline(enabled: online)
         native.configureHostedServices(enabled: hostedServices)

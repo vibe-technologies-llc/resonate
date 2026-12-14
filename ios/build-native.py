@@ -8,7 +8,7 @@ import subprocess
 import building
 import icons
 
-TRIPLE = "aarch64-apple-ios"
+TRIPLE = building.NATIVE_TRIPLE
 DEPLOYMENT_TARGET = "26.0"
 LIBRARY = "libresonate_mobile.a"
 LINK_ARGUMENT_SEPARATOR = "\x1f"
@@ -35,9 +35,12 @@ SWIFT_ACCENTS = """public struct ResonateAccent: Sendable, Hashable, Identifiabl
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--profile", choices=("debug", "release"), default="debug")
+parser.add_argument("--lab", action="store_true", help="build the lab's scenes into the library, so a debug app launched with `-lab SCENE` opens one (debug only)")
 parser.add_argument("--sdk", type=Path, help="the iPhoneOS.sdk to compile C dependencies against")
 parser.add_argument("--free-space-floor", help="refuse to build with less free than this on the disk, as `cargo xtask sweep --floor` reads it (20G)")
 args = parser.parse_args()
+if args.lab and args.profile == "release":
+    parser.error(str(building.LabInRelease()))
 repository = Path(__file__).resolve().parent.parent
 target = repository / "ios/.cargo-target"
 generated = repository / "ios/Generated"
@@ -112,10 +115,7 @@ environment.update({
     f"AR_{key}": shutil.which("llvm-ar") or "llvm-ar",
     f"CFLAGS_{key}": f"--target=arm64-apple-ios{DEPLOYMENT_TARGET} -isysroot {sdk}",
 })
-command = [cargo, "rustc", "--locked", "-p", "resonate-mobile", "--lib", "--target", TRIPLE, "--crate-type", "staticlib"]
-if args.profile == "release":
-    command.append("--release")
-run(command, environment)
+run(building.native_command(cargo, args.profile, args.lab), environment)
 library = target / TRIPLE / args.profile / LIBRARY
 
 host = os.environ.copy()

@@ -10,11 +10,11 @@ final class Welcoming {
     @ObservationIgnored private var owedAtLaunch: Bool
     @ObservationIgnored private let store: WelcomeStore
 
-    init() {
+    init(staging: Bool) {
         let store = WelcomeStore()
         let accounts = AccountStore(secrets: Keychain())
         self.store = store
-        owedAtLaunch = Welcome.owed(store) {
+        owedAtLaunch = !staging && Welcome.owed(store) {
             InstallTraces(support: Library.supportFolder) { try accounts.holdsAnAccount() }.read()
         }
     }

@@ -12,10 +12,11 @@ struct ResonateApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
-        _welcoming = State(initialValue: Welcoming())
+        let lab = LabStage.launched
+        _welcoming = State(initialValue: Welcoming(staging: lab.scene != nil))
         BackdropPipeline.prepare()
         BackgroundHold.register()
-        let library = Library()
+        let library = Library(lab: lab)
         _library = State(initialValue: library)
         AppDependencyManager.shared.add(dependency: library)
     }

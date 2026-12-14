@@ -86,8 +86,8 @@ the source did not declare.
 
 ## The native library
 
-`ios/build-native.py [--profile debug|release]` builds `resonate-mobile` as a staticlib for
-`aarch64-apple-ios` into `ios/.cargo-target` (`CARGO_ENCODED_RUSTFLAGS` replaces the
+`ios/build-native.py [--profile debug|release] [--lab]` builds `resonate-mobile` as a staticlib for
+`aarch64-apple-ios` into `ios/.cargo-target` (with the lab's scenes under `--lab`, *Lab scenes*) (`CARGO_ENCODED_RUSTFLAGS` replaces the
 configured flags, so no `target-cpu=native`; `IPHONEOS_DEPLOYMENT_TARGET` 26.0; C dependencies
 compiled by clang against the SDK's `iPhoneOS.sdk`), with clang as the target's linker driving
 `ld64.lld` against the same SDK (`linked_by_lld_against`): a dependency whose library is also a
@@ -109,6 +109,43 @@ alternate icons (`python3 -m unittest discover -s ios` holds both on the host). 
 from `Generated/lib` with AudioToolbox, CoreAudio, Security and SystemConfiguration. Everything under
 `ios/Generated`, `ios/.cargo-target` and `ios/.build` is generated, never checked in or edited.
 
+## Lab scenes
+
+- **A debug build opens one of the lab's scenes from a launch argument** (`lab.md`'s *The
+  phones*): `-lab <scene>`, the scene spelled as `SceneName` spells it (`hebrew-rtl`). `ResonateApp`'s
+  init reads it once (`LabStage.launched`) into `ResonateLogic`'s `LabLaunch`: the first `-lab` after
+  the executable, the name after it, matched against `lab_scenes()`, which is asked only when the
+  argument is there (`LabLaunchTests`). `Library.open` then opens the player through
+  `MobilePlayer.staged(scene:folder:)` in place of `MobilePlayer(folder:documents:)`, over
+  `tmp/lab/<scene>` in the app's own temporary directory, emptied each launch
+  (`LabLaunch.freshFolder`), so two launches of a scene start alike. **An argument, not an
+  environment variable**: `xtool launch` passes arguments and no environment, and only after `--`,
+  since its own parser refuses `-lab` as an unknown option.
+- **A release never takes it.** The read is compiled only under `DEBUG` (a release's `LabStage.launched` is
+  `ordinary` whatever it is passed), and `build-native.py --lab` and `install.py --lab` refuse a
+  release (`LabInRelease`, `ios/test_building.py`), so the scenes never ship; the boundary is the same
+  either way.
+- **What it cannot stage opens the ordinary library and logs why** under `org.resonate.ios`'s `lab`
+  category (`idevicesyslog | grep -i lab`): `-lab` with no name after it (`unnamed`), a native library
+  built without the scenes (`noScenesBuilt`, the host's own, which the tests read), a name no scene has
+  (`unknown`, the scenes there are listed) or a scene the boundary failed to stage. Nothing is said
+  to the listener, since only whoever built the lab passes the argument.
+- **A staged library reaches nothing of the listener's** (`Library.staged`): no folder is scanned
+  or watched (`scan`, `rescanUnasked` and `forgetMissing` pass, and the documents watch is not
+  started), the renderers and the catalog's share on the network are not restored, and
+  `Features.initialize` shows the scene's online state (`LabScene.online`) and nothing more: the staged
+  player's online client stays off, no account is read and none of the background work (sync,
+  scrobbling, downloads, enrichment, the room correction) begins. The welcome tour is not owed on a
+  lab launch (`Welcoming(staging:)`). The app's own settings (the look, the stored playback
+  preferences) stay the phone's, so a picture of a scene carries them.
+- **Building and capturing** (the `run-ios` skill): `python3 ios/install.py --lab hebrew-rtl` builds a
+  debug app over a `--lab` library, installs it and launches the scene; another scene needs no
+  reinstall, only `xtool launch org.resonate.ios -- -lab offline`. `idevicescreenshot`
+  (libimobiledevice) writes the screen to a PNG, once the developer disk image is mounted.
+- **Not seen on a device**: the host tests, the clean build and the `--lab` library hold it; no
+  iPhone has opened a scene, been captured, or shown whether `xtool launch` ends a copy already
+  running.
+
 ## App Intents metadata
 
 iOS finds an app's intents and App Shortcuts through `Metadata.appintents` in the bundle, which Xcode
@@ -124,8 +161,8 @@ per-source files, since a whole-module build writes no other), and
 (`extract.actionsdata`, `version.json` naming tools version 27A266a) from them after
 `xtool dev build`, and with `--ipa` packs `xtool/Resonate.ipa`. `xtool dev run` and
 `xtool dev build --ipa` rebuild the bundle without it, so the app is installed with
-`xtool install xtool/Resonate.app`. `ios/install.py [-c debug|release] [--udid]` is that whole run
-in one: it fetches the latest xtool AppImage from the GitHub release (refused unless it matches the
+`xtool install xtool/Resonate.app`. `ios/install.py [-c debug|release] [--udid] [--lab SCENE]` is that whole run
+in one (with `--lab`, a debug build with the lab's scenes, launched on the scene: *Lab scenes*): it fetches the latest xtool AppImage from the GitHub release (refused unless it matches the
 release's sha256 digest; kept in `$XDG_CACHE_HOME/resonate` and fetched again only when the digest
 moves; asked as `resonate`), checks xtool's sign-in and the `darwin` SDK, then builds the
 native library, the app and the metadata in the configuration asked (release by default) and
@@ -2324,7 +2361,7 @@ the plain ground when the background is off, so the background chosen is seen at
   together), each a drawing of shapes and symbols animated by a `TimelineView` only while its page
   shows. The summary is `WelcomeSummary`. The order of steps and cards is `WelcomePlace` (`WelcomeTests`).
 - **When it shows is `ResonateLogic`'s `Welcome.owed`**, asked once in `ResonateApp`'s init before
-  anything else runs, and kept as `welcome` (`owed` or `seen`) in the `library-features` suite
+  anything else runs but the lab's launch argument, which owes no tour (*Lab scenes*), and kept as `welcome` (`owed` or `seen`) in the `library-features` suite
   (`WelcomeStore`). With no marker the install is weighed by `InstallTraces`: a stored setting in any of
   `Erasure.suites`, one of `keptByAnEarlierLaunch` in the support folder (the catalog, which every
   earlier build opened at its first launch, and the folder bookmarks) or an account in the keychain

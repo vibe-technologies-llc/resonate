@@ -17,7 +17,8 @@ CHUNK = 1 << 20
 parser = argparse.ArgumentParser(
     description="Fetch the latest xtool AppImage, build Resonate for iOS and install it on the attached iPhone"
 )
-parser.add_argument("-c", "--configuration", choices=("debug", "release"), default="release")
+parser.add_argument("-c", "--configuration", choices=("debug", "release"), help="release, or debug with --lab")
+parser.add_argument("--lab", metavar="SCENE", help="build the lab's scenes into a debug app, install it and launch it on SCENE")
 parser.add_argument("-u", "--udid", help="the iPhone to install on, where more than one is attached")
 parser.add_argument(
     "--xtool-dir",
@@ -27,6 +28,9 @@ parser.add_argument(
 )
 parser.add_argument("--free-space-floor", help="refuse to build with less free than this on the disk, as `cargo xtask sweep --floor` reads it (20G)")
 args = parser.parse_args()
+if args.lab and args.configuration == "release":
+    parser.error(str(building.LabInRelease()))
+configuration = args.configuration or ("debug" if args.lab else "release")
 sys.stdout.reconfigure(line_buffering=True)
 ios = Path(__file__).resolve().parent
 
@@ -106,15 +110,21 @@ xtool = latest_xtool()
 run([xtool, "--version"])
 ready(xtool)
 
-step(f"Building the native library ({args.configuration})")
+step(f"Building the native library ({configuration}{', with the lab' if args.lab else ''})")
 floor = ["--free-space-floor", args.free_space_floor] if args.free_space_floor else []
-run([sys.executable, ios / "build-native.py", "--profile", args.configuration, *floor])
+lab = ["--lab"] if args.lab else []
+run([sys.executable, ios / "build-native.py", "--profile", configuration, *lab, *floor])
 
-step(f"Building the app ({args.configuration})")
-run([xtool, "dev", "build", "-c", args.configuration])
+step(f"Building the app ({configuration})")
+run([xtool, "dev", "build", "-c", configuration])
 
 step("Writing the App Intents metadata")
-run([sys.executable, ios / "app-intents.py", "-c", args.configuration])
+run([sys.executable, ios / "app-intents.py", "-c", configuration])
 
+device = ["--udid", args.udid] if args.udid else []
 step("Installing on the iPhone")
-run([xtool, "install", *(["--udid", args.udid] if args.udid else []), ios / "xtool/Resonate.app"])
+run([xtool, "install", *device, ios / "xtool/Resonate.app"])
+
+if args.lab:
+    step(f"Launching the lab scene {args.lab}")
+    run([xtool, "launch", *device, "org.resonate.ios", "--", *building.lab_arguments(args.lab)])
