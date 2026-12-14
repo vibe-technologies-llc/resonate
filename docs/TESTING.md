@@ -121,10 +121,19 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   kept and diffed under `:app:testDebugUnitTest`. A JVM test cannot load the native library, so each
   screen is reworked, one at a time, to take plain Kotlin state rather than reaching the boundary,
   the scenes arriving as that state (`android/app/src/test/resources/lab/<scene>.json`, `lab.md`)
-- [M · 0.23.0] iOS lab scenes: a debug build opens a scene from a launch argument (`-lab
-  hebrew-rtl`) through `MobilePlayer::staged`, its native library built with `resonate-mobile`'s `lab`
-  feature (`ios/build-native.py` has no switch for it yet), so a change of state needs no reinstall, and `idevicescreenshot` captures it from
-  Linux. SwiftUI previews need Xcode on a Mac, so a Swift change still builds and installs
+- [S · 0.23.0] Android lab scenes: a debug build opens no scene, where iOS opens one from `-lab`
+  (`ios.md`'s *Lab scenes*); an intent extra read through `MobilePlayer.staged`, the native library
+  built with `resonate-mobile`'s `lab` feature, would let the emulator show a scene with no reinstall
+- [S · 0.23.0] iOS's lab launch is compiled in a debug build alone: `python3 ios/check-build.py`
+  has not been run in release since it landed, so `LabStage`'s ordinary path under `#else` is read
+  but not compiled
+- [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
+  installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
+  changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);
+  `idevicescreenshot` captures it once the iOS 17+ personalised developer disk image is mounted with
+  `ideviceimagemounter` and Developer Mode is on (whether `screenshotr` answers on iOS 26 through
+  libimobiledevice 1.4.0 is unseen); a staged library showing no failure banner from the Swift
+  side's own work, with online shown on and the native client off, is unseen
 
 ## Testing
 - [S · 0.22.1] The window's test driver cannot refuse a hidden press in the Listen sheet's
