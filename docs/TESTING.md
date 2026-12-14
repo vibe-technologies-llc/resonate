@@ -116,9 +116,13 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   a day of phone iteration leaves every folder under its budget, what one real fuzz build and one lab
   release leave, and whether the sweep's own wake at a session start stays cheap on a busy disk (3 to
   35 s measured), is unseen
-- [M · 0.23.0] No visual regression check: `ui-lab shoot` renders a scene the same to the byte from run
-  to run, but no committed reference PNGs are compared, so a change to a screen is seen only by
-  looking
+- [S · 0.23.0] The UI lab's shot waits a fixed three seconds to settle, so a loaded machine can
+  catch a cover mid-fade: `cargo ui-lab check` shoots a reference twice before calling it changed
+  and `record` keeps a shot only once two agree; the window telling when its covers are decoded and
+  no motion runs would make one shot enough
+- [S · 0.23.0] The UI lab's references (`crates/resonate-ui-lab/references/`) were recorded on one
+  machine's GPU: whether another GPU or Mesa version draws them to the pixel is unmeasured, so the
+  exact comparison's tolerances may need loosening once a second machine checks them
 - [L · 0.23.0] Android screenshot tests cover Now Playing and the library's songs shelf alone
   (`android.md`'s *Previews and screenshots*): each other screen wants the same split, a state class
   and a presses interface, a stage composable, a preview and a test per scene in light and dark. Left:
