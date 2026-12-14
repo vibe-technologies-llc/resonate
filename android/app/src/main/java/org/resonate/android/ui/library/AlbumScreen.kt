@@ -29,7 +29,6 @@ import kotlinx.coroutines.withContext
 import org.resonate.android.DownloadPlan
 import org.resonate.android.DownloadState
 import org.resonate.android.R
-import org.resonate.android.Words
 import org.resonate.android.heldKey
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.SearchSong
@@ -40,11 +39,12 @@ import org.resonate.android.ui.clock
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.SongArtwork
-import org.resonate.android.ui.components.SongSelectionBar
+import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.rememberArtwork
 import org.resonate.android.ui.components.rememberSelection
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.search.DownloadChooser
@@ -93,6 +93,50 @@ class AlbumViewModel(private val resonate: Resonate, key: String) : ViewModel() 
     val playing: StateFlow<ULong?> = resonate.playingId().stateIn(viewModelScope, shared, null)
 }
 
+data class AlbumScreenState(
+    val title: String,
+    val artist: String,
+    val artworkTrack: ULong?,
+    val page: Loaded<AlbumPage>,
+    val playing: ULong?,
+    val standings: Map<String, DownloadState>,
+    val tagsWritable: Boolean,
+)
+
+interface AlbumPresses : CollectionPresses {
+    fun retryAlbum()
+    fun addToPlaylist(songs: List<Track>)
+    fun editAlbumTags(songs: List<Track>)
+    fun openAlbumArtist(name: String, artworkTrack: ULong?)
+    fun downloadPageSong(song: SearchSong)
+    fun pageSongOptions(song: SearchSong)
+}
+
+private class ModelAlbumPresses(
+    resonate: Resonate,
+    private val model: AlbumViewModel,
+    private val navigator: Navigator,
+    private val sheets: Sheets,
+    private val choose: (List<SearchSong>) -> Unit,
+    private val act: (SearchSong) -> Unit,
+) : AlbumPresses, CollectionPresses by ModelCollectionPresses(resonate, sheets) {
+    override fun retryAlbum() = model.retry.again()
+
+    override fun addToPlaylist(songs: List<Track>) = sheets.addToPlaylist(songs)
+
+    override fun editAlbumTags(songs: List<Track>) = sheets.editTags(songs)
+
+    override fun openAlbumArtist(name: String, artworkTrack: ULong?) {
+        navigator.open(Screen.Artist(name, artworkTrack))
+    }
+
+    override fun downloadPageSong(song: SearchSong) {
+        model.downloads.request(listOf(song)) { choose(listOf(song)) }
+    }
+
+    override fun pageSongOptions(song: SearchSong) = act(song)
+}
+
 @Composable
 fun AlbumScreen(screen: Screen.Album) {
     val model = resonateViewModel(key = "album:${screen.key}") { AlbumViewModel(it, screen.key) }
@@ -104,11 +148,38 @@ fun AlbumScreen(screen: Screen.Album) {
     val standings by model.standings.collectAsStateWithLifecycle()
     var acting by remember { mutableStateOf<SearchSong?>(null) }
     var choosing by remember { mutableStateOf<List<SearchSong>?>(null) }
-    val page = loaded.valueOrNull()
+    AlbumScreen(
+        AlbumScreenState(
+            screen.title, screen.artist, screen.artworkTrack, loaded, playing, standings,
+            tagsWritable = loaded.valueOrNull()?.tracks.orEmpty().any(resonate.features.tags::writable),
+        ),
+        ModelAlbumPresses(resonate, model, navigator, sheets, { choosing = it }, { acting = it }),
+    )
+
+    acting?.let { song ->
+        OnlineSongSheet(
+            song = song,
+            held = false,
+            dismiss = { acting = null },
+            actions =
+                onlineSongActions(
+                    save = { resonate.features.saveWanted(listOf(song)) },
+                    download = { model.downloads.request(listOf(song)) { choosing = listOf(song) } },
+                    album = null,
+                    artist = null,
+                ),
+        )
+    }
+    choosing?.let { songs -> DownloadChooser(songs, model.downloads) { choosing = null } }
+}
+
+@Composable
+fun AlbumScreen(state: AlbumScreenState, presses: AlbumPresses) {
+    val page = state.page.valueOrNull()
     val album = page?.album
-    val title = album?.shownTitle ?: screen.title.ifBlank { stringResource(R.string.library_unknown_album) }
-    val cover = album?.artworkTrack ?: screen.artworkTrack ?: page?.tracks?.firstOrNull()?.id
-    val owner = album?.artist ?: screen.artist
+    val title = album?.shownTitle ?: state.title.ifBlank { stringResource(R.string.library_unknown_album) }
+    val cover = album?.artworkTrack ?: state.artworkTrack ?: page?.tracks?.firstOrNull()?.id
+    val owner = album?.artist ?: state.artist
     val various = album?.variousArtists == true
     val seed = rememberSeedOf(rememberArtwork(cover, 0u, SEED_EDGE))
     val songs = page?.tracks.orEmpty()
@@ -117,20 +188,20 @@ fun AlbumScreen(screen: Screen.Album) {
     ArtworkTheme(seed) {
         CollectionPage(
             title,
-            loaded,
-            model.retry::again,
+            state.page,
+            presses::retryAlbum,
             tag = "album",
-        selectionBar =
-            if (!selection.active) null
-            else {
-                {
-                    SongSelectionBar(
-                        tracks = selection.picked(songs) { it.id },
-                        onSelectAll = { selection.selectAll(songs.map { it.id }) },
-                        onClose = selection::clear,
-                    )
-                }
-            },
+            selectionBar =
+                if (!selection.active) null
+                else {
+                    {
+                        presses.SelectionBar(
+                            tracks = selection.picked(songs) { it.id },
+                            onSelectAll = { selection.selectAll(songs.map { it.id }) },
+                            onClose = selection::clear,
+                        )
+                    }
+                },
             actions = {
                 val tracks = page?.tracks.orEmpty()
                 OverflowMenu(
@@ -140,31 +211,31 @@ fun AlbumScreen(screen: Screen.Album) {
                                 stringResource(R.string.library_play_next),
                                 Icons.AutoMirrored.Rounded.PlaylistPlay,
                             ) {
-                                resonate.playNext(tracks)
+                                presses.playNext(tracks)
                             },
                             MenuEntry.Action(
                                 stringResource(R.string.library_add_to_queue),
                                 Icons.AutoMirrored.Rounded.QueueMusic,
                             ) {
-                                resonate.addToQueue(tracks)
+                                presses.addToQueue(tracks)
                             },
                             MenuEntry.Action(
                                 stringResource(R.string.library_add_to_playlist),
                                 Icons.AutoMirrored.Rounded.PlaylistAdd,
                             ) {
-                                sheets.addToPlaylist(tracks)
+                                presses.addToPlaylist(tracks)
                             },
                         ),
-                        if (tracks.none(resonate.features.tags::writable)) emptyList()
+                        if (!state.tagsWritable) emptyList()
                         else listOf(
                             MenuEntry.Action(stringResource(R.string.library_edit_album_tags), Icons.Rounded.Edit) {
-                                sheets.editTags(tracks)
+                                presses.editAlbumTags(tracks)
                             }
                         ),
                         if (various || owner.isBlank()) emptyList()
                         else listOf(
                             MenuEntry.Action(stringResource(R.string.library_go_to_artist), Icons.Rounded.Person) {
-                                navigator.open(Screen.Artist(owner, cover))
+                                presses.openAlbumArtist(owner, cover)
                             }
                         ),
                     ),
@@ -178,13 +249,13 @@ fun AlbumScreen(screen: Screen.Album) {
                     title = title,
                     overline = stringResource(R.string.library_overline_album),
                     summary = collectionSummary(words(), shown.album?.year?.toString(), tracks = tracks),
-                    onPlay = { resonate.playInOrder(tracks) },
-                    onShuffle = { resonate.playShuffled(tracks) },
+                    onPlay = { presses.playInOrder(tracks) },
+                    onShuffle = { presses.playShuffled(tracks) },
                     playable = tracks.isNotEmpty(),
                     link = {
                         if (various) ArtistLink(stringResource(R.string.library_various_artists), null, null)
                         else if (owner.isNotBlank())
-                            ArtistLink(owner, cover) { navigator.open(Screen.Artist(owner, cover)) }
+                            ArtistLink(owner, cover) { presses.openAlbumArtist(owner, cover) }
                     },
                 ) { side ->
                     SongArtwork(cover, side, shape = MaterialTheme.shapes.extraLarge)
@@ -203,12 +274,12 @@ fun AlbumScreen(screen: Screen.Album) {
                             item("row:${row.index}:${track.id}") {
                                 TrackRow(
                                     track,
-                                    onClick = { resonate.playback.play(tracks, row.index) },
-                                    playing = track.id == playing,
+                                    onClick = { presses.play(tracks, row.index) },
+                                    playing = track.id == state.playing,
                                     number = trackNumber(track, row.index),
                                     supporting = track.shownArtist(words()),
                                     note = clock(track.durationMs),
-                                    onMore = { sheets.song(track) },
+                                    onMore = { presses.songOptions(track) },
                                     selection = selection.row(track.id),
                                 )
                             }
@@ -218,11 +289,9 @@ fun AlbumScreen(screen: Screen.Album) {
                             item("not-held:${song.disc}:${song.position}:${song.recording}:${song.title}") {
                                 NotHeldSongRow(
                                     song,
-                                    standing = standings[song.heldKey()],
-                                    onDownload = {
-                                        model.downloads.request(listOf(song)) { choosing = listOf(song) }
-                                    },
-                                    onMore = { acting = song },
+                                    standing = state.standings[song.heldKey()],
+                                    onDownload = { presses.downloadPageSong(song) },
+                                    onMore = { presses.pageSongOptions(song) },
                                     number = song.position?.toString().orEmpty(),
                                 )
                             }
@@ -232,22 +301,6 @@ fun AlbumScreen(screen: Screen.Album) {
             }
         }
     }
-
-    acting?.let { song ->
-        OnlineSongSheet(
-            song = song,
-            held = false,
-            dismiss = { acting = null },
-            actions =
-                onlineSongActions(
-                    save = { resonate.features.saveWanted(listOf(song)) },
-                    download = { model.downloads.request(listOf(song)) { choosing = listOf(song) } },
-                    album = null,
-                    artist = null,
-                ),
-        )
-    }
-    choosing?.let { songs -> DownloadChooser(songs, model.downloads) { choosing = null } }
 }
 
 private const val SEED_EDGE = 96

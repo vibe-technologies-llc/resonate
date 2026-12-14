@@ -30,6 +30,10 @@ import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.CollectionOrder
 import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.ReleaseNotHeld
+import org.resonate.android.nativecore.SavedSearch
+import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.nativecore.SyncedDevice
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.TrackFilter
 import org.resonate.android.nativecore.TrackOrder
@@ -37,11 +41,16 @@ import org.resonate.android.nativecore.Transport
 import org.resonate.android.ui.Repeat
 import org.resonate.android.ui.components.LocalHeldCovers
 import org.resonate.android.ui.components.LocalSheets
+import org.resonate.android.ui.components.SelectionRemoval
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.rememberSelection
+import org.resonate.android.ui.library.AlbumPresses
+import org.resonate.android.ui.library.AlbumScreen
 import org.resonate.android.ui.library.AlbumsPresses
 import org.resonate.android.ui.library.AlbumsShelf
 import org.resonate.android.ui.library.AlbumsState
+import org.resonate.android.ui.library.ArtistPresses
+import org.resonate.android.ui.library.ArtistScreen
 import org.resonate.android.ui.library.ArtistsPresses
 import org.resonate.android.ui.library.ArtistsShelf
 import org.resonate.android.ui.library.ArtistsState
@@ -50,6 +59,8 @@ import org.resonate.android.ui.library.LibraryPresses
 import org.resonate.android.ui.library.LibraryShelf
 import org.resonate.android.ui.library.LibraryState
 import org.resonate.android.ui.library.Loaded
+import org.resonate.android.ui.library.PlaylistPresses
+import org.resonate.android.ui.library.PlaylistScreen
 import org.resonate.android.ui.library.PlaylistsPresses
 import org.resonate.android.ui.library.PlaylistsShelf
 import org.resonate.android.ui.library.PlaylistsState
@@ -210,6 +221,17 @@ fun ArtistsOnStage(scene: LabScene) = LibraryOnStage(scene, LibraryShelf.ARTISTS
 @Composable
 fun PlaylistsOnStage(scene: LabScene) = LibraryOnStage(scene, LibraryShelf.PLAYLISTS)
 
+@Composable
+fun AlbumOnStage(scene: LabScene) = AlbumScreen(requireNotNull(scene.collectionPages).album, Unpressed)
+
+@Composable
+fun ArtistOnStage(scene: LabScene) = ArtistScreen(requireNotNull(scene.collectionPages).artist, Unpressed)
+
+@Composable
+fun PlaylistOnStage(scene: LabScene) = PlaylistScreen(requireNotNull(scene.collectionPages).playlist, Unpressed)
+
+val COLLECTION_PAGE_SCENES = listOf("hebrew-rtl", "long-titles", "huge-library")
+
 val UNFILTERED =
     TrackFilter(
         text = "",
@@ -227,7 +249,7 @@ val UNFILTERED =
 
 object Unpressed :
     PlayerPresses, MiniPlayerPresses, LyricsPresses, LibraryPresses, SongsPresses,
-    AlbumsPresses, ArtistsPresses, PlaylistsPresses {
+    AlbumsPresses, ArtistsPresses, PlaylistsPresses, AlbumPresses, ArtistPresses, PlaylistPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -319,4 +341,70 @@ object Unpressed :
     override fun pasteALink() {}
 
     override fun openPlaylist(playlist: MusicPlaylist) {}
+
+    override fun playNext(songs: List<Track>) {}
+
+    override fun addToQueue(songs: List<Track>) {}
+
+    override fun songOptions(song: Track) {}
+
+    @Composable
+    override fun SelectionBar(
+        tracks: List<Track>,
+        onSelectAll: () -> Unit,
+        onClose: () -> Unit,
+        removal: SelectionRemoval?,
+    ) {}
+
+    override fun retryAlbum() {}
+
+    override fun addToPlaylist(songs: List<Track>) {}
+
+    override fun editAlbumTags(songs: List<Track>) {}
+
+    override fun openAlbumArtist(name: String, artworkTrack: ULong?) {}
+
+    override fun downloadPageSong(song: SearchSong) {}
+
+    override fun pageSongOptions(song: SearchSong) {}
+
+    override fun retryArtist() {}
+
+    override fun openArtistAlbum(album: AlbumHit) {}
+
+    override fun openUnheldRelease(release: ReleaseNotHeld) {}
+
+    override fun openArtistLink(link: String) {}
+
+    override fun retryPlaylist() {}
+
+    override fun movePlaylistSong(from: Int, to: Int, revision: ULong?) {}
+
+    override fun removePlaylistSongs(positions: List<Int>, revision: ULong?) {}
+
+    override fun removePlaylistSong(position: Int, revision: ULong?) {}
+
+    override fun sharePlaylist() {}
+
+    override fun addPlaylistSongs() {}
+
+    override fun renamePlaylist(name: String) {}
+
+    override fun editPlaylistSearch(name: String, search: SavedSearch) {}
+
+    override fun undoPlaylistEdit() {}
+
+    override fun findHigherPlaylistSongs() {}
+
+    override fun keepPlaylist(kept: Boolean) {}
+
+    override fun fetchPlaylist(device: SyncedDevice) {}
+
+    override fun keepPlaylistInStep(kept: Boolean) {}
+
+    override fun forgetPlaylistLink() {}
+
+    override fun deletePlaylist() {}
+
+    override fun refreshPlaylistLink() {}
 }

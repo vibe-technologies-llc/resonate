@@ -21,6 +21,10 @@ class MiniPlayerSceneNames : PreviewParameterProvider<String> {
     override val values = LabScene.NAMES.asSequence().filterNot { it == "empty" }
 }
 
+class CollectionPageSceneNames : PreviewParameterProvider<String> {
+    override val values = COLLECTION_PAGE_SCENES.asSequence()
+}
+
 @Composable
 private fun OnStage(name: String, screen: @Composable (LabScene) -> Unit) {
     val context = LocalContext.current
@@ -75,4 +79,25 @@ private fun ArtistsPreview(@PreviewParameter(LabSceneNames::class) scene: String
 @Composable
 private fun PlaylistsPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
     OnStage(scene) { PlaylistsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun AlbumPreview(@PreviewParameter(CollectionPageSceneNames::class) scene: String) {
+    OnStage(scene) { AlbumOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ArtistPreview(@PreviewParameter(CollectionPageSceneNames::class) scene: String) {
+    OnStage(scene) { ArtistOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun PlaylistPreview(@PreviewParameter(CollectionPageSceneNames::class) scene: String) {
+    OnStage(scene) { PlaylistOnStage(it) }
 }

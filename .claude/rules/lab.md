@@ -200,8 +200,12 @@ same data.
   hundred `Track`s, the album count and first hundred `AlbumHit`s, the artist count and first
   hundred `ArtistHit`s, the `MusicPlaylist`s, the queue's tracks with its row, moment and state,
   the failure the phone was told, the lyric lines, the party, and every cover once (base64 PNG,
-  `covers`) with `coverOf` naming a track's. Field names are the Kotlin bindings' (camelCase), an
-  enum by its variant's name. The test fails when a file no longer matches its scene, naming each
+  `covers`) with `coverOf` naming a track's. For `hebrew-rtl`, `long-titles` and `huge-library`,
+  `collection_pages` reads the first queued song's album and artist, with their songs and the
+  artist's albums. It makes a playlist from queued songs and other albums' cover songs in the
+  exporter's staged catalog after reading the playlist shelf, then exports its header and rows.
+  Field names are the Kotlin bindings' (camelCase), an enum by its variant's name. The test fails
+  when a file no longer matches its scene, naming each
   stale file and its first differing line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo
   nextest run -p resonate-mobile lab::` writes them again, and the change is committed with the
   scene's.
@@ -210,10 +214,10 @@ same data.
   previews and in the Robolectric screenshot tests, into the plain state the reworked screens take
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
   song and favourite counts, library, album count and albums, artist count and artists, playlists,
-  queue, lyrics and covers. For the single-voice timed lyric fixtures, the staged frame uses the
-  queue's exported moment to find the current timed row and lights it when it holds words. The mini
-  player uses that same queue for the current song, transport and progress. The failure and party
-  remain unread.
+  collection pages, queue, lyrics and covers. For the single-voice timed lyric fixtures, the staged
+  frame uses the queue's exported moment to find the current timed row and lights it when it holds
+  words. The mini player uses that same queue for the current song, transport and progress. The
+  failure and party remain unread.
 - **An export's keys are written in order whatever order they were put in** (`keyed_in_order`,
   `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): `serde_json` keeps
   insertion order in every build (`preserve_order`, pinned in the root manifest, `build.md`), so the

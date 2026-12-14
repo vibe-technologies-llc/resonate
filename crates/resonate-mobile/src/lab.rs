@@ -585,6 +585,116 @@ mod tests {
         })
     }
 
+    struct CollectionPages {
+        album: AlbumHit,
+        album_tracks: Vec<Track>,
+        artist: ArtistHit,
+        artist_albums: Vec<AlbumHit>,
+        artist_tracks: Vec<Track>,
+        playlist: MusicPlaylist,
+        playlist_tracks: Vec<Track>,
+    }
+
+    impl CollectionPages {
+        fn exported(&self) -> Value {
+            let tracks = |tracks: &[Track]| tracks.iter().map(track_exported).collect::<Vec<_>>();
+            json!({
+                "album": {
+                    "album": album_exported(&self.album),
+                    "tracks": tracks(&self.album_tracks),
+                },
+                "artist": {
+                    "artist": artist_exported(&self.artist),
+                    "albums": self.artist_albums.iter().map(album_exported).collect::<Vec<_>>(),
+                    "tracks": tracks(&self.artist_tracks),
+                },
+                "playlist": {
+                    "playlist": playlist_exported(&self.playlist),
+                    "tracks": tracks(&self.playlist_tracks),
+                },
+            })
+        }
+
+        fn cover_ids(&self) -> impl Iterator<Item = u64> + '_ {
+            self.album_tracks
+                .iter()
+                .chain(&self.artist_tracks)
+                .chain(&self.playlist_tracks)
+                .map(|track| track.id)
+                .chain([self.album.artwork_track, self.artist.artwork_track])
+                .chain(self.artist_albums.iter().map(|album| album.artwork_track))
+        }
+    }
+
+    fn collection_pages(
+        name: SceneName,
+        player: &MobilePlayer,
+        albums: &[AlbumHit],
+        artists: &[ArtistHit],
+        queued: &[Track],
+    ) -> Option<CollectionPages> {
+        let playlist_name = match name {
+            SceneName::HebrewRtl => "שירים לדרך הביתה",
+            SceneName::LongTitles => "Songs for Everyone Who Missed the Last Train Home",
+            SceneName::HugeLibrary => "Harbour Lights",
+            _ => return None,
+        };
+        let first = queued.first().expect("a queued song");
+        let album_key = player
+            .catalog
+            .album_key_of(first.id)
+            .expect("the queued song read")
+            .expect("the queued song's album key");
+        let album = player
+            .album(album_key)
+            .expect("the queued album read")
+            .expect("the queued album");
+        let artist = artists
+            .iter()
+            .find(|artist| artist.name == first.artist)
+            .expect("the queued artist")
+            .clone();
+        let songs = queued
+            .iter()
+            .take(5)
+            .map(|track| track.id)
+            .chain(
+                albums
+                    .iter()
+                    .filter(|other| other.key != album.key && other.artwork_track != 0)
+                    .take(3)
+                    .map(|other| other.artwork_track),
+            )
+            .collect();
+
+        let id = player
+            .make_playlist(playlist_name.to_owned(), songs)
+            .expect("a playlist made from the scene's songs");
+        let playlist = player
+            .playlists()
+            .expect("the playlists")
+            .into_iter()
+            .find(|playlist| playlist.id == id)
+            .expect("the staged playlist");
+        Some(CollectionPages {
+            album_tracks: player
+                .album_tracks(album.key.clone())
+                .expect("the album tracks"),
+            artist_albums: player
+                .albums_by(artist.name.clone())
+                .expect("the artist's albums"),
+            artist_tracks: player
+                .artist_tracks(artist.name.clone())
+                .expect("the artist's tracks"),
+            playlist_tracks: player
+                .playlist_tracks(id, 0, EXPORTED_PAGE)
+                .expect("the playlist tracks"),
+            album,
+            artist,
+            playlist,
+        })
+    }
+
     fn exported(name: SceneName) -> Value {
         let stage = staged_for_a_test(name);
         let library = stage.library();
@@ -614,6 +724,8 @@ mod tests {
         let playlists = stage.player.playlists().expect("the playlists");
         let favourites = library.iter().filter(|track| track.favourite).count();
         let queued = stage.player.queue().expect("the queue");
+
+        let pages = collection_pages(name, &stage.player, &albums, &artists, &queued);
         let rested = stage.at_rest();
         let mut covers: Vec<String> = Vec::new();
         let mut covered = Map::new();
@@ -628,7 +740,8 @@ mod tests {
                 playlists
                     .iter()
                     .flat_map(|playlist| playlist.covers.iter().copied()),
-            );
+            )
+            .chain(pages.iter().flat_map(CollectionPages::cover_ids));
 
         for id in cover_ids {
             let key = id.to_string();
@@ -665,6 +778,7 @@ mod tests {
             "artistCount": artists.len(),
             "artists": artists_page.iter().map(artist_exported).collect::<Vec<_>>(),
             "playlists": playlists.iter().map(playlist_exported).collect::<Vec<_>>(),
+            "collectionPages": pages.as_ref().map(CollectionPages::exported),
             "queue": stage.scene.queue.as_ref().map(|queue| json!({
                 "tracks": queued.iter().map(track_exported).collect::<Vec<_>>(),
                 "row": queue.row,

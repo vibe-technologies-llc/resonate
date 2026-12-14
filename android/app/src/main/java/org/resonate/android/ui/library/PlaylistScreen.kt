@@ -66,8 +66,14 @@ import org.resonate.android.LinkedPlaylistWords
 import org.resonate.android.R
 import org.resonate.android.TogetherWords
 import org.resonate.android.Words
+import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.PlaylistLinkInfo
+import org.resonate.android.nativecore.SavedSearch
+import org.resonate.android.nativecore.SharedPlaylist
+import org.resonate.android.nativecore.SyncedDevice
+import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.CollectionRow
 import org.resonate.android.ui.components.DragHandle
 import org.resonate.android.ui.components.IconTile
@@ -75,7 +81,7 @@ import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.RowSelection
 import org.resonate.android.ui.components.SelectionRemoval
-import org.resonate.android.ui.components.SongSelectionBar
+import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.rememberArtwork
 import org.resonate.android.ui.components.rememberReorder
@@ -90,6 +96,98 @@ import org.resonate.android.ui.theme.ArtworkTheme
 import org.resonate.android.ui.theme.rememberSeedOf
 import org.resonate.android.ui.together.SharingSheet
 import org.resonate.android.words
+
+data class PlaylistScreenState(
+    val name: String,
+    val playlist: MusicPlaylist?,
+    val rows: Loaded<List<PlaylistEntry>>,
+    val sync: PlaylistSyncView?,
+    val shared: SharedPlaylist?,
+    val playing: ULong?,
+    val refreshing: Boolean,
+    val online: Boolean,
+)
+
+interface PlaylistPresses : CollectionPresses {
+    fun retryPlaylist()
+    fun movePlaylistSong(from: Int, to: Int, revision: ULong?)
+    fun removePlaylistSongs(positions: List<Int>, revision: ULong?)
+    fun removePlaylistSong(position: Int, revision: ULong?)
+    fun sharePlaylist()
+    fun addPlaylistSongs()
+    fun renamePlaylist(name: String)
+    fun editPlaylistSearch(name: String, search: SavedSearch)
+    fun undoPlaylistEdit()
+    fun findHigherPlaylistSongs()
+    fun keepPlaylist(kept: Boolean)
+    fun fetchPlaylist(device: SyncedDevice)
+    fun keepPlaylistInStep(kept: Boolean)
+    fun forgetPlaylistLink()
+    fun deletePlaylist()
+    fun refreshPlaylistLink()
+}
+
+private class ModelPlaylistPresses(
+    resonate: Resonate,
+    private val model: PlaylistViewModel,
+    private val sheets: Sheets,
+    private val renameTitle: String,
+    private val editSearchTitle: String,
+    private val share: () -> Unit,
+    private val add: () -> Unit,
+    private val findHigher: () -> Unit,
+    private val delete: () -> Unit,
+) : PlaylistPresses, CollectionPresses by ModelCollectionPresses(resonate, sheets) {
+    override fun retryPlaylist() = model.open()
+
+    override fun movePlaylistSong(from: Int, to: Int, revision: ULong?) = model.move(from, to, revision)
+
+    override fun removePlaylistSongs(positions: List<Int>, revision: ULong?) = model.removeAll(positions, revision)
+
+    override fun removePlaylistSong(position: Int, revision: ULong?) = model.remove(position, revision)
+
+    override fun sharePlaylist() = share()
+
+    override fun addPlaylistSongs() = add()
+
+    override fun renamePlaylist(name: String) {
+        sheets.name(renameTitle, name) { model.rename(it) }
+    }
+
+    override fun editPlaylistSearch(name: String, search: SavedSearch) {
+        sheets.editSearch(editSearchTitle, SavedSearchDraft.of(name, search)) { renamed, revised ->
+            model.revise(renamed, revised)
+        }
+    }
+
+    override fun undoPlaylistEdit() {
+        model.undo()
+    }
+
+    override fun findHigherPlaylistSongs() = findHigher()
+
+    override fun keepPlaylist(kept: Boolean) {
+        model.keep(kept)
+    }
+
+    override fun fetchPlaylist(device: SyncedDevice) {
+        model.fetch(device)
+    }
+
+    override fun keepPlaylistInStep(kept: Boolean) {
+        model.keepInStep(kept)
+    }
+
+    override fun forgetPlaylistLink() {
+        model.forgetLink()
+    }
+
+    override fun deletePlaylist() = delete()
+
+    override fun refreshPlaylistLink() {
+        model.refreshLink()
+    }
+}
 
 @Composable
 fun PlaylistScreen(screen: Screen.Playlist) {
@@ -110,201 +208,30 @@ fun PlaylistScreen(screen: Screen.Playlist) {
     var sharing by rememberSaveable { mutableStateOf(false) }
     var findingHigher by rememberSaveable { mutableStateOf(false) }
     val shared by model.shared.collectAsStateWithLifecycle()
-    val followed = playlist?.followed == true
-    val mayEdit = TogetherWords.mayEdit(shared, followed)
-    val name = playlist?.name ?: screen.name
-    val search = playlist?.search
-    val link = playlist?.link
-    val entries = loaded.valueOrNull().orEmpty()
-    val tracks = entries.map { it.track }
-    val list = rememberLazyListState()
-    val selection = rememberSelection<String>()
-    LaunchedEffect(entries) { selection.retain(entries) { it.key } }
-    val reorder =
-        rememberReorder(
-            items = entries,
-            list = list,
-            keyOf = { it.key },
-            firstIndex = { 1 },
-            onMove = { from, to -> model.move(from, to, playlist?.revision) },
-        )
     LaunchedEffect(screen.id) { model.open() }
-    val words = words()
-    val renameTitle = stringResource(R.string.library_playlist_rename)
-    val editSearchTitle = stringResource(R.string.library_playlist_edit_search_title)
+    val name = playlist?.name ?: screen.name
+    PlaylistScreen(
+        PlaylistScreenState(name, playlist, loaded, sync, shared, playing, refreshing, online),
+        ModelPlaylistPresses(
+            resonate,
+            model,
+            sheets,
+            renameTitle = stringResource(R.string.library_playlist_rename),
+            editSearchTitle = stringResource(R.string.library_playlist_edit_search_title),
+            share = { sharing = true },
+            add = { adding = true },
+            findHigher = { findingHigher = true },
+            delete = { deleting = true },
+        ),
+    )
     val deleted = stringResource(R.string.library_playlist_deleted, name)
     val undo = stringResource(R.string.library_undo)
-    val seed = rememberSeedOf(rememberArtwork(playlist?.covers?.firstOrNull(), 0u, 96))
-    ArtworkTheme(seed) {
-        CollectionPage(
-            name,
-            loaded,
-            model::open,
-            tag = "playlist",
-            list = list,
-            selectionBar =
-                if (!selection.active) null
-                else {
-                    {
-                        SongSelectionBar(
-                            tracks = selection.picked(entries) { it.key }.map { it.track },
-                            onSelectAll = { selection.selectAll(entries.map { it.key }) },
-                            onClose = selection::clear,
-                            removal =
-                                if (search != null || !mayEdit) null
-                                else
-                                    SelectionRemoval(stringResource(R.string.library_playlist_remove)) {
-                                        model.removeAll(
-                                            selection.picked(entries) { it.key }.map { it.position },
-                                            playlist?.revision,
-                                        )
-                                    },
-                        )
-                    }
-                },
-            actions = {
-                OverflowMenu(
-                    playlistMenu(
-                        words,
-                        sync.takeIf { search == null },
-                        fills = search != null,
-                        mayEdit = mayEdit,
-                        onShare = if (search == null) ({ sharing = true }) else null,
-                        inShare = TogetherWords.inShare(shared, playlist?.shared == true),
-                        onPlayNext = { resonate.playNext(tracks) },
-                        onQueue = { resonate.addToQueue(tracks) },
-                        onAdd = { adding = true },
-                        onRename = { sheets.name(renameTitle, name) { model.rename(it) } },
-                        onEditSearch =
-                            search?.let { held ->
-                                {
-                                    sheets.editSearch(editSearchTitle, SavedSearchDraft.of(name, held)) { renamed, revised ->
-                                        model.revise(renamed, revised)
-                                    }
-                                }
-                            },
-                        onUndo = model::undo,
-                        onFindHigher = { findingHigher = true },
-                        onKeep = model::keep,
-                        onFetch = model::fetch,
-                        link = link,
-                        onKeepInStep = model::keepInStep,
-                        onForgetLink = model::forgetLink,
-                        onDelete = { deleting = true },
-                    ),
-                    description = stringResource(R.string.library_playlist_options),
-                )
-            },
-        ) { rows ->
-            item("header") {
-                Column {
-                    CollectionHeader(
-                        title = name,
-                        overline =
-                            when {
-                                search != null -> stringResource(R.string.library_saved_search)
-                                shared == null && followed -> stringResource(R.string.library_overline_followed)
-                                shared == null && playlist?.shared == true -> stringResource(R.string.library_overline_shared)
-                                shared == null -> stringResource(R.string.library_overline_playlist)
-                                mayEdit -> stringResource(R.string.library_overline_shared)
-                                else -> stringResource(R.string.library_overline_followed)
-                            },
-                        summary = collectionSummary(words, tracks = rows.map { it.track }),
-                        onPlay = { resonate.playInOrder(rows.map { it.track }) },
-                        onShuffle = { resonate.playShuffled(rows.map { it.track }) },
-                        playable = rows.isNotEmpty(),
-                        extra =
-                            when {
-                                search != null -> { align ->
-                                    SavedSearchLines(search.text, search.reading(words), align)
-                                }
-                                link != null -> { align ->
-                                    LinkedPlaylistLine(
-                                        link = link,
-                                        refreshing = refreshing,
-                                        online = online,
-                                        align = align,
-                                        onRefresh = model::refreshLink,
-                                    )
-                                }
-                                else -> null
-                            },
-                    ) { side ->
-                        PlaylistCover(playlist?.covers.orEmpty(), side, shape = MaterialTheme.shapes.extraLarge)
-                    }
-                    if (search == null && mayEdit && rows.isNotEmpty()) {
-                        CollectionRow(
-                            title = stringResource(R.string.library_add_songs),
-                            supporting = null,
-                            onClick = { adding = true },
-                            leading = { IconTile(Icons.AutoMirrored.Rounded.PlaylistAdd) },
-                            modifier = Modifier.testTag("add-songs-button"),
-                        )
-                    }
-                }
-            }
-            if (search != null || !mayEdit) {
-                if (rows.isEmpty()) {
-                    item("empty") {
-                        EmptyCollection(
-                            detail =
-                                if (search != null) stringResource(R.string.library_playlist_search_matches_nothing)
-                                else stringResource(R.string.library_playlist_nothing_held),
-                        )
-                    }
-                }
-                items(rows.size, key = { rows[it].key }) { at ->
-                    val entry = rows[at]
-                    TrackRow(
-                        entry.track,
-                        onClick = { resonate.playback.play(tracks, entry.position) },
-                        playing = entry.track.id == playing,
-                        trailing = {
-                            IconButton(onClick = { sheets.song(entry.track) }) {
-                                Icon(Icons.Rounded.MoreVert, stringResource(R.string.library_more_options))
-                            }
-                        },
-                        selection = selection.row(entry.key),
-                    )
-                }
-                return@CollectionPage
-            }
-            if (rows.isEmpty()) {
-                item("empty") {
-                    EmptyCollection(
-                        detail = stringResource(R.string.library_playlist_shape),
-                        action = {
-                            Button(onClick = { adding = true }, modifier = Modifier.testTag("add-songs-button")) {
-                                AddSongsLabel()
-                            }
-                        },
-                    )
-                }
-            }
-            items(reorder.shown.size, key = { reorder.shown[it].key }) { at ->
-                val entry = reorder.shown[at]
-                Box(reorderable(reorder, entry.key)) {
-                    PlaylistRow(
-                        entry = entry,
-                        last = rows.size - 1,
-                        playing = entry.track.id == playing,
-                        onPlay = { resonate.playback.play(tracks, entry.position) },
-                        onMore = { sheets.song(entry.track) },
-                        onRemove = { model.remove(entry.position, playlist?.revision) },
-                        onMove = { to -> model.move(entry.position, to, playlist?.revision) },
-                        selection = selection.row(entry.key),
-                        handle = { DragHandle(reorder, entry.key, entry.track.shownTitle) },
-                    )
-                }
-            }
-        }
-    }
     if (findingHigher) HigherVersionsSheet(screen.id, name) { findingHigher = false }
     if (sharing) SharingSheet(screen.id, name, sharedHere = playlist?.shared == true) { sharing = false }
     if (adding) {
         AddSongsSheet(
             catalog = model.catalog,
-            already = tracks.map { it.id }.toSet(),
+            already = loaded.valueOrNull().orEmpty().map { it.track.id }.toSet(),
             onAdd = model::add,
             onDismiss = { adding = false },
         )
@@ -339,6 +266,188 @@ fun PlaylistScreen(screen: Screen.Playlist) {
                 TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.library_cancel)) }
             },
         )
+    }
+}
+
+@Composable
+fun PlaylistScreen(state: PlaylistScreenState, presses: PlaylistPresses) {
+    val playlist = state.playlist
+    val followed = playlist?.followed == true
+    val mayEdit = TogetherWords.mayEdit(state.shared, followed)
+    val name = state.name
+    val search = playlist?.search
+    val link = playlist?.link
+    val entries = state.rows.valueOrNull().orEmpty()
+    val tracks = entries.map { it.track }
+    val list = rememberLazyListState()
+    val selection = rememberSelection<String>()
+    LaunchedEffect(entries) { selection.retain(entries) { it.key } }
+    val reorder =
+        rememberReorder(
+            items = entries,
+            list = list,
+            keyOf = { it.key },
+            firstIndex = { 1 },
+            onMove = { from, to -> presses.movePlaylistSong(from, to, playlist?.revision) },
+        )
+    val words = words()
+    val seed = rememberSeedOf(rememberArtwork(playlist?.covers?.firstOrNull(), 0u, 96))
+    ArtworkTheme(seed) {
+        CollectionPage(
+            name,
+            state.rows,
+            presses::retryPlaylist,
+            tag = "playlist",
+            list = list,
+            selectionBar =
+                if (!selection.active) null
+                else {
+                    {
+                        presses.SelectionBar(
+                            tracks = selection.picked(entries) { it.key }.map { it.track },
+                            onSelectAll = { selection.selectAll(entries.map { it.key }) },
+                            onClose = selection::clear,
+                            removal =
+                                if (search != null || !mayEdit) null
+                                else
+                                    SelectionRemoval(stringResource(R.string.library_playlist_remove)) {
+                                        presses.removePlaylistSongs(
+                                            selection.picked(entries) { it.key }.map { it.position },
+                                            playlist?.revision,
+                                        )
+                                    },
+                        )
+                    }
+                },
+            actions = {
+                OverflowMenu(
+                    playlistMenu(
+                        words,
+                        state.sync.takeIf { search == null },
+                        fills = search != null,
+                        mayEdit = mayEdit,
+                        onShare = if (search == null) presses::sharePlaylist else null,
+                        inShare = TogetherWords.inShare(state.shared, playlist?.shared == true),
+                        onPlayNext = { presses.playNext(tracks) },
+                        onQueue = { presses.addToQueue(tracks) },
+                        onAdd = presses::addPlaylistSongs,
+                        onRename = { presses.renamePlaylist(name) },
+                        onEditSearch = search?.let { held -> { presses.editPlaylistSearch(name, held) } },
+                        onUndo = presses::undoPlaylistEdit,
+                        onFindHigher = presses::findHigherPlaylistSongs,
+                        onKeep = presses::keepPlaylist,
+                        onFetch = presses::fetchPlaylist,
+                        link = link,
+                        onKeepInStep = presses::keepPlaylistInStep,
+                        onForgetLink = presses::forgetPlaylistLink,
+                        onDelete = presses::deletePlaylist,
+                    ),
+                    description = stringResource(R.string.library_playlist_options),
+                )
+            },
+        ) { rows ->
+            item("header") {
+                Column {
+                    CollectionHeader(
+                        title = name,
+                        overline =
+                            when {
+                                search != null -> stringResource(R.string.library_saved_search)
+                                state.shared == null && followed -> stringResource(R.string.library_overline_followed)
+                                state.shared == null && playlist?.shared == true -> stringResource(R.string.library_overline_shared)
+                                state.shared == null -> stringResource(R.string.library_overline_playlist)
+                                mayEdit -> stringResource(R.string.library_overline_shared)
+                                else -> stringResource(R.string.library_overline_followed)
+                            },
+                        summary = collectionSummary(words, tracks = rows.map { it.track }),
+                        onPlay = { presses.playInOrder(rows.map { it.track }) },
+                        onShuffle = { presses.playShuffled(rows.map { it.track }) },
+                        playable = rows.isNotEmpty(),
+                        extra =
+                            when {
+                                search != null -> { align ->
+                                    SavedSearchLines(search.text, search.reading(words), align)
+                                }
+                                link != null -> { align ->
+                                    LinkedPlaylistLine(
+                                        link = link,
+                                        refreshing = state.refreshing,
+                                        online = state.online,
+                                        align = align,
+                                        onRefresh = presses::refreshPlaylistLink,
+                                    )
+                                }
+                                else -> null
+                            },
+                    ) { side ->
+                        PlaylistCover(playlist?.covers.orEmpty(), side, shape = MaterialTheme.shapes.extraLarge)
+                    }
+                    if (search == null && mayEdit && rows.isNotEmpty()) {
+                        CollectionRow(
+                            title = stringResource(R.string.library_add_songs),
+                            supporting = null,
+                            onClick = presses::addPlaylistSongs,
+                            leading = { IconTile(Icons.AutoMirrored.Rounded.PlaylistAdd) },
+                            modifier = Modifier.testTag("add-songs-button"),
+                        )
+                    }
+                }
+            }
+            if (search != null || !mayEdit) {
+                if (rows.isEmpty()) {
+                    item("empty") {
+                        EmptyCollection(
+                            detail =
+                                if (search != null) stringResource(R.string.library_playlist_search_matches_nothing)
+                                else stringResource(R.string.library_playlist_nothing_held),
+                        )
+                    }
+                }
+                items(rows.size, key = { rows[it].key }) { at ->
+                    val entry = rows[at]
+                    TrackRow(
+                        entry.track,
+                        onClick = { presses.play(tracks, entry.position) },
+                        playing = entry.track.id == state.playing,
+                        trailing = {
+                            IconButton(onClick = { presses.songOptions(entry.track) }) {
+                                Icon(Icons.Rounded.MoreVert, stringResource(R.string.library_more_options))
+                            }
+                        },
+                        selection = selection.row(entry.key),
+                    )
+                }
+                return@CollectionPage
+            }
+            if (rows.isEmpty()) {
+                item("empty") {
+                    EmptyCollection(
+                        detail = stringResource(R.string.library_playlist_shape),
+                        action = {
+                            Button(onClick = presses::addPlaylistSongs, modifier = Modifier.testTag("add-songs-button")) {
+                                AddSongsLabel()
+                            }
+                        },
+                    )
+                }
+            }
+            items(reorder.shown.size, key = { reorder.shown[it].key }) { at ->
+                val entry = reorder.shown[at]
+                Box(reorderable(reorder, entry.key)) {
+                    PlaylistRow(
+                        entry = entry,
+                        last = rows.size - 1,
+                        playing = entry.track.id == state.playing,
+                        onPlay = { presses.play(tracks, entry.position) },
+                        onMore = { presses.songOptions(entry.track) },
+                        onRemove = { presses.removePlaylistSong(entry.position, playlist?.revision) },
+                        onMove = { to -> presses.movePlaylistSong(entry.position, to, playlist?.revision) },
+                        selection = selection.row(entry.key),
+                        handle = { DragHandle(reorder, entry.key, entry.track.shownTitle) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -423,7 +532,7 @@ private fun playlistMenu(
     onUndo: () -> Unit,
     onFindHigher: () -> Unit,
     onKeep: (Boolean) -> Unit,
-    onFetch: (org.resonate.android.nativecore.SyncedDevice) -> Unit,
+    onFetch: (SyncedDevice) -> Unit,
     link: PlaylistLinkInfo?,
     onKeepInStep: (Boolean) -> Unit,
     onForgetLink: () -> Unit,

@@ -2247,8 +2247,13 @@ builds the default filter (`defaultTrackFilter` is a native call) and `ModelSong
 library (grouped as the region formats `%1$,d`); `AlbumsTab` builds `AlbumsState` and
 `ModelAlbumsPresses` (`AlbumsPresses`) for `AlbumsShelf`, `ArtistsTab` builds `ArtistsState` and
 `ModelArtistsPresses` (`ArtistsPresses`) for `ArtistsShelf`, and `PlaylistsTab` builds
-`PlaylistsState` and `ModelPlaylistsPresses` (`PlaylistsPresses`) for `PlaylistsShelf`; `Welcome`
-and `WelcomeWords` take their two presses. A plain screen still reads the UI holders `LocalSheets`
+`PlaylistsState` and `ModelPlaylistsPresses` (`PlaylistsPresses`) for `PlaylistsShelf`.
+`AlbumScreen`, `ArtistScreen` and `PlaylistScreen` each collect their view model into
+`AlbumScreenState`, `ArtistScreenState` and `PlaylistScreenState` for their plain overloads.
+`ModelAlbumPresses`, `ModelArtistPresses` and `ModelPlaylistPresses` wire their page actions and
+share playback, queue, song options and the live selection bar through `ModelCollectionPresses`.
+The wired screens host the dialogs and sheets for their page actions. `Welcome` and `WelcomeWords`
+take their two presses. A plain screen still reads the UI holders `LocalSheets`
 and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
 `LocalHeldCovers` (`HeldCovers`, a bitmap per song; none in the app, so `rememberCover` and
 `rememberArtwork` read the catalog's art) and `LocalSchemeWork` (where a cover's seed and scheme
@@ -2260,10 +2265,12 @@ the root `.gitignore`'s `debug`) holds `LabScene`, which reads `lab/<scene>.json
 assets (the build adds `src/test/resources` to them), `Staged`, which speaks the scene's language
 and direction through a configuration context of its own, holds its covers, works schemes inline and
 draws under `ResonateTheme` with the mauve accent, light or dark, `NowPlayingOnStage`,
-`MiniPlayerOnStage`, `LibraryOnStage`, `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage` and
-`Unpressed` (every press ignored). `ScenePreviews.kt` gives Android Studio light and dark previews:
-`LabSceneNames` lists all scenes, `LyricsSceneNames` selects the two with lyrics for Now Playing
-with the pane already open, and `MiniPlayerSceneNames` selects the seven with a current queue track.
+`MiniPlayerOnStage`, `LibraryOnStage`, `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage`,
+`AlbumOnStage`, `ArtistOnStage`, `PlaylistOnStage` and `Unpressed` (every press ignored).
+`ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
+`LyricsSceneNames` selects the two with lyrics for Now Playing
+with the pane already open, `MiniPlayerSceneNames` selects the seven with a current queue track,
+and `CollectionPageSceneNames` selects the scenes with album, artist and playlist pages.
 
 **Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
 SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
@@ -2273,8 +2280,11 @@ and draw in light and dark. `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`, 
 `playing-with-lyrics`; `MiniPlayerScenesTest` captures the capsule in every queued scene.
 `LibraryScenesTest` draws `empty`, `hebrew-rtl`,
 `long-titles` and `huge-library`; `AlbumsScenesTest` and `ArtistsScenesTest` draw `hebrew-rtl`,
-`long-titles` and `huge-library`; `PlaylistsScenesTest` draws `hebrew-rtl` and `huge-library`,
-against the references in `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`
+`long-titles` and `huge-library`; `PlaylistsScenesTest` draws `hebrew-rtl` and `huge-library`.
+`AlbumPageScenesTest`, `ArtistPageScenesTest` and `PlaylistPageScenesTest` each draw
+`hebrew-rtl`, `long-titles` and `huge-library`. The artist test captures the header and album shelf,
+then scrolls to the songs for a second reference. The tests compare against the references in
+`android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`
 (beside the tests, one folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
 `roborazzi.test.verify=true`, so `:app:testDebugUnitTest` compares every shot and fails on a
 difference or a missing reference, writing nothing under `src`; a failure leaves the reference, the

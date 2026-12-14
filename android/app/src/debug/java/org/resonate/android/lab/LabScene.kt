@@ -19,6 +19,13 @@ import org.resonate.android.nativecore.LyricTiming
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.HeldCovers
+import org.resonate.android.ui.library.AlbumPage
+import org.resonate.android.ui.library.AlbumScreenState
+import org.resonate.android.ui.library.ArtistPage
+import org.resonate.android.ui.library.ArtistScreenState
+import org.resonate.android.ui.library.Loaded
+import org.resonate.android.ui.library.PlaylistScreenState
+import org.resonate.android.ui.library.playlistEntries
 import org.resonate.android.ui.tools.LyricsState
 
 class LabQueue(val tracks: List<Track>, val row: Int, val positionMs: Long, val playing: Boolean) {
@@ -28,6 +35,12 @@ class LabQueue(val tracks: List<Track>, val row: Int, val positionMs: Long, val 
     val next: Track?
         get() = tracks.getOrNull(row + 1)
 }
+
+class LabCollectionPages(
+    val album: AlbumScreenState,
+    val artist: ArtistScreenState,
+    val playlist: PlaylistScreenState,
+)
 
 class LabScene(
     val name: String,
@@ -42,6 +55,7 @@ class LabScene(
     val artistCount: Int,
     val artists: List<ArtistHit>,
     val playlists: List<MusicPlaylist>,
+    val collectionPages: LabCollectionPages?,
     val queue: LabQueue?,
     val lyrics: LyricsState?,
     val covers: HeldCovers,
@@ -79,9 +93,55 @@ class LabScene(
                 artistCount = scene.getInt("artistCount"),
                 artists = scene.getJSONArray("artists").artists(),
                 playlists = scene.getJSONArray("playlists").playlists(),
+                collectionPages = scene.optJSONObject("collectionPages")?.collectionPages(queue?.current?.id, online),
                 queue = queue,
                 lyrics = queue?.let { scene.optJSONObject("lyrics")?.lyrics(it, online) },
                 covers = covers(scene.getJSONArray("covers"), scene.getJSONObject("coverOf")),
+            )
+        }
+
+        private fun JSONObject.collectionPages(playing: ULong?, online: Boolean): LabCollectionPages {
+            val albumPage = getJSONObject("album")
+            val album = albumPage.getJSONObject("album").album()
+            val artistPage = getJSONObject("artist")
+            val artist = artistPage.getJSONObject("artist").artist()
+            val playlistPage = getJSONObject("playlist")
+            val playlist = playlistPage.getJSONObject("playlist").playlist()
+            return LabCollectionPages(
+                album = AlbumScreenState(
+                    title = album.title,
+                    artist = album.artist,
+                    artworkTrack = album.artworkTrack,
+                    page = Loaded.Ready(AlbumPage(album, albumPage.getJSONArray("tracks").tracks(), emptyList())),
+                    playing = playing,
+                    standings = emptyMap(),
+                    tagsWritable = false,
+                ),
+                artist = ArtistScreenState(
+                    name = artist.name,
+                    portraitSong = artist.artworkTrack,
+                    page = Loaded.Ready(
+                        ArtistPage(
+                            artistPage.getJSONArray("albums").albums(),
+                            artistPage.getJSONArray("tracks").tracks(),
+                            releasesLacked = emptyList(),
+                            songsLacked = emptyList(),
+                        ),
+                    ),
+                    information = null,
+                    playing = playing,
+                    standings = emptyMap(),
+                ),
+                playlist = PlaylistScreenState(
+                    name = playlist.name,
+                    playlist = playlist,
+                    rows = Loaded.Ready(playlistEntries(playlistPage.getJSONArray("tracks").tracks())),
+                    sync = null,
+                    shared = null,
+                    playing = playing,
+                    refreshing = false,
+                    online = online,
+                ),
             )
         }
 
