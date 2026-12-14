@@ -629,4 +629,4 @@ Linux sound server or GUI libraries are needed.
   `resonate` and `resonate-ui`, so the lab's tests share that job's one build rather than a resolve
   of their own (the window and the binary tested there carry `lab`, which only adds). `cargo xtask
   test` runs the lab's own nextest line as its last step, a resolve of its own locally, so
-  `cargo xtask check` covers what both jobs do. compositor, a GPU and KDE's tools, so no job shoots; the Windows and macOS jobs never build it.
+  `cargo xtask check` covers what both jobs do. Its shot needs a compositor, a GPU and KDE's tools, so no job shoots; the Windows and macOS jobs never build it.
