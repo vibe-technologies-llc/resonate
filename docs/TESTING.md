@@ -116,11 +116,21 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 - [M · 0.23.0] No visual regression check: `ui-lab shoot` renders a scene the same to the byte from run
   to run, but no committed reference PNGs are compared, so a change to a screen is seen only by
   looking
-- [L · 0.23.0] Android previews and screenshot tests: a `@Preview` per screen for Android Studio and
-  Roborazzi on Robolectric rendering each scene to a PNG on the JVM with no emulator, references
-  kept and diffed under `:app:testDebugUnitTest`. A JVM test cannot load the native library, so each
-  screen is reworked, one at a time, to take plain Kotlin state rather than reaching the boundary,
-  the scenes arriving as that state (`android/app/src/test/resources/lab/<scene>.json`, `lab.md`)
+- [L · 0.23.0] Android screenshot tests cover Now Playing and the library's songs shelf alone
+  (`android.md`'s *Previews and screenshots*): each other screen wants the same split, a state class
+  and a presses interface, a stage composable, a preview and a test per scene in light and dark. Left:
+  the library's albums, artists and playlists (each reading `catalogRead` through the view model),
+  Now Playing's lyrics pane (`playing-with-lyrics`, the reader learning the scene's `lyrics`), the
+  mini player, Home's feed and shelves, search, the album, artist and playlist pages, the queue,
+  zones, speed, bookmarks and signal-path sheets, settings, the party screens (`party-guest`, the
+  reader learning `party`) and the `offline` and `errors` banners (the reader learning `failure` and
+  `online`)
+- [S · 0.23.0] Android's songs shelf takes its count from its rows, so `huge-library`'s screenshot
+  reads the hundred songs the lab export holds rather than its 3,000: the count wants to arrive
+  apart from the rows
+- [S · 0.23.0] Android's screenshot references were recorded and verified on this machine alone:
+  CI's runner verifies them under `:app:testDebugUnitTest`, and a font that moves pixels there
+  fails until the comparison is widened or the references are recorded where they are verified
 - [S · 0.23.0] Android lab scenes: a debug build opens no scene, where iOS opens one from `-lab`
   (`ios.md`'s *Lab scenes*); an intent extra read through `MobilePlayer.staged`, the native library
   built with `resonate-mobile`'s `lab` feature, would let the emulator show a scene with no reinstall
