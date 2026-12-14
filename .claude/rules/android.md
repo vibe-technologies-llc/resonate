@@ -2235,30 +2235,39 @@ marked) and `ModelPresses` (a `PlayerPresses`) for `NowPlayingScreen`, which tak
 `State<Long>` (read only by the scrubber, so the 50 ms ticks recompose nothing else), the key
 handling as a modifier, and slots for what still reaches the boundary: the lyrics pane, a served
 song's download button and the sheets, drawn inside the artwork's theme. `LibraryScreen` builds
-`LibraryState` and `ModelLibraryPresses` for `LibraryPage`, whose shelves are a slot;
-`SongsTab` builds the default filter (`defaultTrackFilter` is a native call) and
-`ModelSongsPresses` for `SongsShelf`; `Welcome` and `WelcomeWords` take their two presses. A
-plain screen still reads the UI holders `LocalSheets` and `LocalNavigator`, which a stage provides,
-and two seams answer what would reach the catalog: `LocalHeldCovers` (`HeldCovers`, a bitmap per
-song; none in the app, so `rememberCover` and `rememberArtwork` read the catalog's art) and
-`LocalSchemeWork` (where a cover's seed and scheme are worked out, `Dispatchers.Default` in the app,
-inline on a stage so the palette is settled before the shot).
+`LibraryState` and `ModelLibraryPresses` for `LibraryPage`, whose shelves are a slot; `SongsTab`
+builds the default filter (`defaultTrackFilter` is a native call) and `ModelSongsPresses` for
+`SongsShelf`, which takes the whole song count apart from its rows so a paged scene reads its whole
+library (grouped as the region formats `%1$,d`); `AlbumsTab` builds `AlbumsState` and
+`ModelAlbumsPresses` (`AlbumsPresses`) for `AlbumsShelf`, `ArtistsTab` builds `ArtistsState` and
+`ModelArtistsPresses` (`ArtistsPresses`) for `ArtistsShelf`, and `PlaylistsTab` builds
+`PlaylistsState` and `ModelPlaylistsPresses` (`PlaylistsPresses`) for `PlaylistsShelf`; `Welcome`
+and `WelcomeWords` take their two presses. A plain screen still reads the UI holders `LocalSheets`
+and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
+`LocalHeldCovers` (`HeldCovers`, a bitmap per song; none in the app, so `rememberCover` and
+`rememberArtwork` read the catalog's art) and `LocalSchemeWork` (where a cover's seed and scheme
+are worked out, `Dispatchers.Default` in the app, inline on a stage so the palette is settled before
+the shot).
 
 **The scenes are the state** (`lab.md`): the debug source set (`android/app/src/debug`, let past
 the root `.gitignore`'s `debug`) holds `LabScene`, which reads `lab/<scene>.json` from the debug
 assets (the build adds `src/test/resources` to them), `Staged`, which speaks the scene's language
 and direction through a configuration context of its own, holds its covers, works schemes inline and
 draws under `ResonateTheme` with the mauve accent, light or dark, `NowPlayingOnStage`,
-`LibraryOnStage` and `Unpressed` (every press ignored), and `ScenePreviews.kt`, one `@Preview` a
-screen over every scene (`LabSceneNames`), light and dark, for Android Studio.
+`LibraryOnStage`, `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage` and `Unpressed` (every press
+ignored), and `ScenePreviews.kt`, one `@Preview` a screen over every scene (`LabSceneNames`), light
+and dark, for Android Studio.
 
 **Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
 SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
-540 by 1140 px). `NowPlayingScenesTest` and `LibraryScenesTest` (`android/app/src/testDebug`, since
-they read the debug sources) draw `empty`, `hebrew-rtl`, `long-titles` and `playing-with-lyrics` or
-`huge-library` in light and dark, against the references in
-`android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png` (beside the tests, one
-folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
+540 by 1140 px). `NowPlayingScenesTest`, `LibraryScenesTest`, `AlbumsScenesTest`,
+`ArtistsScenesTest` and `PlaylistsScenesTest` (`android/app/src/testDebug`, since they read the
+debug sources) draw in light and dark: `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`,
+`long-titles` and `playing-with-lyrics`; `LibraryScenesTest` draws `empty`, `hebrew-rtl`,
+`long-titles` and `huge-library`; `AlbumsScenesTest` and `ArtistsScenesTest` draw `hebrew-rtl`,
+`long-titles` and `huge-library`; `PlaylistsScenesTest` draws `hebrew-rtl` and `huge-library`,
+against the references in `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`
+(beside the tests, one folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
 `roborazzi.test.verify=true`, so `:app:testDebugUnitTest` compares every shot and fails on a
 difference or a missing reference, writing nothing under `src`; a failure leaves the reference, the
 diff and the new shot side by side in `android/app/build/outputs/roborazzi/*_compare.png`. The

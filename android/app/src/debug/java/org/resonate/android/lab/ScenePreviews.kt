@@ -33,3 +33,24 @@ private fun NowPlayingPreview(@PreviewParameter(LabSceneNames::class) scene: Str
 private fun LibraryPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
     OnStage(scene) { LibraryOnStage(it) }
 }
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun AlbumsPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { AlbumsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ArtistsPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { ArtistsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun PlaylistsPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { PlaylistsOnStage(it) }
+}

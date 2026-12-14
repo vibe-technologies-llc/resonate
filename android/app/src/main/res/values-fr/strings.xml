@@ -26,20 +26,20 @@
     <string name="length_minutes">%1$d min</string>
     <string name="length_hours_and_minutes">%1$d h %2$d min</string>
     <plurals name="count_songs">
-        <item quantity="one">%1$d morceau</item>
-        <item quantity="other">%1$d morceaux</item>
+        <item quantity="one">%1$,d morceau</item>
+        <item quantity="other">%1$,d morceaux</item>
     </plurals>
     <plurals name="count_albums">
-        <item quantity="one">%1$d album</item>
-        <item quantity="other">%1$d albums</item>
+        <item quantity="one">%1$,d album</item>
+        <item quantity="other">%1$,d albums</item>
     </plurals>
     <plurals name="count_artists">
-        <item quantity="one">%1$d artiste</item>
-        <item quantity="other">%1$d artistes</item>
+        <item quantity="one">%1$,d artiste</item>
+        <item quantity="other">%1$,d artistes</item>
     </plurals>
     <plurals name="count_playlists">
-        <item quantity="one">%1$d playlist</item>
-        <item quantity="other">%1$d playlists</item>
+        <item quantity="one">%1$,d playlist</item>
+        <item quantity="other">%1$,d playlists</item>
     </plurals>
     <string name="notice_player_failed">Le lecteur n’a pas pu effectuer cette action</string>
     <string name="notice_library_unloaded">Impossible de charger la bibliothèque audio</string>

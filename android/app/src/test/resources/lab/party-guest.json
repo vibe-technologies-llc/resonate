@@ -1,4 +1,58 @@
 {
+  "albumCount": 3,
+  "albums": [
+    {
+      "artist": "Northbound Static",
+      "artworkTrack": 9,
+      "durationMs": 1901000,
+      "key": "painted lighthouse\u001fnorthbound static",
+      "songs": 8,
+      "title": "Painted Lighthouse",
+      "variousArtists": false,
+      "year": 1981
+    },
+    {
+      "artist": "Glasshouse Choir",
+      "artworkTrack": 17,
+      "durationMs": 1983000,
+      "key": "silver satellite\u001fglasshouse choir",
+      "songs": 8,
+      "title": "Silver Satellite",
+      "variousArtists": false,
+      "year": 1984
+    },
+    {
+      "artist": "The Paper Lanterns",
+      "artworkTrack": 1,
+      "durationMs": 1775000,
+      "key": "slow engine\u001fthe paper lanterns",
+      "songs": 8,
+      "title": "Slow Engine",
+      "variousArtists": false,
+      "year": 1968
+    }
+  ],
+  "artistCount": 3,
+  "artists": [
+    {
+      "albums": 1,
+      "artworkTrack": 17,
+      "name": "Glasshouse Choir",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 9,
+      "name": "Northbound Static",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 1,
+      "name": "The Paper Lanterns",
+      "songs": 8
+    }
+  ],
   "coverOf": {
     "1": 2,
     "10": 0,
@@ -31,6 +85,7 @@
     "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"
   ],
   "failure": null,
+  "favourites": 0,
   "language": "en",
   "library": [
     {
@@ -661,6 +716,7 @@
       "title": "Paper Ember"
     }
   },
+  "playlists": [],
   "queue": {
     "playing": true,
     "positionMs": 48000,

@@ -1,4 +1,58 @@
 {
+  "albumCount": 3,
+  "albums": [
+    {
+      "artist": "שירי אור",
+      "artworkTrack": 11,
+      "durationMs": 1050000,
+      "key": "tel aviv nights\u001fשירי אור",
+      "songs": 5,
+      "title": "Tel Aviv Nights",
+      "variousArtists": false,
+      "year": 2001
+    },
+    {
+      "artist": "להקת הנמל",
+      "artworkTrack": 1,
+      "durationMs": 1250000,
+      "key": "אור ראשון\u001fלהקת הנמל",
+      "songs": 5,
+      "title": "אור ראשון",
+      "variousArtists": false,
+      "year": 2013
+    },
+    {
+      "artist": "נועה בן־דוד",
+      "artworkTrack": 6,
+      "durationMs": 1091000,
+      "key": "רחוב הזיכרון\u001fנועה בן־דוד",
+      "songs": 5,
+      "title": "רחוב הזיכרון",
+      "variousArtists": false,
+      "year": 2014
+    }
+  ],
+  "artistCount": 3,
+  "artists": [
+    {
+      "albums": 1,
+      "artworkTrack": 1,
+      "name": "להקת הנמל",
+      "songs": 5
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 6,
+      "name": "נועה בן־דוד",
+      "songs": 5
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 11,
+      "name": "שירי אור",
+      "songs": 5
+    }
+  ],
   "coverOf": {
     "1": 1,
     "10": 2,
@@ -22,6 +76,7 @@
     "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"
   ],
   "failure": null,
+  "favourites": 0,
   "language": "he",
   "library": [
     {
@@ -421,6 +476,7 @@
   },
   "online": true,
   "party": null,
+  "playlists": [],
   "queue": {
     "playing": true,
     "positionMs": 27000,

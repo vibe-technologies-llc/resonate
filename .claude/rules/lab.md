@@ -179,18 +179,21 @@ same data.
 - **Android's JVM tests read the scenes as JSON**:
   `android/app/src/test/resources/lab/<scene>.json`, one a scene, written by
   `the_scenes_exported_for_the_android_previews_are_what_the_scenes_load_to` from what the staged
-  player answers: the language and its direction, online, the song count, the first hundred
-  `Track`s, the queue's tracks with its row, moment and state, the failure the phone was told, the
-  lyric lines, the party, and every cover once (base64 PNG, `covers`) with `coverOf` naming a
-  track's. Field names are the Kotlin bindings' (camelCase), an enum by its variant's name. The test
-  fails when a file no longer matches its scene, naming each stale file and its first differing
-  line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo nextest run -p
-  resonate-mobile lab::` writes them again, and the change is committed with the scene's.
+  player answers: the language and its direction, online, the song and favourite counts, the first
+  hundred `Track`s, the album count and first hundred `AlbumHit`s, the artist count and first
+  hundred `ArtistHit`s, the `MusicPlaylist`s, the queue's tracks with its row, moment and state,
+  the failure the phone was told, the lyric lines, the party, and every cover once (base64 PNG,
+  `covers`) with `coverOf` naming a track's. Field names are the Kotlin bindings' (camelCase), an
+  enum by its variant's name. The test fails when a file no longer matches its scene, naming each
+  stale file and its first differing line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo
+  nextest run -p resonate-mobile lab::` writes them again, and the change is committed with the
+  scene's.
 - **Android draws the scenes on the JVM**: the debug build carries that folder as assets, so
   `LabScene.read` (`android/app/src/debug`) reads `lab/<scene>.json` alike in Android Studio's
   previews and in the Robolectric screenshot tests, into the plain state the reworked screens take
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
-  song count, library, queue and covers; the lyrics, the failure and the party are not read yet.
+  song and favourite counts, library, album count and albums, artist count and artists, playlists,
+  queue and covers; the lyrics, the failure and the party are not read yet.
 - **An export's keys are written in order whatever order they were put in** (`keyed_in_order`,
   `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): `serde_json` keeps
   insertion order in every build (`preserve_order`, pinned in the root manifest, `build.md`), so the

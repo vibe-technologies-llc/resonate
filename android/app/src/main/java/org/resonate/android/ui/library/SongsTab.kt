@@ -124,6 +124,7 @@ fun SongsShelf(
     padding: PaddingValues,
     selection: Selection<ULong>,
     presses: SongsPresses,
+    count: Int = songs.size,
 ) {
     val list = rememberLazyListState()
     val words = words()
@@ -148,7 +149,7 @@ fun SongsShelf(
             }
             item("chips") {
                 FilterChips(
-                    title = pluralStringResource(R.plurals.count_songs, songs.size, songs.size),
+                    title = pluralStringResource(R.plurals.count_songs, count, count),
                     detail = totalLength,
                     filter = filter,
                     onOrder = { order -> presses.refine { it.copy(order = order) } },

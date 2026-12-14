@@ -1,4 +1,42 @@
 {
+  "albumCount": 2,
+  "albums": [
+    {
+      "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+      "artworkTrack": 7,
+      "durationMs": 623000,
+      "key": "collected recordings, rarities, demos, alternate takes and unreleased sessions 1998-2024\u001fmira okafor, tomas lindqvist, ines moreau, kofi haddad, lena castellanos & arjun nakamura",
+      "songs": 3,
+      "title": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+      "variousArtists": false,
+      "year": 2023
+    },
+    {
+      "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+      "artworkTrack": 1,
+      "durationMs": 1555000,
+      "key": "the unbearably long and winding road back home through every town we ever played (live at the old harbour ballroom, remastered deluxe edition)\u001fthe extraordinarily verbose philharmonic orchestra and chorus of the northern coast",
+      "songs": 6,
+      "title": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+      "variousArtists": false,
+      "year": 2024
+    }
+  ],
+  "artistCount": 2,
+  "artists": [
+    {
+      "albums": 2,
+      "artworkTrack": 7,
+      "name": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+      "songs": 4
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 1,
+      "name": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+      "songs": 6
+    }
+  ],
   "coverOf": {
     "1": 1,
     "2": 1,
@@ -15,6 +53,7 @@
     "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"
   ],
   "failure": null,
+  "favourites": 0,
   "language": "en",
   "library": [
     {
@@ -228,6 +267,7 @@
   "lyrics": null,
   "online": true,
   "party": null,
+  "playlists": [],
   "queue": {
     "playing": true,
     "positionMs": 42000,

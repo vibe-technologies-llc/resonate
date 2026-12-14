@@ -229,6 +229,8 @@ mod tests {
         features::TrackFilter,
         lab_scenes,
         lyrics::{LyricDetail, LyricSheet},
+        playlists::MusicPlaylist,
+        search::{AlbumHit, ArtistHit, CollectionOrder},
         together::PartyHandingOver,
     };
 
@@ -549,6 +551,40 @@ mod tests {
         })
     }
 
+    fn album_exported(album: &AlbumHit) -> Value {
+        json!({
+            "key": album.key,
+            "title": album.title,
+            "artist": album.artist,
+            "year": album.year,
+            "songs": album.songs,
+            "durationMs": album.duration_ms,
+            "artworkTrack": album.artwork_track,
+            "variousArtists": album.various_artists,
+        })
+    }
+
+    fn artist_exported(artist: &ArtistHit) -> Value {
+        json!({
+            "name": artist.name,
+            "songs": artist.songs,
+            "albums": artist.albums,
+            "artworkTrack": artist.artwork_track,
+        })
+    }
+
+    fn playlist_exported(playlist: &MusicPlaylist) -> Value {
+        json!({
+            "id": playlist.id,
+            "name": playlist.name,
+            "songs": playlist.songs,
+            "revision": playlist.revision,
+            "covers": playlist.covers,
+            "followed": playlist.followed,
+            "shared": playlist.shared,
+        })
+    }
+
     fn exported(name: SceneName) -> Value {
         let stage = staged_for_a_test(name);
         let library = stage.library();
@@ -557,13 +593,51 @@ mod tests {
             .take(EXPORTED_PAGE as usize)
             .cloned()
             .collect();
+        let albums = stage
+            .player
+            .albums(CollectionOrder::Alphabetical)
+            .expect("the albums");
+        let albums_page: Vec<AlbumHit> = albums
+            .iter()
+            .take(EXPORTED_PAGE as usize)
+            .cloned()
+            .collect();
+        let artists = stage
+            .player
+            .artists(CollectionOrder::Alphabetical)
+            .expect("the artists");
+        let artists_page: Vec<ArtistHit> = artists
+            .iter()
+            .take(EXPORTED_PAGE as usize)
+            .cloned()
+            .collect();
+        let playlists = stage.player.playlists().expect("the playlists");
+        let favourites = library.iter().filter(|track| track.favourite).count();
         let queued = stage.player.queue().expect("the queue");
         let rested = stage.at_rest();
         let mut covers: Vec<String> = Vec::new();
         let mut covered = Map::new();
 
-        for track in page.iter().chain(&queued) {
-            let Some(picture) = stage.player.artwork(track.id).expect("the artwork read") else {
+        let cover_ids = page
+            .iter()
+            .chain(&queued)
+            .map(|track| track.id)
+            .chain(albums_page.iter().map(|album| album.artwork_track))
+            .chain(artists_page.iter().map(|artist| artist.artwork_track))
+            .chain(
+                playlists
+                    .iter()
+                    .flat_map(|playlist| playlist.covers.iter().copied()),
+            );
+
+        for id in cover_ids {
+            let key = id.to_string();
+
+            if id == 0 || covered.contains_key(&key) {
+                continue;
+            }
+
+            let Some(picture) = stage.player.artwork(id).expect("the artwork read") else {
                 continue;
             };
             let encoded = STANDARD.encode(picture);
@@ -575,7 +649,7 @@ mod tests {
                     covers.len() - 1
                 });
 
-            covered.insert(track.id.to_string(), json!(at));
+            covered.insert(key, json!(at));
         }
 
         json!({
@@ -584,7 +658,13 @@ mod tests {
             "rightToLeft": stage.scene.language.is_right_to_left(),
             "online": stage.scene.online.is_on(),
             "songs": library.len(),
+            "favourites": favourites,
             "library": page.iter().map(track_exported).collect::<Vec<_>>(),
+            "albumCount": albums.len(),
+            "albums": albums_page.iter().map(album_exported).collect::<Vec<_>>(),
+            "artistCount": artists.len(),
+            "artists": artists_page.iter().map(artist_exported).collect::<Vec<_>>(),
+            "playlists": playlists.iter().map(playlist_exported).collect::<Vec<_>>(),
             "queue": stage.scene.queue.as_ref().map(|queue| json!({
                 "tracks": queued.iter().map(track_exported).collect::<Vec<_>>(),
                 "row": queue.row,

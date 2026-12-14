@@ -1,4 +1,58 @@
 {
+  "albumCount": 3,
+  "albums": [
+    {
+      "artist": "Mira Okafor",
+      "artworkTrack": 1,
+      "durationMs": 1642000,
+      "key": "lanterns\u001fmira okafor",
+      "songs": 8,
+      "title": "Lanterns",
+      "variousArtists": false,
+      "year": 1997
+    },
+    {
+      "artist": "The Paper Lanterns",
+      "artworkTrack": 9,
+      "durationMs": 1879000,
+      "key": "paper highway\u001fthe paper lanterns",
+      "songs": 8,
+      "title": "Paper Highway",
+      "variousArtists": false,
+      "year": 1989
+    },
+    {
+      "artist": "Northbound Static",
+      "artworkTrack": 17,
+      "durationMs": 1825000,
+      "key": "silver engine\u001fnorthbound static",
+      "songs": 8,
+      "title": "Silver Engine",
+      "variousArtists": false,
+      "year": 1976
+    }
+  ],
+  "artistCount": 3,
+  "artists": [
+    {
+      "albums": 1,
+      "artworkTrack": 1,
+      "name": "Mira Okafor",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 17,
+      "name": "Northbound Static",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 9,
+      "name": "The Paper Lanterns",
+      "songs": 8
+    }
+  ],
   "coverOf": {
     "1": 0,
     "10": 1,
@@ -31,6 +85,7 @@
     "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"
   ],
   "failure": null,
+  "favourites": 0,
   "language": "en",
   "library": [
     {
@@ -697,6 +752,7 @@
   },
   "online": true,
   "party": null,
+  "playlists": [],
   "queue": {
     "playing": true,
     "positionMs": 65000,

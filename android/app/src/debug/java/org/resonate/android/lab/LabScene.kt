@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import org.resonate.android.nativecore.AlbumHit
+import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.HeldCovers
 
@@ -23,7 +26,13 @@ class LabScene(
     val rightToLeft: Boolean,
     val online: Boolean,
     val songs: Int,
+    val favourites: Int,
     val library: List<Track>,
+    val albumCount: Int,
+    val albums: List<AlbumHit>,
+    val artistCount: Int,
+    val artists: List<ArtistHit>,
+    val playlists: List<MusicPlaylist>,
     val queue: LabQueue?,
     val covers: HeldCovers,
 ) {
@@ -52,7 +61,13 @@ class LabScene(
                 rightToLeft = scene.getBoolean("rightToLeft"),
                 online = scene.getBoolean("online"),
                 songs = scene.getInt("songs"),
+                favourites = scene.getInt("favourites"),
                 library = scene.getJSONArray("library").tracks(),
+                albumCount = scene.getInt("albumCount"),
+                albums = scene.getJSONArray("albums").albums(),
+                artistCount = scene.getInt("artistCount"),
+                artists = scene.getJSONArray("artists").artists(),
+                playlists = scene.getJSONArray("playlists").playlists(),
                 queue =
                     queue?.let {
                         LabQueue(
@@ -80,6 +95,45 @@ class LabScene(
         }
 
         private fun JSONArray.tracks(): List<Track> = List(length()) { getJSONObject(it).track() }
+
+        private fun JSONArray.albums(): List<AlbumHit> = List(length()) { getJSONObject(it).album() }
+
+        private fun JSONArray.artists(): List<ArtistHit> = List(length()) { getJSONObject(it).artist() }
+
+        private fun JSONArray.playlists(): List<MusicPlaylist> = List(length()) { getJSONObject(it).playlist() }
+
+        private fun JSONArray.songIds(): List<ULong> = List(length()) { getLong(it).toULong() }
+
+        private fun JSONObject.album() =
+            AlbumHit(
+                key = getString("key"),
+                title = getString("title"),
+                artist = getString("artist"),
+                year = count("year"),
+                songs = getInt("songs").toUInt(),
+                durationMs = getLong("durationMs").toULong(),
+                artworkTrack = getLong("artworkTrack").toULong(),
+                variousArtists = getBoolean("variousArtists"),
+            )
+
+        private fun JSONObject.artist() =
+            ArtistHit(
+                name = getString("name"),
+                songs = getInt("songs").toUInt(),
+                albums = getInt("albums").toUInt(),
+                artworkTrack = getLong("artworkTrack").toULong(),
+            )
+
+        private fun JSONObject.playlist() =
+            MusicPlaylist(
+                id = getLong("id").toULong(),
+                name = getString("name"),
+                songs = getLong("songs").toULong(),
+                revision = getLong("revision").toULong(),
+                covers = getJSONArray("covers").songIds(),
+                followed = getBoolean("followed"),
+                shared = getBoolean("shared"),
+            )
 
         private fun JSONObject.track() =
             Track(

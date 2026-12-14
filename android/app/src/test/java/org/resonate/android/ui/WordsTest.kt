@@ -37,6 +37,7 @@ class WordsTest {
     fun countsTakeTheirPlural() {
         assertEquals("1 song", English.plural(R.plurals.count_songs, 1, 1))
         assertEquals("3 songs", English.plural(R.plurals.count_songs, 3, 3))
+        assertEquals("3,000 songs", English.plural(R.plurals.count_songs, 3_000, 3_000))
     }
 
     @Test

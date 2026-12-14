@@ -1,4 +1,74 @@
 {
+  "albumCount": 4,
+  "albums": [
+    {
+      "artist": "Velvet Arcade",
+      "artworkTrack": 25,
+      "durationMs": 1856000,
+      "key": "bright engine\u001fvelvet arcade",
+      "songs": 8,
+      "title": "Bright Engine",
+      "variousArtists": false,
+      "year": 1988
+    },
+    {
+      "artist": "Northbound Static",
+      "artworkTrack": 9,
+      "durationMs": 1890000,
+      "key": "hollow static\u001fnorthbound static",
+      "songs": 8,
+      "title": "Hollow Static",
+      "variousArtists": false,
+      "year": 1993
+    },
+    {
+      "artist": "Glasshouse Choir",
+      "artworkTrack": 17,
+      "durationMs": 1820000,
+      "key": "paper water\u001fglasshouse choir",
+      "songs": 8,
+      "title": "Paper Water",
+      "variousArtists": false,
+      "year": 1994
+    },
+    {
+      "artist": "The Paper Lanterns",
+      "artworkTrack": 1,
+      "durationMs": 1981000,
+      "key": "quiet ember\u001fthe paper lanterns",
+      "songs": 8,
+      "title": "Quiet Ember",
+      "variousArtists": false,
+      "year": 1989
+    }
+  ],
+  "artistCount": 4,
+  "artists": [
+    {
+      "albums": 1,
+      "artworkTrack": 17,
+      "name": "Glasshouse Choir",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 9,
+      "name": "Northbound Static",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 1,
+      "name": "The Paper Lanterns",
+      "songs": 8
+    },
+    {
+      "albums": 1,
+      "artworkTrack": 25,
+      "name": "Velvet Arcade",
+      "songs": 8
+    }
+  ],
   "coverOf": {
     "1": 2,
     "10": 1,
@@ -40,6 +110,7 @@
     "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"
   ],
   "failure": null,
+  "favourites": 0,
   "language": "en",
   "library": [
     {
@@ -782,6 +853,7 @@
   "lyrics": null,
   "online": false,
   "party": null,
+  "playlists": [],
   "queue": {
     "playing": false,
     "positionMs": 80000,

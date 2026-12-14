@@ -20,6 +20,10 @@ import kotlin.coroutines.EmptyCoroutineContext
 import org.resonate.android.Accent
 import org.resonate.android.Appearance
 import org.resonate.android.ThemeMode
+import org.resonate.android.nativecore.AlbumHit
+import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.CollectionOrder
+import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.TrackFilter
 import org.resonate.android.nativecore.TrackOrder
@@ -29,10 +33,20 @@ import org.resonate.android.ui.components.LocalHeldCovers
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.rememberSelection
+import org.resonate.android.ui.library.AlbumsPresses
+import org.resonate.android.ui.library.AlbumsShelf
+import org.resonate.android.ui.library.AlbumsState
+import org.resonate.android.ui.library.ArtistsPresses
+import org.resonate.android.ui.library.ArtistsShelf
+import org.resonate.android.ui.library.ArtistsState
 import org.resonate.android.ui.library.LibraryPage
 import org.resonate.android.ui.library.LibraryPresses
 import org.resonate.android.ui.library.LibraryShelf
 import org.resonate.android.ui.library.LibraryState
+import org.resonate.android.ui.library.Loaded
+import org.resonate.android.ui.library.PlaylistsPresses
+import org.resonate.android.ui.library.PlaylistsShelf
+import org.resonate.android.ui.library.PlaylistsState
 import org.resonate.android.ui.library.SongsPresses
 import org.resonate.android.ui.library.SongsShelf
 import org.resonate.android.ui.navigation.LocalNavigator
@@ -115,8 +129,8 @@ private fun playingOf(queue: LabQueue, track: Track?) =
     )
 
 @Composable
-fun LibraryOnStage(scene: LabScene) {
-    val pager = rememberPagerState { LibraryShelf.entries.size }
+fun LibraryOnStage(scene: LabScene, shelf: LibraryShelf = LibraryShelf.SONGS) {
+    val pager = rememberPagerState(initialPage = shelf.ordinal) { LibraryShelf.entries.size }
     val selection = rememberSelection<ULong>()
     val playing = scene.queue?.current?.id
     LibraryPage(
@@ -124,12 +138,45 @@ fun LibraryOnStage(scene: LabScene) {
         pager,
         Unpressed,
         selectionBar = null,
-    ) { shelf, padding ->
-        if (shelf == LibraryShelf.SONGS) {
-            SongsShelf(scene.library, UNFILTERED, playing, padding, selection, Unpressed)
+    ) { shown, padding ->
+        when (shown) {
+            LibraryShelf.SONGS ->
+                SongsShelf(scene.library, UNFILTERED, playing, padding, selection, Unpressed, scene.songs)
+            LibraryShelf.ALBUMS ->
+                AlbumsShelf(
+                    AlbumsState(Loaded.Ready(scene.albums), CollectionOrder.ALPHABETICAL, scene.albumCount),
+                    padding,
+                    Unpressed,
+                )
+            LibraryShelf.ARTISTS ->
+                ArtistsShelf(
+                    ArtistsState(Loaded.Ready(scene.artists), CollectionOrder.ALPHABETICAL, scene.artistCount),
+                    padding,
+                    Unpressed,
+                )
+            LibraryShelf.PLAYLISTS ->
+                PlaylistsShelf(
+                    PlaylistsState(
+                        playlists = scene.playlists,
+                        favourites = scene.favourites,
+                        sharedLists = emptyList(),
+                        party = null,
+                    ),
+                    padding,
+                    Unpressed,
+                )
         }
     }
 }
+
+@Composable
+fun AlbumsOnStage(scene: LabScene) = LibraryOnStage(scene, LibraryShelf.ALBUMS)
+
+@Composable
+fun ArtistsOnStage(scene: LabScene) = LibraryOnStage(scene, LibraryShelf.ARTISTS)
+
+@Composable
+fun PlaylistsOnStage(scene: LabScene) = LibraryOnStage(scene, LibraryShelf.PLAYLISTS)
 
 val UNFILTERED =
     TrackFilter(
@@ -146,7 +193,8 @@ val UNFILTERED =
         descending = false,
     )
 
-object Unpressed : PlayerPresses, LibraryPresses, SongsPresses {
+object Unpressed :
+    PlayerPresses, LibraryPresses, SongsPresses, AlbumsPresses, ArtistsPresses, PlaylistsPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -208,4 +256,24 @@ object Unpressed : PlayerPresses, LibraryPresses, SongsPresses {
     override fun clearFilter() {}
 
     override fun filters() {}
+
+    override fun retryAlbums() {}
+
+    override fun orderAlbums(order: CollectionOrder) {}
+
+    override fun openAlbum(album: AlbumHit) {}
+
+    override fun retryArtists() {}
+
+    override fun orderArtists(order: CollectionOrder) {}
+
+    override fun openArtist(artist: ArtistHit) {}
+
+    override fun openFavourites() {}
+
+    override fun openParty() {}
+
+    override fun pasteALink() {}
+
+    override fun openPlaylist(playlist: MusicPlaylist) {}
 }

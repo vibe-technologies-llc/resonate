@@ -28,22 +28,22 @@
     <plurals name="count_songs">
         <item quantity="one">שיר אחד</item>
         <item quantity="two">שני שירים</item>
-        <item quantity="other">%1$d שירים</item>
+        <item quantity="other">%1$,d שירים</item>
     </plurals>
     <plurals name="count_albums">
         <item quantity="one">אלבום אחד</item>
         <item quantity="two">שני אלבומים</item>
-        <item quantity="other">%1$d אלבומים</item>
+        <item quantity="other">%1$,d אלבומים</item>
     </plurals>
     <plurals name="count_artists">
         <item quantity="one">אמן אחד</item>
         <item quantity="two">שני אמנים</item>
-        <item quantity="other">%1$d אמנים</item>
+        <item quantity="other">%1$,d אמנים</item>
     </plurals>
     <plurals name="count_playlists">
         <item quantity="one">רשימת השמעה אחת</item>
         <item quantity="two">שתי רשימות השמעה</item>
-        <item quantity="other">%1$d רשימות השמעה</item>
+        <item quantity="other">%1$,d רשימות השמעה</item>
     </plurals>
     <string name="notice_player_failed">הנגן לא הצליח להשלים את הפעולה</string>
     <string name="notice_library_unloaded">לא ניתן היה לטעון את ספריית השמע</string>
