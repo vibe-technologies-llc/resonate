@@ -118,6 +118,36 @@ same data.
   (`Hosted`'s drop, TERM then KILL), never by name, and the scratch is removed on success and kept,
   named, on failure. Every leak the `drive-a-drag` skill names is closed the same way. Two shots
   of one scene are byte for byte the same, since a scene holds its moment over `Unplugged`.
+- **The references are the screens a change is held to** (`references.rs`, `picture.rs`, Linux
+  only): `REFERENCES` lists each `Reference`, a scene and the switches it turns, named
+  `<scene>` as built and `<scene>.<switch>-<value>` per switch turned
+  (`hebrew-rtl.pane-albums`), and kept as `crates/resonate-ui-lab/references/<name>.png`. Every
+  scene is kept as built (`every_scene_is_kept_as_built`), with the lyrics pane, the albums grid
+  right to left and the light theme at a larger text beside them; about 1.5 MB in all, each
+  re-encoded as 8-bit RGB at `png`'s highest compression. `ui-lab record [NAME…]` shoots and
+  keeps them (every one, and any file no reference names removed, when none is named); `ui-lab
+  check [NAME…]` shoots each again by running `shoot` as a child and compares pixel by pixel
+  (`Picture::compared`): a pixel changed is one whose red, green or blue strays more than
+  `--channel-tolerance` (`CHANNEL_TOLERANCE`, 0) from the reference, and a shot passes with at most
+  `--pixels-tolerated` (`PIXELS_TOLERATED`, 0) changed. Exact is the default because it holds:
+  every reference came out the same to the pixel over repeated checks and across a rebuild of
+  `resonate-ui`, the fonts being the bundled faces and the moment held. What varies is time, not
+  pixels: the settle is a fixed three seconds, and on a loaded machine (a load of 14 here) one shot
+  in eleven caught the now-playing cover mid-fade. So a check shoots a reference that differs once
+  more before calling it changed (`SHOTS_FOR_A_CHECK_AT_MOST`, 2), and `record` keeps a shot only
+  once two in a row agree to the pixel (`SHOTS_FOR_A_RECORD_AT_MOST`, 3, else
+  `Error::ReferenceUnsettled`), so a half-drawn screen is never kept. A failing check names each
+  changed reference, how many pixels and their bounds, keeps the fresh shot and a marked copy
+  (`<name>.difference.png`: unchanged pixels dimmed to grey, changed ones red) in a scratch folder
+  under the temp folder, and ends failing (`Error::ScreensChanged`); a file in the folder no
+  reference names fails it as stale. A change meant to show is accepted by `ui-lab record` and
+  committed with it. A machine whose GPU draws anti-aliasing apart from the one that recorded
+  passes the tolerances or records for itself; the references are never compared in CI, which has
+  no compositor. `every_reference_listed_is_recorded_and_nothing_else_is` and
+  `every_reference_recorded_is_a_picture_of_the_screen_a_shot_fills` hold the folder to the list
+  without one, and the suite's
+  `every_screen_a_reference_keeps_is_drawn_as_it_was_recorded` runs `ui-lab check` behind the
+  opt-in `RESONATE_UI_LAB_REFERENCE_TESTS` (`build.md`).
 
 ## The library
 

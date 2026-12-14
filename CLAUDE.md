@@ -21,7 +21,7 @@ Rules live in `.claude/rules/` and load where their `paths:` match:
 | `eq.md` | resonate-eq, `core::eq`, the DSP stage and convolver, `impulse.rs`, `sofa.rs`, `autoeq.rs`, the equaliser panes, the phones' `equaliser.rs`, `measurement.rs`, `room.rs` and graph | the vocabulary, the biquads, the per-sink binding, the formats, a measurement of your own fitted to a target, AutoEq, the phones' curve, measurement fit and room correction |
 | `ui.md` | resonate-ui | chrome, input, drawing, the palettes, what a screen reader hears, panes |
 | `motion.md` | resonate-ui | the motion vocabulary, what arrives and flips, the song handover, the scrollbar fade |
-| `lab.md` | resonate-lab, resonate-ui-lab and its skill, the window's `staged.rs`, `driven.rs` and `on_stage.rs`, the phones' `lab.rs` and `scenes.rs`, the library's `scan.rs`, Android's lab fixtures | the UI lab's scenes: the eight named states, songs synthesised with their tags, art and lyrics, the backend with no graph, a scene staged in the window and on the phones, a catalog read from no disk, the JSON Android's JVM tests read, `ui-lab` (a scene in the window with live switches, the last one reopened, `shoot` in a hosted KWin) |
+| `lab.md` | resonate-lab, resonate-ui-lab and its skill, the window's `staged.rs`, `driven.rs` and `on_stage.rs`, the phones' `lab.rs` and `scenes.rs`, the library's `scan.rs`, Android's lab fixtures | the UI lab's scenes: the eight named states, songs synthesised with their tags, art and lyrics, the backend with no graph, a scene staged in the window and on the phones, a catalog read from no disk, the JSON Android's JVM tests read, `ui-lab` (a scene in the window with live switches, the last one reopened, `shoot` in a hosted KWin, the reference shots `check` compares and `record` takes) |
 | `vault.md` | resonate-vault, `Library::import`, `vaulted.rs`, `supply.rs`, the Vault group | the forms, the keys, validation, what the catalog holds |
 | `online.md` | resonate-online, the binary's `online.rs` | the paced client, the identity, what each service is asked and how its answer is read |
 | `providers.md` | resonate-providers, resonate-fetch, providers/*, resonate-signin, the binary's `providers.rs`, `served.rs`, `supply.rs`, `arriving.rs`, `filed.rs`, `keeps.rs`, `signing_in.rs` | the seam, the registry, the last resort, a pressed song heard from its own download, the inbox, Jellyfin and Emby (played in place), Subsonic (fetched and played in place, with covers, live in the window), TIDAL, hifi-api, Monochrome, a YouTube Music account and its sign-in window (`resonate-signin`, `signing_in.rs`), a keep's queue, a media server on the network (`resonate-dlna`), what a delivery is and where it lands |
@@ -131,7 +131,7 @@ resonate-mobile      cdylib/staticlib: the phones' boundary (Kotlin and Swift) a
 resonate-bindgen     bin: host tool generating Kotlin and Swift from native metadata
 resonate-signin      bin: the YouTube Music sign-in window on wry (the only browser engine), writing a cookie jar; its library (no `window` feature) is the binary's
 resonate-server      bin: keeps sealed sync records and introduces devices, over resonate-sync's wire
-resonate-ui-lab      bin `ui-lab`: the window over a lab scene with live switches, and `shoot` to a PNG in a hosted KWin  [dev, `window`]
+resonate-ui-lab      bin `ui-lab`: the window over a lab scene with live switches, `shoot` to a PNG in a hosted KWin, and `check` against the reference shots  [dev, `window`]
 xtask                bin: the checks, run as CI runs them (`cargo xtask`); reaches no workspace crate
 ```
 
@@ -270,7 +270,10 @@ Invariants the layering protects (the rules files have the rest):
   last shown, `--fresh` starts from the switches as built, `list` names the scenes and every
   switch's values. `cargo ui-lab shoot SCENE --out FILE` (same switches, `--size`, `--settle`) draws
   the scene in a hosted `kwin_wayland --virtual` and writes the screen to a PNG, away from the live
-  session (the `ui-lab` skill, `lab.md`). `cargo clippy -p resonate-ui-lab --features window
+  session (the `ui-lab` skill, `lab.md`). `cargo ui-lab check [NAME…]` shoots every reference again
+  and compares it pixel by pixel with `crates/resonate-ui-lab/references/<name>.png`, failing with
+  the shot and a marked copy of what changed; `cargo ui-lab record [NAME…]` takes the new ones
+  (local only, `RESONATE_UI_LAB_REFERENCE_TESTS` runs it from the suite). `cargo clippy -p resonate-ui-lab --features window
   --all-targets -- -D warnings` and `cargo nextest run -p resonate-ui-lab --features window` check
   it; no `--workspace` line builds it (`build.md`).
 - **Tests run through `cargo nextest run`, never `cargo test`** (`build.md`): every test is a
@@ -326,7 +329,8 @@ Invariants the layering protects (the rules files have the rest):
   pseudo-terminal; `RESONATE_TERMINAL_TESTS`, CI) and, on Windows, `resonate`'s `console::` (ConPTY, an
   audio endpoint `sinks` lists; `RESONATE_CONSOLE_TESTS`); `resonate`'s `dragging::`
   (`RESONATE_DRAG_TESTS`, the opt-in gate, past which a missing hosted KWin, GTK 4 in python3 or
-  `spectacle` fails); `resonate-mpris`'s `trash::` (`xdg-desktop-portal`, `RESONATE_MPRIS_PORTAL_TESTS`, CI; `bwrap` with
+  `spectacle` fails); `resonate-ui-lab`'s `references::` (`ui-lab check` in a hosted KWin,
+  `RESONATE_UI_LAB_REFERENCE_TESTS`, an opt-in gate likewise); `resonate-mpris`'s `trash::` (`xdg-desktop-portal`, `RESONATE_MPRIS_PORTAL_TESTS`, CI; `bwrap` with
   `xdg-dbus-proxy` for the sandboxed case, `RESONATE_MPRIS_SANDBOX_TESTS`); `resonate-server`'s `shared::`
   page tests (`node`, `RESONATE_SERVER_PAGES_TESTS`, CI; a headless `firefox` driven over Marionette for the
   pages' policy, `RESONATE_SERVER_FIREFOX_TESTS`) and `packaging::`'s maintainer scripts (a host

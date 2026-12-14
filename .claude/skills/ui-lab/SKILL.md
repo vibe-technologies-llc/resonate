@@ -1,6 +1,6 @@
 ---
 name: ui-lab
-description: Open Resonate's desktop window on a fixed lab scene with live switches for pane, theme, accent, text size, language and region, or shoot a scene to a PNG in a hosted virtual KWin without touching the live session. Use whenever a screen of the window needs to be seen, compared before and after a change, or reached in a given state (a language, a theme, a pane) faster than by driving the real app.
+description: Open Resonate's desktop window on a fixed lab scene with live switches for pane, theme, accent, text size, language and region, or shoot a scene to a PNG in a hosted virtual KWin without touching the live session, or check every screen against the committed reference shots and record new ones. Use whenever a screen of the window needs to be seen, compared before and after a change, checked for a regression after touching `resonate-ui`, or reached in a given state (a language, a theme, a pane) faster than by driving the real app.
 ---
 
 # The UI lab
@@ -41,6 +41,37 @@ change by shooting before and after and diffing (`PIL.ImageChops.difference(a, b
 It needs `kwin_wayland`, `spectacle` and `dbus-run-session` (KDE Plasma's), a GPU with a Vulkan
 driver, and `XDG_RUNTIME_DIR` (or `/run/user/<uid>`); it plays through no sound server, since the
 scene's backend is `Unplugged`.
+
+## Checking the screens against the references
+
+```bash
+cargo ui-lab check
+cargo ui-lab check hebrew-rtl.pane-albums errors
+cargo ui-lab record
+cargo ui-lab record playing-with-lyrics.pane-lyrics
+```
+
+`crates/resonate-ui-lab/references/` keeps one PNG a reference: every scene as built, plus
+`playing-with-lyrics.pane-lyrics`, `hebrew-rtl.pane-albums` and
+`long-titles.theme-resonate-light.text-size-large` (`ui-lab list` names them on its `reference:`
+line). `check` shoots each again (five to eleven seconds a shot by the machine's load, one to two
+minutes for all) and compares it pixel by pixel with its picture, shooting a second time before it
+calls a reference changed, since a loaded machine can catch a cover still fading in after the
+three seconds' settle; it prints `same`, `changed`, `resized`, `unrecorded` or `stale`
+a line, and on a change keeps the fresh shot and `<name>.difference.png` (the reference dimmed to
+grey, every changed pixel red) in the scratch folder it names, exiting 1. Look at the marked copy
+first: a change you meant is accepted by `cargo ui-lab record <name>` (or a bare `record`, which
+also removes any file no reference names; it keeps a shot only once two in a row agree, up to
+three, so a half-drawn screen is never recorded), and the new PNGs are committed with the change that
+drew them. A change you did not mean is the regression the check is for.
+
+The comparison is exact by default, since shots here are the same to the pixel from run to run and
+across rebuilds. On a machine whose GPU anti-aliases differently, loosen it with
+`--channel-tolerance LEVELS` (how far a channel may stray) and `--pixels-tolerated N` (how many
+strayed pixels pass), or record there before working. A reference is added to `REFERENCES` in
+`src/references.rs` and recorded with `record <name>`; the unit tests fail until its PNG is in the
+folder. `RESONATE_UI_LAB_REFERENCE_TESTS=1 cargo nextest run -p resonate-ui-lab --features window`
+runs the same check from the test suite.
 
 ## A window to work in
 

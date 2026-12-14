@@ -369,8 +369,8 @@ Linux sound server or GUI libraries are needed.
   with `RESONATE_COREAUDIO_TESTS` and `RESONATE_SYNC_NEARBY_TESTS`. A skip that is the machine's
   doing and no tool's (a user who writes through a read-only mode, no second filesystem, no user
   namespace) stays a skip. A suite behind an opt-in gate (`RESONATE_ONLINE_TESTS`,
-  `RESONATE_DRAG_TESTS`, `RESONATE_DSP_RESTORATION_CORPUS`) skips only while the gate is closed:
-  past it, a missing tool fails.
+  `RESONATE_DRAG_TESTS`, `RESONATE_UI_LAB_REFERENCE_TESTS`, `RESONATE_DSP_RESTORATION_CORPUS`)
+  skips only while the gate is closed: past it, a missing tool fails.
   The `headless` job sets the switches for what `ARCH_PACKAGES` installs (and the portal's tools, which its own step adds) and a hosted daemon needs
   (the bus, portal, terminal, hosted PipeWire, ffmpeg and encoder switches, and the server's pages
   with the `nodejs` its own step adds) and the `workspace` job sets
@@ -629,4 +629,7 @@ Linux sound server or GUI libraries are needed.
   `resonate` and `resonate-ui`, so the lab's tests share that job's one build rather than a resolve
   of their own (the window and the binary tested there carry `lab`, which only adds). `cargo xtask
   test` runs the lab's own nextest line as its last step, a resolve of its own locally, so
-  `cargo xtask check` covers what both jobs do. Its shot needs a compositor, a GPU and KDE's tools, so no job shoots; the Windows and macOS jobs never build it.
+  `cargo xtask check` covers what both jobs do. Its shot needs a compositor, a GPU and KDE's tools, so no job shoots, and the reference check
+  (`ui-lab check`, `lab.md`) is local: its suite (`tests/suite.rs`, `required-features =
+  ["window"]`, so a `--workspace` line builds none of it) runs the check only under
+  `RESONATE_UI_LAB_REFERENCE_TESTS`, which no job sets. The Windows and macOS jobs never build it.

@@ -1,6 +1,10 @@
 mod error;
 mod grammar;
 #[cfg(target_os = "linux")]
+mod picture;
+#[cfg(target_os = "linux")]
+mod references;
+#[cfg(target_os = "linux")]
 mod shoot;
 mod state;
 mod switches;
@@ -41,6 +45,8 @@ fn listed() {
     for switch in Switch::ALL {
         println!("{switch}: {}", switch.spellings().join(" "));
     }
+    #[cfg(target_os = "linux")]
+    println!("reference: {}", references::listed().join(" "));
 }
 
 fn opened(opening: Opening) -> Result<()> {
@@ -85,6 +91,10 @@ fn ran(grammar: Grammar) -> Result<()> {
         }
         #[cfg(target_os = "linux")]
         Some(Command::Shoot(shooting)) => shoot::shoot(&shooting),
+        #[cfg(target_os = "linux")]
+        Some(Command::Check(checking)) => references::check(&checking),
+        #[cfg(target_os = "linux")]
+        Some(Command::Record(referencing)) => references::record(&referencing),
         None => opened(grammar.opening),
     }
 }

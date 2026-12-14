@@ -4,16 +4,23 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
+autotests = false
 
 [[bin]]
 name = "ui-lab"
 path = "src/main.rs"
 required-features = ["window"]
 
+[[test]]
+name = "suite"
+path = "tests/suite.rs"
+required-features = ["window"]
+
 [features]
 window = [
     "dep:clap",
     "dep:gpui",
+    "dep:png",
     "dep:resonate-core",
     "dep:resonate-lab",
     "dep:resonate-ui",
@@ -28,6 +35,7 @@ window = [
 [dependencies]
 clap = { workspace = true, optional = true }
 gpui = { workspace = true, optional = true }
+png = { workspace = true, optional = true }
 resonate-core = { workspace = true, optional = true }
 resonate-lab = { workspace = true, optional = true }
 resonate-ui = { workspace = true, optional = true }

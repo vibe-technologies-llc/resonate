@@ -6,11 +6,17 @@ use clap::{Args, Parser, Subcommand};
 use resonate_lab::SceneName;
 
 #[cfg(target_os = "linux")]
-use crate::error::Error;
+use crate::{
+    error::Error,
+    references::{self, Reference},
+};
 use crate::{
     error::Result,
     switches::{Switch, Switches},
 };
+
+#[cfg(target_os = "linux")]
+pub const SCREEN_SIZE: &str = "1280x820";
 
 #[derive(Debug, Parser)]
 #[command(
@@ -34,6 +40,14 @@ pub enum Command {
         about = "Draw a scene in a hosted virtual KWin and write the screen to a PNG, away from the live session"
     )]
     Shoot(Box<Shooting>),
+    #[cfg(target_os = "linux")]
+    #[command(
+        about = "Shoot every reference again and compare each with the picture recorded, marking what changed"
+    )]
+    Check(Checking),
+    #[cfg(target_os = "linux")]
+    #[command(about = "Shoot the references and keep each as the picture a check compares with")]
+    Record(Referencing),
 }
 
 #[derive(Debug, Args)]
@@ -120,7 +134,7 @@ pub struct Shooting {
     #[arg(
         long,
         value_name = "WIDTHxHEIGHT",
-        default_value = "1280x820",
+        default_value = SCREEN_SIZE,
         help = "The size of the hosted screen, which the window fills"
     )]
     pub size: ScreenSize,
@@ -133,6 +147,44 @@ pub struct Shooting {
     pub settle: u64,
     #[arg(long, hide = true, value_name = "DIR")]
     pub hosted_in: Option<PathBuf>,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Debug, Args)]
+pub struct Referencing {
+    #[arg(
+        value_name = "REFERENCE",
+        help = "The references to shoot, by name (ui-lab list names them); every one when none is named"
+    )]
+    pub named: Vec<Reference>,
+    #[arg(
+        long,
+        value_name = "DIR",
+        default_value = references::FOLDER,
+        help = "The folder the references are kept in"
+    )]
+    pub references: PathBuf,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Debug, Args)]
+pub struct Checking {
+    #[command(flatten)]
+    pub referencing: Referencing,
+    #[arg(
+        long,
+        value_name = "LEVELS",
+        default_value_t = references::CHANNEL_TOLERANCE,
+        help = "How far a pixel's red, green or blue may stray from the reference before it counts as changed"
+    )]
+    pub channel_tolerance: u8,
+    #[arg(
+        long,
+        value_name = "PIXELS",
+        default_value_t = references::PIXELS_TOLERATED,
+        help = "How many changed pixels a shot may hold and still pass"
+    )]
+    pub pixels_tolerated: u64,
 }
 
 #[cfg(target_os = "linux")]
