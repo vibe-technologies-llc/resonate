@@ -102,7 +102,8 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 
 ## Tooling
 - [M · 0.23.0] Android screenshot tests cover Now Playing with its lyrics pane, the mini player,
-  Home, the library's four shelves, the album, artist and playlist pages, search, the queue, zones,
+  Home, the library's four shelves, the album, artist and playlist pages, search's library scopes
+  and inline online results, the queue, zones,
   speed, bookmarks and signal-path sheets, the settings root and the pages it opens, the equaliser's
   own pages, the party page (a guest, and no party) and the banners (the failure notice, and none
   offline) alone (`android.md`'s *Previews and screenshots*): each other screen wants the same split,
@@ -112,8 +113,8 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   the lyrics, details, analysis and visualiser pages, the welcome tour, the party page's host side
   (no lab scene hosts a party, so its invitation, hand-over, removal and song requests are undrawn),
   the reading-folder and sync banners (no scene scans or syncs), Home's new releases, paired devices
-  and handoffs (no scene holds any) and search's online results and its Songs, Albums and Artists
-  scopes
+  and handoffs (no scene holds any) and search's nested online results page (`OnlineResults` takes
+  the live `SearchViewModel`)
 - [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
   installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
   changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);

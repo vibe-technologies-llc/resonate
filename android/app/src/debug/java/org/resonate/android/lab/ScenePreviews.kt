@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import org.resonate.android.ui.search.LibraryScope
 
 class LabSceneNames : PreviewParameterProvider<String> {
     override val values = LabScene.NAMES.asSequence()
@@ -27,6 +28,10 @@ class CollectionPageSceneNames : PreviewParameterProvider<String> {
 
 class SettingsSceneNames : PreviewParameterProvider<String> {
     override val values = SETTINGS_SCENES.asSequence()
+}
+
+class SearchResultSceneNames : PreviewParameterProvider<String> {
+    override val values = SEARCH_RESULT_SCENES.asSequence()
 }
 
 class BannerSceneNames : PreviewParameterProvider<String> {
@@ -196,6 +201,34 @@ private fun SignalPathPreview(@PreviewParameter(LabSceneNames::class) scene: Str
 @Composable
 private fun SearchPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
     OnStage(scene) { SearchOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchSongsPreview(@PreviewParameter(SearchResultSceneNames::class) scene: String) {
+    OnStage(scene) { SearchOnStage(it, LibraryScope.SONGS) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchAlbumsPreview(@PreviewParameter(SearchResultSceneNames::class) scene: String) {
+    OnStage(scene) { SearchOnStage(it, LibraryScope.ALBUMS) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchArtistsPreview(@PreviewParameter(SearchResultSceneNames::class) scene: String) {
+    OnStage(scene) { SearchOnStage(it, LibraryScope.ARTISTS) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchOnlinePreview(@PreviewParameter(SearchResultSceneNames::class) scene: String) {
+    OnStage(scene) { OnlineSearchOnStage(it) }
 }
 
 @Preview(widthDp = 360, heightDp = 760)

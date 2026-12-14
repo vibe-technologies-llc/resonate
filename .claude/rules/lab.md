@@ -246,6 +246,9 @@ data.
   artists and the glance are drawn from.
 - **A search is one query a scene** (`search_query`; `empty` has none), answered by
   `search_library`, with the completions a phone offers for it and the UTF-16 ranges it lights.
+  Android's Songs, Albums and Artists scope stages use the answers of `long-titles` and
+  `hebrew-rtl`. The inline online results use fixed songs, an album and an artist for each query
+  from the debug source set (`OnlineSearchOnStage`), so the rows draw without a provider.
 - **Android draws the scenes on the JVM**: the debug build carries that folder as assets, so
   `LabScene.read` (`android/app/src/debug`) reads `lab/<scene>.json` alike in Android Studio's
   previews and in the Robolectric screenshot tests, into the plain state the reworked screens take

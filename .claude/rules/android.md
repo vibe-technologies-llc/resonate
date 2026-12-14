@@ -2342,14 +2342,17 @@ phone, a server or a listener holds: music folders, download accounts, a served 
 scene's artists and albums, scrobbling and Spotify accounts, paired devices and a copy of
 MusicBrainz. There the scene's online state also picks between two states of a page (folders or
 none, a saved account or one being added, a copy held or arriving, a browsed server or a service
-that shows nothing until searched). A sheet is staged as its content at full
+that shows nothing until searched). `SearchOnStage` draws a chosen library scope, and `OnlineSearchOnStage` gives it a
+fixed `OnlineTop` for the inline section on the Top scope, using the same rows as the nested
+`OnlineResults` page. A sheet is staged as its content at full
 size under a drag handle, never through a live `ModalBottomSheet`, so no animation decides a shot;
 the zones stage lists the settings stages' USB output.
 `ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
 `LyricsSceneNames` selects the two with lyrics for Now Playing
 with the pane already open, `MiniPlayerSceneNames` selects the seven with a current queue track,
 `CollectionPageSceneNames` selects the scenes with album, artist and playlist pages,
-`SettingsSceneNames` the two the settings pages are drawn from, `PartySceneNames` the party's guest
+`SettingsSceneNames` the two the settings pages are drawn from, `SearchResultSceneNames` the two
+for the Songs, Albums, Artists and inline online results previews, `PartySceneNames` the party's guest
 and a scene with none, and `BannerSceneNames` the two the banners are drawn over.
 
 **Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
@@ -2365,6 +2368,8 @@ and draw in light and dark. `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`, 
 page before a query is typed. Where a scene has songs, `HomeScenesTest` also scrolls to the artists
 and to the listening glance for a reference of each, and `SearchScenesTest` to the artist results of
 a scene with a query.
+`SearchResultScenesTest` draws the Songs, Albums and Artists scopes in `long-titles` and
+`hebrew-rtl`, and captures each scene's Top scope scrolled to its inline online results.
 `AlbumPageScenesTest`, `ArtistPageScenesTest` and `PlaylistPageScenesTest` each draw
 `hebrew-rtl`, `long-titles` and `huge-library`. The artist test captures the header and album shelf,
 then scrolls to the songs for a second reference. `SettingsScenesTest`, `AppearanceScenesTest`,

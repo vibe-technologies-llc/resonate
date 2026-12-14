@@ -200,6 +200,7 @@ import org.resonate.android.ui.player.ZonesPresses
 import org.resonate.android.ui.player.ZonesState
 import org.resonate.android.ui.search.LibraryScope
 import org.resonate.android.ui.search.LibraryShown
+import org.resonate.android.ui.search.OnlineTop
 import org.resonate.android.ui.search.OnlineView
 import org.resonate.android.ui.search.SearchPage
 import org.resonate.android.ui.search.SearchPresses
@@ -799,7 +800,11 @@ fun HomeOnStage(scene: LabScene) {
 }
 
 @Composable
-fun SearchOnStage(scene: LabScene) {
+fun SearchOnStage(
+    scene: LabScene,
+    scope: LibraryScope = LibraryScope.TOP,
+    onlineTop: OnlineTop? = null,
+) {
     val answer = scene.search
     val query = answer?.query.orEmpty()
     val field = remember(query) { TextFieldState(query) }
@@ -811,10 +816,11 @@ fun SearchOnStage(scene: LabScene) {
             library =
                 if (answer == null) LibraryShown.Idle
                 else LibraryShown.Answered(answer, asking = false),
-            scope = LibraryScope.TOP,
+            scope = scope,
             playing = scene.queue?.current?.id,
             recent = emptyList(),
-            online = scene.online,
+            online = onlineTop != null || scene.online,
+            onlineTop = onlineTop,
         ),
         field = field,
         listState = listState,
