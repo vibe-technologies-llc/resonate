@@ -147,10 +147,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   Linux. SwiftUI previews need Xcode on a Mac, so a Swift change still builds and installs
 
 ## Testing
-- [S · 0.22.1] `Driven::click` presses wherever an element is drawn, even outside its scroll
-  viewport: a test with a stale scroll fails only after the full patience with "the window never came
-  to the state asked for", naming no element; refusing a point outside the pane, by selector, would
-  name it at once
+- [S · 0.22.1] The window's test driver knows only the settings body and its rail as scrolling
+  containers (`Driven::scrolling`): a press by selector on a non-virtualised scrolling pane
+  (analysis, inspector, statistics, Wrapped, shortcuts) scrolled out of view is not refused until
+  that pane's `ScrollHandle` is added there
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
   (`sway`, `weston`, `mutter`, `cage`, `labwc`) is installed here, so another's data-device and
   drag-icon behaviour is untried
