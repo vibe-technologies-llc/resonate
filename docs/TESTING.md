@@ -63,10 +63,12 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   device; Android's setups section was seen on the emulator in English, Hebrew, dark and at font
   scale 2
 
-- [S · 0.22.1] In the fake-graph transport tests the published `OutputStatus::negotiated` can read a
-  new channel layout while the graph recorded no new open (seen under `--stress-count` while folding
-  5.1 to stereo): whether the status runs ahead of the stream or the fake graph misses the open is
-  not known, so the fold's transport test waits on what the graph was asked instead
+- [S · 0.22.1] `a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam`
+  fails about one run in a hundred under `--stress-count`, one pass split 19776/20223 frames: a
+  dropout at the same point of the fourth pass, not yet explained
+- [S · 0.22.1] `a_lyric_line_lights_when_its_words_are_heard_at_twice_the_speed_in_either_pitch` (and its
+  normal-speed sibling) light the line 3000 to 4000 frames late about one run in fifty under a loaded
+  `--stress-count`
 
 ## iOS
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
@@ -146,6 +148,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   Linux. SwiftUI previews need Xcode on a Mac, so a Swift change still builds and installs
 
 ## Testing
+- [S · 0.22.1] `Driven::click` presses wherever an element is drawn, even outside its scroll
+  viewport: a test with a stale scroll fails only after the full patience with "the window never came
+  to the state asked for", naming no element; refusing a point outside the pane, by selector, would
+  name it at once
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
   (`sway`, `weston`, `mutter`, `cage`, `labwc`) is installed here, so another's data-device and
   drag-icon behaviour is untried
