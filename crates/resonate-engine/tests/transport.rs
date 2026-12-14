@@ -32,14 +32,14 @@ use resonate_engine::{
     FADED_OVER, FilterPhase, Frequency, GraphTime, HardwareVolume, HeardAt, HeardClock, Held,
     Hinting, Impulse, Kin, KinSource, Kinship, LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop,
     LoopEdit, LoopEnd, LoudnessMeter, Lowered, Media, MediaProvider, MediaStream, Moment, NodeName,
-    NoiseShaping, Opener, Opening, Opens, OutputMode, Placement, PlaybackState, Player, Plugged,
-    Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows, Reading, RepeatMode,
-    ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result, Resumable, Resumption,
-    Seat, Seeks, SingAlongRefused, SinkChange, SinkError, SinkFormats, SinkId, SinkInfo, SinkPort,
-    SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding, SourceId, Sources, SpeedPitch,
-    Stepping, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume,
-    Surveyor, TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones,
-    stamp_of,
+    NoiseShaping, Opener, Opening, Opens, OutputMode, Placement, PlaybackState, Player,
+    PlayerState, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows,
+    Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result,
+    Resumable, Resumption, Seat, Seeks, SingAlongRefused, SinkChange, SinkError, SinkFormats,
+    SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding,
+    SourceId, Sources, SpeedPitch, Stepping, StreamClock, StreamCommand, StreamEvent,
+    StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable, Until,
+    Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -8759,28 +8759,36 @@ fn lit_as_its_words_are_heard(speed: PlaybackSpeed) -> Result<()> {
     })?;
 
     let frame = frame_bytes(SampleFormat::S16);
-    let mut lit_with = None;
+    let block = PULLED_A_TIME * frame;
+    let deadline = Instant::now() + PATIENCE;
 
-    play_paced_until(
-        &player,
-        &graph,
-        PULLED_A_TIME * frame,
-        1,
-        |player, graph| {
-            let heard = player.state().current.map_or(Duration::ZERO, |track| {
+    let played = loop {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for the line to light; {}",
+            transport(&player)
+        );
+
+        let (played, pause) = {
+            let mut held = graph.lock();
+
+            held.pull(block);
+            (
+                held.played.len() / frame,
+                held.pause_after_pulling(block, 1),
+            )
+        };
+        let heard = published_after_asking(&player)?
+            .current
+            .map_or(Duration::ZERO, |track| {
                 track.position.to_duration(track.source.rate)
             });
-            let lit = lyrics.voices_in_play(heard)[0].is_some();
 
-            if lit {
-                lit_with = Some(graph.played.len() / frame);
-            }
-            lit
-        },
-        "the line to light",
-    );
-
-    let played = lit_with.expect("the line lit");
+        if lyrics.voices_in_play(heard)[0].is_some() {
+            break played;
+        }
+        thread::sleep(pause);
+    };
     let heard_through = played.saturating_sub(DEVICE_LATENCY);
     let reached_the_device_at = left_words(&graph.lock().played)
         .iter()
@@ -8797,6 +8805,14 @@ fn lit_as_its_words_are_heard(speed: PlaybackSpeed) -> Result<()> {
         heard_through.saturating_sub(reached_the_device_at)
     );
     Ok(())
+}
+
+fn published_after_asking(player: &Player) -> Result<PlayerState> {
+    answered(
+        player,
+        Command::SetSkipUnderRepeat(SkipUnderRepeat::default()),
+    )?;
+    Ok(player.state())
 }
 
 #[test]

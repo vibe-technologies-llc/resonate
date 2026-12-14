@@ -2190,6 +2190,15 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `equaliser_changes_asked_for_faster_than_the_graph_reaches_them_end_on_the_last`), or a row's
   announcement (`a_run_of_rows_each_shorter_than_the_ring_plays_on_without_a_gap_each_announced_as_the_graph_reaches_it`
   stops pulling at each boundary it has passed until that row is announced).
+- **A test comparing the published position with what the graph played reads a state published
+  after its pull** (`published_after_asking`: a setting the engine already holds, asked for and
+  answered, which the engine answers only after the turn that took it has published). The position
+  is as fresh as the engine's last turn, and a parked engine thread on a loaded machine has woken
+  60 to 200 ms past its 16 ms budget, so a line read lit off a state from before that sleep lit
+  3000 to 6000 device frames late though the position was right when published
+  (`a_lyric_line_lights_when_its_words_are_heard_at_twice_the_speed_in_either_pitch` and its
+  normal-speed sibling pull, ask, then look). A window or a phone carries a position forward from
+  its stamp between publishes, so the delay is the test's alone.
 - **A seam found on a ramp is a fall the dither cannot make.** `seams_crossed` reads a downward
   crossing of the loop's middle as a seam only where it falls by more than
   `DITHER_STEPS_THE_RAMP_BACK_BY_AT_MOST` (8 frames of the ramp in one frame): at half the speed a
