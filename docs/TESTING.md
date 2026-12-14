@@ -102,18 +102,16 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 
 ## Tooling
 - [M · 0.23.0] Android screenshot tests cover Now Playing with its lyrics pane, the mini player,
-  Home, the library's four shelves, the album, artist and playlist pages, Favourites, a mix,
-  search's library scopes and inline online results, the song's details, analysis and visualiser
-  pages, the queue, zones, speed, bookmarks and signal-path sheets, the settings root and the pages
-  it opens, the equaliser's own pages, identical songs, organise, Wrapped, the welcome tour, the
-  party page (a guest, and no party) and the banners (the failure notice, and none offline) alone
+  Home (its new releases, paired devices and handoffs too), the library's four shelves, the album,
+  artist and playlist pages, Favourites, a mix, search's library scopes and inline online results,
+  the song's details, analysis and visualiser pages, the queue, zones, speed, bookmarks and
+  signal-path sheets, the settings root and the pages it opens, the equaliser's own pages, identical
+  songs, organise, Wrapped, the welcome tour, the party page (a guest, a host, and no party) and the
+  banners (the failure notice, none offline, reading a folder, syncing and fetching) alone
   (`android.md`'s *Previews and screenshots*): each other screen wants the same split, a state class
   and a presses interface, a stage composable, a preview and a test per scene in light and dark.
   Left: an explore playlist, a paired device's zones, a served artist and album, the song's lyrics
-  page, the party page's host side (no lab scene hosts a party, so its invitation, hand-over,
-  removal and song requests are undrawn), the reading-folder and sync banners (no scene scans or
-  syncs), Home's new releases, paired devices and handoffs (no scene holds any) and search's nested
-  online results page (`OnlineResults` takes the live `SearchViewModel`)
+  page and search's nested online results page (`OnlineResults` takes the live `SearchViewModel`)
 - [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
   installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
   changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);

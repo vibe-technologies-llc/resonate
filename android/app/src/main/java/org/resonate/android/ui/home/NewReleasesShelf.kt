@@ -62,13 +62,14 @@ private fun NewReleaseCard(
     onWant: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val resonate = LocalResonate.current
+    val coverKey = release.group.takeIf { release.covered }?.let { "release-$it" }
+    val resonate = coverKey?.let { LocalResonate.current }
     val edge = with(LocalDensity.current) { Shelves.albumWidth.roundToPx() }
     val sleeve =
-        rememberPicture(release.group.takeIf { release.covered }?.let { "release-$it" }, edge) {
+        rememberPicture(coverKey, edge) {
             resonate
-                .read { native -> withContext(Dispatchers.IO) { native.unheldReleaseCover(release.group) } }
-                .getOrNull()
+                ?.read { native -> withContext(Dispatchers.IO) { native.unheldReleaseCover(release.group) } }
+                ?.getOrNull()
         }
     CoverCard(
         title = release.title.ifBlank { stringResource(R.string.library_untitled) },

@@ -269,6 +269,12 @@ data.
   single-voice timed lyric fixtures, the staged frame uses the queue's exported moment to find the
   current timed row and lights it when it holds words. The mini player uses that same queue for the
   current song, transport and progress.
+  Android's debug stages supply an invitation and QR, a host handing over to a guest, and a
+  song request built from the scene's songs (`PartyHostOnStage`). Home adds an uncovered
+  release with a fixed date, the settings stage's reachable paired desktop and its handoff
+  of four songs. `ScanAndSyncOnStage` makes a folder read and an indeterminate sync stand
+  together, and `FetchingOnStage` sets three songs at 60%. These fixtures live in Android's
+  debug source set and are drawn over `playing-with-lyrics` and `hebrew-rtl`.
 - **An export's keys are written in order whatever order they were put in** (`keyed_in_order`,
   `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): `serde_json` keeps
   insertion order in every build (`preserve_order`, pinned in the root manifest, `build.md`), so the

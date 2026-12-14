@@ -93,6 +93,27 @@ fun InvitationLink(
 ) {
     val resonate = LocalResonate.current
     val copy = rememberCopy()
+    InvitationLinkContent(
+        saying,
+        link,
+        tag,
+        onCopy = { copy(saying, link) },
+        onShare = { resonate.host.share(shareTitle, link) },
+        modifier = modifier,
+        qrAtFirst = qrAtFirst,
+    )
+}
+
+@Composable
+internal fun InvitationLinkContent(
+    saying: String,
+    link: String,
+    tag: String,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+    modifier: Modifier = Modifier,
+    qrAtFirst: Boolean = false,
+) {
     var qrShown by rememberSaveable(link) { mutableStateOf(qrAtFirst) }
     Column(modifier.fillMaxWidth()) {
         Text(
@@ -120,13 +141,13 @@ fun InvitationLink(
             }
         }
         ButtonRow(start = true) {
-            OutlinedButton(onClick = { copy(saying, link) }, modifier = Modifier.testTag("$tag-copy")) {
+            OutlinedButton(onClick = onCopy, modifier = Modifier.testTag("$tag-copy")) {
                 Icon(Icons.Rounded.ContentCopy, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.together_copy))
             }
             FilledTonalButton(
-                onClick = { resonate.host.share(shareTitle, link) },
+                onClick = onShare,
                 modifier = Modifier.testTag("$tag-share"),
             ) {
                 Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))

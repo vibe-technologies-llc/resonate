@@ -2322,9 +2322,11 @@ carries the greeting's hour, the glance's day and its time zone, so a stage fixe
 which draws the library answer through `LibraryResults` and takes slots for the selection bar, the
 `DownloadCard` and the online page (`OnlineResults`). `Welcome` and `WelcomeWords` take their two
 presses. `PartyScreen` builds `ModelPartyPresses` (`PartyPresses`) for `PartyPage`, which takes the
-`ListeningParty` (none shows *Listen together*) and the host's invitation link as a slot. `Banners`
-builds `BannersState` (folder reading, sync activity, whether the notice is drawn here and its
-message) and `BannersPresses` for `BannerStack`, and `ResonateApp` lays the footer over its pages
+`ListeningParty` (none shows *Listen together*) and the host's invitation link as a slot.
+`InvitationLinkContent` draws the link, QR code and buttons with copy and share supplied as
+presses by `InvitationLink`. `Banners` builds `BannersState` (folder reading, sync activity,
+whether the notice is drawn here and its message) and `BannersPresses` for `BannerStack`, and
+`ResonateApp` lays the footer over its pages
 through `AppShell`, which a stage draws as well. A plain screen still reads the UI holders
 `LocalSheets` and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
 `LocalHeldCovers` (`HeldCovers`, a bitmap per song; none in the app, so `rememberCover` and
@@ -2347,7 +2349,8 @@ schemes inline and draws under `ResonateTheme` with the mauve accent, light or d
 `FoldersOnStage`, `LibraryToolsOnStage`, `StatisticsOnStage`, `SuggestionsOnStage`, `WantedOnStage`,
 `StorageOnStage`, `MusicbrainzCopyOnStage`, `ProvidersOnStage`, `ProviderAccountOnStage`,
 `ServerOnStage`, `ScrobblingOnStage`, `SpotifyOnStage`, `SyncOnStage`, `QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage`, `PartyOnStage`,
-`BannersOnStage` (the shell on the Library's songs under its banners and mini-player) and
+`PartyHostOnStage`, `BannersOnStage` (the shell on the Library's songs under its banners and
+mini-player), `ScanAndSyncOnStage`, `FetchingOnStage`,
 `FavouritesOnStage`, `MixOnStage`, `DetailsOnStage`, `AnalysisOnStage`, `VisualizerOnStage`,
 `WelcomeOnStage`, `IdenticalSongsOnStage`, `OrganiseOnStage`, `WrappedOnStage` and
 `Unpressed` (every press ignored). The analysis stage draws fixed levels, a generated
@@ -2371,6 +2374,11 @@ fixed `OnlineTop` for the inline section on the Top scope, using the same rows a
 `OnlineResults` page. A sheet is staged as its content at full
 size under a drag handle, never through a live `ModalBottomSheet`, so no animation decides a shot;
 the zones stage lists the settings stages' USB output.
+`DeviceActivityStages.kt` gives the party host a fixed example invitation and QR, a named guest
+with hand-over under way, and a request made from one of the scene's songs. The augmented Home
+stage draws a release without a fetched cover and with a fixed date, the reachable paired desktop
+from the settings stage, and that desktop's handoff with four songs. The progress stages pass a
+folder read alongside indeterminate sync, or three fetching songs at 60%, to `BannerStack`.
 `ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
 `LyricsSceneNames` selects the two with lyrics for Now Playing
 with the pane already open, `MiniPlayerSceneNames` selects the seven with a current queue track,
@@ -2379,8 +2387,9 @@ with the pane already open, `MiniPlayerSceneNames` selects the seven with a curr
 for the Songs, Albums, Artists and inline online results previews, `PartySceneNames` the party's guest
 and a scene with none, `BannerSceneNames` the two the banners are drawn over,
 `WantedSceneNames` the settings scenes and `long-titles`, `SongPageSceneNames`
-`playing-with-lyrics` and `hebrew-rtl`, and `WrappedSceneNames` `long-titles` and
-`hebrew-rtl`.
+`playing-with-lyrics` and `hebrew-rtl`, `WrappedSceneNames` `long-titles` and
+`hebrew-rtl`, and `DeviceActivitySceneNames` the scenes for the host, Home with releases and
+devices, and progress.
 
 **Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
 SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
@@ -2424,8 +2433,12 @@ draws the first two slides from `long-titles` and `hebrew-rtl`.
 `MarksScenesTest` those two with `empty`, `offline` and `long-titles`; `SignalPathScenesTest` those
 two with `empty`. `PartyScenesTest` draws `party-guest`, at its top and its end (`party-end`), and
 `empty`, where no party is on. `BannersScenesTest` draws `errors`, whose failure stands on the
-notice, and `offline`, where no banner stands since the app raises none for being offline. The tests
-compare against the references in
+notice, and `offline`, where no banner stands since the app raises none for being offline.
+`DeviceActivityScenesTest` draws `playing-with-lyrics` and `hebrew-rtl` in light and dark.
+Its references show the party invitation, then the guest controls, hand-over and request actions.
+Home is scrolled to its new releases and to its devices and handoff. The footer shows each of the
+two staged progress states, with the indeterminate indicators captured at a fixed Compose frame.
+The tests compare against the references in
 `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`
 (beside the tests, one folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
 `roborazzi.test.verify=true`, so `:app:testDebugUnitTest` compares every shot and fails on a

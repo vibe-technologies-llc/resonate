@@ -122,6 +122,7 @@ import org.resonate.android.outputRouteOf
 import org.resonate.android.served
 import org.resonate.android.ui.AppShell
 import org.resonate.android.ui.Repeat
+import org.resonate.android.ui.SyncActivity
 import org.resonate.android.ui.components.BannerStack
 import org.resonate.android.ui.components.BannersPresses
 import org.resonate.android.ui.components.BannersState
@@ -284,6 +285,7 @@ import org.resonate.android.ui.settings.SuggestionsState
 import org.resonate.android.ui.settings.SyncPage
 import org.resonate.android.ui.settings.SyncPageState
 import org.resonate.android.ui.settings.SyncPresses
+import org.resonate.android.ui.settings.mayDrive
 import org.resonate.android.ui.settings.rankedBy
 import org.resonate.android.ui.theme.LocalDarkTheme
 import org.resonate.android.ui.theme.LocalSchemeWork
@@ -338,7 +340,7 @@ fun Staged(scene: LabScene, dark: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-private fun Context.speaking(language: String): Context {
+internal fun Context.speaking(language: String): Context {
     val locale = Locale.forLanguageTag(language)
     val configuration =
         Configuration(resources.configuration).apply {
@@ -399,15 +401,19 @@ private fun StagedMiniPlayer(scene: LabScene) {
 }
 
 @Composable
-fun BannersOnStage(scene: LabScene) =
+fun BannersOnStage(
+    scene: LabScene,
+    scanning: Boolean = false,
+    activity: SyncActivity? = null,
+) =
     AppShell(
         root = Screen.Library,
         select = {},
         footer = {
             BannerStack(
                 BannersState(
-                    scanning = false,
-                    activity = null,
+                    scanning = scanning,
+                    activity = activity,
                     noticeShown = true,
                     notice = scene.failure,
                 ),
@@ -820,7 +826,7 @@ fun SignalPathOnStage(scene: LabScene) {
 }
 
 @Composable
-fun HomeOnStage(scene: LabScene) {
+fun HomeOnStage(scene: LabScene, withReleasesAndDevices: Boolean = false) {
     HomePage(
         HomeState(
             ready = true,
@@ -837,6 +843,9 @@ fun HomeOnStage(scene: LabScene) {
             heard = scene.home.heard,
             day = scene.home.day,
             zone = ZoneOffset.UTC,
+            newReleases = if (withReleasesAndDevices) stagedNewReleases(scene) else emptyList(),
+            devices = if (withReleasesAndDevices) stagedSyncStatus(scene).devices.filter(::mayDrive) else emptyList(),
+            handoffs = if (withReleasesAndDevices) stagedHandoffs() else emptyList(),
         ),
         Unpressed,
     )

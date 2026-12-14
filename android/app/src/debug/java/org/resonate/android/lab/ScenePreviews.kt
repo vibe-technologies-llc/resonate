@@ -460,3 +460,35 @@ private fun OrganisePreview(@PreviewParameter(SongPageSceneNames::class) scene: 
 private fun WrappedPreview(@PreviewParameter(WrappedSceneNames::class) scene: String) {
     OnStage(scene) { WrappedOnStage(it) }
 }
+
+class DeviceActivitySceneNames : PreviewParameterProvider<String> {
+    override val values = DEVICE_ACTIVITY_SCENES.asSequence()
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun PartyHostPreview(@PreviewParameter(DeviceActivitySceneNames::class) scene: String) {
+    OnStage(scene) { PartyHostOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun HomeDevicesAndReleasesPreview(@PreviewParameter(DeviceActivitySceneNames::class) scene: String) {
+    OnStage(scene) { HomeOnStage(it, withReleasesAndDevices = true) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ScanAndSyncPreview(@PreviewParameter(DeviceActivitySceneNames::class) scene: String) {
+    OnStage(scene) { ScanAndSyncOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun FetchingPreview(@PreviewParameter(DeviceActivitySceneNames::class) scene: String) {
+    OnStage(scene) { FetchingOnStage(it) }
+}
