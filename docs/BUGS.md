@@ -44,6 +44,9 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Lyrics
 
 ## Window
+- [S · 0.22.1] The Listen sheet's earlier hearings keep their scroll offset when the sheet closes
+  (`heard_earlier`'s handle is never rewound), so it reopens part way down the list, where the
+  microphones beside it open at their top
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked
