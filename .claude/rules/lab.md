@@ -18,10 +18,11 @@ paths:
 # The UI lab's scenes
 
 A scene is a named, fixed state every front end opens without the real app's history: a catalog of
-made-up songs with generated covers, a queue, lyrics, a failure, the online state and a listening
-party, with no disk read and no network reached. The desktop reads one directly, the phones open it
-through `resonate-mobile`, and Android's JVM tests read it as checked-in JSON, so all three show the
-same data.
+made-up songs with generated covers, a queue, lyrics, playlists, a listening history, a second
+zone, bookmarks, a loop, a speed, a failure, the online state and a listening party, with no disk
+read and no network reached. The desktop reads one directly, the phones open it through
+`resonate-mobile`, and Android's JVM tests read it as checked-in JSON, so all three show the same
+data.
 
 ## The crate
 
@@ -39,7 +40,15 @@ same data.
   builds are equal and a screenshot of one is a screenshot of the other.
 - **A `Scene` is plain data**: its `language`, `online`, `albums` (each with a `Cover` seed, a
   `Sound` and its `songs`), an optional `queue` (rows of `SongId`, the row, the moment, playing or
-  paused) and an optional `party` (people, the song, the chat, the round trip). `Placed` is a song
+  paused), an optional `party` (people, the song, the chat, the round trip), its `playlists` (a
+  name and `SongId`s), its `listens` (a song and how long before the present it was heard), a
+  `second_zone`'s name, the `bookmarks` of the song playing, a `looped` `Passage` of it and the
+  `speed` it plays at. A scene holds them itself, so every front end that stages one shows the same
+  shelf, history and marks
+  (`what_a_scene_keeps_is_of_songs_it_holds_and_of_moments_in_the_one_playing`). `huge-library`,
+  `long-titles` and `hebrew-rtl` hold a playlist and listens; `long-titles`, `hebrew-rtl` and
+  `playing-with-lyrics` a second zone and bookmarks, the last two a loop and the last a speed of
+  1.25. `LAB_DAY` and `LAB_MOMENT` are the lab's fixed day and the moment on it. `Placed` is a song
   with its album: `file()` (`Artist/Album/Title.wav`, so a front end that names a song by its file
   stem says its title) and `key()` (`album/song.wav`, the phones' document key). A song's `Body`
   is `Sound` or `Vanishes`, the `errors` scene's song that reads while the catalog is built and is
@@ -70,11 +79,18 @@ same data.
   it, and a `Together` that sits at the scene's party (`Seated`). The queue is resumed at the
   scene's row and moment, then played where the scene plays, each command settled through
   `Player::settle` before the window opens so the engine's state, queue, digest and any refusal are
-  already published. `app_over` builds the `ResonateApp` both the stage and `Driven` use, so a field
-  the app gains is written once.
+  already published. The scene's playlists, listens and bookmarks are written into that catalog
+  through the library's own calls (`kept_in`), a listen brought in as one heard elsewhere and
+  timed back from the present; a second zone is added to the zones and named, and the speed and
+  loop are sent once the queue is resumed. `app_over` builds the `ResonateApp` both the stage and
+  `Driven` use, so a field the app gains is written once.
 - **`Driven::staged` opens a window over a scene**; one test per scene in `staged.rs` proves it
   loads and draws (`the_empty_scene_offers_to_add_songs` through
-  `the_party_guest_scene_sits_at_the_party_with_everyone_in_it`).
+  `the_party_guest_scene_sits_at_the_party_with_everyone_in_it`), with
+  `a_scene_holds_its_playlists_and_what_it_heard_of_late` and
+  `a_scene_holds_its_second_zone_its_places_its_loop_and_its_speed` for what a scene keeps. At the
+  size a shot fills, the bar has no room for a speed's reading beside its control, so it drops the
+  control (`ui.md`) and a reference does not show the scene's speed.
 
 ## The desktop lab
 
@@ -192,7 +208,11 @@ same data.
   the lab's sounding backend, the queue resumed at its row and moment. Its online client never
   reaches (`configure_online` is turned off); the scene's online state is the `LabScene` the phone's own
   setting shows. The scene's party is `ListeningParty` from `Together::staged`, which
-  `party_shown` answers first.
+  `party_shown` answers first. The second zone is added for another device, the playlists are made
+  through `make_playlist`, the listens are written into the catalog timed back from the present,
+  and the bookmarks, speed and loop are set on the song resumed
+  (`a_phone_opening_a_scene_holds_what_the_scene_keeps_as_heard_of_late`). The export stages at
+  `LAB_MOMENT` (`staged_at`), so its history does not move with the day.
 - **Android's JVM tests read the scenes as JSON**:
   `android/app/src/test/resources/lab/<scene>.json`, one a scene, written by
   `the_scenes_exported_for_the_android_previews_are_what_the_scenes_load_to` from what the staged
@@ -209,27 +229,21 @@ same data.
   songs), the songs saved for later (which `wanted_saved_from` saves first, since a scene holds
   none), the words device control is offered in, and every cover once (base64 PNG, `covers`) with
   `coverOf` naming a track's. For `hebrew-rtl`, `long-titles` and
-  `huge-library`, `collection_pages` reads the first queued song's album and artist, with their
-  songs and the artist's albums. It makes a playlist from queued songs and other albums' cover songs
-  in the exporter's staged catalog after reading the playlist shelf and Home's feed, then exports its
-  header and rows. A scene loads with one zone, no bookmarks, no loop and songs at their own speed,
-  so for `playing-with-lyrics`, `hebrew-rtl` and `long-titles` the exporter gives its staged player
-  what the sheets draw (`furnishing`): a second zone on another device, bookmarks, a loop in the
-  first two and a 1.25 times speed in the first, then reads once the signal path says so. A debug
-  build opening the scene has none of it. Field names are the Kotlin bindings' (camelCase), an enum
+  `huge-library`, the scenes holding a playlist, `collection_pages` reads the first queued song's
+  album and artist, with their songs and the artist's albums, and the playlist's header and rows.
+  The exporter adds nothing to a staged scene: it reads once the loop, the speed and the signal
+  path say what the scene holds. Field names are the Kotlin bindings' (camelCase), an enum
   by its variant's name. The test fails when a file no longer matches its scene, naming each stale
   file and its first differing line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo
   nextest run -p resonate-mobile lab::` writes them again, and the change is committed with the
   scene's.
 - **Home's feed is exported as a phone reads it, at a moment of the export's own**: the albums of
   the songs heard lately, the recently added albums, the mixes of Home's three shelves weighed at
-  `LAB_MOMENT_SECONDS` in UTC (`suggested_lists_at`), the most played artists, the listening glance
+  `LAB_MOMENT` in UTC (`suggested_lists_at`), the most played artists, the listening glance
   and its day (`LAB_DAY`). Every staged document is stamped as added at one time
   (`stamp_added_at`), since a mix ordered by `SortOrder::DateAdded` would otherwise turn on whether
-  the indexing crossed a second. A scene carries no listening history, so for `hebrew-rtl`,
-  `long-titles` and `huge-library` the exporter writes a fixed run of counted listens into its own
-  staged catalog (`listened_up_to_the_lab_day`) before the feed is read, which is what *Jump back
-  in*, the most played artists and the glance are drawn from.
+  the indexing crossed a second. The scene's listens are what *Jump back in*, the most played
+  artists and the glance are drawn from.
 - **A search is one query a scene** (`search_query`; `empty` has none), answered by
   `search_library`, with the completions a phone offers for it and the UTF-16 ranges it lights.
 - **Android draws the scenes on the JVM**: the debug build carries that folder as assets, so

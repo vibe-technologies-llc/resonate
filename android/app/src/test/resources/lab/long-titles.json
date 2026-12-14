@@ -2140,7 +2140,20 @@
   },
   "online": true,
   "party": null,
-  "playlists": [],
+  "playlists": [
+    {
+      "covers": [
+        1,
+        7
+      ],
+      "followed": false,
+      "id": 1,
+      "name": "Songs for Everyone Who Missed the Last Train Home",
+      "revision": 0,
+      "shared": false,
+      "songs": 6
+    }
+  ],
   "preferences": {
     "bufferMs": 500,
     "carriesTheQueueOver": true,

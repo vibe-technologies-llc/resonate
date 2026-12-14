@@ -2462,7 +2462,21 @@
   },
   "online": true,
   "party": null,
-  "playlists": [],
+  "playlists": [
+    {
+      "covers": [
+        1,
+        11,
+        6
+      ],
+      "followed": false,
+      "id": 1,
+      "name": "שירים לדרך הביתה",
+      "revision": 0,
+      "shared": false,
+      "songs": 7
+    }
+  ],
   "preferences": {
     "bufferMs": 500,
     "carriesTheQueueOver": true,

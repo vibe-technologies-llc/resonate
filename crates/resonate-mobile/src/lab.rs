@@ -2,7 +2,7 @@ use std::{
     collections::BTreeMap,
     path::PathBuf,
     sync::Arc,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use resonate_core::{Frames, MediaLocation, Resumable, Resumption, SourceId, TrackId, ZoneId};
@@ -10,7 +10,7 @@ use resonate_engine::{Command, EngineConfig, Player, SinkId};
 use resonate_lab::{Party, Reaction, Saying, Scene, SceneName, SongId, Unplugged, speakers};
 
 use crate::{
-    Documents, Error, LabScene, MobilePlayer, Result,
+    Documents, Error, LabScene, MobilePlayer, Result, StoreOp,
     documents::{DOCUMENT_REFUSED, location},
     launch::Launch,
     offering::Offered,
@@ -24,6 +24,7 @@ use crate::{
 const LAB_SCHEME: &str = "content";
 const LAB_AUTHORITY: &str = "//resonate.lab";
 const IN_MEMORY: &str = ":memory:";
+const OTHER_DEVICE: i32 = 7;
 
 pub(crate) fn scenes() -> Vec<LabScene> {
     SceneName::ALL
@@ -156,7 +157,89 @@ fn resumed(player: &MobilePlayer, scene: &Scene, indexed: &BTreeMap<SongId, u64>
     }))
 }
 
+fn unix_seconds(at: SystemTime) -> i64 {
+    at.duration_since(UNIX_EPOCH).map_or(0, |since| {
+        i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+    })
+}
+
+fn milliseconds_of(length: Duration) -> u64 {
+    u64::try_from(length.as_millis()).unwrap_or(u64::MAX)
+}
+
+fn made_the_playlists(
+    player: &MobilePlayer,
+    scene: &Scene,
+    indexed: &BTreeMap<SongId, u64>,
+) -> Result<()> {
+    for playlist in &scene.playlists {
+        let songs = playlist
+            .songs
+            .iter()
+            .filter_map(|song| indexed.get(song).copied())
+            .collect();
+
+        player.make_playlist(playlist.name.clone(), songs)?;
+    }
+    Ok(())
+}
+
+fn heard_before(
+    player: &MobilePlayer,
+    scene: &Scene,
+    indexed: &BTreeMap<SongId, u64>,
+    moment: SystemTime,
+) -> Result<()> {
+    for listen in &scene.listens {
+        let Some(&track) = indexed.get(&listen.song) else {
+            continue;
+        };
+        let heard_ms = player.catalog.track(track)?.duration_ms;
+        let began = unix_seconds(moment - listen.before);
+
+        player
+            .catalog
+            .0
+            .lock()
+            .execute(
+                "INSERT INTO listens (track, began, heard_ms, counted) VALUES (?1, ?2, ?3, 1)",
+                (track.cast_signed(), began, heard_ms.cast_signed()),
+            )
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+    }
+    Ok(())
+}
+
+fn marked(player: &MobilePlayer, scene: &Scene, indexed: &BTreeMap<SongId, u64>) -> Result<()> {
+    let Some(&current) = scene.playing().and_then(|song| indexed.get(&song.id)) else {
+        return Ok(());
+    };
+
+    for bookmark in &scene.bookmarks {
+        let kept = player.add_bookmark(current, milliseconds_of(bookmark.at))?;
+
+        if let (Some(kept), Some(name)) = (kept, &bookmark.name) {
+            player.rename_bookmark(kept.id, Some(name.clone()))?;
+        }
+    }
+    if !scene.speed.is_normal() {
+        player.set_speed(scene.speed.rate())?;
+    }
+    if let Some(passage) = scene.looped {
+        player.set_loop_start(Some(milliseconds_of(passage.from)))?;
+
+        if let Some(to) = passage.to {
+            player.set_loop_end(Some(milliseconds_of(to)))?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
+    staged_at(asked, folder, SystemTime::now())
+}
+
+fn staged_at(asked: &str, folder: &str, moment: SystemTime) -> Result<Arc<MobilePlayer>> {
     let name: SceneName = asked.parse().map_err(|_| Error::NoSuchScene {
         asked: asked.to_owned(),
     })?;
@@ -203,13 +286,9 @@ pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
         indexed.insert(placed.id, track.id);
     }
 
-    let stamped = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
-        });
-
-    player.catalog.stamp_added_at(stamped)?;
+    player
+        .catalog
+        .stamp_added_at(unix_seconds(SystemTime::now()))?;
     files.vanish();
     player.configure_online(false);
 
@@ -219,6 +298,13 @@ pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
             player.play()?;
         }
     }
+    if let Some(name) = &scene.second_zone {
+        Arc::clone(&player).add_zone(name.clone(), OTHER_DEVICE, String::new())?;
+    }
+    made_the_playlists(&player, &scene, &indexed)?;
+    heard_before(&player, &scene, &indexed, moment)?;
+    marked(&player, &scene, &indexed)?;
+
     if let Some(party) = &scene.party {
         *player.together.staged.lock() = Some(listening_party(&scene, party));
     }
@@ -237,6 +323,7 @@ mod tests {
 
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use resonate_core::Calendar;
+    use resonate_lab::{LAB_DAY, LAB_MOMENT};
     use serde_json::{Map, Value, json};
 
     use super::*;
@@ -253,7 +340,6 @@ mod tests {
             LibraryBreakdown, LibraryShare, LibraryStatistics, ListenedOnDay, ListenedTo,
             ListeningDetail, SearchSong, TrackFilter, TrackOrder,
         },
-        history::tests::heard_here,
         lab_scenes,
         looping::LoopedPassage,
         lyrics::{LyricDetail, LyricSheet},
@@ -279,7 +365,6 @@ mod tests {
     const SHOWN_PRESET: usize = 8;
     const DRAWN_POINTS: u32 = 256;
     const DRAWN_STEPS_A_DECIBEL: f64 = 100.0;
-    const OTHER_DEVICE: i32 = 7;
     const LISTED_A_PAGE_AT_A_TIME: u32 = 200;
     const HOME_SHELVED: u32 = 12;
     const MOST_LISTENED_SHOWN: u32 = 5;
@@ -288,12 +373,6 @@ mod tests {
     const JUMP_BACK_SONGS_READ: u32 = 100;
     const JUMP_BACK_ALBUMS_KEPT: usize = 8;
     const COMPLETIONS_SHOWN: usize = 5;
-    const LAB_DAY: &str = "2026-06-15";
-    const LAB_MOMENT_SECONDS: u64 = 1_781_524_800;
-    const LISTENS_ON_EACH_DAY_BACK: [u64; 14] = [4, 2, 0, 5, 3, 1, 6, 2, 1, 0, 3, 2, 0, 1];
-    const SONGS_HEARD_OF_AN_ALBUM: usize = 3;
-    const HOUR_SECONDS: u64 = 3_600;
-    const DAY_SECONDS: u64 = 24 * HOUR_SECONDS;
     const EXPORTED_TO: &str = "../../android/app/src/test/resources/lab";
     const EXPORT_WRITTEN_WHEN: &str = "RESONATE_LAB_EXPORT";
     const WRITTEN: &str = "write";
@@ -314,8 +393,12 @@ mod tests {
 
     fn staged_for_a_test(name: SceneName) -> Stage {
         let folder = env::temp_dir().join(format!("resonate-mobile-lab-{}-{name}", process::id()));
-        let player = staged(name.as_str(), &folder.to_string_lossy())
-            .unwrap_or_else(|error| panic!("the {name} scene was not staged: {error}"));
+        let player = staged_at(
+            name.as_str(),
+            &folder.to_string_lossy(),
+            UNIX_EPOCH + LAB_MOMENT,
+        )
+        .unwrap_or_else(|error| panic!("the {name} scene was not staged: {error}"));
 
         Stage {
             folder,
@@ -358,6 +441,13 @@ mod tests {
             if matches!(playing.song.body, resonate_lab::Body::Vanishes) {
                 return self.settled(|snapshot| snapshot.failure.is_some());
             }
+
+            let looped = self.scene.looped.map(|passage| LoopedPassage {
+                start_ms: milliseconds_of(passage.from),
+                end_ms: passage.to.map(milliseconds_of),
+            });
+            let speed = self.scene.speed;
+
             self.settled(|snapshot| {
                 snapshot.transport == transport
                     && snapshot.queue_index as usize == queue.row
@@ -367,6 +457,13 @@ mod tests {
                         .as_ref()
                         .is_some_and(|current| current.title == playing.song.title)
                     && (!queue.playing || snapshot.signal_path.is_some())
+                    && snapshot.looped == looped
+                    && snapshot.speed_heard == speed.rate()
+                    && (speed.is_normal()
+                        || snapshot
+                            .signal_path
+                            .as_ref()
+                            .is_some_and(|path| path.stages.contains(&SignalStage::Speed)))
             })
         }
 
@@ -506,6 +603,40 @@ mod tests {
 
         assert_eq!(stage.at_rest().failure, Some(told));
         assert_eq!(stage.player.snapshot().expect("a snapshot").failure, None);
+    }
+
+    #[test]
+    fn a_phone_opening_a_scene_holds_what_the_scene_keeps_as_heard_of_late() {
+        let folder = env::temp_dir().join(format!("resonate-mobile-lab-{}-kept", process::id()));
+
+        for name in SceneName::ALL {
+            let scene = name.scene();
+            let player = staged(name.as_str(), &folder.to_string_lossy()).expect("a staged scene");
+
+            let playlists: Vec<(String, u64)> = player
+                .playlists()
+                .expect("the playlists")
+                .into_iter()
+                .map(|playlist| (playlist.name, playlist.songs))
+                .collect();
+            let kept: Vec<(String, u64)> = scene
+                .playlists
+                .iter()
+                .map(|playlist| (playlist.name.clone(), playlist.songs.len() as u64))
+                .collect();
+            let heard = player.statistics(30).expect("the statistics").plays;
+            let zones = player.zones().len();
+
+            assert_eq!(playlists, kept, "{name}");
+            assert_eq!(heard, scene.listens.len() as u64, "{name}");
+            assert_eq!(
+                zones,
+                1 + usize::from(scene.second_zone.is_some()),
+                "{name}"
+            );
+        }
+
+        let _ = fs::remove_dir_all(folder);
     }
 
     #[test]
@@ -811,18 +942,12 @@ mod tests {
     }
 
     fn collection_pages(
-        name: SceneName,
+        scene: &Scene,
         player: &MobilePlayer,
-        albums: &[AlbumHit],
         artists: &[ArtistHit],
         queued: &[Track],
     ) -> Option<CollectionPages> {
-        let playlist_name = match name {
-            SceneName::HebrewRtl => "שירים לדרך הביתה",
-            SceneName::LongTitles => "Songs for Everyone Who Missed the Last Train Home",
-            SceneName::HugeLibrary => "Harbour Lights",
-            _ => return None,
-        };
+        let kept = scene.playlists.first()?;
         let first = queued.first().expect("a queued song");
         let album_key = player
             .catalog
@@ -838,28 +963,13 @@ mod tests {
             .find(|artist| artist.name == first.artist)
             .expect("the queued artist")
             .clone();
-        let songs = queued
-            .iter()
-            .take(5)
-            .map(|track| track.id)
-            .chain(
-                albums
-                    .iter()
-                    .filter(|other| other.key != album.key && other.artwork_track != 0)
-                    .take(3)
-                    .map(|other| other.artwork_track),
-            )
-            .collect();
-
-        let id = player
-            .make_playlist(playlist_name.to_owned(), songs)
-            .expect("a playlist made from the scene's songs");
         let playlist = player
             .playlists()
             .expect("the playlists")
             .into_iter()
-            .find(|playlist| playlist.id == id)
-            .expect("the staged playlist");
+            .find(|playlist| playlist.name == kept.name)
+            .expect("the scene's playlist");
+
         Some(CollectionPages {
             album_tracks: player
                 .album_tracks(album.key.clone())
@@ -871,105 +981,12 @@ mod tests {
                 .artist_tracks(artist.name.clone())
                 .expect("the artist's tracks"),
             playlist_tracks: player
-                .playlist_tracks(id, 0, EXPORTED_PAGE)
+                .playlist_tracks(playlist.id, 0, EXPORTED_PAGE)
                 .expect("the playlist tracks"),
             album,
             artist,
             playlist,
         })
-    }
-
-    struct Furnishing {
-        other_zone: &'static str,
-        speed: Option<f64>,
-        looped: Option<(u64, Option<u64>)>,
-        bookmarks: &'static [(u64, Option<&'static str>)],
-    }
-
-    const fn furnishing(name: SceneName) -> Option<Furnishing> {
-        match name {
-            SceneName::PlayingWithLyrics => Some(Furnishing {
-                other_zone: "Kitchen",
-                speed: Some(1.25),
-                looped: Some((58_000, Some(79_000))),
-                bookmarks: &[
-                    (21_000, Some("Where the second voice comes in")),
-                    (96_000, None),
-                ],
-            }),
-            SceneName::HebrewRtl => Some(Furnishing {
-                other_zone: "מטבח",
-                speed: None,
-                looped: Some((20_000, None)),
-                bookmarks: &[(12_000, Some("הפזמון")), (48_000, None)],
-            }),
-            SceneName::LongTitles => Some(Furnishing {
-                other_zone: "The Speaker in the Back Room by the Window",
-                speed: None,
-                looped: None,
-                bookmarks: &[(
-                    33_000,
-                    Some("The part where everyone in the carriage starts to sing along"),
-                )],
-            }),
-            _ => None,
-        }
-    }
-
-    impl Stage {
-        fn furnished(&self, rested: Snapshot) -> Snapshot {
-            let (Some(furnishing), Some(current)) =
-                (furnishing(self.scene.name), rested.current.as_ref())
-            else {
-                return rested;
-            };
-
-            Arc::clone(&self.player)
-                .add_zone(
-                    furnishing.other_zone.to_owned(),
-                    OTHER_DEVICE,
-                    String::new(),
-                )
-                .expect("a second zone");
-
-            for (at_ms, name) in furnishing.bookmarks {
-                let bookmark = self
-                    .player
-                    .catalog
-                    .add_bookmark(current.id, *at_ms)
-                    .expect("a bookmark kept")
-                    .expect("the queued song is a document");
-
-                if let Some(name) = name {
-                    self.player
-                        .rename_bookmark(bookmark.id, Some((*name).to_owned()))
-                        .expect("a bookmark named");
-                }
-            }
-
-            if let Some(speed) = furnishing.speed {
-                self.player.set_speed(speed).expect("a speed");
-            }
-            if let Some((start, end)) = furnishing.looped {
-                self.player.set_loop_start(Some(start)).expect("a start");
-                if end.is_some() {
-                    self.player.set_loop_end(end).expect("an end");
-                }
-            }
-
-            let looped = furnishing
-                .looped
-                .map(|(start_ms, end_ms)| LoopedPassage { start_ms, end_ms });
-            let speed = furnishing.speed.unwrap_or(rested.speed);
-
-            self.settled(|snapshot| {
-                snapshot.looped == looped
-                    && snapshot.speed_heard == speed
-                    && snapshot.signal_path.as_ref().is_some_and(|path| {
-                        furnishing.speed.is_none() || path.stages.contains(&SignalStage::Speed)
-                    })
-            })
-        }
     }
 
     fn zone_exported(zone: &PlayerZone) -> Value {
@@ -1041,44 +1058,6 @@ mod tests {
                 "path": path.route.path.map(|way| format!("{way:?}")),
             },
         })
-    }
-
-    fn listened_up_to_the_lab_day(name: SceneName, player: &MobilePlayer, albums: &[AlbumHit]) {
-        if !matches!(
-            name,
-            SceneName::HebrewRtl | SceneName::LongTitles | SceneName::HugeLibrary
-        ) {
-            return;
-        }
-
-        let shelved: Vec<Vec<Track>> = albums
-            .iter()
-            .take(JUMP_BACK_ALBUMS_KEPT)
-            .map(|album| {
-                player
-                    .album_tracks(album.key.clone())
-                    .expect("the album tracks")
-            })
-            .collect();
-        let songs: Vec<&Track> = (0..SONGS_HEARD_OF_AN_ALBUM)
-            .flat_map(|at| shelved.iter().filter_map(move |album| album.get(at)))
-            .collect();
-        let moments = (0u64..)
-            .zip(LISTENS_ON_EACH_DAY_BACK)
-            .flat_map(|(days_back, listens)| {
-                (1..=listens).map(move |hours_back| {
-                    LAB_MOMENT_SECONDS - days_back * DAY_SECONDS - hours_back * HOUR_SECONDS
-                })
-            });
-
-        for (began, song) in moments.zip(songs.into_iter().cycle()) {
-            heard_here(
-                player,
-                song.id.cast_signed(),
-                began.cast_signed(),
-                song.duration_ms.cast_signed(),
-            );
-        }
     }
 
     fn mix_exported(list: &SuggestedList) -> Value {
@@ -1276,10 +1255,7 @@ mod tests {
         let statistics = player.statistics(0).expect("the statistics");
         let breakdown = player.library_breakdown().expect("the breakdown");
         let suggestions = player
-            .suggested_lists_at(
-                &Calendar::utc(),
-                UNIX_EPOCH + Duration::from_secs(LAB_MOMENT_SECONDS),
-            )
+            .suggested_lists_at(&Calendar::utc(), UNIX_EPOCH + LAB_MOMENT)
             .expect("the suggested lists");
         let largest = player
             .largest_songs(None, LARGEST_EXPORTED)
@@ -1475,8 +1451,6 @@ mod tests {
         let playlists = stage.player.playlists().expect("the playlists");
         let favourites = library.iter().filter(|track| track.favourite).count();
 
-        listened_up_to_the_lab_day(name, &stage.player, &albums);
-
         let heard_lately = stage
             .player
             .filtered_tracks(
@@ -1500,10 +1474,7 @@ mod tests {
             .collect();
         let mixes: Vec<SuggestedList> = stage
             .player
-            .suggested_lists_at(
-                &Calendar::utc(),
-                UNIX_EPOCH + Duration::from_secs(LAB_MOMENT_SECONDS),
-            )
+            .suggested_lists_at(&Calendar::utc(), UNIX_EPOCH + LAB_MOMENT)
             .expect("the suggested lists")
             .into_iter()
             .filter(|list| {
@@ -1544,10 +1515,9 @@ mod tests {
         });
         let queued = stage.player.queue().expect("the queue");
 
-        let pages = collection_pages(name, &stage.player, &albums, &artists, &queued);
-        let rested = stage.at_rest();
-        let failure = rested.failure.clone();
-        let heard = stage.furnished(rested);
+        let pages = collection_pages(&stage.scene, &stage.player, &artists, &queued);
+        let heard = stage.at_rest();
+        let failure = heard.failure.clone();
         let zones = stage.player.zones();
 
         let bookmarks = heard

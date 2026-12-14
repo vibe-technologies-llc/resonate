@@ -201,3 +201,21 @@ pub(crate) const MORNING_SONG: &str = "\
 pub(crate) const PARTY_PEOPLE: [&str; 4] = ["Noa", "Ade", "Robin", "Kai"];
 
 pub(crate) const PARTY_SAID: [&str; 2] = ["Welcome in, everyone!", "This one's a favourite"];
+
+pub(crate) const HARBOUR_PLAYLIST: &str = "Harbour Lights";
+
+pub(crate) const LONG_PLAYLIST: &str = "Songs for Everyone Who Missed the Last Train Home";
+
+pub(crate) const HEBREW_PLAYLIST: &str = "שירים לדרך הביתה";
+
+pub(crate) const KITCHEN_ZONE: &str = "Kitchen";
+
+pub(crate) const LONG_ZONE: &str = "The Speaker in the Back Room by the Window";
+
+pub(crate) const HEBREW_ZONE: &str = "מטבח";
+
+pub(crate) const SECOND_VOICE_MARK: &str = "Where the second voice comes in";
+
+pub(crate) const LONG_MARK: &str = "The part where everyone in the carriage starts to sing along";
+
+pub(crate) const HEBREW_MARK: &str = "הפזמון";

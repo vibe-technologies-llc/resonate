@@ -1,6 +1,6 @@
 use std::{fmt, path::PathBuf, str::FromStr, time::Duration};
 
-use resonate_core::SampleRate;
+use resonate_core::{SampleRate, Speed};
 use resonate_words::Language;
 
 use crate::{Error, Result, scenes};
@@ -191,6 +191,30 @@ impl Party {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Playlist {
+    pub name: String,
+    pub songs: Vec<SongId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Listen {
+    pub song: SongId,
+    pub before: Duration,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Bookmark {
+    pub at: Duration,
+    pub name: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Passage {
+    pub from: Duration,
+    pub to: Option<Duration>,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Placed<'a> {
     pub id: SongId,
@@ -220,6 +244,10 @@ impl Placed<'_> {
 
 pub const FILE_EXTENSION: &str = "wav";
 
+pub const LAB_DAY: &str = "2026-06-15";
+
+pub const LAB_MOMENT: Duration = Duration::from_secs(1_781_524_800);
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scene {
     pub name: SceneName,
@@ -228,6 +256,12 @@ pub struct Scene {
     pub albums: Vec<Album>,
     pub queue: Option<Queue>,
     pub party: Option<Party>,
+    pub playlists: Vec<Playlist>,
+    pub listens: Vec<Listen>,
+    pub second_zone: Option<String>,
+    pub bookmarks: Vec<Bookmark>,
+    pub looped: Option<Passage>,
+    pub speed: Speed,
 }
 
 impl Scene {
@@ -333,6 +367,39 @@ mod tests {
                 for line in &party.chat {
                     assert!(line.from < party.people.len(), "{name}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn what_a_scene_keeps_is_of_songs_it_holds_and_of_moments_in_the_one_playing() {
+        for name in SceneName::ALL {
+            let scene = name.scene();
+            let length = scene.playing().map(|placed| placed.song.length);
+            let within = |at: Duration| length.is_some_and(|length| at < length);
+
+            for playlist in &scene.playlists {
+                assert!(
+                    !playlist.name.is_empty() && !playlist.songs.is_empty(),
+                    "{name}"
+                );
+                for song in &playlist.songs {
+                    assert!(scene.placed(*song).is_some(), "{name}");
+                }
+            }
+            for listen in &scene.listens {
+                assert!(scene.placed(listen.song).is_some(), "{name}");
+                assert!(!listen.before.is_zero(), "{name}");
+            }
+            for bookmark in &scene.bookmarks {
+                assert!(within(bookmark.at), "{name}");
+            }
+            if let Some(passage) = scene.looped {
+                assert!(within(passage.from), "{name}");
+                assert!(
+                    passage.to.is_none_or(|to| to > passage.from && within(to)),
+                    "{name}"
+                );
             }
         }
     }

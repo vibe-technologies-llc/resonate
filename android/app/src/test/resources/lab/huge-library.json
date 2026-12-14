@@ -7488,7 +7488,22 @@
   },
   "online": true,
   "party": null,
-  "playlists": [],
+  "playlists": [
+    {
+      "covers": [
+        1,
+        491,
+        2171,
+        2571
+      ],
+      "followed": false,
+      "id": 1,
+      "name": "Harbour Lights",
+      "revision": 0,
+      "shared": false,
+      "songs": 8
+    }
+  ],
   "preferences": {
     "bufferMs": 500,
     "carriesTheQueueOver": true,

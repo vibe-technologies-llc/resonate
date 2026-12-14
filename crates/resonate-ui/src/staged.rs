@@ -3,20 +3,20 @@ use std::{
     env,
     path::{Path, PathBuf},
     sync::{Arc, atomic::AtomicBool},
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use gpui::App;
 use resonate_core::{
-    Frames, Gate, HeadYaw, MediaLocation, PlaylistId, Resumable, Resumption, SourceId,
+    Frames, Gate, HeadYaw, MediaLocation, PlaylistId, Recording, Resumable, Resumption, SourceId,
     SpeakerAngle, SpeakerElevation, ZoneId, ZoneName,
 };
 use resonate_engine::{
-    Command, EngineConfig, Opening, Opens, Player, SinkId, SinkInfo, Sources, Zones,
+    Command, EngineConfig, LoopEdit, Opening, Opens, Player, SinkId, SinkInfo, Sources, Zones,
 };
 use resonate_eq::Corrected;
-use resonate_lab::{Files, Party, Reaction, Saying, Scene, SceneName, Unplugged, speakers};
-use resonate_library::{Fingerprinters, Library, Reference};
+use resonate_lab::{Files, Party, Reaction, Saying, Scene, SceneName, SongId, Unplugged, speakers};
+use resonate_library::{Cut, Fingerprinters, HeardElsewhere, Library, ListeningService, Reference};
 use resonate_listen::{Listener, Listening, Recognisers};
 use resonate_lyrics::Lyricists;
 use resonate_providers::Providers;
@@ -403,8 +403,88 @@ fn catalogued(name: SceneName, scene: &Scene) -> Result<(Arc<Library>, Arc<Files
                 source: Box::new(source),
             })?;
     }
+    kept_in(&library, scene, &root, SystemTime::now()).map_err(|source| Error::SceneCatalog {
+        scene: name,
+        source: Box::new(source),
+    })?;
     files.vanish();
     Ok((library, files))
+}
+
+fn kept_in(
+    library: &Library,
+    scene: &Scene,
+    root: &Path,
+    now: SystemTime,
+) -> resonate_library::Result<()> {
+    let at = |song: SongId| {
+        scene
+            .placed(song)
+            .map(|placed| MediaLocation::local(root.join(placed.file())))
+    };
+
+    for playlist in &scene.playlists {
+        let songs: Vec<Cut> = playlist
+            .songs
+            .iter()
+            .filter_map(|song| at(*song))
+            .map(Cut::whole)
+            .collect();
+        let kept = library.create_playlist(&playlist.name)?;
+
+        library.add_to_playlist(kept, &songs)?;
+    }
+
+    let heard: Vec<HeardElsewhere> = scene
+        .listens
+        .iter()
+        .filter_map(|listen| {
+            let placed = scene.placed(listen.song)?;
+
+            Some(HeardElsewhere {
+                at: now - listen.before,
+                recording: Recording {
+                    mbid: None,
+                    title: placed.song.title.clone(),
+                    artist: placed.song.artist.clone(),
+                    album: placed.album.title.clone(),
+                    length: Some(placed.song.length),
+                },
+            })
+        })
+        .collect();
+
+    library.bring_in(ListeningService::ListenBrainz, &heard)?;
+
+    let Some(playing) = scene.playing() else {
+        return Ok(());
+    };
+    let Some(current) = library.track_at(&root.join(playing.file()), None)? else {
+        return Ok(());
+    };
+
+    for bookmark in &scene.bookmarks {
+        library.add_bookmark(current.id, bookmark.at, bookmark.name.as_deref())?;
+    }
+    Ok(())
+}
+
+fn steering(scene: &Scene) -> Vec<Command> {
+    let Some(playing) = scene.playing() else {
+        return Vec::new();
+    };
+    let frame = |at| Frames::from_duration(at, playing.album.sound.rate);
+
+    let speed = (!scene.speed.is_normal()).then_some(Command::SetSpeed(scene.speed));
+    let start = scene
+        .looped
+        .map(|passage| Command::Loop(LoopEdit::StartAt(frame(passage.from))));
+    let end = scene
+        .looped
+        .and_then(|passage| passage.to)
+        .map(|to| Command::Loop(LoopEdit::EndAt(frame(to))));
+
+    speed.into_iter().chain(start).chain(end).collect()
 }
 
 fn resumed(scene: &Scene, root: &Path) -> Option<(Resumption, bool)> {
@@ -445,6 +525,13 @@ pub fn stage(name: SceneName, cx: &mut App) -> Result<Staged> {
         sources,
     );
     let player = zones.first().player;
+
+    if let Some(second) = scene.second_zone.as_deref().and_then(ZoneName::given) {
+        let added = zones.add()?;
+
+        zones.rename(added.id, second)?;
+    }
+
     let together = scene
         .party
         .as_ref()
@@ -486,18 +573,25 @@ pub fn stage(name: SceneName, cx: &mut App) -> Result<Staged> {
                 .settle(Command::Play)?
                 .wait_for(STAGE_SETTLES_WITHIN)?;
         }
+        for command in steering(&scene) {
+            player.settle(command)?.wait_for(STAGE_SETTLES_WITHIN)?;
+        }
     }
     Ok(Staged { scene, files })
 }
 
 #[cfg(test)]
 mod tests {
+    use std::{sync::Arc, time::Duration};
+
     use gpui::{App, TestAppContext};
-    use resonate_engine::PlaybackState;
+    use resonate_core::Frames;
+    use resonate_engine::{Loop, PlaybackState};
     use resonate_lab::{Online, SceneName};
+    use resonate_library::{Direction, PlaylistOrder, Window};
     use resonate_words::Language;
 
-    use crate::{Pane, ResonateApp, RootView, driven::Driven, views::kit, words};
+    use crate::{Pane, ResonateApp, RootView, driven::Driven, lab_root, views::kit, words};
 
     fn heard_now(root: &RootView, cx: &App) -> Option<(String, PlaybackState)> {
         let player = root.player.read(cx);
@@ -617,6 +711,78 @@ mod tests {
         );
 
         driven.until_said(|heard| heard == words::toast::could_not_open());
+    }
+
+    #[gpui::test]
+    fn a_scene_holds_its_playlists_and_what_it_heard_of_late(cx: &mut TestAppContext) {
+        let (mut driven, staged) = Driven::staged(cx, SceneName::HugeLibrary);
+        let scene = staged.scene();
+        let library = driven.read(|_, cx| Arc::clone(&cx.global::<ResonateApp>().library));
+
+        let kept: Vec<(String, usize)> = library
+            .playlists(PlaylistOrder::Name, Direction::Ascending, None)
+            .expect("the playlists")
+            .into_iter()
+            .map(|playlist| (playlist.name, playlist.entries as usize))
+            .collect();
+        let held: Vec<(String, usize)> = scene
+            .playlists
+            .iter()
+            .map(|playlist| (playlist.name.clone(), playlist.songs.len()))
+            .collect();
+        let heard = library.statistics(Window::Month).expect("the statistics");
+
+        assert!(!held.is_empty());
+        assert_eq!(kept, held);
+        assert_eq!(heard.plays, scene.listens.len() as u64);
+    }
+
+    #[gpui::test]
+    fn a_scene_holds_its_second_zone_its_places_its_loop_and_its_speed(cx: &mut TestAppContext) {
+        let (mut driven, staged) = Driven::staged(cx, SceneName::PlayingWithLyrics);
+        let scene = staged.scene();
+        let playing = scene.playing().expect("a song playing");
+        let rate = playing.album.sound.rate;
+
+        let looped = scene.looped.map(|passage| Loop {
+            a: Frames::from_duration(passage.from, rate),
+            b: passage.to.map(|to| Frames::from_duration(to, rate)),
+        });
+
+        until_heard(&mut driven, &playing.song.title, PlaybackState::Playing);
+        driven.until(|root, cx| {
+            let state = root.player.read(cx).state();
+
+            state.current.as_ref().and_then(|current| current.looped) == looped
+                && state.speed.heard == scene.speed
+        });
+
+        let (zones, library) = driven.read(|_, cx| {
+            let app = cx.global::<ResonateApp>();
+
+            (app.zones.listed(), Arc::clone(&app.library))
+        });
+        let current = library
+            .track_at(&lab_root(scene.name).join(playing.file()), None)
+            .expect("the catalog read")
+            .expect("the song playing");
+
+        let places: Vec<(Duration, Option<String>)> = library
+            .bookmarks_of(current.id)
+            .expect("the bookmarks")
+            .into_iter()
+            .map(|bookmark| (bookmark.at, bookmark.name))
+            .collect();
+        let kept: Vec<(Duration, Option<String>)> = scene
+            .bookmarks
+            .iter()
+            .map(|bookmark| (bookmark.at, bookmark.name.clone()))
+            .collect();
+
+        assert_eq!(zones.len(), 2);
+        assert_eq!(Some(zones[1].name.as_str()), scene.second_zone.as_deref());
+        assert!(!kept.is_empty());
+        assert_eq!(places, kept);
     }
 
     #[gpui::test]

@@ -1,15 +1,17 @@
 use std::time::Duration;
 
+use resonate_core::{Speed, folded_letters};
 use resonate_words::Language;
 
 use crate::{
-    Album, Body, Cover, Line, Online, Party, Person, Queue, Reaction, Saying, Scene, SceneName,
-    Song, SongId, Sound,
+    Album, Body, Bookmark, Cover, Line, Listen, Online, Party, Passage, Person, Playlist, Queue,
+    Reaction, Saying, Scene, SceneName, Song, SongId, Sound,
     names::{
-        BANDS, EVERY_LAMP_YOU_LIT, FAMILY, GENRES, GIVEN, HEBREW_ALBUMS, HEBREW_ARTISTS,
-        HEBREW_TITLES, LANTERNS, LONG_ALBUM, LONG_ARTIST, LONG_SECOND_ALBUM, LONG_SECOND_ARTIST,
-        LONG_SECOND_TITLES, LONG_TITLES, MORNING_SONG, PARTY_PEOPLE, PARTY_SAID, QUALITIES,
-        SMALL_HOURS, THINGS,
+        BANDS, EVERY_LAMP_YOU_LIT, FAMILY, GENRES, GIVEN, HARBOUR_PLAYLIST, HEBREW_ALBUMS,
+        HEBREW_ARTISTS, HEBREW_MARK, HEBREW_PLAYLIST, HEBREW_TITLES, HEBREW_ZONE, KITCHEN_ZONE,
+        LANTERNS, LONG_ALBUM, LONG_ARTIST, LONG_MARK, LONG_PLAYLIST, LONG_SECOND_ALBUM,
+        LONG_SECOND_ARTIST, LONG_SECOND_TITLES, LONG_TITLES, LONG_ZONE, MORNING_SONG, PARTY_PEOPLE,
+        PARTY_SAID, QUALITIES, SECOND_VOICE_MARK, SMALL_HOURS, THINGS,
     },
 };
 
@@ -22,6 +24,14 @@ const SONG_SECONDS_SPREAD: u64 = 210;
 const FIRST_YEAR: u16 = 1968;
 const YEARS_SPREAD: u64 = 57;
 const SONGS_IN_A_SMALL_ALBUM: usize = 8;
+const QUEUED_IN_A_PLAYLIST: usize = 5;
+const OTHER_ALBUMS_IN_A_PLAYLIST: usize = 3;
+const ALBUMS_HEARD_LATELY: usize = 8;
+const SONGS_HEARD_OF_AN_ALBUM: usize = 3;
+const LISTENS_ON_EACH_DAY_BACK: [u64; 14] = [4, 2, 0, 5, 3, 1, 6, 2, 1, 0, 3, 2, 0, 1];
+const AN_HOUR: Duration = Duration::from_secs(60 * 60);
+const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const FASTER_THAN_NORMAL: Speed = Speed::clamped(125);
 
 pub(crate) fn built(name: SceneName) -> Scene {
     match name {
@@ -147,6 +157,83 @@ fn english(name: SceneName, albums: Vec<Album>, queue: Option<Queue>) -> Scene {
         albums,
         queue,
         party: None,
+        playlists: Vec::new(),
+        listens: Vec::new(),
+        second_zone: None,
+        bookmarks: Vec::new(),
+        looped: None,
+        speed: Speed::NORMAL,
+    }
+}
+
+fn albums_as_shelved(albums: &[Album]) -> Vec<usize> {
+    let mut shelved: Vec<usize> = (0..albums.len()).collect();
+
+    shelved.sort_by_cached_key(|&at| {
+        let album = &albums[at];
+
+        (folded_letters(&album.title), folded_letters(&album.artist))
+    });
+    shelved
+}
+
+fn playlist_of(name: &str, scene: &Scene) -> Playlist {
+    let queued = scene.queue.as_ref().map_or(&[][..], |queue| &queue.rows);
+    let first = queued.first().map(|row| row.album);
+    let others = albums_as_shelved(&scene.albums)
+        .into_iter()
+        .filter(|&album| Some(album) != first)
+        .take(OTHER_ALBUMS_IN_A_PLAYLIST)
+        .map(|album| SongId { album, song: 0 });
+
+    Playlist {
+        name: name.to_owned(),
+        songs: queued
+            .iter()
+            .copied()
+            .take(QUEUED_IN_A_PLAYLIST)
+            .chain(others)
+            .collect(),
+    }
+}
+
+fn listens_of(albums: &[Album]) -> Vec<Listen> {
+    let shelved = albums_as_shelved(albums);
+    let songs: Vec<SongId> = (0..SONGS_HEARD_OF_AN_ALBUM)
+        .flat_map(|song| {
+            shelved
+                .iter()
+                .take(ALBUMS_HEARD_LATELY)
+                .filter(move |&&album| song < albums[album].songs.len())
+                .map(move |&album| SongId { album, song })
+        })
+        .collect();
+    let moments = (0u32..)
+        .zip(LISTENS_ON_EACH_DAY_BACK)
+        .flat_map(|(days_back, listens)| {
+            (1u32..)
+                .zip(0..listens)
+                .map(move |(hours, _)| A_DAY * days_back + AN_HOUR * hours)
+        });
+
+    moments
+        .zip(songs.into_iter().cycle())
+        .map(|(before, song)| Listen { song, before })
+        .collect()
+}
+
+fn heard_and_listed(name: &str, scene: Scene) -> Scene {
+    Scene {
+        playlists: vec![playlist_of(name, &scene)],
+        listens: listens_of(&scene.albums),
+        ..scene
+    }
+}
+
+fn bookmark(seconds: u64, name: Option<&str>) -> Bookmark {
+    Bookmark {
+        at: Duration::from_secs(seconds),
+        name: name.map(str::to_owned),
     }
 }
 
@@ -185,7 +272,10 @@ fn huge_library() -> Scene {
         false,
     );
 
-    english(SceneName::HugeLibrary, albums, queue)
+    heard_and_listed(
+        HARBOUR_PLAYLIST,
+        english(SceneName::HugeLibrary, albums, queue),
+    )
 }
 
 fn long_titles() -> Scene {
@@ -208,7 +298,13 @@ fn long_titles() -> Scene {
         true,
     );
 
-    english(SceneName::LongTitles, vec![first, second], queue)
+    let scene = english(SceneName::LongTitles, vec![first, second], queue);
+
+    Scene {
+        second_zone: Some(LONG_ZONE.to_owned()),
+        bookmarks: vec![bookmark(33, Some(LONG_MARK))],
+        ..heard_and_listed(LONG_PLAYLIST, scene)
+    }
 }
 
 fn hebrew_rtl() -> Scene {
@@ -231,9 +327,19 @@ fn hebrew_rtl() -> Scene {
         true,
     );
 
-    Scene {
+    let scene = Scene {
         language: Language::Hebrew,
         ..english(SceneName::HebrewRtl, albums, queue)
+    };
+
+    Scene {
+        second_zone: Some(HEBREW_ZONE.to_owned()),
+        bookmarks: vec![bookmark(12, Some(HEBREW_MARK)), bookmark(48, None)],
+        looped: Some(Passage {
+            from: Duration::from_secs(20),
+            to: None,
+        }),
+        ..heard_and_listed(HEBREW_PLAYLIST, scene)
     }
 }
 
@@ -260,7 +366,16 @@ fn playing_with_lyrics() -> Scene {
         true,
     );
 
-    english(SceneName::PlayingWithLyrics, albums, queue)
+    Scene {
+        second_zone: Some(KITCHEN_ZONE.to_owned()),
+        bookmarks: vec![bookmark(21, Some(SECOND_VOICE_MARK)), bookmark(96, None)],
+        looped: Some(Passage {
+            from: Duration::from_secs(58),
+            to: Some(Duration::from_secs(79)),
+        }),
+        speed: FASTER_THAN_NORMAL,
+        ..english(SceneName::PlayingWithLyrics, albums, queue)
+    }
 }
 
 fn offline() -> Scene {
