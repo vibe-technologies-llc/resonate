@@ -504,7 +504,10 @@ and *Search online* open Search at its base (`Navigator.selectAtRoot`), the onli
 `SearchViewModel.search`.
 Home stays composed beside the selected root. A pushed page slides a sixth of the width and fades
 (300 ms), and the pop reverses it; the system's back swipe (`predictivePopTransitionSpec`) slides the leaving page wholly off, opaque, over the one beneath shifting a sixth of the width, since a fading or shrinking leaving page shows the page beneath through it; each page is a `Page`, a Scaffold with a large, medium or small
-flexible top bar that stays `surface` when content scrolls under it (no scrolled container colour). Above the navigation bar sit the banners and the mini-player, so they show
+flexible top bar that stays `surface` when content scrolls under it (no scrolled container colour). A title
+on a medium or large bar with no subtitle wraps to a second line rather than being cut, the bar growing
+to hold it (*Measure with a microphone* on a 360 dp phone); a small bar's and a subtitled one's stay on
+one line until the text is scaled up (`titleLinesAt`). Above the navigation bar sit the banners and the mini-player, so they show
 on every page. They overlay the pages in a transparent bottom-aligned column, so page content
 continues behind the mini-player's outer padding instead of ending at an opaque strip. The footer draws the page's `surface` behind itself, clear at its top and whole from 70 % of its height down (`GROUND_WHOLE_FROM`), so a row passing under the mini-player dissolves instead of showing as a cut sliver between it and the navigation bar. The measured
 banner and mini-player height supplies each `Page`'s bottom content inset and floating-action-button

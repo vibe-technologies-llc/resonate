@@ -51,8 +51,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Window
 
 ## Android
-- [S · 0.22.1] On a 360 dp phone the *Measure with a microphone* page's title is cut to *Measure
-  with a micropho…*
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked

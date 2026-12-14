@@ -57,6 +57,8 @@ enum class TitleSize {
 
 val LocalPageBottomPadding = compositionLocalOf { 0.dp }
 
+private const val TALL_BAR_TITLE_LINES = 2
+
 @Composable
 fun Page(
     title: String,
@@ -133,7 +135,10 @@ private fun PageBar(
     navigation: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    val titleLines = rememberTitleMaxLines()
+    val scaledLines = rememberTitleMaxLines()
+    val titleLines =
+        if (size == TitleSize.SMALL || subtitle != null) scaledLines
+        else maxOf(scaledLines, TALL_BAR_TITLE_LINES)
     val titleText: @Composable () -> Unit = {
         if (supplied) {
             SuppliedText(
@@ -152,7 +157,7 @@ private fun PageBar(
         }
     }
     val subtitleText: (@Composable () -> Unit)? =
-        subtitle?.let { { Text(it, maxLines = titleLines, overflow = TextOverflow.Ellipsis) } }
+        subtitle?.let { { Text(it, maxLines = scaledLines, overflow = TextOverflow.Ellipsis) } }
     val surface = MaterialTheme.colorScheme.surface
     val colors =
         TopAppBarDefaults.topAppBarColors(containerColor = surface, scrolledContainerColor = surface)
