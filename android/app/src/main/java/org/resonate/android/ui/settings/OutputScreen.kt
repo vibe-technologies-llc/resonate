@@ -77,8 +77,11 @@ import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.kilohertz
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.words
+
+private const val MIXER_RATE_HERTZ = 48_000u
 
 class OutputViewModel(resonate: Resonate) : ViewModel() {
     private val features = resonate.features
@@ -311,7 +314,11 @@ fun OutputPage(state: OutputState, presses: OutputPresses) {
                     icon = Icons.Rounded.Speed,
                     checked = state.followsSongRate,
                     onCheckedChange = presses::followSongRate,
-                    supporting = stringResource(R.string.output_follow_song_rate_note),
+                    supporting =
+                        stringResource(
+                            R.string.output_follow_song_rate_note,
+                            kilohertz(MIXER_RATE_HERTZ),
+                        ),
                     modifier = Modifier.testTag("follow-song-rate"),
                 )
             }

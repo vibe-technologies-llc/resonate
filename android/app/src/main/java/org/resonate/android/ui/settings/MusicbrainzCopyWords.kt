@@ -6,13 +6,14 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.MusicbrainzCopy
 import org.resonate.android.nativecore.MusicbrainzCopyStanding
+import org.resonate.android.ui.gigabytesReading
 
 const val MUSICBRAINZ_COPY_READ_EVERY_MS = 1_000L
+private const val MUSICBRAINZ_COPY_TAKES_GIGABYTES = "10"
 
 private const val DUMP_DATE_DIGITS = 8
 
@@ -28,7 +29,7 @@ fun musicbrainzCopyHeadline(words: Words, state: MusicbrainzCopyState): String =
         MusicbrainzCopyState.WAITING -> words.string(R.string.sync_musicbrainz_copy_waiting)
         MusicbrainzCopyState.RECEIVING -> words.string(R.string.musicbrainz_copy_receiving_now)
         MusicbrainzCopyState.HELD -> words.string(R.string.musicbrainz_copy_held_here)
-        MusicbrainzCopyState.NO_ROOM -> words.string(R.string.sync_musicbrainz_copy_no_room)
+        MusicbrainzCopyState.NO_ROOM -> musicbrainzCopyNoRoom(words)
     }
 
 fun musicbrainzCopyProgress(words: Words, copy: MusicbrainzCopy?): MusicbrainzCopyProgress? {
@@ -38,7 +39,12 @@ fun musicbrainzCopyProgress(words: Words, copy: MusicbrainzCopy?): MusicbrainzCo
     return MusicbrainzCopyProgress(
         fraction,
         percent,
-        words.string(R.string.musicbrainz_copy_progress, gigabytes(copy.received), gigabytes(copy.of), percent),
+        words.string(
+            R.string.musicbrainz_copy_progress,
+            gigabytes(copy.received),
+            gigabytesReading(words, gigabytes(copy.of)),
+            percent,
+        ),
     )
 }
 
@@ -65,7 +71,7 @@ fun musicbrainzCopyFacts(
         ),
         MusicbrainzCopyFact(
             words.string(R.string.musicbrainz_copy_size),
-            Bidi.leftToRight(words.string(R.string.musicbrainz_copy_size_value, gigabytes(copy.bytes))),
+            gigabytesReading(words, gigabytes(copy.bytes)),
         ),
         packet?.let {
             MusicbrainzCopyFact(
@@ -91,7 +97,8 @@ private fun appliedWhen(seconds: ULong, locale: Locale, zone: ZoneId): String =
 fun musicbrainzCopyEffect(words: Words, meteredAllowed: Boolean): String =
     words.string(
         if (meteredAllowed) R.string.musicbrainz_copy_effect_mobile
-        else R.string.musicbrainz_copy_effect_wifi
+        else R.string.musicbrainz_copy_effect_wifi,
+        gigabytesReading(words, MUSICBRAINZ_COPY_TAKES_GIGABYTES),
     )
 
 fun musicbrainzCopyRemovable(copy: MusicbrainzCopy?): Boolean =

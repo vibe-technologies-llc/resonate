@@ -11,6 +11,7 @@ import org.resonate.android.nativecore.PartySaying
 import org.resonate.android.nativecore.SharedPlaylist
 import org.resonate.android.nativecore.SharedPlaylistReach
 import org.resonate.android.nativecore.TogetherPerson
+import org.resonate.android.ui.millisecondsReading
 
 private const val NOT_HELD_NAMED_AT_MOST = 5
 
@@ -69,12 +70,18 @@ object TogetherWords {
             else following(words, party.following, party.streamedBy)
 
     fun roundTrip(words: Words, milliseconds: ULong): String =
-        words.string(R.string.together_round_trip, milliseconds.toLong())
+        words.string(
+            R.string.together_round_trip,
+            millisecondsReading(words, milliseconds.toString()),
+        )
 
     fun apart(words: Words, apart: PartyClockApart): String =
         words.string(
             if (apart.corrected) R.string.together_apart_corrected else R.string.together_apart,
-            String.format(java.util.Locale.ROOT, "%+.1f", apart.nanos / 1_000_000.0),
+            millisecondsReading(
+                words,
+                String.format(java.util.Locale.ROOT, "%+.1f", apart.nanos / 1_000_000.0),
+            ),
         )
 
     fun reactionDrawn(reaction: PartyReactionKind): String =

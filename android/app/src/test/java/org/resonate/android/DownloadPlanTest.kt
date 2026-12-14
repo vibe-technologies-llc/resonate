@@ -51,7 +51,7 @@ class DownloadPlanTest {
         assertEquals("Finding a…", DownloadPlan.summary(English, listOf(job(1, "a", DownloadState.FINDING))))
         assertEquals("Downloading a…", DownloadPlan.summary(English, listOf(job(1, "a", DownloadState.DOWNLOADING))))
         assertEquals(
-            "Downloaded a · 2 KiB",
+            "Downloaded a · ${Bidi.leftToRight("2 KiB")}",
             DownloadPlan.summary(English, listOf(job(1, "a", DownloadState.DONE, 2048uL))),
         )
         assertEquals(
@@ -62,6 +62,13 @@ class DownloadPlanTest {
             "Download cancelled",
             DownloadPlan.summary(English, listOf(job(1, "a", DownloadState.CANCELLED))),
         )
+    }
+
+    @Test
+    fun aHebrewDownloadKeepsItsSizeAndUnitTogether() {
+        val said = DownloadPlan.summary(Hebrew, listOf(job(1, "a", DownloadState.DONE, 2048uL)))
+
+        assertEquals("הורדה הושלמה: a · ${Bidi.leftToRight("2 KiB")}", said)
     }
 
     @Test

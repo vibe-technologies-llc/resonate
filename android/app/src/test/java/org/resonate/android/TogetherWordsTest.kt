@@ -132,11 +132,11 @@ class TogetherWordsTest {
     @Test
     fun theGapFromTheHostsClockIsSaidSignedToATenthAndWhetherItWasPutRight() {
         assertEquals(
-            "Your clock was -30.0 ms off the host's and is put right",
+            "Your clock was ${Bidi.leftToRight("-30.0 ms")} off the host's and is put right",
             TogetherWords.apart(English, PartyClockApart(-30_040_000L, true)),
         )
         assertEquals(
-            "Your clock is +1.3 ms off the host's",
+            "Your clock is ${Bidi.leftToRight("+1.3 ms")} off the host's",
             TogetherWords.apart(English, PartyClockApart(1_260_000L, false)),
         )
     }

@@ -71,7 +71,7 @@ class MusicbrainzCopyWordsTest {
 
         assertEquals(0.25f, progress?.fraction ?: -1f, 0.0001f)
         assertEquals(25, progress?.percent)
-        assertEquals("2.6 of 10.3 GB · 25%", progress?.line)
+        assertEquals("2.6 of ${Bidi.leftToRight("10.3 GB")} · 25%", progress?.line)
     }
 
     @Test
@@ -129,7 +129,7 @@ class MusicbrainzCopyWordsTest {
     @Test
     fun theSwitchSaysWhereACopyIsFetchedFromAndOverWhat() {
         assertEquals(
-            "Lookups are answered on this phone, with no internet. A copy takes about 10 GB here and is fetched only over Wi-Fi, from a desktop that keeps one.",
+            "Lookups are answered on this phone, with no internet. A copy takes about ${Bidi.leftToRight("10 GB")} here and is fetched only over Wi-Fi, from a desktop that keeps one.",
             musicbrainzCopyEffect(English, false),
         )
         assertTrue(musicbrainzCopyEffect(English, true).contains("mobile data"))

@@ -22,6 +22,9 @@
     <string name="unknown_artist">אמן לא ידוע</string>
     <string name="unit_bits">%1$d סיביות</string>
     <string name="unit_kilohertz">%1$s kHz</string>
+    <string name="unit_kilohertz_tenths">%1$.1f kHz</string>
+    <string name="unit_decibels_tenths">%1$.1f dB</string>
+    <string name="unit_kibibytes">%1$s KiB</string>
     <string name="length_under_a_minute">פחות מדקה</string>
     <string name="length_minutes">%1$d דק׳</string>
     <string name="length_hours_and_minutes">%1$d שע׳ %2$d דק׳</string>
@@ -82,9 +85,9 @@
     <string name="together_following_in_step_streamed_from">בסנכרון עם המארח, מושמע העותק של %1$s</string>
     <string name="together_following_in_step_streamed_from_a_guest">בסנכרון עם המארח, מושמע העותק של אורח אחר</string>
     <string name="together_hosting">המסיבה שלך</string>
-    <string name="together_round_trip">השרת מגיב תוך %1$d ms</string>
-    <string name="together_apart">ההפרש משעון המארח: %1$s ms</string>
-    <string name="together_apart_corrected">ההפרש משעון המארח היה %1$s ms ותוקן</string>
+    <string name="together_round_trip">השרת מגיב תוך %1$s</string>
+    <string name="together_apart">ההפרש משעון המארח: %1$s</string>
+    <string name="together_apart_corrected">ההפרש משעון המארח היה %1$s ותוקן</string>
     <string name="together_person_you">אני</string>
     <string name="together_person_nameless">מישהו</string>
     <string name="together_reach_unreached">אי אפשר להגיע לשרת. העריכות נשמרות ויישלחו כשזה יתאפשר.</string>
@@ -381,7 +384,7 @@
     <string name="transfer_downloading">הורדה של %1$s…</string>
     <string name="transfer_waiting_for">בהמתנה עבור %1$s…</string>
     <string name="transfer_batch_running">הורדה %1$d מתוך %2$d · %3$s</string>
-    <string name="transfer_done_one">הורדה הושלמה: %1$s · %2$d KiB</string>
+    <string name="transfer_done_one">הורדה הושלמה: %1$s · %2$s</string>
     <string name="transfer_cancelled">ההורדה בוטלה</string>
     <string name="transfer_failed">ההורדה נכשלה</string>
     <string name="transfer_service_not_started">שירות ההורדה לא הצליח להתחיל</string>
@@ -408,7 +411,7 @@
     </plurals>
     <string name="transfer_notification_keeping">שמירת שירים מהמכשירים שלך</string>
     <string name="transfer_notification_title">Resonate · הורדת מוזיקה</string>
-    <string name="transfer_notification_progress">%1$s · %2$d KiB</string>
+    <string name="transfer_notification_progress">%1$s · %2$s</string>
     <string name="transfer_notification_cancel">ביטול</string>
 
     <plurals name="features_scrobble_submitted">
@@ -1341,7 +1344,7 @@
     <string name="wanted_search_online">חיפוש ברשת</string>
     <string name="wanted_removed">הוסר: “%1$s”</string>
     <string name="wanted_undo">ביטול</string>
-    <string name="search_megabytes">%1$s MB</string>
+    <string name="unit_megabytes">%1$s MB</string>
     <string name="download_cancel">ביטול</string>
     <string name="download_dismiss">הסתרה</string>
     <string name="download_one">הורדת “%1$s”</string>
@@ -1735,11 +1738,11 @@
     <string name="processing_phase_minimum_detail">בלי צלצול לפני טרנזיינטים, עם הסטת פאזה קלה</string>
     <string name="processing_crossfeed_off_detail">כל ערוץ נשאר באוזן שלו, בדיוק כפי שההקלטה עורבבה</string>
     <string name="processing_crossfeed_light">קלה</string>
-    <string name="processing_crossfeed_light_detail">עותק חלש ונמוך של כל צד מגיע לאוזן השנייה (650 Hz, 9.5 dB פחות), מספיק כדי להפחית את החדות של הקלטה עם פאנינג קיצוני</string>
+    <string name="processing_crossfeed_light_detail">עותק חלש ונמוך של כל צד מגיע לאוזן השנייה (%1$s, %2$s פחות), מספיק כדי להפחית את החדות של הקלטה עם פאנינג קיצוני</string>
     <string name="processing_crossfeed_moderate">בינונית</string>
-    <string name="processing_crossfeed_moderate_detail">ההגדרה הקלאסית (700 Hz, 6 dB פחות): התמונה מתכנסת לקדמת הבמה בלי לאבד את הרוחב</string>
+    <string name="processing_crossfeed_moderate_detail">ההגדרה הקלאסית (%1$s, %2$s פחות): התמונה מתכנסת לקדמת הבמה בלי לאבד את הרוחב</string>
     <string name="processing_crossfeed_strong">חזקה</string>
-    <string name="processing_crossfeed_strong_detail">הכמות הגדולה ביותר מהצד השני מגיעה לכל אוזן (700 Hz, 4.5 dB פחות), להקלטות סטריאו ישנות עם הקולות בצד אחד והלהקה בצד האחר</string>
+    <string name="processing_crossfeed_strong_detail">הכמות הגדולה ביותר מהצד השני מגיעה לכל אוזן (%1$s, %2$s פחות), להקלטות סטריאו ישנות עם הקולות בצד אחד והלהקה בצד האחר</string>
     <string name="processing_restoration_off_detail">ניגון קבצים עם אובדן כפי שפוענחו</string>
     <string name="processing_restoration_repair">תיקון</string>
     <string name="processing_restoration_repair_detail">הרמת הנפילה בצלילים הגבוהים מתחת לחיתוך של המקודד ומילוי החורים שלו</string>
@@ -1753,13 +1756,13 @@
     <string name="processing_crossfeed">הזנה צולבת</string>
     <string name="processing_crossfeed_note">רק זרם סטריאו עובר הזנה צולבת; כל דבר אחר מתנגן כפי שהוא, לא משנה מה כתוב כאן. זרם שעבר הזנה צולבת מומר ואינו bit-perfect.</string>
     <string name="processing_sources">מקורות</string>
-    <string name="processing_dsd_detail">הגברת DSD שהומר בכ-6 dB כדי להתאים לעוצמה של PCM</string>
+    <string name="processing_dsd_detail">הגברת DSD שהומר בכ-%1$s כדי להתאים לעוצמה של PCM</string>
     <string name="processing_note">העיבוד מתבצע בתוך המנוע של Resonate, לפני שהשמע מגיע ל-Android.</string>
     <string name="processing_restoration_line">%1$s · MP3, AAC ו-Vorbis בלבד</string>
     <string name="processing_experimental">ניסיוני</string>
     <string name="processing_buffer_length">אורך המאגר</string>
     <string name="processing_buffer_detail">מאגר ארוך עומד בעומס של טלפון עסוק; מאגר קצר מגיב מהר יותר לבקרים</string>
-    <string name="processing_buffer_ms">%1$d ms</string>
+    <string name="unit_milliseconds">%1$s ms</string>
     <plurals name="processing_buffer_spoken">
         <item quantity="one">אלפית שנייה אחת</item>
         <item quantity="two">שתי אלפיות שנייה</item>
@@ -1835,7 +1838,7 @@
     <string name="output_current_stream">הזרם הנוכחי</string>
     <string name="output_takes">מה שהפלט הזה מקבל</string>
     <string name="output_follow_song_rate">התאמה לקצב הדגימה של השיר</string>
-    <string name="output_follow_song_rate_note">פותח את הפלט בקצב ובעומק של השיר עצמו כשהפלט הזה מקבל אותו בלי ערבוב: זרם בלעדי, או מצב bit-perfect של USB DAC ב-Android 14 ואילך. בשאר המקרים המיקסר של Android מנגן אותו ב-48 kHz. זרם בלעדי מעיר את הטלפון בתדירות גבוהה יותר.</string>
+    <string name="output_follow_song_rate_note">פותח את הפלט בקצב ובעומק של השיר עצמו כשהפלט הזה מקבל אותו בלי ערבוב: זרם בלעדי, או מצב bit-perfect של USB DAC ב-Android 14 ואילך. בשאר המקרים המיקסר של Android מנגן אותו ב-%1$s. זרם בלעדי מעיר את הטלפון בתדירות גבוהה יותר.</string>
     <string name="output_clamped">דגימות חתוכות</string>
     <string name="output_clamped_note">דגימות שמעבר לעוצמה המלאה, שנחתכו אליה מאז שהזרם הזה נפתח</string>
     <string name="output_play_through">ניגון דרך</string>
@@ -1911,7 +1914,7 @@
     <string name="sync_transfer_waiting">בהמתנה</string>
     <string name="sync_transfer_failed">נכשל</string>
     <string name="sync_transfer_kept">נשמר</string>
-    <string name="sync_transfer_megabytes">%1$s מתוך %2$s MB</string>
+    <string name="sync_transfer_megabytes">%1$s מתוך %2$s</string>
     <string name="sync_transfers">העברות</string>
     <plurals name="sync_transfers_downloading">
         <item quantity="one">אחד בהורדה</item>
@@ -2080,10 +2083,10 @@
     <string name="sync_musicbrainz_copy_looking">חיפוש מכשיר שמחזיק עותק</string>
     <string name="sync_musicbrainz_copy_none_held">אף אחד מהמכשירים המקוונים שלך אינו מחזיק עותק</string>
     <string name="sync_musicbrainz_copy_waiting">בהמתנה ל-Wi-Fi, או לאישור נתונים סלולריים</string>
-    <string name="sync_musicbrainz_copy_receiving">מתקבלים %1$s מתוך %2$s GB</string>
-    <string name="sync_musicbrainz_copy_no_room">אין מספיק מקום כאן: עותק תופס כ-12 GB</string>
-    <string name="sync_musicbrainz_copy_held">ייצוא של %1$s · %2$s GB</string>
-    <string name="sync_musicbrainz_copy_followed">ייצוא של %1$s · %2$s GB · שינויים עד חבילה %3$s</string>
+    <string name="sync_musicbrainz_copy_receiving">מתקבלים %1$s מתוך %2$s</string>
+    <string name="sync_musicbrainz_copy_no_room">אין מספיק מקום כאן: עותק תופס כ-%1$s</string>
+    <string name="sync_musicbrainz_copy_held">ייצוא של %1$s · %2$s</string>
+    <string name="sync_musicbrainz_copy_followed">ייצוא של %1$s · %2$s · שינויים עד חבילה %3$s</string>
     <string name="sync_musicbrainz_copy_remove">הסרת העותק</string>
     <string name="sync_musicbrainz_copy_remove_asked">להסיר את העותק של MusicBrainz?</string>
     <string name="sync_musicbrainz_copy_remove_told">בירורים יישאלו שוב ממכשירים אחרים שלך ומהאינטרנט. המתג ייכבה, והפעלה מחדש תביא עותק.</string>
@@ -2094,18 +2097,18 @@
     <string name="musicbrainz_copy_state_header">מצב</string>
     <string name="musicbrainz_copy_held_here">עותק נמצא בטלפון הזה</string>
     <string name="musicbrainz_copy_receiving_now">מתקבל עותק ממכשיר אחר</string>
-    <string name="musicbrainz_copy_progress">%1$s מתוך %2$s GB · %3$d%%</string>
+    <string name="musicbrainz_copy_progress">%1$s מתוך %2$s · %3$d%%</string>
     <string name="musicbrainz_copy_progress_description">העותק של MusicBrainz התקבל</string>
     <string name="musicbrainz_copy_export">ייצוא</string>
     <string name="musicbrainz_copy_size">גודל</string>
-    <string name="musicbrainz_copy_size_value">%1$s GB</string>
+    <string name="unit_gigabytes">%1$s GB</string>
     <string name="musicbrainz_copy_changes">שינויים במעקב</string>
     <string name="musicbrainz_copy_changes_packet">עד חבילה %1$s</string>
     <string name="musicbrainz_copy_changes_applied">עד חבילה %1$s, הוחלה %2$s</string>
     <string name="musicbrainz_copy_fetch_header">מכשירים אחרים</string>
     <string name="musicbrainz_copy_fetch">הבאת עותק מהמכשירים האחרים שלי</string>
-    <string name="musicbrainz_copy_effect_wifi">בירורים נענים בטלפון הזה, בלי אינטרנט. עותק תופס כאן כ-10 GB ומובא רק דרך Wi-Fi, ממחשב שולחני ששומר אחד.</string>
-    <string name="musicbrainz_copy_effect_mobile">בירורים נענים בטלפון הזה, בלי אינטרנט. עותק תופס כאן כ-10 GB ומובא דרך Wi-Fi או, כפי שסנכרון המכשירים מתיר, דרך נתונים סלולריים, ממחשב שולחני ששומר אחד.</string>
+    <string name="musicbrainz_copy_effect_wifi">בירורים נענים בטלפון הזה, בלי אינטרנט. עותק תופס כאן כ-%1$s ומובא רק דרך Wi-Fi, ממחשב שולחני ששומר אחד.</string>
+    <string name="musicbrainz_copy_effect_mobile">בירורים נענים בטלפון הזה, בלי אינטרנט. עותק תופס כאן כ-%1$s ומובא דרך Wi-Fi או, כפי שסנכרון המכשירים מתיר, דרך נתונים סלולריים, ממחשב שולחני ששומר אחד.</string>
     <string name="sync_destination_header">שירים מהמכשירים שלך</string>
     <string name="sync_no_destination">יש להוסיף תיקיית מוזיקה שאפשר לכתוב בה</string>
     <string name="sync_no_destination_detail">שירים מהמכשירים האחרים שלך נשמרים שם</string>
@@ -2308,7 +2311,7 @@
     <string name="equaliser_more_options">אפשרויות נוספות</string>
     <string name="equaliser_reset_curve">איפוס העקומה</string>
     <string name="equaliser_reset_title">לאפס את העקומה?</string>
-    <string name="equaliser_reset_text">כל הפסים יוסרו ומגבר הקדם יחזור ל-0 dB. האקולייזר נשאר פועל או כבוי כפי שהוא.</string>
+    <string name="equaliser_reset_text">כל הפסים יוסרו ומגבר הקדם יחזור ל-%1$s. האקולייזר נשאר פועל או כבוי כפי שהוא.</string>
     <string name="equaliser_reset">איפוס</string>
     <string name="equaliser_off_original">כבוי · הצליל המקורי</string>
     <string name="equaliser_only_for">רק עבור %1$s</string>
@@ -2469,7 +2472,7 @@
         <item quantity="two">שתי שורות בקובץ דולגו.</item>
         <item quantity="other">%1$d שורות בקובץ דולגו.</item>
     </plurals>
-    <string name="equaliser_fit_sentence">בוצעה התאמה של %1$s אל %2$s: סטייה של %3$s dB לפני ו-%4$s dB אחרי.</string>
+    <string name="equaliser_fit_sentence">בוצעה התאמה של %1$s אל %2$s: סטייה של %3$s לפני ו-%4$s אחרי.</string>
 
     <string name="equaliser_other_curves">עקומות לפלטים אחרים</string>
     <string name="equaliser_other_curves_note">כל אחת חוזרת כשהפלט שלה מנגן. מחיקה של אחת גורמת לו להשתמש בעקומה המשותפת.</string>
@@ -2526,7 +2529,7 @@
     <string name="equaliser_test_resampler">ממיר קצב הדגימה</string>
     <string name="equaliser_test_dither">דיתרינג</string>
     <string name="equaliser_test_how_x">X הוא אחד משניים, שנבחר מחדש בכל ניסיון: אפשר לשמוע את A, B ו-X בכל תדירות על השיר המתנגן, ואז לומר מה היה X. שינוי נשמע כמה רגעים אחרי הלחיצה, בתוך השמע שכבר נמצא במאגר.</string>
-    <string name="equaliser_test_equaliser_how">A הוא האקולייזר כפי שהוגדר, B הוא האות כשהאקולייזר מדולג. כל אחד מונמך, אף פעם לא מוגבר, עד שהעוצמה שלהם בטווח 20 Hz עד 16 kHz זהה ברמת 0.1 dB, כך שהחזק יותר לא יסגיר את עצמו. %1$s תיקון החדר נשאר פועל בשניהם. עריכת העקומה מסיימת את ההשוואה.</string>
+    <string name="equaliser_test_equaliser_how">A הוא האקולייזר כפי שהוגדר, B הוא האות כשהאקולייזר מדולג. כל אחד מונמך, אף פעם לא מוגבר, עד שהעוצמה שלהם בטווח %2$s עד %3$s זהה ברמת %4$s, כך שהחזק יותר לא יסגיר את עצמו. %1$s תיקון החדר נשאר פועל בשניהם. עריכת העקומה מסיימת את ההשוואה.</string>
     <string name="equaliser_test_restoration_how">A הוא שחזור הקידוד עם אובדן כפי שהוגדר, B ההגדרה שנבחרה. השחזור משנה את עוצמת הנגינה של שיר, ולכן השיר נמדד קודם דרך שניהם, מה שלוקח רגע, והחזק יותר מונמך, אף פעם לא מוגבר, עד ששניהם זהים. קובץ ללא אובדן אינו מושפע משניהם. %1$s</string>
     <string name="equaliser_test_resampler_how">A הוא ממיר קצב הדגימה כפי שהוגדר, B האיכות והפאזה שנבחרו. שניהם מושמעים ברמה אחת. הממיר פועל רק כשצריך להמיר את קצב השיר לקצב ההתקן; כשלא צריך, השניים נשמעים אותו דבר והמבחן נדחה. %1$s</string>
     <string name="equaliser_test_dither_how">A הוא הדיתרינג כפי שהטלפון מנגן אותו, B הסוג שנבחר. שניהם מושמעים ברמה אחת. הדיתרינג פועל רק כשהסיביות מצומצמות לעומק ההתקן; כשלא, השניים נשמעים אותו דבר והמבחן נדחה. %1$s</string>
@@ -2538,10 +2541,10 @@
     <string name="equaliser_test_score">%1$d מתוך %2$d נכונים, הסיכוי לכך בניחוש הוא %3$s%%</string>
     <string name="equaliser_test_trial">ניסיון %1$d מתוך %2$d</string>
     <string name="equaliser_test_finished">הסתיים</string>
-    <string name="equaliser_test_levels_matched">הרמות הותאמו ל-%1$s dB</string>
+    <string name="equaliser_test_levels_matched">הרמות הותאמו ל-%1$s</string>
     <string name="equaliser_test_levels_alike">שניהם מושמעים ברמה אחת</string>
     <string name="equaliser_test_levels_measured_alike">אחרי מדידה דרך שניהם, השניים מושמעים ברמה אחת</string>
-    <string name="equaliser_test_levels_lowered">%1$s הונמך ב-%2$s dB כדי להתאים לשני</string>
+    <string name="equaliser_test_levels_lowered">%1$s הונמך ב-%2$s כדי להתאים לשני</string>
     <string name="equaliser_test_hearing_a">מושמע A</string>
     <string name="equaliser_test_hearing_b">מושמע B</string>
     <string name="equaliser_test_hearing_nothing">עדיין לא נבחר מה להשמיע</string>
@@ -2706,11 +2709,11 @@
     <string name="storage_recompress_stop">עצירה</string>
     <string name="recompress_to_kept">ללא אובדן בלבד</string>
     <string name="recompress_to_kept_detail">כל קצב דגימה ועומק נשארים כפי שהם</string>
-    <string name="recompress_to_studio">24 סיביות, 96 kHz</string>
+    <string name="recompress_to_studio">24 סיביות, %1$s</string>
     <string name="recompress_to_studio_detail">מנמיך כל מה שמעל איכות סטודיו</string>
-    <string name="recompress_to_high">24 סיביות, 48 kHz</string>
+    <string name="recompress_to_high">24 סיביות, %1$s</string>
     <string name="recompress_to_high_detail">מנמיך כל מה שמעליו</string>
-    <string name="recompress_to_cd">16 סיביות, 44.1 kHz (CD)</string>
+    <string name="recompress_to_cd">16 סיביות, %1$s (CD)</string>
     <string name="recompress_to_cd_detail">מנמיך כל מה שמעל איכות CD</string>
     <string name="recompress_none">אין קובצי FLAC לדחיסה מחדש</string>
     <string name="recompress_shrunk_one">%1$s: עכשיו %2$s, קטן ב-%3$s</string>

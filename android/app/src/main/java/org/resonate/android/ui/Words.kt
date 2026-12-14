@@ -51,6 +51,27 @@ fun kilohertz(words: Words, rate: UInt): String =
 
 @Composable fun kilohertz(rate: UInt): String = kilohertz(words(), rate)
 
+fun kilohertzToTenths(words: Words, kilohertz: Float): String =
+    Bidi.leftToRight(words.string(R.string.unit_kilohertz_tenths, kilohertz))
+
+fun hertzReading(words: Words, figure: String): String =
+    Bidi.leftToRight(words.string(R.string.equaliser_hertz, figure))
+
+fun decibelsReading(words: Words, figure: String): String =
+    Bidi.leftToRight(words.string(R.string.equaliser_decibels, figure))
+
+fun decibelsToTenths(words: Words, decibels: Float): String =
+    Bidi.leftToRight(words.string(R.string.unit_decibels_tenths, decibels))
+
+fun millisecondsReading(words: Words, figure: String): String =
+    Bidi.leftToRight(words.string(R.string.unit_milliseconds, figure))
+
+fun kibibytes(words: Words, bytes: ULong): String =
+    Bidi.leftToRight(words.string(R.string.unit_kibibytes, (bytes / 1024uL).toString()))
+
+fun gigabytesReading(words: Words, figure: String): String =
+    Bidi.leftToRight(words.string(R.string.unit_gigabytes, figure))
+
 fun clock(milliseconds: Long): String {
     val seconds = (milliseconds / 1000).coerceAtLeast(0)
     val hours = seconds / 3600

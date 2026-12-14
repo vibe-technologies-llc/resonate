@@ -49,9 +49,15 @@ device lines and a room response's line are joined the same way. A figure with a
 `percentReading`, `bufferReading`, `degreesReading`, a megabyte, hertz, LUFS or BPM reading) is
 wrapped by `Bidi.leftToRight` as a whole where it is built, so `+3.0 dB`, `-15`, *70 %*, *500 ms* and
 *0.5×* never reorder beside a Hebrew word; the equaliser graph draws its labels with
-`TextStyle.leftToRight`, and the exact entry's field the same. A string of `values-iw` is worded so a Latin run is not the first thing
-next to a comma or a unit (*דגימה מחדש, ReplayGain ומניעת חיתוך*, *24 סיביות, 96 kHz*); it carries
-no direction mark. `BidiTest` pins the helpers. `CommitSlider`'s own 4 dp track is drawn mirrored in a
+`TextStyle.leftToRight`, and the exact entry's field the same. **A sentence never writes a figure
+beside a Latin unit itself**, since Hebrew would read it unit first (*kHz 48*): it takes the whole
+reading as one argument, built in Kotlin and already isolated (`millisecondsReading`, `kibibytes`,
+`decibelsReading`, `decibelsToTenths`, `hertzReading`, `kilohertz`, `gigabytesReading`), a figure
+that is fixed included, and English and French take the same arguments; a decimal such a figure
+carries is formatted by its resource (`unit_decibels_tenths`), so French keeps its comma. A string
+of `values-iw` is worded so a Latin run is not the first thing next to a comma
+(*דגימה מחדש, ReplayGain ומניעת חיתוך*), and it carries no direction mark. `BidiTest` pins the
+helpers and refuses a `values-iw` string that writes a figure and its unit apart. `CommitSlider`'s own 4 dp track is drawn mirrored in a
 right-to-left layout, so it fills from the side its thumb starts from, loop band and all
 (`CommitSliderDirectionTest`).
 

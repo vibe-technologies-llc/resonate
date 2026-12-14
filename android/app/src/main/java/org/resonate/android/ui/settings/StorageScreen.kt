@@ -47,6 +47,7 @@ import kotlinx.coroutines.withContext
 import org.resonate.android.R
 import org.resonate.android.RecompressRun
 import org.resonate.android.RecompressTo
+import org.resonate.android.named
 import org.resonate.android.nativecore.SizedSong
 import org.resonate.android.nativecore.SizedSongAfter
 import org.resonate.android.nativecore.Track
@@ -64,6 +65,7 @@ import org.resonate.android.ui.library.MenuEntry
 import org.resonate.android.ui.library.OverflowMenu
 import org.resonate.android.ui.library.catalogChanges
 import org.resonate.android.ui.resonateViewModel
+import org.resonate.android.words
 
 data class StorageView(
     val songs: List<SizedSong> = emptyList(),
@@ -176,7 +178,8 @@ fun StorageScreen() {
     val sheets = LocalSheets.current
     var confirming by rememberSaveable { mutableStateOf(false) }
     val flacs = remember(catalog) { catalog.count(model::recompressible) }
-    val choices = RecompressTo.entries.map { Choice(it, stringResource(it.label), stringResource(it.detail)) }
+    val words = words()
+    val choices = RecompressTo.entries.map { Choice(it, it.named(words), stringResource(it.detail)) }
     Page(stringResource(R.string.settings_storage_title)) { padding ->
         when {
             view.songs.isEmpty() && view.reading ->
@@ -260,7 +263,7 @@ fun StorageScreen() {
     if (confirming) {
         ConfirmDialog(
             title = pluralStringResource(R.plurals.storage_recompress_every_title, flacs, flacs),
-            text = stringResource(R.string.storage_recompress_every_text, stringResource(to.label)),
+            text = stringResource(R.string.storage_recompress_every_text, to.named(words)),
             confirm = stringResource(R.string.storage_recompress),
             icon = Icons.Rounded.Compress,
             onConfirm = model::recompressEvery,

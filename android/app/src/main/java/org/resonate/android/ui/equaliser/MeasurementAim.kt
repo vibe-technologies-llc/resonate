@@ -7,6 +7,7 @@ import org.resonate.android.nativecore.BuiltInTarget
 import org.resonate.android.nativecore.MeasurementFit
 import org.resonate.android.nativecore.MeasurementOffers
 import org.resonate.android.nativecore.MeasurementTarget
+import org.resonate.android.ui.decibelsReading
 
 sealed interface Aim {
     data class BuiltIn(val name: String) : Aim
@@ -69,8 +70,8 @@ fun profileNameFor(documentName: String): String =
 
 fun fitSentence(words: Words, fit: MeasurementFit, toward: String): String {
     val count = words.plural(R.plurals.equaliser_fit_bands, fit.bands.toInt(), fit.bands.toInt())
-    val before = String.format(Locale.ROOT, "%.1f", fit.offByDbBefore)
-    val after = String.format(Locale.ROOT, "%.1f", fit.offByDbAfter)
+    val before = decibelsReading(words, String.format(Locale.ROOT, "%.1f", fit.offByDbBefore))
+    val after = decibelsReading(words, String.format(Locale.ROOT, "%.1f", fit.offByDbAfter))
     val passed = fit.imported.passedOver.toInt()
     val skipped =
         if (passed == 0) ""

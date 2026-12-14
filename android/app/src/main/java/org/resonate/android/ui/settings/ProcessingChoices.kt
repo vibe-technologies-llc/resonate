@@ -10,6 +10,9 @@ import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
+import org.resonate.android.ui.decibelsReading
+import org.resonate.android.ui.decibelsToTenths
+import org.resonate.android.ui.hertzReading
 import org.resonate.android.words
 
 const val BUFFER_LEAST_MS = 50
@@ -103,17 +106,29 @@ fun crossfeedChoices(words: Words): List<Choice<CrossfeedLevel>> =
         Choice(
             CrossfeedLevel.LIGHT,
             words.string(R.string.processing_crossfeed_light),
-            words.string(R.string.processing_crossfeed_light_detail),
+            words.string(
+                R.string.processing_crossfeed_light_detail,
+                hertzReading(words, "650"),
+                decibelsToTenths(words, 9.5f),
+            ),
         ),
         Choice(
             CrossfeedLevel.MODERATE,
             words.string(R.string.processing_crossfeed_moderate),
-            words.string(R.string.processing_crossfeed_moderate_detail),
+            words.string(
+                R.string.processing_crossfeed_moderate_detail,
+                hertzReading(words, "700"),
+                decibelsReading(words, "6"),
+            ),
         ),
         Choice(
             CrossfeedLevel.STRONG,
             words.string(R.string.processing_crossfeed_strong),
-            words.string(R.string.processing_crossfeed_strong_detail),
+            words.string(
+                R.string.processing_crossfeed_strong_detail,
+                hertzReading(words, "700"),
+                decibelsToTenths(words, 4.5f),
+            ),
         ),
     )
 

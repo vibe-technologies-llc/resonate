@@ -22,6 +22,9 @@
     <string name="unknown_artist">Artiste inconnu</string>
     <string name="unit_bits">%1$d bits</string>
     <string name="unit_kilohertz">%1$s kHz</string>
+    <string name="unit_kilohertz_tenths">%1$.1f kHz</string>
+    <string name="unit_decibels_tenths">%1$.1f dB</string>
+    <string name="unit_kibibytes">%1$s Kio</string>
     <string name="length_under_a_minute">moins d’une minute</string>
     <string name="length_minutes">%1$d min</string>
     <string name="length_hours_and_minutes">%1$d h %2$d min</string>
@@ -76,9 +79,9 @@
     <string name="together_following_in_step_streamed_from">En phase avec l’hôte, en écoutant la copie de %1$s</string>
     <string name="together_following_in_step_streamed_from_a_guest">En phase avec l’hôte, en écoutant la copie d’un autre invité</string>
     <string name="together_hosting">Vous êtes l’hôte</string>
-    <string name="together_round_trip">Le serveur répond en %1$d ms</string>
-    <string name="together_apart">Votre horloge a %1$s ms d’écart avec celle de l’hôte</string>
-    <string name="together_apart_corrected">Votre horloge avait %1$s ms d’écart avec celle de l’hôte ; c’est corrigé</string>
+    <string name="together_round_trip">Le serveur répond en %1$s</string>
+    <string name="together_apart">Votre horloge a %1$s d’écart avec celle de l’hôte</string>
+    <string name="together_apart_corrected">Votre horloge avait %1$s d’écart avec celle de l’hôte ; c’est corrigé</string>
     <string name="together_person_you">Vous</string>
     <string name="together_person_nameless">Quelqu’un</string>
     <string name="together_reach_unreached">Impossible de joindre le serveur. Les modifications sont conservées et partiront dès que possible.</string>
@@ -346,7 +349,7 @@
     <string name="transfer_downloading">Téléchargement de %1$s…</string>
     <string name="transfer_waiting_for">En attente de %1$s…</string>
     <string name="transfer_batch_running">Téléchargement %1$d sur %2$d · %3$s</string>
-    <string name="transfer_done_one">%1$s téléchargé · %2$d Kio</string>
+    <string name="transfer_done_one">%1$s téléchargé · %2$s</string>
     <string name="transfer_cancelled">Téléchargement annulé</string>
     <string name="transfer_failed">Le téléchargement a échoué</string>
     <string name="transfer_service_not_started">Le service de téléchargement n’a pas pu démarrer</string>
@@ -370,7 +373,7 @@
     </plurals>
     <string name="transfer_notification_keeping">Récupération de morceaux depuis vos appareils</string>
     <string name="transfer_notification_title">Resonate · téléchargement de musique</string>
-    <string name="transfer_notification_progress">%1$s · %2$d Kio</string>
+    <string name="transfer_notification_progress">%1$s · %2$s</string>
     <string name="transfer_notification_cancel">Annuler</string>
 
     <plurals name="features_scrobble_submitted">
@@ -1260,7 +1263,7 @@
     <string name="wanted_search_online">Recherche en ligne</string>
     <string name="wanted_removed">« %1$s » retiré</string>
     <string name="wanted_undo">Annuler</string>
-    <string name="search_megabytes">%1$s Mo</string>
+    <string name="unit_megabytes">%1$s Mo</string>
     <string name="download_cancel">Annuler</string>
     <string name="download_dismiss">Ignorer</string>
     <string name="download_one">Télécharger « %1$s »</string>
@@ -1649,11 +1652,11 @@
     <string name="processing_phase_minimum_detail">Aucun pré-écho avant les transitoires, un léger déphasage</string>
     <string name="processing_crossfeed_off_detail">Chaque canal reste dans son oreille, exactement comme le disque a été mixé</string>
     <string name="processing_crossfeed_light">Léger</string>
-    <string name="processing_crossfeed_light_detail">Une copie faible et grave de chaque côté atteint l’autre oreille (650 Hz, atténuée de 9,5 dB), assez pour adoucir un disque à la stéréo très tranchée</string>
+    <string name="processing_crossfeed_light_detail">Une copie faible et grave de chaque côté atteint l’autre oreille (%1$s, atténuée de %2$s), assez pour adoucir un disque à la stéréo très tranchée</string>
     <string name="processing_crossfeed_moderate">Modéré</string>
-    <string name="processing_crossfeed_moderate_detail">Le réglage classique (700 Hz, atténuée de 6 dB) : l’image se resserre vers l’avant sans perdre sa largeur</string>
+    <string name="processing_crossfeed_moderate_detail">Le réglage classique (%1$s, atténuée de %2$s) : l’image se resserre vers l’avant sans perdre sa largeur</string>
     <string name="processing_crossfeed_strong">Fort</string>
-    <string name="processing_crossfeed_strong_detail">Chaque oreille reçoit le plus de l’autre côté (700 Hz, atténué de 4,5 dB), pour les vieux disques stéréo aux voix d’un côté et aux instruments de l’autre</string>
+    <string name="processing_crossfeed_strong_detail">Chaque oreille reçoit le plus de l’autre côté (%1$s, atténué de %2$s), pour les vieux disques stéréo aux voix d’un côté et aux instruments de l’autre</string>
     <string name="processing_restoration_off_detail">Lire les fichiers avec perte tels qu’ils sont décodés</string>
     <string name="processing_restoration_repair">Réparer</string>
     <string name="processing_restoration_repair_detail">Relever la chute des aigus sous la coupure de l’encodeur et combler ses trous</string>
@@ -1667,13 +1670,13 @@
     <string name="processing_crossfeed">Crossfeed</string>
     <string name="processing_crossfeed_note">Seul un flux stéréo reçoit le crossfeed ; tout le reste est lu tel quel, quel que soit ce réglage. Un flux avec crossfeed est converti, il n’est plus bit-perfect.</string>
     <string name="processing_sources">Sources</string>
-    <string name="processing_dsd_detail">Remonter le DSD converti d’environ 6 dB pour égaler le loudness du PCM</string>
+    <string name="processing_dsd_detail">Remonter le DSD converti d’environ %1$s pour égaler le loudness du PCM</string>
     <string name="processing_note">Le traitement a lieu dans le moteur de Resonate, avant que l’audio n’atteigne Android.</string>
     <string name="processing_restoration_line">%1$s · MP3, AAC et Vorbis seulement</string>
     <string name="processing_experimental">Expérimental</string>
     <string name="processing_buffer_length">Longueur du tampon</string>
     <string name="processing_buffer_detail">Plus long, il encaisse un téléphone chargé ; plus court, les commandes réagissent plus vite</string>
-    <string name="processing_buffer_ms">%1$d ms</string>
+    <string name="unit_milliseconds">%1$s ms</string>
     <plurals name="processing_buffer_spoken">
         <item quantity="one">%1$d milliseconde</item>
         <item quantity="other">%1$d millisecondes</item>
@@ -1741,7 +1744,7 @@
     <string name="output_current_stream">Flux actuel</string>
     <string name="output_takes">Cette sortie accepte</string>
     <string name="output_follow_song_rate">Suivre la fréquence d’échantillonnage du morceau</string>
-    <string name="output_follow_song_rate_note">Ouvre la sortie à la fréquence et à la résolution du morceau là où elle les accepte sans mixage : un flux exclusif, ou le mode bit-perfect d’un DAC USB sous Android 14 et ultérieur. Ailleurs, le mixeur d’Android le lit à 48 kHz. Un flux exclusif réveille le téléphone plus souvent.</string>
+    <string name="output_follow_song_rate_note">Ouvre la sortie à la fréquence et à la résolution du morceau là où elle les accepte sans mixage : un flux exclusif, ou le mode bit-perfect d’un DAC USB sous Android 14 et ultérieur. Ailleurs, le mixeur d’Android le lit à %1$s. Un flux exclusif réveille le téléphone plus souvent.</string>
     <string name="output_clamped">Échantillons saturés</string>
     <string name="output_clamped_note">Échantillons au-delà de la pleine échelle, ramenés à celle-ci depuis l’ouverture de ce flux</string>
     <string name="output_play_through">Lire via</string>
@@ -1814,7 +1817,7 @@
     <string name="sync_transfer_waiting">En attente</string>
     <string name="sync_transfer_failed">Échec</string>
     <string name="sync_transfer_kept">Conservé</string>
-    <string name="sync_transfer_megabytes">%1$s sur %2$s Mo</string>
+    <string name="sync_transfer_megabytes">%1$s sur %2$s</string>
     <string name="sync_transfers">Transferts</string>
     <plurals name="sync_transfers_downloading">
         <item quantity="one">%1$d en cours de téléchargement</item>
@@ -1972,10 +1975,10 @@
     <string name="sync_musicbrainz_copy_looking">Recherche d’un appareil qui en possède une</string>
     <string name="sync_musicbrainz_copy_none_held">Aucun de vos appareils en ligne n’en possède une copie</string>
     <string name="sync_musicbrainz_copy_waiting">En attente de Wi-Fi, ou de l’autorisation des données mobiles</string>
-    <string name="sync_musicbrainz_copy_receiving">Réception de %1$s sur %2$s Go</string>
-    <string name="sync_musicbrainz_copy_no_room">Pas assez de place ici : une copie occupe environ 12 Go</string>
-    <string name="sync_musicbrainz_copy_held">Export du %1$s · %2$s Go</string>
-    <string name="sync_musicbrainz_copy_followed">Export du %1$s · %2$s Go · modifications jusqu’au paquet %3$s</string>
+    <string name="sync_musicbrainz_copy_receiving">Réception de %1$s sur %2$s</string>
+    <string name="sync_musicbrainz_copy_no_room">Pas assez de place ici : une copie occupe environ %1$s</string>
+    <string name="sync_musicbrainz_copy_held">Export du %1$s · %2$s</string>
+    <string name="sync_musicbrainz_copy_followed">Export du %1$s · %2$s · modifications jusqu’au paquet %3$s</string>
     <string name="sync_musicbrainz_copy_remove">Supprimer la copie</string>
     <string name="sync_musicbrainz_copy_remove_asked">Supprimer la copie de MusicBrainz ?</string>
     <string name="sync_musicbrainz_copy_remove_told">Les recherches interrogeront de nouveau vos autres appareils et Internet. L’interrupteur se désactive ; le réactiver récupère une copie.</string>
@@ -1986,18 +1989,18 @@
     <string name="musicbrainz_copy_state_header">État</string>
     <string name="musicbrainz_copy_held_here">Une copie est conservée sur ce téléphone</string>
     <string name="musicbrainz_copy_receiving_now">Réception d’une copie depuis un autre appareil</string>
-    <string name="musicbrainz_copy_progress">%1$s sur %2$s Go · %3$d %%</string>
+    <string name="musicbrainz_copy_progress">%1$s sur %2$s · %3$d %%</string>
     <string name="musicbrainz_copy_progress_description">Copie de MusicBrainz reçue</string>
     <string name="musicbrainz_copy_export">Export</string>
     <string name="musicbrainz_copy_size">Taille</string>
-    <string name="musicbrainz_copy_size_value">%1$s Go</string>
+    <string name="unit_gigabytes">%1$s Go</string>
     <string name="musicbrainz_copy_changes">Modifications suivies</string>
     <string name="musicbrainz_copy_changes_packet">Jusqu’au paquet %1$s</string>
     <string name="musicbrainz_copy_changes_applied">Jusqu’au paquet %1$s, appliqué le %2$s</string>
     <string name="musicbrainz_copy_fetch_header">Autres appareils</string>
     <string name="musicbrainz_copy_fetch">Récupérer une copie depuis mes autres appareils</string>
-    <string name="musicbrainz_copy_effect_wifi">Les recherches sont traitées sur ce téléphone, sans Internet. Une copie occupe environ 10 Go ici et n’est récupérée qu’en Wi-Fi, auprès d’un ordinateur qui en garde une.</string>
-    <string name="musicbrainz_copy_effect_mobile">Les recherches sont traitées sur ce téléphone, sans Internet. Une copie occupe environ 10 Go ici et est récupérée en Wi-Fi ou, si la synchronisation l’autorise, en données mobiles, auprès d’un ordinateur qui en garde une.</string>
+    <string name="musicbrainz_copy_effect_wifi">Les recherches sont traitées sur ce téléphone, sans Internet. Une copie occupe environ %1$s ici et n’est récupérée qu’en Wi-Fi, auprès d’un ordinateur qui en garde une.</string>
+    <string name="musicbrainz_copy_effect_mobile">Les recherches sont traitées sur ce téléphone, sans Internet. Une copie occupe environ %1$s ici et est récupérée en Wi-Fi ou, si la synchronisation l’autorise, en données mobiles, auprès d’un ordinateur qui en garde une.</string>
     <string name="sync_destination_header">Morceaux de vos appareils</string>
     <string name="sync_no_destination">Ajoutez un dossier de musique où Resonate peut écrire</string>
     <string name="sync_no_destination_detail">Les morceaux de vos autres appareils y sont enregistrés</string>
@@ -2192,7 +2195,7 @@
     <string name="equaliser_more_options">Autres options</string>
     <string name="equaliser_reset_curve">Réinitialiser la courbe</string>
     <string name="equaliser_reset_title">Réinitialiser la courbe ?</string>
-    <string name="equaliser_reset_text">Toutes les bandes disparaissent et le préampli revient à 0 dB. L’égaliseur reste activé ou désactivé tel quel.</string>
+    <string name="equaliser_reset_text">Toutes les bandes disparaissent et le préampli revient à %1$s. L’égaliseur reste activé ou désactivé tel quel.</string>
     <string name="equaliser_reset">Réinitialiser</string>
     <string name="equaliser_off_original">Désactivé · Son d’origine</string>
     <string name="equaliser_only_for">Uniquement pour %1$s</string>
@@ -2346,7 +2349,7 @@
         <item quantity="one">%1$d ligne du fichier a été ignorée.</item>
         <item quantity="other">%1$d lignes du fichier ont été ignorées.</item>
     </plurals>
-    <string name="equaliser_fit_sentence">%1$s ajusté vers %2$s : écart de %3$s dB avant, %4$s dB après.</string>
+    <string name="equaliser_fit_sentence">%1$s ajusté vers %2$s : écart de %3$s avant, %4$s après.</string>
 
     <string name="equaliser_other_curves">Courbes pour les autres sorties</string>
     <string name="equaliser_other_curves_note">Chacune revient quand cette sortie joue. En oublier une lui fait utiliser la courbe partagée.</string>
@@ -2401,7 +2404,7 @@
     <string name="equaliser_test_resampler">Rééchantillonneur</string>
     <string name="equaliser_test_dither">Dither</string>
     <string name="equaliser_test_how_x">X est l’un des deux, tiré au sort à chaque essai : écoutez A, B et X aussi souvent que vous voulez sur le morceau en cours, puis dites lequel était X. Un changement s’entend quelques instants après l’appui, le temps de l’audio déjà en tampon.</string>
-    <string name="equaliser_test_equaliser_how">A est l’égaliseur tel que réglé, B le signal sans égaliseur. Chacun est abaissé, jamais relevé, jusqu’à ce que leur loudness de 20 Hz à 16 kHz concorde à 0,1 dB près, pour que le plus fort ne se trahisse pas. %1$s La correction de la pièce reste active dans les deux. Modifier la courbe met fin à la comparaison.</string>
+    <string name="equaliser_test_equaliser_how">A est l’égaliseur tel que réglé, B le signal sans égaliseur. Chacun est abaissé, jamais relevé, jusqu’à ce que leur loudness de %2$s à %3$s concorde à %4$s près, pour que le plus fort ne se trahisse pas. %1$s La correction de la pièce reste active dans les deux. Modifier la courbe met fin à la comparaison.</string>
     <string name="equaliser_test_restoration_how">A est la restauration des sources avec perte telle que réglée, B le réglage que vous choisissez. La restauration change le niveau sonore d’un morceau ; le morceau est donc d’abord mesuré à travers les deux, ce qui prend un moment, et le plus fort est abaissé, jamais relevé, jusqu’à ce que les deux concordent. Un fichier sans perte n’est modifié par aucun des deux. %1$s</string>
     <string name="equaliser_test_resampler_how">A est le rééchantillonneur tel que réglé, B la qualité et la phase que vous choisissez. Les deux jouent au même niveau. Le rééchantillonneur n’agit que là où la fréquence du morceau doit être convertie vers celle de l’appareil ; sinon, les deux sonnent pareil et le test est refusé. %1$s</string>
     <string name="equaliser_test_dither_how">A est le dither tel que le téléphone l’applique, B le type que vous choisissez. Les deux jouent au même niveau. Le dither n’agit que là où les bits sont réduits à la résolution de l’appareil ; sinon, les deux sonnent pareil et le test est refusé. %1$s</string>
@@ -2413,10 +2416,10 @@
     <string name="equaliser_test_score">%1$d sur %2$d justes, probabilité d’y arriver au hasard : %3$s %%</string>
     <string name="equaliser_test_trial">Essai %1$d sur %2$d</string>
     <string name="equaliser_test_finished">Terminé</string>
-    <string name="equaliser_test_levels_matched">Niveaux alignés à %1$s dB près</string>
+    <string name="equaliser_test_levels_matched">Niveaux alignés à %1$s près</string>
     <string name="equaliser_test_levels_alike">Les deux jouent au même niveau</string>
     <string name="equaliser_test_levels_measured_alike">Mesurés à travers les deux, ils jouent au même niveau</string>
-    <string name="equaliser_test_levels_lowered">%1$s abaissé de %2$s dB pour correspondre à l’autre</string>
+    <string name="equaliser_test_levels_lowered">%1$s abaissé de %2$s pour correspondre à l’autre</string>
     <string name="equaliser_test_hearing_a">Écoute de A</string>
     <string name="equaliser_test_hearing_b">Écoute de B</string>
     <string name="equaliser_test_hearing_nothing">Rien de choisi à l’écoute pour l’instant</string>
@@ -2576,11 +2579,11 @@
     <string name="storage_recompress_stop">Arrêter</string>
     <string name="recompress_to_kept">Sans perte uniquement</string>
     <string name="recompress_to_kept_detail">Garde chaque fréquence d’échantillonnage et résolution telles quelles</string>
-    <string name="recompress_to_studio">96 kHz, 24 bits</string>
+    <string name="recompress_to_studio">%1$s, 24 bits</string>
     <string name="recompress_to_studio_detail">Abaisse ce qui dépasse la qualité studio</string>
-    <string name="recompress_to_high">48 kHz, 24 bits</string>
+    <string name="recompress_to_high">%1$s, 24 bits</string>
     <string name="recompress_to_high_detail">Abaisse ce qui la dépasse</string>
-    <string name="recompress_to_cd">CD : 44,1 kHz, 16 bits</string>
+    <string name="recompress_to_cd">CD : %1$s, 16 bits</string>
     <string name="recompress_to_cd_detail">Abaisse ce qui dépasse la qualité CD</string>
     <string name="recompress_none">Aucun fichier FLAC à recompresser</string>
     <string name="recompress_shrunk_one">%1$s fait maintenant %2$s, %3$s de moins</string>

@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.resonate.android.Bidi
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LossyRestoration
@@ -58,6 +57,8 @@ import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.decibelsReading
+import org.resonate.android.ui.millisecondsReading
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.words
 
@@ -193,7 +194,8 @@ fun ProcessingPage(preferences: PlaybackPreferences?, presses: ProcessingPresses
                 SwitchRow(
                     title = stringResource(R.string.settings_inner_play_dsd_at_pcm_level),
                     icon = Icons.Rounded.Memory,
-                    supporting = stringResource(R.string.processing_dsd_detail),
+                    supporting =
+                        stringResource(R.string.processing_dsd_detail, decibelsReading(words(), "6")),
                     checked = current.dsdLikePcm,
                     onCheckedChange = presses::chooseDsdLikePcm,
                 )
@@ -293,7 +295,7 @@ private fun ExperimentalBadge() {
 }
 
 internal fun bufferReading(words: Words, milliseconds: Int): String =
-    Bidi.leftToRight(words.string(R.string.processing_buffer_ms, milliseconds))
+    millisecondsReading(words, milliseconds.toString())
 
 @Composable
 private fun Buffer(stored: Int, onCommit: (Int) -> Unit) {

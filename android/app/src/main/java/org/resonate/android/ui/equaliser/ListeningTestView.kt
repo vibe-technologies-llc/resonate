@@ -11,11 +11,18 @@ import org.resonate.android.nativecore.TestLevels
 import org.resonate.android.nativecore.TestStanding
 import org.resonate.android.nativecore.TestedDither
 import org.resonate.android.nativecore.TestedSetting
+import org.resonate.android.ui.decibelsReading
+import org.resonate.android.ui.decibelsToTenths
+import org.resonate.android.ui.hertzReading
+import org.resonate.android.ui.kilohertz
 import org.resonate.android.ui.settings.Choice
 import org.resonate.android.ui.settings.labelOf
 import org.resonate.android.ui.settings.phaseChoices
 import org.resonate.android.ui.settings.qualityChoices
 import org.resonate.android.ui.settings.restorationChoices
+
+private const val LOUDNESS_MATCHED_UP_TO_HERTZ = 16_000u
+private const val LOUDNESS_MATCHED_WITHIN_DECIBELS = 0.1f
 
 enum class Testing(@StringRes val label: Int, val kind: SettingKind?, @StringRes val how: Int) {
     Equaliser(R.string.equaliser_test_equaliser, null, R.string.equaliser_test_equaliser_how),
@@ -32,8 +39,22 @@ enum class Testing(@StringRes val label: Int, val kind: SettingKind?, @StringRes
     Dither(R.string.equaliser_test_dither, SettingKind.DITHER, R.string.equaliser_test_dither_how),
 }
 
-fun howWords(words: Words, testing: Testing): String =
-    words.string(testing.how, words.string(R.string.equaliser_test_how_x))
+fun howWords(words: Words, testing: Testing): String {
+    val how = words.string(R.string.equaliser_test_how_x)
+    return when (testing) {
+        Testing.Equaliser ->
+            words.string(
+                testing.how,
+                how,
+                hertzReading(words, "20"),
+                kilohertz(words, LOUDNESS_MATCHED_UP_TO_HERTZ),
+                decibelsToTenths(words, LOUDNESS_MATCHED_WITHIN_DECIBELS),
+            )
+        Testing.Restoration,
+        Testing.Resampling,
+        Testing.Dither -> words.string(testing.how, how)
+    }
+}
 
 class ListeningRun(val test: ListeningTest, val standing: TestStanding, val testing: Testing)
 
@@ -103,7 +124,7 @@ fun levelsWords(words: Words, levels: TestLevels): String =
         is TestLevels.Matched ->
             words.string(
                 R.string.equaliser_test_levels_matched,
-                String.format(Locale.ROOT, "%.3f", levels.residualDb),
+                decibelsReading(words, String.format(Locale.ROOT, "%.3f", levels.residualDb)),
             )
         TestLevels.Alike -> words.string(R.string.equaliser_test_levels_alike)
         TestLevels.MeasuredAlike -> words.string(R.string.equaliser_test_levels_measured_alike)
@@ -111,7 +132,7 @@ fun levelsWords(words: Words, levels: TestLevels): String =
             words.string(
                 R.string.equaliser_test_levels_lowered,
                 levels.arm.name,
-                String.format(Locale.ROOT, "%.2f", levels.db),
+                decibelsReading(words, String.format(Locale.ROOT, "%.2f", levels.db)),
             )
     }
 

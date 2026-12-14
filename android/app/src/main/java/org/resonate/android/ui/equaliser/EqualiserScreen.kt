@@ -60,6 +60,7 @@ import org.resonate.android.nativecore.EqualiserPreset
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.decibelsReading
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
@@ -197,7 +198,7 @@ fun EqualiserPage(state: EqualiserState, presses: EqualiserPresses) {
     if (resetting) {
         ConfirmDialog(
             title = stringResource(R.string.equaliser_reset_title),
-            text = stringResource(R.string.equaliser_reset_text),
+            text = stringResource(R.string.equaliser_reset_text, decibelsReading(words(), "0")),
             confirm = stringResource(R.string.equaliser_reset),
             onConfirm = {
                 selected = null

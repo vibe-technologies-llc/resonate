@@ -295,7 +295,7 @@ class SettingsWordsTest {
             musicbrainzCopyLine(English, copy(MusicbrainzCopyStanding.OFF), false),
         )
         assertEquals(
-            "Receiving 2.5 of 10.3 GB",
+            "Receiving 2.5 of ${Bidi.leftToRight("10.3 GB")}",
             musicbrainzCopyLine(
                 English,
                 copy(MusicbrainzCopyStanding.RECEIVING, received = 2_500_000_000uL, of = 10_300_000_000uL),
@@ -303,11 +303,11 @@ class SettingsWordsTest {
             ),
         )
         assertEquals(
-            "Export of 20261111-002335 · 10.3 GB",
+            "Export of 20261111-002335 · ${Bidi.leftToRight("10.3 GB")}",
             musicbrainzCopyLine(English, copy(MusicbrainzCopyStanding.HELD, "20261111-002335"), true),
         )
         assertEquals(
-            "Export of 20261111-002335 · 10.3 GB · changes to packet 196412",
+            "Export of 20261111-002335 · ${Bidi.leftToRight("10.3 GB")} · changes to packet 196412",
             musicbrainzCopyLine(
                 English,
                 copy(MusicbrainzCopyStanding.HELD, "20261111-002335", amendedTo = 196_412uL),
@@ -319,7 +319,7 @@ class SettingsWordsTest {
             musicbrainzCopyLine(English, copy(MusicbrainzCopyStanding.NO_DEVICE_HOLDS_ONE), true),
         )
         assertEquals(
-            "Not enough room here: a copy takes about 12 GB",
+            "Not enough room here: a copy takes about ${Bidi.leftToRight("12 GB")}",
             musicbrainzCopyLine(English, copy(MusicbrainzCopyStanding.NO_ROOM), true),
         )
         assertEquals(
@@ -415,7 +415,8 @@ class SettingsWordsTest {
             SyncTransfer("Song", "Artist", "desk", 1_048_576uL, 4_194_304uL, SyncTransferState.MOVING)
 
         assertEquals(
-            String.format(Locale.getDefault(), "Artist · from desk · %.1f of %.1f MB", 1.0, 4.0),
+            String.format(Locale.getDefault(), "Artist · from desk · %.1f of ", 1.0) +
+                Bidi.leftToRight(String.format(Locale.getDefault(), "%.1f MB", 4.0)),
             transferLine(English, moving),
         )
         assertEquals(0.25f, transferProgress(moving))

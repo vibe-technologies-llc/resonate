@@ -28,6 +28,8 @@ import org.resonate.android.nativecore.RecompressCeiling
 import org.resonate.android.nativecore.RecompressStaged
 import org.resonate.android.nativecore.SizedSongAfter
 import org.resonate.android.nativecore.Track
+import org.resonate.android.ui.kilohertz
+import org.resonate.android.ui.kilohertzToTenths
 import org.resonate.android.ui.shownTitle
 
 enum class RecompressTo(
@@ -48,6 +50,18 @@ enum class RecompressTo(
             stored(KEY)?.let { kept -> entries.firstOrNull { it.stored == kept } } ?: LOSSLESS
     }
 }
+
+fun RecompressTo.named(words: Words): String =
+    when (this) {
+        RecompressTo.LOSSLESS -> words.string(label)
+        RecompressTo.STUDIO -> words.string(label, kilohertz(words, STUDIO_RATE_HERTZ))
+        RecompressTo.HIGH -> words.string(label, kilohertz(words, HIGH_RATE_HERTZ))
+        RecompressTo.CD -> words.string(label, kilohertzToTenths(words, CD_RATE_KILOHERTZ))
+    }
+
+private const val STUDIO_RATE_HERTZ = 96_000u
+private const val HIGH_RATE_HERTZ = 48_000u
+private const val CD_RATE_KILOHERTZ = 44.1f
 
 object Recompressible {
     private const val FLAC = "FLAC"

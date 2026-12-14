@@ -176,7 +176,7 @@ fun downloadFolders(folders: List<MusicFolder>): List<MusicFolder> =
 fun megabytes(words: Words, bytes: ULong): String =
     Bidi.leftToRight(
         words.string(
-            R.string.search_megabytes,
+            R.string.unit_megabytes,
             String.format(Locale.ROOT, "%.1f", bytes.toDouble() / 1_048_576),
         )
     )

@@ -51,10 +51,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Window
 
 ## Android
-- [S · 0.22.1] In Hebrew a Latin unit written inside a sentence still reads unit first (*kHz 48*):
-  the party's round trip and clock offset, a download's KiB, the MB and GB of a sync transfer and the
-  MusicBrainz copy, the dB of the equaliser's fit and listening test, and the figures catalog prose
-  writes itself (the crossfeed, DSD, song-rate and recompression lines)
 - [S · 0.22.1] On a 360 dp phone the *Measure with a microphone* page's title is cut to *Measure
   with a micropho…*
 

@@ -1,6 +1,7 @@
 package org.resonate.android
 
 import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.ui.kibibytes
 
 enum class DownloadState {
     WAITING,
@@ -121,7 +122,7 @@ object DownloadPlan {
                     words.string(
                         R.string.transfer_done_one,
                         only.name ?: only.song.title,
-                        (only.received / 1024uL).toLong(),
+                        kibibytes(words, only.received),
                     )
                 DownloadState.CANCELLED -> words.string(R.string.transfer_cancelled)
                 else -> only.failure ?: words.string(R.string.transfer_failed)

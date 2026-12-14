@@ -3,6 +3,7 @@ package org.resonate.android.ui.equaliser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.TestArm
@@ -57,15 +58,15 @@ class ListeningTestViewTest {
     @Test
     fun theArmHeardIsNamedAndAnXIsNeverNamed() {
         assertEquals(
-            "Levels matched to 0.012 dB. Hearing A",
+            "Levels matched to ${Bidi.leftToRight("0.012 dB")}. Hearing A",
             heardWords(English, standing(emptyList(), heard = TestArm.A)),
         )
         assertEquals(
-            "Levels matched to 0.012 dB. Hearing B",
+            "Levels matched to ${Bidi.leftToRight("0.012 dB")}. Hearing B",
             heardWords(English, standing(emptyList(), heard = TestArm.B)),
         )
         assertEquals(
-            "Levels matched to 0.012 dB. Hearing nothing chosen yet",
+            "Levels matched to ${Bidi.leftToRight("0.012 dB")}. Hearing nothing chosen yet",
             heardWords(English, standing(emptyList())),
         )
     }
@@ -102,7 +103,7 @@ class ListeningTestViewTest {
             heardWords(English, standing(emptyList(), levels = TestLevels.MeasuredAlike)),
         )
         assertEquals(
-            "B lowered by 0.12 dB to match the other. Hearing B",
+            "B lowered by ${Bidi.leftToRight("0.12 dB")} to match the other. Hearing B",
             heardWords(English, 
                 standing(emptyList(), levels = TestLevels.Lowered(TestArm.B, 0.12), heard = TestArm.B)
             ),

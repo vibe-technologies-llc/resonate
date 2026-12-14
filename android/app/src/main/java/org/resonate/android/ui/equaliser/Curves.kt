@@ -16,6 +16,7 @@ import org.resonate.android.nativecore.EqualiserFilter
 import org.resonate.android.nativecore.EqualiserLimits
 import org.resonate.android.nativecore.EqualiserPreset
 import org.resonate.android.nativecore.PlaybackPreferences
+import org.resonate.android.ui.decibelsReading
 
 data class EqualiserBounds(
     val bandsAtMost: Int,
@@ -109,7 +110,7 @@ private fun unwrappedHertz(words: Words, hertz: Float): String =
 fun signedDb(words: Words, decibels: Float): String {
     val shown = tidyDb(decibels).let { if (it == 0f) 0f else it }
     val figure = (if (shown > 0f) "+" else "") + String.format(Locale.ROOT, "%.1f", shown)
-    return Bidi.leftToRight(words.string(R.string.equaliser_decibels, figure))
+    return decibelsReading(words, figure)
 }
 
 fun qLabel(words: Words, q: Float): String =

@@ -22,6 +22,9 @@
     <string name="unknown_artist">Unknown artist</string>
     <string name="unit_bits">%1$d bit</string>
     <string name="unit_kilohertz">%1$s kHz</string>
+    <string name="unit_kilohertz_tenths">%1$.1f kHz</string>
+    <string name="unit_decibels_tenths">%1$.1f dB</string>
+    <string name="unit_kibibytes">%1$s KiB</string>
     <string name="length_under_a_minute">under a minute</string>
     <string name="length_minutes">%1$d min</string>
     <string name="length_hours_and_minutes">%1$d hr %2$d min</string>
@@ -76,9 +79,9 @@
     <string name="together_following_in_step_streamed_from">In step with the host, hearing %1$s\'s copy</string>
     <string name="together_following_in_step_streamed_from_a_guest">In step with the host, hearing another guest\'s copy</string>
     <string name="together_hosting">You are hosting</string>
-    <string name="together_round_trip">The server answers in %1$d ms</string>
-    <string name="together_apart">Your clock is %1$s ms off the host\'s</string>
-    <string name="together_apart_corrected">Your clock was %1$s ms off the host\'s and is put right</string>
+    <string name="together_round_trip">The server answers in %1$s</string>
+    <string name="together_apart">Your clock is %1$s off the host\'s</string>
+    <string name="together_apart_corrected">Your clock was %1$s off the host\'s and is put right</string>
     <string name="together_person_you">You</string>
     <string name="together_person_nameless">Someone</string>
     <string name="together_reach_unreached">The server cannot be reached. Edits are kept and go when it can.</string>
@@ -346,7 +349,7 @@
     <string name="transfer_downloading">Downloading %1$s…</string>
     <string name="transfer_waiting_for">Waiting for %1$s…</string>
     <string name="transfer_batch_running">Downloading %1$d of %2$d · %3$s</string>
-    <string name="transfer_done_one">Downloaded %1$s · %2$d KiB</string>
+    <string name="transfer_done_one">Downloaded %1$s · %2$s</string>
     <string name="transfer_cancelled">Download cancelled</string>
     <string name="transfer_failed">Download failed</string>
     <string name="transfer_service_not_started">The download service could not start</string>
@@ -370,7 +373,7 @@
     </plurals>
     <string name="transfer_notification_keeping">Keeping songs from your devices</string>
     <string name="transfer_notification_title">Resonate · music download</string>
-    <string name="transfer_notification_progress">%1$s · %2$d KiB</string>
+    <string name="transfer_notification_progress">%1$s · %2$s</string>
     <string name="transfer_notification_cancel">Cancel</string>
 
     <plurals name="features_scrobble_submitted">
@@ -1260,7 +1263,7 @@
     <string name="wanted_search_online">Search online</string>
     <string name="wanted_removed">Removed “%1$s”</string>
     <string name="wanted_undo">Undo</string>
-    <string name="search_megabytes">%1$s MB</string>
+    <string name="unit_megabytes">%1$s MB</string>
     <string name="download_cancel">Cancel</string>
     <string name="download_dismiss">Dismiss</string>
     <string name="download_one">Download “%1$s”</string>
@@ -1649,11 +1652,11 @@
     <string name="processing_phase_minimum_detail">No ringing before transients, a little phase shift</string>
     <string name="processing_crossfeed_off_detail">Each channel stays in its own ear, exactly as the record was mixed</string>
     <string name="processing_crossfeed_light">Light</string>
-    <string name="processing_crossfeed_light_detail">A faint, low copy of each side reaches the other ear (650 Hz, 9.5 dB down), enough to take the edge off a hard-panned record</string>
+    <string name="processing_crossfeed_light_detail">A faint, low copy of each side reaches the other ear (%1$s, %2$s down), enough to take the edge off a hard-panned record</string>
     <string name="processing_crossfeed_moderate">Moderate</string>
-    <string name="processing_crossfeed_moderate_detail">The classic setting (700 Hz, 6 dB down): the image closes up toward the front without losing its width</string>
+    <string name="processing_crossfeed_moderate_detail">The classic setting (%1$s, %2$s down): the image closes up toward the front without losing its width</string>
     <string name="processing_crossfeed_strong">Strong</string>
-    <string name="processing_crossfeed_strong_detail">The most of the other side reaches each ear (700 Hz, 4.5 dB down), for old stereo records with the voices on one side and the band on the other</string>
+    <string name="processing_crossfeed_strong_detail">The most of the other side reaches each ear (%1$s, %2$s down), for old stereo records with the voices on one side and the band on the other</string>
     <string name="processing_restoration_off_detail">Play lossy files as they were decoded</string>
     <string name="processing_restoration_repair">Repair</string>
     <string name="processing_restoration_repair_detail">Lift the treble droop under the encoder\'s cut and fill its holes</string>
@@ -1667,13 +1670,13 @@
     <string name="processing_crossfeed">Crossfeed</string>
     <string name="processing_crossfeed_note">Only a stereo stream is crossfed; anything else plays as it is whatever this says. A crossfed stream is converted rather than bit-perfect.</string>
     <string name="processing_sources">Sources</string>
-    <string name="processing_dsd_detail">Raise converted DSD by about 6 dB to match PCM loudness</string>
+    <string name="processing_dsd_detail">Raise converted DSD by about %1$s to match PCM loudness</string>
     <string name="processing_note">Processing runs inside Resonate\'s own engine, before the audio reaches Android.</string>
     <string name="processing_restoration_line">%1$s · MP3, AAC and Vorbis only</string>
     <string name="processing_experimental">Experimental</string>
     <string name="processing_buffer_length">Buffer length</string>
     <string name="processing_buffer_detail">Longer rides out a busy phone; shorter answers controls sooner</string>
-    <string name="processing_buffer_ms">%1$d ms</string>
+    <string name="unit_milliseconds">%1$s ms</string>
     <plurals name="processing_buffer_spoken">
         <item quantity="one">%1$d millisecond</item>
         <item quantity="other">%1$d milliseconds</item>
@@ -1741,7 +1744,7 @@
     <string name="output_current_stream">Current stream</string>
     <string name="output_takes">This output takes</string>
     <string name="output_follow_song_rate">Match the song\'s sample rate</string>
-    <string name="output_follow_song_rate_note">Opens the output at the song\'s own rate and depth where this output takes it unmixed: an exclusive stream, or a USB DAC\'s bit-perfect mode on Android 14 and later. Elsewhere Android\'s mixer plays it at 48 kHz. An exclusive stream wakes the phone more often.</string>
+    <string name="output_follow_song_rate_note">Opens the output at the song\'s own rate and depth where this output takes it unmixed: an exclusive stream, or a USB DAC\'s bit-perfect mode on Android 14 and later. Elsewhere Android\'s mixer plays it at %1$s. An exclusive stream wakes the phone more often.</string>
     <string name="output_clamped">Clamped samples</string>
     <string name="output_clamped_note">Samples past full scale, held at it since this stream opened</string>
     <string name="output_play_through">Play through</string>
@@ -1814,7 +1817,7 @@
     <string name="sync_transfer_waiting">Waiting</string>
     <string name="sync_transfer_failed">Failed</string>
     <string name="sync_transfer_kept">Kept</string>
-    <string name="sync_transfer_megabytes">%1$s of %2$s MB</string>
+    <string name="sync_transfer_megabytes">%1$s of %2$s</string>
     <string name="sync_transfers">Transfers</string>
     <plurals name="sync_transfers_downloading">
         <item quantity="one">%1$d downloading</item>
@@ -1972,10 +1975,10 @@
     <string name="sync_musicbrainz_copy_looking">Looking for a device that holds one</string>
     <string name="sync_musicbrainz_copy_none_held">None of your devices online holds a copy</string>
     <string name="sync_musicbrainz_copy_waiting">Waiting for Wi-Fi, or for mobile data to be allowed</string>
-    <string name="sync_musicbrainz_copy_receiving">Receiving %1$s of %2$s GB</string>
-    <string name="sync_musicbrainz_copy_no_room">Not enough room here: a copy takes about 12 GB</string>
-    <string name="sync_musicbrainz_copy_held">Export of %1$s · %2$s GB</string>
-    <string name="sync_musicbrainz_copy_followed">Export of %1$s · %2$s GB · changes to packet %3$s</string>
+    <string name="sync_musicbrainz_copy_receiving">Receiving %1$s of %2$s</string>
+    <string name="sync_musicbrainz_copy_no_room">Not enough room here: a copy takes about %1$s</string>
+    <string name="sync_musicbrainz_copy_held">Export of %1$s · %2$s</string>
+    <string name="sync_musicbrainz_copy_followed">Export of %1$s · %2$s · changes to packet %3$s</string>
     <string name="sync_musicbrainz_copy_remove">Remove the copy</string>
     <string name="sync_musicbrainz_copy_remove_asked">Remove the copy of MusicBrainz?</string>
     <string name="sync_musicbrainz_copy_remove_told">Lookups will ask your other devices and the internet again. The switch turns off, and turning it on again fetches a copy.</string>
@@ -1986,18 +1989,18 @@
     <string name="musicbrainz_copy_state_header">State</string>
     <string name="musicbrainz_copy_held_here">A copy is held on this phone</string>
     <string name="musicbrainz_copy_receiving_now">Receiving a copy from another device</string>
-    <string name="musicbrainz_copy_progress">%1$s of %2$s GB · %3$d%%</string>
+    <string name="musicbrainz_copy_progress">%1$s of %2$s · %3$d%%</string>
     <string name="musicbrainz_copy_progress_description">Copy of MusicBrainz received</string>
     <string name="musicbrainz_copy_export">Export</string>
     <string name="musicbrainz_copy_size">Size</string>
-    <string name="musicbrainz_copy_size_value">%1$s GB</string>
+    <string name="unit_gigabytes">%1$s GB</string>
     <string name="musicbrainz_copy_changes">Changes followed</string>
     <string name="musicbrainz_copy_changes_packet">Up to packet %1$s</string>
     <string name="musicbrainz_copy_changes_applied">Up to packet %1$s, applied %2$s</string>
     <string name="musicbrainz_copy_fetch_header">Other devices</string>
     <string name="musicbrainz_copy_fetch">Fetch a copy from my other devices</string>
-    <string name="musicbrainz_copy_effect_wifi">Lookups are answered on this phone, with no internet. A copy takes about 10 GB here and is fetched only over Wi-Fi, from a desktop that keeps one.</string>
-    <string name="musicbrainz_copy_effect_mobile">Lookups are answered on this phone, with no internet. A copy takes about 10 GB here and is fetched over Wi-Fi or, as Device sync allows, mobile data, from a desktop that keeps one.</string>
+    <string name="musicbrainz_copy_effect_wifi">Lookups are answered on this phone, with no internet. A copy takes about %1$s here and is fetched only over Wi-Fi, from a desktop that keeps one.</string>
+    <string name="musicbrainz_copy_effect_mobile">Lookups are answered on this phone, with no internet. A copy takes about %1$s here and is fetched over Wi-Fi or, as Device sync allows, mobile data, from a desktop that keeps one.</string>
     <string name="sync_destination_header">Songs from your devices</string>
     <string name="sync_no_destination">Add a music folder Resonate can write to</string>
     <string name="sync_no_destination_detail">Songs from your other devices are saved there</string>
@@ -2192,7 +2195,7 @@
     <string name="equaliser_more_options">More options</string>
     <string name="equaliser_reset_curve">Reset curve</string>
     <string name="equaliser_reset_title">Reset curve?</string>
-    <string name="equaliser_reset_text">Every band goes and the preamp returns to 0 dB. The equaliser stays on or off as it is.</string>
+    <string name="equaliser_reset_text">Every band goes and the preamp returns to %1$s. The equaliser stays on or off as it is.</string>
     <string name="equaliser_reset">Reset</string>
     <string name="equaliser_off_original">Off · Original sound</string>
     <string name="equaliser_only_for">Only for %1$s</string>
@@ -2347,7 +2350,7 @@
         <item quantity="one">One line of the file was passed over.</item>
         <item quantity="other">%1$d lines of the file were passed over.</item>
     </plurals>
-    <string name="equaliser_fit_sentence">Fitted %1$s toward %2$s: off by %3$s dB before, %4$s dB after.</string>
+    <string name="equaliser_fit_sentence">Fitted %1$s toward %2$s: off by %3$s before, %4$s after.</string>
 
     <string name="equaliser_other_curves">Curves for other outputs</string>
     <string name="equaliser_other_curves_note">Each comes back when that output plays. Forgetting one lets it use the shared curve.</string>
@@ -2402,7 +2405,7 @@
     <string name="equaliser_test_resampler">Resampler</string>
     <string name="equaliser_test_dither">Dither</string>
     <string name="equaliser_test_how_x">X is one of the two, drawn afresh for every trial: hear A, B and X as often as you like on the song playing, then say which X was. A change is heard a few moments after you press, within the audio already buffered.</string>
-    <string name="equaliser_test_equaliser_how">A is the equaliser as set, B is the signal with it bypassed. Each is lowered, never raised, until their loudness across 20 Hz to 16 kHz agrees to 0.1 dB, so the louder one cannot give itself away. %1$s The room correction stays on in both. Editing the curve ends the comparison.</string>
+    <string name="equaliser_test_equaliser_how">A is the equaliser as set, B is the signal with it bypassed. Each is lowered, never raised, until their loudness across %2$s to %3$s agrees to %4$s, so the louder one cannot give itself away. %1$s The room correction stays on in both. Editing the curve ends the comparison.</string>
     <string name="equaliser_test_restoration_how">A is lossy restoration as set, B the setting you choose. Restoration changes how loud a song plays, so the song is first measured through both, which takes a moment, and the louder is lowered, never raised, until the two agree. A lossless file is touched by neither. %1$s</string>
     <string name="equaliser_test_resampler_how">A is the resampler as set, B the quality and phase you choose. Both play at one level. The resampler works only where the song\'s rate has to be changed to the device\'s; where it does not, the two sound alike and the test is refused. %1$s</string>
     <string name="equaliser_test_dither_how">A is the dither as the phone plays it, B the kind you choose. Both play at one level. Dither works only where the bits are cut down to the device\'s depth; where they are not, the two sound alike and the test is refused. %1$s</string>
@@ -2414,10 +2417,10 @@
     <string name="equaliser_test_score">%1$d of %2$d right, chance of that by guessing %3$s%%</string>
     <string name="equaliser_test_trial">Trial %1$d of %2$d</string>
     <string name="equaliser_test_finished">Finished</string>
-    <string name="equaliser_test_levels_matched">Levels matched to %1$s dB</string>
+    <string name="equaliser_test_levels_matched">Levels matched to %1$s</string>
     <string name="equaliser_test_levels_alike">Both play at one level</string>
     <string name="equaliser_test_levels_measured_alike">Measured through both, the two play at one level</string>
-    <string name="equaliser_test_levels_lowered">%1$s lowered by %2$s dB to match the other</string>
+    <string name="equaliser_test_levels_lowered">%1$s lowered by %2$s to match the other</string>
     <string name="equaliser_test_hearing_a">Hearing A</string>
     <string name="equaliser_test_hearing_b">Hearing B</string>
     <string name="equaliser_test_hearing_nothing">Hearing nothing chosen yet</string>
@@ -2577,11 +2580,11 @@
     <string name="storage_recompress_stop">Stop</string>
     <string name="recompress_to_kept">Lossless only</string>
     <string name="recompress_to_kept_detail">Keeps every sample rate and depth as it is</string>
-    <string name="recompress_to_studio">96 kHz, 24-bit</string>
+    <string name="recompress_to_studio">%1$s, 24-bit</string>
     <string name="recompress_to_studio_detail">Lowers anything above studio quality</string>
-    <string name="recompress_to_high">48 kHz, 24-bit</string>
+    <string name="recompress_to_high">%1$s, 24-bit</string>
     <string name="recompress_to_high_detail">Lowers anything above it</string>
-    <string name="recompress_to_cd">CD: 44.1 kHz, 16-bit</string>
+    <string name="recompress_to_cd">CD: %1$s, 16-bit</string>
     <string name="recompress_to_cd_detail">Lowers anything above CD quality</string>
     <string name="recompress_none">No FLAC files to re-compress</string>
     <string name="recompress_shrunk_one">%1$s is now %2$s, %3$s smaller</string>
