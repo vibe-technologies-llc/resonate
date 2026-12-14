@@ -132,10 +132,11 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   Linux. SwiftUI previews need Xcode on a Mac, so a Swift change still builds and installs
 
 ## Testing
-- [S · 0.22.1] The window's test driver knows only the settings body and its rail as scrolling
-  containers (`Driven::scrolling`): a press by selector on a non-virtualised scrolling pane
-  (analysis, inspector, statistics, Wrapped, shortcuts) scrolled out of view is not refused until
-  that pane's `ScrollHandle` is added there
+- [S · 0.22.1] The window's test driver cannot refuse a hidden press in the Listen sheet's
+  microphones, the welcome body, Wrapped's slide body and the shortcuts and sharing sheets: they
+  scroll by gpui's element state with no `ScrollHandle` for `Driven::scrolling` to read, and giving
+  each one means resetting its offset where the element state did (a new turn, a new slide, a sheet
+  closed)
 - [S · blocked: a second compositor] The drag test has run on KWin alone: no other compositor
   (`sway`, `weston`, `mutter`, `cage`, `labwc`) is installed here, so another's data-device and
   drag-icon behaviour is untried
