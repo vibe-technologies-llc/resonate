@@ -53,7 +53,9 @@ const CUT_IN_MOST_OF_THE_CORPUS: f64 = 0.5;
 const FOUND_WHERE_CUT_AT_LEAST: f64 = 0.75;
 const EXTENSION_UNDER_THE_ORIGINAL_DB: f64 = 0.0;
 const LOSSLESS_WALLS_AT_MOST: f64 = 0.25;
-const LOSSLESS_CELLS_FILLED_AT_MOST: f64 = 0.005;
+const LOSSLESS_CELLS_FILLED_AT_MOST: f64 = 0.003;
+const FILLED_LOUDLY_WHERE_KEPT_AT_MOST: f64 = 0.1;
+const LOSSLESS_FILLS_A_MINUTE_IN_MOST_AT_MOST: f64 = 800.0;
 const SILENT: f64 = 1e-30;
 
 #[derive(Clone)]
@@ -764,9 +766,16 @@ fn table(summaries: &mut BTreeMap<String, Summary>) {
     }
 }
 
-fn lossless_table(originals: &[Lossless]) -> Vec<(Tuning, f64, f64)> {
+struct LosslessShares {
+    tuning: Tuning,
+    walls: f64,
+    filled: f64,
+    fills_a_minute_in_most: f64,
+}
+
+fn lossless_table(originals: &[Lossless]) -> Vec<LosslessShares> {
     eprintln!(
-        "lossless original read as\toriginals\twalls found\tfills a minute\tcells filled %\tnearer the original dB a minute"
+        "lossless original read as\toriginals\twalls found\tfills a minute\tfills a minute in most\tmost filled original\tcells filled %\tnearer the original dB a minute"
     );
 
     [Tuning::Mp3, Tuning::Aac, Tuning::Vorbis]
@@ -792,15 +801,27 @@ fn lossless_table(originals: &[Lossless]) -> Vec<(Tuning, f64, f64)> {
 
             let walls_share = walls as f64 / read.len() as f64;
             let filled_share = holes.filled as f64 / holes.cells.max(1) as f64;
+            let mut fills_a_minute: Vec<f64> = read
+                .iter()
+                .map(|reading| reading.holes.filled as f64 * 60.0 / reading.seconds)
+                .collect();
+
+            let most_filled = fills_a_minute.iter().copied().fold(0.0, f64::max);
+            let in_most = median(&mut fills_a_minute).unwrap_or_default();
 
             eprintln!(
-                "{tuning:?}\t{}\t{walls}\t{:.0}\t{:.2}\t{:.0}",
+                "{tuning:?}\t{}\t{walls}\t{:.0}\t{in_most:.0}\t{most_filled:.0}\t{:.2}\t{:.0}",
                 read.len(),
                 holes.filled as f64 / minutes,
                 100.0 * filled_share,
                 holes.bettered_db / minutes,
             );
-            Some((tuning, walls_share, filled_share))
+            Some(LosslessShares {
+                tuning,
+                walls: walls_share,
+                filled: filled_share,
+                fills_a_minute_in_most: in_most,
+            })
         })
         .collect()
 }
@@ -832,6 +853,8 @@ fn real_music_is_restored_where_its_encoder_cut_and_nowhere_else() {
 
     table(&mut summaries);
 
+    let lossless_shares = lossless_table(&originals);
+
     for (encoding, summary) in &mut summaries {
         let holes = summary.holes;
 
@@ -839,6 +862,13 @@ fn real_music_is_restored_where_its_encoder_cut_and_nowhere_else() {
             holes.bettered_db > 0.0,
             "{encoding} was taken further from its originals by {:.0} dB",
             -holes.bettered_db
+        );
+        assert!(
+            holes.filled_loudly_where_kept as f64
+                <= FILLED_LOUDLY_WHERE_KEPT_AT_MOST * holes.filled as f64,
+            "{} of {encoding}'s {} filled cells were filled within {LOUDLY_WITHIN_DB_OF_WHAT_WAS_KEPT} dB of a band it kept",
+            holes.filled_loudly_where_kept,
+            holes.filled
         );
 
         if (summary.cut as f64) < CUT_IN_MOST_OF_THE_CORPUS * summary.encodes as f64 {
@@ -866,7 +896,13 @@ fn real_music_is_restored_where_its_encoder_cut_and_nowhere_else() {
             "{encoding} was extended {extension:.1} dB over its originals"
         );
     }
-    for (tuning, walls, filled) in lossless_table(&originals) {
+    for LosslessShares {
+        tuning,
+        walls,
+        filled,
+        fills_a_minute_in_most,
+    } in lossless_shares
+    {
         assert!(
             walls <= LOSSLESS_WALLS_AT_MOST,
             "a wall was found in {:.0} % of the lossless originals read as {tuning:?}",
@@ -876,6 +912,10 @@ fn real_music_is_restored_where_its_encoder_cut_and_nowhere_else() {
             filled <= LOSSLESS_CELLS_FILLED_AT_MOST,
             "{:.2} % of the lossless originals read as {tuning:?} were filled",
             100.0 * filled
+        );
+        assert!(
+            fills_a_minute_in_most <= LOSSLESS_FILLS_A_MINUTE_IN_MOST_AT_MOST,
+            "half the lossless originals read as {tuning:?} were filled {fills_a_minute_in_most:.0} cells a minute or more"
         );
     }
 }

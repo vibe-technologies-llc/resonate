@@ -143,13 +143,14 @@ const SHORT_HOLE_RUN_HZ: f64 = 1_000.0;
 const SHORT_HOLES_WITHIN_DB_OF_THE_LOUDEST: f64 = 40.0;
 const SHORT_HOLES_ONLY_WHILE_THE_WINDOW_HOLDS_DB: f64 = 12.0;
 const SHORT_HOLE_RETURNS_WITHIN_DB: f64 = 10.0;
+const HOLE_RETURNS_WITHIN_DB: f64 = 10.0;
 const HANN_POWER: f64 = 3.0 / 8.0;
 const SHORT_FILL_COMPENSATES_THE_OVERLAP: f64 = 2.0;
 const RECENT_SECONDS: f64 = 0.5;
 const WALL_FOLLOWED_AFTER_LOOKS: u32 = 8;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Short {
+enum Hole {
     Clear,
     Candidate,
     Fresh,
@@ -179,14 +180,14 @@ struct Voice {
     heard: Vec<f64>,
     heard_at: usize,
     steady: Vec<f64>,
-    hollow: Vec<bool>,
+    hollow_levels: Vec<f64>,
     hollow_at: usize,
-    holds_a_hole: [bool; SLICES_REMEMBERED],
+    slice_states: [Hole; SLICES_REMEMBERED],
     short_heard: Vec<f64>,
     short_heard_at: usize,
     short_steady: Vec<f64>,
     short_levels: Vec<f64>,
-    short_states: [Short; SLICES_REMEMBERED * STRIDES_A_HOP],
+    short_states: [Hole; SLICES_REMEMBERED * STRIDES_A_HOP],
 }
 
 impl Voice {
@@ -220,22 +221,30 @@ impl Voice {
         *middle
     }
 
-    fn short_at(&self, age: usize, stride: usize) -> Short {
+    fn short_at(&self, age: usize, stride: usize) -> Hole {
         self.short_states
             .get(self.row_aged(age) * STRIDES_A_HOP + stride)
             .copied()
-            .unwrap_or(Short::Clear)
+            .unwrap_or(Hole::Clear)
     }
 
     fn row_aged(&self, age: usize) -> usize {
         (self.hollow_at + SLICES_REMEMBERED - age % SLICES_REMEMBERED) % SLICES_REMEMBERED
     }
 
-    fn holds_a_hole_aged(&self, age: usize) -> bool {
-        self.holds_a_hole
+    fn slice_aged(&self, age: usize) -> Hole {
+        self.slice_states
             .get(self.row_aged(age))
             .copied()
-            .unwrap_or_default()
+            .unwrap_or(Hole::Clear)
+    }
+
+    fn marks_a_hole_aged(&self, age: usize) -> bool {
+        self.slice_aged(age) != Hole::Clear
+    }
+
+    fn fills_a_hole_aged(&self, age: usize) -> bool {
+        matches!(self.slice_aged(age), Hole::Fresh | Hole::Confirmed)
     }
 
     fn clear(&mut self) {
@@ -244,14 +253,14 @@ impl Voice {
         self.heard.fill(0.0);
         self.heard_at = 0;
         self.steady.fill(0.0);
-        self.hollow.fill(false);
+        self.hollow_levels.fill(0.0);
         self.hollow_at = 0;
-        self.holds_a_hole = [false; SLICES_REMEMBERED];
+        self.slice_states = [Hole::Clear; SLICES_REMEMBERED];
         self.short_heard.fill(0.0);
         self.short_heard_at = 0;
         self.short_steady.fill(0.0);
         self.short_levels.fill(0.0);
-        self.short_states = [Short::Clear; SLICES_REMEMBERED * STRIDES_A_HOP];
+        self.short_states = [Hole::Clear; SLICES_REMEMBERED * STRIDES_A_HOP];
     }
 }
 
@@ -424,6 +433,7 @@ impl Restore {
         for channel in 0..self.channels {
             self.look_for_holes(channel);
             self.look_for_short_holes(channel);
+            self.confirm_holes(channel);
             self.confirm_short_holes(channel);
             self.reshape(channel);
             self.fill_the_holes(channel);
@@ -779,8 +789,8 @@ impl Restore {
 
         let row = voice.hollow_at * bins;
 
-        if let Some(cleared) = voice.hollow.get_mut(row..row + bins) {
-            cleared.fill(false);
+        if let Some(cleared) = voice.hollow_levels.get_mut(row..row + bins) {
+            cleared.fill(0.0);
         }
 
         let search = Search {
@@ -795,13 +805,21 @@ impl Restore {
         let mut holds_a_hole = false;
 
         hollow_runs(&slicing.spectrum, &voice.steady, search, |widened| {
-            if let Some(marked) = voice.hollow.get_mut(row + widened.start..row + widened.end) {
-                marked.fill(true);
+            if let Some(levels) = voice
+                .hollow_levels
+                .get_mut(row + widened.start..row + widened.end)
+                && let Some(steady) = voice.steady.get(widened)
+            {
+                levels.copy_from_slice(steady);
                 holds_a_hole = true;
             }
         });
-        if let Some(held) = voice.holds_a_hole.get_mut(voice.hollow_at) {
-            *held = holds_a_hole;
+        if let Some(state) = voice.slice_states.get_mut(voice.hollow_at) {
+            *state = if holds_a_hole {
+                Hole::Candidate
+            } else {
+                Hole::Clear
+            };
         }
 
         let kept = voice.heard_at * bins;
@@ -816,6 +834,44 @@ impl Restore {
             *slot = bin.norm_sqr();
         }
         voice.heard_at = (voice.heard_at + 1) % HOLE_MEMORY_SLICES;
+    }
+
+    fn confirm_holes(&mut self, channel: usize) {
+        let bins = self.slice_bins();
+        let returns = power_of(-HOLE_RETURNS_WITHIN_DB);
+        let Some(voice) = self.voices.get_mut(channel) else {
+            return;
+        };
+        let newest = (voice.heard_at + HOLE_MEMORY_SLICES - 1) % HOLE_MEMORY_SLICES;
+
+        for age in 1..HOPS_A_FRAME {
+            if voice.slice_aged(age) != Hole::Candidate {
+                continue;
+            }
+
+            let row = voice.row_aged(age);
+            let levels = voice
+                .hollow_levels
+                .get(row * bins..(row + 1) * bins)
+                .unwrap_or_default();
+            let heard = voice
+                .heard
+                .get(newest * bins..(newest + 1) * bins)
+                .unwrap_or_default();
+            let (expected, now) = levels
+                .iter()
+                .zip(heard)
+                .filter(|(level, _)| **level > 0.0)
+                .fold((0.0, 0.0), |(expected, now), (level, heard)| {
+                    (expected + level, now + heard)
+                });
+
+            if now >= expected * returns
+                && let Some(state) = voice.slice_states.get_mut(row)
+            {
+                *state = Hole::Fresh;
+            }
+        }
     }
 
     fn short_holes_below(&self) -> usize {
@@ -849,7 +905,7 @@ impl Restore {
         let row = voice.hollow_at * STRIDES_A_HOP;
 
         if let Some(states) = voice.short_states.get_mut(row..row + STRIDES_A_HOP) {
-            states.fill(Short::Clear);
+            states.fill(Hole::Clear);
         }
         if let Some(levels) = voice
             .short_levels
@@ -894,7 +950,7 @@ impl Restore {
                 }
             });
             if holds_a_hole && let Some(state) = voice.short_states.get_mut(row + in_the_hop) {
-                *state = Short::Candidate;
+                *state = Hole::Candidate;
             }
 
             let kept = voice.short_heard_at * bins;
@@ -926,7 +982,7 @@ impl Restore {
         };
         let row = voice.row_aged(1) * STRIDES_A_HOP;
         for in_the_hop in 0..STRIDES_A_HOP {
-            if voice.short_states.get(row + in_the_hop) != Some(&Short::Candidate) {
+            if voice.short_states.get(row + in_the_hop) != Some(&Hole::Candidate) {
                 continue;
             }
 
@@ -951,9 +1007,9 @@ impl Restore {
                 });
 
             let settled = if now >= expected * returns {
-                Short::Fresh
+                Hole::Fresh
             } else {
-                Short::Clear
+                Hole::Clear
             };
             if let Some(state) = voice.short_states.get_mut(row + in_the_hop) {
                 *state = settled;
@@ -972,12 +1028,11 @@ impl Restore {
                 };
                 let state = voice.short_at(age, in_the_hop);
 
-                if matches!(state, Short::Clear | Short::Candidate) || voice.holds_a_hole_aged(age)
-                {
+                if matches!(state, Hole::Clear | Hole::Candidate) || voice.marks_a_hole_aged(age) {
                     continue;
                 }
 
-                let windows = if state == Short::Fresh {
+                let windows = if state == Hole::Fresh {
                     0..HOPS_A_FRAME
                 } else {
                     0..1
@@ -989,7 +1044,7 @@ impl Restore {
                 if let Some(voice) = self.voices.get_mut(channel) {
                     let at = voice.row_aged(age) * STRIDES_A_HOP + in_the_hop;
                     if let Some(settled) = voice.short_states.get_mut(at) {
-                        *settled = Short::Confirmed;
+                        *settled = Hole::Confirmed;
                     }
                 }
             }
@@ -1103,15 +1158,34 @@ impl Restore {
             return;
         };
 
-        if !(0..HOPS_A_FRAME).any(|age| voice.holds_a_hole_aged(age)) {
+        if !(0..HOPS_A_FRAME).any(|age| voice.fills_a_hole_aged(age)) {
             return;
         }
         for slice in 0..HOPS_A_FRAME {
-            self.fill_a_slice(channel, slice);
+            let age = HOPS_A_FRAME - 1 - slice;
+            let Some(voice) = self.voices.get(channel) else {
+                return;
+            };
+
+            let windows = match voice.slice_aged(age) {
+                Hole::Fresh => 0..=age,
+                Hole::Confirmed => 0..=0,
+                Hole::Clear | Hole::Candidate => continue,
+            };
+
+            for window in windows {
+                self.fill_a_slice(channel, slice, window);
+            }
+            if let Some(voice) = self.voices.get_mut(channel) {
+                let row = voice.row_aged(age);
+                if let Some(settled) = voice.slice_states.get_mut(row) {
+                    *settled = Hole::Confirmed;
+                }
+            }
         }
     }
 
-    fn fill_a_slice(&mut self, channel: usize, slice: usize) {
+    fn fill_a_slice(&mut self, channel: usize, slice: usize, window: usize) {
         let filled = gain_of(-self.config.tuning.holes().filled_below_db);
         let bins = self.slice_bins();
         let (size, hop) = (self.size, self.hop);
@@ -1123,31 +1197,26 @@ impl Restore {
         };
         let age = HOPS_A_FRAME - 1 - slice;
 
-        if !voice.holds_a_hole_aged(age) {
-            return;
-        }
-
         let row_index = voice.row_aged(age);
         let reaching = hop / 2;
-        let lead = if voice.holds_a_hole_aged(age + 1) {
+        let lead = if voice.fills_a_hole_aged(age + 1) {
             0
         } else {
             reaching
         };
-        let trail = if age > 0 && voice.holds_a_hole_aged(age - 1) {
+        let trail = if age > 0 && voice.fills_a_hole_aged(age - 1) {
             0
         } else {
             reaching
         };
         let row = voice
-            .hollow
+            .hollow_levels
             .get(row_index * bins..(row_index + 1) * bins)
             .unwrap_or_default();
 
         self.fill.fill(Complex::new(0.0, 0.0));
-        for (slice_bin, _) in row.iter().enumerate().filter(|(_, hollow)| **hollow) {
-            let level = (voice.steady.get(slice_bin).copied().unwrap_or_default() * widened).sqrt()
-                * filled;
+        for (slice_bin, steady) in row.iter().enumerate().filter(|(_, level)| **level > 0.0) {
+            let level = (steady * widened).sqrt() * filled;
             let from = (slice_bin * HOPS_A_FRAME)
                 .saturating_sub(HOPS_A_FRAME / 2)
                 .max(1);
@@ -1176,7 +1245,11 @@ impl Restore {
             let falling = (ends + half_a_ramp - at as f64 - 0.5) / ramp as f64;
 
             let masked = rising.clamp(0.0, 1.0) * falling.clamp(0.0, 1.0);
-            let weight = self.window.get(at).copied().unwrap_or_default();
+            let weight = self
+                .window
+                .get(at + window * hop)
+                .copied()
+                .unwrap_or_default();
             let noise = self.fill.get(at).map_or(0.0, |bin| bin.re);
             if let Some(held) = voice.accumulated.get_mut(at) {
                 *held += noise * weight * masked * unscaled;
@@ -1369,14 +1442,14 @@ impl Processor for Restore {
                 heard: vec![0.0; HOLE_MEMORY_SLICES * slice_bins],
                 heard_at: 0,
                 steady: vec![0.0; slice_bins],
-                hollow: vec![false; SLICES_REMEMBERED * slice_bins],
+                hollow_levels: vec![0.0; SLICES_REMEMBERED * slice_bins],
                 hollow_at: 0,
-                holds_a_hole: [false; SLICES_REMEMBERED],
+                slice_states: [Hole::Clear; SLICES_REMEMBERED],
                 short_heard: vec![0.0; SHORT_MEMORY_STRIDES * short_bins],
                 short_heard_at: 0,
                 short_steady: vec![0.0; short_bins],
                 short_levels: vec![0.0; SLICES_REMEMBERED * STRIDES_A_HOP * short_bins],
-                short_states: [Short::Clear; SLICES_REMEMBERED * STRIDES_A_HOP],
+                short_states: [Hole::Clear; SLICES_REMEMBERED * STRIDES_A_HOP],
             })
             .collect();
         self.long_term = vec![0.0; bins];
@@ -1490,7 +1563,7 @@ mod tests {
     const BLOCK: usize = 1_024;
     const MEASURED: usize = 8_192;
     const DROPOUT_FRAMES: usize = 2_048;
-    const FILLED_FRAMES: usize = 1_024;
+    const RETURNING_MEASURED_BEFORE_THE_END: usize = 64;
     const GRANULE_FRAMES: usize = 576;
     const SHORT_MEASURED: usize = 512;
     const FILL_SPILLS_AT_MOST: usize = 160;
@@ -1785,19 +1858,11 @@ mod tests {
     }
 
     #[test]
-    fn a_band_an_encoder_zeroed_is_filled_and_a_steady_band_is_left_alone() {
+    fn a_band_zeroed_for_longer_than_the_window_is_filled_where_it_comes_back() {
         let frames = 3 * 44_100;
-        let mut input = tones(frames, 1_000.0, 5_500.0, 120);
-        let band = tones(frames, 8_000.0, 9_000.0, 40);
         let gap = 2 * 44_100..2 * 44_100 + DROPOUT_FRAMES;
 
-        for (frame, pair) in input.as_chunks_mut::<2>().0.iter_mut().enumerate() {
-            if !gap.contains(&frame) {
-                pair[0] += band[frame * 2];
-                pair[1] += band[frame * 2 + 1];
-            }
-        }
-
+        let input = with_a_band_zeroed(frames, &gap);
         let (output, _) = through(restored(Restoration::Repair), &input);
 
         let before = band_db(
@@ -1807,14 +1872,36 @@ mod tests {
             8_900.0,
             MEASURED,
         );
-        let taken = band_db(&input, gap.start, 8_100.0, 8_900.0, FILLED_FRAMES) - before;
-        let heard = band_db(&output, gap.start, 8_100.0, 8_900.0, FILLED_FRAMES) - before;
+        let ending = gap.end - SHORT_MEASURED - RETURNING_MEASURED_BEFORE_THE_END;
+
+        let taken = band_db(&input, ending, 8_100.0, 8_900.0, SHORT_MEASURED) - before;
+        let heard = band_db(&output, ending, 8_100.0, 8_900.0, SHORT_MEASURED) - before;
 
         assert!(taken < -60.0, "the gap in the input reads {taken:.1} dB");
         assert!(
-            heard > -40.0,
-            "the gap was left at {heard:.1} dB rather than filled"
+            heard > -30.0,
+            "the end of the gap was left at {heard:.1} dB rather than filled"
         );
+    }
+
+    #[test]
+    fn a_band_that_ends_and_never_comes_back_is_not_filled() {
+        let frames = 3 * 44_100;
+        let ended = 2 * 44_100..frames;
+
+        let input = with_a_band_zeroed(frames, &ended);
+
+        for tuning in [Tuning::Mp3, Tuning::Aac, Tuning::Vorbis] {
+            let (output, _) = through(tuned(Restoration::Repair, tuning), &input);
+            let touched = touched_frames(&output, &input);
+
+            assert!(
+                touched.is_empty(),
+                "{tuning:?}: {} frames were filled after the band ended, from {:?}",
+                touched.len(),
+                touched.first()
+            );
+        }
     }
 
     fn with_a_band_zeroed(frames: usize, gap: &std::ops::Range<usize>) -> Vec<f64> {

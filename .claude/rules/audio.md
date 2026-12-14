@@ -1750,9 +1750,21 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   last `HOLE_MEMORY_SLICES` slices per bin; a run of `HOLE_RUN_HZ` or wider, `deeper_than_db` under
   that median bin by bin and `A_RUN_DEEPER_THAN_ITS_BINS_DB` more summed, within
   `HOLES_WITHIN_DB_OF_THE_LOUDEST` of the loudest bin, while the slice as a whole holds, is
-  hollow. The fill is noise at the steady level less `filled_below_db`, synthesised per hollow
+  hollow. **A hollow slice is filled only once its band is heard again:** it stays a
+  `Hole::Candidate`, its marked bins kept with the steady level they were marked against
+  (`hollow_levels`), until the newest slice holds those bins back within `HOLE_RETURNS_WITHIN_DB`
+  (10 dB) of that level (`confirm_holes`); it is then `Fresh`, laid into this window and into the
+  earlier windows' share of the overlap-add buffer (`fill_a_slice`'s `window`), and `Confirmed`.
+  The level is the one marked, never the median read later, since a median sinking after a band
+  ends would read the absence as its return. A candidate that reaches the oldest slice the window
+  holds unheard goes out unfilled, so a note ending, a decay or silence is not filled
+  (`a_band_that_ends_and_never_comes_back_is_not_filled`), and a hole longer than the window
+  (four slices) is filled only in the slices still held when its band returns
+  (`a_band_zeroed_for_longer_than_the_window_is_filled_where_it_comes_back`): filling those alone
+  brought LAME's encodes nearer their originals than leaving the whole hole. The fill is noise at
+  the marked level less `filled_below_db`, synthesised per hollow
   slice and laid only over that slice (the window's own output is untouched), reaching half a
-  slice into a neighbour that is not hollow and crossfading into one that is, so a hole as short as
+  slice into a neighbour that is not filled and crossfading into one that is, so a hole as short as
   two slices (an MP3 granule) is filled where it falls, not smeared across the window. A dropout an
   encoder smeared shallower than the tuning's depth (ffmpeg's AAC around a granule-long gap) is
   left alone. **A hole shorter than two slices (down to an AAC short block, half a slice) is found
@@ -1765,11 +1777,11 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   as a whole holds to `SHORT_HOLES_ONLY_WHILE_THE_WINDOW_HOLDS_DB`. **A candidate is filled only
   once the band is heard again:** the window starting where the candidate's ends, read a hop
   later, must have the marked bins back within `SHORT_HOLE_RETURNS_WITHIN_DB` of the steady level
-  (`Short::Candidate` becomes `Fresh`, else `Clear`), which rules out a note ending, a decay or
+  (`Hole::Candidate` becomes `Fresh`, else `Clear`), which rules out a note ending, a decay or
   silence, none of which returns. The fill is a sine-windowed noise cell of the window's length laid into the output as
   the slice fill is; a freshly confirmed cell is also laid into the three earlier windows' share
-  of the overlap-add buffer, so it is not a hop short, and a cell in a slice that already holds
-  a slice-level hole is skipped. Neither reader fills steady material, white noise or a strike
+  of the overlap-add buffer, so it is not a hop short, and a cell in a slice the slice reader has
+  marked (a candidate or a fill) is skipped. Neither reader fills steady material, white noise or a strike
   (`steady_material_is_left_exactly_as_it_came`,
   `silence_and_a_strike_one_short_block_long_are_not_taken_for_holes`).
   **An unstudied track is extended from its first quarter second:** the long-term
@@ -1826,8 +1838,10 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   own. It prints a table per encoder and setting and holds what the corpus showed: every row
   kept whole, every setting brought nearer its originals in log-spectral distance, a wall found in
   three quarters of the encodes where the setting cut under most of the corpus's music, within
-  300 Hz of the cut in the median and its extension under the original, and a lossless original
-  read as lossy rarely given a wall or a fill. Measured on 26 excerpts across genres, each at 19
+  300 Hz of the cut in the median and its extension under the original, no more than a tenth of
+  a setting's fills within 10 dB of a band it kept, and a lossless original read as lossy rarely
+  given a wall or a fill (the median original no more than 800 cells a minute); both tables are
+  printed before anything is asserted. Measured on 26 excerpts across genres, each at 19
   settings (LAME CBR 96 to 320 and V0, V2, V5; ffmpeg's AAC 64 to 256 kbit/s; FAAC at 64, 128 and
   its default; libvorbis q0, q3, q6, q9): where the encoder cut below the music's top, the wall
   is found in 86 to 96 % of the encodes, within 130 Hz in the median, and the extension sits 7
@@ -1847,12 +1861,29 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   14 dB, a hole 6 dB deeper or 4 shallower), traded the holes it fills against what it fills in a
   lossless original in proportion or lost both: alone it fills 28 to 37 % of the AAC encoders'
   holes and a tenth of LAME's (granule-long, the slice reader's), and 20 to 190 cells a minute
-  of a lossless original. The slice reader is the weaker of the two: half or more of its fills
-  land on a band the encoder kept, and it fills ten times as much of a lossless original, since
-  nothing asks that its band come back. Where the encoder kept the music's top (LAME V0, AAC at
-  256 kbit/s, libvorbis q6 and q9, FAAC's default), a wall is still found in 2 to 8 of 26 where
-  its lowpass meets the music's own falling top, and the extension there stands some 26 dB over
-  the little the original held.
+  of a lossless original. **The slice reader's return was measured on 25 excerpts** (the twelve
+  above and thirteen more): it took the fills of a lossless original from 6 606, 6 290 and 10 523
+  a minute (read as MP3, AAC, Vorbis) to 3 181, 2 374 and 4 894, the median original's from 906,
+  279 and 1 491 to 384, 36 and 687, and fills within 10 dB of a band the encoder kept from 1.5 to
+  27 % of a setting's fills to 1.4 to 19 %; the holes filled rose for ffmpeg's AAC (31 to 42 %
+  before, 33 to 44 % after) and fell 1 to 3 points for FAAC, 2 to 6 for libvorbis and 6 to 12 for
+  LAME (its holes outlast the window most). The table's *fills where kept* hardly moves and is not the
+  measure of a false fill: a fill reaches half a slice past its hole and a hole narrower than the
+  1 kHz cell is not counted as one, so a fill around a true hole reads as kept; a lossless
+  original's fills and the loud ones over a kept band are what the test holds
+  (`LOSSLESS_FILLS_A_MINUTE_IN_MOST_AT_MOST`, `FILLED_LOUDLY_WHERE_KEPT_AT_MOST`, both failed
+  before the return). **One excerpt of gated noise bursts holds most of what is left:** its noise
+  dips 20 to 28 dB in a 1 kHz band for one to three slices and comes back, as a codec's hole
+  does; on its own it takes every setting's encode further from its original, enough to take
+  libvorbis q9's sum below nothing on the 25 (FAAC's default and q9 before the return). **A
+  wall over a top the music let fall is the master's own lowpass:** every wall whose extension
+  stands over its original (by up to 30 dB) is in one of four excerpts mastered with a lowpass of
+  their own (at 17.1, 17.6 and 20.1 kHz, each found as a wall in the lossless original too, and
+  one at 16.7 kHz into a noise floor 30 dB down that an encoder's partial coding deepens past
+  `WALL_DB`), and every encoder whose own lowpass lies above it shows the same cliff. In the
+  stage's running spectrum both are one cliff to a flat floor, and the encoder's own lowpass
+  above a master's floor (a second step) sits under the floor its window reads, so nothing the
+  stage hears tells them apart; the encoder's lowpass (LAME's tag names it) would.
 - **A `Chain` carries a channel width per stage** (`Remix` changes frame width mid-chain). **One
   flush drains a chain; a flush with less room is refused:** `Chain::max_flush_frames` sums what
   every stage can still hand on and `Chain::flush` answers `Error::OutputTooSmall` for a shorter
