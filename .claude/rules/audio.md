@@ -844,8 +844,11 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   (a panicking surveyor) clears the asked flag and stops being a worker (`Surveying::is_running`), so a
   row waiting on a survey is bound in line instead of staying `Loading`. No thread:
   enumerate in line only while no stream is open, under `SINK_TIMEOUT`. **`Player::new` answers
-  before the first survey:** the engine thread publishes the settings and answers, then surveys in
-  line before it takes a command, so a window opens without waiting on the graph while the first
+  before the first survey:** the engine thread publishes the settings and the state its config opens
+  it in (`PlayerState::opened_under`: the volume, speed and sing-along chosen), answers, then surveys
+  in line before it takes a command, so a reader before the first pass, which may park
+  `AT_REST_TICK`, never reads full volume or normal speed for a player opened otherwise
+  (`a_new_player_answers_with_the_state_it_was_opened_under_before_its_first_pass`). A window so opens without waiting on the graph, while the first
   `Load` still binds from a surveyed list (commands wait in the channel). A reader taking the list
   once waits on `Published::first_survey` through `Player::sinks_once_surveyed` (the binary's
   `confirm_sink`; the window runs it on a thread of its own, `confirm_sink_once_the_window_is_open`, so it opens without the wait); the window polls the list and needs no wait.

@@ -1295,6 +1295,36 @@ fn unshared(rows: &QueueRows) -> Vec<QueueItem> {
 }
 
 #[test]
+fn a_new_player_answers_with_the_state_it_was_opened_under_before_its_first_pass() -> Result<()> {
+    let half = Volume::new(0.5).expect("half is a volume");
+    let config = EngineConfig {
+        volume: half,
+        speed: PlaybackSpeed {
+            speed: Speed::FASTEST,
+            pitch: SpeedPitch::Tape,
+        },
+        sing_along: true,
+        ..config()
+    };
+    let (backend, _graph) =
+        FakeSink::new(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])]);
+
+    let player = Player::with_backend(config, move |_| Ok(Box::new(backend)))?;
+
+    let opened = player.state();
+
+    player.request(Command::SetVolume(half))?.wait()?;
+
+    let published = player.state();
+
+    assert_eq!(opened.volume, half);
+    assert_eq!(opened.speed.chosen.speed, Speed::FASTEST);
+    assert!(opened.sing_along.chosen);
+    assert_eq!(opened, published);
+    Ok(())
+}
+
+#[test]
 fn a_track_whose_sink_takes_its_format_reaches_the_graph_byte_for_byte() -> Result<()> {
     for bits in [16_u16, 24] {
         let format = carried(bits);

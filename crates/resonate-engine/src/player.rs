@@ -106,6 +106,7 @@ impl Player {
                     match open(&config) {
                         Ok(backend) => {
                             *published.settings.write() = Arc::new(OutputSettings::of(&config));
+                            *published.state.write() = PlayerState::opened_under(&config);
 
                             let _ = ready.send(Ok(()));
                             let engine = Engine::new(

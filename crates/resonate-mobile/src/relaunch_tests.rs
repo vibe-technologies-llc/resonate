@@ -139,24 +139,26 @@ fn a_shuffled_zone_reopens_in_its_order_with_the_rows_played_next_and_its_neighb
     );
 }
 
+fn left_at_a_half_and_a_quarter(file: &CatalogFile) -> ZoneId {
+    let (harness, kitchen) = first_launch_with_a_kitchen(file);
+
+    harness.player.set_volume(0.5).expect("the first quieter");
+    volume_settled_at(&harness, 0.5);
+    showing(&harness, kitchen);
+    harness
+        .player
+        .set_volume(0.25)
+        .expect("the kitchen quieter");
+    volume_settled_at(&harness, 0.25);
+    harness.player.shutdown().expect("shut down");
+    kitchen
+}
+
 #[test]
 fn each_zones_volume_is_the_one_it_was_left_at_in_a_new_player() {
     let file = CatalogFile::new();
 
-    let kitchen = {
-        let (harness, kitchen) = first_launch_with_a_kitchen(&file);
-
-        harness.player.set_volume(0.5).expect("the first quieter");
-        volume_settled_at(&harness, 0.5);
-        showing(&harness, kitchen);
-        harness
-            .player
-            .set_volume(0.25)
-            .expect("the kitchen quieter");
-        volume_settled_at(&harness, 0.25);
-        harness.player.shutdown().expect("shut down");
-        kitchen
-    };
+    let kitchen = left_at_a_half_and_a_quarter(&file);
 
     let harness = Harness::launched_over(&file);
 
@@ -175,6 +177,28 @@ fn each_zones_volume_is_the_one_it_was_left_at_in_a_new_player() {
         ]
     );
     assert_eq!(harness.player.shown_zone(), kitchen.get());
+}
+
+#[test]
+fn a_player_saved_as_it_opens_keeps_each_zones_volume_where_it_was_left() {
+    let file = CatalogFile::new();
+
+    let kitchen = left_at_a_half_and_a_quarter(&file);
+
+    let harness = Harness::launched_over(&file);
+
+    harness.player.save().expect("saved as it opens");
+
+    let kept = harness
+        .player
+        .catalog
+        .kept_zones()
+        .expect("the zones kept")
+        .iter()
+        .map(|zone| (zone.id.get(), (zone.volume.get() * 100.0).round() as i32))
+        .collect::<Vec<_>>();
+
+    assert_eq!(kept, vec![(1, 50), (kitchen.get(), 25)]);
 }
 
 #[test]

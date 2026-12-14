@@ -153,6 +153,27 @@ impl Default for PlayerState {
     }
 }
 
+impl PlayerState {
+    pub(crate) fn opened_under(config: &EngineConfig) -> Self {
+        Self {
+            volume: config.volume,
+            speed: SpeedState {
+                chosen: config.speed,
+                heard: config.speed_in_force().speed,
+                held: config.speed_held,
+            },
+            sing_along: SingAlongState {
+                chosen: config.sing_along,
+                ..SingAlongState::default()
+            },
+            skip_under_repeat: config.skip_under_repeat,
+            previous_restarts: config.previous_restarts,
+            smart_shuffle: config.smart_shuffle,
+            ..Self::default()
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputSettings {
     pub sink: Option<NodeName>,

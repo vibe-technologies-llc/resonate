@@ -1283,7 +1283,10 @@ last kept, upserting the zone's row without touching its name or route (so the f
 no row until something is given, gets one only when its volume leaves full); `MobilePlayer::new`
 starts the first zone's engine at it (`first_zones_volume`) and `zone_opened` opens each later zone
 at its row's, so `set_volume`, which addresses the zone shown, is each zone's own and survives the
-next start. `PlayerZone.volume` hands it to a front end; iOS reads its slider's first position from it and keeps no
+next start. `save` reads the engine's published volume, which a new engine answers from its config
+before its first pass (`audio.md`), so a save as the player opens keeps the volume it opened at
+rather than full
+(`a_player_saved_as_it_opens_keeps_each_zones_volume_where_it_was_left`). `PlayerZone.volume` hands it to a front end; iOS reads its slider's first position from it and keeps no
 volume preference of its own
 (`each_zones_volume_is_kept_where_it_moved_and_a_zone_opens_at_the_volume_it_was_kept_at`,
 `the_first_zone_reopens_at_the_volume_kept_beside_it_and_full_without_one`,
