@@ -22,6 +22,7 @@ import org.resonate.android.nativecore.EqualiserFilter
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LibrarySearch
 import org.resonate.android.nativecore.ListenedOnDay
+import org.resonate.android.nativecore.ListeningParty
 import org.resonate.android.nativecore.LoopedPassage
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.LyricDetail
@@ -34,6 +35,12 @@ import org.resonate.android.nativecore.MixAccent
 import org.resonate.android.nativecore.MixAccents
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.OutputPath
+import org.resonate.android.nativecore.PartyChatLine
+import org.resonate.android.nativecore.PartyConnection
+import org.resonate.android.nativecore.PartyFollowing
+import org.resonate.android.nativecore.PartyReactionKind
+import org.resonate.android.nativecore.PartyRequest
+import org.resonate.android.nativecore.PartySaying
 import org.resonate.android.nativecore.PlaybackPreferences
 import org.resonate.android.nativecore.PlayerZone
 import org.resonate.android.nativecore.ResamplingPhase
@@ -55,6 +62,7 @@ import org.resonate.android.nativecore.SuggestionReason
 import org.resonate.android.nativecore.SuggestionShelf
 import org.resonate.android.nativecore.SungOffer
 import org.resonate.android.nativecore.TextRange
+import org.resonate.android.nativecore.TogetherPerson
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
 import org.resonate.android.ui.components.HeldCovers
@@ -122,6 +130,8 @@ class LabScene(
     val signalPath: SignalPath?,
     val covers: HeldCovers,
     val preferences: PlaybackPreferences,
+    val failure: String?,
+    val party: ListeningParty?,
 ) {
     companion object {
         val NAMES =
@@ -169,6 +179,8 @@ class LabScene(
                 signalPath = scene.optJSONObject("signalPath")?.signalPath(),
                 covers = covers(scene.getJSONArray("covers"), scene.getJSONObject("coverOf")),
                 preferences = scene.getJSONObject("preferences").preferences(),
+                failure = scene.text("failure"),
+                party = scene.optJSONObject("party")?.party(),
             )
         }
 
@@ -216,6 +228,50 @@ class LabScene(
                 ),
             )
         }
+
+        private fun JSONObject.party(): ListeningParty {
+            val people = getJSONArray("people")
+            val chat = getJSONArray("chat")
+            return ListeningParty(
+                hosting = getBoolean("hosting"),
+                link = getString("link"),
+                connection = entry<PartyConnection>("connection"),
+                people = List(people.length()) { people.getJSONObject(it).person() },
+                following = entry<PartyFollowing>("following"),
+                song = optJSONObject("song")?.request(),
+                requests = emptyList(),
+                roundTripMs = if (isNull("roundTripMs")) null else getLong("roundTripMs").toULong(),
+                apart = null,
+                chat = List(chat.length()) { chat.getJSONObject(it).line() },
+                handing = null,
+                streamedBy = null,
+            )
+        }
+
+        private fun JSONObject.person() =
+            TogetherPerson(
+                id = bytes("id"),
+                name = getString("name"),
+                isMe = getBoolean("isMe"),
+                isHost = getBoolean("isHost"),
+            )
+
+        private fun JSONObject.request() =
+            PartyRequest(id = bytes("id"), title = getString("title"), artist = getString("artist"))
+
+        private fun JSONObject.line() =
+            PartyChatLine(
+                id = getLong("id").toULong(),
+                name = getString("name"),
+                isMe = getBoolean("isMe"),
+                saying = getJSONObject("saying").saying(),
+            )
+
+        private fun JSONObject.saying(): PartySaying =
+            if (has("words")) PartySaying.Words(getString("words"))
+            else PartySaying.Reaction(entry<PartyReactionKind>("reaction"))
+
+        private fun JSONObject.bytes(key: String): ByteArray = Base64.getDecoder().decode(getString(key))
 
         private fun JSONObject.queue() =
             LabQueue(

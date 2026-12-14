@@ -103,15 +103,17 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 ## Tooling
 - [L · 0.23.0] Android screenshot tests cover Now Playing with its lyrics pane, the mini player,
   Home, the library's four shelves, the album, artist and playlist pages, search, the queue, zones,
-  speed, bookmarks and signal-path sheets and the settings root, Appearance, Playback, Sound
-  processing and Audio output pages alone (`android.md`'s *Previews and screenshots*): each other
+  speed, bookmarks and signal-path sheets, the settings root, Appearance, Playback, Sound
+  processing and Audio output pages, the party page (a guest, and no party) and the banners (the
+  failure notice, and none offline) alone (`android.md`'s *Previews and screenshots*): each other
   screen wants the same split, a state class and a presses interface, a stage composable, a preview
   and a test per scene in light and dark. Left: the other settings pages (the equaliser and its own
   pages, music folders, library tools, statistics, suggestions, wanted, storage, MusicBrainz copy,
-  download sources and accounts, server, scrobbling, Spotify and device sync), the party screens
-  (`party-guest`, the reader learning `party`), the `offline` and `errors` banners (the reader
-  learning `failure` and `online`), Home's new releases, paired devices and handoffs (no scene holds
-  any) and search's online results and its Songs, Albums and Artists scopes
+  download sources and accounts, server, scrobbling, Spotify and device sync), the party page's host
+  side (no lab scene hosts a party, so its invitation, hand-over, removal and song requests are
+  undrawn), the reading-folder and sync banners (no scene scans or syncs), Home's new releases,
+  paired devices and handoffs (no scene holds any) and search's online results and its Songs, Albums
+  and Artists scopes
 - [S · 0.23.0] No lab scene holds a playlist or a listening history, so the playlists shelf's
   screenshots show it empty, Android's playlist page is drawn from a playlist the export makes after
   reading the shelf (`collection_pages` in `resonate-mobile`'s `lab.rs`) and Home's feed from listens

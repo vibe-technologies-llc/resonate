@@ -232,10 +232,10 @@ same data.
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
   song and favourite counts, library, album count and albums, artist count and artists, playlists,
   collection pages, Home's feed, the search answer, queue, lyrics, zones, speed, loop, bookmarks,
-  signal path and covers. For the single-voice timed lyric fixtures, the staged frame uses the
-  queue's exported moment to find the current timed row and lights it when it holds words. The mini
-  player uses that same queue for the current song, transport and progress. The failure and party
-  remain unread.
+  signal path, covers, the failure and the party (whose requests, clock and handing over a guest
+  scene never holds). For the single-voice timed lyric fixtures, the staged frame uses the queue's
+  exported moment to find the current timed row and lights it when it holds words. The mini player
+  uses that same queue for the current song, transport and progress.
 - **An export's keys are written in order whatever order they were put in** (`keyed_in_order`,
   `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): `serde_json` keeps
   insertion order in every build (`preserve_order`, pinned in the root manifest, `build.md`), so the

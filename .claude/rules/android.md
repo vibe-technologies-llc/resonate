@@ -2270,8 +2270,12 @@ carries the greeting's hour, the glance's day and its time zone, so a stage fixe
 `SearchScreen` builds `SearchState` and `ModelSearchPresses` (`SearchPresses`) for `SearchPage`,
 which draws the library answer through `LibraryResults` and takes slots for the selection bar, the
 `DownloadCard` and the online page (`OnlineResults`). `Welcome` and `WelcomeWords` take their two
-presses. A plain screen still reads the UI holders `LocalSheets`
-and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
+presses. `PartyScreen` builds `ModelPartyPresses` (`PartyPresses`) for `PartyPage`, which takes the
+`ListeningParty` (none shows *Listen together*) and the host's invitation link as a slot. `Banners`
+builds `BannersState` (folder reading, sync activity, whether the notice is drawn here and its
+message) and `BannersPresses` for `BannerStack`, and `ResonateApp` lays the footer over its pages
+through `AppShell`, which a stage draws as well. A plain screen still reads the UI holders
+`LocalSheets` and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
 `LocalHeldCovers` (`HeldCovers`, a bitmap per song; none in the app, so `rememberCover` and
 `rememberArtwork` read the catalog's art) and `LocalSchemeWork` (where a cover's seed and scheme
 are worked out, `Dispatchers.Default` in the app, inline on a stage so the palette is settled before
@@ -2287,7 +2291,8 @@ schemes inline and draws under `ResonateTheme` with the mauve accent, light or d
 `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage`, `AlbumOnStage`, `ArtistOnStage`,
 `PlaylistOnStage`, `SettingsOnStage`, `AppearanceOnStage`, `PlaybackOnStage`, `ProcessingOnStage`,
 `OutputOnStage`, `QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`,
-`SignalPathOnStage` and `Unpressed` (every press ignored). The settings stages draw the scene's
+`SignalPathOnStage`, `PartyOnStage`, `BannersOnStage` (the shell on the Library's songs under its
+banners and mini-player) and `Unpressed` (every press ignored). The settings stages draw the scene's
 `PlaybackPreferences` and, since a JVM test has no `AudioManager` devices, made-up outputs of their
 own and a fixed version, so a release changes no reference. A sheet is staged as its content at full
 size under a drag handle, never through a live `ModalBottomSheet`, so no animation decides a shot;
@@ -2295,8 +2300,9 @@ the zones stage lists the settings stages' USB output.
 `ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
 `LyricsSceneNames` selects the two with lyrics for Now Playing
 with the pane already open, `MiniPlayerSceneNames` selects the seven with a current queue track,
-`CollectionPageSceneNames` selects the scenes with album, artist and playlist pages, and
-`SettingsSceneNames` the two the settings pages are drawn from.
+`CollectionPageSceneNames` selects the scenes with album, artist and playlist pages,
+`SettingsSceneNames` the two the settings pages are drawn from, `PartySceneNames` the party's guest
+and a scene with none, and `BannerSceneNames` the two the banners are drawn over.
 
 **Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
 SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
@@ -2319,7 +2325,10 @@ then scrolls to the songs for a second reference. `SettingsScenesTest`, `Appeara
 `QueueScenesTest` draws `empty`, `playing-with-lyrics`, `hebrew-rtl` and `long-titles`;
 `ZonesScenesTest` the last three; `SpeedScenesTest` `playing-with-lyrics` and `hebrew-rtl`;
 `MarksScenesTest` those two with `empty`, `offline` and `long-titles`; `SignalPathScenesTest` those
-two with `empty`. The tests compare against the references in
+two with `empty`. `PartyScenesTest` draws `party-guest`, at its top and its end (`party-end`), and
+`empty`, where no party is on. `BannersScenesTest` draws `errors`, whose failure stands on the
+notice, and `offline`, where no banner stands since the app raises none for being offline. The tests
+compare against the references in
 `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`
 (beside the tests, one folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
 `roborazzi.test.verify=true`, so `:app:testDebugUnitTest` compares every shot and fails on a

@@ -29,6 +29,14 @@ class SettingsSceneNames : PreviewParameterProvider<String> {
     override val values = SETTINGS_SCENES.asSequence()
 }
 
+class BannerSceneNames : PreviewParameterProvider<String> {
+    override val values = BANNER_SCENES.asSequence()
+}
+
+class PartySceneNames : PreviewParameterProvider<String> {
+    override val values = PARTY_SCENES.asSequence()
+}
+
 @Composable
 private fun OnStage(name: String, screen: @Composable (LabScene) -> Unit) {
     val context = LocalContext.current
@@ -188,4 +196,18 @@ private fun SignalPathPreview(@PreviewParameter(LabSceneNames::class) scene: Str
 @Composable
 private fun SearchPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
     OnStage(scene) { SearchOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun BannersPreview(@PreviewParameter(BannerSceneNames::class) scene: String) {
+    OnStage(scene) { BannersOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun PartyPreview(@PreviewParameter(PartySceneNames::class) scene: String) {
+    OnStage(scene) { PartyOnStage(it) }
 }

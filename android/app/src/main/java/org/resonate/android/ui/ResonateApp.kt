@@ -146,85 +146,29 @@ fun ResonateApp(resonate: Resonate) {
                 if (!serving) navigator.leave { it.isServed }
             }
             val player = resonateViewModel { PlayerViewModel(it) }
-            val adaptive = currentWindowAdaptiveInfo()
-            val fitted = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptive)
-            val short = !adaptive.windowSizeClass.isHeightAtLeastBreakpoint(SHORT_WINDOW_BELOW_DP)
-            val suite =
-                if (short && fitted != NavigationSuiteType.WideNavigationRailCollapsed)
-                    NavigationSuiteType.NavigationRail
-                else fitted
             Box(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).semantics {
                     testTagsAsResourceId = true
                 }
             ) {
-                NavigationSuiteScaffold(
+                AppShell(
+                    root = navigator.root,
+                    select = navigator::select,
                     modifier =
                         if (expansion.shown || touring)
                             Modifier.clearAndSetSemantics { hideFromAccessibility() }
                         else Modifier,
-                    navigationSuiteType = suite,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    navigationItems = {
-                        rootScreens.forEach { screen ->
-                            val destination = destinations.getValue(screen)
-                            val selected = navigator.root == screen
-                            NavigationSuiteItem(
-                                selected = selected,
-                                onClick = { navigator.select(screen) },
-                                icon = {
-                                    Icon(
-                                        if (selected) destination.selected
-                                        else destination.unselected,
-                                        contentDescription = null,
-                                    )
-                                },
-                                label = { Text(stringResource(destination.label)) },
-                                navigationSuiteType = suite,
-                                modifier = Modifier.testTag("tab-${destination.tag}"),
-                            )
+                    aboveFooter = {
+                        if (!expansion.shown) {
+                            SnackbarHost(snackbar, modifier = Modifier.padding(bottom = 8.dp))
                         }
                     },
+                    footer = {
+                        Banners(showNotice = !expansion.shown)
+                        MiniPlayer(player, expansion)
+                    },
                 ) {
-                    val bottom =
-                        if (
-                            suite == NavigationSuiteType.WideNavigationRailCollapsed ||
-                                suite == NavigationSuiteType.NavigationRail
-                        )
-                            Modifier.windowInsetsPadding(
-                                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-                            )
-                        else Modifier
-                    var footerHeight by remember { mutableIntStateOf(0) }
-                    val footerPadding = with(LocalDensity.current) { footerHeight.toDp() }
-                    Box(Modifier.fillMaxSize().then(bottom)) {
-                        CompositionLocalProvider(LocalPageBottomPadding provides footerPadding) {
-                            Pages(navigator)
-                        }
-                        Column(
-                            Modifier.align(Alignment.BottomCenter),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            if (!expansion.shown) {
-                                SnackbarHost(snackbar, modifier = Modifier.padding(bottom = 8.dp))
-                            }
-                            val ground = MaterialTheme.colorScheme.surface
-                            Column(
-                                Modifier.onSizeChanged { footerHeight = it.height }.drawWithCache {
-                                    val brush =
-                                        Brush.verticalGradient(
-                                            0f to ground.copy(alpha = 0f),
-                                            GROUND_WHOLE_FROM to ground,
-                                            1f to ground,
-                                        )
-                                    onDrawBehind { drawRect(brush) }
-                                }
-                            ) {
-                                Banners(showNotice = !expansion.shown)
-                                MiniPlayer(player, expansion)
-                            }
-                        }
-                    }
+                    Pages(navigator)
                 }
                 if (expansion.shown) {
                     NowPlaying(player, expansion)
@@ -247,6 +191,83 @@ fun ResonateApp(resonate: Resonate) {
                 ListOfferDialog()
                 InvitationArrivals()
                 WrappedReminded(snackbar)
+            }
+        }
+    }
+}
+
+@Composable
+fun AppShell(
+    root: Screen,
+    select: (Screen) -> Unit,
+    modifier: Modifier = Modifier,
+    aboveFooter: @Composable () -> Unit = {},
+    footer: @Composable () -> Unit,
+    pages: @Composable () -> Unit,
+) {
+    val adaptive = currentWindowAdaptiveInfo()
+    val fitted = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptive)
+    val short = !adaptive.windowSizeClass.isHeightAtLeastBreakpoint(SHORT_WINDOW_BELOW_DP)
+    val suite =
+        if (short && fitted != NavigationSuiteType.WideNavigationRailCollapsed)
+            NavigationSuiteType.NavigationRail
+        else fitted
+    NavigationSuiteScaffold(
+        modifier = modifier,
+        navigationSuiteType = suite,
+        containerColor = MaterialTheme.colorScheme.surface,
+        navigationItems = {
+            rootScreens.forEach { screen ->
+                val destination = destinations.getValue(screen)
+                val selected = root == screen
+                NavigationSuiteItem(
+                    selected = selected,
+                    onClick = { select(screen) },
+                    icon = {
+                        Icon(
+                            if (selected) destination.selected else destination.unselected,
+                            contentDescription = null,
+                        )
+                    },
+                    label = { Text(stringResource(destination.label)) },
+                    navigationSuiteType = suite,
+                    modifier = Modifier.testTag("tab-${destination.tag}"),
+                )
+            }
+        },
+    ) {
+        val bottom =
+            if (
+                suite == NavigationSuiteType.WideNavigationRailCollapsed ||
+                    suite == NavigationSuiteType.NavigationRail
+            )
+                Modifier.windowInsetsPadding(
+                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+                )
+            else Modifier
+        var footerHeight by remember { mutableIntStateOf(0) }
+        val footerPadding = with(LocalDensity.current) { footerHeight.toDp() }
+        Box(Modifier.fillMaxSize().then(bottom)) {
+            CompositionLocalProvider(LocalPageBottomPadding provides footerPadding) { pages() }
+            Column(
+                Modifier.align(Alignment.BottomCenter),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                aboveFooter()
+                val ground = MaterialTheme.colorScheme.surface
+                Column(
+                    Modifier.onSizeChanged { footerHeight = it.height }.drawWithCache {
+                        val brush =
+                            Brush.verticalGradient(
+                                0f to ground.copy(alpha = 0f),
+                                GROUND_WHOLE_FROM to ground,
+                                1f to ground,
+                            )
+                        onDrawBehind { drawRect(brush) }
+                    }
+                ) {
+                    footer()
+                }
             }
         }
     }

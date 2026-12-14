@@ -56,6 +56,7 @@ import org.resonate.android.nativecore.OutputFormat
 import org.resonate.android.nativecore.OutputPath
 import org.resonate.android.nativecore.OutputSetupsHeld
 import org.resonate.android.nativecore.OutputStream
+import org.resonate.android.nativecore.PartyReactionKind
 import org.resonate.android.nativecore.ReleaseNotHeld
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
@@ -72,7 +73,11 @@ import org.resonate.android.outputKind
 import org.resonate.android.outputName
 import org.resonate.android.outputRouteOf
 import org.resonate.android.served
+import org.resonate.android.ui.AppShell
 import org.resonate.android.ui.Repeat
+import org.resonate.android.ui.components.BannerStack
+import org.resonate.android.ui.components.BannersPresses
+import org.resonate.android.ui.components.BannersState
 import org.resonate.android.ui.components.LocalHeldCovers
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.SelectionRemoval
@@ -149,6 +154,8 @@ import org.resonate.android.ui.settings.SettingsState
 import org.resonate.android.ui.theme.LocalDarkTheme
 import org.resonate.android.ui.theme.LocalSchemeWork
 import org.resonate.android.ui.theme.ResonateTheme
+import org.resonate.android.ui.together.PartyPage
+import org.resonate.android.ui.together.PartyPresses
 import org.resonate.android.ui.tools.LyricsPane
 import org.resonate.android.ui.tools.LyricsPresses
 import org.resonate.android.ui.tools.SingingAlong
@@ -217,20 +224,49 @@ fun NowPlayingOnStage(scene: LabScene, showLyrics: Boolean = false) {
 
 @Composable
 fun MiniPlayerOnStage(scene: LabScene) {
-    val queue = requireNotNull(scene.queue)
-    val track = requireNotNull(queue.current)
-    val position = remember(queue) { mutableLongStateOf(queue.positionMs) }
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        MiniPlayerCapsule(
-            MiniPlayerState(track, queue.playing, track.durationMs.toLong(), showProgress = true),
-            position,
-            Unpressed,
-        )
+        StagedMiniPlayer(scene)
     }
 }
+
+@Composable
+private fun StagedMiniPlayer(scene: LabScene) {
+    val queue = requireNotNull(scene.queue)
+    val track = requireNotNull(queue.current)
+    val position = remember(queue) { mutableLongStateOf(queue.positionMs) }
+    MiniPlayerCapsule(
+        MiniPlayerState(track, queue.playing, track.durationMs.toLong(), showProgress = true),
+        position,
+        Unpressed,
+    )
+}
+
+@Composable
+fun BannersOnStage(scene: LabScene) =
+    AppShell(
+        root = Screen.Library,
+        select = {},
+        footer = {
+            BannerStack(
+                BannersState(
+                    scanning = false,
+                    activity = null,
+                    noticeShown = true,
+                    notice = scene.failure,
+                ),
+                Unpressed,
+            )
+            StagedMiniPlayer(scene)
+        },
+    ) {
+        LibraryOnStage(scene)
+    }
+
+@Composable
+fun PartyOnStage(scene: LabScene) = PartyPage(scene.party, Unpressed, invitation = {})
 
 private fun playingOf(queue: LabQueue, track: Track?) =
     Playing(
@@ -306,6 +342,10 @@ fun PlaylistOnStage(scene: LabScene) = PlaylistScreen(requireNotNull(scene.colle
 val COLLECTION_PAGE_SCENES = listOf("hebrew-rtl", "long-titles", "huge-library")
 
 val SETTINGS_SCENES = listOf("hebrew-rtl", "offline")
+
+val BANNER_SCENES = listOf("errors", "offline")
+
+val PARTY_SCENES = listOf("party-guest", "empty")
 
 private const val STAGED_VERSION = "1.0.0"
 
@@ -590,7 +630,9 @@ object Unpressed :
     SpeedPresses,
     MarksPresses,
     HomePresses,
-    SearchPresses {
+    SearchPresses,
+    BannersPresses,
+    PartyPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -944,4 +986,24 @@ object Unpressed :
     override fun openOnline(view: OnlineView) {}
 
     override fun actOnline(song: SearchSong) {}
+
+    override fun dismissNotice() {}
+
+    override fun beginListeningParty() {}
+
+    override fun pasteAPartyLink() {}
+
+    override fun sayAtTheParty(words: String) {}
+
+    override fun reactAtTheParty(reaction: PartyReactionKind) {}
+
+    override fun makePartyHost(person: ByteArray) {}
+
+    override fun removeFromParty(person: ByteArray) {}
+
+    override fun passOverPartyRequest(request: ByteArray) {}
+
+    override fun playPartyRequestNext(request: ByteArray) {}
+
+    override fun leaveTheParty() {}
 }

@@ -60,6 +60,8 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.22.1] In Hebrew a speed reads *×0.5* for *0.5×* on the speed sheet and on Now Playing's
   speed button, since `speedReading` is not held left to right through `Bidi.leftToRight` as
   `android.md` asks of a figure with a sign
+- [S · 0.22.1] On a 360 dp phone the party page's six reactions wrap, leaving the last alone on a
+  second row
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked
