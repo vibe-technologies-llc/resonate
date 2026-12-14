@@ -6,7 +6,7 @@ use super::{
     Ahead, CHAIN_BLOCK, Engine, FILLED_IN_ONE_GO, Filled, OPENED_AHEAD_BY, Track, output::Output,
 };
 use crate::{
-    Error, Loop, OutputMode, OutputPlan, Result, SinkResult, TransportState,
+    Error, Event, Loop, OutputMode, OutputPlan, Result, SinkResult, TransportState,
     lending::Block,
     streaming::{Asked, Came, Streaming, close_unwanted},
 };
@@ -403,6 +403,10 @@ impl Engine {
                 }
                 Came::Opened => output.handed = None,
             }
+
+            let status = output.status;
+
+            self.emit(Event::OutputChanged(status));
         }
         self.transport = if self.playing {
             TransportState::Playing

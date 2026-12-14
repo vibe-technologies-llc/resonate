@@ -1297,6 +1297,22 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   run loop publishes and tells once more as it stops, so what the commands taken beside the last
   one raised is not stranded
   (`an_event_raised_by_the_last_command_before_the_player_stops_is_still_told`).
+- **The output published is the stream the graph holds, never one still opening.**
+  `PlayerState::output` is the bound output's `OutputStatus` once `land_the_stream` has given it its
+  stream. While a rebind's new output primes its ring or its stream opens on the
+  `resonate-stream-open` worker, it stays the status of the stream the graph still has
+  (`output_the_graph_holds`: the output `retiring` as it fades, then the one `kept` for a reshape,
+  then the one handed to the worker, which `Handed::status` carries), and is none where that stream
+  was closed (a track change, a lost device). So the playback bar, MPRIS, the phones' signal path,
+  `Zones::holding` and an audition read the format being played, never the one about to be: a
+  status published at the bind named a layout the graph had not been asked for until the ring
+  primed. A command that moves the stream (`SetChannelFold`, a speed, sing-along, a device) is
+  answered once its settings are published, and the status follows as the stream lands.
+  `Event::OutputChanged` is told as the stream lands, and at once for a chain rebuilt on an open
+  stream (`tell_the_output_changed`); one rebuilt while the stream opens is told by the landing
+  (`a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back`,
+  `an_output_is_told_changed_once_the_graph_has_opened_its_stream`). A test reading the mode or the
+  layout after such a command pulls until the status moves.
 - **The stages a plan runs are published with it.** `OutputStatus::stages` is a `Stages` (a
   `Copy` set of `Stage`, told in the chain's order by `Stages::in_order`, `Stage::IN_ORDER`), made by
   `Stages::of` from the plan in force: remix, speed, restoration, sing-along, resample, convolution,

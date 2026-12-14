@@ -1462,7 +1462,6 @@ fn a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back() -> R
         &[SampleFormat::S16],
     )])?;
     let block = BLOCK_FRAMES * usize::from(SURROUND) * 2;
-    let asked_last = |graph: &Graph| graph.requests.last().map(|request| request.spec.channels);
 
     player.send(Command::Load {
         items: vec![track(&path, 1)],
@@ -1473,27 +1472,28 @@ fn a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back() -> R
         &player,
         &graph,
         block,
-        |_, graph| asked_last(graph) == Some(ChannelLayout::Surround51),
+        |player, graph| published_once_opened(player, graph, ChannelLayout::Surround51, 1),
         "the surround stream to open",
     );
 
     answered(&player, Command::SetChannelFold(ChannelFold::Stereo))?;
+
+    assert_eq!(player.output_settings().channel_fold, ChannelFold::Stereo);
+
     play_until(
         &player,
         &graph,
         block,
-        |_, graph| asked_last(graph) == Some(ChannelLayout::Stereo),
+        |player, graph| published_once_opened(player, graph, ChannelLayout::Stereo, 2),
         "the stream to fold to stereo",
     );
-
-    assert_eq!(player.output_settings().channel_fold, ChannelFold::Stereo);
 
     answered(&player, Command::SetChannelFold(ChannelFold::Source))?;
     play_until(
         &player,
         &graph,
         block,
-        |_, graph| asked_last(graph) == Some(ChannelLayout::Surround51),
+        |player, graph| published_once_opened(player, graph, ChannelLayout::Surround51, 3),
         "the stream to carry every channel again",
     );
 
@@ -1512,6 +1512,97 @@ fn a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back() -> R
         ]
     );
     Ok(())
+}
+
+#[test]
+fn an_output_is_told_changed_once_the_graph_has_opened_its_stream() -> Result<()> {
+    const SURROUND: u16 = 6;
+
+    let tree = Tree::new();
+    let source = pcm_of(16, SURROUND, FRAMES * 4);
+
+    let path = tree.write("surround.wav", &source.file);
+
+    let (player, graph) = player(vec![surround(
+        &[SampleRate::HZ_44100],
+        &[SampleFormat::S16],
+    )])?;
+    let block = BLOCK_FRAMES * usize::from(SURROUND) * 2;
+    let events = player.events().clone();
+    let mut told = Vec::new();
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| {
+            hear_the_outputs_told(&events, graph, &mut told);
+            told.last() == Some(&ChannelLayout::Surround51)
+        },
+        "the surround stream to be told",
+    );
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Stereo))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| {
+            hear_the_outputs_told(&events, graph, &mut told);
+            told.last() == Some(&ChannelLayout::Stereo)
+        },
+        "the stereo stream to be told",
+    );
+
+    assert_eq!(
+        told.first(),
+        Some(&ChannelLayout::Surround51),
+        "the surround output was told before its stream opened, or never"
+    );
+    Ok(())
+}
+
+fn hear_the_outputs_told(events: &Receiver<Event>, graph: &Graph, told: &mut Vec<ChannelLayout>) {
+    for event in events.try_iter() {
+        let Event::OutputChanged(status) = event else {
+            continue;
+        };
+        let opened = graph.requests.last().map(|request| request.spec);
+
+        assert_eq!(
+            opened,
+            Some(status.negotiated),
+            "an output was told changed before the graph opened its stream: {}",
+            pulls(graph)
+        );
+
+        told.push(status.negotiated.channels);
+    }
+}
+
+fn published_once_opened(
+    player: &Player,
+    graph: &Graph,
+    layout: ChannelLayout,
+    opens: usize,
+) -> bool {
+    let published = player
+        .state()
+        .output
+        .map(|output| output.negotiated.channels);
+    let reads = published == Some(layout);
+
+    assert!(
+        !reads || graph.requests.len() >= opens,
+        "the status published {layout:?} before the graph was asked to open it: {}",
+        pulls(graph)
+    );
+    reads
 }
 
 const FRONT_THREE_AND_REAR_PAIR: u32 = 0x37;
@@ -10548,21 +10639,23 @@ fn a_dop_stream_turned_down_and_back_up_is_marked_again_within_the_track() -> Re
     player
         .request(Command::SetVolume(Volume::new(0.5).expect("half volume")))?
         .wait_for(PATIENCE)?;
-
-    assert_eq!(
-        player.state().output.map(|output| output.mode),
-        Some(OutputMode::Converted),
-        "a DoP stream turned down was not decimated"
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |player, _| player.state().output.map(|output| output.mode) == Some(OutputMode::Converted),
+        "a DoP stream turned down to be decimated",
     );
 
     player
         .request(Command::SetVolume(Volume::MAX))?
         .wait_for(PATIENCE)?;
-
-    assert_eq!(
-        player.state().output.map(|output| output.mode),
-        Some(OutputMode::BitPerfect),
-        "a decimated stream brought back to full volume stayed decimated until the next track"
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |player, _| player.state().output.map(|output| output.mode) == Some(OutputMode::BitPerfect),
+        "a decimated stream brought back to full volume to be marked again within the track",
     );
 
     let marked_from = graph.lock().played.len();
@@ -12188,7 +12281,11 @@ fn the_equaliser_survives_a_track_change() -> Result<()> {
     wait_for(&player, playing, "the first track to open");
 
     player.request(Command::Next)?.wait_for(PATIENCE)?;
-    wait_for(&player, |player| plays(player, 2), "the second track");
+    wait_for(
+        &player,
+        |player| plays(player, 2) && player.state().output.is_some(),
+        "the second track's stream to open",
+    );
 
     assert_eq!(player.output_settings().equaliser, wanted);
     assert_eq!(
@@ -15861,6 +15958,7 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
 
     let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
     let mode = |player: &Player| player.state().output.map(|output| output.mode);
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
 
     player.send(Command::Load {
         items: vec![track(&path, 1)],
@@ -15870,7 +15968,7 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
     play_until(
         &player,
         &graph,
-        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        block,
         |player, _| playing(player),
         "the stream to open",
     );
@@ -15881,8 +15979,15 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
         .request(Command::SetSpeed(faster))?
         .wait_for(PATIENCE)?;
 
-    assert_eq!(mode(&player), Some(OutputMode::Converted));
     assert_eq!(player.state().speed.heard, faster);
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| mode(player) == Some(OutputMode::Converted),
+        "the faster stream to open converted",
+    );
 
     player
         .request(Command::HoldTheSpeed(true))?
@@ -15893,7 +15998,14 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
     assert!(held.held);
     assert_eq!(held.heard, Speed::NORMAL);
     assert_eq!(held.chosen.speed, faster);
-    assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| mode(player) == Some(OutputMode::BitPerfect),
+        "the held speed's stream to open bit-perfect",
+    );
 
     player
         .request(Command::HoldTheSpeed(false))?
@@ -15905,8 +16017,15 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
         .request(Command::SetSpeed(Speed::NORMAL))?
         .wait_for(PATIENCE)?;
 
-    assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
     assert_eq!(player.state().speed.heard, Speed::NORMAL);
+
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| mode(player) == Some(OutputMode::BitPerfect),
+        "the normal speed's stream to open bit-perfect",
+    );
     Ok(())
 }
 
@@ -15944,9 +16063,16 @@ fn sing_along_converts_a_stereo_song_and_tells_why_a_mono_one_is_left_as_it_is()
 
     let sung = player.state().sing_along;
 
-    assert_eq!(mode(&player), Some(OutputMode::Converted));
     assert!(sung.chosen && sung.heard);
     assert_eq!(sung.refused, None);
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |player, _| mode(player) == Some(OutputMode::Converted),
+        "the sung stream to open converted",
+    );
 
     player
         .request(Command::Load {

@@ -7,8 +7,8 @@ use resonate_core::Frames;
 
 use super::{Engine, digest_is_due, output::Output};
 use crate::{
-    Event, OutputSettings, Packing, PlaybackState, PlayerState, SingAlongState, Sleeping,
-    SpeedState, Tapped, TrackState, TransportState, pipeline::sing_along_refused_for,
+    Event, OutputSettings, OutputStatus, Packing, PlaybackState, PlayerState, SingAlongState,
+    Sleeping, SpeedState, Tapped, TrackState, TransportState, pipeline::sing_along_refused_for,
 };
 
 impl Engine {
@@ -144,13 +144,37 @@ impl Engine {
                 queue_stamp: self.queue.playing_from(),
                 seeks: self.seeks,
                 sleeping: self.sleep.map(Sleeping::published),
-                output: self.output.as_ref().map(|output| output.status),
+                output: self.output_the_graph_holds(),
             };
             previous
         };
         if previous != playback {
             self.emit(Event::PlaybackChanged(playback));
         }
+    }
+
+    pub(super) fn tell_the_output_changed(&mut self, status: OutputStatus) {
+        let streamed = self
+            .output
+            .as_ref()
+            .is_some_and(|output| output.stream.is_some());
+
+        if streamed {
+            self.emit(Event::OutputChanged(status));
+        }
+    }
+
+    fn output_the_graph_holds(&self) -> Option<OutputStatus> {
+        let output = self.output.as_ref()?;
+
+        if output.stream.is_some() {
+            return Some(output.status);
+        }
+        self.retiring
+            .as_ref()
+            .map(|retiring| retiring.output.status)
+            .or_else(|| self.kept.as_ref().map(|kept| kept.handed.status))
+            .or_else(|| output.handed.map(|handed| handed.status))
     }
 
     fn publish_tap(&self) {

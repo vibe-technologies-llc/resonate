@@ -3,7 +3,7 @@ use resonate_core::abx::Arm;
 
 use super::{Auditioning, Engine, ReadBy, Retuning, splicing::Splicing};
 use crate::{
-    EngineConfig, Error, Event, OutputPlan, Result,
+    EngineConfig, Error, OutputPlan, Result,
     audition::{Audition, Contested, plans_of},
 };
 
@@ -123,7 +123,7 @@ impl Engine {
         }
         match switched {
             Splicing::Spliced(status) => {
-                self.emit(Event::OutputChanged(status));
+                self.tell_the_output_changed(status);
                 Ok(())
             }
             Splicing::Owed => Ok(()),

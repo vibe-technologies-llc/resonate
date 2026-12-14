@@ -4,7 +4,7 @@ use smallvec::SmallVec;
 
 use super::{CHAIN_BLOCK, Engine, Retuning, Track, output::heard_amplitude, splicing::Splicing};
 use crate::{
-    Error, Event, OutputPlan, Result,
+    Error, OutputPlan, Result,
     pipeline::{packs_again, plan_for, replay_gain_as_planned},
     ring::{TURNS_WAITING_AT_MOST, Turned},
 };
@@ -98,7 +98,7 @@ impl Engine {
         {
             match self.splice_the_back(wanted.clone())? {
                 Splicing::Spliced(status) => {
-                    self.emit(Event::OutputChanged(status));
+                    self.tell_the_output_changed(status);
                     return Ok(());
                 }
                 Splicing::Owed => return Ok(()),
@@ -235,7 +235,7 @@ impl Engine {
         let status = output.take_chain(chain, wanted);
 
         output.note_the_rendered_level();
-        self.emit(Event::OutputChanged(status));
+        self.tell_the_output_changed(status);
         Ok(())
     }
 }

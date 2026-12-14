@@ -8,7 +8,7 @@ use super::{
     ring_capacity,
 };
 use crate::{
-    Error, Event, OutputPlan, Result, TransportState,
+    Error, OutputPlan, Result, TransportState,
     pipeline::{Attenuator, plan_for, plan_output},
     ring::Entering,
 };
@@ -194,8 +194,6 @@ impl Engine {
             self.take_the_devices_volume(&sink);
         }
 
-        let status = output.status;
-
         self.outputs_made = self.outputs_made.wrapping_add(1);
         self.downstream_restart_due = None;
         self.output = Some(Output {
@@ -203,7 +201,6 @@ impl Engine {
             ..output
         });
         self.transport = TransportState::Loading;
-        self.emit(Event::OutputChanged(status));
         Ok(())
     }
 

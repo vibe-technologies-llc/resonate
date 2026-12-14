@@ -5,7 +5,7 @@ use std::{
 };
 
 use resonate_audio::{
-    Downstream, NodeName, SinkId, SinkInfo, SinkStream, StreamEvent, StreamVolume, Words,
+    Downstream, NodeName, SinkId, SinkInfo, SinkStream, StreamEvent, StreamVolume,
 };
 use resonate_codec::Packing;
 use resonate_core::{AudioBuffer, Frames, Gain, StreamSpec};
@@ -85,8 +85,7 @@ pub(super) enum Retire {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Handed {
     pub(super) spec: StreamSpec,
-    pub(super) words: Option<Words>,
-    pub(super) stream_volume: StreamVolume,
+    pub(super) status: OutputStatus,
 }
 
 pub(super) struct Kept {
@@ -515,8 +514,7 @@ impl Output {
             sink: self.sink,
             handed: Handed {
                 spec: self.plan.stream,
-                words: self.status.words,
-                stream_volume: self.status.stream_volume,
+                status: self.status,
             },
         })
     }
@@ -526,7 +524,7 @@ impl Output {
             return;
         };
 
-        self.status.stream_volume = handed.stream_volume;
+        self.status.stream_volume = handed.status.stream_volume;
 
         let asked_alike = handed.spec == self.plan.stream;
 
@@ -535,7 +533,7 @@ impl Output {
             .filter(|event| asked_alike || !matches!(event, StreamEvent::FormatChanged { .. }))
             .collect();
         if asked_alike {
-            self.status.words = handed.words;
+            self.status.words = handed.status.words;
             return;
         }
         self.format_owed_since = Some(Instant::now());
