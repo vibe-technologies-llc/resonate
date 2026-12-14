@@ -12,12 +12,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · blocked: design] A host on the network may take several addresses and so pass the media server's
   per-neighbour share of its answers (`door.rs`); nothing on a LAN names a host better than its address
 
-## Playback and output
-- [S · 0.22.1] `PlayerState::speed.heard` and `sing_along.heard` read the bound output's plan, so they
-  move when a command is answered while `OutputStatus` follows when the stream lands (`audio.md`'s
-  *The output published is the stream the graph holds*): a speed or sing-along change reads as heard
-  before the stream that carries it is open
-
 ## Catalog
 - [M · blocked: platform] On macOS and Windows a retag that grows a hard-linked track's head while it
   plays still shifts the bytes under the decoder: neither can tell who holds a file

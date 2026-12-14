@@ -63,12 +63,9 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   device; Android's setups section was seen on the emulator in English, Hebrew, dark and at font
   scale 2
 
-- [S · 0.22.1] `a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam`
-  fails about one run in a hundred under `--stress-count`, one pass split 19776/20223 frames: a
-  dropout at the same point of the fourth pass, not yet explained
-- [S · 0.22.1] `a_lyric_line_lights_when_its_words_are_heard_at_twice_the_speed_in_either_pitch` (and its
-  normal-speed sibling) light the line 3000 to 4000 frames late about one run in fifty under a loaded
-  `--stress-count`
+- [S · 0.22.1] `a_lyric_line_lights_when_its_words_are_heard_…` keeps `LIT_LATE_BY_AT_MOST` at 62.5 ms,
+  sized for the 16 ms publish tick it no longer waits on; it could be tightened to the pull block and
+  the chain's own error
 
 ## iOS
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
