@@ -12,14 +12,14 @@ doctest = false
 download = ["dep:resonate-fetch", "dep:sha2", "dep:ureq"]
 
 [dependencies]
-mibz2 = { version = "0.5.25", default-features = false }
+mibz2 = { version = "0.5.26", default-features = false }
 parking_lot.workspace = true
 resonate-core.workspace = true
 resonate-fetch = { workspace = true, optional = true }
 resonate-library.workspace = true
 rusqlite.workspace = true
 sha2 = { workspace = true, optional = true }
-tar = { version = "0.4.46", default-features = false }
+tar = { version = "0.4.47", default-features = false }
 thiserror.workspace = true
 tracing.workspace = true
 ureq = { workspace = true, optional = true }
