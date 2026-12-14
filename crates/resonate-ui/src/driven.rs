@@ -13,7 +13,7 @@ use std::{
 
 use crossbeam_channel::Receiver;
 use gpui::{
-    Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource,
+    Bounds, Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource,
     TestAppContext, TouchPhase, VisualTestContext, point, px, size,
 };
 use resonate_core::{
@@ -35,6 +35,8 @@ use crate::{
     staged::{self, Output, Parts, nobody_provides, player_over, zones_over},
     theme,
 };
+
+mod reach;
 
 pub(crate) const WIDE: f32 = 1_400.0;
 pub(crate) const TALL: f32 = 1_600.0;
@@ -585,14 +587,39 @@ impl Driven {
         self.bounds_of(selector).center()
     }
 
+    fn pressed_at(&mut self, selector: &'static str) -> Point<Pixels> {
+        let bounds = self.bounds_of(selector);
+        let window = self
+            .cx
+            .update(|window, _| Bounds::new(Point::default(), window.viewport_size()));
+        let scrolling = self.scrolling();
+
+        reach::pressed_at(selector, bounds, window, &scrolling)
+            .unwrap_or_else(|refused| panic!("{refused}"))
+    }
+
+    fn scrolling(&mut self) -> Vec<reach::Scrolling> {
+        if self.cx.debug_bounds("settings").is_none() {
+            return Vec::new();
+        }
+
+        let handles = self.read(|root, cx| {
+            let shown = &root.settings_pane.read(cx).shown;
+
+            [shown.scroll.clone(), shown.rail_scroll.clone()]
+        });
+
+        handles.iter().map(reach::Scrolling::of).collect()
+    }
+
     pub(crate) fn click(&mut self, selector: &'static str) {
-        let at = self.centre_of(selector);
+        let at = self.pressed_at(selector);
 
         self.click_at(at);
     }
 
     pub(crate) fn click_with(&mut self, selector: &'static str, modifiers: Modifiers) {
-        let at = self.centre_of(selector);
+        let at = self.pressed_at(selector);
 
         self.hover(at);
         self.cx.simulate_click(at, modifiers);
@@ -606,7 +633,7 @@ impl Driven {
     }
 
     pub(crate) fn right_click(&mut self, selector: &'static str) {
-        let at = self.centre_of(selector);
+        let at = self.pressed_at(selector);
 
         self.right_click_at(at);
     }

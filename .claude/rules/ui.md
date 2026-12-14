@@ -2319,6 +2319,14 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `track-<id>`, `queued-<id>`, `menu-entry-<n>`, `picker-<id>`, `equaliser-curve`). `Driven::settle`
   runs the executor until it parks and advances the test clock a frame; `Driven::until` waits on the
   real engine and scan threads; `Driven::play` opens rows via `Command::Resume`, the first paused.
+  **A press by selector is refused at once outside what is shown**: `Driven::click`, `click_with` and
+  `right_click` pass the element's centre through `reach::pressed_at`, which panics naming the
+  selector, the point and both rectangles where the point lies outside the window or inside a
+  scrolling container's content but outside its viewport (`Scrolling::of` reads a `ScrollHandle`; the
+  settings body and its rail are the containers known, drawn only while `settings` is). A test
+  scrolls the element into reach first (`scrolled_to`); gpui's test platform records no clipping
+  ancestor, so a container is added to `Driven::scrolling` as a test presses inside it
+  (`a_press_below_what_a_pane_shows_of_its_content_is_refused_naming_the_selector_and_both_rectangles`).
   **`Driven::until` waits on a state that stays, never on one that passes**: a pass whose thread
   ends before its poll task first runs starts and ends inside one settle, so `is_enriching` may
   never read true; a test waits on the notice told or what was written, and dismisses a standing
