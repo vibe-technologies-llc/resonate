@@ -1853,7 +1853,15 @@
     <string name="output_setup_remove">הסרה</string>
     <string name="output_setup_remove_title">להסיר את %1$s?</string>
     <string name="output_setup_remove_text">הפלט מנגן שוב את ההגדרות הרגילות.</string>
-    <string name="output_setups_note">תצורה שומרת עקומת אקולייזר משלה, תיקון חדר, crossfeed, איכות ופאזה של הדגימה מחדש, שחזור מקורות מאבדי מידע ואיזון עוצמה. בחירה בתצורה מנגנת אותה מיד; הגדרה שמשתנה בזמן שהיא נבחרה נשמרת בה, ולא בהגדרות הרגילות.</string>
+    <string name="output_setups_note">תצורה שומרת עקומת אקולייזר משלה, תיקון חדר, crossfeed, הערוצים שמתבקשים מהפלט, איכות ופאזה של הדגימה מחדש, שחזור מקורות מאבדי מידע ואיזון עוצמה. בחירה בתצורה מנגנת אותה מיד; הגדרה שמשתנה בזמן שהיא נבחרה נשמרת בה, ולא בהגדרות הרגילות.</string>
+    <string name="output_channels">ערוצים</string>
+    <string name="output_channels_source">הערוצים של הקובץ עצמו</string>
+    <string name="output_channels_source_detail">כל ערוץ שהקובץ נושא, ככל שהפלט מקבל אותם; פלט עם פחות ערוצים מקפל את השאר לתוך אלה שיש לו</string>
+    <string name="output_channels_stereo">קיפול לסטריאו</string>
+    <string name="output_channels_stereo_detail">קובץ של יותר משני ערוצים מקופל לזוג: המרכז וערוצי הסראונד מעורבבים לשמאל ולימין, וערוץ התדרים הנמוכים נשאר בחוץ</string>
+    <string name="output_channels_mono">קיפול למונו</string>
+    <string name="output_channels_mono_detail">כל הערוצים מקופלים לערוץ אחד, זהה בשתי האוזניים, כך שאוזנייה אחת שומעת את כל המיקס</string>
+    <string name="output_channels_note">כמה ערוצים מתבקשים מהפלט. בזמן שתצורה של הפלט הזה נבחרה, הבחירה נשמרת בה, כך שאוזניות שומעות קיפול בזמן שתצורה אחרת של אותו פלט מנגנת כל ערוץ.</string>
     <string name="output_share_catalog_note">כשהאפשרות פועלת, הקטלוג של הטלפון הזה הוא שרת מדיה של UPnP ו-DLNA בשם שלמטה: אפליקציה של נגן רשת, BubbleUPnP, Kodi או VLC ב-Wi-Fi הזה יכולים לעיין באמנים, באלבומים, בשירים וברשימות ההשמעה שלו ולנגן את הקבצים כמות שהם. רק מכשירים ברשת המקומית מקבלים תשובה, אי אפשר לשנות דבר מהם, והטלפון ממשיך להאזין כל עוד הנגן פועל. כשהאפשרות כבויה, דבר לא מוכרז ולא מוגש.</string>
     <string name="output_note">Android שולט בנתיב הפיזי: בחירת פלט מבקשת אותו, ו-Android עשוי עדיין לשלוח את הצליל למקום אחר. אלא אם הזרם הנוכחי מצהיר שהוא בלעדי או bit-perfect, המיקסר של Android עשוי עדיין להמיר את מה שמועבר אליו מ-Resonate.</string>
     <string name="output_playing_through">מתנגן דרך</string>

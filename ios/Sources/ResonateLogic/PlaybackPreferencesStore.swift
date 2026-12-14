@@ -11,6 +11,7 @@ public struct PlaybackPreferencesStore: Sendable {
     private static let routeCurveNamesKey = "equaliser-curve-name-for"
     private static let routeNamesKey = "equaliser-route-names"
     private static let resumeKey = "resume"
+    private static let channelFoldKey = "channel-fold"
     private static let skipRepeatsQueueKey = "skip-repeats-queue"
     private static let previousRestartsKey = "previous-restarts"
     private static let shuffleStyleKey = "shuffle-style"
@@ -105,6 +106,8 @@ public struct PlaybackPreferencesStore: Sendable {
             preferences.truePeak = storage.bool(forKey: "true-peak")
         }
         preferences.crossfeed = CrossfeedLevel.named(storage.string(forKey: "crossfeed")) ?? preferences.crossfeed
+        preferences.channelFold =
+            ChannelFold.named(storage.string(forKey: Self.channelFoldKey)) ?? preferences.channelFold
         preferences.shuffle = ShuffleStyle.named(storage.string(forKey: Self.shuffleStyleKey)) ?? preferences.shuffle
         let switches: [(String, WritableKeyPath<PlaybackPreferences, Bool>)] = [
             (Self.resumeKey, \.carriesTheQueueOver),
@@ -142,6 +145,7 @@ public struct PlaybackPreferencesStore: Sendable {
         storage.set(preferences.truePeak, forKey: "true-peak")
         storage.set(preferences.restoration.name, forKey: "restoration")
         storage.set(preferences.crossfeed.name, forKey: "crossfeed")
+        storage.set(preferences.channelFold.name, forKey: Self.channelFoldKey)
         storage.set(preferences.carriesTheQueueOver, forKey: Self.resumeKey)
         storage.set(preferences.skipRepeatsTheQueue, forKey: Self.skipRepeatsQueueKey)
         storage.set(preferences.previousRestarts, forKey: Self.previousRestartsKey)

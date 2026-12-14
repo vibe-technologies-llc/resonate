@@ -773,6 +773,14 @@
 "output.catalog.share" = "Proposer le catalogue sur le réseau";
 "output.catalog.name" = "Nom sur le réseau";
 "output.catalog.name.default" = "Resonate";
+"output.channels" = "Canaux";
+"output.channels.footer" = "%@ Tant qu’une configuration de cette sortie est choisie, le choix est gardé dans celle-ci : un casque peut entendre une réduction pendant qu’une autre configuration de la même sortie joue tous les canaux.";
+"output.channels.mono" = "Réduire en mono";
+"output.channels.mono.meaning" = "Tous les canaux sont réduits à un seul, le même dans les deux oreilles, pour qu’une seule oreillette entende tout le mixage.";
+"output.channels.source" = "Les canaux du fichier";
+"output.channels.source.meaning" = "Tous les canaux du fichier, autant que la sortie en accepte ; une sortie qui en a moins y mélange les autres.";
+"output.channels.stereo" = "Réduire en stéréo";
+"output.channels.stereo.meaning" = "Un fichier de plus de deux canaux est réduit à une paire : le centre et les canaux d’ambiance sont mélangés à gauche et à droite, le canal des basses fréquences est écarté.";
 "output.clamped" = "Échantillons saturés";
 "output.current-stream" = "Flux actuel";
 "output.current-stream.footer" = "iOS gère le chemin physique ; le mixeur du système et l’appareil choisi déterminent le format de sortie.";
@@ -796,7 +804,7 @@
 "output.setups.remove" = "Supprimer la configuration";
 "output.setups.remove.title" = "Supprimer %@ ?";
 "output.setups.remove.message" = "La sortie lit de nouveau les réglages standard.";
-"output.setups.footer" = "Une configuration garde sa propre courbe d’égaliseur, la correction de pièce, le crossfeed, la qualité et la phase du rééchantillonneur, la restauration des sources avec perte et la normalisation du volume. En choisir une la lit aussitôt ; un réglage changé pendant qu’elle est choisie est gardé dans celle-ci, pas dans les réglages standard.";
+"output.setups.footer" = "Une configuration garde sa propre courbe d’égaliseur, la correction de pièce, le crossfeed, les canaux demandés à la sortie, la qualité et la phase du rééchantillonneur, la restauration des sources avec perte et la normalisation du volume. En choisir une la lit aussitôt ; un réglage changé pendant qu’elle est choisie est gardé dans celle-ci, pas dans les réglages standard.";
 "output.title" = "Sortie audio";
 "output.underruns" = "Sous-alimentations";
 "party.apart" = "Votre horloge a %@ ms d’écart avec celle de l’hôte";

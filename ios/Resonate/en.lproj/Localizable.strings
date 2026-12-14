@@ -773,6 +773,14 @@
 "output.catalog.share" = "Offer the catalog on the network";
 "output.catalog.name" = "Name on the network";
 "output.catalog.name.default" = "Resonate";
+"output.channels" = "Channels";
+"output.channels.footer" = "%@ While a setup of this output is chosen the choice is kept in it, so headphones can hear a fold while another setup of the same output plays every channel.";
+"output.channels.mono" = "Fold to mono";
+"output.channels.mono.meaning" = "Every channel is folded to one, the same in both ears, so a single earbud hears the whole mix.";
+"output.channels.source" = "The file's own channels";
+"output.channels.source.meaning" = "Every channel the file carries, as far as the output takes them; an output with fewer folds the rest into those it has.";
+"output.channels.stereo" = "Fold to stereo";
+"output.channels.stereo.meaning" = "A file of more than two channels is folded to a pair: the centre and surrounds mixed into left and right, the low-frequency channel left out.";
 "output.clamped" = "Clamped samples";
 "output.current-stream" = "Current stream";
 "output.current-stream.footer" = "iOS owns the physical route; the system mixer and the chosen device determine the output format.";
@@ -794,7 +802,7 @@
 "output.setups.remove" = "Remove the setup";
 "output.setups.remove.title" = "Remove %@?";
 "output.setups.remove.message" = "The output plays the standard settings again.";
-"output.setups.footer" = "A setup keeps its own equaliser curve, room correction, crossfeed, resampler quality and phase, lossy restoration and volume levelling. Choosing one plays it at once; a setting changed while it is chosen is kept in it, not in the standard settings.";
+"output.setups.footer" = "A setup keeps its own equaliser curve, room correction, crossfeed, the channels asked of the output, resampler quality and phase, lossy restoration and volume levelling. Choosing one plays it at once; a setting changed while it is chosen is kept in it, not in the standard settings.";
 "output.stream" = "Stream";
 "output.stream.value" = "Stereo float · %lld Hz";
 "output.title" = "Audio output";

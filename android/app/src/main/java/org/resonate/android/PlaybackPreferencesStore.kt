@@ -3,6 +3,7 @@ package org.resonate.android
 import android.content.SharedPreferences
 import android.util.Log
 import java.io.IOException
+import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.EqualiserCurve
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.GainMode
@@ -35,6 +36,9 @@ class PlaybackPreferencesStore(private val storage: SharedPreferences, private v
             crossfeed =
                 CrossfeedLevel.entries.find { it.name == storage.getString("crossfeed", null) }
                     ?: defaults.crossfeed,
+            channelFold =
+                ChannelFold.entries.find { it.name == storage.getString(CHANNEL_FOLD, null) }
+                    ?: defaults.channelFold,
             restoration =
                 LossyRestoration.entries.find { it.name == storage.getString("restoration", null) }
                     ?: defaults.restoration,
@@ -120,6 +124,7 @@ class PlaybackPreferencesStore(private val storage: SharedPreferences, private v
             .putBoolean("dsd-like-pcm", preferences.dsdLikePcm)
             .putBoolean("true-peak", preferences.truePeak)
             .putString("crossfeed", preferences.crossfeed.name)
+            .putString(CHANNEL_FOLD, preferences.channelFold.name)
             .putString("restoration", preferences.restoration.name)
             .putBoolean(RESUME, preferences.carriesTheQueueOver)
             .putBoolean(SKIP_REPEATS_QUEUE, preferences.skipRepeatsTheQueue)
@@ -173,6 +178,7 @@ class PlaybackPreferencesStore(private val storage: SharedPreferences, private v
         const val FOLLOW_SONG_RATE = "follow-song-rate"
         const val QUALITY_ONCE_CALLED_FAST = "FAST"
         const val RESUME = "resume"
+        const val CHANNEL_FOLD = "channel-fold"
         const val SKIP_REPEATS_QUEUE = "skip-repeats-queue"
         const val PREVIOUS_RESTARTS = "previous-restarts"
         const val SHUFFLE_STYLE = "shuffle-style"

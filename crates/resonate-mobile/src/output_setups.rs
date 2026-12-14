@@ -4,15 +4,15 @@ use resonate_core::{SetupName, Setups};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{
-    EqualiserCurve, Error, GainMode, LossyRestoration, MobilePlayer, PlaybackPreferences,
-    ResamplingPhase, ResamplingQuality, Result, StoreOp,
+    ChannelFold, EqualiserCurve, Error, GainMode, LossyRestoration, MobilePlayer,
+    PlaybackPreferences, ResamplingPhase, ResamplingQuality, Result, StoreOp,
     equaliser::{equaliser_text, parse_eq_profile},
     playback::CrossfeedLevel,
 };
 
 const THE_SETUPS_OF_A_ROUTE: &str = "
 SELECT name, curve, curve_name, replay_gain, quality, phase, restoration, crossfeed,
-       room_correction
+       room_correction, channels
   FROM output_setups
  WHERE route = ?1";
 
@@ -23,8 +23,8 @@ const FORGET_THE_SETUPS: &str = "DELETE FROM output_setups WHERE route = ?1";
 const KEEP_A_SETUP: &str = "
 INSERT INTO output_setups
     (route, name, curve, curve_name, replay_gain, quality, phase, restoration, crossfeed,
-     room_correction)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)";
+     room_correction, channels)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)";
 
 const CHOOSE_A_SETUP: &str = "INSERT INTO output_setups_chosen (route, name) VALUES (?1, ?2)";
 
@@ -36,6 +36,7 @@ struct PhoneSetup {
     phase: ResamplingPhase,
     restoration: LossyRestoration,
     crossfeed: CrossfeedLevel,
+    channel_fold: ChannelFold,
     room_correction: bool,
 }
 
@@ -48,6 +49,7 @@ impl PhoneSetup {
             phase: preferences.phase,
             restoration: preferences.restoration,
             crossfeed: preferences.crossfeed,
+            channel_fold: preferences.channel_fold,
             room_correction,
         }
     }
@@ -60,6 +62,7 @@ impl PhoneSetup {
             phase: self.phase,
             restoration: self.restoration,
             crossfeed: self.crossfeed,
+            channel_fold: self.channel_fold,
             ..standard
         }
     }
@@ -74,6 +77,7 @@ impl PhoneSetup {
         let restoration = spelt(&row.get::<_, String>(6)?, RESTORATIONS);
         let crossfeed = spelt(&row.get::<_, String>(7)?, CROSSFEEDS);
         let room_correction = row.get(8)?;
+        let channel_fold = spelt(&row.get::<_, String>(9)?, FOLDS);
 
         let read = parse_eq_profile(curve.into_bytes(), curve_name).map(|read| Self {
             equaliser: read.curve,
@@ -82,6 +86,7 @@ impl PhoneSetup {
             phase,
             restoration,
             crossfeed,
+            channel_fold,
             room_correction,
         });
 
@@ -119,6 +124,12 @@ const CROSSFEEDS: &[(CrossfeedLevel, &str)] = &[
     (CrossfeedLevel::Light, "light"),
     (CrossfeedLevel::Moderate, "moderate"),
     (CrossfeedLevel::Strong, "strong"),
+];
+
+const FOLDS: &[(ChannelFold, &str)] = &[
+    (ChannelFold::Source, "source"),
+    (ChannelFold::Stereo, "stereo"),
+    (ChannelFold::Mono, "mono"),
 ];
 
 fn spelt<T: Copy + Default>(text: &str, spellings: &[(T, &str)]) -> T {
@@ -225,6 +236,7 @@ fn write_setups(
                     spelling(setup.restoration, RESTORATIONS),
                     spelling(setup.crossfeed, CROSSFEEDS),
                     setup.room_correction,
+                    spelling(setup.channel_fold, FOLDS),
                 ],
             )?;
         }

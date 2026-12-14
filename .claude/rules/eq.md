@@ -1124,8 +1124,8 @@ the output's or the whole program's.
 - **The terminal's `eq` binds the standard settings** (`[equaliser-for]`), and `play` wears only
   the setup of a device it names.
 - **The phones keep theirs in the catalog**, per output route (`mobile.md`'s *Setups of an output*):
-  a setup there holds the curve, ReplayGain's mode, quality, phase, restoration, crossfeed and
-  whether room correction is on; the phones have no dither or levelling setting, and one room
+  a setup there holds the curve, ReplayGain's mode, quality, phase, restoration, crossfeed, the
+  channels asked of the output and whether room correction is on; the phones have no dither or levelling setting, and one room
   response is kept for the phone.
 
 ## The formats

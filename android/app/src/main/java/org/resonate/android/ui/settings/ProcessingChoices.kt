@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import kotlin.math.roundToInt
 import org.resonate.android.R
 import org.resonate.android.Words
+import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LossyRestoration
@@ -118,6 +119,28 @@ fun crossfeedChoices(words: Words): List<Choice<CrossfeedLevel>> =
 
 val crossfeedChoices: List<Choice<CrossfeedLevel>>
     @Composable get() = crossfeedChoices(words())
+
+fun channelFoldChoices(words: Words): List<Choice<ChannelFold>> =
+    listOf(
+        Choice(
+            ChannelFold.SOURCE,
+            words.string(R.string.output_channels_source),
+            words.string(R.string.output_channels_source_detail),
+        ),
+        Choice(
+            ChannelFold.STEREO,
+            words.string(R.string.output_channels_stereo),
+            words.string(R.string.output_channels_stereo_detail),
+        ),
+        Choice(
+            ChannelFold.MONO,
+            words.string(R.string.output_channels_mono),
+            words.string(R.string.output_channels_mono_detail),
+        ),
+    )
+
+val channelFoldChoices: List<Choice<ChannelFold>>
+    @Composable get() = channelFoldChoices(words())
 
 fun restorationChoices(words: Words): List<Choice<LossyRestoration>> =
     listOf(

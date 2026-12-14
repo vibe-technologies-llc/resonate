@@ -37,6 +37,12 @@ extension CrossfeedLevel {
     public static func named(_ name: String?) -> CrossfeedLevel? { every.first { $0.name == name } }
 }
 
+extension ChannelFold {
+    public static let every: [ChannelFold] = [.source, .stereo, .mono]
+    public var name: String { "\(self)" }
+    public static func named(_ name: String?) -> ChannelFold? { every.first { $0.name == name } }
+}
+
 extension ShuffleStyle {
     public static let every: [ShuffleStyle] = [.random, .smart, .albums]
     public var name: String { "\(self)" }

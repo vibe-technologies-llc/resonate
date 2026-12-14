@@ -126,8 +126,8 @@ pub use crate::{
         measurement_sweep,
     },
     playback::{
-        GainMode, LossyRestoration, PlaybackPreferences, ResamplingPhase, ResamplingQuality,
-        SleepTimer, default_playback_preferences,
+        ChannelFold, GainMode, LossyRestoration, PlaybackPreferences, ResamplingPhase,
+        ResamplingQuality, SleepTimer, default_playback_preferences,
     },
     rendering::{NetworkRenderer, RendererKind},
     rewriting::DocumentRewriting,

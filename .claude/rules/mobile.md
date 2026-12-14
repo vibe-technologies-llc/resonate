@@ -925,6 +925,13 @@ queues of every zone only where `carries_queues_over` says so. The queues are st
 is off (a handoff to another device reads them), as on the desktop. The phones give no kinship, so
 Smart shuffles as Random until they do (`audio.md`'s *Shuffle orders by kin*).
 
+**The channels asked of the output are a preference like crossfeed**: `PlaybackPreferences`'
+`channel_fold` is the boundary's `ChannelFold` (`Source`, the default, `Stereo`, `Mono`), sent as
+`SetChannelFold` where it moved (`audio.md`'s *Channel layout*;
+`a_channel_fold_is_sent_where_it_moved_and_reads_as_the_files_own_channels_until_chosen`) and kept
+in a named setup (*Setups of an output*). Each phone stores it as `channel-fold` beside `crossfeed`,
+a missing or unknown value reading `Source`, and offers it on its output page.
+
 ## An A-B loop and the places kept in a song
 
 **The loop is the engine's, on the zone shown, in milliseconds at the boundary** (`looping.rs`,
@@ -995,8 +1002,11 @@ An output route keeps named setups (`eq.md`'s *Setups of one output*) in the cat
 phones share one model: Step 53 (`OUTPUTS_KEEP_NAMED_SETUPS`) made `output_setups` (a route's id,
 the name, the curve as EqualizerAPO text and its name, ReplayGain's mode, quality, phase,
 restoration and crossfeed spelt as words, and whether room correction is on) and
-`output_setups_chosen` (a route's chosen setup, gone with it). A curve or name that will not read
-passes the setup over and a word no build knows reads as its default
+`output_setups_chosen` (a route's chosen setup, gone with it); Step 54
+(`OUTPUT_SETUPS_KEEP_THEIR_CHANNELS`) added `channels`, the setup's `ChannelFold` spelt as the
+desktop's `channels` key is (`source`, `stereo`, `mono`), a setup kept before it reading `source`
+(`a_setup_kept_before_setups_held_their_channels_plays_the_files_own_and_keeps_the_rest`). A curve
+or name that will not read passes the setup over and a word no build knows reads as its default
 (`a_catalog_laid_before_setups_opens_with_its_data_and_none_kept`). `output_setups.rs` is the
 boundary, every rule of a name being core's `Setups`: `output_setups(route)`,
 `save_output_setup(route, name, room_correction)` (what plays now, chosen), `rename_output_setup`,
@@ -1008,6 +1018,7 @@ and `standard_beside_a_setup(changed, standard)` (what a phone writes to its own
 change, but for the setup's values, which stay the standard's). A switch is `configure_playback`
 with what `worn_output_setup` answers, so `PlaybackPreferences::commands` sends only what moved
 (`a_second_setup_kept_for_a_route_is_worn_over_the_standard_and_its_switch_sends_what_moved`,
+`two_setups_apart_only_in_their_channels_switch_by_that_one_command`,
 `a_setting_changed_while_a_setup_is_chosen_is_kept_in_it_and_the_standard_keeps_its_own`,
 `a_setup_is_renamed_refused_a_clashing_name_and_forgotten`). Each phone follows its route through
 it (`android.md`, `ios.md`): a phone with no setup kept plays its stored preferences as before.

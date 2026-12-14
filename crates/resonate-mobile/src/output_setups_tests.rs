@@ -8,7 +8,10 @@ use rusqlite::{Connection, functions::FunctionFlags};
 
 use super::*;
 use crate::{
-    catalog::{Catalog, MIGRATIONS, OUTPUTS_KEEP_NAMED_SETUPS, refolding_on},
+    catalog::{
+        Catalog, MIGRATIONS, OUTPUT_SETUPS_KEEP_THEIR_CHANNELS, OUTPUTS_KEEP_NAMED_SETUPS,
+        refolding_on,
+    },
     equaliser::ten_band_curve,
     playlists::tests::player,
 };
@@ -171,8 +174,7 @@ fn a_setup_is_renamed_refused_a_clashing_name_and_forgotten() {
     );
 }
 
-#[test]
-fn a_catalog_laid_before_setups_opens_with_its_data_and_none_kept() {
+fn laid_before(step: &str) -> (std::path::PathBuf, Connection, usize) {
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("a clock")
@@ -181,7 +183,7 @@ fn a_catalog_laid_before_setups_opens_with_its_data_and_none_kept() {
     let connection = Connection::open(&path).expect("a database");
     let before = MIGRATIONS
         .iter()
-        .position(|step| *step == OUTPUTS_KEEP_NAMED_SETUPS)
+        .position(|laid| *laid == step)
         .expect("a step of the chain");
 
     connection
@@ -193,12 +195,13 @@ fn a_catalog_laid_before_setups_opens_with_its_data_and_none_kept() {
         )
         .expect("the fold");
     refolding_on(&connection).expect("the refolding function");
-    for step in &MIGRATIONS[..before] {
-        connection.execute_batch(step).expect("an earlier version");
+    for laid in &MIGRATIONS[..before] {
+        connection.execute_batch(laid).expect("an earlier version");
     }
-    connection
-        .execute_batch("INSERT INTO new_releases_asked (artist, asked) VALUES ('ada', 20000);")
-        .expect("kept before");
+    (path, connection, before)
+}
+
+fn stamped(connection: Connection, before: usize) {
     connection
         .pragma_update(
             None,
@@ -206,7 +209,16 @@ fn a_catalog_laid_before_setups_opens_with_its_data_and_none_kept() {
             u32::try_from(before).expect("a count"),
         )
         .expect("its stamp");
-    drop(connection);
+}
+
+#[test]
+fn a_catalog_laid_before_setups_opens_with_its_data_and_none_kept() {
+    let (path, connection, before) = laid_before(OUTPUTS_KEEP_NAMED_SETUPS);
+
+    connection
+        .execute_batch("INSERT INTO new_releases_asked (artist, asked) VALUES ('ada', 20000);")
+        .expect("kept before");
+    stamped(connection, before);
 
     let opened = Catalog::open(&path).expect("migrated");
     let connection = opened.0.lock();
@@ -226,4 +238,100 @@ fn a_catalog_laid_before_setups_opens_with_its_data_and_none_kept() {
     assert_eq!(asked, 20000);
     assert!(setups.is_empty());
     assert_eq!(setups.chosen_name(), None);
+}
+
+#[test]
+fn a_setup_kept_before_setups_held_their_channels_plays_the_files_own_and_keeps_the_rest() {
+    let (path, connection, before) = laid_before(OUTPUT_SETUPS_KEEP_THEIR_CHANNELS);
+    let curve = equaliser_text(speakers().equaliser).expect("a curve");
+
+    connection
+        .execute(
+            "INSERT INTO output_setups
+                 (route, name, curve, curve_name, replay_gain, quality, phase, restoration,
+                  crossfeed, room_correction)
+             VALUES (?1, 'Speakers', ?2, 'Room', 'album', 'very-high', 'minimum', 'repair',
+                     'moderate', 1)",
+            rusqlite::params![HEADPHONE_JACK, curve],
+        )
+        .expect("a setup of the older shape");
+    connection
+        .execute(
+            "INSERT INTO output_setups_chosen (route, name) VALUES (?1, 'Speakers')",
+            rusqlite::params![HEADPHONE_JACK],
+        )
+        .expect("chosen");
+    stamped(connection, before);
+
+    let opened = Catalog::open(&path).expect("migrated");
+    let setups = read_setups(&opened.0.lock(), HEADPHONE_JACK).expect("read");
+
+    drop(opened);
+
+    let _ = std::fs::remove_file(&path);
+
+    let name = SetupName::new("Speakers").expect("a name");
+    let kept = setups.chosen().expect("the setup chosen before");
+
+    assert_eq!(setups.chosen_name(), Some(&name));
+    assert_eq!(kept.channel_fold, ChannelFold::Source);
+    assert_eq!(kept.replay_gain, GainMode::Album);
+    assert_eq!(kept.quality, ResamplingQuality::VeryHigh);
+    assert_eq!(kept.phase, ResamplingPhase::Minimum);
+    assert_eq!(kept.restoration, LossyRestoration::Repair);
+    assert_eq!(kept.crossfeed, CrossfeedLevel::Moderate);
+    assert_eq!(kept.equaliser.name, "Room");
+    assert!(kept.room_correction);
+}
+
+#[test]
+fn two_setups_apart_only_in_their_channels_switch_by_that_one_command() {
+    let player = player();
+
+    *player.preferences.lock() = speakers();
+    player
+        .save_output_setup(HEADPHONE_JACK.into(), "Speakers".into(), false)
+        .expect("kept");
+    *player.preferences.lock() = PlaybackPreferences {
+        channel_fold: ChannelFold::Stereo,
+        ..speakers()
+    };
+    player
+        .save_output_setup(HEADPHONE_JACK.into(), "Headphones".into(), false)
+        .expect("kept");
+
+    let headphones = player
+        .worn_output_setup(Some(HEADPHONE_JACK.into()), PlaybackPreferences::default())
+        .expect("worn");
+
+    player
+        .choose_output_setup(HEADPHONE_JACK.into(), Some("Speakers".into()))
+        .expect("chosen");
+
+    let speakers_worn = player
+        .worn_output_setup(Some(HEADPHONE_JACK.into()), PlaybackPreferences::default())
+        .expect("worn");
+    let to_speakers = speakers_worn
+        .preferences
+        .commands(&headphones.preferences)
+        .expect("commands");
+    let to_headphones = headphones
+        .preferences
+        .commands(&speakers_worn.preferences)
+        .expect("commands");
+
+    assert_eq!(headphones.preferences.channel_fold, ChannelFold::Stereo);
+    assert_eq!(speakers_worn.preferences.channel_fold, ChannelFold::Source);
+    assert_eq!(
+        to_speakers,
+        [Command::SetChannelFold(
+            resonate_engine::ChannelFold::Source
+        )]
+    );
+    assert_eq!(
+        to_headphones,
+        [Command::SetChannelFold(
+            resonate_engine::ChannelFold::Stereo
+        )]
+    );
 }

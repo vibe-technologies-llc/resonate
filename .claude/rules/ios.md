@@ -2513,7 +2513,10 @@ the plain ground when the background is off, so the background chosen is seen at
   as a new setup*, and *Rename* and *Remove* (confirmed) for the chosen one. While a named setup is
   chosen, `Library.updatePreferences` keeps the change in it and writes the store
   `standard_beside_a_setup`, and room correction turned on or off is kept in it
-  (`Library.roomKeptInSetup`).
+  (`Library.roomKeptInSetup`). *Channels* sits under *Match the song's sample rate* (`OutputView`, a picker of *The file's own
+  channels*, *Fold to stereo* and *Fold to mono*, its footer saying what the choice does), stored as
+  `channel-fold` in the `playback` suite and changed through `Library.updatePreferences`, so a setup
+  chosen keeps its own (`mobile.md`'s *Playback behaviour*).
 - **A measurement of the listener's own is fitted on its page** (`MicrophoneMeasurementView`,
   `MeasuredCorrection.swift`), in Android's sections: *Target* holds a *Fit toward* picker of the
   boundary's built-in targets (`measurementOffers()`, read once, the recommended one chosen first)

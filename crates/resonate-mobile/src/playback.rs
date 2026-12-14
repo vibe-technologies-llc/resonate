@@ -57,6 +57,24 @@ impl From<CrossfeedLevel> for Crossfeed {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum ChannelFold {
+    #[default]
+    Source,
+    Stereo,
+    Mono,
+}
+
+impl From<ChannelFold> for resonate_engine::ChannelFold {
+    fn from(fold: ChannelFold) -> Self {
+        match fold {
+            ChannelFold::Source => Self::Source,
+            ChannelFold::Stereo => Self::Stereo,
+            ChannelFold::Mono => Self::Mono,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Enum)]
 pub enum LossyRestoration {
     #[default]
     Off,
@@ -94,6 +112,7 @@ pub struct PlaybackPreferences {
     pub buffer_ms: u32,
     pub dsd_like_pcm: bool,
     pub crossfeed: CrossfeedLevel,
+    pub channel_fold: ChannelFold,
     pub carries_the_queue_over: bool,
     pub skip_repeats_the_queue: bool,
     pub previous_restarts: bool,
@@ -116,6 +135,7 @@ impl Default for PlaybackPreferences {
             buffer_ms: 500,
             dsd_like_pcm: false,
             crossfeed: CrossfeedLevel::Off,
+            channel_fold: ChannelFold::Source,
             carries_the_queue_over: true,
             skip_repeats_the_queue: true,
             previous_restarts: true,
@@ -232,6 +252,9 @@ impl PlaybackPreferences {
         }
         if self.crossfeed != previous.crossfeed {
             commands.push(Command::SetCrossfeed(self.crossfeed.into()));
+        }
+        if self.channel_fold != previous.channel_fold {
+            commands.push(Command::SetChannelFold(self.channel_fold.into()));
         }
         if self.skip_repeats_the_queue != previous.skip_repeats_the_queue {
             commands.push(Command::SetSkipUnderRepeat(self.skip_under_repeat()));
@@ -403,6 +426,37 @@ mod tests {
             commands.as_slice(),
             [Command::SetCrossfeed(Crossfeed::Off)]
         ));
+    }
+
+    #[test]
+    fn a_channel_fold_is_sent_where_it_moved_and_reads_as_the_files_own_channels_until_chosen() {
+        let previous = PlaybackPreferences::default();
+
+        let unmoved = previous.commands(&previous).expect("no commands");
+
+        assert_eq!(previous.channel_fold, ChannelFold::Source);
+        assert!(unmoved.is_empty());
+
+        for (fold, engine) in [
+            (ChannelFold::Stereo, resonate_engine::ChannelFold::Stereo),
+            (ChannelFold::Mono, resonate_engine::ChannelFold::Mono),
+        ] {
+            let preferences = PlaybackPreferences {
+                channel_fold: fold,
+                ..previous.clone()
+            };
+
+            let there = preferences.commands(&previous).expect("a fold");
+            let back = previous.commands(&preferences).expect("unfolded");
+
+            assert_eq!(there, [Command::SetChannelFold(engine)]);
+            assert_eq!(
+                back,
+                [Command::SetChannelFold(
+                    resonate_engine::ChannelFold::Source
+                )]
+            );
+        }
     }
 
     #[test]

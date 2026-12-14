@@ -1765,7 +1765,15 @@
     <string name="output_setup_remove">Supprimer</string>
     <string name="output_setup_remove_title">Supprimer %1$s ?</string>
     <string name="output_setup_remove_text">La sortie lit de nouveau les réglages standard.</string>
-    <string name="output_setups_note">Une configuration garde sa propre courbe d’égaliseur, la correction de pièce, le crossfeed, la qualité et la phase du rééchantillonneur, la restauration des sources avec perte et la normalisation du volume. En choisir une la lit aussitôt ; un réglage changé pendant qu’elle est choisie est gardé dans celle-ci, pas dans les réglages standard.</string>
+    <string name="output_setups_note">Une configuration garde sa propre courbe d’égaliseur, la correction de pièce, le crossfeed, les canaux demandés à la sortie, la qualité et la phase du rééchantillonneur, la restauration des sources avec perte et la normalisation du volume. En choisir une la lit aussitôt ; un réglage changé pendant qu’elle est choisie est gardé dans celle-ci, pas dans les réglages standard.</string>
+    <string name="output_channels">Canaux</string>
+    <string name="output_channels_source">Les canaux du fichier</string>
+    <string name="output_channels_source_detail">Tous les canaux du fichier, autant que la sortie en accepte ; une sortie qui en a moins y mélange les autres</string>
+    <string name="output_channels_stereo">Réduire en stéréo</string>
+    <string name="output_channels_stereo_detail">Un fichier de plus de deux canaux est réduit à une paire : le centre et les canaux d’ambiance sont mélangés à gauche et à droite, le canal des basses fréquences est écarté</string>
+    <string name="output_channels_mono">Réduire en mono</string>
+    <string name="output_channels_mono_detail">Tous les canaux sont réduits à un seul, le même dans les deux oreilles, pour qu’une seule oreillette entende tout le mixage</string>
+    <string name="output_channels_note">Le nombre de canaux demandés à la sortie. Tant qu’une configuration de cette sortie est choisie, le choix est gardé dans celle-ci : un casque peut entendre une réduction pendant qu’une autre configuration de la même sortie joue tous les canaux.</string>
     <string name="sync_headline_off">Désactivé</string>
     <string name="sync_headline_waiting_online">En attente des fonctions en ligne</string>
     <string name="sync_headline_connecting">Connexion…</string>

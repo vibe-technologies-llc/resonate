@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.resonate.android.Bidi
 import org.resonate.android.English
+import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.EqualiserBand
 import org.resonate.android.nativecore.EqualiserCurve
@@ -60,6 +61,7 @@ class EqualiserCurvesTest {
             bufferMs = 500u,
             dsdLikePcm = false,
             crossfeed = CrossfeedLevel.OFF,
+            channelFold = ChannelFold.SOURCE,
             carriesTheQueueOver = true,
             skipRepeatsTheQueue = true,
             previousRestarts = true,

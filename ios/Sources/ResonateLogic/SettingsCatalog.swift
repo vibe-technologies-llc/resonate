@@ -311,6 +311,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .output:
             [
                 said("settings.output.inner.route"),
+                said("output.channels"),
                 said("settings.output.inner.bluetooth"),
                 "AirPlay",
                 said("settings.output.inner.usb-dac"),

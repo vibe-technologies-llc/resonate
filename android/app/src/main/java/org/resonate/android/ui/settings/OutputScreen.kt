@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
@@ -66,6 +67,7 @@ import kotlinx.coroutines.flow.stateIn
 import org.resonate.android.AudioOutput
 import org.resonate.android.OutputRoute
 import org.resonate.android.R
+import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.OutputSetupsHeld
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
@@ -87,6 +89,7 @@ class OutputViewModel(resonate: Resonate) : ViewModel() {
     val catalogName = features.catalogOffering.name
     val route = library.route
     val setups = library.outputSetups
+    val preferences = library.preferences
 
     val clamped: StateFlow<ULong> =
         library.snapshot
@@ -99,6 +102,8 @@ class OutputViewModel(resonate: Resonate) : ViewModel() {
     fun select(id: Int) = features.selectOutput(id)
 
     fun followSongRate(follows: Boolean) = library.followSongRate(follows)
+
+    fun channelFold(fold: ChannelFold) = library.updatePreferences { it.copy(channelFold = fold) }
 
     fun shareCatalog(on: Boolean) = features.catalogOffering.share(on)
 
@@ -166,6 +171,7 @@ fun OutputScreen() {
     val catalogName by model.catalogName.collectAsStateWithLifecycle()
     val route by model.route.collectAsStateWithLifecycle()
     val setups by model.setups.collectAsStateWithLifecycle()
+    val preferences by model.preferences.collectAsStateWithLifecycle()
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     FollowDevices(model::refresh)
     val words = words()
@@ -222,6 +228,7 @@ fun OutputScreen() {
                     modifier = Modifier.testTag("follow-song-rate"),
                 )
             }
+            preferences?.let { current -> channels(current.channelFold, model) }
             clampedSamplesWords(clamped)?.let { count ->
                 item(key = "clamped") {
                     SettingRow(
@@ -307,6 +314,20 @@ fun OutputScreen() {
             destructive = true,
         )
     }
+}
+
+private fun LazyListScope.channels(fold: ChannelFold, model: OutputViewModel) {
+    item(key = "channels") {
+        ChoiceRow(
+            title = stringResource(R.string.output_channels),
+            icon = Icons.Rounded.SurroundSound,
+            choices = channelFoldChoices,
+            selected = fold,
+            onChoose = model::channelFold,
+            modifier = Modifier.testTag("channel-fold"),
+        )
+    }
+    item(key = "channels-note") { Footnote(stringResource(R.string.output_channels_note)) }
 }
 
 private fun LazyListScope.outputSetups(

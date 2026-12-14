@@ -12,6 +12,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.Documents
 import org.resonate.android.nativecore.EqualiserBand
@@ -58,6 +59,7 @@ class PlaybackPreferencesTest {
                         truePeak = false,
                         restoration = LossyRestoration.REPAIR,
                         crossfeed = CrossfeedLevel.MODERATE,
+                        channelFold = ChannelFold.MONO,
                     )
             player.configurePlayback(settings)
             store.write(settings)
@@ -103,9 +105,11 @@ class PlaybackPreferencesTest {
             storage
                 .edit()
                 .putString("quality", "unknown-future-quality")
+                .putString("channel-fold", "unknown-future-fold")
                 .remove("equaliser-curve")
                 .commit()
             assertEquals(ResamplingQuality.HIGH, store.read().quality)
+            assertEquals(ChannelFold.SOURCE, store.read().channelFold)
             assertEquals(defaultPlaybackPreferences().equaliser, store.read().equaliser)
             assertTrue(store.read().equaliserEnabled)
         } finally {

@@ -869,6 +869,11 @@ its row draws it through `SuppliedText` (`RadioRow`'s `titleSupplied`, full widt
 the left in a Hebrew layout). Created, chosen, renamed, removed and kept over a restart on the emulator
 (English, Hebrew, dark and at font scale 2).
 
+**The channels asked of the output sit under the song rate switch** (`OutputScreen`, *Channels*: *The file's
+own channels*, *Fold to stereo*, *Fold to mono*, `channelFoldChoices`), stored as `channel-fold` in
+`playback` and changed through `updatePreferences`, so with a named setup chosen the choice is kept
+in that setup and switching setups sends it (`mobile.md`'s *Playback behaviour*).
+
 **A measurement of the listener's own is fitted on *Measure with a microphone*** (`MeasurementScreen`,
 its own `MeasurementViewModel`, `MeasurementAim.kt`): *Fit toward* is a row opening a `ChoiceDialog`
 of the boundary's built-in targets (`measurement_offers`, the recommended one chosen first) and *A file

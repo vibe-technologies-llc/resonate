@@ -582,6 +582,20 @@ struct OutputView: View {
             } footer: {
                 Text("output.follow-song-rate.footer")
             }
+            if let settings = library.preferences {
+                Section {
+                    Picker("output.channels", selection: Binding(
+                        get: { settings.channelFold },
+                        set: { fold in library.updatePreferences { var next = $0; next.channelFold = fold; return next } }
+                    )) {
+                        Text("output.channels.source").tag(ChannelFold.source)
+                        Text("output.channels.stereo").tag(ChannelFold.stereo)
+                        Text("output.channels.mono").tag(ChannelFold.mono)
+                    }
+                } footer: {
+                    Text(said("output.channels.footer", Self.foldMeaning(settings.channelFold)))
+                }
+            }
             Section {
                 Toggle("output.catalog.share", isOn: Binding(get: { library.catalogShared }, set: { library.shareCatalog($0) }))
                 LabeledContent("output.catalog.name") {
@@ -619,6 +633,14 @@ struct OutputView: View {
         .navigationTitle("output.title")
         .onAppear { catalogName = library.catalogName }
         .onChange(of: library.catalogName) { _, kept in catalogName = kept }
+    }
+
+    private static func foldMeaning(_ fold: ChannelFold) -> String {
+        switch fold {
+        case .source: said("output.channels.source.meaning")
+        case .stereo: said("output.channels.stereo.meaning")
+        case .mono: said("output.channels.mono.meaning")
+        }
     }
 }
 
