@@ -2,8 +2,7 @@ package org.resonate.android.ui.together
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
@@ -201,7 +200,6 @@ private fun NoParty(presses: PartyPresses) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chat(party: ListeningParty, presses: PartyPresses) {
     val words = words()
@@ -227,12 +225,13 @@ private fun Chat(party: ListeningParty, presses: PartyPresses) {
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = heard }.testTag("party-line"),
         )
     }
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         PartyReactionKind.entries.forEach { reaction ->
             val named = stringResource(R.string.party_react_with, TogetherWords.reactionNamed(words, reaction))
             TextButton(
                 onClick = { presses.reactAtTheParty(reaction) },
-                modifier = Modifier.semantics { contentDescription = named }.testTag("party-react"),
+                modifier = Modifier.weight(1f).semantics { contentDescription = named }.testTag("party-react"),
+                contentPadding = PaddingValues(0.dp),
             ) {
                 Text(TogetherWords.reactionDrawn(reaction), style = MaterialTheme.typography.titleLarge)
             }
