@@ -58,10 +58,11 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   the network, playback with the screen off (no Wi-Fi lock is taken) and an iPhone's search being
   refused without the multicast entitlement have not been seen
 
-- [S · 0.23.0] Named setups on the iPhone (`OutputSetupsSection`) compile with no warning and their
-  logic passes on the host (`ios/check-build.py`, `ios/test-logic.py`), but have never been seen on a
-  device; Android's setups section was seen on the emulator in English, Hebrew, dark and at font
-  scale 2
+- [S · 0.23.0] Named setups and the channel fold on the iPhone (`OutputSetupsSection`, the *Channels*
+  picker) compile with no warning and their logic passes on the host (`ios/check-build.py`,
+  `ios/test-logic.py`), but have never been seen on a device; Android's were seen on the emulator in
+  English, Hebrew, dark and at font scale 2, a setup stored before the fold reading as the file's own
+  channels
 
 - [S · 0.22.1] `a_lyric_line_lights_when_its_words_are_heard_…` keeps `LIT_LATE_BY_AT_MOST` at 62.5 ms,
   sized for the 16 ms publish tick it no longer waits on; it could be tightened to the pull block and

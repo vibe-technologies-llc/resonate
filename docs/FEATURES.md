@@ -94,10 +94,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   `MACOS_NOTARY_ISSUER` are set
 
 ## Playback and output
-- [M · 0.23.0] The phones' playback preferences and stored setups hold no channel fold: the boundary
-  leaves `EngineConfig::channel_fold` at `Source`, so a stereo fold for headphones beside surround on
-  a phone needs the preference, a catalog step for the stored setups, and Android's and iOS's output
-  screens
 - [M · blocked: pipewire-rs] A rebind or turn inside a row that moves the rate while
   `force-graph-rate` pins it (on by default), or switches the pin, still reopens the PipeWire stream:
   the pin is the node's `node.rate` property, which only `pw_stream_update_properties` moves, and

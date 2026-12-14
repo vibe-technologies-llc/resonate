@@ -12,6 +12,11 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · blocked: design] A host on the network may take several addresses and so pass the media server's
   per-neighbour share of its answers (`door.rs`); nothing on a LAN names a host better than its address
 
+## Playback and output
+- [S · 0.22.1] The phones' signal path calls a folded remix "stereo to stereo": the engine's published
+  output does not carry `Remixing::folded`, so the phones' `SignalPath` cannot say "stereo to mono to
+  stereo" as `explain` does
+
 ## Catalog
 - [M · blocked: platform] On macOS and Windows a retag that grows a hard-linked track's head while it
   plays still shifts the bytes under the decoder: neither can tell who holds a file
