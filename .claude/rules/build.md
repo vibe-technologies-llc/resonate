@@ -54,7 +54,8 @@ Linux, a Windows or Mac host) it is left out.
   the crates whose tests read it**: `READINGS` is a table of path prefix to readers, the longest
   prefix naming a file deciding (`packaging` is `resonate`, `resonate-cli`, `resonate-server` and
   `resonate-ui`; `.github` is `resonate`; `fuzz/seeds/<name>` the one crate replaying that folder;
-  `.claude/rules` and `ios/Resonate/Info.plist` the phones' boundary; `docs` and the root's prose
+  `.claude/rules`, `ios/Resonate/Info.plist` and the lab scenes Android's JVM tests read
+  (`android/app/src/test/resources/lab`, which `resonate-mobile`'s `lab::` writes and compares) the phones' boundary; `docs` and the root's prose
   nobody), and a file no prefix names is every package, so a new top-level folder is slow, never
   skipped. The table rots only if a test reads a path it does not name, so two tests hold it:
   `every_file_the_repository_tracks_is_placed_by_an_owner_a_reader_or_a_wide_rule` and

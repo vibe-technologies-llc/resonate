@@ -34,7 +34,7 @@ struct Reading {
     readers: &'static [&'static str],
 }
 
-const READINGS: [Reading; 26] = [
+const READINGS: [Reading; 27] = [
     Reading {
         prefix: "packaging",
         readers: &[
@@ -92,6 +92,10 @@ const READINGS: [Reading; 26] = [
     Reading {
         prefix: "android",
         readers: &[RULES_AND_COMMENTS],
+    },
+    Reading {
+        prefix: "android/app/src/test/resources/lab",
+        readers: &[RESONATE_MOBILE, RULES_AND_COMMENTS],
     },
     Reading {
         prefix: "ios",
