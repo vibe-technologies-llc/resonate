@@ -233,7 +233,12 @@ fn within_of(folder: &str) -> String {
     }
 }
 
-fn planned(layout: &Layout, within: &str, held: &[Track], only: &BTreeSet<String>) -> OrganisePlan {
+pub(crate) fn planned(
+    layout: &Layout,
+    within: &str,
+    held: &[Track],
+    only: &BTreeSet<String>,
+) -> OrganisePlan {
     let mut discs: BTreeMap<String, u32> = BTreeMap::new();
 
     for track in held {

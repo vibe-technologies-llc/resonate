@@ -44,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -128,12 +129,54 @@ class AnalysisViewModel(resonate: Resonate, private val id: ULong) : ViewModel()
     fun saveKey(value: String) = features.saveRecognitionKey(value.trim())
 }
 
+data class AnalysisState(
+    val song: Track?,
+    val report: AnalysisReport?,
+    val busy: Boolean,
+    val progress: State<Float?>,
+    val key: String,
+    val listening: Boolean,
+    val candidates: List<RecognitionCandidate>,
+    val online: Boolean,
+)
+
+interface AnalysisPresses {
+    fun analyseSong()
+    fun cancelSongAnalysis()
+    fun recogniseSong()
+    fun saveRecognitionKey(value: String)
+}
+
+private class ModelAnalysisPresses(private val model: AnalysisViewModel) : AnalysisPresses {
+    override fun analyseSong() = model.analyse()
+
+    override fun cancelSongAnalysis() = model.cancel()
+
+    override fun recogniseSong() = model.recognise()
+
+    override fun saveRecognitionKey(value: String) = model.saveKey(value)
+}
+
 @Composable
 fun AnalysisScreen(track: ULong) {
     val song = rememberSong(track)
     val model = resonateViewModel(key = "analysis-$track") { AnalysisViewModel(it, track) }
     val report by model.report.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
+    val progress = model.progress.collectAsStateWithLifecycle()
+    val key by model.key.collectAsStateWithLifecycle()
+    val listening by model.listening.collectAsStateWithLifecycle()
+    val candidates by model.candidates.collectAsStateWithLifecycle()
+    val online by model.online.collectAsStateWithLifecycle()
+    AnalysisPage(
+        AnalysisState(song, report, busy, progress, key, listening, candidates, online),
+        ModelAnalysisPresses(model),
+    )
+}
+
+@Composable
+fun AnalysisPage(state: AnalysisState, presses: AnalysisPresses) {
+    val song = state.song
     Page(stringResource(R.string.analysis_title)) { padding ->
         if (song == null) {
             MissingSong(padding)
@@ -145,9 +188,9 @@ fun AnalysisScreen(track: ULong) {
                 modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth().testTag("analysis-list"),
             ) {
                 item(key = "song") { SongLine(song) }
-                item(key = "run") { AnalyseControl(model, busy, report != null) }
-                report?.let { found -> reportItems(found) }
-                item(key = "recognise") { Recognition(model) }
+                item(key = "run") { AnalyseControl(state, presses) }
+                state.report?.let { found -> reportItems(found) }
+                item(key = "recognise") { Recognition(state, presses) }
             }
         }
     }
@@ -163,10 +206,11 @@ private fun SongLine(track: Track) {
 }
 
 @Composable
-private fun AnalyseControl(model: AnalysisViewModel, busy: Boolean, done: Boolean) {
+private fun AnalyseControl(state: AnalysisState, presses: AnalysisPresses) {
+    val done = state.report != null
     Column(Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 8.dp)) {
-        if (busy) {
-            val progress by model.progress.collectAsStateWithLifecycle()
+        if (state.busy) {
+            val progress = state.progress.value
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 shape = MaterialTheme.shapes.extraLarge,
@@ -190,7 +234,7 @@ private fun AnalyseControl(model: AnalysisViewModel, busy: Boolean, done: Boolea
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = model::cancel, modifier = Modifier.testTag("cancel-analysis")) {
+                        TextButton(onClick = presses::cancelSongAnalysis, modifier = Modifier.testTag("cancel-analysis")) {
                             Icon(Icons.Rounded.Close, null, Modifier.size(ButtonDefaults.IconSize))
                             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                             Text(stringResource(R.string.analysis_cancel))
@@ -204,7 +248,7 @@ private fun AnalyseControl(model: AnalysisViewModel, busy: Boolean, done: Boolea
             }
         } else {
             Button(
-                onClick = model::analyse,
+                onClick = presses::analyseSong,
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("analyse"),
             ) {
@@ -417,11 +461,11 @@ private fun MetricTile(metric: Metric, modifier: Modifier) {
 }
 
 @Composable
-private fun Recognition(model: AnalysisViewModel) {
-    val key by model.key.collectAsStateWithLifecycle()
-    val listening by model.listening.collectAsStateWithLifecycle()
-    val candidates by model.candidates.collectAsStateWithLifecycle()
-    val online by model.online.collectAsStateWithLifecycle()
+private fun Recognition(state: AnalysisState, presses: AnalysisPresses) {
+    val key = state.key
+    val listening = state.listening
+    val candidates = state.candidates
+    val online = state.online
     var typed by rememberSaveable(key) { mutableStateOf(key) }
     val focus = LocalFocusManager.current
     Column {
@@ -445,11 +489,11 @@ private fun Recognition(model: AnalysisViewModel) {
                 keyboardActions =
                     KeyboardActions(onDone = {
                         focus.clearFocus()
-                        model.saveKey(typed)
+                        presses.saveRecognitionKey(typed)
                     }),
                 trailingIcon = {
                     if (typed.trim() != key)
-                        TextButton(onClick = { model.saveKey(typed) }) {
+                        TextButton(onClick = { presses.saveRecognitionKey(typed) }) {
                             Text(stringResource(R.string.analysis_key_save))
                         }
                 },
@@ -457,7 +501,7 @@ private fun Recognition(model: AnalysisViewModel) {
             )
             Spacer(Modifier.height(8.dp))
             FilledTonalButton(
-                onClick = model::recognise,
+                onClick = presses::recogniseSong,
                 enabled = online && !listening,
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 modifier = Modifier.testTag("recognise"),

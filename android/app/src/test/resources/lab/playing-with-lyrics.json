@@ -2967,6 +2967,535 @@
       "Dither"
     ]
   },
+  "songPages": {
+    "favourites": [
+      {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 305000,
+        "favourite": true,
+        "genre": "Jazz",
+        "id": 1,
+        "name": "Before the Tide.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Before the Tide",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/00.wav"
+      },
+      {
+        "album": "Paper Highway",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1989",
+        "discNumber": null,
+        "durationMs": 280000,
+        "favourite": true,
+        "genre": "Folk",
+        "id": 9,
+        "name": "Bright Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Bright Mirror",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/playing-with-lyrics/001/00.wav"
+      },
+      {
+        "album": "Silver Engine",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1976",
+        "discNumber": null,
+        "durationMs": 203000,
+        "favourite": true,
+        "genre": "Ambient",
+        "id": 23,
+        "name": "Broken Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Broken Mirror",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/playing-with-lyrics/002/06.wav"
+      }
+    ],
+    "identical": [],
+    "inspector": {
+      "comment": "",
+      "container": "WAVE",
+      "copyright": "",
+      "encoder": "",
+      "feel": {
+        "beatsAMinute": null,
+        "energyOutOfTen": null,
+        "key": null
+      },
+      "isrc": "",
+      "sampleFormat": "S24",
+      "seekable": true,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 222000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2,
+        "name": "Every Lamp You Lit.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Every Lamp You Lit",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/01.wav"
+      }
+    },
+    "mix": {
+      "covers": [
+        1
+      ],
+      "detail": "An artist you hold and have never played",
+      "name": "Discover Mira Okafor",
+      "tracks": [
+        {
+          "album": "Lanterns",
+          "albumArtist": "Mira Okafor",
+          "artRevision": 1,
+          "artist": "Mira Okafor",
+          "artistMbid": null,
+          "bits": 24,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1997",
+          "discNumber": null,
+          "durationMs": 305000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 1,
+          "name": "Before the Tide.wav",
+          "rate": 96000,
+          "recording": null,
+          "release": null,
+          "title": "Before the Tide",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/playing-with-lyrics/000/00.wav"
+        },
+        {
+          "album": "Lanterns",
+          "albumArtist": "Mira Okafor",
+          "artRevision": 1,
+          "artist": "Mira Okafor",
+          "artistMbid": null,
+          "bits": 24,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1997",
+          "discNumber": null,
+          "durationMs": 222000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 2,
+          "name": "Every Lamp You Lit.wav",
+          "rate": 96000,
+          "recording": null,
+          "release": null,
+          "title": "Every Lamp You Lit",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/playing-with-lyrics/000/01.wav"
+        },
+        {
+          "album": "Lanterns",
+          "albumArtist": "Mira Okafor",
+          "artRevision": 1,
+          "artist": "Mira Okafor",
+          "artistMbid": null,
+          "bits": 24,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1997",
+          "discNumber": null,
+          "durationMs": 158000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 3,
+          "name": "Glass Harbour.wav",
+          "rate": 96000,
+          "recording": null,
+          "release": null,
+          "title": "Glass Harbour",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/playing-with-lyrics/000/02.wav"
+        },
+        {
+          "album": "Lanterns",
+          "albumArtist": "Mira Okafor",
+          "artRevision": 1,
+          "artist": "Mira Okafor",
+          "artistMbid": null,
+          "bits": 24,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1997",
+          "discNumber": null,
+          "durationMs": 210000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 4,
+          "name": "Paper Boats.wav",
+          "rate": 96000,
+          "recording": null,
+          "release": null,
+          "title": "Paper Boats",
+          "trackNumber": 4,
+          "uri": "content://resonate.lab/playing-with-lyrics/000/03.wav"
+        },
+        {
+          "album": "Lanterns",
+          "albumArtist": "Mira Okafor",
+          "artRevision": 1,
+          "artist": "Mira Okafor",
+          "artistMbid": null,
+          "bits": 24,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1997",
+          "discNumber": null,
+          "durationMs": 145000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 5,
+          "name": "The Long Way Round.wav",
+          "rate": 96000,
+          "recording": null,
+          "release": null,
+          "title": "The Long Way Round",
+          "trackNumber": 5,
+          "uri": "content://resonate.lab/playing-with-lyrics/000/04.wav"
+        },
+        {
+          "album": "Lanterns",
+          "albumArtist": "Mira Okafor",
+          "artRevision": 1,
+          "artist": "Mira Okafor",
+          "artistMbid": null,
+          "bits": 24,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1997",
+          "discNumber": null,
+          "durationMs": 178000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 6,
+          "name": "Weathervane.wav",
+          "rate": 96000,
+          "recording": null,
+          "release": null,
+          "title": "Weathervane",
+          "trackNumber": 6,
+          "uri": "content://resonate.lab/playing-with-lyrics/000/05.wav"
+        },
+        {
+          "album": "Lanterns",
+          "albumArtist": "Mira Okafor",
+          "artRevision": 1,
+          "artist": "Mira Okafor",
+          "artistMbid": null,
+          "bits": 24,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1997",
+          "discNumber": null,
+          "durationMs": 257000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 7,
+          "name": "Small Hours.wav",
+          "rate": 96000,
+          "recording": null,
+          "release": null,
+          "title": "Small Hours",
+          "trackNumber": 7,
+          "uri": "content://resonate.lab/playing-with-lyrics/000/06.wav"
+        },
+        {
+          "album": "Lanterns",
+          "albumArtist": "Mira Okafor",
+          "artRevision": 1,
+          "artist": "Mira Okafor",
+          "artistMbid": null,
+          "bits": 24,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1997",
+          "discNumber": null,
+          "durationMs": 167000,
+          "favourite": false,
+          "genre": "Jazz",
+          "id": 8,
+          "name": "Lanterns.wav",
+          "rate": 96000,
+          "recording": null,
+          "release": null,
+          "title": "Lanterns",
+          "trackNumber": 8,
+          "uri": "content://resonate.lab/playing-with-lyrics/000/07.wav"
+        }
+      ]
+    },
+    "organise": {
+      "layout": "{albumartist}/{album}/{disc}{track} {title}",
+      "moves": [
+        {
+          "from": "content:////resonate.lab/document/Lab%2F00.wav",
+          "id": 1,
+          "to": [
+            "Mira Okafor",
+            "Lanterns",
+            "01 Before the Tide.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F00.wav",
+          "id": 9,
+          "to": [
+            "The Paper Lanterns",
+            "Paper Highway",
+            "01 Bright Mirror.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F06.wav",
+          "id": 23,
+          "to": [
+            "Northbound Static",
+            "Silver Engine",
+            "07 Broken Mirror.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F01.wav",
+          "id": 2,
+          "to": [
+            "Mira Okafor",
+            "Lanterns",
+            "02 Every Lamp You Lit.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F02.wav",
+          "id": 3,
+          "to": [
+            "Mira Okafor",
+            "Lanterns",
+            "03 Glass Harbour.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F07.wav",
+          "id": 8,
+          "to": [
+            "Mira Okafor",
+            "Lanterns",
+            "08 Lanterns.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F01.wav",
+          "id": 10,
+          "to": [
+            "The Paper Lanterns",
+            "Paper Highway",
+            "02 Midnight Mirror.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F04.wav",
+          "id": 13,
+          "to": [
+            "The Paper Lanterns",
+            "Paper Highway",
+            "05 Midnight Water.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F02.wav",
+          "id": 11,
+          "to": [
+            "The Paper Lanterns",
+            "Paper Highway",
+            "03 Northern Ember.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F06.wav",
+          "id": 15,
+          "to": [
+            "The Paper Lanterns",
+            "Paper Highway",
+            "07 Northern Engine.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F00.wav",
+          "id": 17,
+          "to": [
+            "Northbound Static",
+            "Silver Engine",
+            "01 Northern Mirror.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F03.wav",
+          "id": 20,
+          "to": [
+            "Northbound Static",
+            "Silver Engine",
+            "04 Northern River.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F05.wav",
+          "id": 22,
+          "to": [
+            "Northbound Static",
+            "Silver Engine",
+            "06 Painted Engine.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F07.wav",
+          "id": 24,
+          "to": [
+            "Northbound Static",
+            "Silver Engine",
+            "08 Painted Harbour.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F03.wav",
+          "id": 4,
+          "to": [
+            "Mira Okafor",
+            "Lanterns",
+            "04 Paper Boats.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F04.wav",
+          "id": 21,
+          "to": [
+            "Northbound Static",
+            "Silver Engine",
+            "05 Quiet Engine.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F05.wav",
+          "id": 14,
+          "to": [
+            "The Paper Lanterns",
+            "Paper Highway",
+            "06 Restless Highway.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F02.wav",
+          "id": 19,
+          "to": [
+            "Northbound Static",
+            "Silver Engine",
+            "03 Silver Morning.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F03.wav",
+          "id": 12,
+          "to": [
+            "The Paper Lanterns",
+            "Paper Highway",
+            "04 Silver Satellite.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F06.wav",
+          "id": 7,
+          "to": [
+            "Mira Okafor",
+            "Lanterns",
+            "07 Small Hours.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F04.wav",
+          "id": 5,
+          "to": [
+            "Mira Okafor",
+            "Lanterns",
+            "05 The Long Way Round.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F07.wav",
+          "id": 16,
+          "to": [
+            "The Paper Lanterns",
+            "Paper Highway",
+            "08 Velvet Harbour.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F01.wav",
+          "id": 18,
+          "to": [
+            "Northbound Static",
+            "Silver Engine",
+            "02 Wandering Highway.wav"
+          ]
+        },
+        {
+          "from": "content:////resonate.lab/document/Lab%2F05.wav",
+          "id": 6,
+          "to": [
+            "Mira Okafor",
+            "Lanterns",
+            "06 Weathervane.wav"
+          ]
+        }
+      ],
+      "rootId": "Lab",
+      "taken": 0,
+      "unchanged": 0,
+      "unplaced": 0
+    }
+  },
   "songs": 24,
   "speakerLimits": {
     "angleLeastDegrees": 5,
@@ -3226,6 +3755,7 @@
       }
     }
   ],
+  "wrapped": null,
   "zones": [
     {
       "device": 0,

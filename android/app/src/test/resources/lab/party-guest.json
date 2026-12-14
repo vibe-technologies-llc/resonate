@@ -2579,6 +2579,7 @@
     },
     "stages": []
   },
+  "songPages": null,
   "songs": 24,
   "speakerLimits": {
     "angleLeastDegrees": 5,
@@ -2828,6 +2829,7 @@
       }
     }
   ],
+  "wrapped": null,
   "zones": [
     {
       "device": 0,

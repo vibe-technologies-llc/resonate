@@ -22,7 +22,11 @@ import org.resonate.android.nativecore.EqualiserCurve
 import org.resonate.android.nativecore.EqualiserFilter
 import org.resonate.android.nativecore.EqualiserLimits
 import org.resonate.android.nativecore.EqualiserPreset
+import org.resonate.android.nativecore.FiledSong
 import org.resonate.android.nativecore.GainMode
+import org.resonate.android.nativecore.HeardKey
+import org.resonate.android.nativecore.IdenticalSongs
+import org.resonate.android.nativecore.Inspector
 import org.resonate.android.nativecore.LibraryBreakdown
 import org.resonate.android.nativecore.LibrarySearch
 import org.resonate.android.nativecore.LibraryShare
@@ -43,6 +47,7 @@ import org.resonate.android.nativecore.MeasurementOffers
 import org.resonate.android.nativecore.MixAccent
 import org.resonate.android.nativecore.MixAccents
 import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.OrganisePlan
 import org.resonate.android.nativecore.OutputPath
 import org.resonate.android.nativecore.PartyChatLine
 import org.resonate.android.nativecore.PartyConnection
@@ -67,6 +72,7 @@ import org.resonate.android.nativecore.SignalRoute
 import org.resonate.android.nativecore.SignalSource
 import org.resonate.android.nativecore.SignalStage
 import org.resonate.android.nativecore.SizedSong
+import org.resonate.android.nativecore.SongFeel
 import org.resonate.android.nativecore.SpeakerLimits
 import org.resonate.android.nativecore.SpeedHold
 import org.resonate.android.nativecore.SuggestedList
@@ -82,6 +88,10 @@ import org.resonate.android.nativecore.TogetherPerson
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
 import org.resonate.android.nativecore.WantedSong
+import org.resonate.android.nativecore.WrappedBar
+import org.resonate.android.nativecore.WrappedRow
+import org.resonate.android.nativecore.WrappedSlide
+import org.resonate.android.nativecore.WrappedYear
 import org.resonate.android.ui.components.HeldCovers
 import org.resonate.android.ui.home.JumpBackTile
 import org.resonate.android.ui.home.ListeningGlance
@@ -138,6 +148,23 @@ class LabStatistics(
     val breakdown: LibraryBreakdown,
 )
 
+class LabSongPages(
+    val favourites: List<Track>,
+    val mix: LabSuggestedPage,
+    val inspector: Inspector,
+    val identical: List<IdenticalSongs>,
+    val organise: LabOrganise,
+)
+
+class LabSuggestedPage(
+    val name: String,
+    val detail: String,
+    val tracks: List<Track>,
+    val covers: List<ULong>,
+)
+
+class LabOrganise(val rootId: String, val layout: String, val plan: OrganisePlan)
+
 class LabScene(
     val name: String,
     val language: String,
@@ -156,6 +183,8 @@ class LabScene(
     val largest: List<SizedSong>,
     val wanted: List<WantedSong>,
     val collectionPages: LabCollectionPages?,
+    val songPages: LabSongPages?,
+    val wrapped: WrappedYear?,
     val home: LabHome,
     val search: LibraryAnswer?,
     val queue: LabQueue?,
@@ -214,6 +243,8 @@ class LabScene(
                 largest = scene.getJSONArray("largest").sizedSongs(),
                 wanted = scene.getJSONArray("wanted").wantedSongs(),
                 collectionPages = scene.optJSONObject("collectionPages")?.collectionPages(queue?.current?.id, online),
+                songPages = scene.optJSONObject("songPages")?.songPages(),
+                wrapped = scene.optJSONObject("wrapped")?.wrapped(),
                 home = scene.getJSONObject("home").home(),
                 search = search?.searchAnswer(),
                 queue = queue,
@@ -232,6 +263,107 @@ class LabScene(
                 speakerLimits = scene.getJSONObject("speakerLimits").speakerLimits(),
                 listeningTest = scene.getJSONObject("listeningTest").listeningTest(),
                 syncControl = scene.getJSONObject("syncControl").syncControl(),
+            )
+        }
+
+        private fun JSONObject.songPages(): LabSongPages {
+            val mix = getJSONObject("mix")
+            return LabSongPages(
+                favourites = getJSONArray("favourites").tracks(),
+                mix = LabSuggestedPage(
+                    name = mix.getString("name"),
+                    detail = mix.getString("detail"),
+                    tracks = mix.getJSONArray("tracks").tracks(),
+                    covers = mix.getJSONArray("covers").let { ids ->
+                        List(ids.length()) { ids.getLong(it).toULong() }
+                    },
+                ),
+                inspector = getJSONObject("inspector").inspector(),
+                identical = getJSONArray("identical").let { sets ->
+                    List(sets.length()) { index ->
+                        val set = sets.getJSONObject(index)
+                        IdenticalSongs(set.getJSONObject("kept").track(), set.getJSONArray("copies").tracks())
+                    }
+                },
+                organise = getJSONObject("organise").organise(),
+            )
+        }
+
+        private fun JSONObject.organise() =
+            LabOrganise(
+                rootId = getString("rootId"),
+                layout = getString("layout"),
+                plan = OrganisePlan(
+                    moves = getJSONArray("moves").let { moves ->
+                        List(moves.length()) { index ->
+                            val move = moves.getJSONObject(index)
+                            val destination = move.getJSONArray("to")
+                            FiledSong(
+                                move.getLong("id").toULong(),
+                                move.getString("from"),
+                                List(destination.length()) { destination.getString(it) },
+                            )
+                        }
+                    },
+                    unchanged = getInt("unchanged").toUInt(),
+                    unplaced = getInt("unplaced").toUInt(),
+                    taken = getInt("taken").toUInt(),
+                ),
+            )
+
+        private fun JSONObject.wrapped() =
+            WrappedYear(
+                year = getLong("year"),
+                years = getJSONArray("years").let { years -> List(years.length()) { years.getLong(it) } },
+                slides = getJSONArray("slides").let { slides ->
+                    List(slides.length()) { slides.getJSONObject(it).wrappedSlide() }
+                },
+                summary = getString("summary"),
+            )
+
+        private fun JSONObject.wrappedSlide() =
+            WrappedSlide(
+                eyebrow = getString("eyebrow"),
+                headline = getString("headline"),
+                detail = text("detail"),
+                rows = getJSONArray("rows").let { rows ->
+                    List(rows.length()) { index ->
+                        val row = rows.getJSONObject(index)
+                        WrappedRow(row.getString("name"), row.text("by"), row.getString("figure"))
+                    }
+                },
+                bars = getJSONArray("bars").let { bars ->
+                    List(bars.length()) { index ->
+                        val bar = bars.getJSONObject(index)
+                        WrappedBar(
+                            bar.getString("label"),
+                            bar.getString("said"),
+                            bar.getInt("sharePermille").toUShort(),
+                            bar.getBoolean("peak"),
+                        )
+                    }
+                },
+            )
+
+        private fun JSONObject.inspector(): Inspector {
+            val feel = getJSONObject("feel")
+            val key = feel.optJSONObject("key")
+            return Inspector(
+                track = getJSONObject("track").track(),
+                container = getString("container"),
+                sampleFormat = getString("sampleFormat"),
+                seekable = getBoolean("seekable"),
+                encoder = getString("encoder"),
+                copyright = getString("copyright"),
+                comment = getString("comment"),
+                isrc = getString("isrc"),
+                feel = SongFeel(
+                    beatsAMinute = if (feel.isNull("beatsAMinute")) null else feel.getInt("beatsAMinute").toUInt(),
+                    key = key?.let {
+                        HeardKey(it.getString("name"), it.getString("camelot"), it.getInt("surePercent").toUByte())
+                    },
+                    energyOutOfTen = if (feel.isNull("energyOutOfTen")) null else feel.getInt("energyOutOfTen").toUByte(),
+                ),
             )
         }
 

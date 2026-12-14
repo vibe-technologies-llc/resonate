@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -58,6 +59,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +68,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.resonate.android.Accent
+import org.resonate.android.Appearance
+import org.resonate.android.MusicFolder
 import org.resonate.android.MusicDocuments
 import org.resonate.android.R
 import org.resonate.android.ThemeMode
@@ -74,6 +78,7 @@ import org.resonate.android.ui.components.Calm
 import org.resonate.android.ui.components.LocalPageBottomPadding
 import org.resonate.android.ui.components.rememberCalm
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 
@@ -136,27 +141,99 @@ class WelcomeViewModel(private val resonate: Resonate) : ViewModel() {
     fun finish() = resonate.welcoming.welcomed()
 }
 
+data class WelcomeState(
+    val appearance: Appearance,
+    val folders: List<MusicFolder>,
+    val scanning: Boolean,
+    val read: Int,
+    val songs: Int,
+    val downloads: Boolean,
+    val accounts: AccountsHeld,
+    val online: Boolean,
+    val returning: Boolean,
+    val firstStep: WelcomeStep = WelcomeStep.HELLO,
+)
+
+interface WelcomePresses {
+    fun chooseWelcomeMode(mode: ThemeMode)
+    fun chooseWelcomeAccent(accent: Accent?)
+    fun chooseWelcomePitchBlack(pitchBlack: Boolean)
+    fun chooseWelcomeFolder()
+    fun useWelcomeDownloads()
+    fun openWelcomeAppSettings()
+    fun refreshWelcomeFolders()
+    fun canReadWelcomeAudio(): Boolean
+    fun setWelcomeOnline(enabled: Boolean)
+    fun openWelcomeAccount(page: AccountPage)
+    fun finishWelcome()
+}
+
+private class ModelWelcomePresses(
+    private val model: WelcomeViewModel,
+    private val navigator: Navigator,
+    private val audioAllowed: () -> Boolean,
+) : WelcomePresses {
+    override fun chooseWelcomeMode(mode: ThemeMode) = model.chooseMode(mode)
+
+    override fun chooseWelcomeAccent(accent: Accent?) = model.chooseAccent(accent)
+
+    override fun chooseWelcomePitchBlack(pitchBlack: Boolean) = model.choosePitchBlack(pitchBlack)
+
+    override fun chooseWelcomeFolder() = model.chooseFolder()
+
+    override fun useWelcomeDownloads() = model.useDownloads()
+
+    override fun openWelcomeAppSettings() = model.openAppSettings()
+
+    override fun refreshWelcomeFolders() = model.refreshFolders()
+
+    override fun canReadWelcomeAudio() = audioAllowed()
+
+    override fun setWelcomeOnline(enabled: Boolean) = model.setOnline(enabled)
+
+    override fun openWelcomeAccount(page: AccountPage) = navigator.open(page.screen)
+
+    override fun finishWelcome() = model.finish()
+}
+
 @Composable
 fun WelcomeTour() {
     val model = resonateViewModel { WelcomeViewModel(it) }
-    val calm = rememberCalm()
+    val appearance by model.appearance.collectAsStateWithLifecycle()
+    val folders by model.folders.collectAsStateWithLifecycle()
+    val scanning by model.scanning.collectAsStateWithLifecycle()
+    val read by model.scanRead.collectAsStateWithLifecycle()
+    val songs by model.songs.collectAsStateWithLifecycle()
+    val downloads by model.downloads.collectAsStateWithLifecycle()
+    val accounts by model.accounts.collectAsStateWithLifecycle()
+    val online by model.online.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val navigator = LocalNavigator.current
+    WelcomePage(
+        WelcomeState(appearance, folders, scanning, read, songs, downloads, accounts, online, model.returning),
+        ModelWelcomePresses(model, navigator) { audioAllowed(context) },
+        rememberCalm(),
+    )
+}
+
+@Composable
+fun WelcomePage(state: WelcomeState, presses: WelcomePresses, calm: Calm) {
     val steps = WelcomeStep.entries
-    val pager = rememberPagerState { steps.size }
+    val pager = rememberPagerState(initialPage = state.firstStep.ordinal) { steps.size }
     val guide = rememberPagerState { GuideCard.entries.size }
     val scope = rememberCoroutineScope()
     val step = steps[pager.currentPage]
-    val navigator = LocalNavigator.current
     fun move(to: TourMove) {
         when (to) {
             is TourMove.ToStep -> scope.launch { pager.travel(to.step.ordinal, calm) }
             is TourMove.ToCard -> scope.launch { guide.travel(to.card, calm) }
-            TourMove.Finish -> model.finish()
+            TourMove.Finish -> presses.finishWelcome()
             TourMove.Stay -> Unit
         }
     }
     val forward = { move(TourFlow.forward(step, guide.currentPage)) }
-    val backward = { move(TourFlow.backward(step, guide.currentPage, model.returning)) }
-    BackHandler(enabled = pager.currentPage > 0 || model.returning, onBack = backward)
+    val backward = { move(TourFlow.backward(step, guide.currentPage, state.returning)) }
+    BackHandler(enabled = pager.currentPage > 0 || state.returning, onBack = backward)
     val title = stringResource(step.title)
     Column(
         Modifier.fillMaxSize()
@@ -167,7 +244,7 @@ fun WelcomeTour() {
             .semantics { paneTitle = title }
             .testTag("welcome-tour")
     ) {
-        TourTop(step, onSkip = model::finish)
+        TourTop(step, onSkip = presses::finishWelcome)
         HorizontalPager(
             state = pager,
             userScrollEnabled = false,
@@ -179,17 +256,17 @@ fun WelcomeTour() {
                 Box(Modifier.widthIn(max = TOUR_WIDTH).fillMaxSize()) {
                     when (steps[page]) {
                         WelcomeStep.HELLO -> HelloStep(active, calm)
-                        WelcomeStep.LOOK -> LookStep(model, active, calm)
-                        WelcomeStep.LIBRARY -> LibraryStep(model, active, calm)
+                        WelcomeStep.LOOK -> LookStep(state.appearance, presses, active, calm)
+                        WelcomeStep.LIBRARY -> LibraryStep(state, presses, active, calm)
                         WelcomeStep.ACCOUNTS ->
-                            AccountsStep(model, active, calm) { navigator.open(it.screen) }
+                            AccountsStep(state, presses, active, calm)
                         WelcomeStep.GUIDE -> GuideStep(guide, active, calm)
-                        WelcomeStep.DONE -> DoneStep(model, active, calm)
+                        WelcomeStep.DONE -> DoneStep(state, active, calm)
                     }
                 }
             }
         }
-        TourBottom(step, onBack = backward, onForward = forward, onSkip = model::finish)
+        TourBottom(step, onBack = backward, onForward = forward, onSkip = presses::finishWelcome)
     }
 }
 

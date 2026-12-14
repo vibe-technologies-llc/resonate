@@ -2274,7 +2274,21 @@ a sheet's rows open belong to its content.
 `AlbumScreenState`, `ArtistScreenState` and `PlaylistScreenState` for their plain overloads.
 `ModelAlbumPresses`, `ModelArtistPresses` and `ModelPlaylistPresses` wire their page actions and
 share playback, queue, song options and the live selection bar through `ModelCollectionPresses`.
-The wired screens host the dialogs and sheets for their page actions. `SettingsScreen` builds
+The wired screens host the dialogs and sheets for their page actions.
+`FavouritesScreen`, `MixScreen` and `SuggestedScreen` share `SongCollectionPage`, which takes a
+`SongCollectionState` and the Explore rows and counts when offered. `ModelSongCollectionPresses`
+wires playback, Explore, selection and queue actions. The wired collection owns the Explore feed
+and download chooser.
+`DetailsScreen` draws `DetailsPage` from `DetailsState` (including `InspectorState`), and
+`AnalysisScreen` draws `AnalysisPage` from `AnalysisState`. `VisualizerScreen` owns the lifecycle
+of the tap and rotation, giving `VisualizerPage` its drawing state so only the plot reads each
+frame. `WelcomeTour` gives `WelcomePage` the look, library and accounts in `WelcomeState`; the
+page holds the two saveable pagers and its presses run permission checks and navigation.
+`IdenticalSongsScreen` and `OrganiseScreen` draw `IdenticalSongsPage` and `OrganisePage` with
+their result and preview state. The wired Organise screen checks a typed layout through the
+boundary before the plain page sees the result. `WrappedDeck` owns the dialog, reminder tracking
+and share action around `WrappedPage`.
+`SettingsScreen` builds
 `SettingsState` and `ModelSettingsPresses` (`SettingsPresses`) for `SettingsPage`, the settings
 root, which holds the search typed into it; `AppearanceScreen`, `PlaybackScreen`,
 `ProcessingScreen` and `OutputScreen` build `ModelAppearancePresses`, `ModelPlaybackPresses`,
@@ -2332,7 +2346,13 @@ schemes inline and draws under `ResonateTheme` with the mauve accent, light or d
 `StorageOnStage`, `MusicbrainzCopyOnStage`, `ProvidersOnStage`, `ProviderAccountOnStage`,
 `ServerOnStage`, `ScrobblingOnStage`, `SpotifyOnStage`, `SyncOnStage`, `QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage`, `PartyOnStage`,
 `BannersOnStage` (the shell on the Library's songs under its banners and mini-player) and
-`Unpressed` (every press ignored). The settings stages draw the scene's
+`FavouritesOnStage`, `MixOnStage`, `DetailsOnStage`, `AnalysisOnStage`, `VisualizerOnStage`,
+`WelcomeOnStage`, `IdenticalSongsOnStage`, `OrganiseOnStage`, `WrappedOnStage` and
+`Unpressed` (every press ignored). The analysis stage draws fixed levels, a generated
+waveform envelope and spectrum, and a lossless verdict. The visualiser draws a fixed angle,
+band heights and a triangle wave in place of its live tap. Welcome uses the staged appearance,
+no granted folders or linked accounts, and reduced motion so it draws a settled step. The settings
+stages draw the scene's
 `PlaybackPreferences` and, since a JVM test has no `AudioManager` devices, made-up outputs of their
 own and a fixed version, so a release changes no reference. The equaliser's stages draw what the
 scene exported of the boundary (`LabScene.equaliser`, `measurementOffers`, `speakerLimits`,
@@ -2355,7 +2375,10 @@ with the pane already open, `MiniPlayerSceneNames` selects the seven with a curr
 `CollectionPageSceneNames` selects the scenes with album, artist and playlist pages,
 `SettingsSceneNames` the two the settings pages are drawn from, `SearchResultSceneNames` the two
 for the Songs, Albums, Artists and inline online results previews, `PartySceneNames` the party's guest
-and a scene with none, and `BannerSceneNames` the two the banners are drawn over.
+and a scene with none, `BannerSceneNames` the two the banners are drawn over,
+`WantedSceneNames` the settings scenes and `long-titles`, `SongPageSceneNames`
+`playing-with-lyrics` and `hebrew-rtl`, and `WrappedSceneNames` `long-titles` and
+`hebrew-rtl`.
 
 **Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
 SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
@@ -2381,11 +2404,19 @@ then scrolls to the songs for a second reference. `SettingsScenesTest`, `Appeara
 `OutputCurvesScenesTest`, `ListeningTestScenesTest`, `ListeningRunScenesTest` (a test under way)
 and `MeasurementScenesTest` draw each page once. `FoldersScenesTest`, `WantedScenesTest`,
 `MusicbrainzCopyScenesTest`, `ProviderAccountScenesTest`, `ServerScenesTest` and `SpotifyScenesTest`
-draw each page once; `StorageScenesTest`, `StatisticsScenesTest` (its end being the library),
+draw each page once. `WantedScenesTest` also draws `long-titles` to hold the durations beside
+ellipsized artist and album names.
+`StorageScenesTest`, `StatisticsScenesTest` (its end being the library),
 `ProvidersScenesTest` and `ScrobblingScenesTest` at the top and the end; `LibraryToolsScenesTest`
 also at its library section (`library-tools-library`), `SyncScenesTest` also at what follows the
 listener (`sync-follow`), and `SuggestionsScenesTest` scrolls to Explore only offline
 (`suggestions-explore`), where the short list of a scene online fits one shot.
+`FavouritesScenesTest`, `MixScenesTest`, `DetailsScenesTest`, `AnalysisScenesTest`,
+`VisualizerScenesTest`, `WelcomeScenesTest`, `IdenticalSongsScenesTest` and
+`OrganiseScenesTest` draw `playing-with-lyrics` and `hebrew-rtl`. Details also captures the
+tags, Analysis its levels, Welcome the Look step, and Organise the proposed moves. Identical
+Songs shows the empty result because these scenes carry no identical files. `WrappedScenesTest`
+draws the first two slides from `long-titles` and `hebrew-rtl`.
 `QueueScenesTest` draws `empty`, `playing-with-lyrics`, `hebrew-rtl` and `long-titles`;
 `ZonesScenesTest` the last three; `SpeedScenesTest` `playing-with-lyrics` and `hebrew-rtl`;
 `MarksScenesTest` those two with `empty`, `offline` and `long-titles`; `SignalPathScenesTest` those

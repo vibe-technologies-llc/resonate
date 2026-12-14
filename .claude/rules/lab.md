@@ -237,6 +237,14 @@ data.
   file and its first differing line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo
   nextest run -p resonate-mobile lab::` writes them again, and the change is committed with the
   scene's.
+- **The song pages read the same catalog as the other screens**: `song_pages` exports the
+  first mix offered on Home with its saved-search rows and covers, the current song's inspector,
+  the result of the identical-song comparison, and three favourites for `playing-with-lyrics`
+  and `hebrew-rtl`. The exporter marks those favourites after reading the other pages, since
+  the lab scenes hold none. `organise_exported` gives the scene's songs paths under a made-up
+  document root and passes those tracks through the native layout planner, without filing any
+  document. `wrapped_exported` reads the year in review from the same fixed listens as Home for
+  `long-titles` and `hebrew-rtl`, as of `LAB_MOMENT`.
 - **Home's feed is exported as a phone reads it, at a moment of the export's own**: the albums of
   the songs heard lately, the recently added albums, the mixes of Home's three shelves weighed at
   `LAB_MOMENT` in UTC (`suggested_lists_at`), the most played artists, the listening glance
@@ -256,7 +264,7 @@ data.
   song and favourite counts, library, album count and albums, artist count and artists, playlists,
   collection pages, Home's feed, the search answer, queue, lyrics, zones, speed, loop, bookmarks,
   signal path, the equaliser, measurement offers, speaker limits, listening test, statistics,
-  suggestions, largest songs, saved songs, device-control wording, covers, the failure
+  suggestions, largest songs, saved songs, song pages, Wrapped, device-control wording, covers, the failure
   and the party (whose requests, clock and handing over a guest scene never holds). For the
   single-voice timed lyric fixtures, the staged frame uses the queue's exported moment to find the
   current timed row and lights it when it holds words. The mini player uses that same queue for the

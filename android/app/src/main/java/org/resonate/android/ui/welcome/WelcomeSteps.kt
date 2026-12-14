@@ -110,7 +110,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -293,8 +292,7 @@ private fun Halo(active: Boolean, calm: Calm, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun LookStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
-    val appearance by model.appearance.collectAsStateWithLifecycle()
+fun LookStep(appearance: Appearance, presses: WelcomePresses, active: Boolean, calm: Calm) {
     StepPage {
         StepHeading(
             stringResource(R.string.welcome_look_title),
@@ -312,7 +310,7 @@ fun LookStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
                         mode,
                         appearance,
                         chosen = appearance.mode == mode,
-                        onChoose = { model.chooseMode(mode) },
+                        onChoose = { presses.chooseWelcomeMode(mode) },
                         modifier =
                             Modifier.weight(1f).testTag("welcome-theme-${mode.name.lowercase()}"),
                     )
@@ -322,11 +320,11 @@ fun LookStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
         Arriving(active, 2, calm) {
             Column {
                 SectionHeader(stringResource(R.string.settings_inner_accent_colour))
-                Swatches(appearance, model::chooseAccent)
+                Swatches(appearance, presses::chooseWelcomeAccent)
                 SwitchRow(
                     title = stringResource(R.string.settings_inner_pitch_black),
                     checked = appearance.pitchBlack,
-                    onCheckedChange = model::choosePitchBlack,
+                    onCheckedChange = presses::chooseWelcomePitchBlack,
                     icon = Icons.Rounded.Contrast,
                     supporting = stringResource(R.string.appearance_pitch_black_detail),
                     modifier = Modifier.testTag("welcome-pitch-black"),
@@ -494,28 +492,24 @@ private fun DrawScope.drawMock(scheme: ColorScheme) {
     }
 }
 
-private fun audioAllowed(context: Context): Boolean =
+internal fun audioAllowed(context: Context): Boolean =
     context.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
 
 @Composable
-fun LibraryStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
-    val context = LocalContext.current
-    val folders by model.folders.collectAsStateWithLifecycle()
-    val scanning by model.scanning.collectAsStateWithLifecycle()
-    val read by model.scanRead.collectAsStateWithLifecycle()
-    val songs by model.songs.collectAsStateWithLifecycle()
-    val downloads by model.downloads.collectAsStateWithLifecycle()
-    var allowed by remember { mutableStateOf(audioAllowed(context)) }
+fun LibraryStep(state: WelcomeState, presses: WelcomePresses, active: Boolean, calm: Calm) {
+    val folders = state.folders
+    val downloads = state.downloads
+    var allowed by remember { mutableStateOf(presses.canReadWelcomeAudio()) }
     var asked by rememberSaveable { mutableStateOf(false) }
     var sentToSettings by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
-        allowed = audioAllowed(context)
+        allowed = presses.canReadWelcomeAudio()
         if (sentToSettings && allowed) {
             sentToSettings = false
-            model.useDownloads()
+            presses.useWelcomeDownloads()
         }
-        model.refreshFolders()
+        presses.refreshWelcomeFolders()
         onPauseOrDispose {}
     }
     val denied = asked && !allowed && !downloads
@@ -531,7 +525,7 @@ fun LibraryStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
                 icon = Icons.Rounded.CreateNewFolder,
                 title = stringResource(R.string.welcome_library_folder),
                 detail = stringResource(R.string.welcome_library_folder_detail),
-                onClick = model::chooseFolder,
+                onClick = presses::chooseWelcomeFolder,
                 modifier = Modifier.testTag("welcome-add-folder"),
             )
         }
@@ -545,7 +539,7 @@ fun LibraryStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
                 done = downloads,
                 onClick = {
                     asked = true
-                    model.useDownloads()
+                    presses.useWelcomeDownloads()
                 },
                 modifier = Modifier.testTag("welcome-use-downloads"),
             )
@@ -559,15 +553,15 @@ fun LibraryStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
             Denied(
                 onSettings = {
                     sentToSettings = true
-                    model.openAppSettings()
+                    presses.openWelcomeAppSettings()
                 },
-                onRetry = model::useDownloads,
+                onRetry = presses::useWelcomeDownloads,
             )
         }
         Arriving(active, 3, calm) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.padding(horizontal = INSET)) {
-                    Reading(scanning, read, songs, folders.isEmpty())
+                    Reading(state.scanning, state.read, state.songs, folders.isEmpty())
                 }
                 if (folders.isNotEmpty()) {
                     SectionHeader(stringResource(R.string.welcome_library_chosen))
@@ -583,7 +577,7 @@ fun LibraryStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
                                     else -> Icons.Rounded.Folder
                                 },
                             supporting = stringResource(access.text),
-                            onClick = if (isDownloads) model::useDownloads else null,
+                            onClick = if (isDownloads) presses::useWelcomeDownloads else null,
                             modifier = Modifier.testTag("welcome-folder"),
                         )
                     }
@@ -815,15 +809,10 @@ fun TourCard(
 }
 
 @Composable
-fun AccountsStep(
-    model: WelcomeViewModel,
-    active: Boolean,
-    calm: Calm,
-    onOpen: (AccountPage) -> Unit,
-) {
+fun AccountsStep(state: WelcomeState, presses: WelcomePresses, active: Boolean, calm: Calm) {
     val words = words()
-    val held by model.accounts.collectAsStateWithLifecycle()
-    val online by model.online.collectAsStateWithLifecycle()
+    val held = state.accounts
+    val online = state.online
     StepPage {
         StepHeading(
             stringResource(R.string.welcome_accounts_title),
@@ -840,7 +829,7 @@ fun AccountsStep(
                 SwitchRow(
                     title = stringResource(R.string.settings_online_title),
                     checked = online,
-                    onCheckedChange = model::setOnline,
+                    onCheckedChange = presses::setWelcomeOnline,
                     icon = Icons.Rounded.Public,
                     supporting = stringResource(R.string.welcome_accounts_offline),
                     modifier = Modifier.testTag("welcome-online"),
@@ -856,7 +845,7 @@ fun AccountsStep(
                     detail = stringResource(page.detail),
                     state = page.state(words, held),
                     done = page.done(held),
-                    onClick = { onOpen(page) },
+                    onClick = { presses.openWelcomeAccount(page) },
                     clickLabel = stringResource(R.string.welcome_accounts_open, title),
                     modifier = Modifier.testTag("welcome-account-${page.name.lowercase()}"),
                 )
@@ -905,15 +894,9 @@ enum class AccountPage(val title: Int, val detail: Int, val icon: ImageVector) {
 }
 
 @Composable
-fun DoneStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
+fun DoneStep(state: WelcomeState, active: Boolean, calm: Calm) {
     val words = words()
-    val appearance by model.appearance.collectAsStateWithLifecycle()
-    val folders by model.folders.collectAsStateWithLifecycle()
-    val scanning by model.scanning.collectAsStateWithLifecycle()
-    val read by model.scanRead.collectAsStateWithLifecycle()
-    val songs by model.songs.collectAsStateWithLifecycle()
-    val held by model.accounts.collectAsStateWithLifecycle()
-    val library = LibraryHeld(folders.size, scanning, read, songs)
+    val library = LibraryHeld(state.folders.size, state.scanning, state.read, state.songs)
     StepPage {
         Arriving(active, 0, calm, Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
@@ -936,7 +919,7 @@ fun DoneStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
                     SettingRow(
                         title = stringResource(R.string.welcome_done_look),
                         icon = Icons.Rounded.Palette,
-                        supporting = TourWords.look(words, appearance),
+                        supporting = TourWords.look(words, state.appearance),
                         modifier = Modifier.testTag("welcome-done-look"),
                     )
                     SettingRow(
@@ -948,7 +931,7 @@ fun DoneStep(model: WelcomeViewModel, active: Boolean, calm: Calm) {
                     SettingRow(
                         title = stringResource(R.string.welcome_done_accounts),
                         icon = Icons.Rounded.AccountCircle,
-                        supporting = TourWords.accounts(words, held),
+                        supporting = TourWords.accounts(words, state.accounts),
                         modifier = Modifier.testTag("welcome-done-accounts"),
                     )
                 }

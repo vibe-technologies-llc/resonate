@@ -324,6 +324,7 @@ mod tests {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use resonate_core::Calendar;
     use resonate_lab::{LAB_DAY, LAB_MOMENT};
+    use resonate_library::{DEFAULT_LAYOUT, Layout};
     use serde_json::{Map, Value, json};
 
     use super::*;
@@ -345,6 +346,7 @@ mod tests {
         lyrics::{LyricDetail, LyricSheet},
         measurement::measurement_offers,
         mixes::{SuggestedList, SuggestionShelf},
+        organising::planned,
         pacing::speed_steps,
         playlists::MusicPlaylist,
         recompressing::SizedSong,
@@ -1085,6 +1087,148 @@ mod tests {
         })
     }
 
+    fn organise_exported(library: &[Track]) -> Value {
+        const ROOT: &str = "Lab";
+
+        let within = format!("content://{LAB_AUTHORITY}/document/{ROOT}%2F");
+        let held: Vec<_> = library
+            .iter()
+            .cloned()
+            .map(|mut track| {
+                let (_, leaf) = track.uri.rsplit_once('/').expect("a lab document");
+
+                track.uri = format!("{within}{leaf}");
+                track
+            })
+            .collect();
+        let layout = Layout::read(DEFAULT_LAYOUT).expect("the usual layout");
+
+        let plan = planned(&layout, &within, &held, &BTreeSet::new());
+
+        json!({
+            "rootId": ROOT,
+            "layout": DEFAULT_LAYOUT,
+            "unchanged": plan.unchanged,
+            "unplaced": plan.unplaced,
+            "taken": plan.taken,
+            "moves": plan.moves.iter().map(|song| json!({
+                "id": song.id,
+                "from": song.from,
+                "to": song.to,
+            })).collect::<Vec<_>>(),
+        })
+    }
+
+    fn wrapped_exported(name: SceneName, player: &MobilePlayer) -> Option<Value> {
+        if !matches!(name, SceneName::HebrewRtl | SceneName::LongTitles) {
+            return None;
+        }
+
+        let calendar = Calendar::utc();
+        let today = calendar.date_at(UNIX_EPOCH + LAB_MOMENT);
+
+        let wrapped = player
+            .catalog
+            .wrapped_on(
+                Some(today.year),
+                &calendar,
+                *player.services.history_kept.lock(),
+                today,
+            )
+            .expect("the year in review")
+            .expect("a listened year");
+
+        Some(json!({
+            "year": wrapped.year,
+            "years": wrapped.years,
+            "summary": wrapped.summary,
+            "slides": wrapped.slides.iter().map(|slide| json!({
+                "eyebrow": slide.eyebrow,
+                "headline": slide.headline,
+                "detail": slide.detail,
+                "rows": slide.rows.iter().map(|row| json!({
+                    "name": row.name,
+                    "by": row.by,
+                    "figure": row.figure,
+                })).collect::<Vec<_>>(),
+                "bars": slide.bars.iter().map(|bar| json!({
+                    "label": bar.label,
+                    "said": bar.said,
+                    "sharePermille": bar.share_permille,
+                    "peak": bar.peak,
+                })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+        }))
+    }
+
+    fn song_pages(
+        name: SceneName,
+        player: &MobilePlayer,
+        library: &[Track],
+        mixes: &[SuggestedList],
+        current: Option<&Track>,
+    ) -> Option<Value> {
+        if !matches!(name, SceneName::HebrewRtl | SceneName::PlayingWithLyrics) {
+            return None;
+        }
+
+        let mix = mixes.first().expect("a suggestion on Home");
+        let tracks = player
+            .saved_search_page(mix.search.clone(), 0, EXPORTED_PAGE)
+            .expect("the suggested songs");
+        let covers = player
+            .measure_saved_search(mix.search.clone())
+            .expect("the suggested covers")
+            .covers;
+        let inspector = player
+            .inspector(current.expect("a song playing").id)
+            .expect("the song details");
+
+        let identical = player.identical_songs().expect("the identical songs");
+        let favourites: Vec<_> = library
+            .iter()
+            .take(3)
+            .map(|song| {
+                player.favourite(song.id, true).expect("a favourite song");
+                player.catalog.track(song.id).expect("the marked song")
+            })
+            .collect();
+
+        Some(json!({
+            "favourites": favourites.iter().map(track_exported).collect::<Vec<_>>(),
+            "identical": identical.iter().map(|set| json!({
+                "kept": track_exported(&set.kept),
+                "copies": set.copies.iter().map(track_exported).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "organise": organise_exported(library),
+            "mix": {
+                "name": mix.name,
+                "detail": mix.detail,
+                "tracks": tracks.iter().map(track_exported).collect::<Vec<_>>(),
+                "covers": covers,
+            },
+            "inspector": {
+                "track": track_exported(&inspector.track),
+                "container": inspector.container,
+                "sampleFormat": inspector.sample_format,
+                "seekable": inspector.seekable,
+                "encoder": inspector.encoder,
+                "copyright": inspector.copyright,
+                "comment": inspector.comment,
+                "isrc": inspector.isrc,
+                "feel": {
+                    "beatsAMinute": inspector.feel.beats_a_minute,
+                    "key": inspector.feel.key.map(|key| json!({
+                        "name": key.name,
+                        "camelot": key.camelot,
+                        "surePercent": key.sure_percent,
+                    })),
+                    "energyOutOfTen": inspector.feel.energy_out_of_ten,
+                },
+            },
+        }))
+    }
+
     fn listened_day_exported(day: &ListenedOnDay) -> Value {
         json!({
             "starts": day.starts,
@@ -1578,6 +1722,13 @@ mod tests {
             covered.insert(key, json!(at));
         }
 
+        let song_pages = song_pages(
+            name,
+            &stage.player,
+            &library,
+            &mixes,
+            heard.current.as_ref(),
+        );
         json!({
             "scene": name.as_str(),
             "language": stage.scene.language.tag(),
@@ -1596,6 +1747,8 @@ mod tests {
             "largest": settings_pages.largest.iter().map(sized_exported).collect::<Vec<_>>(),
             "wanted": wanted.iter().map(wanted_exported).collect::<Vec<_>>(),
             "collectionPages": pages.as_ref().map(CollectionPages::exported),
+            "songPages": song_pages,
+            "wrapped": wrapped_exported(name, &stage.player),
             "home": {
                 "played": played
                     .iter()

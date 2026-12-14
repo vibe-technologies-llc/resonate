@@ -22,10 +22,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -49,6 +51,7 @@ import org.resonate.android.RoomView
 import org.resonate.android.SpotifyAccount
 import org.resonate.android.ThemeMode
 import org.resonate.android.nativecore.AlbumHit
+import org.resonate.android.nativecore.AnalysisReport
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.AutoEqDevice
 import org.resonate.android.nativecore.Bookmark
@@ -62,8 +65,10 @@ import org.resonate.android.nativecore.EnrichmentStop
 import org.resonate.android.nativecore.EqualiserCurve
 import org.resonate.android.nativecore.EqualiserPreset
 import org.resonate.android.nativecore.ExplorePlaylistsFeed
+import org.resonate.android.nativecore.FiledSong
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.HandedOff
+import org.resonate.android.nativecore.IdenticalSongs
 import org.resonate.android.nativecore.KeptHistory
 import org.resonate.android.nativecore.LoopNudge
 import org.resonate.android.nativecore.LoopSide
@@ -94,6 +99,7 @@ import org.resonate.android.nativecore.ServedFound
 import org.resonate.android.nativecore.ServedService
 import org.resonate.android.nativecore.ServedSong
 import org.resonate.android.nativecore.ShuffleStyle
+import org.resonate.android.nativecore.SongFeel
 import org.resonate.android.nativecore.SuggestedList
 import org.resonate.android.nativecore.SyncConfig
 import org.resonate.android.nativecore.SyncControl
@@ -119,8 +125,10 @@ import org.resonate.android.ui.Repeat
 import org.resonate.android.ui.components.BannerStack
 import org.resonate.android.ui.components.BannersPresses
 import org.resonate.android.ui.components.BannersState
+import org.resonate.android.ui.components.Calm
 import org.resonate.android.ui.components.LocalHeldCovers
 import org.resonate.android.ui.components.LocalSheets
+import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.SelectionRemoval
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.rememberSelection
@@ -161,6 +169,7 @@ import org.resonate.android.ui.library.ArtistScreen
 import org.resonate.android.ui.library.ArtistsPresses
 import org.resonate.android.ui.library.ArtistsShelf
 import org.resonate.android.ui.library.ArtistsState
+import org.resonate.android.ui.library.FavouritesCover
 import org.resonate.android.ui.library.LibraryOpening
 import org.resonate.android.ui.library.LibraryPage
 import org.resonate.android.ui.library.LibraryPresses
@@ -172,8 +181,12 @@ import org.resonate.android.ui.library.PlaylistScreen
 import org.resonate.android.ui.library.PlaylistsPresses
 import org.resonate.android.ui.library.PlaylistsShelf
 import org.resonate.android.ui.library.PlaylistsState
+import org.resonate.android.ui.library.SongCollectionPage
+import org.resonate.android.ui.library.SongCollectionPresses
 import org.resonate.android.ui.library.SongsPresses
 import org.resonate.android.ui.library.SongsShelf
+import org.resonate.android.ui.library.favouritesState
+import org.resonate.android.ui.library.suggestedState
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.navigation.rememberNavigator
@@ -217,6 +230,10 @@ import org.resonate.android.ui.settings.AppearancePresses
 import org.resonate.android.ui.settings.FoldersPage
 import org.resonate.android.ui.settings.FoldersPresses
 import org.resonate.android.ui.settings.FoldersState
+import org.resonate.android.ui.settings.IdenticalSongsPage
+import org.resonate.android.ui.settings.IdenticalSongsPresses
+import org.resonate.android.ui.settings.IdenticalSongsState
+import org.resonate.android.ui.settings.IdenticalState
 import org.resonate.android.ui.settings.LibraryToolsPage
 import org.resonate.android.ui.settings.LibraryToolsPresses
 import org.resonate.android.ui.settings.LibraryToolsState
@@ -224,10 +241,14 @@ import org.resonate.android.ui.settings.Listening
 import org.resonate.android.ui.settings.MusicbrainzCopyPage
 import org.resonate.android.ui.settings.MusicbrainzCopyPageState
 import org.resonate.android.ui.settings.MusicbrainzCopyPresses
+import org.resonate.android.ui.settings.OrganisePage
+import org.resonate.android.ui.settings.OrganisePageState
+import org.resonate.android.ui.settings.OrganisePresses
 import org.resonate.android.ui.settings.OutputPage
 import org.resonate.android.ui.settings.OutputPresses
 import org.resonate.android.ui.settings.OutputState
 import org.resonate.android.ui.settings.Period
+import org.resonate.android.ui.settings.Planned
 import org.resonate.android.ui.settings.PlaybackPage
 import org.resonate.android.ui.settings.PlaybackPresses
 import org.resonate.android.ui.settings.ProcessingPage
@@ -269,9 +290,29 @@ import org.resonate.android.ui.theme.LocalSchemeWork
 import org.resonate.android.ui.theme.ResonateTheme
 import org.resonate.android.ui.together.PartyPage
 import org.resonate.android.ui.together.PartyPresses
+import org.resonate.android.ui.tools.AnalysisPage
+import org.resonate.android.ui.tools.AnalysisPresses
+import org.resonate.android.ui.tools.AnalysisState
+import org.resonate.android.ui.tools.DetailsPage
+import org.resonate.android.ui.tools.DetailsPresses
+import org.resonate.android.ui.tools.DetailsState
+import org.resonate.android.ui.tools.InspectorState
 import org.resonate.android.ui.tools.LyricsPane
 import org.resonate.android.ui.tools.LyricsPresses
 import org.resonate.android.ui.tools.SingingAlong
+import org.resonate.android.ui.tools.VisualizerFrame
+import org.resonate.android.ui.tools.VisualizerPage
+import org.resonate.android.ui.tools.VisualizerPresses
+import org.resonate.android.ui.tools.VisualizerState
+import org.resonate.android.ui.welcome.AccountPage
+import org.resonate.android.ui.welcome.AccountsHeld
+import org.resonate.android.ui.welcome.WelcomePage
+import org.resonate.android.ui.welcome.WelcomePresses
+import org.resonate.android.ui.welcome.WelcomeState
+import org.resonate.android.ui.welcome.WelcomeStep
+import org.resonate.android.ui.wrapped.WrappedPage
+import org.resonate.android.ui.wrapped.WrappedPresses
+import org.resonate.android.ui.wrapped.WrappedState
 import org.resonate.android.words
 
 @Composable
@@ -1250,7 +1291,92 @@ object Unpressed :
     ServedPresses,
     ScrobblingPresses,
     SpotifyPresses,
+    SongCollectionPresses,
+    DetailsPresses,
+    AnalysisPresses,
+    VisualizerPresses,
+    WelcomePresses,
+    IdenticalSongsPresses,
+    OrganisePresses,
+    WrappedPresses,
     SyncPresses {
+    override fun retryCollection() {}
+
+    override fun addCollectionToPlaylist(tracks: List<Track>) {}
+
+    override fun keepCollection() {}
+
+    override fun playCollection(tracks: List<Track>, index: Int, shuffled: Boolean) {}
+
+    override fun toggleCollectionExplore() {}
+
+    override fun retryCollectionExplore() {}
+
+    override fun downloadCollectionOffer(offer: SearchSong) {}
+
+    override fun dismissCollectionOffer(uri: String) {}
+
+    override fun retryDetails() {}
+
+    override fun enrichDetails(song: Track) {}
+
+    override fun refreshDetails(song: Track) {}
+
+    override fun lookUpDetailsArtist() {}
+
+    override fun openDetailsLink(link: String) {}
+
+    override fun analyseSong() {}
+
+    override fun cancelSongAnalysis() {}
+
+    override fun recogniseSong() {}
+
+    override fun toggleVisualizer() {}
+
+    override fun chooseWelcomeMode(mode: ThemeMode) {}
+
+    override fun chooseWelcomeAccent(accent: Accent?) {}
+
+    override fun chooseWelcomePitchBlack(pitchBlack: Boolean) {}
+
+    override fun chooseWelcomeFolder() {}
+
+    override fun useWelcomeDownloads() {}
+
+    override fun openWelcomeAppSettings() {}
+
+    override fun refreshWelcomeFolders() {}
+
+    override fun canReadWelcomeAudio() = false
+
+    override fun setWelcomeOnline(enabled: Boolean) {}
+
+    override fun openWelcomeAccount(page: AccountPage) {}
+
+    override fun finishWelcome() {}
+
+    override fun retryIdenticalSongs() {}
+
+    override fun chooseIdenticalSong(set: IdenticalSongs, track: Track) {}
+
+    override fun deleteIdenticalCopies() {}
+
+    override fun typeOrganiseLayout(layout: String) {}
+
+    override fun organiseNewSongs(enabled: Boolean) {}
+
+    override fun organiseSongs(moves: List<FiledSong>) {}
+
+    override fun chooseWrappedYear(year: Long) {}
+
+    override fun closeWrapped() {}
+
+    override fun copyWrapped(title: String, summary: String) {}
+
+    override fun shareWrapped(year: Long, page: Int, card: GraphicsLayer, title: String, notDrawn: String) {}
+
+
     override fun toggle() {}
 
     override fun previous() {}
@@ -1890,4 +2016,133 @@ object Unpressed :
     override fun chooseSyncCertificate() {}
 
     override fun forgetSyncCertificate() {}
+}
+
+val SONG_PAGE_SCENES = listOf("playing-with-lyrics", "hebrew-rtl")
+
+@Composable
+fun FavouritesOnStage(scene: LabScene) {
+    val songs = requireNotNull(scene.songPages).favourites
+    SongCollectionPage(favouritesState(Loaded.Ready(songs), scene.queue?.current?.id), Unpressed) {
+        FavouritesCover(it)
+    }
+}
+
+@Composable
+fun MixOnStage(scene: LabScene) {
+    val mix = requireNotNull(scene.songPages).mix
+    SongCollectionPage(
+        suggestedState(mix.name, mix.detail, Loaded.Ready(mix.tracks), scene.queue?.current?.id),
+        Unpressed,
+    ) { side ->
+        PlaylistCover(mix.covers, side, shape = MaterialTheme.shapes.extraLarge)
+    }
+}
+
+@Composable
+fun DetailsOnStage(scene: LabScene) {
+    val inspector = requireNotNull(scene.songPages).inspector
+    DetailsPage(
+        DetailsState(inspector.track, InspectorState.Read(inspector), null, scene.online, false),
+        Unpressed,
+    )
+}
+
+@Composable
+fun AnalysisOnStage(scene: LabScene) {
+    val song = requireNotNull(scene.queue?.current)
+    val report =
+        AnalysisReport(
+            trackId = song.id,
+            verdict = "genuine",
+            peak = 0.912f,
+            rms = 0.166f,
+            truePeak = 0.944f,
+            loudnessLufs = -14.2f,
+            dynamicRange = 10u,
+            clipped = 0uL,
+            bitsInUse = 16u,
+            waveform = List(160) { index -> 0.18f + (index * 47 % 89) / 125f },
+            spectrum = List(128) { index -> -18f - index * 0.38f - (index * 13 % 19) * 0.9f },
+            spectrumStepHz = 172f,
+            findings = emptyList(),
+            feel = SongFeel(null, null, null),
+        )
+    val progress = remember { mutableStateOf<Float?>(null) }
+    AnalysisPage(
+        AnalysisState(song, report, false, progress, "", false, emptyList(), scene.online),
+        Unpressed,
+    )
+}
+
+@Composable
+fun VisualizerOnStage(scene: LabScene) {
+    val frame = remember {
+        val levels = List(40) { index -> (0.25f + (index * 17 % 31) / 45f) * (1f - index / 60f) }
+        val wave = List(256) { index ->
+            val phase = index % 32
+            (1f - kotlin.math.abs(phase - 16) / 8f) * (1f - index / 384f)
+        }
+        mutableStateOf(VisualizerFrame(levels, wave, 0.55f))
+    }
+    VisualizerPage(
+        VisualizerState(scene.queue?.current, frame, null, false, false, false, false),
+        Unpressed,
+    )
+}
+
+@Composable
+fun WelcomeOnStage(scene: LabScene, step: WelcomeStep = WelcomeStep.HELLO) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        WelcomePage(
+            WelcomeState(
+                appearance = stagedAppearance(),
+                folders = emptyList(),
+                scanning = false,
+                read = 0,
+                songs = scene.songs,
+                downloads = false,
+                accounts = AccountsHeld(),
+                online = scene.online,
+                returning = false,
+                firstStep = step,
+            ),
+            Unpressed,
+            Calm(reduced = true, spoken = false),
+        )
+    }
+}
+
+val WRAPPED_SCENES = listOf("long-titles", "hebrew-rtl")
+
+@Composable
+fun IdenticalSongsOnStage(scene: LabScene) {
+    val sets = requireNotNull(scene.songPages).identical
+    val places = sets.flatMap { listOf(it.kept) + it.copies }.associate { it.id to it.name }
+    IdenticalSongsPage(IdenticalSongsState(IdenticalState.Found(sets), emptyMap(), false, places), Unpressed)
+}
+
+@Composable
+fun OrganiseOnStage(scene: LabScene) {
+    val organise = requireNotNull(scene.songPages).organise
+    OrganisePage(
+        OrganisePageState(
+            folder = organise.rootId,
+            rootId = organise.rootId,
+            layout = organise.layout,
+            usual = organise.layout,
+            problem = null,
+            planned = Planned(organise.layout, organise.plan),
+            failedFor = null,
+            planning = false,
+            busy = false,
+            newSongs = false,
+        ),
+        Unpressed,
+    )
+}
+
+@Composable
+fun WrappedOnStage(scene: LabScene) {
+    WrappedPage(WrappedState(requireNotNull(scene.wrapped)), Unpressed)
 }

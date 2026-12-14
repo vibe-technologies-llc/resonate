@@ -72,6 +72,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.withContext
 import org.resonate.android.R
+import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.library.snapshotPart
@@ -87,70 +88,38 @@ private const val CALM_EVERY_MS = 250L
 private const val TURN_MS = 60_000
 private const val SCOPE_FLOOR = 0.1f
 
-private class Heard(val levels: List<Float>, val wave: List<Float>, val loudness: Float)
+class VisualizerFrame(val levels: List<Float>, val wave: List<Float>, val loudness: Float)
 
-@Composable
-fun VisualizerScreen() {
-    val resonate = LocalResonate.current
-    val current by resonate.snapshotPart { it?.current }
-    Page(stringResource(R.string.visualizer_title)) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            val wide = maxWidth > maxHeight
-            val titles: @Composable () -> Unit = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        current?.shownTitle ?: stringResource(R.string.visualizer_idle_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        current?.shownArtist ?: stringResource(R.string.visualizer_idle_detail),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (wide) {
-                Row(
-                    Modifier.fillMaxSize().padding(horizontal = Sizes.gutter),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) { LiveVisual() }
-                    Box(Modifier.weight(1f)) { titles() }
-                }
-            } else {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Sizes.gutter),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box(Modifier.widthIn(max = 520.dp).fillMaxWidth(), contentAlignment = Alignment.Center) { LiveVisual() }
-                    Spacer(Modifier.height(24.dp))
-                    titles()
-                }
-            }
-        }
-    }
+data class VisualizerState(
+    val song: Track?,
+    val frame: State<VisualizerFrame>,
+    val turn: State<Float>?,
+    val paused: Boolean,
+    val stopped: Boolean,
+    val reduced: Boolean,
+    val spoken: Boolean,
+)
+
+interface VisualizerPresses {
+    fun toggleVisualizer()
+}
+
+private class ModelVisualizerPresses(private val toggle: () -> Unit) : VisualizerPresses {
+    override fun toggleVisualizer() = toggle()
 }
 
 @OptIn(FlowPreview::class)
 @Composable
-private fun LiveVisual() {
+fun VisualizerScreen() {
     val resonate = LocalResonate.current
+    val current by resonate.snapshotPart { it?.current }
     val features = resonate.features
     val playing by resonate.snapshotPart { it?.transport == Transport.PLAYING }
     val calm = rememberCalm()
     var paused by rememberSaveable { mutableStateOf(false) }
     val stopped = paused || calm.spoken || !playing
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var heard by remember { mutableStateOf(Heard(List(BAND_COUNT) { 0f }, emptyList(), 0f)) }
+    val heard = remember { mutableStateOf(VisualizerFrame(List(BAND_COUNT) { 0f }, emptyList(), 0f)) }
     LaunchedEffect(lifecycle, calm.reduced, stopped) {
         if (stopped) return@LaunchedEffect
         val bands = Bands(BAND_COUNT, WINDOW)
@@ -163,8 +132,8 @@ private fun LiveVisual() {
                         withContext(Dispatchers.Default) {
                             bands.levels(samples) to loudnessOf(samples)
                         }
-                    val levels = if (calm.reduced) next else eased(heard.levels, next)
-                    heard = Heard(levels, samples, loudness)
+                    val levels = if (calm.reduced) next else eased(heard.value.levels, next)
+                    heard.value = VisualizerFrame(levels, samples, loudness)
                 }
             } finally {
                 features.visualize(false)
@@ -181,13 +150,70 @@ private fun LiveVisual() {
                     infiniteRepeatable(tween(TURN_MS, easing = LinearEasing), RepeatMode.Restart),
                     label = "visualizer-turn",
                 )
+    VisualizerPage(
+        VisualizerState(current, heard, turn, paused, stopped, calm.reduced, calm.spoken),
+        ModelVisualizerPresses { paused = !paused },
+    )
+}
+
+@Composable
+fun VisualizerPage(state: VisualizerState, presses: VisualizerPresses) {
+    Page(stringResource(R.string.visualizer_title)) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            val wide = maxWidth > maxHeight
+            val titles: @Composable () -> Unit = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        state.song?.shownTitle ?: stringResource(R.string.visualizer_idle_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        state.song?.shownArtist ?: stringResource(R.string.visualizer_idle_detail),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (wide) {
+                Row(
+                    Modifier.fillMaxSize().padding(horizontal = Sizes.gutter),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) { VisualSignal(state, presses) }
+                    Box(Modifier.weight(1f)) { titles() }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Sizes.gutter),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(Modifier.widthIn(max = 520.dp).fillMaxWidth(), contentAlignment = Alignment.Center) { VisualSignal(state, presses) }
+                    Spacer(Modifier.height(24.dp))
+                    titles()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VisualSignal(state: VisualizerState, presses: VisualizerPresses) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val wavePath = remember { Path() }
     val waveStroke = remember(density) { Stroke(with(density) { 2.dp.toPx() }, cap = StrokeCap.Round) }
     val described =
         stringResource(
-            if (stopped) R.string.visualizer_paused_description
+            if (state.stopped) R.string.visualizer_paused_description
             else R.string.visualizer_playing_description
         )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -211,12 +237,12 @@ private fun LiveVisual() {
                         )
                     val bars = Brush.verticalGradient(listOf(scheme.tertiary, scheme.primary))
                     onDrawBehind {
-                        if (calm.reduced || stopped)
-                            drawCalmBars(heard.levels, bars, scheme.surfaceContainerHighest)
+                        if (state.reduced || state.stopped)
+                            drawCalmBars(state.frame.value.levels, bars, scheme.surfaceContainerHighest)
                         else
                             drawRing(
-                                heard,
-                                turn?.value ?: 0f,
+                                state.frame.value,
+                                state.turn?.value ?: 0f,
                                 scheme.primary,
                                 scheme.primaryContainer,
                                 sweep,
@@ -226,24 +252,24 @@ private fun LiveVisual() {
         )
         Spacer(Modifier.height(16.dp))
         Canvas(Modifier.fillMaxWidth().height(56.dp)) {
-            drawWave(heard.wave, scheme.secondary, wavePath, waveStroke)
+            drawWave(state.frame.value.wave, scheme.secondary, wavePath, waveStroke)
         }
-        if (!calm.spoken) {
+        if (!state.spoken) {
             Spacer(Modifier.height(16.dp))
             FilledTonalButton(
-                onClick = { paused = !paused },
+                onClick = presses::toggleVisualizer,
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 modifier = Modifier.testTag("visualizer-pause"),
             ) {
                 Icon(
-                    if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    if (state.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                     null,
                     Modifier.size(ButtonDefaults.IconSize),
                 )
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(
                     stringResource(
-                        if (paused) R.string.visualizer_resume else R.string.visualizer_pause
+                        if (state.paused) R.string.visualizer_resume else R.string.visualizer_pause
                     )
                 )
             }
@@ -251,7 +277,7 @@ private fun LiveVisual() {
     }
 }
 
-private fun DrawScope.drawRing(heard: Heard, turn: Float, primary: Color, glow: Color, brush: Brush) {
+private fun DrawScope.drawRing(heard: VisualizerFrame, turn: Float, primary: Color, glow: Color, brush: Brush) {
     val centre = Offset(size.width / 2, size.height / 2)
     val outer = min(size.width, size.height) / 2
     val inner = outer * 0.42f

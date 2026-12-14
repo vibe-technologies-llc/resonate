@@ -176,7 +176,7 @@ impl Catalog {
         self.wrapped_on(year, calendar, history, calendar.date_at(SystemTime::now()))
     }
 
-    fn wrapped_on(
+    pub(crate) fn wrapped_on(
         &self,
         year: Option<i64>,
         calendar: &Calendar,

@@ -8524,6 +8524,7 @@
     ]
   },
   "signalPath": null,
+  "songPages": null,
   "songs": 3000,
   "speakerLimits": {
     "angleLeastDegrees": 5,
@@ -10229,6 +10230,7 @@
       }
     }
   ],
+  "wrapped": null,
   "zones": [
     {
       "device": 0,

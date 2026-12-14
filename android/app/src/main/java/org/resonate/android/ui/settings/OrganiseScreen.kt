@@ -41,6 +41,7 @@ import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.words
 import org.resonate.android.ui.resonateViewModel
 
@@ -118,6 +119,39 @@ class OrganiseViewModel(private val resonate: Resonate, private val folder: Uri)
     }
 }
 
+data class OrganisePageState(
+    val folder: String,
+    val rootId: String,
+    val layout: String,
+    val usual: String,
+    val problem: String?,
+    val planned: Planned?,
+    val failedFor: String?,
+    val planning: Boolean,
+    val busy: Boolean,
+    val newSongs: Boolean,
+)
+
+interface OrganisePresses {
+    fun typeOrganiseLayout(layout: String)
+    fun organiseNewSongs(enabled: Boolean)
+    fun organiseSongs(moves: List<FiledSong>)
+}
+
+private class ModelOrganisePresses(
+    private val model: OrganiseViewModel,
+    private val navigator: Navigator,
+) : OrganisePresses {
+    override fun typeOrganiseLayout(layout: String) = model.type(layout)
+
+    override fun organiseNewSongs(enabled: Boolean) = model.organiseNewSongs(enabled)
+
+    override fun organiseSongs(moves: List<FiledSong>) {
+        model.organise(moves)
+        navigator.back()
+    }
+}
+
 @Composable
 fun OrganiseScreen(folder: String) {
     val uri = remember(folder) { Uri.parse(folder) }
@@ -129,19 +163,30 @@ fun OrganiseScreen(folder: String) {
     val planning by model.planning.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val newSongs by model.newSongs.collectAsStateWithLifecycle()
-    var confirming by rememberSaveable { mutableStateOf(false) }
     val problem = remember(layout) { organiseLayoutProblem(layout) }
     val usual = remember { defaultOrganiseLayout() }
-    val current = OrganiseWords.current(planned, layout)
-    val waiting = OrganiseWords.waiting(problem, current, failedFor, layout)
+    OrganisePage(
+        OrganisePageState(model.name, model.rootId, layout, usual, problem, planned, failedFor, planning, busy, newSongs),
+        ModelOrganisePresses(model, navigator),
+    )
+}
+
+@Composable
+fun OrganisePage(state: OrganisePageState, presses: OrganisePresses) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val layout = state.layout
+    val usual = state.usual
+    val problem = state.problem
+    val current = OrganiseWords.current(state.planned, layout)
+    val waiting = OrganiseWords.waiting(problem, current, state.failedFor, layout)
     val moves = current?.moves.orEmpty()
     val words = words()
     Page(
-        stringResource(R.string.organise_title, model.name),
+        stringResource(R.string.organise_title, state.folder),
         actions = {
             TextButton(
                 onClick = { confirming = true },
-                enabled = problem == null && !planning && moves.isNotEmpty() && !busy,
+                enabled = problem == null && !state.planning && moves.isNotEmpty() && !state.busy,
                 modifier = Modifier.testTag("organise"),
             ) {
                 Text(stringResource(R.string.organise_action))
@@ -152,7 +197,7 @@ fun OrganiseScreen(folder: String) {
             item(key = "layout") {
                 Field(
                     value = layout,
-                    onValueChange = model::type,
+                    onValueChange = presses::typeOrganiseLayout,
                     label = stringResource(R.string.organise_layout),
                     supporting = problem ?: stringResource(R.string.organise_fields),
                     error = problem != null,
@@ -163,7 +208,7 @@ fun OrganiseScreen(folder: String) {
             if (layout != usual) {
                 item(key = "usual") {
                     ButtonRow {
-                        OutlinedButton(onClick = { model.type(usual) }) {
+                        OutlinedButton(onClick = { presses.typeOrganiseLayout(usual) }) {
                             Text(stringResource(R.string.organise_usual_layout))
                         }
                     }
@@ -172,13 +217,13 @@ fun OrganiseScreen(folder: String) {
             item(key = "new-songs") {
                 SwitchRow(
                     stringResource(R.string.organise_new_songs),
-                    checked = newSongs,
-                    onCheckedChange = model::organiseNewSongs,
+                    checked = state.newSongs,
+                    onCheckedChange = presses::organiseNewSongs,
                     supporting = stringResource(R.string.organise_new_songs_explained),
                     modifier = Modifier.testTag("organise-new-songs"),
                 )
             }
-            if (planning || waiting) {
+            if (state.planning || waiting) {
                 item(key = "planning") { ListLoading() }
             } else if (current != null) {
                 item(key = "preview") { SectionHeader(stringResource(R.string.organise_preview)) }
@@ -224,7 +269,7 @@ fun OrganiseScreen(folder: String) {
                         move ->
                         SettingRow(
                             move.to.joinToString(" / "),
-                            supporting = OrganiseSentences.shown(words, move.from, model.rootId),
+                            supporting = OrganiseSentences.shown(words, move.from, state.rootId),
                         )
                     }
                     if (moves.size > OrganiseSentences.LISTED_AT_MOST) {
@@ -240,12 +285,11 @@ fun OrganiseScreen(folder: String) {
     if (confirming) {
         ConfirmDialog(
             title = OrganiseSentences.confirmTitle(words, moves.size),
-            text = OrganiseWords.explained(words, model.name),
+            text = OrganiseWords.explained(words, state.folder),
             confirm = stringResource(R.string.organise_action),
             icon = Icons.Rounded.DriveFileRenameOutline,
             onConfirm = {
-                model.organise(moves)
-                navigator.back()
+                presses.organiseSongs(moves)
             },
             onDismiss = { confirming = false },
         )

@@ -2510,6 +2510,7 @@
     },
     "stages": []
   },
+  "songPages": null,
   "songs": 9,
   "speakerLimits": {
     "angleLeastDegrees": 5,
@@ -2868,6 +2869,371 @@
       }
     }
   ],
+  "wrapped": {
+    "slides": [
+      {
+        "bars": [],
+        "detail": "6 songs · 2 artists · 2 albums, over 11 days",
+        "eyebrow": "Resonate Wrapped 2026",
+        "headline": "2 hours of music",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "eyebrow": "Your song of the year",
+        "headline": "An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version)",
+        "rows": [
+          {
+            "by": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+            "figure": "27 minutes",
+            "name": "An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version)"
+          },
+          {
+            "by": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+            "figure": "25 minutes",
+            "name": "Alternate Take of a Song Whose Original Title Nobody in the Band Can Remember Any Longer"
+          },
+          {
+            "by": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+            "figure": "25 minutes",
+            "name": "Pneumonoultramicroscopicsilicovolcanoconiosis"
+          },
+          {
+            "by": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+            "figure": "24 minutes",
+            "name": "Something Short"
+          },
+          {
+            "by": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+            "figure": "13 minutes",
+            "name": "Demo"
+          }
+        ]
+      },
+      {
+        "bars": [],
+        "detail": "Rankings count the songs still in your library.",
+        "eyebrow": "Your artist of the year",
+        "headline": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "rows": [
+          {
+            "by": null,
+            "figure": "1 hour",
+            "name": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast"
+          },
+          {
+            "by": null,
+            "figure": "51 minutes",
+            "name": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura"
+          }
+        ]
+      },
+      {
+        "bars": [],
+        "detail": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "eyebrow": "Your album of the year",
+        "headline": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "rows": [
+          {
+            "by": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+            "figure": "1 hour",
+            "name": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)"
+          },
+          {
+            "by": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+            "figure": "51 minutes",
+            "name": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024"
+          }
+        ]
+      },
+      {
+        "bars": [],
+        "detail": null,
+        "eyebrow": "Your genre of the year",
+        "headline": "Classical",
+        "rows": [
+          {
+            "by": null,
+            "figure": "2 hours",
+            "name": "Classical"
+          }
+        ]
+      },
+      {
+        "bars": [
+          {
+            "label": "Jan",
+            "peak": false,
+            "said": "Jan: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Feb",
+            "peak": false,
+            "said": "Feb: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Mar",
+            "peak": false,
+            "said": "Mar: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Apr",
+            "peak": false,
+            "said": "Apr: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "May",
+            "peak": false,
+            "said": "May: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Jun",
+            "peak": true,
+            "said": "Jun: 2 hours",
+            "sharePermille": 1000
+          },
+          {
+            "label": "Jul",
+            "peak": false,
+            "said": "Jul: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Aug",
+            "peak": false,
+            "said": "Aug: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Sep",
+            "peak": false,
+            "said": "Sep: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Oct",
+            "peak": false,
+            "said": "Oct: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Nov",
+            "peak": false,
+            "said": "Nov: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "Dec",
+            "peak": false,
+            "said": "Dec: 0 minutes",
+            "sharePermille": 0
+          }
+        ],
+        "detail": null,
+        "eyebrow": "Your year",
+        "headline": "June was your biggest month",
+        "rows": []
+      },
+      {
+        "bars": [
+          {
+            "label": "00",
+            "peak": false,
+            "said": "00: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "01",
+            "peak": false,
+            "said": "01: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "02",
+            "peak": false,
+            "said": "02: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "03",
+            "peak": false,
+            "said": "03: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "04",
+            "peak": false,
+            "said": "04: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "05",
+            "peak": false,
+            "said": "05: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "06",
+            "peak": false,
+            "said": "06: 5 minutes",
+            "sharePermille": 112
+          },
+          {
+            "label": "07",
+            "peak": false,
+            "said": "07: 8 minutes",
+            "sharePermille": 176
+          },
+          {
+            "label": "08",
+            "peak": false,
+            "said": "08: 12 minutes",
+            "sharePermille": 279
+          },
+          {
+            "label": "09",
+            "peak": false,
+            "said": "09: 25 minutes",
+            "sharePermille": 564
+          },
+          {
+            "label": "10",
+            "peak": false,
+            "said": "10: 31 minutes",
+            "sharePermille": 697
+          },
+          {
+            "label": "11",
+            "peak": true,
+            "said": "11: 45 minutes",
+            "sharePermille": 1000
+          },
+          {
+            "label": "12",
+            "peak": false,
+            "said": "12: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "13",
+            "peak": false,
+            "said": "13: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "14",
+            "peak": false,
+            "said": "14: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "15",
+            "peak": false,
+            "said": "15: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "16",
+            "peak": false,
+            "said": "16: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "17",
+            "peak": false,
+            "said": "17: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "18",
+            "peak": false,
+            "said": "18: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "19",
+            "peak": false,
+            "said": "19: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "20",
+            "peak": false,
+            "said": "20: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "21",
+            "peak": false,
+            "said": "21: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "22",
+            "peak": false,
+            "said": "22: 0 minutes",
+            "sharePermille": 0
+          },
+          {
+            "label": "23",
+            "peak": false,
+            "said": "23: 0 minutes",
+            "sharePermille": 0
+          }
+        ],
+        "detail": "Your mornings have a soundtrack.",
+        "eyebrow": "Your day",
+        "headline": "You listened most at 11:00",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "From June 7. Your biggest day was June 9: 25 minutes",
+        "eyebrow": "Your streak",
+        "headline": "6 days in a row",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": null,
+        "eyebrow": "New to your library",
+        "headline": "9 songs joined your library.",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "0% above CD quality. Counted over the songs in your library.",
+        "eyebrow": "Your sound",
+        "headline": "100% lossless",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast, on June 2",
+        "eyebrow": "Where it began",
+        "headline": "Something Short",
+        "rows": []
+      },
+      {
+        "bars": [],
+        "detail": "2 hours of music",
+        "eyebrow": "Resonate Wrapped 2026",
+        "headline": "That was your 2026",
+        "rows": []
+      }
+    ],
+    "summary": "My 2026 on Resonate\n2 hours of music\n6 songs · 2 artists · 2 albums\nTop song: An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version) by The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast\nTop artist: The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast\nTop album: The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition) by The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast\nTop genre: Classical\nLongest streak: 6 days\n100% lossless",
+    "year": 2026,
+    "years": [
+      2026
+    ]
+  },
   "zones": [
     {
       "device": 0,

@@ -388,3 +388,75 @@ private fun SpotifyPreview(@PreviewParameter(SettingsSceneNames::class) scene: S
 private fun SyncPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
     OnStage(scene) { SyncOnStage(it) }
 }
+
+
+class SongPageSceneNames : PreviewParameterProvider<String> {
+    override val values = SONG_PAGE_SCENES.asSequence()
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun FavouritesPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { FavouritesOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun MixPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { MixOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun DetailsPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { DetailsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun AnalysisPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { AnalysisOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun VisualizerPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { VisualizerOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun WelcomePreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { WelcomeOnStage(it) }
+}
+
+class WrappedSceneNames : PreviewParameterProvider<String> {
+    override val values = WRAPPED_SCENES.asSequence()
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun IdenticalSongsPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { IdenticalSongsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun OrganisePreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { OrganiseOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun WrappedPreview(@PreviewParameter(WrappedSceneNames::class) scene: String) {
+    OnStage(scene) { WrappedOnStage(it) }
+}

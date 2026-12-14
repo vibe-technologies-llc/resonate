@@ -1105,6 +1105,7 @@
   "scene": "empty",
   "search": null,
   "signalPath": null,
+  "songPages": null,
   "songs": 0,
   "speakerLimits": {
     "angleLeastDegrees": 5,
@@ -1180,6 +1181,7 @@
     "told": "Your other devices drive this one from their list of devices."
   },
   "wanted": [],
+  "wrapped": null,
   "zones": [
     {
       "device": 0,

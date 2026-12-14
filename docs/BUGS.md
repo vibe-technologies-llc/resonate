@@ -54,6 +54,9 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.22.1] Search completions with long names extend past the phone's edge and show no
   ellipsis. Searching for “Mira” in `long-titles` cuts off the artist credit at 360 dp
   (`LibraryResults.kt`'s completion chip).
+- [S · 0.22.1] In Hebrew, *Organise* displays the layout template with its fields and separators
+  reordered. Mixed Hebrew and Latin file paths in the move preview also reorder components and can
+  put a file extension before the name
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked
