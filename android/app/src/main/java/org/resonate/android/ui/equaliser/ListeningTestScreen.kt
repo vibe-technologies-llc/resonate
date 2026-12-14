@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +47,7 @@ import org.resonate.android.nativecore.ListeningTest
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.TestArm
 import org.resonate.android.nativecore.TestHear
+import org.resonate.android.nativecore.TestStanding
 import org.resonate.android.nativecore.TestedSetting
 import org.resonate.android.nativecore.listeningTestLengths
 import org.resonate.android.nativecore.settingTestByDefault
@@ -144,34 +146,87 @@ class ListeningTestViewModel(private val resonate: Resonate) : ViewModel() {
     }
 }
 
+data class RunningTest(val standing: TestStanding, val testing: Testing)
+
+data class ListeningPageState(
+    val lengths: List<UInt>,
+    val run: RunningTest?,
+    val beginning: Boolean,
+    val testing: Testing,
+    val against: TestedSetting?,
+)
+
+fun ListeningTestView.paged() =
+    ListeningPageState(
+        lengths = lengths,
+        run = run?.let { RunningTest(it.standing, it.testing) },
+        beginning = beginning,
+        testing = testing,
+        against = against,
+    )
+
+interface ListeningPresses {
+    fun chooseTested(tested: Testing)
+
+    fun chooseAgainst(setting: TestedSetting)
+
+    fun beginListening(trials: UInt)
+
+    fun hearArm(hear: TestHear)
+
+    fun sayArm(arm: TestArm)
+
+    fun endListening()
+}
+
+private class ModelListeningPresses(private val model: ListeningTestViewModel) : ListeningPresses {
+    override fun chooseTested(tested: Testing) = model.chooseTesting(tested)
+
+    override fun chooseAgainst(setting: TestedSetting) = model.against(setting)
+
+    override fun beginListening(trials: UInt) = model.beginTest(trials)
+
+    override fun hearArm(hear: TestHear) = model.hear(hear)
+
+    override fun sayArm(arm: TestArm) = model.say(arm)
+
+    override fun endListening() = model.endTest()
+}
+
 @Composable
 fun ListeningTestScreen() {
     val model = resonateViewModel { ListeningTestViewModel(it) }
     val view by model.listening.collectAsStateWithLifecycle()
-    val run = view.run
+    val presses = remember(model) { ModelListeningPresses(model) }
+    ListeningTestPage(view.paged(), presses)
+}
+
+@Composable
+fun ListeningTestPage(state: ListeningPageState, presses: ListeningPresses) {
+    val run = state.run
     val words = words()
     Page(stringResource(R.string.equaliser_listening_test)) { padding ->
-        SettingsList(padding, Modifier.testTag("listening-list")) {
+        SettingsList(padding) {
             if (run == null) {
                 item(key = "choose") {
                     SectionHeader(stringResource(R.string.equaliser_test_what))
-                    TestingChoices(view, model)
-                    Note(howWords(words, view.testing))
+                    TestingChoices(state, presses)
+                    Note(howWords(words, state.testing))
                 }
-                val against = view.against?.takeIf { view.testing != Testing.Equaliser }
+                val against = state.against?.takeIf { state.testing != Testing.Equaliser }
                 if (against != null) {
-                    item(key = "against") { Against(against, model) }
+                    item(key = "against") { Against(against, presses) }
                 }
                 item(key = "begin") {
                     SectionHeader(stringResource(R.string.equaliser_test_trials))
                     ButtonRow(start = true) {
-                        if (view.lengths.isEmpty()) {
+                        if (state.lengths.isEmpty()) {
                             Spacer(Modifier.height(ButtonDefaults.MinHeight))
                         }
-                        view.lengths.forEach { trials ->
+                        state.lengths.forEach { trials ->
                             FilledTonalButton(
-                                onClick = { model.beginTest(trials) },
-                                enabled = !view.beginning,
+                                onClick = { presses.beginListening(trials) },
+                                enabled = !state.beginning,
                                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                                 modifier = Modifier.testTag("listening-begin-$trials"),
                             ) {
@@ -182,7 +237,7 @@ fun ListeningTestScreen() {
                                 )
                                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                 Text(
-                                    if (view.beginning) beginningWords(words, view.testing)
+                                    if (state.beginning) beginningWords(words, state.testing)
                                     else
                                         pluralStringResource(
                                             R.plurals.equaliser_test_begin,
@@ -195,14 +250,14 @@ fun ListeningTestScreen() {
                     }
                 }
             } else {
-                item(key = "run") { Running(run, model) }
+                item(key = "run") { Running(run, presses) }
             }
         }
     }
 }
 
 @Composable
-private fun Running(run: ListeningRun, model: ListeningTestViewModel) {
+private fun Running(run: RunningTest, presses: ListeningPresses) {
     val standing = run.standing
     val words = words()
     SectionHeader(stringResource(run.testing.label))
@@ -237,18 +292,18 @@ private fun Running(run: ListeningRun, model: ListeningTestViewModel) {
     }
     if (!standing.finished) {
         ButtonRow(start = true) {
-            HearButton("A", TestHear.A, model)
-            HearButton("B", TestHear.B, model)
-            HearButton("X", TestHear.X, model)
+            HearButton("A", TestHear.A, presses)
+            HearButton("B", TestHear.B, presses)
+            HearButton("X", TestHear.X, presses)
         }
         ButtonRow(start = true) {
-            SayButton(stringResource(R.string.equaliser_test_x_is_a), TestArm.A, model)
-            SayButton(stringResource(R.string.equaliser_test_x_is_b), TestArm.B, model)
+            SayButton(stringResource(R.string.equaliser_test_x_is_a), TestArm.A, presses)
+            SayButton(stringResource(R.string.equaliser_test_x_is_b), TestArm.B, presses)
         }
     }
     ButtonRow(start = true) {
         OutlinedButton(
-            onClick = model::endTest,
+            onClick = presses::endListening,
             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
             modifier = Modifier.testTag("listening-end"),
         ) {
@@ -266,7 +321,7 @@ private fun Running(run: ListeningRun, model: ListeningTestViewModel) {
 }
 
 @Composable
-private fun TestingChoices(view: ListeningTestView, model: ListeningTestViewModel) {
+private fun TestingChoices(state: ListeningPageState, presses: ListeningPresses) {
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = Sizes.gutter, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -274,9 +329,9 @@ private fun TestingChoices(view: ListeningTestView, model: ListeningTestViewMode
     ) {
         Testing.entries.forEach { testing ->
             FilterChip(
-                selected = view.testing == testing,
-                onClick = { model.chooseTesting(testing) },
-                enabled = !view.beginning,
+                selected = state.testing == testing,
+                onClick = { presses.chooseTested(testing) },
+                enabled = !state.beginning,
                 label = { Text(stringResource(testing.label)) },
                 modifier = Modifier.testTag("listening-testing-${testing.name}"),
             )
@@ -285,7 +340,7 @@ private fun TestingChoices(view: ListeningTestView, model: ListeningTestViewMode
 }
 
 @Composable
-private fun Against(setting: TestedSetting, model: ListeningTestViewModel) {
+private fun Against(setting: TestedSetting, presses: ListeningPresses) {
     val words = words()
     val bIs = stringResource(R.string.equaliser_test_b_is)
     SectionHeader(stringResource(R.string.equaliser_test_against))
@@ -298,7 +353,7 @@ private fun Against(setting: TestedSetting, model: ListeningTestViewModel) {
                 setting.b,
                 "restoration",
             ) {
-                model.against(setting.copy(b = it))
+                presses.chooseAgainst(setting.copy(b = it))
             }
         is TestedSetting.Resampling -> {
             AgainstRow(
@@ -307,7 +362,7 @@ private fun Against(setting: TestedSetting, model: ListeningTestViewModel) {
                 setting.bQuality,
                 "quality",
             ) {
-                model.against(setting.copy(bQuality = it))
+                presses.chooseAgainst(setting.copy(bQuality = it))
             }
             AgainstRow(
                 stringResource(R.string.equaliser_test_b_phase),
@@ -315,7 +370,7 @@ private fun Against(setting: TestedSetting, model: ListeningTestViewModel) {
                 setting.bPhase,
                 "phase",
             ) {
-                model.against(setting.copy(bPhase = it))
+                presses.chooseAgainst(setting.copy(bPhase = it))
             }
         }
         is TestedSetting.Dither ->
@@ -325,7 +380,7 @@ private fun Against(setting: TestedSetting, model: ListeningTestViewModel) {
                 setting.b,
                 "dither",
             ) {
-                model.against(setting.copy(b = it))
+                presses.chooseAgainst(setting.copy(b = it))
             }
     }
 }
@@ -361,9 +416,9 @@ private fun <T> AgainstRow(
 }
 
 @Composable
-private fun HearButton(label: String, hear: TestHear, model: ListeningTestViewModel) {
+private fun HearButton(label: String, hear: TestHear, presses: ListeningPresses) {
     FilledTonalButton(
-        onClick = { model.hear(hear) },
+        onClick = { presses.hearArm(hear) },
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
         modifier = Modifier.testTag("listening-hear-$label"),
     ) {
@@ -374,9 +429,9 @@ private fun HearButton(label: String, hear: TestHear, model: ListeningTestViewMo
 }
 
 @Composable
-private fun SayButton(label: String, arm: TestArm, model: ListeningTestViewModel) {
+private fun SayButton(label: String, arm: TestArm, presses: ListeningPresses) {
     OutlinedButton(
-        onClick = { model.say(arm) },
+        onClick = { presses.sayArm(arm) },
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
         modifier = Modifier.testTag("listening-say-${arm.name}"),
     ) {

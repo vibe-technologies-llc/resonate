@@ -201,8 +201,11 @@ same data.
   hundred `ArtistHit`s, the `MusicPlaylist`s, Home's feed (`home`), a library search (`search`),
   the queue's tracks with its row, moment and state, the failure the phone was told, the lyric
   lines, the party, the staged player's `PlaybackPreferences`, the zones, the playback speed with
-  its steps, the loop, the current song's bookmarks, the signal path, and every cover once (base64
-  PNG, `covers`) with `coverOf` naming a track's. For `hebrew-rtl`, `long-titles` and
+  its steps, the loop, the current song's bookmarks, the signal path, the equaliser's limits, band
+  frequencies, presets, the one preset the pages are drawn holding and its response
+  (`SHOWN_PRESET`, `DRAWN_POINTS`), the measurement offers, the speaker limits, the listening test's
+  lengths and default resampling contest, and every cover once (base64 PNG, `covers`) with
+  `coverOf` naming a track's. For `hebrew-rtl`, `long-titles` and
   `huge-library`, `collection_pages` reads the first queued song's album and artist, with their
   songs and the artist's albums. It makes a playlist from queued songs and other albums' cover songs
   in the exporter's staged catalog after reading the playlist shelf and Home's feed, then exports its
@@ -232,10 +235,11 @@ same data.
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
   song and favourite counts, library, album count and albums, artist count and artists, playlists,
   collection pages, Home's feed, the search answer, queue, lyrics, zones, speed, loop, bookmarks,
-  signal path, covers, the failure and the party (whose requests, clock and handing over a guest
-  scene never holds). For the single-voice timed lyric fixtures, the staged frame uses the queue's
-  exported moment to find the current timed row and lights it when it holds words. The mini player
-  uses that same queue for the current song, transport and progress.
+  signal path, the equaliser, measurement offers, speaker limits, listening test, covers, the failure
+  and the party (whose requests, clock and handing over a guest scene never holds). For the
+  single-voice timed lyric fixtures, the staged frame uses the queue's exported moment to find the
+  current timed row and lights it when it holds words. The mini player uses that same queue for the
+  current song, transport and progress.
 - **An export's keys are written in order whatever order they were put in** (`keyed_in_order`,
   `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): `serde_json` keeps
   insertion order in every build (`preserve_order`, pinned in the root manifest, `build.md`), so the

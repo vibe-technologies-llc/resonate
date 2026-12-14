@@ -242,15 +242,22 @@ mod tests {
     use super::*;
     use crate::{
         PlaybackPreferences, Snapshot, Track, Transport,
+        abx::{SettingKind, TestedSetting, listening_test_lengths, setting_test_by_default},
         bookmarks::Bookmark,
+        equaliser::{
+            EqualiserCurve, equaliser_frequencies, equaliser_limits, equaliser_presets,
+            response_curve,
+        },
         features::{ListenedOnDay, TrackFilter, TrackOrder},
         history::tests::heard_here,
         lab_scenes,
         looping::LoopedPassage,
         lyrics::{LyricDetail, LyricSheet},
+        measurement::measurement_offers,
         mixes::{SuggestedList, SuggestionShelf},
         pacing::speed_steps,
         playlists::MusicPlaylist,
+        room::speaker_limits,
         search::{
             AlbumHit, ArtistHit, CollectionOrder, LibrarySearch, SearchColumn, album_key,
             folded_text, highlights,
@@ -263,6 +270,9 @@ mod tests {
     const SETTLED_WITHIN: Duration = Duration::from_secs(20);
     const LOOKED_AGAIN_AFTER: Duration = Duration::from_millis(10);
     const EXPORTED_PAGE: u32 = 100;
+    const SHOWN_PRESET: usize = 8;
+    const DRAWN_POINTS: u32 = 256;
+    const DRAWN_STEPS_A_DECIBEL: f64 = 100.0;
     const OTHER_DEVICE: i32 = 7;
     const LISTED_A_PAGE_AT_A_TIME: u32 = 200;
     const HOME_SHELVED: u32 = 12;
@@ -623,26 +633,114 @@ mod tests {
         })
     }
 
-    fn preferences_exported(preferences: &PlaybackPreferences) -> Value {
-        let curve = &preferences.equaliser;
+    fn curve_exported(curve: &EqualiserCurve) -> Value {
+        json!({
+            "name": curve.name,
+            "preampDb": curve.preamp_db,
+            "bands": curve
+                .bands
+                .iter()
+                .map(|band| json!({
+                    "filter": format!("{:?}", band.filter),
+                    "frequencyHz": band.frequency_hz,
+                    "gainDb": band.gain_db,
+                    "q": band.q,
+                    "channels": band.channels,
+                }))
+                .collect::<Vec<_>>(),
+        })
+    }
+
+    fn equaliser_exported() -> Value {
+        let limits = equaliser_limits();
+        let presets = equaliser_presets();
+        let response = response_curve(presets[SHOWN_PRESET].curve.clone(), DRAWN_POINTS, None)
+            .expect("a preset inside the limits draws");
 
         json!({
-            "equaliserEnabled": preferences.equaliser_enabled,
-            "equaliser": {
-                "name": curve.name,
-                "preampDb": curve.preamp_db,
-                "bands": curve
-                    .bands
-                    .iter()
-                    .map(|band| json!({
-                        "filter": format!("{:?}", band.filter),
-                        "frequencyHz": band.frequency_hz,
-                        "gainDb": band.gain_db,
-                        "q": band.q,
-                        "channels": band.channels,
-                    }))
-                    .collect::<Vec<_>>(),
+            "bandsAtMost": limits.bands_at_most,
+            "lowestHz": limits.lowest_hz,
+            "highestHz": limits.highest_hz,
+            "gainAtMostDb": limits.gain_at_most_db,
+            "preampAtMostDb": limits.preamp_at_most_db,
+            "qAtLeast": limits.q_at_least,
+            "qAtMost": limits.q_at_most,
+            "frequencies": equaliser_frequencies(),
+            "presets": presets
+                .iter()
+                .map(|preset| json!({
+                    "name": preset.name,
+                    "detail": preset.detail,
+                    "curve": curve_exported(&preset.curve),
+                }))
+                .collect::<Vec<_>>(),
+            "shownPreset": SHOWN_PRESET,
+            "response": response
+                .iter()
+                .map(|decibels| {
+                    (f64::from(*decibels) * DRAWN_STEPS_A_DECIBEL).round() / DRAWN_STEPS_A_DECIBEL
+                })
+                .collect::<Vec<_>>(),
+        })
+    }
+
+    fn measurement_offers_exported() -> Value {
+        let offers = measurement_offers();
+
+        json!({
+            "targets": offers
+                .targets
+                .iter()
+                .map(|target| json!({
+                    "name": target.name,
+                    "label": target.label,
+                    "recommended": target.recommended,
+                }))
+                .collect::<Vec<_>>(),
+            "bytesAtMost": offers.bytes_at_most,
+        })
+    }
+
+    fn speaker_limits_exported() -> Value {
+        let limits = speaker_limits();
+
+        json!({
+            "angleLeastDegrees": limits.angle_least_degrees,
+            "angleMostDegrees": limits.angle_most_degrees,
+            "angleStandardDegrees": limits.angle_standard_degrees,
+            "elevationLeastDegrees": limits.elevation_least_degrees,
+            "elevationMostDegrees": limits.elevation_most_degrees,
+            "yawLeastDegrees": limits.yaw_least_degrees,
+            "yawMostDegrees": limits.yaw_most_degrees,
+        })
+    }
+
+    fn listening_test_exported(preferences: PlaybackPreferences) -> Value {
+        let TestedSetting::Resampling {
+            a_quality,
+            a_phase,
+            b_quality,
+            b_phase,
+        } = setting_test_by_default(SettingKind::Resampling, preferences)
+        else {
+            panic!("a resampling test compares two resamplers");
+        };
+
+        json!({
+            "lengths": listening_test_lengths(),
+            "resampling": {
+                "aQuality": format!("{a_quality:?}"),
+                "aPhase": format!("{a_phase:?}"),
+                "bQuality": format!("{b_quality:?}"),
+                "bPhase": format!("{b_phase:?}"),
             },
+        })
+    }
+
+    fn preferences_exported(preferences: &PlaybackPreferences) -> Value {
+        json!({
+            "equaliserEnabled": preferences.equaliser_enabled,
+            "equaliser": curve_exported(&preferences.equaliser),
             "replayGain": format!("{:?}", preferences.replay_gain),
             "quality": format!("{:?}", preferences.quality),
             "phase": format!("{:?}", preferences.phase),
@@ -1385,6 +1483,10 @@ mod tests {
             "covers": covers,
             "coverOf": covered,
             "preferences": preferences_exported(&stage.player.playback_preferences()),
+            "equaliser": equaliser_exported(),
+            "measurementOffers": measurement_offers_exported(),
+            "speakerLimits": speaker_limits_exported(),
+            "listeningTest": listening_test_exported(stage.player.playback_preferences()),
         })
     }
 

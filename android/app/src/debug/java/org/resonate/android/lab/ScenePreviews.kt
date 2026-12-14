@@ -211,3 +211,52 @@ private fun BannersPreview(@PreviewParameter(BannerSceneNames::class) scene: Str
 private fun PartyPreview(@PreviewParameter(PartySceneNames::class) scene: String) {
     OnStage(scene) { PartyOnStage(it) }
 }
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun EqualiserPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { EqualiserOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun HeadphoneCorrectionPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { HeadphoneCorrectionOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun OutputCurvesPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { OutputCurvesOnStage() }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ListeningTestPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { ListeningTestOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ListeningRunPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { ListeningRunOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun MeasurementPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { MeasurementOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun RoomCorrectionPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { RoomCorrectionOnStage(it) }
+}

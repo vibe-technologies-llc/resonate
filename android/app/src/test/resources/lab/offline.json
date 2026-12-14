@@ -111,6 +111,1017 @@
     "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"
   ],
+  "equaliser": {
+    "bandsAtMost": 32,
+    "frequencies": [
+      31.25,
+      62.5,
+      125.0,
+      250.0,
+      500.0,
+      1000.0,
+      2000.0,
+      4000.0,
+      8000.0,
+      16000.0
+    ],
+    "gainAtMostDb": 24.0,
+    "highestHz": 20000.0,
+    "lowestHz": 20.0,
+    "preampAtMostDb": 24.0,
+    "presets": [
+      {
+        "curve": {
+          "bands": [],
+          "name": "",
+          "preampDb": 0.0
+        },
+        "detail": "An uncoloured starting point.",
+        "name": "Flat"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Bass boost",
+          "preampDb": -6.0
+        },
+        "detail": "More weight and punch in the low end.",
+        "name": "Bass boost"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Bass only",
+          "preampDb": 0.0
+        },
+        "detail": "More bass. Mids, treble and output gain stay unchanged.",
+        "name": "Bass only"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -5.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": -3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Bass cut",
+          "preampDb": 0.0
+        },
+        "detail": "Less rumble, with the rest left clear.",
+        "name": "Bass cut"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Vocals",
+          "preampDb": -5.0
+        },
+        "detail": "Bring voices and lead instruments forward.",
+        "name": "Vocals"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Warm",
+          "preampDb": -5.0
+        },
+        "detail": "Fuller lows and a softer top end.",
+        "name": "Warm"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Bright",
+          "preampDb": -5.0
+        },
+        "detail": "A little more sparkle and detail.",
+        "name": "Bright"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": -3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": -4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": -5.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Treble cut",
+          "preampDb": 0.0
+        },
+        "detail": "Softer highs for harsh recordings, with the rest left clear.",
+        "name": "Treble cut"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Rock",
+          "preampDb": -5.0
+        },
+        "detail": "Punchy lows, crisp guitars and drums.",
+        "name": "Rock"
+      },
+      {
+        "curve": {
+          "bands": [
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 31.25,
+              "gainDb": 4.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 62.5,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 125.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 250.0,
+              "gainDb": 0.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 500.0,
+              "gainDb": -2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 1000.0,
+              "gainDb": -1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 2000.0,
+              "gainDb": 1.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 4000.0,
+              "gainDb": 2.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 8000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            },
+            {
+              "channels": 255,
+              "filter": "Peaking",
+              "frequencyHz": 16000.0,
+              "gainDb": 3.0,
+              "q": 1.4142135381698608
+            }
+          ],
+          "name": "Electronic",
+          "preampDb": -6.0
+        },
+        "detail": "Deep bass with a lively, open top end.",
+        "name": "Electronic"
+      }
+    ],
+    "qAtLeast": 0.10000000149011612,
+    "qAtMost": 40.0,
+    "response": [
+      -3.77,
+      -3.67,
+      -3.56,
+      -3.44,
+      -3.31,
+      -3.17,
+      -3.03,
+      -2.87,
+      -2.71,
+      -2.55,
+      -2.38,
+      -2.22,
+      -2.07,
+      -1.93,
+      -1.81,
+      -1.72,
+      -1.66,
+      -1.64,
+      -1.64,
+      -1.68,
+      -1.75,
+      -1.83,
+      -1.92,
+      -2.02,
+      -2.13,
+      -2.22,
+      -2.31,
+      -2.39,
+      -2.46,
+      -2.51,
+      -2.55,
+      -2.57,
+      -2.58,
+      -2.58,
+      -2.57,
+      -2.55,
+      -2.52,
+      -2.49,
+      -2.47,
+      -2.45,
+      -2.45,
+      -2.46,
+      -2.5,
+      -2.55,
+      -2.62,
+      -2.71,
+      -2.81,
+      -2.93,
+      -3.05,
+      -3.18,
+      -3.31,
+      -3.44,
+      -3.56,
+      -3.67,
+      -3.79,
+      -3.89,
+      -3.99,
+      -4.08,
+      -4.17,
+      -4.25,
+      -4.32,
+      -4.39,
+      -4.46,
+      -4.52,
+      -4.58,
+      -4.64,
+      -4.69,
+      -4.74,
+      -4.79,
+      -4.84,
+      -4.89,
+      -4.94,
+      -4.99,
+      -5.04,
+      -5.08,
+      -5.13,
+      -5.19,
+      -5.24,
+      -5.29,
+      -5.35,
+      -5.41,
+      -5.47,
+      -5.54,
+      -5.61,
+      -5.68,
+      -5.75,
+      -5.82,
+      -5.9,
+      -5.97,
+      -6.04,
+      -6.1,
+      -6.15,
+      -6.2,
+      -6.24,
+      -6.27,
+      -6.29,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.3,
+      -6.31,
+      -6.32,
+      -6.34,
+      -6.37,
+      -6.41,
+      -6.45,
+      -6.5,
+      -6.56,
+      -6.63,
+      -6.7,
+      -6.77,
+      -6.85,
+      -6.92,
+      -6.98,
+      -7.03,
+      -7.06,
+      -7.07,
+      -7.06,
+      -7.03,
+      -6.97,
+      -6.9,
+      -6.81,
+      -6.7,
+      -6.59,
+      -6.48,
+      -6.36,
+      -6.24,
+      -6.13,
+      -6.02,
+      -5.92,
+      -5.82,
+      -5.72,
+      -5.64,
+      -5.55,
+      -5.47,
+      -5.4,
+      -5.33,
+      -5.26,
+      -5.19,
+      -5.12,
+      -5.06,
+      -5.0,
+      -4.94,
+      -4.87,
+      -4.81,
+      -4.75,
+      -4.68,
+      -4.61,
+      -4.54,
+      -4.47,
+      -4.39,
+      -4.31,
+      -4.22,
+      -4.13,
+      -4.04,
+      -3.93,
+      -3.82,
+      -3.71,
+      -3.58,
+      -3.46,
+      -3.33,
+      -3.19,
+      -3.06,
+      -2.93,
+      -2.8,
+      -2.69,
+      -2.6,
+      -2.52,
+      -2.46,
+      -2.42,
+      -2.4,
+      -2.4,
+      -2.41,
+      -2.43,
+      -2.45,
+      -2.47,
+      -2.49,
+      -2.49,
+      -2.49,
+      -2.47,
+      -2.44,
+      -2.39,
+      -2.33,
+      -2.25,
+      -2.15,
+      -2.04,
+      -1.92,
+      -1.8,
+      -1.67,
+      -1.54,
+      -1.42,
+      -1.32,
+      -1.25,
+      -1.2,
+      -1.19,
+      -1.21,
+      -1.26,
+      -1.34,
+      -1.44,
+      -1.55,
+      -1.66,
+      -1.77,
+      -1.87,
+      -1.96,
+      -2.03,
+      -2.09,
+      -2.12,
+      -2.13,
+      -2.12,
+      -2.09,
+      -2.04,
+      -1.97,
+      -1.88,
+      -1.78,
+      -1.67,
+      -1.57,
+      -1.47,
+      -1.4,
+      -1.36,
+      -1.36,
+      -1.41,
+      -1.5,
+      -1.64,
+      -1.81,
+      -2.0,
+      -2.2,
+      -2.41,
+      -2.61,
+      -2.79,
+      -2.96,
+      -3.1,
+      -3.23,
+      -3.34,
+      -3.42,
+      -3.48,
+      -3.52,
+      -3.53,
+      -3.52,
+      -3.48,
+      -3.41,
+      -3.3,
+      -3.17,
+      -3.01,
+      -2.86,
+      -2.77,
+      -2.77,
+      -2.91,
+      -3.16,
+      -3.48,
+      -3.8,
+      -4.09,
+      -4.32,
+      -4.51,
+      -4.65
+    ],
+    "shownPreset": 8
+  },
   "failure": null,
   "favourites": 0,
   "home": {
@@ -1011,8 +2022,41 @@
       "uri": "content://resonate.lab/offline/001/03.wav"
     }
   ],
+  "listeningTest": {
+    "lengths": [
+      8,
+      16,
+      32
+    ],
+    "resampling": {
+      "aPhase": "Linear",
+      "aQuality": "High",
+      "bPhase": "Linear",
+      "bQuality": "LowLatency"
+    }
+  },
   "looped": null,
   "lyrics": null,
+  "measurementOffers": {
+    "bytesAtMost": 4194304,
+    "targets": [
+      {
+        "label": "Flat",
+        "name": "flat",
+        "recommended": false
+      },
+      {
+        "label": "Harman over-ear 2018",
+        "name": "harman-over-ear-2018",
+        "recommended": true
+      },
+      {
+        "label": "Harman in-ear 2019",
+        "name": "harman-in-ear-2019",
+        "recommended": false
+      }
+    ]
+  },
   "online": false,
   "party": null,
   "playlists": [],
@@ -1510,6 +2554,15 @@
   },
   "signalPath": null,
   "songs": 32,
+  "speakerLimits": {
+    "angleLeastDegrees": 5,
+    "angleMostDegrees": 90,
+    "angleStandardDegrees": 30,
+    "elevationLeastDegrees": -30,
+    "elevationMostDegrees": 60,
+    "yawLeastDegrees": -90,
+    "yawMostDegrees": 90
+  },
   "speed": {
     "pitchFollowsSpeed": false,
     "speed": 1.0,

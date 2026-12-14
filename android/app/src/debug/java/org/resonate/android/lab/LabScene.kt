@@ -14,11 +14,14 @@ import org.resonate.android.lyricsKey
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.Bookmark
+import org.resonate.android.nativecore.BuiltInTarget
 import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.EqualiserBand
 import org.resonate.android.nativecore.EqualiserCurve
 import org.resonate.android.nativecore.EqualiserFilter
+import org.resonate.android.nativecore.EqualiserLimits
+import org.resonate.android.nativecore.EqualiserPreset
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LibrarySearch
 import org.resonate.android.nativecore.ListenedOnDay
@@ -31,6 +34,7 @@ import org.resonate.android.nativecore.LyricReads
 import org.resonate.android.nativecore.LyricRow
 import org.resonate.android.nativecore.LyricSheet
 import org.resonate.android.nativecore.LyricTiming
+import org.resonate.android.nativecore.MeasurementOffers
 import org.resonate.android.nativecore.MixAccent
 import org.resonate.android.nativecore.MixAccents
 import org.resonate.android.nativecore.MusicPlaylist
@@ -56,11 +60,13 @@ import org.resonate.android.nativecore.SignalPath
 import org.resonate.android.nativecore.SignalRoute
 import org.resonate.android.nativecore.SignalSource
 import org.resonate.android.nativecore.SignalStage
+import org.resonate.android.nativecore.SpeakerLimits
 import org.resonate.android.nativecore.SpeedHold
 import org.resonate.android.nativecore.SuggestedList
 import org.resonate.android.nativecore.SuggestionReason
 import org.resonate.android.nativecore.SuggestionShelf
 import org.resonate.android.nativecore.SungOffer
+import org.resonate.android.nativecore.TestedSetting
 import org.resonate.android.nativecore.TextRange
 import org.resonate.android.nativecore.TogetherPerson
 import org.resonate.android.nativecore.Track
@@ -105,6 +111,16 @@ class LabHome(
     val day: LocalDate,
 )
 
+class LabEqualiser(
+    val limits: EqualiserLimits,
+    val frequencies: List<Float>,
+    val presets: List<EqualiserPreset>,
+    val shown: EqualiserPreset,
+    val response: List<Float>,
+)
+
+class LabListeningTest(val lengths: List<UInt>, val resampling: TestedSetting.Resampling)
+
 class LabScene(
     val name: String,
     val language: String,
@@ -132,6 +148,10 @@ class LabScene(
     val preferences: PlaybackPreferences,
     val failure: String?,
     val party: ListeningParty?,
+    val equaliser: LabEqualiser,
+    val measurementOffers: MeasurementOffers,
+    val speakerLimits: SpeakerLimits,
+    val listeningTest: LabListeningTest,
 ) {
     companion object {
         val NAMES =
@@ -181,6 +201,10 @@ class LabScene(
                 preferences = scene.getJSONObject("preferences").preferences(),
                 failure = scene.text("failure"),
                 party = scene.optJSONObject("party")?.party(),
+                equaliser = scene.getJSONObject("equaliser").equaliser(),
+                measurementOffers = scene.getJSONObject("measurementOffers").measurementOffers(),
+                speakerLimits = scene.getJSONObject("speakerLimits").speakerLimits(),
+                listeningTest = scene.getJSONObject("listeningTest").listeningTest(),
             )
         }
 
@@ -644,16 +668,9 @@ class LabScene(
             )
 
         private fun JSONObject.preferences(): PlaybackPreferences {
-            val curve = getJSONObject("equaliser")
-            val bands = curve.getJSONArray("bands")
             return PlaybackPreferences(
                 equaliserEnabled = getBoolean("equaliserEnabled"),
-                equaliser =
-                    EqualiserCurve(
-                        name = curve.getString("name"),
-                        preampDb = curve.getDouble("preampDb").toFloat(),
-                        bands = List(bands.length()) { bands.getJSONObject(it).band() },
-                    ),
+                equaliser = getJSONObject("equaliser").curve(),
                 replayGain = entry<GainMode>("replayGain"),
                 quality = entry<ResamplingQuality>("quality"),
                 phase = entry<ResamplingPhase>("phase"),
@@ -670,6 +687,86 @@ class LabScene(
                 shuffleSpreadsArtists = getBoolean("shuffleSpreadsArtists"),
                 shuffleSpreadsAlbums = getBoolean("shuffleSpreadsAlbums"),
                 shuffleFreshFirst = getBoolean("shuffleFreshFirst"),
+            )
+        }
+
+        private fun JSONObject.curve(): EqualiserCurve {
+            val bands = getJSONArray("bands")
+            return EqualiserCurve(
+                name = getString("name"),
+                preampDb = getDouble("preampDb").toFloat(),
+                bands = List(bands.length()) { bands.getJSONObject(it).band() },
+            )
+        }
+
+        private fun JSONObject.equaliser(): LabEqualiser {
+            val listed = getJSONArray("presets")
+            val presets =
+                List(listed.length()) {
+                    val preset = listed.getJSONObject(it)
+                    EqualiserPreset(
+                        name = preset.getString("name"),
+                        detail = preset.getString("detail"),
+                        curve = preset.getJSONObject("curve").curve(),
+                    )
+                }
+            return LabEqualiser(
+                limits =
+                    EqualiserLimits(
+                        bandsAtMost = getInt("bandsAtMost").toUInt(),
+                        lowestHz = getDouble("lowestHz").toFloat(),
+                        highestHz = getDouble("highestHz").toFloat(),
+                        gainAtMostDb = getDouble("gainAtMostDb").toFloat(),
+                        preampAtMostDb = getDouble("preampAtMostDb").toFloat(),
+                        qAtLeast = getDouble("qAtLeast").toFloat(),
+                        qAtMost = getDouble("qAtMost").toFloat(),
+                    ),
+                frequencies = getJSONArray("frequencies").doubles().map { it.toFloat() },
+                presets = presets,
+                shown = presets[getInt("shownPreset")],
+                response = getJSONArray("response").doubles().map { it.toFloat() },
+            )
+        }
+
+        private fun JSONObject.measurementOffers(): MeasurementOffers {
+            val targets = getJSONArray("targets")
+            return MeasurementOffers(
+                targets =
+                    List(targets.length()) {
+                        val target = targets.getJSONObject(it)
+                        BuiltInTarget(
+                            name = target.getString("name"),
+                            label = target.getString("label"),
+                            recommended = target.getBoolean("recommended"),
+                        )
+                    },
+                bytesAtMost = getLong("bytesAtMost").toULong(),
+            )
+        }
+
+        private fun JSONObject.speakerLimits() =
+            SpeakerLimits(
+                angleLeastDegrees = getInt("angleLeastDegrees").toUByte(),
+                angleMostDegrees = getInt("angleMostDegrees").toUByte(),
+                angleStandardDegrees = getInt("angleStandardDegrees").toUByte(),
+                elevationLeastDegrees = getInt("elevationLeastDegrees").toShort(),
+                elevationMostDegrees = getInt("elevationMostDegrees").toShort(),
+                yawLeastDegrees = getInt("yawLeastDegrees").toShort(),
+                yawMostDegrees = getInt("yawMostDegrees").toShort(),
+            )
+
+        private fun JSONObject.listeningTest(): LabListeningTest {
+            val lengths = getJSONArray("lengths")
+            val against = getJSONObject("resampling")
+            return LabListeningTest(
+                lengths = List(lengths.length()) { lengths.getInt(it).toUInt() },
+                resampling =
+                    TestedSetting.Resampling(
+                        aQuality = against.entry("aQuality"),
+                        aPhase = against.entry("aPhase"),
+                        bQuality = against.entry("bQuality"),
+                        bPhase = against.entry("bPhase"),
+                    ),
             )
         }
 

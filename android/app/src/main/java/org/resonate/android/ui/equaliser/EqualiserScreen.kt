@@ -97,25 +97,101 @@ fun roomStatus(words: Words, room: RoomView): String =
 
 fun othersStatus(others: List<OutputRoute>): String = others.joinToString(" · ") { it.name }
 
+data class EqualiserState(
+    val info: EqualiserInfo?,
+    val curve: EqualiserCurve?,
+    val enabled: Boolean?,
+    val response: List<Float>,
+    val route: OutputRoute?,
+    val bound: List<OutputRoute>,
+    val room: RoomView,
+)
+
+interface EqualiserPresses {
+    fun enableEqualiser(enabled: Boolean)
+
+    fun bindCurveToOutput(bound: Boolean)
+
+    fun holdCurve(curve: EqualiserCurve)
+
+    fun releaseCurve()
+
+    fun commitCurve(curve: EqualiserCurve)
+
+    fun choosePreset(preset: EqualiserPreset)
+
+    fun fitPreampTo(curve: EqualiserCurve)
+
+    fun resetCurve()
+}
+
+private class ModelEqualiserPresses(private val model: EqualiserViewModel) : EqualiserPresses {
+    override fun enableEqualiser(enabled: Boolean) = model.enable(enabled)
+
+    override fun bindCurveToOutput(bound: Boolean) = model.bind(bound)
+
+    override fun holdCurve(curve: EqualiserCurve) = model.hold(curve)
+
+    override fun releaseCurve() = model.release()
+
+    override fun commitCurve(curve: EqualiserCurve) = model.commit(curve)
+
+    override fun choosePreset(preset: EqualiserPreset) = model.choose(preset)
+
+    override fun fitPreampTo(curve: EqualiserCurve) = model.fitPreamp(curve)
+
+    override fun resetCurve() = model.reset()
+}
+
 @Composable
 fun EqualiserScreen() {
     val model = resonateViewModel { EqualiserViewModel(it) }
     val info by model.info.collectAsStateWithLifecycle()
     val preferences by model.preferences.collectAsStateWithLifecycle()
     val shown by model.shown.collectAsStateWithLifecycle()
+    val response by model.response.collectAsStateWithLifecycle()
+    val route by model.route.collectAsStateWithLifecycle()
+    val bound by model.boundRoutes.collectAsStateWithLifecycle()
+    val room by model.room.collectAsStateWithLifecycle()
+    val presses = remember(model) { ModelEqualiserPresses(model) }
+    EqualiserPage(
+        EqualiserState(
+            info = info,
+            curve = shown,
+            enabled = preferences?.equaliserEnabled,
+            response = response,
+            route = route,
+            bound = bound,
+            room = room,
+        ),
+        presses,
+    )
+}
+
+@Composable
+fun EqualiserPage(state: EqualiserState, presses: EqualiserPresses) {
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var resetting by rememberSaveable { mutableStateOf(false) }
     Page(
         stringResource(R.string.equaliser_title),
         actions = { MoreMenu(onReset = { resetting = true }) },
     ) { padding ->
-        val loaded = info
-        val curve = shown
-        val enabled = preferences?.equaliserEnabled
-        if (loaded == null || curve == null || enabled == null) {
+        val info = state.info
+        val curve = state.curve
+        val enabled = state.enabled
+        if (info == null || curve == null || enabled == null) {
             Loading(padding)
         } else {
-            EqualiserContent(model, loaded, curve, enabled, selected, { selected = it }, padding)
+            EqualiserContent(
+                state,
+                info,
+                curve,
+                enabled,
+                presses,
+                selected,
+                { selected = it },
+                padding,
+            )
         }
     }
     if (resetting) {
@@ -125,7 +201,7 @@ fun EqualiserScreen() {
             confirm = stringResource(R.string.equaliser_reset),
             onConfirm = {
                 selected = null
-                model.reset()
+                presses.resetCurve()
             },
             onDismiss = { resetting = false },
             icon = Icons.Rounded.RestartAlt,
@@ -159,20 +235,20 @@ private fun MoreMenu(onReset: () -> Unit) {
 
 @Composable
 private fun EqualiserContent(
-    model: EqualiserViewModel,
+    state: EqualiserState,
     info: EqualiserInfo,
     curve: EqualiserCurve,
     enabled: Boolean,
+    presses: EqualiserPresses,
     selected: Int?,
     select: (Int?) -> Unit,
     padding: PaddingValues,
 ) {
     val navigator = LocalNavigator.current
     val words = words()
-    val route by model.route.collectAsStateWithLifecycle()
-    val bound by model.boundRoutes.collectAsStateWithLifecycle()
-    val room by model.room.collectAsStateWithLifecycle()
-    val response by model.response.collectAsStateWithLifecycle()
+    val route = state.route
+    val bound = state.bound
+    val room = state.room
     val bounds = info.bounds
     val editing = editable(curve, info.frequencies)
     val chosen = chosenBand(selected, editing.bands.size)
@@ -182,7 +258,7 @@ private fun EqualiserContent(
             SwitchRow(
                 title = stringResource(R.string.equaliser_title),
                 checked = enabled,
-                onCheckedChange = model::enable,
+                onCheckedChange = presses::enableEqualiser,
                 icon = Icons.Rounded.Equalizer,
                 supporting =
                     if (enabled) {
@@ -197,7 +273,7 @@ private fun EqualiserContent(
                 SwitchRow(
                     title = stringResource(R.string.equaliser_only_for, playing.name),
                     checked = kept,
-                    onCheckedChange = model::bind,
+                    onCheckedChange = presses::bindCurveToOutput,
                     icon = Icons.Rounded.Speaker,
                     supporting =
                         stringResource(
@@ -212,13 +288,13 @@ private fun EqualiserContent(
             EqualiserCard(Modifier.padding(top = 8.dp)) {
                 EqualiserGraph(
                     curve = editing,
-                    response = response,
+                    response = state.response,
                     bounds = bounds,
                     selected = chosen,
                     onSelect = select,
-                    onEdit = model::hold,
-                    onRelease = model::release,
-                    onCommit = model::commit,
+                    onEdit = presses::holdCurve,
+                    onRelease = presses::releaseCurve,
+                    onCommit = presses::commitCurve,
                 )
             }
         }
@@ -230,7 +306,7 @@ private fun EqualiserContent(
                 onSelect = select,
                 onAdd = {
                     editing.withFreeBand(bounds)?.let {
-                        model.commit(it)
+                        presses.commitCurve(it)
                         select(it.bands.lastIndex)
                     }
                 },
@@ -242,10 +318,10 @@ private fun EqualiserContent(
                     band = editing.bands[chosen],
                     index = chosen,
                     bounds = bounds,
-                    onChange = { model.commit(editing.withBand(chosen, it)) },
+                    onChange = { presses.commitCurve(editing.withBand(chosen, it)) },
                     onRemove = {
                         select(chosenAfterRemoving(chosen, editing.bands.size))
-                        model.commit(editing.withoutBand(chosen))
+                        presses.commitCurve(editing.withoutBand(chosen))
                     },
                 )
             }
@@ -257,11 +333,11 @@ private fun EqualiserContent(
                     measure = preampMeasure(words, bounds),
                     value = curve.preampDb,
                     description = stringResource(R.string.equaliser_preamp),
-                    onCommit = { model.commit(curve.withPreamp(it, bounds)) },
+                    onCommit = { presses.commitCurve(curve.withPreamp(it, bounds)) },
                     tag = "preamp",
                     action = {
                         FilledTonalButton(
-                            onClick = { model.fitPreamp(curve) },
+                            onClick = { presses.fitPreampTo(curve) },
                             enabled = curve.bands.isNotEmpty(),
                             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                             modifier = Modifier.padding(start = 8.dp).testTag("fit-preamp"),
@@ -280,7 +356,7 @@ private fun EqualiserContent(
             Note(stringResource(R.string.equaliser_fit_note))
         }
         item(key = "presets") {
-            Presets(info.presets, shownPreset(info.presets, curve), model::choose)
+            Presets(info.presets, shownPreset(info.presets, curve), presses::choosePreset)
         }
         item(key = "corrections") {
             SectionHeader(stringResource(R.string.equaliser_corrections))

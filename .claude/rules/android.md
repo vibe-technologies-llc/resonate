@@ -2270,6 +2270,13 @@ root, which holds the search typed into it; `AppearanceScreen`, `PlaybackScreen`
 `ModelProcessingPresses` and `ModelOutputPresses` for `AppearancePage` (an `Appearance`),
 `PlaybackPage` and `ProcessingPage` (the `PlaybackPreferences`, none while they are read) and
 `OutputPage` (an `OutputState`), and `OutputScreen` follows the device list while it is up.
+The equaliser and its pages split alike: `EqualiserScreen` draws `EqualiserPage` (an
+`EqualiserState` and `EqualiserPresses`), `HeadphoneCorrectionScreen` `HeadphoneCorrectionPage` (a
+`CorrectionState`), `OutputCurvesScreen` `OutputCurvesPage` (an `OutputCurvesState`),
+`ListeningTestScreen` `ListeningTestPage` (a `ListeningPageState`), `MeasurementScreen`
+`MeasurementPage` (the view model's `MeasurementView`) and `RoomCorrectionScreen`
+`RoomCorrectionPage` (a `RoomCorrectionPageState`), each plain page making no native call while it
+composes.
 `HomeScreen` builds `HomeState` and `ModelHomePresses` (`HomePresses`) for `HomePage`; the state
 carries the greeting's hour, the glance's day and its time zone, so a stage fixes all three.
 `SearchScreen` builds `SearchState` and `ModelSearchPresses` (`SearchPresses`) for `SearchPage`,
@@ -2295,11 +2302,17 @@ schemes inline and draws under `ResonateTheme` with the mauve accent, light or d
 `NowPlayingOnStage`, `MiniPlayerOnStage`, `HomeOnStage`, `SearchOnStage`, `LibraryOnStage`,
 `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage`, `AlbumOnStage`, `ArtistOnStage`,
 `PlaylistOnStage`, `SettingsOnStage`, `AppearanceOnStage`, `PlaybackOnStage`, `ProcessingOnStage`,
-`OutputOnStage`, `QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`,
-`SignalPathOnStage`, `PartyOnStage`, `BannersOnStage` (the shell on the Library's songs under its
-banners and mini-player) and `Unpressed` (every press ignored). The settings stages draw the scene's
+`OutputOnStage`, `EqualiserOnStage`, `HeadphoneCorrectionOnStage`, `OutputCurvesOnStage`,
+`ListeningTestOnStage`, `ListeningRunOnStage`, `MeasurementOnStage`, `RoomCorrectionOnStage`,
+`QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage`, `PartyOnStage`,
+`BannersOnStage` (the shell on the Library's songs under its banners and mini-player) and
+`Unpressed` (every press ignored). The settings stages draw the scene's
 `PlaybackPreferences` and, since a JVM test has no `AudioManager` devices, made-up outputs of their
-own and a fixed version, so a release changes no reference. A sheet is staged as its content at full
+own and a fixed version, so a release changes no reference. The equaliser's stages draw what the
+scene exported of the boundary (`LabScene.equaliser`, `measurementOffers`, `speakerLimits`,
+`listeningTest`) and make up what only a phone or a listener holds: the kept outputs, the AutoEq
+results (none while the scene is offline), a room response, a calibration file and a test's
+standing. A sheet is staged as its content at full
 size under a drag handle, never through a live `ModalBottomSheet`, so no animation decides a shot;
 the zones stage lists the settings stages' USB output.
 `ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
@@ -2327,6 +2340,9 @@ a scene with a query.
 then scrolls to the songs for a second reference. `SettingsScenesTest`, `AppearanceScenesTest`,
 `PlaybackScenesTest`, `ProcessingScenesTest` and `OutputScenesTest` draw `hebrew-rtl` and
 `offline`, each page at its top and again scrolled to its end (`-end` in the reference's name).
+`EqualiserScenesTest`, `HeadphoneCorrectionScenesTest` and `RoomCorrectionScenesTest` do the same;
+`OutputCurvesScenesTest`, `ListeningTestScenesTest`, `ListeningRunScenesTest` (a test under way)
+and `MeasurementScenesTest` draw each page once.
 `QueueScenesTest` draws `empty`, `playing-with-lyrics`, `hebrew-rtl` and `long-titles`;
 `ZonesScenesTest` the last three; `SpeedScenesTest` `playing-with-lyrics` and `hebrew-rtl`;
 `MarksScenesTest` those two with `empty`, `offline` and `long-titles`; `SignalPathScenesTest` those

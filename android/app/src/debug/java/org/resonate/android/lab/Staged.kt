@@ -37,13 +37,18 @@ import kotlin.coroutines.EmptyCoroutineContext
 import org.resonate.android.Accent
 import org.resonate.android.Appearance
 import org.resonate.android.AudioOutput
+import org.resonate.android.OutputRoute
+import org.resonate.android.RoomView
 import org.resonate.android.ThemeMode
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.AutoEqDevice
 import org.resonate.android.nativecore.Bookmark
 import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CollectionOrder
 import org.resonate.android.nativecore.CrossfeedLevel
+import org.resonate.android.nativecore.EqualiserCurve
+import org.resonate.android.nativecore.EqualiserPreset
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.LoopNudge
@@ -60,11 +65,17 @@ import org.resonate.android.nativecore.PartyReactionKind
 import org.resonate.android.nativecore.ReleaseNotHeld
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
+import org.resonate.android.nativecore.RoomCorrection
 import org.resonate.android.nativecore.SavedSearch
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.ShuffleStyle
 import org.resonate.android.nativecore.SuggestedList
 import org.resonate.android.nativecore.SyncedDevice
+import org.resonate.android.nativecore.TestArm
+import org.resonate.android.nativecore.TestHear
+import org.resonate.android.nativecore.TestLevels
+import org.resonate.android.nativecore.TestStanding
+import org.resonate.android.nativecore.TestedSetting
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.TrackFilter
 import org.resonate.android.nativecore.TrackOrder
@@ -83,6 +94,30 @@ import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.SelectionRemoval
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.rememberSelection
+import org.resonate.android.ui.equaliser.Calibration
+import org.resonate.android.ui.equaliser.CorrectionPresses
+import org.resonate.android.ui.equaliser.CorrectionState
+import org.resonate.android.ui.equaliser.CurrentCurve
+import org.resonate.android.ui.equaliser.EqualiserBounds
+import org.resonate.android.ui.equaliser.EqualiserInfo
+import org.resonate.android.ui.equaliser.EqualiserPage
+import org.resonate.android.ui.equaliser.EqualiserPresses
+import org.resonate.android.ui.equaliser.EqualiserState
+import org.resonate.android.ui.equaliser.HeadphoneCorrectionPage
+import org.resonate.android.ui.equaliser.ListeningPageState
+import org.resonate.android.ui.equaliser.ListeningPresses
+import org.resonate.android.ui.equaliser.ListeningTestPage
+import org.resonate.android.ui.equaliser.MeasurementPage
+import org.resonate.android.ui.equaliser.MeasurementPresses
+import org.resonate.android.ui.equaliser.MeasurementView
+import org.resonate.android.ui.equaliser.OutputCurvesPage
+import org.resonate.android.ui.equaliser.OutputCurvesPresses
+import org.resonate.android.ui.equaliser.OutputCurvesState
+import org.resonate.android.ui.equaliser.RoomCorrectionPage
+import org.resonate.android.ui.equaliser.RoomCorrectionPageState
+import org.resonate.android.ui.equaliser.RoomCorrectionPresses
+import org.resonate.android.ui.equaliser.RunningTest
+import org.resonate.android.ui.equaliser.Testing
 import org.resonate.android.ui.home.HomePage
 import org.resonate.android.ui.home.HomePresses
 import org.resonate.android.ui.home.HomeState
@@ -348,6 +383,27 @@ val BANNER_SCENES = listOf("errors", "offline")
 val PARTY_SCENES = listOf("party-guest", "empty")
 
 private const val STAGED_VERSION = "1.0.0"
+private const val STAGED_ROOM_RESPONSE = "Living room.wav"
+private const val STAGED_CALIBRATION = "Desk microphone.txt"
+private const val STAGED_HEADPHONE_SEARCH = "Aurora"
+
+private val stagedMeasuredHeadphones =
+    listOf("Aurora 600", "Aurora 660 S", "Aurora Open").map {
+        AutoEqDevice(id = it, name = "$it — Lab Measurer")
+    }
+
+private val stagedStanding =
+    TestStanding(
+        planned = 16u,
+        answered = 5u,
+        right = 4u,
+        finished = false,
+        chancePercent = 18.75,
+        significant = false,
+        verdicts = listOf(true, true, false, true, true),
+        levels = TestLevels.Alike,
+        heard = TestArm.A,
+    )
 
 @Composable
 fun SettingsOnStage(scene: LabScene) =
@@ -398,6 +454,99 @@ fun OutputOnStage(scene: LabScene) {
         Unpressed,
     )
 }
+
+@Composable
+fun EqualiserOnStage(scene: LabScene) {
+    val dac = requireNotNull(stagedDac().route)
+    val headphones = requireNotNull(stagedHeadphones().route)
+    val equaliser = scene.equaliser
+    EqualiserPage(
+        EqualiserState(
+            info =
+                EqualiserInfo(
+                    EqualiserBounds.of(equaliser.limits),
+                    equaliser.frequencies,
+                    equaliser.presets,
+                ),
+            curve = equaliser.shown.curve,
+            enabled = true,
+            response = equaliser.response,
+            route = dac,
+            bound = listOf(dac, headphones),
+            room = stagedRoom(scene),
+        ),
+        Unpressed,
+    )
+}
+
+@Composable
+fun HeadphoneCorrectionOnStage(scene: LabScene) =
+    HeadphoneCorrectionPage(
+        CorrectionState(
+            query = if (scene.online) STAGED_HEADPHONE_SEARCH else "",
+            results = if (scene.online) stagedMeasuredHeadphones else emptyList(),
+            busy = false,
+            online = scene.online,
+            searched = scene.online,
+            current = CurrentCurve(scene.equaliser.shown.curve.name, enabled = true),
+            profileName = "",
+            profileText = "",
+        ),
+        Unpressed,
+    )
+
+@Composable
+fun OutputCurvesOnStage() {
+    val dac = requireNotNull(stagedDac().route)
+    val others = listOf(stagedHeadphones(), stagedSpeaker()).map { requireNotNull(it.route) }
+    OutputCurvesPage(OutputCurvesState(route = dac, bound = listOf(dac) + others), Unpressed)
+}
+
+@Composable
+fun ListeningTestOnStage(scene: LabScene) = ListeningOnStage(scene, run = null)
+
+@Composable
+fun ListeningRunOnStage(scene: LabScene) =
+    ListeningOnStage(scene, run = RunningTest(stagedStanding, Testing.Resampling))
+
+@Composable
+private fun ListeningOnStage(scene: LabScene, run: RunningTest?) =
+    ListeningTestPage(
+        ListeningPageState(
+            lengths = scene.listeningTest.lengths,
+            run = run,
+            beginning = false,
+            testing = Testing.Resampling,
+            against = scene.listeningTest.resampling,
+        ),
+        Unpressed,
+    )
+
+@Composable
+fun MeasurementOnStage(scene: LabScene) =
+    MeasurementPage(
+        MeasurementView.of(scene.measurementOffers)
+            .calibratedBy(Calibration(STAGED_CALIBRATION, ByteArray(0))),
+        Unpressed,
+    )
+
+@Composable
+fun RoomCorrectionOnStage(scene: LabScene) =
+    RoomCorrectionPage(
+        RoomCorrectionPageState(stagedRoom(scene), scene.speakerLimits),
+        Unpressed,
+    )
+
+private fun stagedRoom(scene: LabScene) =
+    RoomView(
+        on = true,
+        name = STAGED_ROOM_RESPONSE,
+        kept = RoomCorrection(channels = 2u, rate = 48_000u, lengthMs = 400uL),
+        reading = false,
+        angle = scene.speakerLimits.angleStandardDegrees.toInt(),
+        elevation = 0,
+        yaw = 0,
+    )
 
 @Composable
 private fun stagedAppearance() =
@@ -632,7 +781,13 @@ object Unpressed :
     HomePresses,
     SearchPresses,
     BannersPresses,
-    PartyPresses {
+    PartyPresses,
+    EqualiserPresses,
+    CorrectionPresses,
+    OutputCurvesPresses,
+    ListeningPresses,
+    MeasurementPresses,
+    RoomCorrectionPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -1006,4 +1161,80 @@ object Unpressed :
     override fun playPartyRequestNext(request: ByteArray) {}
 
     override fun leaveTheParty() {}
+
+    override fun enableEqualiser(enabled: Boolean) {}
+
+    override fun bindCurveToOutput(bound: Boolean) {}
+
+    override fun holdCurve(curve: EqualiserCurve) {}
+
+    override fun releaseCurve() {}
+
+    override fun commitCurve(curve: EqualiserCurve) {}
+
+    override fun choosePreset(preset: EqualiserPreset) {}
+
+    override fun fitPreampTo(curve: EqualiserCurve) {}
+
+    override fun resetCurve() {}
+
+    override fun typeCorrectionSearch(text: String) {}
+
+    override fun submitCorrectionSearch() {}
+
+    override fun applyCorrection(device: AutoEqDevice) {}
+
+    override fun nameProfile(name: String) {}
+
+    override fun typeProfile(text: String) {}
+
+    override fun importTypedProfile() {}
+
+    override fun forgetCurveFor(route: OutputRoute) {}
+
+    override fun chooseTested(tested: Testing) {}
+
+    override fun chooseAgainst(setting: TestedSetting) {}
+
+    override fun beginListening(trials: UInt) {}
+
+    override fun hearArm(hear: TestHear) {}
+
+    override fun sayArm(arm: TestArm) {}
+
+    override fun endListening() {}
+
+    override fun aimAtTarget(name: String) {}
+
+    override fun pickTargetFile() {}
+
+    override fun pickMeasurementFile() {}
+
+    override fun pickCalibrationFile() {}
+
+    override fun forgetCalibrationFile() {}
+
+    override fun startMeasuring() {}
+
+    override fun stopMeasuring() {}
+
+    override fun openMicrophoneSettings() {}
+
+    override fun turnRoomCorrection(on: Boolean) {}
+
+    override fun chooseRoomResponse() {}
+
+    override fun pickLeftResponse() {}
+
+    override fun pickRightResponse() {}
+
+    override fun cancelResponsePair() {}
+
+    override fun forgetRoomResponse() {}
+
+    override fun speakerAngle(degrees: Int) {}
+
+    override fun speakerElevation(degrees: Int) {}
+
+    override fun headYaw(degrees: Int) {}
 }
