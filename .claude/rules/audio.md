@@ -2190,6 +2190,15 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `equaliser_changes_asked_for_faster_than_the_graph_reaches_them_end_on_the_last`), or a row's
   announcement (`a_run_of_rows_each_shorter_than_the_ring_plays_on_without_a_gap_each_announced_as_the_graph_reaches_it`
   stops pulling at each boundary it has passed until that row is announced).
+- **A seam found on a ramp is a fall the dither cannot make.** `seams_crossed` reads a downward
+  crossing of the loop's middle as a seam only where it falls by more than
+  `DITHER_STEPS_THE_RAMP_BACK_BY_AT_MOST` (8 frames of the ramp in one frame): at half the speed a
+  frame of the 24-bit ramp rises 8 steps, and the noise-shaped dither moves a sample by up to about
+  40, so about one frame in twenty steps back, and where one did so astride the middle as the
+  passage rose through it the pass read split in two
+  (`a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam`,
+  about one run in a hundred, always at the ramp's own crossing, never a frame lost). The seam's
+  blend falls about 45 frames of the ramp a frame.
 - **A listening test's switches are anchored on frames fixed in the music, not on a count of
   pulls or a pause.** The audition's own rebind fades the old stream out and opens another after a
   gap the engine's scheduling sets, so the restoration, resampler and dither tests

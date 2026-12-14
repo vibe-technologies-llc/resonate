@@ -16124,6 +16124,7 @@ const PASSES_HEARD: usize = 4;
 const SEAMS_MEASURED: usize = 3;
 const RAMP_RISES_A_FRAME: i32 = 16;
 const RAMP_CENTRED_ON: i32 = LONGER as i32 / 2;
+const DITHER_STEPS_THE_RAMP_BACK_BY_AT_MOST: f64 = 8.0;
 
 fn quiet_ramp(frames: usize) -> Vec<u8> {
     let mut data = Vec::with_capacity(frames * usize::from(CHANNELS) * 3);
@@ -16176,7 +16177,10 @@ fn seams_crossed(played: &[u8], frames: usize) -> Vec<f64> {
         ) else {
             break;
         };
-        if before >= middle && after < middle {
+
+        let falls_as_a_seam = before - after > DITHER_STEPS_THE_RAMP_BACK_BY_AT_MOST;
+
+        if before >= middle && after < middle && falls_as_a_seam {
             crossed.push(frame as f64 - 1.0 + (before - middle) / (before - after));
         }
     }
