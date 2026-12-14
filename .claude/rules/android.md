@@ -1832,6 +1832,8 @@ document the catalog does not hold, publishing one it does, since an indexed son
 `unfinished-sync-landing` is settled the same way (`DownloadPlanTest`). *Remember this folder* in the chooser keeps a folder
 (`download-folder`), after which a download goes straight there; **Saved for later** offers *Download N missing
 songs* and *Download saved songs automatically* (on unless switched off, `download-wants-automatically`).
+A saved song row measures the duration beside the options button before laying out the artist and
+album, which share one ellipsized line.
 Automatic asking runs only while the Activity is visible, online is on and the network unmetered,
 a provider is set up and the remembered folder is readable and writable: it waits for
 `next_wanted_due` (30 s at least, 30 min at most), asks `poll_wanted_due`, and enqueues what is not already

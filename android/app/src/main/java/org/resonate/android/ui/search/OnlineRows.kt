@@ -3,6 +3,7 @@ package org.resonate.android.ui.search
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,11 +54,11 @@ import org.resonate.android.ui.components.SuppliedText
 
 class SongAction(val icon: ImageVector, @StringRes val label: Int, val run: () -> Unit)
 
-fun songLine(song: SearchSong, withAlbum: Boolean = true): String =
+fun songLine(song: SearchSong, withAlbum: Boolean = true, withDuration: Boolean = true): String =
     listOfNotNull(
             song.artist.takeIf { it.isNotBlank() },
             song.album.takeIf { withAlbum && it.isNotBlank() },
-            song.durationMs?.let { clock(it) },
+            song.durationMs?.takeIf { withDuration }?.let { clock(it) },
         )
         .let(Bidi::joined)
 
@@ -138,17 +139,36 @@ fun OnlineSongRow(
         },
         supportingContent = {
             Column {
-                SuppliedText(songLine(song, withAlbum = number == null), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SuppliedText(
+                    songLine(song, withAlbum = number == null, withDuration = !saved),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (held) HeldLabel()
             }
         },
         trailingContent = {
-            IconButton(onClick = onClick) {
-                Icon(
-                    Icons.Rounded.MoreVert,
-                    contentDescription =
-                        stringResource(R.string.search_more_options_for, song.title),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (saved) {
+                    song.durationMs?.let {
+                        Text(
+                            clock(it),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            softWrap = false,
+                        )
+                    }
+                }
+                IconButton(onClick = onClick) {
+                    Icon(
+                        Icons.Rounded.MoreVert,
+                        contentDescription =
+                            stringResource(R.string.search_more_options_for, song.title),
+                    )
+                }
             }
         },
     ) {

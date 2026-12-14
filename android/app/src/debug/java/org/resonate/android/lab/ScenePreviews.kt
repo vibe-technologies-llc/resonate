@@ -38,6 +38,10 @@ class BannerSceneNames : PreviewParameterProvider<String> {
     override val values = BANNER_SCENES.asSequence()
 }
 
+class WantedSceneNames : PreviewParameterProvider<String> {
+    override val values = WANTED_SCENES.asSequence()
+}
+
 class PartySceneNames : PreviewParameterProvider<String> {
     override val values = PARTY_SCENES.asSequence()
 }
@@ -325,7 +329,7 @@ private fun SuggestionsPreview(@PreviewParameter(SettingsSceneNames::class) scen
 @Preview(widthDp = 360, heightDp = 760)
 @Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
 @Composable
-private fun WantedPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+private fun WantedPreview(@PreviewParameter(WantedSceneNames::class) scene: String) {
     OnStage(scene) { WantedOnStage(it) }
 }
 

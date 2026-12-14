@@ -456,6 +456,8 @@ val COLLECTION_PAGE_SCENES = listOf("hebrew-rtl", "long-titles", "huge-library")
 
 val SETTINGS_SCENES = listOf("hebrew-rtl", "offline")
 
+val WANTED_SCENES = SETTINGS_SCENES + "long-titles"
+
 val BANNER_SCENES = listOf("errors", "offline")
 
 val PARTY_SCENES = listOf("party-guest", "empty")

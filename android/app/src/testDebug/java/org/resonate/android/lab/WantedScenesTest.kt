@@ -28,6 +28,6 @@ class WantedScenesTest(private val scene: String, private val shade: Shade) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
-        fun shots() = shotsOf(SETTINGS_SCENES)
+        fun shots() = shotsOf(WANTED_SCENES)
     }
 }

@@ -51,8 +51,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Window
 
 ## Android
-- [S · 0.22.1] A *Saved for later* row whose artist and album fill its one line cuts the song's
-  length mid-figure (*2:…*)
 - [S · 0.22.1] Search completions with long names extend past the phone's edge and show no
   ellipsis. Searching for “Mira” in `long-titles` cuts off the artist credit at 360 dp
   (`LibraryResults.kt`'s completion chip).
