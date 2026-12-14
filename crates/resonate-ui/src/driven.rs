@@ -10770,9 +10770,9 @@ mod tests {
 
         assert!(!wake(&mut driven).on);
 
+        scrolled_to(&mut driven, "bluetooth-wake-track");
         driven.click("bluetooth-wake-track");
         driven.until(|root, cx| root.player.read(cx).output_settings().bluetooth.on);
-        driven.scroll("settings", 600.0);
 
         for (index, millis) in [250, 500, 750, 1_000, 1_500].into_iter().enumerate() {
             pressed_until(&mut driven, "bluetooth-lead", index, |settings| {
@@ -10791,7 +10791,6 @@ mod tests {
         );
         assert_eq!(wake(&mut driven).lead, Duration::from_millis(1_500));
 
-        driven.scroll("settings", -600.0);
         driven.click("bluetooth-wake-track");
         driven.until(|root, cx| !root.player.read(cx).output_settings().bluetooth.on);
     }
