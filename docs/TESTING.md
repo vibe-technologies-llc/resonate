@@ -90,6 +90,11 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   manifest's own permissions have never been in the path
 
 ## Mobile catalog
+- [S · 0.22.1] `lab::tests::the_scenes_exported_for_the_android_previews_are_what_the_scenes_load_to`
+  fails now and then in a loaded whole-workspace run (5.7 to 8 s in, so a differing export rather
+  than its 20 s limit; three of three loaded runs of seven crates on 2026-12-14) and passes alone
+  and in loaded runs of `resonate-mobile` with the engine: which paths its stale-exports message
+  names, and what differs from the committed JSON, have not been caught
 - [S · 0.22.1] The look for new releases is proved on iOS by the host alone (`NewReleasesTests`):
   neither the *New releases* shelf on Home nor the notice a release raises has been seen on an iPhone
 - [S · 0.22.1] Wrapped recalled in December is proved on the iPhone by the host alone
