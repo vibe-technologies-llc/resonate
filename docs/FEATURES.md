@@ -196,15 +196,19 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   response carries whatever the curve
 - [M] *Fit the preamp*'s bound prices the response beyond the near window (the reverberant tail past
   0.2 s) at its steady gain, and no adversarial song has been tried against it (`eq.md`)
+- [S] The encoder's declared lowpass is known for LAME, ffmpeg's AAC from Lavf 57.25 to 63.21 and
+  libvorbis in stereo at 40 to 50 kHz alone (`resonate_core::Encoder`, `audio.md`): FAAC, a later
+  ffmpeg, Apple's AAC and Opus declare none, so a master's lowpass under them is still read as a wall;
+  each wants its ladder read from its source
+- [M] A LAME or Vorbis hole longer than lossy restoration's 1,024-frame window is filled only in its
+  last held slices once its band is heard again: the return check cost 6 to 12 points of holes
+  filled on those encoders (`audio.md`), which more lookahead or another cue would win back
 - [S · blocked: hardware] The phones' *Measure* (a sweep through an `AudioTrack` or an `AVAudioPlayerNode` of its
   own beside the engine, recorded by the microphone and fitted by `fit_recorded_sweep`; `eq.md`) is
   proved on the host against a known filter, and its Kotlin on the JVM, but not heard through a real
   phone's speaker and microphone: the iOS path is built and not run, the Android path was run end to end on an
   emulator, whose virtual microphone proves the path and says nothing of the sound, and neither phone corrects its own microphone or speaker
   except by a calibration file the listener has
-- [M] A LAME or Vorbis hole longer than lossy restoration's 1,024-frame window is filled only in its
-  last held slices once its band is heard again: the return check cost 6 to 12 points of holes
-  filled on those encoders (`audio.md`), which more lookahead or another cue would win back
 - [M · blocked: encoders] Lossy restoration's thresholds are measured on real music from LAME,
   ffmpeg's AAC, FAAC and libvorbis (`dsp-lab/restoration_corpus.py`, `audio.md`), not on Fraunhofer,
   Apple, Nero or libfdk encodes: none of those encoders is installed here
