@@ -62,7 +62,6 @@ import org.resonate.android.Words
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.MusicPlaylist
-import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.components.ArtistPortrait
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.PlayShuffleButtons
@@ -458,17 +457,18 @@ fun <T> LoadedContent(
 }
 
 @Composable
-fun Welcome(modifier: Modifier = Modifier) {
+fun Welcome(onAddFolder: () -> Unit, onUseDownloads: () -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         WelcomeWords(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
+            onAddFolder,
+            onUseDownloads,
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
         )
     }
 }
 
 @Composable
-fun WelcomeWords(modifier: Modifier = Modifier) {
-    val host = LocalResonate.current.host
+fun WelcomeWords(onAddFolder: () -> Unit, onUseDownloads: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -492,7 +492,7 @@ fun WelcomeWords(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(24.dp))
         Button(
-            onClick = host::chooseFolder,
+            onClick = onAddFolder,
             modifier = Modifier.widthIn(min = WELCOME_BUTTON_WIDTH).testTag("add-folder"),
         ) {
             Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(ButtonDefaults.IconSize))
@@ -501,7 +501,7 @@ fun WelcomeWords(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
-            onClick = host::useDownloads,
+            onClick = onUseDownloads,
             modifier = Modifier.widthIn(min = WELCOME_BUTTON_WIDTH).testTag("use-downloads"),
         ) {
             Icon(Icons.Rounded.Download, null, Modifier.size(ButtonDefaults.IconSize))

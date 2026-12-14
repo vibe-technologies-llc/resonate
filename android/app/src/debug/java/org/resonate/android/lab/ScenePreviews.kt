@@ -1,0 +1,35 @@
+package org.resonate.android.lab
+
+import android.content.res.Configuration.UI_MODE_NIGHT_YES
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+
+class LabSceneNames : PreviewParameterProvider<String> {
+    override val values = LabScene.NAMES.asSequence()
+}
+
+@Composable
+private fun OnStage(name: String, screen: @Composable (LabScene) -> Unit) {
+    val context = LocalContext.current
+    val scene = remember(context, name) { LabScene.read(context, name) }
+    Staged(scene, isSystemInDarkTheme()) { screen(scene) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun NowPlayingPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { NowPlayingOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun LibraryPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { LibraryOnStage(it) }
+}

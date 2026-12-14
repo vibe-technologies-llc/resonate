@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,17 +43,60 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.R
+import org.resonate.android.nativecore.Track
+import org.resonate.android.nativecore.TrackFilter
 import org.resonate.android.nativecore.TrackOrder
 import org.resonate.android.nativecore.defaultTrackFilter
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.EmptyState
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.PlayShuffleButtons
 import org.resonate.android.ui.components.Selection
+import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.length
 import org.resonate.android.words
+
+interface SongsPresses {
+    fun play(songs: List<Track>, index: Int)
+
+    fun playInOrder(songs: List<Track>)
+
+    fun playShuffled(songs: List<Track>)
+
+    fun options(track: Track)
+
+    fun refine(change: (TrackFilter) -> TrackFilter)
+
+    fun clearFilter()
+
+    fun filters()
+}
+
+private class ModelSongsPresses(
+    private val model: LibraryViewModel,
+    private val resonate: Resonate,
+    private val sheets: Sheets,
+    private val filtering: MutableState<Boolean>,
+) : SongsPresses {
+    override fun play(songs: List<Track>, index: Int) = resonate.playback.play(songs, index)
+
+    override fun playInOrder(songs: List<Track>) = resonate.playInOrder(songs)
+
+    override fun playShuffled(songs: List<Track>) = resonate.playShuffled(songs)
+
+    override fun options(track: Track) = sheets.song(track)
+
+    override fun refine(change: (TrackFilter) -> TrackFilter) = model.change(change)
+
+    override fun clearFilter() = model.clearFilter()
+
+    override fun filters() {
+        filtering.value = true
+    }
+}
 
 @Composable
 fun SongsTab(model: LibraryViewModel, padding: PaddingValues, selection: Selection<ULong>) {
@@ -63,7 +107,24 @@ fun SongsTab(model: LibraryViewModel, padding: PaddingValues, selection: Selecti
     val playing by model.playing.collectAsStateWithLifecycle()
     val defaultFilter = remember { defaultTrackFilter() }
     val filter = chosen ?: defaultFilter
-    var filtering by rememberSaveable { mutableStateOf(false) }
+    val filtering = rememberSaveable { mutableStateOf(false) }
+    val presses =
+        remember(model, resonate, sheets) { ModelSongsPresses(model, resonate, sheets, filtering) }
+    SongsShelf(songs, filter, playing, padding, selection, presses)
+    if (filtering.value) {
+        FilterSheet(model, filter, onDismiss = { filtering.value = false })
+    }
+}
+
+@Composable
+fun SongsShelf(
+    songs: List<Track>,
+    filter: TrackFilter,
+    playing: ULong?,
+    padding: PaddingValues,
+    selection: Selection<ULong>,
+    presses: SongsPresses,
+) {
     val list = rememberLazyListState()
     val words = words()
     val totalLength =
@@ -79,8 +140,8 @@ fun SongsTab(model: LibraryViewModel, padding: PaddingValues, selection: Selecti
             if (songs.isNotEmpty()) {
                 item("play") {
                     PlayShuffleButtons(
-                        onPlay = { resonate.playInOrder(songs) },
-                        onShuffle = { resonate.playShuffled(songs) },
+                        onPlay = { presses.playInOrder(songs) },
+                        onShuffle = { presses.playShuffled(songs) },
                         modifier = Modifier.padding(top = 12.dp),
                     )
                 }
@@ -90,11 +151,11 @@ fun SongsTab(model: LibraryViewModel, padding: PaddingValues, selection: Selecti
                     title = pluralStringResource(R.plurals.count_songs, songs.size, songs.size),
                     detail = totalLength,
                     filter = filter,
-                    onOrder = { order -> model.change { it.copy(order = order) } },
-                    onDescending = { descending -> model.change { it.copy(descending = descending) } },
-                    onFilters = { filtering = true },
-                    onRemove = { part -> model.change { it.without(part) } },
-                    onClear = model::clearFilter,
+                    onOrder = { order -> presses.refine { it.copy(order = order) } },
+                    onDescending = { descending -> presses.refine { it.copy(descending = descending) } },
+                    onFilters = presses::filters,
+                    onRemove = { part -> presses.refine { it.without(part) } },
+                    onClear = presses::clearFilter,
                 )
             }
             if (songs.isEmpty()) {
@@ -105,24 +166,21 @@ fun SongsTab(model: LibraryViewModel, padding: PaddingValues, selection: Selecti
                         modifier = Modifier.padding(top = 24.dp),
                         detail = stringResource(R.string.library_loosen_filters),
                         action = stringResource(R.string.library_clear_filters),
-                        onAction = model::clearFilter,
+                        onAction = presses::clearFilter,
                     )
                 }
             }
             itemsIndexed(songs, key = { _, track -> track.id.toString() }) { index, track ->
                 TrackRow(
                     track,
-                    onClick = { resonate.playback.play(songs, index) },
+                    onClick = { presses.play(songs, index) },
                     playing = track.id == playing,
-                    onMore = { sheets.song(track) },
+                    onMore = { presses.options(track) },
                     selection = selection.row(track.id),
                 )
             }
         }
         FastScroller(list, songs.size, Modifier.align(Alignment.TopEnd).padding(padding))
-    }
-    if (filtering) {
-        FilterSheet(model, filter, onDismiss = { filtering = false })
     }
 }
 
@@ -130,7 +188,7 @@ fun SongsTab(model: LibraryViewModel, padding: PaddingValues, selection: Selecti
 private fun FilterChips(
     title: String,
     detail: String?,
-    filter: org.resonate.android.nativecore.TrackFilter,
+    filter: TrackFilter,
     onOrder: (TrackOrder) -> Unit,
     onDescending: (Boolean) -> Unit,
     onFilters: () -> Unit,

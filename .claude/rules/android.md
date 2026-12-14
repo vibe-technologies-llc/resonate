@@ -2196,7 +2196,8 @@ screens they drive.
 
 From the repository root, `android/gradlew -p android :app:assembleDebug :app:lintDebug` builds
 both native ABIs and checks Kotlin and the manifest, and `:app:testDebugUnitTest` runs the plain
-JVM tests (`android/app/src/test`: queue edit arithmetic, queue read pacing, the loves sentence, the settings search, the search words, the lyric lines, the accents, the organising of a tree against a fake one, the welcome tour's first-launch decision and its steps).
+JVM tests (`android/app/src/test`: queue edit arithmetic, queue read pacing, the loves sentence, the settings search, the search words, the lyric lines, the accents, the organising of a tree against a fake one, the welcome tour's first-launch decision and its steps) and the screenshot tests of
+`android/app/src/testDebug` (*Previews and screenshots*, below).
 `python3 android/check-native.py --sdk "$ANDROID_HOME"` checks ELF/APK alignment and runs
 clippy for both native targets. With an emulator or device connected,
 `android/gradlew -p android :app:connectedDebugAndroidTest` exercises native loading, document
@@ -2222,6 +2223,51 @@ pauses), so a test that builds its own adapter stops the service first
 (`PlaybackLifecycleTest.stopTheService`). `android/print-failures.py` prints every failing
 instrumented test with its trace from `androidTest-results`; CI runs it after each emulator step so
 a failure reads in the log without the uploaded report.
+
+## Previews and screenshots
+
+**A screen drawn on the JVM takes plain Kotlin state, never the boundary**, since a JVM test cannot
+load the native library. Such a screen is two composables: the wired one collects the view model
+and `LocalResonate` into a state class and implements an interface of presses over them, and the
+plain one draws from those alone. `NowPlaying` builds `NowPlayingState` (the `Playing`, the next
+song, the `Appearance`, the sleep timer's remainder, the zone shown, whether a favourite may be
+marked) and `ModelPresses` (a `PlayerPresses`) for `NowPlayingScreen`, which takes the position as a
+`State<Long>` (read only by the scrubber, so the 50 ms ticks recompose nothing else), the key
+handling as a modifier, and slots for what still reaches the boundary: the lyrics pane, a served
+song's download button and the sheets, drawn inside the artwork's theme. `LibraryScreen` builds
+`LibraryState` and `ModelLibraryPresses` for `LibraryPage`, whose shelves are a slot;
+`SongsTab` builds the default filter (`defaultTrackFilter` is a native call) and
+`ModelSongsPresses` for `SongsShelf`; `Welcome` and `WelcomeWords` take their two presses. A
+plain screen still reads the UI holders `LocalSheets` and `LocalNavigator`, which a stage provides,
+and two seams answer what would reach the catalog: `LocalHeldCovers` (`HeldCovers`, a bitmap per
+song; none in the app, so `rememberCover` and `rememberArtwork` read the catalog's art) and
+`LocalSchemeWork` (where a cover's seed and scheme are worked out, `Dispatchers.Default` in the app,
+inline on a stage so the palette is settled before the shot).
+
+**The scenes are the state** (`lab.md`): the debug source set (`android/app/src/debug`, let past
+the root `.gitignore`'s `debug`) holds `LabScene`, which reads `lab/<scene>.json` from the debug
+assets (the build adds `src/test/resources` to them), `Staged`, which speaks the scene's language
+and direction through a configuration context of its own, holds its covers, works schemes inline and
+draws under `ResonateTheme` with the mauve accent, light or dark, `NowPlayingOnStage`,
+`LibraryOnStage` and `Unpressed` (every press ignored), and `ScenePreviews.kt`, one `@Preview` a
+screen over every scene (`LabSceneNames`), light and dark, for Android Studio.
+
+**Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
+SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
+540 by 1140 px). `NowPlayingScenesTest` and `LibraryScenesTest` (`android/app/src/testDebug`, since
+they read the debug sources) draw `empty`, `hebrew-rtl`, `long-titles` and `playing-with-lyrics` or
+`huge-library` in light and dark, against the references in
+`android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png` (beside the tests, one
+folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
+`roborazzi.test.verify=true`, so `:app:testDebugUnitTest` compares every shot and fails on a
+difference or a missing reference, writing nothing under `src`; a failure leaves the reference, the
+diff and the new shot side by side in `android/app/build/outputs/roborazzi/*_compare.png`. The
+comparison is Roborazzi's default: no pixel may move further than its distance of 0.007 and no
+share of pixels may change, which has held across runs and a clean build on Linux. To record after a
+deliberate change, run `android/gradlew -p android :app:testDebugUnitTest --tests
+'org.resonate.android.lab.*' -Proborazzi.test.record=true -Proborazzi.test.verify=false`, look at
+the shots and commit them with the change. Robolectric's test JVM is capped at 2 GB
+(`testOptions.unitTests`).
 
 ## Together
 

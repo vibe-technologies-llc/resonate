@@ -10,6 +10,8 @@ paths:
   - "crates/resonate-mobile/src/scenes.rs"
   - "crates/resonate-library/src/scan.rs"
   - "android/app/src/test/resources/lab/**"
+  - "android/app/src/debug/java/org/resonate/android/lab/**"
+  - "android/app/src/testDebug/**"
 ---
 
 # The UI lab's scenes
@@ -154,6 +156,11 @@ same data.
   fails when a file no longer matches its scene, naming each stale file and its first differing
   line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo nextest run -p
   resonate-mobile lab::` writes them again, and the change is committed with the scene's.
+- **Android draws the scenes on the JVM**: the debug build carries that folder as assets, so
+  `LabScene.read` (`android/app/src/debug`) reads `lab/<scene>.json` alike in Android Studio's
+  previews and in the Robolectric screenshot tests, into the plain state the reworked screens take
+  (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
+  song count, library, queue and covers; the lyrics, the failure and the party are not read yet.
 - **An export's keys are written in order whatever `serde_json` keeps** (`keyed_in_order`,
   `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): gpui turns on
   `serde_json`'s `preserve_order`, so a build that unifies it (a whole-workspace run, or any `-p`

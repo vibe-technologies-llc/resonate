@@ -133,7 +133,10 @@ private fun HomeFeedList(model: HomeViewModel, empty: Boolean, padding: PaddingV
         LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize().testTag("home")) {
             item("browse") { BrowseTiles(navigator::open) }
             if (empty) {
-                item("welcome") { WelcomeWords(Modifier.fillMaxWidth()) }
+                item("welcome") {
+                    val host = LocalResonate.current.host
+                    WelcomeWords(host::chooseFolder, host::useDownloads, Modifier.fillMaxWidth())
+                }
             } else {
                 catalogSections(feed, model, navigator, features, seeAll)
                 newReleases(released, features.newReleases, navigator)

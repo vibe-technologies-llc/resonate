@@ -1,0 +1,211 @@
+package org.resonate.android.lab
+
+import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.LayoutDirection
+import java.util.Locale
+import kotlin.coroutines.EmptyCoroutineContext
+import org.resonate.android.Accent
+import org.resonate.android.Appearance
+import org.resonate.android.ThemeMode
+import org.resonate.android.nativecore.Track
+import org.resonate.android.nativecore.TrackFilter
+import org.resonate.android.nativecore.TrackOrder
+import org.resonate.android.nativecore.Transport
+import org.resonate.android.ui.Repeat
+import org.resonate.android.ui.components.LocalHeldCovers
+import org.resonate.android.ui.components.LocalSheets
+import org.resonate.android.ui.components.Sheets
+import org.resonate.android.ui.components.rememberSelection
+import org.resonate.android.ui.library.LibraryPage
+import org.resonate.android.ui.library.LibraryPresses
+import org.resonate.android.ui.library.LibraryShelf
+import org.resonate.android.ui.library.LibraryState
+import org.resonate.android.ui.library.SongsPresses
+import org.resonate.android.ui.library.SongsShelf
+import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.rememberNavigator
+import org.resonate.android.ui.player.NowPlayingScreen
+import org.resonate.android.ui.player.NowPlayingState
+import org.resonate.android.ui.player.PlayerExpansion
+import org.resonate.android.ui.player.PlayerPresses
+import org.resonate.android.ui.player.Playing
+import org.resonate.android.ui.theme.LocalSchemeWork
+import org.resonate.android.ui.theme.ResonateTheme
+
+@Composable
+fun Staged(scene: LabScene, dark: Boolean, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val spoken = remember(context, scene.language) { context.speaking(scene.language) }
+    CompositionLocalProvider(
+        LocalContext provides spoken,
+        LocalConfiguration provides spoken.resources.configuration,
+        LocalResources provides spoken.resources,
+        LocalLayoutDirection provides
+            if (scene.rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        LocalHeldCovers provides scene.covers,
+        LocalSchemeWork provides EmptyCoroutineContext,
+        LocalSheets provides remember { Sheets(SnackbarHostState()) },
+        LocalNavigator provides rememberNavigator(),
+    ) {
+        ResonateTheme(
+            Appearance(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, accent = Accent.MAUVE),
+            content,
+        )
+    }
+}
+
+private fun Context.speaking(language: String): Context {
+    val locale = Locale.forLanguageTag(language)
+    val configuration =
+        Configuration(resources.configuration).apply {
+            setLocales(LocaleList(locale))
+            setLayoutDirection(locale)
+        }
+    return createConfigurationContext(configuration)
+}
+
+@Composable
+fun NowPlayingOnStage(scene: LabScene) {
+    val queue = scene.queue
+    val track = queue?.current
+    val scope = rememberCoroutineScope()
+    val expansion = remember(scope) { PlayerExpansion(scope, opened = true) }
+    val position = remember(queue) { mutableLongStateOf(queue?.positionMs ?: 0L) }
+    NowPlayingScreen(
+        NowPlayingState(
+            playing = queue?.let { playingOf(it, track) },
+            next = queue?.next,
+            appearance = Appearance(),
+            sleepRemainingMs = null,
+            zoneShown = null,
+            favouriteAllowed = track != null,
+        ),
+        position = position,
+        presses = Unpressed,
+        expansion = expansion,
+        lyrics = { _, _ -> },
+        servedDownload = {},
+        sheetsOver = {},
+    )
+}
+
+private fun playingOf(queue: LabQueue, track: Track?) =
+    Playing(
+        track = track,
+        transport = if (queue.playing) Transport.PLAYING else Transport.PAUSED,
+        durationMs = track?.durationMs?.toLong() ?: 0L,
+        volume = 1f,
+        shuffle = false,
+        repeat = Repeat.OFF,
+        sleep = null,
+        queueIndex = queue.row,
+    )
+
+@Composable
+fun LibraryOnStage(scene: LabScene) {
+    val pager = rememberPagerState { LibraryShelf.entries.size }
+    val selection = rememberSelection<ULong>()
+    val playing = scene.queue?.current?.id
+    LibraryPage(
+        LibraryState(ready = true, empty = scene.library.isEmpty(), unread = false),
+        pager,
+        Unpressed,
+        selectionBar = null,
+    ) { shelf, padding ->
+        if (shelf == LibraryShelf.SONGS) {
+            SongsShelf(scene.library, UNFILTERED, playing, padding, selection, Unpressed)
+        }
+    }
+}
+
+val UNFILTERED =
+    TrackFilter(
+        text = "",
+        genre = "",
+        artist = "",
+        album = "",
+        minimumRate = 0u,
+        minimumBits = 0u,
+        favourites = false,
+        unplayed = false,
+        played = false,
+        order = TrackOrder.TITLE,
+        descending = false,
+    )
+
+object Unpressed : PlayerPresses, LibraryPresses, SongsPresses {
+    override fun toggle() {}
+
+    override fun previous() {}
+
+    override fun next() {}
+
+    override fun seek(positionMs: Long) {}
+
+    override fun skipBy(deltaMs: Long, durationMs: Long) {}
+
+    override fun shuffle(enabled: Boolean) {}
+
+    override fun repeat(mode: Repeat) {}
+
+    override fun volume(value: Float) {}
+
+    override fun favourite(track: Track, enabled: Boolean) {}
+
+    override fun openAlbum(track: Track) {}
+
+    override fun openArtist(track: Track) {}
+
+    override fun options(track: Track) {}
+
+    override fun queue() {}
+
+    override fun zones() {}
+
+    override fun speed() {}
+
+    override fun marks() {}
+
+    override fun signalPath() {}
+
+    override fun sleep() {}
+
+    override fun addFolder() {}
+
+    override fun useDownloads() {}
+
+    override fun rescan() {}
+
+    override fun reread() {}
+
+    override fun party() {}
+
+    override fun tools() {}
+
+    override fun newPlaylist() {}
+
+    override fun play(songs: List<Track>, index: Int) {}
+
+    override fun playInOrder(songs: List<Track>) {}
+
+    override fun playShuffled(songs: List<Track>) {}
+
+    override fun refine(change: (TrackFilter) -> TrackFilter) {}
+
+    override fun clearFilter() {}
+
+    override fun filters() {}
+}

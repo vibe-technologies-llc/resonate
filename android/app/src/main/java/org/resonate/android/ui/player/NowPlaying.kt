@@ -68,6 +68,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -103,7 +104,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.resonate.android.Appearance
 import org.resonate.android.LoopBand
 import org.resonate.android.Looping
 import org.resonate.android.Pace
@@ -115,11 +118,13 @@ import org.resonate.android.rowKey
 import org.resonate.android.served
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Repeat
+import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.clock
 import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Picture
+import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.favourite
 import org.resonate.android.ui.components.openAlbumOf
@@ -129,6 +134,7 @@ import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.ui.components.rememberTitleMaxLines
 import org.resonate.android.ui.library.ExploreDownloadButton
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.quality
 import org.resonate.android.ui.shownArtist
 import org.resonate.android.ui.shownTitle
@@ -148,19 +154,203 @@ private enum class Pane {
     LYRICS,
 }
 
+data class NowPlayingState(
+    val playing: Playing?,
+    val next: Track?,
+    val appearance: Appearance,
+    val sleepRemainingMs: Long?,
+    val zoneShown: String?,
+    val favouriteAllowed: Boolean,
+)
+
+interface PlayerPresses {
+    fun toggle()
+
+    fun previous()
+
+    fun next()
+
+    fun seek(positionMs: Long)
+
+    fun skipBy(deltaMs: Long, durationMs: Long)
+
+    fun shuffle(enabled: Boolean)
+
+    fun repeat(mode: Repeat)
+
+    fun volume(value: Float)
+
+    fun favourite(track: Track, enabled: Boolean)
+
+    fun openAlbum(track: Track)
+
+    fun openArtist(track: Track)
+
+    fun options(track: Track)
+
+    fun queue()
+
+    fun zones()
+
+    fun speed()
+
+    fun marks()
+
+    fun signalPath()
+
+    fun sleep()
+}
+
+private class PlayerSheetsOpen(
+    val queue: MutableState<Boolean>,
+    val zones: MutableState<Boolean>,
+    val speed: MutableState<Boolean>,
+    val marks: MutableState<Boolean>,
+    val signalPath: MutableState<Boolean>,
+)
+
+private class ModelPresses(
+    private val model: PlayerViewModel,
+    private val resonate: Resonate,
+    private val navigator: Navigator,
+    private val sheets: Sheets,
+    private val scope: CoroutineScope,
+    private val expansion: PlayerExpansion,
+    private val open: PlayerSheetsOpen,
+) : PlayerPresses {
+    override fun toggle() = model.toggle()
+
+    override fun previous() = model.previous()
+
+    override fun next() = model.next()
+
+    override fun seek(positionMs: Long) = model.seek(positionMs)
+
+    override fun skipBy(deltaMs: Long, durationMs: Long) = model.skipBy(deltaMs, durationMs)
+
+    override fun shuffle(enabled: Boolean) = model.shuffle(enabled)
+
+    override fun repeat(mode: Repeat) = model.repeat(mode)
+
+    override fun volume(value: Float) = model.volume(value)
+
+    override fun favourite(track: Track, enabled: Boolean) =
+        resonate.favourite(track, enabled, sheets, scope)
+
+    override fun openAlbum(track: Track) {
+        expansion.collapse()
+        navigator.openAlbumOf(track)
+    }
+
+    override fun openArtist(track: Track) {
+        expansion.collapse()
+        navigator.openArtistOf(track)
+    }
+
+    override fun options(track: Track) = sheets.song(track, inPlayer = true)
+
+    override fun queue() {
+        open.queue.value = true
+    }
+
+    override fun zones() {
+        open.zones.value = true
+    }
+
+    override fun speed() {
+        open.speed.value = true
+    }
+
+    override fun marks() {
+        open.marks.value = true
+    }
+
+    override fun signalPath() {
+        open.signalPath.value = true
+    }
+
+    override fun sleep() {
+        sheets.sleeping = true
+    }
+}
+
 @Composable
 fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
+    val resonate = LocalResonate.current
+    val navigator = LocalNavigator.current
+    val sheets = LocalSheets.current
+    val scope = rememberCoroutineScope()
     val playing by model.playing.collectAsStateWithLifecycle()
+    val next by model.nextTrack.collectAsStateWithLifecycle()
+    val remaining by model.sleepRemaining.collectAsStateWithLifecycle()
+    val position = model.position.collectAsStateWithLifecycle()
+    val appearance by resonate.features.appearance.appearance.collectAsStateWithLifecycle()
+    val services by resonate.features.served.services.collectAsStateWithLifecycle()
+    val zones by resonate.features.zones.listed.collectAsStateWithLifecycle()
+    val open =
+        PlayerSheetsOpen(
+            queue = rememberSaveable { mutableStateOf(false) },
+            zones = rememberSaveable { mutableStateOf(false) },
+            speed = rememberSaveable { mutableStateOf(false) },
+            marks = rememberSaveable { mutableStateOf(false) },
+            signalPath = rememberSaveable { mutableStateOf(false) },
+        )
+    val presses =
+        remember(model, resonate, navigator, sheets, scope, expansion) {
+            ModelPresses(model, resonate, navigator, sheets, scope, expansion, open)
+        }
     val track = playing?.track
-    val appearance by
-        LocalResonate.current.features.appearance.appearance.collectAsStateWithLifecycle()
-    val chosenStrength = appearance.backgroundStrength
+    val keyboard = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { keyboard.requestFocus() } }
+    NowPlayingScreen(
+        NowPlayingState(
+            playing = playing,
+            next = next,
+            appearance = appearance,
+            sleepRemainingMs = remaining,
+            zoneShown = zones.firstOrNull { it.shown }?.name?.takeIf { zones.size > 1 },
+            favouriteAllowed =
+                track != null && (!track.served || services.marksFavouritesOf(track)),
+        ),
+        position = position,
+        presses = presses,
+        expansion = expansion,
+        modifier =
+            Modifier.focusRequester(keyboard)
+                .playerKeys(model) { playing?.durationMs ?: 0L }
+                .focusable(),
+        lyrics = { shown, slot -> LyricsPane(shown, slot) },
+        servedDownload = { uri -> ExploreDownloadButton(uri) },
+    ) {
+        if (open.queue.value) QueueSheet(model, onDismiss = { open.queue.value = false })
+        if (open.zones.value) ZonesSheet(onDismiss = { open.zones.value = false })
+        if (sheets.sleeping) SleepTimerSheet(model, onDismiss = { sheets.sleeping = false })
+        if (open.speed.value) SpeedSheet(model, onDismiss = { open.speed.value = false })
+        if (open.marks.value) MarksSheet(model, onDismiss = { open.marks.value = false })
+        if (open.signalPath.value) {
+            SignalPathSheet(model, onDismiss = { open.signalPath.value = false })
+        }
+    }
+}
+
+@Composable
+fun NowPlayingScreen(
+    state: NowPlayingState,
+    position: State<Long>,
+    presses: PlayerPresses,
+    expansion: PlayerExpansion,
+    lyrics: @Composable (Track, Modifier) -> Unit,
+    servedDownload: @Composable (String) -> Unit,
+    modifier: Modifier = Modifier,
+    sheetsOver: @Composable () -> Unit,
+) {
+    val playing = state.playing
+    val track = playing?.track
+    val chosenStrength = state.appearance.backgroundStrength
     val strength = if (LocalContrastLevel.current >= HIGH_CONTRAST) 0f else chosenStrength
     val scope = rememberCoroutineScope()
     var height by remember { mutableFloatStateOf(1f) }
     var dragged by remember { mutableFloatStateOf(0f) }
-    var queueOpen by rememberSaveable { mutableStateOf(false) }
-    var zonesOpen by rememberSaveable { mutableStateOf(false) }
     val sheets = LocalSheets.current
     var pane by rememberSaveable { mutableStateOf(Pane.ARTWORK) }
     PredictiveBackHandler(enabled = expansion.expanded) { events ->
@@ -173,10 +363,8 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
         }
     }
     val scheme = rememberSchemeOf(rememberSeedOf(rememberCover(track, SEED_SAMPLE_EDGE)))
-    val next by model.nextTrack.collectAsStateWithLifecycle()
+    val next = state.next
     rememberSchemeOf(rememberSeedOf(rememberCover(next, SEED_SAMPLE_EDGE)))
-    val keyboard = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { keyboard.requestFocus() } }
     val dragState = rememberDraggableState { delta ->
         dragged += delta
         scope.launch { expansion.follow(1f - dragged / height) }
@@ -188,9 +376,10 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
     ArtworkTheme(scheme) {
         val dark = LocalDarkTheme.current
         val base = if (LocalPitchBlack.current) Color.Black else scheme.surfaceContainerLow
+        val intensity = state.appearance.nowPlayingIntensity
         val top =
-            remember(scheme.primaryContainer, appearance.nowPlayingIntensity, dark) {
-                PlayerTone.top(scheme.primaryContainer, appearance.nowPlayingIntensity, dark)
+            remember(scheme.primaryContainer, intensity, dark) {
+                PlayerTone.top(scheme.primaryContainer, intensity, dark)
             }
         val ground = animateColorAsState(scheme.surface, GROUND_GLIDES, label = "playerGround")
         val wash = animateColorAsState(top, GROUND_GLIDES, label = "playerWash")
@@ -200,7 +389,8 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
             color = Color.Transparent,
             contentColor = scheme.onSurface,
             modifier =
-                Modifier.fillMaxSize()
+                modifier
+                    .fillMaxSize()
                     .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
                     .graphicsLayer {
                         val shown = expansion.progress.value
@@ -208,9 +398,6 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
                         alpha = (shown * 3f).coerceAtMost(1f)
                     }
                     .semantics { paneTitle = nowPlaying }
-                    .focusRequester(keyboard)
-                    .playerKeys(model) { playing?.durationMs ?: 0L }
-                    .focusable()
                     .testTag("now-playing"),
         ) {
             val backdrop = remember { BackdropWash() }
@@ -242,7 +429,7 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
                         ) { shown ->
                             when {
                                 shown == Pane.LYRICS && track != null && !track.served ->
-                                    LyricsPane(track, Modifier.fillMaxSize())
+                                    lyrics(track, Modifier.fillMaxSize())
                                 else -> Cover(track, next, Modifier.fillMaxSize())
                             }
                         }
@@ -251,19 +438,20 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
                         PlayerHeader(
                             track,
                             onClose = expansion::collapse,
+                            onOptions = presses::options,
                             modifier = drag,
                         )
                     }
                     val controls: @Composable ColumnScope.() -> Unit = {
                         Controls(
-                            model,
-                            playing,
+                            state,
+                            position,
+                            presses,
                             pane = pane,
                             onLyrics = {
                                 pane = if (pane == Pane.LYRICS) Pane.ARTWORK else Pane.LYRICS
                             },
-                            onQueue = { queueOpen = true },
-                            onZones = { zonesOpen = true },
+                            servedDownload = servedDownload,
                         )
                     }
                     if (wide) {
@@ -300,9 +488,7 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
                 }
             }
         }
-        if (queueOpen) QueueSheet(model, onDismiss = { queueOpen = false })
-        if (zonesOpen) ZonesSheet(onDismiss = { zonesOpen = false })
-        if (sheets.sleeping) SleepTimerSheet(model, onDismiss = { sheets.sleeping = false })
+        sheetsOver()
     }
 }
 
@@ -327,8 +513,12 @@ private fun Cover(track: Track?, next: Track?, modifier: Modifier) {
 }
 
 @Composable
-private fun PlayerHeader(track: Track?, onClose: () -> Unit, modifier: Modifier) {
-    val sheets = LocalSheets.current
+private fun PlayerHeader(
+    track: Track?,
+    onClose: () -> Unit,
+    onOptions: (Track) -> Unit,
+    modifier: Modifier,
+) {
     Row(
         modifier.fillMaxWidth().padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -356,7 +546,7 @@ private fun PlayerHeader(track: Track?, onClose: () -> Unit, modifier: Modifier)
             }
         }
         IconButton(
-            onClick = { track?.let { sheets.song(it, inPlayer = true) } },
+            onClick = { track?.let(onOptions) },
             enabled = track != null,
         ) {
             Icon(
@@ -369,20 +559,15 @@ private fun PlayerHeader(track: Track?, onClose: () -> Unit, modifier: Modifier)
 
 @Composable
 private fun ColumnScope.Controls(
-    model: PlayerViewModel,
-    playing: Playing?,
+    state: NowPlayingState,
+    position: State<Long>,
+    presses: PlayerPresses,
     pane: Pane,
     onLyrics: () -> Unit,
-    onQueue: () -> Unit,
-    onZones: () -> Unit,
+    servedDownload: @Composable (String) -> Unit,
 ) {
+    val playing = state.playing
     val track = playing?.track
-    val resonate = LocalResonate.current
-    val navigator = LocalNavigator.current
-    val sheets = LocalSheets.current
-    val expansion = LocalPlayerExpansion.current
-    val scope = rememberCoroutineScope()
-    val services by resonate.features.served.services.collectAsStateWithLifecycle()
     val titleLines = rememberTitleMaxLines()
     val goToAlbum = stringResource(R.string.player_go_to_album)
     val goToArtist = stringResource(R.string.player_go_to_artist)
@@ -408,10 +593,7 @@ private fun ColumnScope.Controls(
                                 role = Role.Button,
                                 onClickLabel = goToAlbum,
                             ) {
-                                shown?.let {
-                                    expansion.collapse()
-                                    navigator.openAlbumOf(it)
-                                }
+                                shown?.let(presses::openAlbum)
                             }
                             .then(if (titleLines == 1) Modifier.basicMarquee() else Modifier),
                 )
@@ -428,24 +610,19 @@ private fun ColumnScope.Controls(
                                 role = Role.Button,
                                 onClickLabel = goToArtist,
                             ) {
-                                shown?.let {
-                                    expansion.collapse()
-                                    navigator.openArtistOf(it)
-                                }
+                                shown?.let(presses::openArtist)
                             },
                 )
             }
         }
         if (track != null && track.served) {
-            ExploreDownloadButton(track.uri)
+            servedDownload(track.uri)
         }
         val favourite = track?.favourite == true
         IconToggleButton(
             checked = favourite,
-            onCheckedChange = { enabled ->
-                track?.let { resonate.favourite(it, enabled, sheets, scope) }
-            },
-            enabled = track != null && (!track.served || services.marksFavouritesOf(track)),
+            onCheckedChange = { enabled -> track?.let { presses.favourite(it, enabled) } },
+            enabled = state.favouriteAllowed,
         ) {
             Icon(
                 if (favourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -461,19 +638,18 @@ private fun ColumnScope.Controls(
         }
     }
     Spacer(Modifier.height(12.dp))
-    Scrubber(model, playing)
+    Scrubber(presses, playing, position)
     Spacer(Modifier.height(8.dp))
-    Transport(model, playing)
+    Transport(presses, playing)
     Spacer(Modifier.height(16.dp))
-    Volume(model, playing)
+    Volume(presses, playing)
     Spacer(Modifier.height(8.dp))
-    PlayerActions(model, pane == Pane.LYRICS, playing, onLyrics, onQueue, onZones)
+    PlayerActions(state, presses, pane == Pane.LYRICS, onLyrics)
     Spacer(Modifier.height(8.dp))
 }
 
 @Composable
-private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
-    val position = model.position.collectAsStateWithLifecycle()
+private fun Scrubber(presses: PlayerPresses, playing: Playing?, position: State<Long>) {
     val duration = playing?.durationMs ?: 0L
     val song = playing?.track?.queueId ?: playing?.track?.id
     val draft = remember(song) { mutableStateOf<Float?>(null) }
@@ -486,9 +662,8 @@ private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
     val words = words()
     val path = playing?.signalPath
     val line = path?.let { SignalWords.compact(words, it) } ?: playing?.track?.quality.orEmpty()
-    var tracing by rememberSaveable { mutableStateOf(false) }
     LeftToRight {
-        ScrubberSlider(model, song, duration, shown, band) { draft.value = it }
+        ScrubberSlider(presses, song, duration, shown, band) { draft.value = it }
         ScrubberTimes(
             SignalLine(
                 text = line,
@@ -497,17 +672,16 @@ private fun Scrubber(model: PlayerViewModel, playing: Playing?) {
             ),
             duration,
             shown,
-            onOpen = path?.let { { tracing = true } },
+            onOpen = path?.let { presses::signalPath },
         )
     }
-    if (tracing) SignalPathSheet(model, onDismiss = { tracing = false })
 }
 
 private class SignalLine(val text: String, val icon: ImageVector, val described: String?)
 
 @Composable
 private fun ScrubberSlider(
-    model: PlayerViewModel,
+    presses: PlayerPresses,
     song: ULong?,
     duration: Long,
     shown: State<Float>,
@@ -517,11 +691,14 @@ private fun ScrubberSlider(
     val heard by rememberUpdatedState(song)
     val words = words()
     val progress = stringResource(R.string.player_song_progress)
-    val skips = remember(model, words, duration) { model.skipActions(words, duration) }
+    val skips =
+        remember(presses, words, duration) {
+            skipActions(words) { delta -> presses.skipBy(delta, duration) }
+        }
     key(song) {
         CommitSlider(
             value = shown,
-            onCommit = { if (song == heard) model.seek(it.toLong()) },
+            onCommit = { if (song == heard) presses.seek(it.toLong()) },
             onDraft = onDraft,
             range = 0f..duration.coerceAtLeast(1L).toFloat(),
             enabled = duration > 0,
@@ -635,15 +812,15 @@ private fun ScrubberTimes(
 }
 
 @Composable
-private fun Transport(model: PlayerViewModel, playing: Playing?) {
+private fun Transport(presses: PlayerPresses, playing: Playing?) {
     val active = playing?.active == true
     val corner by animateDpAsState(if (active) 20.dp else 32.dp, label = "playShape")
-    LeftToRight { TransportButtons(model, playing, active, corner) }
+    LeftToRight { TransportButtons(presses, playing, active, corner) }
 }
 
 @Composable
 private fun TransportButtons(
-    model: PlayerViewModel,
+    presses: PlayerPresses,
     playing: Playing?,
     active: Boolean,
     corner: Dp,
@@ -655,7 +832,7 @@ private fun TransportButtons(
     ) {
         IconToggleButton(
             checked = playing?.shuffle == true,
-            onCheckedChange = model::shuffle,
+            onCheckedChange = presses::shuffle,
             colors =
                 IconButtonDefaults.iconToggleButtonColors(
                     checkedContentColor = MaterialTheme.colorScheme.primary
@@ -666,7 +843,7 @@ private fun TransportButtons(
                 contentDescription = stringResource(R.string.player_shuffle),
             )
         }
-        IconButton(onClick = model::previous, modifier = Modifier.size(56.dp)) {
+        IconButton(onClick = presses::previous, modifier = Modifier.size(56.dp)) {
             Icon(
                 Icons.Rounded.SkipPrevious,
                 contentDescription = stringResource(R.string.player_previous),
@@ -674,7 +851,7 @@ private fun TransportButtons(
             )
         }
         FilledIconButton(
-            onClick = model::toggle,
+            onClick = presses::toggle,
             shape = RoundedCornerShape(corner),
             modifier = Modifier.size(width = 72.dp, height = 64.dp).testTag("play-pause"),
         ) {
@@ -685,7 +862,7 @@ private fun TransportButtons(
                 modifier = Modifier.size(32.dp),
             )
         }
-        IconButton(onClick = model::next, modifier = Modifier.size(56.dp)) {
+        IconButton(onClick = presses::next, modifier = Modifier.size(56.dp)) {
             Icon(
                 Icons.Rounded.SkipNext,
                 contentDescription = stringResource(R.string.player_next),
@@ -696,7 +873,7 @@ private fun TransportButtons(
         IconToggleButton(
             checked = repeat != Repeat.OFF,
             onCheckedChange = {
-                model.repeat(
+                presses.repeat(
                     when (repeat) {
                         Repeat.OFF -> Repeat.ALL
                         Repeat.ALL -> Repeat.ONE
@@ -725,7 +902,7 @@ private fun TransportButtons(
 }
 
 @Composable
-private fun Volume(model: PlayerViewModel, playing: Playing?) {
+private fun Volume(presses: PlayerPresses, playing: Playing?) {
     val words = words()
     val volume = stringResource(R.string.player_volume)
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -737,7 +914,7 @@ private fun Volume(model: PlayerViewModel, playing: Playing?) {
         )
         CommitSlider(
             value = playing?.volume ?: 1f,
-            onCommit = model::volume,
+            onCommit = presses::volume,
             modifier =
                 Modifier.weight(1f).padding(horizontal = 8.dp).semantics {
                     contentDescription = volume
@@ -759,28 +936,23 @@ private fun Volume(model: PlayerViewModel, playing: Playing?) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PlayerActions(
-    model: PlayerViewModel,
+private fun PlayerActions(
+    state: NowPlayingState,
+    presses: PlayerPresses,
     lyricsShown: Boolean,
-    playing: Playing?,
     onLyrics: () -> Unit,
-    onQueue: () -> Unit,
-    onZones: () -> Unit,
 ) {
-    val sheets = LocalSheets.current
-    val remaining by model.sleepRemaining.collectAsStateWithLifecycle()
-    val zones by LocalResonate.current.features.zones.listed.collectAsStateWithLifecycle()
-    val zoneShown = zones.firstOrNull { it.shown }?.name?.takeIf { zones.size > 1 }
+    val playing = state.playing
+    val zoneShown = state.zoneShown
     val large = rememberLargeText()
     val zonesLabel = zoneShown ?: stringResource(R.string.player_zones)
-    val sleepLabel = remaining?.let { clock(it) } ?: stringResource(R.string.player_sleep)
+    val sleepLabel =
+        state.sleepRemainingMs?.let { clock(it) } ?: stringResource(R.string.player_sleep)
     val pace = playing?.pace ?: Pace.NORMAL
     val paceLabel = speedReading(pace.chosen)
-    var pacing by rememberSaveable { mutableStateOf(false) }
     val words = words()
     val looped = playing?.looped
     val marksLabel = looped?.let { Looping.span(it, words) } ?: stringResource(R.string.player_marks)
-    var marking by rememberSaveable { mutableStateOf(false) }
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -798,13 +970,13 @@ internal fun PlayerActions(
             Icons.AutoMirrored.Rounded.QueueMusic,
             stringResource(R.string.player_queue),
             false,
-            onQueue,
+            presses::queue,
         )
         ActionToggle(
             Icons.Rounded.Speaker,
             zonesLabel,
             false,
-            onZones,
+            presses::zones,
             description =
                 zoneShown?.let { stringResource(R.string.player_zones_shown, it) }
                     ?: stringResource(R.string.player_zones),
@@ -813,7 +985,7 @@ internal fun PlayerActions(
             Icons.Rounded.Speed,
             paceLabel,
             pace.moved,
-            { pacing = true },
+            presses::speed,
             modifier = Modifier.testTag("player-speed"),
             description =
                 pace.held?.let { stringResource(Pacing.heldBy(it)) }
@@ -823,7 +995,7 @@ internal fun PlayerActions(
             Icons.Rounded.Bookmarks,
             marksLabel,
             looped != null,
-            { marking = true },
+            presses::marks,
             modifier = Modifier.testTag("player-marks"),
             description =
                 looped?.let { stringResource(R.string.player_marks_looped, Looping.reading(it, words())) }
@@ -834,13 +1006,11 @@ internal fun PlayerActions(
                 Icons.Rounded.Bedtime,
                 sleepLabel,
                 true,
-                { sheets.sleeping = true },
+                presses::sleep,
                 description = stringResource(R.string.player_sleep_timer),
             )
         }
     }
-    if (pacing) SpeedSheet(model, onDismiss = { pacing = false })
-    if (marking) MarksSheet(model, onDismiss = { marking = false })
 }
 
 @Composable

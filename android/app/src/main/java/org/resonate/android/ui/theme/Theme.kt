@@ -33,6 +33,7 @@ import com.materialkolor.DynamicMaterialExpressiveTheme
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.ktx.themeColorOrNull
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -55,6 +56,8 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
 val LocalPitchBlack = staticCompositionLocalOf { false }
 
 val LocalContrastLevel = staticCompositionLocalOf { STANDARD_CONTRAST }
+
+val LocalSchemeWork = staticCompositionLocalOf<CoroutineContext> { Dispatchers.Default }
 
 const val STANDARD_CONTRAST = 0.0
 const val HIGH_CONTRAST = 1.0
@@ -181,15 +184,16 @@ fun trimThemeMemory() {
     schemes.evictAll()
 }
 
-private suspend fun seedFor(bitmap: Bitmap): Color? =
+private suspend fun seedFor(bitmap: Bitmap, work: CoroutineContext): Color? =
     (seeds[bitmap]
-            ?: withContext(Dispatchers.Default) {
+            ?: withContext(work) {
                 Seed(seedOf(bitmap.asImageBitmap())).also { seeds[bitmap] = it }
             })
         .color
 
 @Composable
 fun rememberSeedOf(bitmap: Bitmap?): Color? {
+    val work = LocalSchemeWork.current
     val known = remember(bitmap) { bitmap?.let { seeds[it] } }
     val seed by
         produceState(known?.color, bitmap) {
@@ -197,7 +201,7 @@ fun rememberSeedOf(bitmap: Bitmap?): Color? {
                 delay(SEED_OUTLASTS_ITS_COVER_MS)
                 value = null
             } else {
-                value = seedFor(bitmap)
+                value = seedFor(bitmap, work)
             }
         }
     return if (known != null) known.color else seed
@@ -229,6 +233,7 @@ fun rememberSchemeOf(seed: Color?): ColorScheme {
             LocalPitchBlack.current,
             LocalContrastLevel.current,
         )
+    val work = LocalSchemeWork.current
     val known = remember(asked) { schemes[asked] }
     val first = remember { asked.made() }
     val scheme by
@@ -237,7 +242,7 @@ fun rememberSchemeOf(seed: Color?): ColorScheme {
                 value = known
                 return@produceState
             }
-            value = withContext(Dispatchers.Default) { asked.made() }
+            value = withContext(work) { asked.made() }
         }
     return known ?: scheme
 }

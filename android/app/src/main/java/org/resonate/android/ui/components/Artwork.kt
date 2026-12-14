@@ -60,6 +60,12 @@ class ArtworkClock {
 
 val LocalArtworkClock = staticCompositionLocalOf { ArtworkClock() }
 
+class HeldCovers(private val bySong: Map<ULong, Bitmap>) {
+    fun of(song: ULong?): Bitmap? = song?.let(bySong::get)
+}
+
+val LocalHeldCovers = staticCompositionLocalOf<HeldCovers?> { null }
+
 @Composable
 fun FollowArtworkChanges(clock: ArtworkClock) {
     val features = LocalResonate.current.features
@@ -69,6 +75,12 @@ fun FollowArtworkChanges(clock: ArtworkClock) {
 
 @Composable
 fun rememberArtwork(song: ULong?, revision: ULong, edgePx: Int): Bitmap? {
+    val held = LocalHeldCovers.current
+    return if (held != null) held.of(song) else rememberCatalogArtwork(song, revision, edgePx)
+}
+
+@Composable
+private fun rememberCatalogArtwork(song: ULong?, revision: ULong, edgePx: Int): Bitmap? {
     val features = LocalResonate.current.features
     val clock = LocalArtworkClock.current
     val stamp = song?.let { clock.stamps[it] } ?: 0
@@ -107,8 +119,12 @@ fun rememberServedCover(uri: String, cover: String?, edgePx: Int, revision: ULon
 
 @Composable
 fun rememberCover(track: Track?, edgePx: Int): Bitmap? =
-    if (track?.served == true || track?.streamed == true) rememberServedCover(track.uri, null, edgePx, track.artRevision)
-    else rememberArtwork(track?.id, track?.artRevision ?: 0u, edgePx)
+    when {
+        LocalHeldCovers.current != null -> rememberArtwork(track?.id, 0u, edgePx)
+        track?.served == true || track?.streamed == true ->
+            rememberServedCover(track.uri, null, edgePx, track.artRevision)
+        else -> rememberArtwork(track?.id, track?.artRevision ?: 0u, edgePx)
+    }
 
 private class DrawnSong {
     var song: ULong? = null
