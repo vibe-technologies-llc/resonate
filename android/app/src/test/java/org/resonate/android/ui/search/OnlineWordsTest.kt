@@ -3,6 +3,7 @@ package org.resonate.android.ui.search
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.WantedSong
@@ -37,7 +38,7 @@ class OnlineWordsTest {
 
     @Test
     fun megabytesHaveOneDecimal() {
-        assertEquals("1.5 MB", megabytes(English, 1_572_864u))
-        assertEquals("0.0 MB", megabytes(English, 0u))
+        assertEquals(Bidi.leftToRight("1.5 MB"), megabytes(English, 1_572_864u))
+        assertEquals(Bidi.leftToRight("0.0 MB"), megabytes(English, 0u))
     }
 }

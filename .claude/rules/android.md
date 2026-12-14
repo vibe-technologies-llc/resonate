@@ -43,12 +43,17 @@ Hebrew sentence that opens on a Latin word would otherwise turn left to right. A
 parts (`Track.byline`, `Track.quality`, a collection's summary) goes through `Bidi.joined`, which
 puts a first-strong isolate around each part only where the line holds both scripts, so English and
 single-script lines are byte for byte as before and a figure beside its Hebrew unit stays together
-(*FLAC · 44.1 kHz · סיביות 16*). A figure with a sign or a unit (`signedDb`, `hertzLabel`, `qLabel`,
-`signed`) is wrapped by `Bidi.leftToRight` as a whole, so `+3.0 dB` and `-15` never reorder beside
-a Hebrew word; the equaliser graph draws its labels with `TextStyle.leftToRight`, and the exact
-entry's field the same. A string of `values-iw` is worded so a Latin run is not the first thing
+(*FLAC · 44.1 kHz · סיביות 16*); the *Audio output* page's *Current stream*, *This output takes* and
+device lines and a room response's line are joined the same way. A figure with a sign or a Latin unit
+(`signedDb`, `hertzLabel`, `qLabel`, `signed`, `kilohertz` and a range of rates, `speedReading`,
+`percentReading`, `bufferReading`, `degreesReading`, a megabyte, hertz, LUFS or BPM reading) is
+wrapped by `Bidi.leftToRight` as a whole where it is built, so `+3.0 dB`, `-15`, *70 %*, *500 ms* and
+*0.5×* never reorder beside a Hebrew word; the equaliser graph draws its labels with
+`TextStyle.leftToRight`, and the exact entry's field the same. A string of `values-iw` is worded so a Latin run is not the first thing
 next to a comma or a unit (*דגימה מחדש, ReplayGain ומניעת חיתוך*, *24 סיביות, 96 kHz*); it carries
-no direction mark. `BidiTest` pins the helpers.
+no direction mark. `BidiTest` pins the helpers. `CommitSlider`'s own 4 dp track is drawn mirrored in a
+right-to-left layout, so it fills from the side its thumb starts from, loop band and all
+(`CommitSliderDirectionTest`).
 
 `MainActivity` is a `ComponentActivity` that draws edge to edge and sets `ResonateApp`; it keeps
 the `MediaController` connection (made again on start where none is, or the last one failed or was

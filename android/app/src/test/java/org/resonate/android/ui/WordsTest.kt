@@ -2,6 +2,7 @@ package org.resonate.android.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.R
 
@@ -29,8 +30,8 @@ class WordsTest {
 
     @Test
     fun ratesReadInKilohertz() {
-        assertEquals("44.1 kHz", kilohertz(English, 44_100u))
-        assertEquals("96 kHz", kilohertz(English, 96_000u))
+        assertEquals(Bidi.leftToRight("44.1 kHz"), kilohertz(English, 44_100u))
+        assertEquals(Bidi.leftToRight("96 kHz"), kilohertz(English, 96_000u))
     }
 
     @Test

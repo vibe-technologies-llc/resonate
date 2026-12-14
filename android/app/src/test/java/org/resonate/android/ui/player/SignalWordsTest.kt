@@ -6,6 +6,7 @@ import androidx.compose.material.icons.rounded.Usb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.OutputPath
 import org.resonate.android.nativecore.RouteKind
@@ -39,10 +40,10 @@ class SignalWordsTest {
         val untouched = path(SignalMode.BIT_PERFECT)
         val mixed = path(SignalMode.MIXED, route = route(RouteKind.BLUETOOTH, "Buds", path = OutputPath.MIXED))
 
-        assertEquals("FLAC · 44.1 kHz · 16 bit · Bit-perfect", SignalWords.compact(English, untouched))
-        assertEquals("FLAC · 44.1 kHz · 16 bit · Mixed by Android", SignalWords.compact(English, mixed))
+        assertEquals("FLAC · ${Bidi.leftToRight("44.1 kHz")} · 16 bit · Bit-perfect", SignalWords.compact(English, untouched))
+        assertEquals("FLAC · ${Bidi.leftToRight("44.1 kHz")} · 16 bit · Mixed by Android", SignalWords.compact(English, mixed))
         assertEquals(
-            "Signal path: FLAC · 44.1 kHz · 16 bit · Bit-perfect · FiiO K5",
+            "Signal path: FLAC · ${Bidi.leftToRight("44.1 kHz")} · 16 bit · Bit-perfect · FiiO K5",
             SignalWords.described(English, untouched),
         )
     }
@@ -61,7 +62,7 @@ class SignalWordsTest {
         val details = resampled.stages.map { SignalWords.stageDetail(English, it, resampled) }
 
         assertEquals(
-            listOf("6 channels to stereo", "96 kHz to 48 kHz", null, "To 16-bit"),
+            listOf("6 channels to stereo", "${Bidi.leftToRight("96 kHz")} to ${Bidi.leftToRight("48 kHz")}", null, "To 16-bit"),
             details,
         )
         assertEquals("Equaliser", SignalWords.stage(English, SignalStage.EQUALISER))
@@ -120,8 +121,8 @@ class SignalWordsTest {
         val float = SignalFormat(48_000u, 24u, true, 2u)
         val lossy = SignalSource("MP3", false, 44_100u, null, 1u)
 
-        assertEquals("48 kHz · 32-bit float · stereo", SignalWords.format(English, float))
-        assertEquals("44.1 kHz · mono", SignalWords.source(English, lossy))
+        assertEquals("${Bidi.leftToRight("48 kHz")} · 32-bit float · stereo", SignalWords.format(English, float))
+        assertEquals("${Bidi.leftToRight("44.1 kHz")} · mono", SignalWords.source(English, lossy))
         assertNull(SignalWords.stageDetail(English, SignalStage.VOLUME, path(SignalMode.CONVERTED)))
     }
 }

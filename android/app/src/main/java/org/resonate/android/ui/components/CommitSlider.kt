@@ -24,12 +24,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.resonate.android.LoopBand
 
@@ -181,20 +183,24 @@ private fun ThinTrack(
             val fraction = fractionOf(slider.value, range)
             val from = minOf(anchor, fraction) * size.width
             val to = maxOf(anchor, fraction) * size.width
-            drawRect(inactive)
-            drawRect(active, topLeft = Offset(from, 0f), size = Size(to - from, size.height))
-            if (band != null && enabled) {
-                val start = band.from * size.width
-                val end = (band.to ?: band.from) * size.width
-                val edge = LOOP_EDGE.toPx()
-                drawRect(
-                    looped.copy(alpha = LOOP_BAND_SEEN_THROUGH),
-                    topLeft = Offset(start, 0f),
-                    size = Size(end - start, size.height),
-                )
-                drawRect(looped, topLeft = Offset(start, 0f), size = Size(edge, size.height))
-                if (band.to != null) {
-                    drawRect(looped, topLeft = Offset(end - edge, 0f), size = Size(edge, size.height))
+            val mirrored = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+            scale(scaleX = mirrored, scaleY = 1f) {
+                drawRect(inactive)
+                drawRect(active, topLeft = Offset(from, 0f), size = Size(to - from, size.height))
+                if (band != null && enabled) {
+                    val start = band.from * size.width
+                    val end = (band.to ?: band.from) * size.width
+                    val edge = LOOP_EDGE.toPx()
+                    drawRect(
+                        looped.copy(alpha = LOOP_BAND_SEEN_THROUGH),
+                        topLeft = Offset(start, 0f),
+                        size = Size(end - start, size.height),
+                    )
+                    drawRect(looped, topLeft = Offset(start, 0f), size = Size(edge, size.height))
+                    if (band.to != null) {
+                        val right = Offset(end - edge, 0f)
+                        drawRect(looped, topLeft = right, size = Size(edge, size.height))
+                    }
                 }
             }
         }

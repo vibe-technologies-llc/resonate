@@ -41,12 +41,13 @@ fun Track.quality(words: Words): String =
 val Track.quality: String
     @Composable get() = quality(words())
 
-fun kilohertz(words: Words, rate: UInt): String {
+fun kilohertzFigure(rate: UInt): String {
     val khz = rate.toDouble() / 1000
-    val figure =
-        if (khz % 1.0 == 0.0) khz.toInt().toString() else String.format(Locale.ROOT, "%.1f", khz)
-    return words.string(R.string.unit_kilohertz, figure)
+    return if (khz % 1.0 == 0.0) khz.toInt().toString() else String.format(Locale.ROOT, "%.1f", khz)
 }
+
+fun kilohertz(words: Words, rate: UInt): String =
+    Bidi.leftToRight(words.string(R.string.unit_kilohertz, kilohertzFigure(rate)))
 
 @Composable fun kilohertz(rate: UInt): String = kilohertz(words(), rate)
 

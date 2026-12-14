@@ -41,9 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.RESPONSE_DOCUMENTS
 import org.resonate.android.RoomView
+import org.resonate.android.Words
 import org.resonate.android.nativecore.SpeakerLimits
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
@@ -256,6 +258,9 @@ fun RoomCorrectionScreen() {
     }
 }
 
+internal fun degreesReading(words: Words, degrees: Int): String =
+    Bidi.leftToRight(words.string(R.string.equaliser_degrees, degrees))
+
 @Composable
 private fun SpeakerSetting(
     title: String,
@@ -272,7 +277,7 @@ private fun SpeakerSetting(
     SettingRow(
         title = title,
         icon = icon,
-        supporting = stringResource(R.string.equaliser_degrees, value),
+        supporting = degreesReading(words(), value),
         trailing = {
             Row {
                 IconButton(
@@ -301,7 +306,7 @@ private fun SpeakerSetting(
             FilterChip(
                 selected = value == preset,
                 onClick = { onChange(preset) },
-                label = { Text(stringResource(R.string.equaliser_degrees, preset)) },
+                label = { Text(degreesReading(words(), preset)) },
                 modifier = Modifier.testTag("$tag-$preset"),
             )
         }

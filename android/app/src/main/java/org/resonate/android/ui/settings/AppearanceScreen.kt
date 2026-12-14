@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import org.resonate.android.Accent
 import org.resonate.android.Appearance
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.ThemeMode
 import org.resonate.android.words
@@ -198,6 +199,9 @@ fun AppearancePage(appearance: Appearance, presses: AppearancePresses) {
     }
 }
 
+internal fun percentReading(share: Float): String =
+    Bidi.leftToRight("${(share * 100).roundToInt()} %")
+
 @Composable
 private fun PercentSetting(
     title: String,
@@ -216,7 +220,7 @@ private fun PercentSetting(
             icon = icon,
             trailing = {
                 Text(
-                    "${(shown * 100).roundToInt()} %",
+                    percentReading(shown),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )

@@ -7,6 +7,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.LibraryShare
@@ -67,7 +68,7 @@ fun shareOf(part: ULong, whole: ULong): Float =
 fun percent(part: ULong, whole: ULong): String {
     if (whole == 0uL || part == 0uL) return "0%"
     val value = part.toDouble() * 100.0 / whole.toDouble()
-    return if (value < 1.0) "<1%" else "${value.toInt().coerceAtMost(100)}%"
+    return if (value < 1.0) Bidi.leftToRight("<1%") else "${value.toInt().coerceAtMost(100)}%"
 }
 
 fun shareWhole(shares: List<LibraryShare>, songs: ULong): ULong =

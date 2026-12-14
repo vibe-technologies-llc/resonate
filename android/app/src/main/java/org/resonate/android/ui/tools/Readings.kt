@@ -77,7 +77,9 @@ fun metricsOf(words: Words, report: AnalysisReport): List<Metric> =
         report.loudnessLufs?.let {
             Metric(
                 words.string(R.string.analysis_metric_loudness),
-                words.string(R.string.analysis_metric_lufs, String.format(Locale.ROOT, "%.1f", it)),
+                Bidi.leftToRight(
+                    words.string(R.string.analysis_metric_lufs, String.format(Locale.ROOT, "%.1f", it))
+                ),
                 words.string(R.string.analysis_metric_loudness_detail),
             )
         },
@@ -122,6 +124,9 @@ fun metricsOf(words: Words, report: AnalysisReport): List<Metric> =
         },
     )
 
+private fun beatsAMinute(words: Words, beats: Int): String =
+    Bidi.leftToRight(words.string(R.string.feel_beats_a_minute, beats))
+
 val SongFeel.isHeard: Boolean
     get() = beatsAMinute != null || key != null || energyOutOfTen != null
 
@@ -130,7 +135,7 @@ fun feelMetrics(words: Words, feel: SongFeel): List<Metric> =
         feel.beatsAMinute?.let {
             Metric(
                 words.string(R.string.feel_tempo),
-                words.string(R.string.feel_beats_a_minute, it.toInt()),
+                beatsAMinute(words, it.toInt()),
                 words.string(R.string.feel_tempo_detail),
             )
         },
@@ -153,7 +158,7 @@ fun feelMetrics(words: Words, feel: SongFeel): List<Metric> =
 fun feelDetails(words: Words, feel: SongFeel?): List<Detail> =
     listOfNotNull(
         feel?.beatsAMinute?.let {
-            Detail(words.string(R.string.feel_tempo), words.string(R.string.feel_beats_a_minute, it.toInt()))
+            Detail(words.string(R.string.feel_tempo), beatsAMinute(words, it.toInt()))
         },
         feel?.key?.let {
             Detail(
@@ -208,9 +213,11 @@ fun technicalDetails(words: Words, track: Track, inspector: Inspector?): List<De
             ?.let {
                 Detail(
                     words.string(R.string.song_detail_sample_rate),
-                    words.string(
-                        R.string.song_detail_hertz,
-                        String.format(Locale.ROOT, "%,d", it.toLong()),
+                    Bidi.leftToRight(
+                        words.string(
+                            R.string.song_detail_hertz,
+                            String.format(Locale.ROOT, "%,d", it.toLong()),
+                        )
                     ),
                 )
             },

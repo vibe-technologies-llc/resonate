@@ -5,8 +5,21 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
-object English : Words {
-    private val values = File("src/main/res/values")
+object English : ResourceFile("values", Locale.ENGLISH, { if (it == 1) "one" else "other" })
+
+object Hebrew :
+    ResourceFile(
+        "values-iw",
+        Locale.forLanguageTag("he"),
+        { if (it == 1) "one" else if (it == 2) "two" else "other" },
+    )
+
+open class ResourceFile(
+    folder: String,
+    private val locale: Locale,
+    private val quantityOf: (Int) -> String,
+) : Words {
+    private val values = File("src/main/res/$folder")
 
     private val strings: Map<String, String>
     private val plurals: Map<String, Map<String, String>>
@@ -35,13 +48,13 @@ object English : Words {
 
     override fun string(id: Int, vararg args: Any): String {
         val text = strings.getValue(nameOf(R.string::class.java, id))
-        return if (args.isEmpty()) text else String.format(Locale.ENGLISH, text, *args)
+        return if (args.isEmpty()) text else String.format(locale, text, *args)
     }
 
     override fun plural(id: Int, count: Int, vararg args: Any): String {
         val forms = plurals.getValue(nameOf(R.plurals::class.java, id))
-        val text = forms[if (count == 1) "one" else "other"] ?: forms.getValue("other")
-        return if (args.isEmpty()) text else String.format(Locale.ENGLISH, text, *args)
+        val text = forms[quantityOf(count)] ?: forms.getValue("other")
+        return if (args.isEmpty()) text else String.format(locale, text, *args)
     }
 
     private fun nameOf(kind: Class<*>, id: Int): String =

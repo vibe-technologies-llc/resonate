@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.MusicbrainzCopy
 import org.resonate.android.nativecore.MusicbrainzCopyStanding
@@ -106,7 +107,7 @@ class MusicbrainzCopyWordsTest {
 
         assertEquals(listOf("Export", "Size", "Changes followed"), facts.map { it.label })
         assertEquals("Nov 11, 2026", facts[0].value)
-        assertEquals("10.3 GB", facts[1].value)
+        assertEquals(Bidi.leftToRight("10.3 GB"), facts[1].value)
         assertEquals("Up to packet 196412, applied Nov 6, 2026, 9:20 PM", said(facts[2].value))
     }
 

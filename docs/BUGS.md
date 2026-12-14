@@ -51,17 +51,12 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Window
 
 ## Android
-- [S · 0.22.1] In a right-to-left language a slider with the 4 dp track (`CommitSlider`'s
-  `ThinTrack`, which draws from the left) fills from the other side than its thumb, on Appearance's
-  *Player background* and the playback buffer and wherever else a slider is not held left to right
-- [S · 0.22.1] In Hebrew a figure with its unit reorders: *70 %* and *500 ms* put the unit first,
-  and Audio output's *Current stream* and *This output takes* lines mix up the rate, depth and
-  channel parts, since none is isolated as `Bidi` isolates a figure or a joined line
-- [S · 0.22.1] In Hebrew a speed reads *×0.5* for *0.5×* on the speed sheet and on Now Playing's
-  speed button, since `speedReading` is not held left to right through `Bidi.leftToRight` as
-  `android.md` asks of a figure with a sign
 - [S · 0.22.1] On a 360 dp phone the party page's six reactions wrap, leaving the last alone on a
   second row
+- [S · 0.22.1] In Hebrew a Latin unit written inside a sentence still reads unit first (*kHz 48*):
+  the party's round trip and clock offset, a download's KiB, the MB and GB of a sync transfer and the
+  MusicBrainz copy, the dB of the equaliser's fit and listening test, and the figures catalog prose
+  writes itself (the crossfeed, DSD, song-rate and recompression lines)
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked

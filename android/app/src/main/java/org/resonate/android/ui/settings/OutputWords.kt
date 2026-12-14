@@ -2,6 +2,7 @@ package org.resonate.android.ui.settings
 
 import android.media.AudioFormat
 import org.resonate.android.AudioOutput
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.namedByType
@@ -10,6 +11,8 @@ import org.resonate.android.nativecore.OutputPath
 import org.resonate.android.nativecore.OutputStream
 import org.resonate.android.oneForEachRoute
 import org.resonate.android.outputName
+import org.resonate.android.ui.kilohertz
+import org.resonate.android.ui.kilohertzFigure
 
 const val SYSTEM_DEFAULT_OUTPUT = 0
 
@@ -30,17 +33,17 @@ fun outputSubtitle(words: Words, output: AudioOutput): String =
         else -> output.kind
     }
 
-private fun kilohertz(rate: Int): String {
-    val khz = rate / 1000.0
-    return if (khz % 1.0 == 0.0) "${khz.toInt()}" else "%.1f".format(java.util.Locale.ROOT, khz)
-}
-
 fun outputRates(words: Words, output: AudioOutput): String? {
     val rates = output.rates.filter { it > 0 }.distinct().sorted()
     if (rates.isEmpty()) return null
-    val shown = rates.map(::kilohertz)
-    return if (shown.size == 1) words.string(R.string.unit_kilohertz, shown.first())
-    else words.string(R.string.output_rates_range, shown.first(), shown.last())
+    if (rates.size == 1) return kilohertz(words, rates.first().toUInt())
+    return Bidi.leftToRight(
+        words.string(
+            R.string.output_rates_range,
+            kilohertzFigure(rates.first().toUInt()),
+            kilohertzFigure(rates.last().toUInt()),
+        )
+    )
 }
 
 private fun bitsOf(encoding: Int): Int? =
@@ -86,7 +89,7 @@ fun outputTakes(words: Words, output: AudioOutput): String? =
             outputChannels(words, output),
         )
         .takeIf { it.isNotEmpty() }
-        ?.joinToString(" · ")
+        ?.let(Bidi::joined)
 
 fun outputStreamWords(words: Words, stream: OutputStream): String {
     val depth =
@@ -98,8 +101,7 @@ fun outputStreamWords(words: Words, stream: OutputStream): String {
     val layout =
         if (stream.format.channels == 1u) words.string(R.string.output_mono)
         else words.string(R.string.output_stereo)
-    val rate = words.string(R.string.unit_kilohertz, kilohertz(stream.format.rate.toInt()))
-    return listOf(rate, depth, layout).joinToString(" · ")
+    return Bidi.joined(listOf(kilohertz(words, stream.format.rate), depth, layout))
 }
 
 fun outputPathWords(words: Words, path: OutputPath): String =

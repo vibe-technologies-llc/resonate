@@ -6,6 +6,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.MusicbrainzCopy
@@ -64,7 +65,7 @@ fun musicbrainzCopyFacts(
         ),
         MusicbrainzCopyFact(
             words.string(R.string.musicbrainz_copy_size),
-            words.string(R.string.musicbrainz_copy_size_value, gigabytes(copy.bytes)),
+            Bidi.leftToRight(words.string(R.string.musicbrainz_copy_size_value, gigabytes(copy.bytes))),
         ),
         packet?.let {
             MusicbrainzCopyFact(

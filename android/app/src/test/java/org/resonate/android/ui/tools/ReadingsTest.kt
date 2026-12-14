@@ -82,7 +82,7 @@ class ReadingsTest {
     fun levelsAreReadInDecibelsWithTheirSign() {
         val metrics = metricsOf(English, report()).associate { it.label to it.value }
 
-        assertEquals("-9.5 LUFS", metrics["Loudness"])
+        assertEquals(Bidi.leftToRight("-9.5 LUFS"), metrics["Loudness"])
         assertEquals("DR8", metrics["Dynamic range"])
         assertEquals(Bidi.leftToRight("0.00 dBFS"), metrics["Peak"])
         assertEquals(Bidi.leftToRight("+0.98 dBTP"), metrics["True peak"])
@@ -129,7 +129,7 @@ class ReadingsTest {
         val shown = technicalDetails(English, track, null).associate { it.label to it.value }
 
         assertEquals("FLAC", shown["Codec"])
-        assertEquals("96,000 Hz", shown["Sample rate"])
+        assertEquals(Bidi.leftToRight("96,000 Hz"), shown["Sample rate"])
         assertEquals("24 bit", shown["Bit depth"])
         assertEquals("Stereo", shown["Channels"])
         assertEquals("3:05", shown["Duration"])
@@ -168,7 +168,7 @@ class ReadingsTest {
     fun aSongsFeelIsSaidAsItsTempoKeyAndEnergy() {
         val shown = feelDetails(English, felt).associate { it.label to it.value }
 
-        assertEquals(mapOf("Tempo" to "126 BPM", "Key" to "A minor · 8A, 70% sure", "Energy" to "6 out of 10"), shown)
+        assertEquals(mapOf("Tempo" to Bidi.leftToRight("126 BPM"), "Key" to "A minor · 8A, 70% sure", "Energy" to "6 out of 10"), shown)
     }
 
     @Test
@@ -176,7 +176,7 @@ class ReadingsTest {
         val metrics = feelMetrics(English, felt)
 
         assertEquals(listOf("Tempo", "Key", "Energy"), metrics.map { it.label })
-        assertEquals(listOf("126 BPM", "A minor", "6 out of 10"), metrics.map { it.value })
+        assertEquals(listOf(Bidi.leftToRight("126 BPM"), "A minor", "6 out of 10"), metrics.map { it.value })
         assertEquals("8A on the Camelot wheel, 70% sure", metrics[1].detail)
         assertTrue(felt.isHeard)
     }

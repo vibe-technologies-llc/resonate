@@ -29,14 +29,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.util.Locale
+import org.resonate.android.Bidi
 import org.resonate.android.Pace
 import org.resonate.android.Pacing
 import org.resonate.android.R
+import org.resonate.android.Words
 import org.resonate.android.nativecore.speedSteps
+import org.resonate.android.words
+
+internal fun speedReading(words: Words, speed: Double, locale: Locale): String =
+    Bidi.leftToRight(words.string(R.string.speed_reading, Pacing.figure(speed, locale)))
 
 @Composable
 internal fun speedReading(speed: Double): String =
-    stringResource(R.string.speed_reading, Pacing.figure(speed, LocalConfiguration.current.locales[0]))
+    speedReading(words(), speed, LocalConfiguration.current.locales[0])
 
 data class SpeedState(val pace: Pace, val steps: List<Double>)
 

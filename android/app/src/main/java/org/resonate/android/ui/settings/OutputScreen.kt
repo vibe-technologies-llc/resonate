@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.resonate.android.AudioOutput
+import org.resonate.android.Bidi
 import org.resonate.android.OutputRoute
 import org.resonate.android.R
 import org.resonate.android.nativecore.ChannelFold
@@ -333,11 +334,12 @@ fun OutputPage(state: OutputState, presses: OutputPresses) {
                         RadioRow(
                             title = outputTitle(words, output),
                             supporting =
-                                listOfNotNull(
+                                Bidi.joined(
+                                    listOfNotNull(
                                         outputSubtitle(words, output),
                                         outputRates(words, output),
                                     )
-                                    .joinToString(" · "),
+                                ),
                             icon = iconFor(output),
                             selected = standsFor(output, selected, outputs),
                             onClick = { presses.selectOutput(output.id) },

@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.Track
@@ -66,7 +67,7 @@ class LibraryLogicTest {
             listOf(FilterPart.GENRE, FilterPart.RATE, FilterPart.DEPTH, FilterPart.FAVOURITES, FilterPart.UNPLAYED),
             narrowed.parts(),
         )
-        assertEquals("96 kHz or more", narrowed.label(English, FilterPart.RATE))
+        assertEquals("${Bidi.leftToRight("96 kHz")} or more", narrowed.label(English, FilterPart.RATE))
         assertEquals("24 bit or more", narrowed.label(English, FilterPart.DEPTH))
         assertEquals(
             listOf(FilterPart.GENRE, FilterPart.DEPTH, FilterPart.FAVOURITES, FilterPart.UNPLAYED),

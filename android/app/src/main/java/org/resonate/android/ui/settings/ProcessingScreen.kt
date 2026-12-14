@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.resonate.android.Bidi
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LossyRestoration
@@ -51,12 +52,14 @@ import org.resonate.android.nativecore.PlaybackPreferences
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.R
+import org.resonate.android.Words
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.resonateViewModel
+import org.resonate.android.words
 
 class ProcessingViewModel(resonate: Resonate) : ViewModel() {
     private val library = resonate.library
@@ -289,6 +292,9 @@ private fun ExperimentalBadge() {
     }
 }
 
+internal fun bufferReading(words: Words, milliseconds: Int): String =
+    Bidi.leftToRight(words.string(R.string.processing_buffer_ms, milliseconds))
+
 @Composable
 private fun Buffer(stored: Int, onCommit: (Int) -> Unit) {
     var draft by remember { mutableStateOf<Float?>(null) }
@@ -302,7 +308,7 @@ private fun Buffer(stored: Int, onCommit: (Int) -> Unit) {
             supporting = stringResource(R.string.processing_buffer_detail),
             trailing = {
                 Text(
-                    stringResource(R.string.processing_buffer_ms, shown),
+                    bufferReading(words(), shown),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
