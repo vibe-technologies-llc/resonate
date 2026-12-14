@@ -129,16 +129,57 @@ pub(crate) fn passed_within(edge: usize, hertz: f64, rate: SampleRate) -> f64 {
     }
 }
 
-fn passed_at(edge: usize, hertz: f64, rate: SampleRate) -> f64 {
-    let angle_of = |hertz: f64| (PI * hertz / f64::from(rate.hz())).tan();
-    let nyquist = f64::from(rate.hz()) / 2.0;
+pub(crate) fn passed_within_each(
+    edges: &[usize],
+    hertz: &[f64],
+    rate: SampleRate,
+) -> Vec<Vec<f64>> {
+    let angles: Vec<f64> = hertz.iter().map(|hertz| angle_of(*hertz, rate)).collect();
+    edges
+        .iter()
+        .map(|edge| match *edge {
+            0 => vec![0.0; hertz.len()],
+            edge if edge >= BANDS => vec![1.0; hertz.len()],
+            edge => {
+                let edge_angle = edge_angle_of(edge, rate);
+                hertz
+                    .iter()
+                    .zip(&angles)
+                    .map(|(hertz, angle)| passed_by_angles(*hertz, *angle, edge_angle, rate))
+                    .collect()
+            }
+        })
+        .collect()
+}
 
-    if hertz >= nyquist {
+fn angle_of(hertz: f64, rate: SampleRate) -> f64 {
+    (PI * hertz / f64::from(rate.hz())).tan()
+}
+
+fn nyquist_of(rate: SampleRate) -> f64 {
+    f64::from(rate.hz()) / 2.0
+}
+
+fn edge_angle_of(edge: usize, rate: SampleRate) -> f64 {
+    angle_of(edge_of(edge).min(nyquist_of(rate) * (1.0 - 1e-6)), rate)
+}
+
+fn passed_by_angles(hertz: f64, angle: f64, edge_angle: f64, rate: SampleRate) -> f64 {
+    if hertz >= nyquist_of(rate) {
         return 0.0;
     }
 
-    let turned = angle_of(hertz) / angle_of(edge_of(edge).min(nyquist * (1.0 - 1e-6)));
+    let turned = angle / edge_angle;
     1.0 / (1.0 + turned.powi(EDGE_ORDER))
+}
+
+fn passed_at(edge: usize, hertz: f64, rate: SampleRate) -> f64 {
+    passed_by_angles(
+        hertz,
+        angle_of(hertz, rate),
+        edge_angle_of(edge, rate),
+        rate,
+    )
 }
 
 #[derive(Clone)]
@@ -681,6 +722,27 @@ mod tests {
         coinciding
             .finished(f64::from(peak))
             .expect("something heard")
+    }
+
+    #[test]
+    fn every_edge_read_across_the_bins_at_once_passes_what_it_passes_read_alone() {
+        let edges: Vec<usize> = (0..=BANDS + 1).collect();
+        let hertz: Vec<f64> = (0..=4_096)
+            .map(|bin| bin as f64 * f64::from(RATE.hz()) / 8_192.0)
+            .chain([0.0, 19_999.5, 22_050.0, 30_000.0])
+            .collect();
+
+        let within = passed_within_each(&edges, &hertz, RATE);
+
+        for (edge, passed) in edges.iter().zip(&within) {
+            for (hertz, passed) in hertz.iter().zip(passed) {
+                assert_eq!(
+                    passed.to_bits(),
+                    passed_within(*edge, *hertz, RATE).to_bits(),
+                    "edge {edge} at {hertz} Hz"
+                );
+            }
+        }
     }
 
     #[test]

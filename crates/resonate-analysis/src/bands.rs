@@ -13,7 +13,7 @@ use crate::{
     Error, Result, Spectrum, Watching,
     analysis::{native_format, opened},
     applied::{Applied, Heard},
-    coinciding::{GROUP_EDGES, WEIGHINGS, passed_within, stays_together},
+    coinciding::{GROUP_EDGES, WEIGHINGS, passed_within_each, stays_together},
     conform::Walking,
     crew::{Crew, Noting},
     peaks::{BandPeaks, Heights, NODES, TILES_REACHED_EACH_WAY, TREE, WHOLE},
@@ -43,6 +43,10 @@ const LEVELS_BETWEEN: usize = 8;
 const QUIETEST_LEVEL: f64 = 0.25;
 
 const LEVELS_ALIKE_WITHIN: f64 = 1e-4;
+
+const LEVELS_AT_ONCE: usize = (LEVELS_BETWEEN + 2).next_power_of_two();
+
+const BINS_AT_ONCE: usize = 1 << 10;
 
 const TAPERED_SHARE: usize = 4;
 
@@ -811,34 +815,57 @@ impl Soon {
         let hertz_a_bin = f64::from(rate.hz()) / size as f64;
         let last_bin = size / 2;
 
+        let hertz: Vec<f64> = (0..=last_bin).map(|bin| bin as f64 * hertz_a_bin).collect();
+        let mut edges: Vec<usize> = spans.iter().flat_map(|(from, to)| [*from, *to]).collect();
+
+        edges.sort_unstable();
+        edges.dedup();
+
+        let within = passed_within_each(&edges, &hertz, rate);
+        let passed_within = |edge: usize| &within[edges.partition_point(|held| *held < edge)];
         let passed: Vec<Vec<f64>> = spans
             .iter()
             .map(|(from, to)| {
-                (0..=last_bin)
-                    .map(|bin| {
-                        let hertz = bin as f64 * hertz_a_bin;
-                        (passed_within(*to, hertz, rate) - passed_within(*from, hertz, rate))
-                            .max(0.0)
-                    })
+                passed_within(*to)
+                    .iter()
+                    .zip(passed_within(*from))
+                    .map(|(to, from)| (to - from).max(0.0))
                     .collect()
             })
             .collect();
-        let banded = |spectrum: &[Complex<f64>], passed: &[f64]| -> Vec<f64> {
-            let mut heard: Vec<Complex<f64>> = spectrum
-                .iter()
-                .enumerate()
-                .map(|(bin, value)| value * passed[bin.min(size - bin)])
-                .collect();
+        let mut scratch = vec![Complex::new(0.0, 0.0); inverse.get_inplace_scratch_len()];
 
-            inverse.process(&mut heard);
-            heard.iter().map(|value| value.re / size as f64).collect()
-        };
+        let mut banded =
+            |spectrum: &[Complex<f64>], passed: &[f64], into: &mut Vec<Complex<f64>>| {
+                let (rising, falling) = spectrum.split_at(last_bin + 1);
+
+                into.clear();
+                into.extend(
+                    rising
+                        .iter()
+                        .zip(passed)
+                        .map(|(value, passed)| value * passed),
+                );
+                into.extend(
+                    falling
+                        .iter()
+                        .zip(passed[1..last_bin].iter().rev())
+                        .map(|(value, passed)| value * passed),
+                );
+                inverse.process_with_scratch(into, &mut scratch);
+            };
         let unit = vec![Complex::new(1.0, 0.0); size];
+        let mut spectrum = Vec::with_capacity(size);
 
         let alone: Vec<(Vec<f64>, f64)> = passed
             .iter()
             .map(|passed| {
-                let alone = banded(&unit, passed);
+                banded(&unit, passed, &mut spectrum);
+
+                let alone: Vec<f64> = spectrum
+                    .iter()
+                    .map(|value| value.re / size as f64)
+                    .collect();
                 let swung: f64 = alone.iter().map(|tap| tap.abs()).sum();
                 let steady = passed.iter().copied().fold(0.0, f64::max);
 
@@ -846,6 +873,7 @@ impl Soon {
                 (alone, own)
             })
             .collect();
+        let lanes = in_lanes(levels);
         let mut transients = vec![vec![1.0_f64; spans.len()]; levels.len()];
 
         for taps in &self.taps {
@@ -857,24 +885,23 @@ impl Soon {
             }
             forward.process(&mut heard);
 
-            for (span, (passed, (alone, own))) in passed.iter().zip(&alone).enumerate() {
-                let through = banded(&heard, passed);
-                for (level, transients) in levels.iter().zip(&mut transients) {
-                    let steady = heard[..=last_bin]
-                        .iter()
-                        .zip(passed)
-                        .map(|(heard, passed)| (heard.re - level).hypot(heard.im) * passed)
-                        .fold(0.0, f64::max);
+            let steady: Vec<Vec<Lanes>> = levels
+                .chunks(LEVELS_AT_ONCE)
+                .map(|levels| loudest_passed(&heard[..=last_bin], levels, &passed))
+                .collect();
 
+            for (span, (passed, (alone, own))) in passed.iter().zip(&alone).enumerate() {
+                banded(&heard, passed, &mut spectrum);
+
+                let steady = steady.iter().flat_map(|steady| steady[span]);
+                let swung = lanes
+                    .iter()
+                    .flat_map(|lanes| swung_from(&spectrum, alone, lanes));
+
+                for ((transients, steady), swung) in transients.iter_mut().zip(steady).zip(swung) {
                     if steady <= 0.0 {
                         continue;
                     }
-
-                    let swung: f64 = through
-                        .iter()
-                        .zip(alone)
-                        .map(|(through, alone)| (through - level * alone).abs())
-                        .sum();
 
                     transients[span] = transients[span].max(swung / steady / own);
                 }
@@ -912,6 +939,57 @@ impl Soon {
             .unzip();
         (near, held)
     }
+}
+
+type Lanes = [f64; LEVELS_AT_ONCE];
+
+fn in_lanes(levels: &[f64]) -> Vec<Lanes> {
+    levels
+        .chunks(LEVELS_AT_ONCE)
+        .map(|chunk| {
+            let mut lanes = [0.0; LEVELS_AT_ONCE];
+
+            lanes[..chunk.len()].copy_from_slice(chunk);
+            lanes
+        })
+        .collect()
+}
+
+fn loudest_passed(heard: &[Complex<f64>], levels: &[f64], passed: &[Vec<f64>]) -> Vec<Lanes> {
+    let mut loudest = vec![[0.0_f64; LEVELS_AT_ONCE]; passed.len()];
+    let mut apart = vec![[0.0_f64; LEVELS_AT_ONCE]; BINS_AT_ONCE];
+
+    for (from, heard) in (0..).step_by(BINS_AT_ONCE).zip(heard.chunks(BINS_AT_ONCE)) {
+        for (apart, heard) in apart.iter_mut().zip(heard) {
+            for (apart, level) in apart.iter_mut().zip(levels) {
+                *apart = (heard.re - level).hypot(heard.im);
+            }
+        }
+        for (loudest, passed) in loudest.iter_mut().zip(passed) {
+            let mut held = *loudest;
+
+            for (apart, passed) in apart.iter().zip(&passed[from..from + heard.len()]) {
+                for (held, apart) in held.iter_mut().zip(apart) {
+                    *held = held.max(apart * passed);
+                }
+            }
+            *loudest = held;
+        }
+    }
+    loudest
+}
+
+fn swung_from(through: &[Complex<f64>], alone: &[f64], levels: &Lanes) -> Lanes {
+    let size = through.len() as f64;
+    let mut swung = [0.0_f64; LEVELS_AT_ONCE];
+
+    for (through, alone) in through.iter().zip(alone) {
+        let through = through.re / size;
+        for (swung, level) in swung.iter_mut().zip(levels) {
+            *swung += (through - level * alone).abs();
+        }
+    }
+    swung
 }
 
 fn product(left: Heard, right: Heard) -> Heard {
@@ -1055,6 +1133,7 @@ mod tests {
     use resonate_dsp::Impulse;
 
     use super::*;
+    use crate::coinciding::passed_within;
 
     const BIN_HZ: f32 = 10.0;
 
@@ -1405,6 +1484,131 @@ mod tests {
             })
             .collect();
         Arc::new(Profile::new(Preamp::NONE, bands).expect("a profile in range"))
+    }
+
+    fn transients_read_a_band_and_a_level_at_a_time(
+        soon: &Soon,
+        levels: &[f64],
+        spans: &[(usize, usize)],
+        rate: SampleRate,
+    ) -> Vec<Vec<f64>> {
+        let longest = soon.taps.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        let size = (longest * BANDED_BINS_A_TAP)
+            .next_power_of_two()
+            .max(BANDED_FRAMES_AT_LEAST);
+        let mut planner = FftPlanner::<f64>::new();
+
+        let forward = planner.plan_fft_forward(size);
+        let inverse = planner.plan_fft_inverse(size);
+        let hertz_a_bin = f64::from(rate.hz()) / size as f64;
+        let last_bin = size / 2;
+
+        let passed: Vec<Vec<f64>> = spans
+            .iter()
+            .map(|(from, to)| {
+                (0..=last_bin)
+                    .map(|bin| {
+                        let hertz = bin as f64 * hertz_a_bin;
+                        (passed_within(*to, hertz, rate) - passed_within(*from, hertz, rate))
+                            .max(0.0)
+                    })
+                    .collect()
+            })
+            .collect();
+        let banded = |spectrum: &[Complex<f64>], passed: &[f64]| -> Vec<f64> {
+            let mut heard: Vec<Complex<f64>> = spectrum
+                .iter()
+                .enumerate()
+                .map(|(bin, value)| value * passed[bin.min(size - bin)])
+                .collect();
+
+            inverse.process(&mut heard);
+            heard.iter().map(|value| value.re / size as f64).collect()
+        };
+        let unit = vec![Complex::new(1.0, 0.0); size];
+
+        let alone: Vec<(Vec<f64>, f64)> = passed
+            .iter()
+            .map(|passed| {
+                let alone = banded(&unit, passed);
+                let swung: f64 = alone.iter().map(|tap| tap.abs()).sum();
+                let steady = passed.iter().copied().fold(0.0, f64::max);
+
+                let own = if steady > 0.0 { swung / steady } else { 1.0 };
+                (alone, own)
+            })
+            .collect();
+        let mut transients = vec![vec![1.0_f64; spans.len()]; levels.len()];
+
+        for taps in &soon.taps {
+            let mut heard = vec![Complex::new(0.0, 0.0); size];
+
+            for (into, tap) in taps.iter().enumerate() {
+                heard[(soon.from + into + size - soon.centre % size) % size] =
+                    Complex::new(*tap, 0.0);
+            }
+            forward.process(&mut heard);
+
+            for (span, (passed, (alone, own))) in passed.iter().zip(&alone).enumerate() {
+                let through = banded(&heard, passed);
+                for (level, transients) in levels.iter().zip(&mut transients) {
+                    let steady = heard[..=last_bin]
+                        .iter()
+                        .zip(passed)
+                        .map(|(heard, passed)| (heard.re - level).hypot(heard.im) * passed)
+                        .fold(0.0, f64::max);
+
+                    if steady <= 0.0 {
+                        continue;
+                    }
+
+                    let swung: f64 = through
+                        .iter()
+                        .zip(alone)
+                        .map(|(through, alone)| (through - level * alone).abs())
+                        .sum();
+
+                    transients[span] = transients[span].max(swung / steady / own);
+                }
+            }
+        }
+        transients
+    }
+
+    #[test]
+    fn the_transient_factors_are_bit_for_bit_the_ones_read_a_band_and_a_level_at_a_time() {
+        let rate = SampleRate::HZ_44100;
+        let correction = Impulse::new(rate, vec![vec![1.0, 0.3, -0.2], vec![0.8, 0.0, 0.4]])
+            .expect("an impulse");
+
+        let applied = Applied::from(two_narrow_all_passes())
+            .corrected_by(Some(Arc::new(correction)))
+            .at_rate(rate);
+        let reached = TILES_REACHED_EACH_WAY * (rate.hz() as usize / TILES_A_SECOND);
+
+        let lasting = applied.correction_frames(rate).expect("frames") + 2 * reached + 1;
+        let soon = Soon::within(
+            &applied.impulse_responses(lasting, rate).expect("responses"),
+            reached,
+        );
+        let nodes: Vec<(usize, usize)> = TREE.iter().map(|node| (node.from, node.to)).collect();
+        let groups: Vec<(usize, usize)> = GROUP_EDGES
+            .windows(2)
+            .map(|edges| (edges[0], edges[1]))
+            .collect();
+        let levels: Vec<f64> = (0..LEVELS_AT_ONCE + 3)
+            .map(|step| step as f64 * 0.15)
+            .collect();
+
+        assert_eq!(soon.taps.len(), 2);
+        assert_eq!(
+            soon.transients_over(&levels, &nodes, rate),
+            transients_read_a_band_and_a_level_at_a_time(&soon, &levels, &nodes, rate)
+        );
+        assert_eq!(
+            soon.transients_over(&[0.0], &groups, rate),
+            transients_read_a_band_and_a_level_at_a_time(&soon, &[0.0], &groups, rate)
+        );
     }
 
     #[test]

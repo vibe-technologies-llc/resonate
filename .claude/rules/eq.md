@@ -321,8 +321,27 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   undone by a chain of all-passes, under fourteen curves, two narrow all-passes among them;
   `a_song_built_to_undo_its_chain_is_bounded_over_what_the_chain_makes_of_it` undoes three more).
   The figures take a bound to about 2 ms a song and leave a fold
-  about 19 us (`BandGains::of` about 45 ms, 250 under a ten-second response, about 240 under a chain
-  refused them, whose 57 nodes are each filtered at every level). **Measured and dropped on the way
+  about 19 us (`BandGains::of` about 45 ms, 250 under a ten-second response, about 100 under a chain
+  refused them, whose 57 nodes are each filtered once a channel). **A refused chain's factors are
+  read bit for bit as a band and a level at a time would read them, for less**
+  (`the_transient_factors_are_bit_for_bit_the_ones_read_a_band_and_a_level_at_a_time`): each edge
+  of the bank is taken once across the bins, their angles shared (`passed_within_each`, every value
+  what `passed_within` gives:
+  `every_edge_read_across_the_bins_at_once_passes_what_it_passes_read_alone`), never twice a node;
+  `|Z - c|` is taken once a bin and level, never again a node, and every node's steady gain is
+  gathered over the bins a tile of `BINS_AT_ONCE` at a time (`loudest_passed`), so the tile stays in
+  cache; the L1 of every level is summed in one pass over the band's response, `LEVELS_AT_ONCE`
+  lanes side by side (`swung_from`), each lane adding in the order a level alone would. A maximum is
+  exact in any order and no sum is reordered, so the bounds are the ones before, bit for bit
+  (`RESONATE_BENCH_BOUNDS`). Instructions a call, two narrow all-passes beside a bell at 44.1 kHz,
+  went from 2.43 G to 0.94 G (4.69 to 1.74 at 96 kHz, a dispersive stereo correction 3.99 to 1.45, a
+  bell keeping the figures 0.57 to 0.55), about 200 ms to 100 on a loaded desktop. What is left is
+  mostly the 114 inverse transforms of 65 536 points (each node's band through the response and
+  through a unit impulse). **Measured and not taken**: `realfft`'s real inverse takes them from
+  about 31 ms to 17, but rounds otherwise than the complex transform, so a bound could fall by a
+  rounding; keeping each band's unit response across calls would hold 30 MB a size and rate for a
+  fit that asks once a rate, and a call already makes each once; a smaller transform changes how
+  the band responses wrap, and so the factors. **Measured and dropped on the way
   to it**: fixed probe curves as the level, the
   lead this section used to name, bought 0.5 dB at 128 probes, since a linear figure helps only a
   curve close to it and each costs a filter; the least ellipsoid holding the groups' signal, which
