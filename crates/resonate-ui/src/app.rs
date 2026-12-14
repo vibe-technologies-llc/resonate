@@ -12,8 +12,8 @@ use std::{
 use ahash::AHashMap;
 use crossbeam_channel::{Receiver, Sender};
 use gpui::{
-    App, AppContext as _, Bounds, Context, Global, OperatingSystem, Task, TitlebarOptions,
-    WindowBounds, WindowDecorations, WindowOptions, actions, px, size,
+    App, AppContext as _, Bounds, Context, Global, OperatingSystem, Pixels, Size, Task,
+    TitlebarOptions, WindowBounds, WindowDecorations, WindowOptions, actions, px, size,
 };
 use resonate_core::{
     Appearance, ArtistsDrawn, Calendar, DesktopLook, FrameSpan, Frames, HeadYaw, MediaLocation,
@@ -60,6 +60,9 @@ use crate::{
 
 const APP_ID: &str = "resonate";
 pub(crate) const WINDOW_TITLE: &str = "Resonate";
+
+const OPENING_WIDTH: f32 = 1_280.0;
+const OPENING_HEIGHT: f32 = 820.0;
 
 const WIND_DOWN_WITHIN: Duration = Duration::from_secs(10);
 
@@ -1338,6 +1341,46 @@ fn quit_once_the_last_window_closes(cx: &mut App) {
     .detach();
 }
 
+pub(crate) fn application() -> gpui::Application {
+    gpui_platform::application().with_assets(icons::Embedded)
+}
+
+pub(crate) fn carry_the_fonts(cx: &mut App) {
+    let carried = crate::fonts::bundled();
+
+    if !carried.is_empty()
+        && let Err(error) = cx.text_system().add_fonts(carried)
+    {
+        tracing::warn!(
+            ?error,
+            "the fonts the application carries could not be loaded"
+        );
+    }
+    crate::fonts::settle(&cx.text_system().all_font_names());
+}
+
+pub(crate) fn as_opened_first() -> Size<Pixels> {
+    size(px(OPENING_WIDTH), px(OPENING_HEIGHT))
+}
+
+pub(crate) fn main_window(bounds: WindowBounds) -> WindowOptions {
+    WindowOptions {
+        app_id: Some(APP_ID.to_owned()),
+        window_bounds: Some(bounds),
+        titlebar: Some(TitlebarOptions {
+            title: Some(WINDOW_TITLE.into()),
+            appears_transparent: chrome::THE_HEADER_STANDS_IN_THE_TITLE_BAR,
+            traffic_light_position: chrome::traffic_lights_placed(),
+        }),
+        window_decorations: Some(WindowDecorations::Client),
+        window_min_size: Some(size(
+            theme::width(theme::WINDOW_MIN_WIDTH),
+            theme::width(theme::WINDOW_MIN_HEIGHT),
+        )),
+        ..WindowOptions::default()
+    }
+}
+
 pub fn run(
     zones: Arc<Zones>,
     library: Arc<Library>,
@@ -1370,7 +1413,7 @@ pub fn run(
     }));
     let left_as_the_app_quits = Rc::clone(&left);
 
-    let application = gpui_platform::application().with_assets(icons::Embedded);
+    let application = application();
     let opened = bus.opened.clone();
 
     application.on_open_urls(move |links| {
@@ -1386,14 +1429,7 @@ pub fn run(
         })
         .detach();
 
-        let carried = crate::fonts::bundled();
-
-        if !carried.is_empty()
-            && let Err(error) = cx.text_system().add_fonts(carried)
-        {
-            tracing::warn!(?error, "the fonts the application carries could not be loaded");
-        }
-        crate::fonts::settle(&cx.text_system().all_font_names());
+        carry_the_fonts(cx);
         cx.set_global(Drawer::new());
         cx.set_global(ResonateApp {
             zones: Arc::clone(&zones),
@@ -1494,23 +1530,9 @@ pub fn run(
             .window_size
             .filter(|_| stored.remember_window_size)
             .map(WindowSize::pixels)
-            .unwrap_or_else(|| size(px(1_280.0), px(820.0)));
+            .unwrap_or_else(as_opened_first);
         let bounds = Bounds::centered(None, opening_size, cx);
-        let options = WindowOptions {
-            app_id: Some(APP_ID.to_owned()),
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some(WINDOW_TITLE.into()),
-                appears_transparent: chrome::THE_HEADER_STANDS_IN_THE_TITLE_BAR,
-                traffic_light_position: chrome::traffic_lights_placed(),
-            }),
-            window_decorations: Some(WindowDecorations::Client),
-            window_min_size: Some(size(
-                theme::width(theme::WINDOW_MIN_WIDTH),
-                theme::width(theme::WINDOW_MIN_HEIGHT),
-            )),
-            ..WindowOptions::default()
-        };
+        let options = main_window(WindowBounds::Windowed(bounds));
 
         let welcomes = stored.welcome;
         let opening = cx.open_window(options, move |window, cx| {

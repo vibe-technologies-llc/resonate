@@ -3,6 +3,9 @@ paths:
   - "crates/resonate-lab/**"
   - "crates/resonate-ui/src/staged.rs"
   - "crates/resonate-ui/src/driven.rs"
+  - "crates/resonate-ui/src/on_stage.rs"
+  - "crates/resonate-ui-lab/**"
+  - ".claude/skills/ui-lab/**"
   - "crates/resonate-mobile/src/lab.rs"
   - "crates/resonate-mobile/src/scenes.rs"
   - "crates/resonate-library/src/scan.rs"
@@ -67,6 +70,52 @@ same data.
 - **`Driven::staged` opens a window over a scene**; one test per scene in `staged.rs` proves it
   loads and draws (`the_empty_scene_offers_to_add_songs` through
   `the_party_guest_scene_sits_at_the_party_with_everyone_in_it`).
+
+## The desktop lab
+
+- **`ui-lab` (`crates/resonate-ui-lab`) opens the real window over a scene and nothing else**: it
+  reaches a state faster, not a build, since it links `resonate-ui` as the binary does. Its one
+  binary needs the crate's `window` feature (`required-features`), and every dependency hangs off
+  that feature, so a `--workspace` build, test or lint sees a package with no target and no edge
+  and `resonate-ui`'s `lab` is never unified into the binary (`build.md` has the placement and its
+  cost). `cargo ui-lab` is the alias that builds and runs it; the `ui-lab` skill says how to use
+  it.
+- **`resonate-ui` lends it what `run` does, under `lab`** (`on_stage.rs`): `lab_application` (the
+  platform with the icons), `carry_the_fonts` (the bundled faces and the ladder `run` settles
+  too), `open_on_stage` (the main window's options, `main_window`, as `run` opens them, windowed
+  or maximised by `Placing`), and one call a switch, each the call the window's own route
+  makes: `wear` (the theme's write and a refresh, as the settings pane's), `speak_in`
+  (`RootView::speak`), `settle_in` (`RootView::settle_the_region`) and `show_in` (`choose_pane`,
+  as a press on the sidebar). The lab writes none of its own, so a switch looks as the
+  listener's own choice would.
+- **`Switches` are what the lab varies**: a `Pane`, a `Theme`, an accent (`None`, the palette's
+  own, spelled `own`), a `TextSize`, a language (`None`, the scene's, spelled `scene`) and a
+  `RegionTag`; `Switches::AS_BUILT` is the Tracks pane, `Appearance::DEFAULT` and en-US. Its
+  `Appearance` follows the desktop in nothing, so a picture is the same on every machine
+  (`the_lab_never_follows_the_desktop_so_a_shot_is_the_same_on_every_machine`). Each switch is
+  spelled as the settings file spells the value (`Switch::spellings`, which `ui-lab list` prints),
+  stepped round its list by the switchboard, set from a flag of the same name.
+- **The switchboard is a second window** (`Switchboard`, titled and app-id'd apart from the
+  window), a `‹` and `›` a switch; closing either window ends the lab. **Its words are English
+  literals, as `xtask`'s are**: it speaks to whoever builds the window, never to a listener, so the
+  crate holds no catalog and no prose test.
+- **What was last shown is kept, so a rebuild reopens it**: every launch and every step writes the
+  scene and each switch as `key = value` lines to `$XDG_STATE_HOME/resonate-ui-lab/last-shown`
+  (`kept_at`, under `~/.local/state` without the variable; `Opened`). A bare `ui-lab` reopens it, a
+  flag overrides the switch it names and `--fresh` starts from `AS_BUILT`. The file is read
+  tolerantly rather than migrated: a key it does not know is passed over and a value no longer
+  spelled falls back to its switch as built, logged
+  (`a_switch_missing_or_misspelled_is_read_as_built_and_the_rest_are_kept`), so a renamed theme or
+  pane never stops the lab from opening; a file naming no scene reopens nothing.
+- **`shoot` draws a scene in a compositor of its own** (`shoot.rs`, Linux only): the binary runs
+  itself again under `dbus-run-session` with a bus config naming no service (`hosted_in` names the
+  scratch folder to the second run), hosts `kwin_wayland --virtual` on a socket of its own at
+  `ScreenSize`, opens the scene `Placing::Maximised` with `--fresh` and scratch `XDG_*` folders,
+  waits for the window to tell it has settled (a file written two frames after `--settle`
+  seconds, `told_ready`), and has `spectacle` write the screen. The children are ended by pid
+  (`Hosted`'s drop, TERM then KILL), never by name, and the scratch is removed on success and kept,
+  named, on failure. Every leak the `drive-a-drag` skill names is closed the same way. Two shots
+  of one scene are byte for byte the same, since a scene holds its moment over `Unplugged`.
 
 ## The library
 

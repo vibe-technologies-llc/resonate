@@ -7,7 +7,7 @@ Rules live in `.claude/rules/` and load where their `paths:` match:
 | `rust-style.md` | always | formatting, imports, the no-comment rule, collections, sync primitives, text read from files, a lint that fires only on some machines, names built around a file's, a file another run may sweep, the check that rules name code that exists |
 | `errors.md` | always | the `thiserror` architecture and its structural enforcement |
 | `language.md` | always | the word catalogs (`resonate-words`, the `.ftl` areas and the build step), what is not translated, choosing the language and the region, adding one, the prose check |
-| `build.md` | `.github`, `.cargo`, `fuzz`, `dsp-lab`, the root manifest, benches, `crates/xtask`, the phones' build scripts, `.claude/settings.json` | the check runner (`cargo xtask`), the build folders' sweep, CI, `release.yml` (tag-driven RPM, DEB, Arch and signed APK assets and their secrets), the profiles and `target-cpu`, the fuzz targets, the DSP lab (every stage and whole chains measured, the resampler against SoXR and rubato, the baseline) |
+| `build.md` | `.github`, `.cargo`, `fuzz`, `dsp-lab`, the UI lab's manifest, the root manifest, benches, `crates/xtask`, the phones' build scripts, `.claude/settings.json` | the check runner (`cargo xtask`), the build folders' sweep, CI, `release.yml` (tag-driven RPM, DEB, Arch and signed APK assets and their secrets), the profiles and `target-cpu`, the fuzz targets, the DSP lab (every stage and whole chains measured, the resampler against SoXR and rubato, the baseline), the UI lab's place in the workspace and its CI lines |
 | `android.md` | Android Gradle project, the mobile boundary and binding tool | Compose, native build, documents, service lifecycle, emulator checks, and the boundary behaviour both phones share |
 | `mobile.md` | resonate-mobile, resonate-bindgen, both `build-native.py` | the unsafe exception, one surface on every target, granted-document schemes, the output per target, the phones' zones |
 | `ios.md` | `ios/**`, the RemoteIO output, resonate-apple's unit | the xtool toolchain, the native library and bindings, the App Intents metadata, hardening, the shape of the SwiftUI app, Siri |
@@ -21,7 +21,7 @@ Rules live in `.claude/rules/` and load where their `paths:` match:
 | `eq.md` | resonate-eq, `core::eq`, the DSP stage and convolver, `impulse.rs`, `sofa.rs`, `autoeq.rs`, the equaliser panes, the phones' `equaliser.rs`, `measurement.rs`, `room.rs` and graph | the vocabulary, the biquads, the per-sink binding, the formats, a measurement of your own fitted to a target, AutoEq, the phones' curve, measurement fit and room correction |
 | `ui.md` | resonate-ui | chrome, input, drawing, the palettes, what a screen reader hears, panes |
 | `motion.md` | resonate-ui | the motion vocabulary, what arrives and flips, the song handover, the scrollbar fade |
-| `lab.md` | resonate-lab, the window's `staged.rs` and `driven.rs`, the phones' `lab.rs` and `scenes.rs`, the library's `scan.rs`, Android's lab fixtures | the UI lab's scenes: the eight named states, songs synthesised with their tags, art and lyrics, the backend with no graph, a scene staged in the window and on the phones, a catalog read from no disk, the JSON Android's JVM tests read |
+| `lab.md` | resonate-lab, resonate-ui-lab and its skill, the window's `staged.rs`, `driven.rs` and `on_stage.rs`, the phones' `lab.rs` and `scenes.rs`, the library's `scan.rs`, Android's lab fixtures | the UI lab's scenes: the eight named states, songs synthesised with their tags, art and lyrics, the backend with no graph, a scene staged in the window and on the phones, a catalog read from no disk, the JSON Android's JVM tests read, `ui-lab` (a scene in the window with live switches, the last one reopened, `shoot` in a hosted KWin) |
 | `vault.md` | resonate-vault, `Library::import`, `vaulted.rs`, `supply.rs`, the Vault group | the forms, the keys, validation, what the catalog holds |
 | `online.md` | resonate-online, the binary's `online.rs` | the paced client, the identity, what each service is asked and how its answer is read |
 | `providers.md` | resonate-providers, resonate-fetch, providers/*, resonate-signin, the binary's `providers.rs`, `served.rs`, `supply.rs`, `arriving.rs`, `filed.rs`, `keeps.rs`, `signing_in.rs` | the seam, the registry, the last resort, a pressed song heard from its own download, the inbox, Jellyfin and Emby (played in place), Subsonic (fetched and played in place, with covers, live in the window), TIDAL, hifi-api, Monochrome, a YouTube Music account and its sign-in window (`resonate-signin`, `signing_in.rs`), a keep's queue, a media server on the network (`resonate-dlna`), what a delivery is and where it lands |
@@ -81,7 +81,7 @@ added or a standing rule of how work is done moves.
 
 ## Architecture
 
-Forty-six crates. `resonate-core` is the only universal dependency, beside `resonate-words`, the
+Forty-seven crates. `resonate-core` is the only universal dependency, beside `resonate-words`, the
 leaf every crate that says words reaches; `resonate-codec`, `resonate-dsp` and `resonate-pipewire`
 never depend on each other; `resonate-engine` joins them.
 
@@ -131,6 +131,7 @@ resonate-mobile      cdylib/staticlib: the phones' boundary (Kotlin and Swift) a
 resonate-bindgen     bin: host tool generating Kotlin and Swift from native metadata
 resonate-signin      bin: the YouTube Music sign-in window on wry (the only browser engine), writing a cookie jar; its library (no `window` feature) is the binary's
 resonate-server      bin: keeps sealed sync records and introduces devices, over resonate-sync's wire
+resonate-ui-lab      bin `ui-lab`: the window over a lab scene with live switches, and `shoot` to a PNG in a hosted KWin  [dev, `window`]
 xtask                bin: the checks, run as CI runs them (`cargo xtask`); reaches no workspace crate
 ```
 
@@ -145,7 +146,7 @@ alone on Linux (its own PipeWire client per recording) and core, `resonate-audio
 (a microphone through the HAL input unit, never `resonate-coreaudio`); `resonate-analysis` reaches `resonate-dsp`;
 `resonate-sync` reaches core alone and is reached by the binary, `resonate-driven`, `resonate-mobile` and the server, the server without its `device` feature (discovery, peers, STUN, the relay, dialling);
 `resonate-driven` joins it to the engine and is reached by the binary and `resonate-mobile` alone;
-`resonate-lab` reaches core, `resonate-audio`, `resonate-codec` and `resonate-words` alone and is reached by `resonate-ui` and `resonate-mobile` alone, as a dev-dependency or under their `lab` feature, never in what ships (`lab.md`);
+`resonate-lab` reaches core, `resonate-audio`, `resonate-codec` and `resonate-words` alone and is reached by `resonate-ui` and `resonate-mobile` alone, as a dev-dependency or under their `lab` feature, never in what ships (`lab.md`); `resonate-ui-lab` reaches `resonate-ui` (with its `lab`) and `resonate-lab` only under its own `window` feature, so a `--workspace` build never unifies `lab` into the binary, and nothing reaches it (`build.md`);
 `resonate-signin` reaches core and `resonate-words` alone and is reached by the binary alone, never with its `window`
 feature, so `wry`, `tao` and WebKitGTK stay out of the binary's tree;
 `resonate-win32` reaches no workspace crate and is reached by `resonate-wasapi`, `resonate-codec`,
@@ -264,6 +265,14 @@ Invariants the layering protects (the rules files have the rest):
   target and profile and the last IPA and APK kept, a folder a running build holds passed over;
   `--dry-run` lists what would go. `--budget-only` is what the `SessionStart` hook runs, and the
   phones' build scripts run it before building, refusing under 20 GiB free (`build.md`).
+- `cargo ui-lab [SCENE] [--pane P] [--theme T] [--accent A] [--text-size S] [--language L] [--region R]`:
+  the window over a lab scene with a switchboard beside it; bare, it reopens the scene and switches
+  last shown, `--fresh` starts from the switches as built, `list` names the scenes and every
+  switch's values. `cargo ui-lab shoot SCENE --out FILE` (same switches, `--size`, `--settle`) draws
+  the scene in a hosted `kwin_wayland --virtual` and writes the screen to a PNG, away from the live
+  session (the `ui-lab` skill, `lab.md`). `cargo clippy -p resonate-ui-lab --features window
+  --all-targets -- -D warnings` and `cargo nextest run -p resonate-ui-lab --features window` check
+  it; no `--workspace` line builds it (`build.md`).
 - **Tests run through `cargo nextest run`, never `cargo test`** (`build.md`): every test is a
   process of its own, run across every binary at once; `cargo-nextest` is a requirement like the
   toolchain (Arch's `cargo-nextest`, or `cargo install cargo-nextest --locked`).

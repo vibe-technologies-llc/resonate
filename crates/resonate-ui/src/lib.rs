@@ -30,6 +30,8 @@ mod lyrics;
 mod measure;
 mod models;
 mod motion;
+#[cfg(feature = "lab")]
+mod on_stage;
 mod pace;
 mod recent;
 mod serial;
@@ -53,6 +55,11 @@ mod wrapped_card;
 
 pub(crate) use resonate_core::ConfigKey;
 
+#[cfg(feature = "lab")]
+pub use crate::on_stage::{
+    Placing, body_face, carry_the_fonts, lab_application, open_on_stage, settle_in, show_in,
+    speak_in, wear,
+};
 #[cfg(any(test, feature = "lab"))]
 pub use crate::staged::{Staged, lab_root, stage};
 pub use crate::{

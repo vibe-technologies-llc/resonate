@@ -76,6 +76,9 @@ cargo xtask test                      # cargo nextest run --workspace, under dbu
 cargo nextest run --workspace --exclude resonate-ui --no-default-features   # the usual inner loop; never `cargo test`
 cargo nextest run --workspace                                               # everything, gpui included
 dbus-run-session -- cargo nextest run -p resonate-mpris bus::              # the session-bus tests, on a bus of their own
+cargo clippy -p resonate-ui-lab --features window --all-targets -- -D warnings   # the UI lab, which no --workspace line builds (build.md)
+cargo nextest run -p resonate-ui-lab --features window                      # its grammar and the last-shown file
+cargo ui-lab shoot playing-with-lyrics --pane lyrics --out lyrics.png         # a scene drawn in a hosted KWin to a PNG; local only (the ui-lab skill)
 RESONATE_BENCH_CEILINGS=1 cargo bench -p resonate-dsp --bench stages  # DSP costs under ceilings
 RUSTFLAGS= cargo xwin check --target x86_64-pc-windows-msvc --workspace --exclude resonate-mobile --exclude resonate-bindgen --exclude resonate-pipewire --all-targets   # Windows; CI's `windows` job runs it natively; `--target aarch64-pc-windows-msvc` is ARM64
 RUSTFLAGS= SDKROOT=<MacOSX.sdk> CC_aarch64_apple_darwin=clang AR_aarch64_apple_darwin=llvm-ar CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos13.0 -isysroot <MacOSX.sdk>" cargo xtask lint --target aarch64-apple-darwin   # macOS, types alone; CI's `macos` jobs build and test it natively (`macos.md` has the SDK and the shader file)

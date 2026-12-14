@@ -6,6 +6,7 @@ paths:
   - "Cargo.toml"
   - "crates/*/benches/**"
   - "dsp-lab/**"
+  - "crates/resonate-ui-lab/Cargo.toml"
   - "docs/RESAMPLING.md"
   - "docs/DSP.md"
   - "crates/xtask/**"
@@ -204,7 +205,7 @@ stage that has grown dearer stays over every time), the layering refusals, the f
   (`macos-latest`, Apple Silicon) the `macos` job (the same clippy lines) beside `macos-tests` (the headless tests and the `signals` test
   `windows-tests` runs, with its excludes, `resonate-engine`'s tests taken apart and run one at a time, `macos.md`) and `macos-window` (the tests of `resonate` and `resonate-ui`, since
   the window builds for macOS on a Mac alone), each test step run whatever the one before
-  answered, so one run names every failure of a build no machine here can run (`macos.md`). A command added to `CLAUDE.md` goes into the workflow (iOS, the DSP lab and `cargo xtask sweep` aside); a crate added to the
+  answered, so one run names every failure of a build no machine here can run (`macos.md`). A command added to `CLAUDE.md` goes into the workflow (iOS, the DSP lab, `cargo xtask sweep` and the UI lab's `shoot` aside); a crate added to the
   layering refusals gets a line. Every `cargo tree` result is captured into `held` on a line of its own, so a crate that does not exist or a target that stops resolving fails the job under `set -e`, never a refusal that checks nothing. A refused name is held to the packages `cargo metadata` knows over every target, read once at the job's start, so a typo or a renamed crate in a refusal fails the job (`check`). The layering job has eight shapes: `refuse`, `refuse_headless` (no
   default features), `refuse_shipped` (normal edges alone, so a dev-dependency's features stay out:
   `resonate-server` and `resonate-sync`'s `device` stack, `sync.md`), `only` (the workspace crates a crate may reach), `only_on` (the same in one
@@ -581,3 +582,35 @@ Linux sound server or GUI libraries are needed.
   resampler's own report with `docs/resampling/` its plots. The `measure-dsp` skill runs the lab
   and holds it to the baseline after a DSP change; the `compare-resamplers` skill refreshes the
   resampler's report.
+
+## The UI lab
+
+- **`crates/resonate-ui-lab` is a workspace member whose whole body hangs off its `window`
+  feature**, never a detached crate like `dsp-lab/`: a detached one builds gpui into a target of its
+  own (many GB, a long cold build) from a lock of its own that drifts from the root's, and a member
+  whose normal edges named `resonate-ui`'s `lab` would unify that feature into every `--workspace`
+  build, so the binary `cargo nextest run --workspace` links would carry the lab and its
+  `resonate-ui` would no longer be the one `cargo run` builds. So its one binary, `ui-lab`, has
+  `required-features = ["window"]` and every dependency is optional behind `window`: a workspace
+  build, lint or test resolves the package with no edge and builds nothing of it, and
+  `cargo tree --workspace` still shows `resonate-ui` with no `lab`. The layering job holds both
+  sides: `only resonate-ui-lab` (no workspace crate without the feature) and `reached_only_by
+  resonate-ui-lab` (nothing reaches it), beside the refusals that keep `resonate-lab` out of what
+  ships.
+- **It is built and run through `cargo ui-lab`** (`.cargo/config.toml`'s alias, `run --package
+  resonate-ui-lab --features window`). Its build resolves features for its own tree, which differs
+  from the binary's in a few leaf crates (`rustix`'s `system` feature, `socket2`'s `all`, zstd's
+  dictionary builder and a handful more the online and sync crates turn on), so its first build
+  compiles gpui and its tree once more into `target`: about 2 min 15 s with six jobs at idle
+  priority and about 3 GB, shared by every later run. After a change in `resonate-ui` it rebuilds
+  that crate and relinks the lab, the binary's own cost; a touched file relinks in about 6 s.
+  Lining the leaf features up by hand would share those units with the binary's, at the price of a
+  dependency list that rots silently; it is not done.
+- **CI builds, lints and tests it on Linux**: the `clippy` job runs `cargo clippy --locked -p
+  resonate-ui-lab --features window --all-targets -- -D warnings` after `cargo xtask lint` (clippy
+  wraps every workspace member it compiles, so `resonate-ui`'s `on_stage.rs` is linted there too),
+  and the `workspace` job names `-p resonate-ui-lab --features resonate-ui-lab/window` beside
+  `resonate` and `resonate-ui`, so the lab's tests share that job's one build rather than a resolve
+  of their own (the window and the binary tested there carry `lab`, which only adds). `cargo xtask
+  lint` and `test` do not name it yet, so locally the two lines are run by hand. Its shot needs a
+  compositor, a GPU and KDE's tools, so no job shoots; the Windows and macOS jobs never build it.

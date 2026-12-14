@@ -42,6 +42,7 @@ members = [
     "crates/providers/tidal",
     "crates/providers/ytmusic",
     "crates/resonate-ui",
+    "crates/resonate-ui-lab",
     "crates/resonate-upnp",
     "crates/resonate-vault",
     "crates/resonate-words",
