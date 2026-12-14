@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +70,8 @@ import org.resonate.android.OutputRoute
 import org.resonate.android.R
 import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.OutputSetupsHeld
+import org.resonate.android.nativecore.OutputStream
+import org.resonate.android.nativecore.PlaybackPreferences
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
@@ -158,6 +161,64 @@ private fun FollowDevices(refresh: () -> Unit) {
     }
 }
 
+data class OutputState(
+    val outputs: List<AudioOutput>,
+    val selected: Int,
+    val actual: Int,
+    val clamped: ULong,
+    val stream: OutputStream?,
+    val followsSongRate: Boolean,
+    val catalogShared: Boolean,
+    val catalogName: String,
+    val route: OutputRoute?,
+    val setups: OutputSetupsHeld,
+    val preferences: PlaybackPreferences?,
+)
+
+interface OutputPresses {
+    fun refreshOutputs()
+
+    fun selectOutput(id: Int)
+
+    fun followSongRate(follows: Boolean)
+
+    fun chooseChannelFold(fold: ChannelFold)
+
+    fun shareCatalog(on: Boolean)
+
+    fun nameCatalog(typed: String)
+
+    fun chooseOutputSetup(name: String?)
+
+    fun saveOutputSetup(name: String)
+
+    fun renameOutputSetup(from: String, to: String)
+
+    fun forgetOutputSetup(name: String)
+}
+
+private class ModelOutputPresses(private val model: OutputViewModel) : OutputPresses {
+    override fun refreshOutputs() = model.refresh()
+
+    override fun selectOutput(id: Int) = model.select(id)
+
+    override fun followSongRate(follows: Boolean) = model.followSongRate(follows)
+
+    override fun chooseChannelFold(fold: ChannelFold) = model.channelFold(fold)
+
+    override fun shareCatalog(on: Boolean) = model.shareCatalog(on)
+
+    override fun nameCatalog(typed: String) = model.nameCatalog(typed)
+
+    override fun chooseOutputSetup(name: String?) = model.chooseSetup(name)
+
+    override fun saveOutputSetup(name: String) = model.saveSetup(name)
+
+    override fun renameOutputSetup(from: String, to: String) = model.renameSetup(from, to)
+
+    override fun forgetOutputSetup(name: String) = model.forgetSetup(name)
+}
+
 @Composable
 fun OutputScreen() {
     val model = resonateViewModel { OutputViewModel(it) }
@@ -172,15 +233,40 @@ fun OutputScreen() {
     val route by model.route.collectAsStateWithLifecycle()
     val setups by model.setups.collectAsStateWithLifecycle()
     val preferences by model.preferences.collectAsStateWithLifecycle()
-    var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     FollowDevices(model::refresh)
+    val presses = remember(model) { ModelOutputPresses(model) }
+    OutputPage(
+        OutputState(
+            outputs = outputs,
+            selected = selected,
+            actual = actual,
+            clamped = clamped,
+            stream = stream,
+            followsSongRate = followsSongRate,
+            catalogShared = catalogShared,
+            catalogName = catalogName,
+            route = route,
+            setups = setups,
+            preferences = preferences,
+        ),
+        presses,
+    )
+}
+
+@Composable
+fun OutputPage(state: OutputState, presses: OutputPresses) {
+    var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     val words = words()
+    val outputs = state.outputs
+    val selected = state.selected
+    val actual = state.actual
+    val catalogName = state.catalogName
     val choices = offeredOutputs(outputs)
     val playing = withSystemDefault(outputs).firstOrNull { it.id == actual }
     Page(
         stringResource(R.string.settings_output_title),
         actions = {
-            IconButton(onClick = model::refresh) {
+            IconButton(onClick = presses::refreshOutputs) {
                 Icon(
                     Icons.Rounded.Refresh,
                     contentDescription = stringResource(R.string.output_refresh),
@@ -197,7 +283,7 @@ fun OutputScreen() {
                         pendingOutput(selected, actual)?.let { outputNamed(words, outputs, it) },
                 )
             }
-            stream?.let { open ->
+            state.stream?.let { open ->
                 item(key = "stream") {
                     SettingRow(
                         title = stringResource(R.string.output_current_stream),
@@ -222,14 +308,14 @@ fun OutputScreen() {
                 SwitchRow(
                     title = stringResource(R.string.output_follow_song_rate),
                     icon = Icons.Rounded.Speed,
-                    checked = followsSongRate,
-                    onCheckedChange = model::followSongRate,
+                    checked = state.followsSongRate,
+                    onCheckedChange = presses::followSongRate,
                     supporting = stringResource(R.string.output_follow_song_rate_note),
                     modifier = Modifier.testTag("follow-song-rate"),
                 )
             }
-            preferences?.let { current -> channels(current.channelFold, model) }
-            clampedSamplesWords(clamped)?.let { count ->
+            state.preferences?.let { current -> channels(current.channelFold, presses) }
+            clampedSamplesWords(state.clamped)?.let { count ->
                 item(key = "clamped") {
                     SettingRow(
                         title = stringResource(R.string.output_clamped),
@@ -254,7 +340,7 @@ fun OutputScreen() {
                                     .joinToString(" · "),
                             icon = iconFor(output),
                             selected = standsFor(output, selected, outputs),
-                            onClick = { model.select(output.id) },
+                            onClick = { presses.selectOutput(output.id) },
                             modifier = Modifier.testTag("output-${output.id}"),
                         )
                     }
@@ -263,8 +349,8 @@ fun OutputScreen() {
             item(key = "note") {
                 Footnote(stringResource(R.string.output_note))
             }
-            route?.let { shown ->
-                outputSetups(shown, setups, model, ask = { forgetting = it })
+            state.route?.let { shown ->
+                outputSetups(shown, state.setups, presses, ask = { forgetting = it })
             }
             item(key = "catalog") {
                 SectionHeader(stringResource(R.string.output_catalog_on_the_network))
@@ -273,8 +359,8 @@ fun OutputScreen() {
                 SwitchRow(
                     title = stringResource(R.string.output_share_catalog),
                     icon = Icons.Rounded.Dns,
-                    checked = catalogShared,
-                    onCheckedChange = model::shareCatalog,
+                    checked = state.catalogShared,
+                    onCheckedChange = presses::shareCatalog,
                     supporting = stringResource(R.string.output_share_catalog_note),
                     modifier = Modifier.testTag("share-catalog"),
                 )
@@ -290,7 +376,7 @@ fun OutputScreen() {
                 )
                 ButtonRow {
                     FilledTonalButton(
-                        onClick = { model.nameCatalog(typed) },
+                        onClick = { presses.nameCatalog(typed) },
                         enabled = typed.trim() != catalogName,
                         modifier = Modifier.testTag("rename-catalog"),
                     ) {
@@ -306,7 +392,7 @@ fun OutputScreen() {
             text = stringResource(R.string.output_setup_remove_text),
             confirm = stringResource(R.string.output_setup_remove),
             onConfirm = {
-                model.forgetSetup(asked)
+                presses.forgetOutputSetup(asked)
                 forgetting = null
             },
             onDismiss = { forgetting = null },
@@ -316,14 +402,14 @@ fun OutputScreen() {
     }
 }
 
-private fun LazyListScope.channels(fold: ChannelFold, model: OutputViewModel) {
+private fun LazyListScope.channels(fold: ChannelFold, presses: OutputPresses) {
     item(key = "channels") {
         ChoiceRow(
             title = stringResource(R.string.output_channels),
             icon = Icons.Rounded.SurroundSound,
             choices = channelFoldChoices,
             selected = fold,
-            onChoose = model::channelFold,
+            onChoose = presses::chooseChannelFold,
             modifier = Modifier.testTag("channel-fold"),
         )
     }
@@ -333,7 +419,7 @@ private fun LazyListScope.channels(fold: ChannelFold, model: OutputViewModel) {
 private fun LazyListScope.outputSetups(
     route: OutputRoute,
     setups: OutputSetupsHeld,
-    model: OutputViewModel,
+    presses: OutputPresses,
     ask: (String) -> Unit,
 ) {
     item(key = "setups") {
@@ -346,7 +432,7 @@ private fun LazyListScope.outputSetups(
                 supporting = stringResource(R.string.output_setup_standard_note),
                 icon = Icons.Rounded.Tune,
                 selected = setups.chosen == null,
-                onClick = { model.chooseSetup(null) },
+                onClick = { presses.chooseOutputSetup(null) },
                 modifier = Modifier.testTag("setup-standard"),
             )
             setups.names.forEach { name ->
@@ -354,7 +440,7 @@ private fun LazyListScope.outputSetups(
                     title = name,
                     icon = Icons.Rounded.Tune,
                     selected = setups.chosen == name,
-                    onClick = { model.chooseSetup(name) },
+                    onClick = { presses.chooseOutputSetup(name) },
                     modifier = Modifier.testTag("setup-$name"),
                     titleSupplied = true,
                 )
@@ -380,7 +466,7 @@ private fun LazyListScope.outputSetups(
                 }
                 TextButton(
                     onClick = {
-                        model.renameSetup(chosen, typed)
+                        presses.renameOutputSetup(chosen, typed)
                         typed = ""
                     },
                     enabled = typed.isNotBlank(),
@@ -391,7 +477,7 @@ private fun LazyListScope.outputSetups(
             }
             FilledTonalButton(
                 onClick = {
-                    model.saveSetup(typed)
+                    presses.saveOutputSetup(typed)
                     typed = ""
                 },
                 enabled = typed.isNotBlank(),

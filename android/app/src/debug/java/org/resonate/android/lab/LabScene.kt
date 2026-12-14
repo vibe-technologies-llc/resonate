@@ -10,6 +10,13 @@ import org.json.JSONObject
 import org.resonate.android.lyricsKey
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.ChannelFold
+import org.resonate.android.nativecore.CrossfeedLevel
+import org.resonate.android.nativecore.EqualiserBand
+import org.resonate.android.nativecore.EqualiserCurve
+import org.resonate.android.nativecore.EqualiserFilter
+import org.resonate.android.nativecore.GainMode
+import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.LyricDetail
 import org.resonate.android.nativecore.LyricFrame
 import org.resonate.android.nativecore.LyricReads
@@ -17,6 +24,10 @@ import org.resonate.android.nativecore.LyricRow
 import org.resonate.android.nativecore.LyricSheet
 import org.resonate.android.nativecore.LyricTiming
 import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.PlaybackPreferences
+import org.resonate.android.nativecore.ResamplingPhase
+import org.resonate.android.nativecore.ResamplingQuality
+import org.resonate.android.nativecore.ShuffleStyle
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.HeldCovers
 import org.resonate.android.ui.library.AlbumPage
@@ -59,6 +70,7 @@ class LabScene(
     val queue: LabQueue?,
     val lyrics: LyricsState?,
     val covers: HeldCovers,
+    val preferences: PlaybackPreferences,
 ) {
     companion object {
         val NAMES =
@@ -97,6 +109,7 @@ class LabScene(
                 queue = queue,
                 lyrics = queue?.let { scene.optJSONObject("lyrics")?.lyrics(it, online) },
                 covers = covers(scene.getJSONArray("covers"), scene.getJSONObject("coverOf")),
+                preferences = scene.getJSONObject("preferences").preferences(),
             )
         }
 
@@ -291,6 +304,50 @@ class LabScene(
                 artRevision = getLong("artRevision").toULong(),
                 queueId = if (isNull("queueId")) null else getLong("queueId").toULong(),
             )
+
+        private fun JSONObject.preferences(): PlaybackPreferences {
+            val curve = getJSONObject("equaliser")
+            val bands = curve.getJSONArray("bands")
+            return PlaybackPreferences(
+                equaliserEnabled = getBoolean("equaliserEnabled"),
+                equaliser =
+                    EqualiserCurve(
+                        name = curve.getString("name"),
+                        preampDb = curve.getDouble("preampDb").toFloat(),
+                        bands = List(bands.length()) { bands.getJSONObject(it).band() },
+                    ),
+                replayGain = entry<GainMode>("replayGain"),
+                quality = entry<ResamplingQuality>("quality"),
+                phase = entry<ResamplingPhase>("phase"),
+                truePeak = getBoolean("truePeak"),
+                restoration = entry<LossyRestoration>("restoration"),
+                bufferMs = getInt("bufferMs").toUInt(),
+                dsdLikePcm = getBoolean("dsdLikePcm"),
+                crossfeed = entry<CrossfeedLevel>("crossfeed"),
+                channelFold = entry<ChannelFold>("channelFold"),
+                carriesTheQueueOver = getBoolean("carriesTheQueueOver"),
+                skipRepeatsTheQueue = getBoolean("skipRepeatsTheQueue"),
+                previousRestarts = getBoolean("previousRestarts"),
+                shuffle = entry<ShuffleStyle>("shuffle"),
+                shuffleSpreadsArtists = getBoolean("shuffleSpreadsArtists"),
+                shuffleSpreadsAlbums = getBoolean("shuffleSpreadsAlbums"),
+                shuffleFreshFirst = getBoolean("shuffleFreshFirst"),
+            )
+        }
+
+        private fun JSONObject.band() =
+            EqualiserBand(
+                filter = entry<EqualiserFilter>("filter"),
+                frequencyHz = getDouble("frequencyHz").toFloat(),
+                gainDb = getDouble("gainDb").toFloat(),
+                q = getDouble("q").toFloat(),
+                channels = getInt("channels").toUByte(),
+            )
+
+        private inline fun <reified T : Enum<T>> JSONObject.entry(key: String): T {
+            val named = getString(key)
+            return enumValues<T>().first { it.name.replace("_", "").equals(named, ignoreCase = true) }
+        }
 
         private fun JSONObject.count(key: String): UInt? =
             if (isNull(key)) null else getInt(key).toUInt()

@@ -83,10 +83,52 @@ class ProcessingViewModel(resonate: Resonate) : ViewModel() {
     fun buffer(ms: Int) = change { it.copy(bufferMs = ms.toUInt()) }
 }
 
+interface ProcessingPresses {
+    fun chooseReplayGain(mode: GainMode)
+
+    fun chooseQuality(quality: ResamplingQuality)
+
+    fun chooseResamplingPhase(phase: ResamplingPhase)
+
+    fun chooseRestoration(restoration: LossyRestoration)
+
+    fun chooseCrossfeed(level: CrossfeedLevel)
+
+    fun chooseTruePeak(enabled: Boolean)
+
+    fun chooseDsdLikePcm(enabled: Boolean)
+
+    fun chooseBuffer(ms: Int)
+}
+
+private class ModelProcessingPresses(private val model: ProcessingViewModel) : ProcessingPresses {
+    override fun chooseReplayGain(mode: GainMode) = model.replayGain(mode)
+
+    override fun chooseQuality(quality: ResamplingQuality) = model.quality(quality)
+
+    override fun chooseResamplingPhase(phase: ResamplingPhase) = model.phase(phase)
+
+    override fun chooseRestoration(restoration: LossyRestoration) = model.restoration(restoration)
+
+    override fun chooseCrossfeed(level: CrossfeedLevel) = model.crossfeed(level)
+
+    override fun chooseTruePeak(enabled: Boolean) = model.truePeak(enabled)
+
+    override fun chooseDsdLikePcm(enabled: Boolean) = model.dsdLikePcm(enabled)
+
+    override fun chooseBuffer(ms: Int) = model.buffer(ms)
+}
+
 @Composable
 fun ProcessingScreen() {
     val model = resonateViewModel { ProcessingViewModel(it) }
     val preferences by model.preferences.collectAsStateWithLifecycle()
+    val presses = remember(model) { ModelProcessingPresses(model) }
+    ProcessingPage(preferences, presses)
+}
+
+@Composable
+fun ProcessingPage(preferences: PlaybackPreferences?, presses: ProcessingPresses) {
     Page(stringResource(R.string.settings_processing_title)) { padding ->
         val current = preferences
         if (current == null) {
@@ -95,14 +137,14 @@ fun ProcessingScreen() {
         }
         SettingsList(padding, Modifier.testTag("processing-list")) {
             item(key = "volume") { SectionHeader(stringResource(R.string.processing_volume)) }
-            item(key = "replay-gain") { ReplayGain(current.replayGain, model::replayGain) }
+            item(key = "replay-gain") { ReplayGain(current.replayGain, presses::chooseReplayGain) }
             item(key = "true-peak") {
                 SwitchRow(
                     title = stringResource(R.string.processing_true_peak),
                     icon = Icons.AutoMirrored.Rounded.ShowChart,
                     supporting = stringResource(R.string.processing_true_peak_detail),
                     checked = current.truePeak,
-                    onCheckedChange = model::truePeak,
+                    onCheckedChange = presses::chooseTruePeak,
                     modifier = Modifier.testTag("true-peak"),
                 )
             }
@@ -115,7 +157,7 @@ fun ProcessingScreen() {
                     icon = Icons.Rounded.GraphicEq,
                     choices = qualityChoices,
                     selected = current.quality,
-                    onChoose = model::quality,
+                    onChoose = presses::chooseQuality,
                     modifier = Modifier.testTag("quality"),
                 )
             }
@@ -125,7 +167,7 @@ fun ProcessingScreen() {
                     icon = Icons.Rounded.Waves,
                     choices = phaseChoices,
                     selected = current.phase,
-                    onChoose = model::phase,
+                    onChoose = presses::chooseResamplingPhase,
                     modifier = Modifier.testTag("phase"),
                 )
             }
@@ -136,7 +178,7 @@ fun ProcessingScreen() {
                     icon = Icons.Rounded.Headphones,
                     choices = crossfeedChoices,
                     selected = current.crossfeed,
-                    onChoose = model::crossfeed,
+                    onChoose = presses::chooseCrossfeed,
                     modifier = Modifier.testTag("crossfeed"),
                 )
             }
@@ -150,14 +192,14 @@ fun ProcessingScreen() {
                     icon = Icons.Rounded.Memory,
                     supporting = stringResource(R.string.processing_dsd_detail),
                     checked = current.dsdLikePcm,
-                    onCheckedChange = model::dsdLikePcm,
+                    onCheckedChange = presses::chooseDsdLikePcm,
                 )
             }
-            item(key = "restoration") { Restoration(current.restoration, model::restoration) }
+            item(key = "restoration") { Restoration(current.restoration, presses::chooseRestoration) }
             item(key = "buffer-header") {
                 SectionHeader(stringResource(R.string.settings_inner_playback_buffer))
             }
-            item(key = "buffer") { Buffer(current.bufferMs.toInt(), model::buffer) }
+            item(key = "buffer") { Buffer(current.bufferMs.toInt(), presses::chooseBuffer) }
             item(key = "note") {
                 Footnote(stringResource(R.string.processing_note))
             }

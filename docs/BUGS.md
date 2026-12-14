@@ -50,6 +50,14 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Window
 
+## Android
+- [S · 0.22.1] In a right-to-left language a slider with the 4 dp track (`CommitSlider`'s
+  `ThinTrack`, which draws from the left) fills from the other side than its thumb, on Appearance's
+  *Player background* and the playback buffer and wherever else a slider is not held left to right
+- [S · 0.22.1] In Hebrew a figure with its unit reorders: *70 %* and *500 ms* put the unit first,
+  and Audio output's *Current stream* and *This output takes* lines mix up the rate, depth and
+  channel parts, since none is isolated as `Bidi` isolates a figure or a joined line
+
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked
   to be the tap: `Heard::from` takes `streams(Direction::Input).next()`

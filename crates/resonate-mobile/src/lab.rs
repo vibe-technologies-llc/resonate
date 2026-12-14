@@ -225,7 +225,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        Snapshot, Track, Transport,
+        PlaybackPreferences, Snapshot, Track, Transport,
         features::TrackFilter,
         lab_scenes,
         lyrics::{LyricDetail, LyricSheet},
@@ -585,6 +585,45 @@ mod tests {
         })
     }
 
+    fn preferences_exported(preferences: &PlaybackPreferences) -> Value {
+        let curve = &preferences.equaliser;
+
+        json!({
+            "equaliserEnabled": preferences.equaliser_enabled,
+            "equaliser": {
+                "name": curve.name,
+                "preampDb": curve.preamp_db,
+                "bands": curve
+                    .bands
+                    .iter()
+                    .map(|band| json!({
+                        "filter": format!("{:?}", band.filter),
+                        "frequencyHz": band.frequency_hz,
+                        "gainDb": band.gain_db,
+                        "q": band.q,
+                        "channels": band.channels,
+                    }))
+                    .collect::<Vec<_>>(),
+            },
+            "replayGain": format!("{:?}", preferences.replay_gain),
+            "quality": format!("{:?}", preferences.quality),
+            "phase": format!("{:?}", preferences.phase),
+            "truePeak": preferences.true_peak,
+            "restoration": format!("{:?}", preferences.restoration),
+            "bufferMs": preferences.buffer_ms,
+            "dsdLikePcm": preferences.dsd_like_pcm,
+            "crossfeed": format!("{:?}", preferences.crossfeed),
+            "channelFold": format!("{:?}", preferences.channel_fold),
+            "carriesTheQueueOver": preferences.carries_the_queue_over,
+            "skipRepeatsTheQueue": preferences.skip_repeats_the_queue,
+            "previousRestarts": preferences.previous_restarts,
+            "shuffle": format!("{:?}", preferences.shuffle),
+            "shuffleSpreadsArtists": preferences.shuffle_spreads_artists,
+            "shuffleSpreadsAlbums": preferences.shuffle_spreads_albums,
+            "shuffleFreshFirst": preferences.shuffle_fresh_first,
+        })
+    }
+
     struct CollectionPages {
         album: AlbumHit,
         album_tracks: Vec<Track>,
@@ -790,6 +829,7 @@ mod tests {
             "party": stage.player.party_shown().as_ref().map(party_exported),
             "covers": covers,
             "coverOf": covered,
+            "preferences": preferences_exported(&stage.player.playback_preferences()),
         })
     }
 

@@ -25,6 +25,10 @@ class CollectionPageSceneNames : PreviewParameterProvider<String> {
     override val values = COLLECTION_PAGE_SCENES.asSequence()
 }
 
+class SettingsSceneNames : PreviewParameterProvider<String> {
+    override val values = SETTINGS_SCENES.asSequence()
+}
+
 @Composable
 private fun OnStage(name: String, screen: @Composable (LabScene) -> Unit) {
     val context = LocalContext.current
@@ -100,4 +104,39 @@ private fun ArtistPreview(@PreviewParameter(CollectionPageSceneNames::class) sce
 @Composable
 private fun PlaylistPreview(@PreviewParameter(CollectionPageSceneNames::class) scene: String) {
     OnStage(scene) { PlaylistOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SettingsPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { SettingsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun AppearancePreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { AppearanceOnStage() }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun PlaybackPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { PlaybackOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ProcessingPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { ProcessingOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun OutputPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { OutputOnStage(it) }
 }

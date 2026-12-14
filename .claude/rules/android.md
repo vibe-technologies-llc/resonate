@@ -2252,8 +2252,14 @@ library (grouped as the region formats `%1$,d`); `AlbumsTab` builds `AlbumsState
 `AlbumScreenState`, `ArtistScreenState` and `PlaylistScreenState` for their plain overloads.
 `ModelAlbumPresses`, `ModelArtistPresses` and `ModelPlaylistPresses` wire their page actions and
 share playback, queue, song options and the live selection bar through `ModelCollectionPresses`.
-The wired screens host the dialogs and sheets for their page actions. `Welcome` and `WelcomeWords`
-take their two presses. A plain screen still reads the UI holders `LocalSheets`
+The wired screens host the dialogs and sheets for their page actions. `SettingsScreen` builds
+`SettingsState` and `ModelSettingsPresses` (`SettingsPresses`) for `SettingsPage`, the settings
+root, which holds the search typed into it; `AppearanceScreen`, `PlaybackScreen`,
+`ProcessingScreen` and `OutputScreen` build `ModelAppearancePresses`, `ModelPlaybackPresses`,
+`ModelProcessingPresses` and `ModelOutputPresses` for `AppearancePage` (an `Appearance`),
+`PlaybackPage` and `ProcessingPage` (the `PlaybackPreferences`, none while they are read) and
+`OutputPage` (an `OutputState`), and `OutputScreen` follows the device list while it is up.
+`Welcome` and `WelcomeWords` take their two presses. A plain screen still reads the UI holders `LocalSheets`
 and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
 `LocalHeldCovers` (`HeldCovers`, a bitmap per song; none in the app, so `rememberCover` and
 `rememberArtwork` read the catalog's art) and `LocalSchemeWork` (where a cover's seed and scheme
@@ -2266,11 +2272,15 @@ assets (the build adds `src/test/resources` to them), `Staged`, which speaks the
 and direction through a configuration context of its own, holds its covers, works schemes inline and
 draws under `ResonateTheme` with the mauve accent, light or dark, `NowPlayingOnStage`,
 `MiniPlayerOnStage`, `LibraryOnStage`, `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage`,
-`AlbumOnStage`, `ArtistOnStage`, `PlaylistOnStage` and `Unpressed` (every press ignored).
+`AlbumOnStage`, `ArtistOnStage`, `PlaylistOnStage`, `SettingsOnStage`, `AppearanceOnStage`,
+`PlaybackOnStage`, `ProcessingOnStage`, `OutputOnStage` and `Unpressed` (every press ignored). The
+settings stages draw the scene's `PlaybackPreferences` and, since a JVM test has no `AudioManager`
+devices, made-up outputs of their own and a fixed version, so a release changes no reference.
 `ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
 `LyricsSceneNames` selects the two with lyrics for Now Playing
 with the pane already open, `MiniPlayerSceneNames` selects the seven with a current queue track,
-and `CollectionPageSceneNames` selects the scenes with album, artist and playlist pages.
+`CollectionPageSceneNames` selects the scenes with album, artist and playlist pages, and
+`SettingsSceneNames` the two the settings pages are drawn from.
 
 **Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
 SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
@@ -2283,7 +2293,10 @@ and draw in light and dark. `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`, 
 `long-titles` and `huge-library`; `PlaylistsScenesTest` draws `hebrew-rtl` and `huge-library`.
 `AlbumPageScenesTest`, `ArtistPageScenesTest` and `PlaylistPageScenesTest` each draw
 `hebrew-rtl`, `long-titles` and `huge-library`. The artist test captures the header and album shelf,
-then scrolls to the songs for a second reference. The tests compare against the references in
+then scrolls to the songs for a second reference. `SettingsScenesTest`, `AppearanceScenesTest`,
+`PlaybackScenesTest`, `ProcessingScenesTest` and `OutputScenesTest` draw `hebrew-rtl` and
+`offline`, each page at its top and again scrolled to its end (`-end` in the reference's name). The
+tests compare against the references in
 `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`
 (beside the tests, one folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
 `roborazzi.test.verify=true`, so `:app:testDebugUnitTest` compares every shot and fails on a

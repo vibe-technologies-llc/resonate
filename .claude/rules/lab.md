@@ -199,7 +199,8 @@ same data.
   player answers: the language and its direction, online, the song and favourite counts, the first
   hundred `Track`s, the album count and first hundred `AlbumHit`s, the artist count and first
   hundred `ArtistHit`s, the `MusicPlaylist`s, the queue's tracks with its row, moment and state,
-  the failure the phone was told, the lyric lines, the party, and every cover once (base64 PNG,
+  the failure the phone was told, the lyric lines, the party, the staged player's
+  `PlaybackPreferences`, and every cover once (base64 PNG,
   `covers`) with `coverOf` naming a track's. For `hebrew-rtl`, `long-titles` and `huge-library`,
   `collection_pages` reads the first queued song's album and artist, with their songs and the
   artist's albums. It makes a playlist from queued songs and other albums' cover songs in the

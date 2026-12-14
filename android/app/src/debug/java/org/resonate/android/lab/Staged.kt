@@ -2,6 +2,8 @@ package org.resonate.android.lab
 
 import android.content.Context
 import android.content.res.Configuration
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
 import android.os.LocaleList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,19 +27,35 @@ import java.util.Locale
 import kotlin.coroutines.EmptyCoroutineContext
 import org.resonate.android.Accent
 import org.resonate.android.Appearance
+import org.resonate.android.AudioOutput
 import org.resonate.android.ThemeMode
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CollectionOrder
+import org.resonate.android.nativecore.CrossfeedLevel
+import org.resonate.android.nativecore.GainMode
+import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.OutputEncoding
+import org.resonate.android.nativecore.OutputFormat
+import org.resonate.android.nativecore.OutputPath
+import org.resonate.android.nativecore.OutputSetupsHeld
+import org.resonate.android.nativecore.OutputStream
 import org.resonate.android.nativecore.ReleaseNotHeld
+import org.resonate.android.nativecore.ResamplingPhase
+import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.nativecore.SavedSearch
 import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.nativecore.ShuffleStyle
 import org.resonate.android.nativecore.SyncedDevice
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.TrackFilter
 import org.resonate.android.nativecore.TrackOrder
 import org.resonate.android.nativecore.Transport
+import org.resonate.android.outputKind
+import org.resonate.android.outputName
+import org.resonate.android.outputRouteOf
 import org.resonate.android.ui.Repeat
 import org.resonate.android.ui.components.LocalHeldCovers
 import org.resonate.android.ui.components.LocalSheets
@@ -67,6 +85,7 @@ import org.resonate.android.ui.library.PlaylistsState
 import org.resonate.android.ui.library.SongsPresses
 import org.resonate.android.ui.library.SongsShelf
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.navigation.rememberNavigator
 import org.resonate.android.ui.player.MiniPlayerCapsule
 import org.resonate.android.ui.player.MiniPlayerPresses
@@ -76,11 +95,25 @@ import org.resonate.android.ui.player.NowPlayingState
 import org.resonate.android.ui.player.PlayerExpansion
 import org.resonate.android.ui.player.PlayerPresses
 import org.resonate.android.ui.player.Playing
+import org.resonate.android.ui.settings.AppearancePage
+import org.resonate.android.ui.settings.AppearancePresses
+import org.resonate.android.ui.settings.OutputPage
+import org.resonate.android.ui.settings.OutputPresses
+import org.resonate.android.ui.settings.OutputState
+import org.resonate.android.ui.settings.PlaybackPage
+import org.resonate.android.ui.settings.PlaybackPresses
+import org.resonate.android.ui.settings.ProcessingPage
+import org.resonate.android.ui.settings.ProcessingPresses
+import org.resonate.android.ui.settings.SettingsPage
+import org.resonate.android.ui.settings.SettingsPresses
+import org.resonate.android.ui.settings.SettingsState
+import org.resonate.android.ui.theme.LocalDarkTheme
 import org.resonate.android.ui.theme.LocalSchemeWork
 import org.resonate.android.ui.theme.ResonateTheme
 import org.resonate.android.ui.tools.LyricsPane
 import org.resonate.android.ui.tools.LyricsPresses
 import org.resonate.android.ui.tools.SingingAlong
+import org.resonate.android.words
 
 @Composable
 fun Staged(scene: LabScene, dark: Boolean, content: @Composable () -> Unit) {
@@ -232,6 +265,133 @@ fun PlaylistOnStage(scene: LabScene) = PlaylistScreen(requireNotNull(scene.colle
 
 val COLLECTION_PAGE_SCENES = listOf("hebrew-rtl", "long-titles", "huge-library")
 
+val SETTINGS_SCENES = listOf("hebrew-rtl", "offline")
+
+private const val STAGED_VERSION = "1.0.0"
+
+@Composable
+fun SettingsOnStage(scene: LabScene) =
+    SettingsPage(
+        SettingsState(
+            online = scene.online,
+            explore = true,
+            appearance = stagedAppearance(),
+            serving = false,
+            preferences = scene.preferences,
+            route = stagedDac().route,
+            bound = emptyList(),
+            checksForUpdates = true,
+            asksForUpdates = true,
+            newerRelease = null,
+            notifications = false,
+            version = STAGED_VERSION,
+        ),
+        Unpressed,
+    )
+
+@Composable
+fun AppearanceOnStage() = AppearancePage(stagedAppearance(), Unpressed)
+
+@Composable
+fun PlaybackOnStage(scene: LabScene) = PlaybackPage(scene.preferences, Unpressed)
+
+@Composable
+fun ProcessingOnStage(scene: LabScene) = ProcessingPage(scene.preferences, Unpressed)
+
+@Composable
+fun OutputOnStage(scene: LabScene) {
+    val dac = stagedDac()
+    OutputPage(
+        OutputState(
+            outputs = listOf(stagedSpeaker(), dac, stagedHeadphones()),
+            selected = dac.id,
+            actual = dac.id,
+            clamped = 0uL,
+            stream = stagedStream(scene),
+            followsSongRate = true,
+            catalogShared = false,
+            catalogName = "Resonate",
+            route = dac.route,
+            setups = OutputSetupsHeld(listOf("Late night"), "Late night"),
+            preferences = scene.preferences,
+        ),
+        Unpressed,
+    )
+}
+
+@Composable
+private fun stagedAppearance() =
+    Appearance(
+        mode = if (LocalDarkTheme.current) ThemeMode.DARK else ThemeMode.LIGHT,
+        accent = Accent.MAUVE,
+    )
+
+private fun stagedStream(scene: LabScene) =
+    OutputStream(
+        OutputFormat(
+            scene.queue?.current?.rate ?: 44_100u,
+            OutputEncoding.PCM32,
+            2u,
+        ),
+        OutputPath.BIT_PERFECT,
+    )
+
+@Composable
+private fun stagedSpeaker() =
+    stagedOutput(
+        id = 2,
+        type = AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+        name = "Lab Phone",
+        rates = listOf(48_000),
+        encodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+    )
+
+@Composable
+private fun stagedDac() =
+    stagedOutput(
+        id = 7,
+        type = AudioDeviceInfo.TYPE_USB_DEVICE,
+        name = "Desk DAC",
+        rates = listOf(44_100, 48_000, 96_000, 192_000),
+        encodings =
+            listOf(
+                AudioFormat.ENCODING_PCM_16BIT,
+                AudioFormat.ENCODING_PCM_24BIT_PACKED,
+                AudioFormat.ENCODING_PCM_32BIT,
+            ),
+    )
+
+@Composable
+private fun stagedHeadphones() =
+    stagedOutput(
+        id = 9,
+        type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        name = "Kitchen Headphones",
+        rates = listOf(44_100, 48_000),
+        encodings = listOf(AudioFormat.ENCODING_PCM_16BIT),
+    )
+
+@Composable
+private fun stagedOutput(
+    id: Int,
+    type: Int,
+    name: String,
+    rates: List<Int>,
+    encodings: List<Int>,
+): AudioOutput {
+    val kind = outputKind(words(), type)
+    return AudioOutput(
+        id,
+        name,
+        kind,
+        rates,
+        listOf(2),
+        encodings,
+        outputRouteOf(type, "", name, outputName(type, kind, name)),
+        type,
+    )
+}
+
 val UNFILTERED =
     TrackFilter(
         text = "",
@@ -249,7 +409,8 @@ val UNFILTERED =
 
 object Unpressed :
     PlayerPresses, MiniPlayerPresses, LyricsPresses, LibraryPresses, SongsPresses,
-    AlbumsPresses, ArtistsPresses, PlaylistsPresses, AlbumPresses, ArtistPresses, PlaylistPresses {
+    AlbumsPresses, ArtistsPresses, PlaylistsPresses, AlbumPresses, ArtistPresses, PlaylistPresses,
+    SettingsPresses, AppearancePresses, PlaybackPresses, ProcessingPresses, OutputPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -407,4 +568,82 @@ object Unpressed :
     override fun deletePlaylist() {}
 
     override fun refreshPlaylistLink() {}
+
+    override fun openSetting(screen: Screen) {}
+
+    override fun setOnline(enabled: Boolean) {}
+
+    override fun setExplore(enabled: Boolean) {}
+
+    override fun allowNotifications() {}
+
+    override fun checkForUpdates(on: Boolean) {}
+
+    override fun openRelease(page: String) {}
+
+    override fun dismissRelease(version: String) {}
+
+    override fun openTour() {}
+
+    override fun chooseMode(mode: ThemeMode) {}
+
+    override fun chooseAccent(accent: Accent?) {}
+
+    override fun choosePitchBlack(pitchBlack: Boolean) {}
+
+    override fun chooseHighContrast(highContrast: Boolean) {}
+
+    override fun chooseBackgroundStrength(strength: Float) {}
+
+    override fun chooseNowPlayingIntensity(intensity: Float) {}
+
+    override fun carryOver(carried: Boolean) {}
+
+    override fun skipRepeatsTheQueue(repeats: Boolean) {}
+
+    override fun chooseShuffle(style: ShuffleStyle) {}
+
+    override fun spreadArtists(spread: Boolean) {}
+
+    override fun spreadAlbums(spread: Boolean) {}
+
+    override fun freshFirst(fresh: Boolean) {}
+
+    override fun previousRestarts(restarts: Boolean) {}
+
+    override fun chooseReplayGain(mode: GainMode) {}
+
+    override fun chooseQuality(quality: ResamplingQuality) {}
+
+    override fun chooseResamplingPhase(phase: ResamplingPhase) {}
+
+    override fun chooseRestoration(restoration: LossyRestoration) {}
+
+    override fun chooseCrossfeed(level: CrossfeedLevel) {}
+
+    override fun chooseTruePeak(enabled: Boolean) {}
+
+    override fun chooseDsdLikePcm(enabled: Boolean) {}
+
+    override fun chooseBuffer(ms: Int) {}
+
+    override fun refreshOutputs() {}
+
+    override fun selectOutput(id: Int) {}
+
+    override fun followSongRate(follows: Boolean) {}
+
+    override fun chooseChannelFold(fold: ChannelFold) {}
+
+    override fun shareCatalog(on: Boolean) {}
+
+    override fun nameCatalog(typed: String) {}
+
+    override fun chooseOutputSetup(name: String?) {}
+
+    override fun saveOutputSetup(name: String) {}
+
+    override fun renameOutputSetup(from: String, to: String) {}
+
+    override fun forgetOutputSetup(name: String) {}
 }

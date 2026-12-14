@@ -923,6 +923,30 @@
   "online": true,
   "party": null,
   "playlists": [],
+  "preferences": {
+    "bufferMs": 500,
+    "carriesTheQueueOver": true,
+    "channelFold": "Source",
+    "crossfeed": "Off",
+    "dsdLikePcm": false,
+    "equaliser": {
+      "bands": [],
+      "name": "",
+      "preampDb": 0.0
+    },
+    "equaliserEnabled": false,
+    "phase": "Linear",
+    "previousRestarts": true,
+    "quality": "High",
+    "replayGain": "Off",
+    "restoration": "Off",
+    "shuffle": "Smart",
+    "shuffleFreshFirst": true,
+    "shuffleSpreadsAlbums": true,
+    "shuffleSpreadsArtists": true,
+    "skipRepeatsTheQueue": true,
+    "truePeak": true
+  },
   "queue": {
     "playing": true,
     "positionMs": 27000,
