@@ -1658,6 +1658,242 @@
     ]
   },
   "language": "en",
+  "largest": [
+    {
+      "bytes": 58567180,
+      "track": {
+        "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artRevision": 1,
+        "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2024",
+        "discNumber": null,
+        "durationMs": 332000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 1,
+        "name": "An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version).wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version)",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/long-titles/000/00.wav"
+      }
+    },
+    {
+      "bytes": 54157148,
+      "track": {
+        "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artRevision": 1,
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2023",
+        "discNumber": null,
+        "durationMs": 307000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 8,
+        "name": "Alternate Take of a Song Whose Original Title Nobody in the Band Can Remember Any Longer.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Alternate Take of a Song Whose Original Title Nobody in the Band Can Remember Any Longer",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/long-titles/001/01.wav"
+      }
+    },
+    {
+      "bytes": 53098712,
+      "track": {
+        "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artRevision": 1,
+        "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2024",
+        "discNumber": null,
+        "durationMs": 301000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 2,
+        "name": "Pneumonoultramicroscopicsilicovolcanoconiosis.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Pneumonoultramicroscopicsilicovolcanoconiosis",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/long-titles/000/01.wav"
+      }
+    },
+    {
+      "bytes": 52569482,
+      "track": {
+        "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artRevision": 1,
+        "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2024",
+        "discNumber": null,
+        "durationMs": 298000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 3,
+        "name": "Something Short.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Something Short",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/long-titles/000/02.wav"
+      }
+    },
+    {
+      "bytes": 48512354,
+      "track": {
+        "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artRevision": 1,
+        "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2024",
+        "discNumber": null,
+        "durationMs": 275000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 6,
+        "name": "The Very Last Song on the Very Last Night of the Very Last Tour Before We All Went Home.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "The Very Last Song on the Very Last Night of the Very Last Tour Before We All Went Home",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/long-titles/000/05.wav"
+      }
+    },
+    {
+      "bytes": 37399160,
+      "track": {
+        "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artRevision": 1,
+        "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2024",
+        "discNumber": null,
+        "durationMs": 212000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 5,
+        "name": "I. Allegro ma non troppo, un poco maestoso - II. Molto vivace - III. Adagio molto e cantabile.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "I. Allegro ma non troppo, un poco maestoso - II. Molto vivace - III. Adagio molto e cantabile",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/long-titles/000/04.wav"
+      }
+    },
+    {
+      "bytes": 28931864,
+      "track": {
+        "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artRevision": 1,
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2023",
+        "discNumber": null,
+        "durationMs": 164000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 7,
+        "name": "Demo.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Demo",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/long-titles/001/00.wav"
+      }
+    },
+    {
+      "bytes": 26815144,
+      "track": {
+        "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artRevision": 1,
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2023",
+        "discNumber": null,
+        "durationMs": 152000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 9,
+        "name": "Untitled Session Recording Number Forty-Seven, Second Half, Recorded Live in One Take.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Untitled Session Recording Number Forty-Seven, Second Half, Recorded Live in One Take",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/long-titles/001/02.wav"
+      }
+    },
+    {
+      "bytes": 24169180,
+      "track": {
+        "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artRevision": 1,
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2024",
+        "discNumber": null,
+        "durationMs": 137000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 4,
+        "name": "Song for the Harbour (feat. Mira Okafor, Tomas Lindqvist, Ines Moreau & Kofi Haddad) [Midnight Ferry Remix].wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Song for the Harbour (feat. Mira Okafor, Tomas Lindqvist, Ines Moreau & Kofi Haddad) [Midnight Ferry Remix]",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/long-titles/000/03.wav"
+      }
+    }
+  ],
   "library": [
     {
       "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
@@ -2288,6 +2524,337 @@
       2.0
     ]
   },
+  "statistics": {
+    "breakdown": {
+      "decades": [
+        {
+          "durationMs": 2178000,
+          "name": "2020s",
+          "songs": 9
+        }
+      ],
+      "formats": [
+        {
+          "durationMs": 2178000,
+          "name": "PCM",
+          "songs": 9
+        }
+      ],
+      "genres": [
+        {
+          "durationMs": 2178000,
+          "name": "Classical",
+          "songs": 9
+        }
+      ],
+      "rates": [
+        {
+          "durationMs": 2178000,
+          "name": "44.1 kHz",
+          "songs": 9
+        }
+      ]
+    },
+    "detail": {
+      "albums": [
+        {
+          "by": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+          "key": "the unbearably long and winding road back home through every town we ever played (live at the old harbour ballroom, remastered deluxe edition)\u001fthe extraordinarily verbose philharmonic orchestra and chorus of the northern coast",
+          "listenedMs": 4655000,
+          "name": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+          "plays": 15
+        },
+        {
+          "by": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+          "key": "collected recordings, rarities, demos, alternate takes and unreleased sessions 1998-2024\u001fmira okafor, tomas lindqvist, ines moreau, kofi haddad, lena castellanos & arjun nakamura",
+          "listenedMs": 3115000,
+          "name": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+          "plays": 15
+        }
+      ],
+      "artists": [
+        {
+          "by": "",
+          "key": "the extraordinarily verbose philharmonic orchestra and chorus of the northern coast",
+          "listenedMs": 4655000,
+          "name": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+          "plays": 15
+        },
+        {
+          "by": "",
+          "key": "mira okafor, tomas lindqvist, ines moreau, kofi haddad, lena castellanos & arjun nakamura",
+          "listenedMs": 3115000,
+          "name": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+          "plays": 15
+        }
+      ],
+      "days": [
+        {
+          "listenedMs": 298000,
+          "plays": 1,
+          "starts": 1780358400
+        },
+        {
+          "listenedMs": 453000,
+          "plays": 2,
+          "starts": 1780531200
+        },
+        {
+          "listenedMs": 803000,
+          "plays": 3,
+          "starts": 1780617600
+        },
+        {
+          "listenedMs": 298000,
+          "plays": 1,
+          "starts": 1780790400
+        },
+        {
+          "listenedMs": 453000,
+          "plays": 2,
+          "starts": 1780876800
+        },
+        {
+          "listenedMs": 1554000,
+          "plays": 6,
+          "starts": 1780963200
+        },
+        {
+          "listenedMs": 307000,
+          "plays": 1,
+          "starts": 1781049600
+        },
+        {
+          "listenedMs": 794000,
+          "plays": 3,
+          "starts": 1781136000
+        },
+        {
+          "listenedMs": 1256000,
+          "plays": 5,
+          "starts": 1781222400
+        },
+        {
+          "listenedMs": 450000,
+          "plays": 2,
+          "starts": 1781395200
+        },
+        {
+          "listenedMs": 1104000,
+          "plays": 4,
+          "starts": 1781481600
+        }
+      ],
+      "firstHeard": 1780398000,
+      "songsHeard": 6
+    },
+    "totals": {
+      "albums": 2,
+      "artists": 2,
+      "durationMs": 2178000,
+      "listenedMs": 7770000,
+      "plays": 30,
+      "songs": 9,
+      "topTracks": [
+        {
+          "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+          "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+          "artRevision": 1,
+          "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2024",
+          "discNumber": null,
+          "durationMs": 332000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 1,
+          "name": "An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version).wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version)",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/long-titles/000/00.wav"
+        },
+        {
+          "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+          "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+          "artRevision": 1,
+          "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2023",
+          "discNumber": null,
+          "durationMs": 307000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 8,
+          "name": "Alternate Take of a Song Whose Original Title Nobody in the Band Can Remember Any Longer.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Alternate Take of a Song Whose Original Title Nobody in the Band Can Remember Any Longer",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/long-titles/001/01.wav"
+        },
+        {
+          "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+          "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+          "artRevision": 1,
+          "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2024",
+          "discNumber": null,
+          "durationMs": 301000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2,
+          "name": "Pneumonoultramicroscopicsilicovolcanoconiosis.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Pneumonoultramicroscopicsilicovolcanoconiosis",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/long-titles/000/01.wav"
+        },
+        {
+          "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+          "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+          "artRevision": 1,
+          "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2024",
+          "discNumber": null,
+          "durationMs": 298000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 3,
+          "name": "Something Short.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Something Short",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/long-titles/000/02.wav"
+        },
+        {
+          "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+          "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+          "artRevision": 1,
+          "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2023",
+          "discNumber": null,
+          "durationMs": 164000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 7,
+          "name": "Demo.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Demo",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/long-titles/001/00.wav"
+        },
+        {
+          "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+          "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+          "artRevision": 1,
+          "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2023",
+          "discNumber": null,
+          "durationMs": 152000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 9,
+          "name": "Untitled Session Recording Number Forty-Seven, Second Half, Recorded Live in One Take.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Untitled Session Recording Number Forty-Seven, Second Half, Recorded Live in One Take",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/long-titles/001/02.wav"
+        }
+      ]
+    }
+  },
+  "suggestions": [],
+  "syncControl": {
+    "asked": "What your other devices may do here",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "Everything",
+        "meaning": "Play, pause, skip, seek, set the volume and change the queue"
+      },
+      {
+        "control": "Transport",
+        "label": "Playback only",
+        "meaning": "Play, pause, skip, seek and set the volume, but not move or remove songs"
+      },
+      {
+        "control": "Nothing",
+        "label": "Nothing",
+        "meaning": "They cannot see or change what plays here"
+      }
+    ],
+    "title": "Driven by your other devices",
+    "told": "Your other devices drive this one from their list of devices."
+  },
+  "wanted": [
+    {
+      "held": true,
+      "id": 3,
+      "song": {
+        "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "durationMs": 164000,
+        "recording": "lab-wanted-2",
+        "title": "Demo"
+      }
+    },
+    {
+      "held": false,
+      "id": 2,
+      "song": {
+        "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "durationMs": 332000,
+        "recording": "lab-wanted-1",
+        "title": "An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version)"
+      }
+    },
+    {
+      "held": true,
+      "id": 1,
+      "song": {
+        "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "durationMs": 307000,
+        "recording": "lab-wanted-0",
+        "title": "Alternate Take of a Song Whose Original Title Nobody in the Band Can Remember Any Longer"
+      }
+    }
+  ],
   "zones": [
     {
       "device": 0,

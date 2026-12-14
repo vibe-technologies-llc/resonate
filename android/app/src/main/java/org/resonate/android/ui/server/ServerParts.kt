@@ -76,7 +76,7 @@ fun ServedSquare(uri: String, cover: String?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ServedMenu(uri: String, actions: ServerActions, description: String) {
+fun ServedMenu(uri: String, actions: ServedPresses, description: String) {
     OverflowMenu(
         listOf(
             listOf(
@@ -106,7 +106,7 @@ fun ServedArtist.screen(): Screen.ServedArtist = Screen.ServedArtist(uri, name, 
 fun ServedAlbum.screen(): Screen.ServedAlbum = Screen.ServedAlbum(uri, name, artist.orEmpty(), cover)
 
 @Composable
-fun ServedArtistRow(artist: ServedArtist, onClick: () -> Unit, actions: ServerActions) {
+fun ServedArtistRow(artist: ServedArtist, onClick: () -> Unit, actions: ServedPresses) {
     CollectionRow(
         title = artist.shownName,
         supporting = artistLine(words(), artist),
@@ -132,7 +132,7 @@ fun ServedArtistRow(artist: ServedArtist, onClick: () -> Unit, actions: ServerAc
 }
 
 @Composable
-fun ServedAlbumRow(album: ServedAlbum, onClick: () -> Unit, actions: ServerActions) {
+fun ServedAlbumRow(album: ServedAlbum, onClick: () -> Unit, actions: ServedPresses) {
     CollectionRow(
         title = album.shownName,
         supporting = albumLine(words(), album).ifBlank { null },
@@ -165,7 +165,7 @@ fun ServedAlbumCard(album: ServedAlbum, onClick: () -> Unit, modifier: Modifier 
 fun ServedSongRow(
     song: ServedSong,
     onClick: () -> Unit,
-    actions: ServerActions,
+    actions: ServedPresses,
     number: String? = null,
 ) {
     CollectionRow(
@@ -201,7 +201,7 @@ fun ServedSongRow(
 }
 
 @Composable
-fun ServedStar(song: ServedSong, actions: ServerActions) {
+fun ServedStar(song: ServedSong, actions: ServedPresses) {
     if (song.favourite == null) return
     var starred by remember(song.uri, song.favourite) { mutableStateOf(song.favourite == true) }
     IconToggleButton(

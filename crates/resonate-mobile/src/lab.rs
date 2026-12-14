@@ -244,11 +244,15 @@ mod tests {
         PlaybackPreferences, Snapshot, Track, Transport,
         abx::{SettingKind, TestedSetting, listening_test_lengths, setting_test_by_default},
         bookmarks::Bookmark,
+        collections::WantedSong,
         equaliser::{
             EqualiserCurve, equaliser_frequencies, equaliser_limits, equaliser_presets,
             response_curve,
         },
-        features::{ListenedOnDay, TrackFilter, TrackOrder},
+        features::{
+            LibraryBreakdown, LibraryShare, LibraryStatistics, ListenedOnDay, ListenedTo,
+            ListeningDetail, SearchSong, TrackFilter, TrackOrder,
+        },
         history::tests::heard_here,
         lab_scenes,
         looping::LoopedPassage,
@@ -257,12 +261,14 @@ mod tests {
         mixes::{SuggestedList, SuggestionShelf},
         pacing::speed_steps,
         playlists::MusicPlaylist,
+        recompressing::SizedSong,
         room::speaker_limits,
         search::{
             AlbumHit, ArtistHit, CollectionOrder, LibrarySearch, SearchColumn, album_key,
             folded_text, highlights,
         },
         signal_path::{SignalPath, SignalStage},
+        sync::sync_control_offered,
         together::PartyHandingOver,
         zoning::PlayerZone,
     };
@@ -276,6 +282,9 @@ mod tests {
     const OTHER_DEVICE: i32 = 7;
     const LISTED_A_PAGE_AT_A_TIME: u32 = 200;
     const HOME_SHELVED: u32 = 12;
+    const MOST_LISTENED_SHOWN: u32 = 5;
+    const LARGEST_EXPORTED: u32 = 12;
+    const WANTED_EXPORTED: usize = 3;
     const JUMP_BACK_SONGS_READ: u32 = 100;
     const JUMP_BACK_ALBUMS_KEPT: usize = 8;
     const COMPLETIONS_SHOWN: usize = 5;
@@ -1260,6 +1269,183 @@ mod tests {
         })
     }
 
+    fn pages_of_settings(player: &MobilePlayer) -> SettingsPagesRead {
+        let detail = player
+            .listening_detail(0, MOST_LISTENED_SHOWN, "UTC".to_owned(), 0)
+            .expect("the listening detail");
+        let statistics = player.statistics(0).expect("the statistics");
+        let breakdown = player.library_breakdown().expect("the breakdown");
+        let suggestions = player
+            .suggested_lists_at(
+                &Calendar::utc(),
+                UNIX_EPOCH + Duration::from_secs(LAB_MOMENT_SECONDS),
+            )
+            .expect("the suggested lists");
+        let largest = player
+            .largest_songs(None, LARGEST_EXPORTED)
+            .expect("the largest songs");
+
+        SettingsPagesRead {
+            statistics,
+            detail,
+            breakdown,
+            suggestions,
+            largest,
+        }
+    }
+
+    struct SettingsPagesRead {
+        statistics: LibraryStatistics,
+        detail: ListeningDetail,
+        breakdown: LibraryBreakdown,
+        suggestions: Vec<SuggestedList>,
+        largest: Vec<SizedSong>,
+    }
+
+    impl SettingsPagesRead {
+        fn cover_ids(&self, library: &[Track]) -> Vec<u64> {
+            let albums = self.detail.albums.iter().filter_map(|heard| {
+                library
+                    .iter()
+                    .find(|track| track.album == heard.name && track.artist == heard.by)
+                    .or_else(|| library.iter().find(|track| track.album == heard.name))
+                    .map(|track| track.id)
+            });
+            let artists = self.detail.artists.iter().filter_map(|heard| {
+                library
+                    .iter()
+                    .find(|track| track.artist == heard.name)
+                    .map(|track| track.id)
+            });
+
+            self.statistics
+                .top_tracks
+                .iter()
+                .map(|track| track.id)
+                .chain(albums)
+                .chain(artists)
+                .chain(
+                    self.suggestions
+                        .iter()
+                        .flat_map(|list| list.covers.iter().copied()),
+                )
+                .chain(self.largest.iter().map(|sized| sized.track.id))
+                .collect()
+        }
+
+        fn statistics_exported(&self) -> Value {
+            json!({
+                "totals": {
+                    "songs": self.statistics.songs,
+                    "albums": self.statistics.albums,
+                    "artists": self.statistics.artists,
+                    "durationMs": self.statistics.duration_ms,
+                    "plays": self.statistics.plays,
+                    "listenedMs": self.statistics.listened_ms,
+                    "topTracks": self.statistics.top_tracks.iter().map(track_exported).collect::<Vec<_>>(),
+                },
+                "detail": {
+                    "albums": self.detail.albums.iter().map(listened_to_exported).collect::<Vec<_>>(),
+                    "artists": self.detail.artists.iter().map(listened_to_exported).collect::<Vec<_>>(),
+                    "days": self.detail.days.iter().map(listened_day_exported).collect::<Vec<_>>(),
+                    "songsHeard": self.detail.songs_heard,
+                    "firstHeard": self.detail.first_heard,
+                },
+                "breakdown": {
+                    "formats": self.breakdown.formats.iter().map(share_exported).collect::<Vec<_>>(),
+                    "rates": self.breakdown.rates.iter().map(share_exported).collect::<Vec<_>>(),
+                    "genres": self.breakdown.genres.iter().map(share_exported).collect::<Vec<_>>(),
+                    "decades": self.breakdown.decades.iter().map(share_exported).collect::<Vec<_>>(),
+                },
+            })
+        }
+    }
+
+    fn listened_to_exported(heard: &ListenedTo) -> Value {
+        json!({
+            "key": heard.key,
+            "name": heard.name,
+            "by": heard.by,
+            "plays": heard.plays,
+            "listenedMs": heard.listened_ms,
+        })
+    }
+
+    fn share_exported(share: &LibraryShare) -> Value {
+        json!({
+            "name": share.name,
+            "songs": share.songs,
+            "durationMs": share.duration_ms,
+        })
+    }
+
+    fn sized_exported(sized: &SizedSong) -> Value {
+        json!({
+            "track": track_exported(&sized.track),
+            "bytes": sized.bytes,
+        })
+    }
+
+    fn wanted_saved_from(player: &MobilePlayer, library: &[Track]) -> Vec<WantedSong> {
+        let Some(last) = library.last() else {
+            return Vec::new();
+        };
+        let songs = library
+            .iter()
+            .take(WANTED_EXPORTED)
+            .enumerate()
+            .map(|(at, track)| SearchSong {
+                recording: format!("lab-wanted-{at}"),
+                title: track.title.clone(),
+                artist: if at == 0 {
+                    track.artist.clone()
+                } else {
+                    last.artist.clone()
+                },
+                album: track.album.clone(),
+                duration_ms: Some(track.duration_ms),
+                ..SearchSong::default()
+            })
+            .collect();
+
+        player.save_wanted(songs).expect("the wants saved");
+        player
+            .wanted_songs(0, EXPORTED_PAGE)
+            .expect("the wanted songs")
+    }
+
+    fn wanted_exported(wanted: &WantedSong) -> Value {
+        json!({
+            "id": wanted.id,
+            "held": wanted.held,
+            "song": {
+                "recording": wanted.song.recording,
+                "title": wanted.song.title,
+                "artist": wanted.song.artist,
+                "album": wanted.song.album,
+                "durationMs": wanted.song.duration_ms,
+            },
+        })
+    }
+
+    fn sync_control_exported() -> Value {
+        let offered = sync_control_offered();
+        json!({
+            "title": offered.title,
+            "asked": offered.asked,
+            "told": offered.told,
+            "choices": offered
+                .choices
+                .iter()
+                .map(|choice| json!({
+                    "control": format!("{:?}", choice.control),
+                    "label": choice.label,
+                    "meaning": choice.meaning,
+                }))
+                .collect::<Vec<_>>(),
+        })
+    }
+
     fn exported(name: SceneName) -> Value {
         let stage = staged_for_a_test(name);
         let library = stage.library();
@@ -1369,6 +1555,8 @@ mod tests {
             .as_ref()
             .map(|track| stage.player.bookmarks_of(track.id).expect("the bookmarks"))
             .unwrap_or_default();
+        let settings_pages = pages_of_settings(&stage.player);
+        let wanted = wanted_saved_from(&stage.player, &library);
         let mut covers: Vec<String> = Vec::new();
         let mut covered = Map::new();
 
@@ -1395,7 +1583,8 @@ mod tests {
                     .chain(found.albums.iter().map(|album| album.artwork_track))
                     .chain(found.artists.iter().map(|artist| artist.artwork_track))
             }))
-            .chain(pages.iter().flat_map(CollectionPages::cover_ids));
+            .chain(pages.iter().flat_map(CollectionPages::cover_ids))
+            .chain(settings_pages.cover_ids(&library));
 
         for id in cover_ids {
             let key = id.to_string();
@@ -1432,6 +1621,10 @@ mod tests {
             "artistCount": artists.len(),
             "artists": artists_page.iter().map(artist_exported).collect::<Vec<_>>(),
             "playlists": playlists.iter().map(playlist_exported).collect::<Vec<_>>(),
+            "statistics": settings_pages.statistics_exported(),
+            "suggestions": settings_pages.suggestions.iter().map(mix_exported).collect::<Vec<_>>(),
+            "largest": settings_pages.largest.iter().map(sized_exported).collect::<Vec<_>>(),
+            "wanted": wanted.iter().map(wanted_exported).collect::<Vec<_>>(),
             "collectionPages": pages.as_ref().map(CollectionPages::exported),
             "home": {
                 "played": played
@@ -1487,6 +1680,7 @@ mod tests {
             "measurementOffers": measurement_offers_exported(),
             "speakerLimits": speaker_limits_exported(),
             "listeningTest": listening_test_exported(stage.player.playback_preferences()),
+            "syncControl": sync_control_exported(),
         })
     }
 

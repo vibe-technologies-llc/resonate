@@ -85,6 +85,8 @@ import org.resonate.android.SyncSettingsTrouble
 import org.resonate.android.nativecore.DevicePlatform
 import org.resonate.android.nativecore.RemoteControl
 import org.resonate.android.nativecore.SyncConfig
+import org.resonate.android.nativecore.MusicbrainzCopy
+import org.resonate.android.nativecore.SyncControlOffered
 import org.resonate.android.nativecore.syncCodeSpelled
 import org.resonate.android.nativecore.syncControlOffered
 import org.resonate.android.nativecore.SyncStanding
@@ -98,6 +100,7 @@ import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.ui.syncActivity
@@ -204,6 +207,95 @@ private enum class Asking {
     START_OVER,
 }
 
+data class SyncPageState(
+    val config: SyncConfig?,
+    val trouble: SyncSettingsTrouble?,
+    val status: SyncStatus?,
+    val chosen: String?,
+    val folders: List<MusicFolder>,
+    val notice: String?,
+    val keeping: Int,
+    val online: Boolean,
+    val askedAt: Long?,
+    val inBackground: Boolean,
+    val nameForOthers: String,
+    val musicbrainzCopy: MusicbrainzCopy?,
+    val control: SyncControlOffered,
+)
+
+interface SyncPresses {
+    fun open(screen: Screen)
+
+    fun changeSync(edit: (SyncConfig) -> SyncConfig)
+
+    fun syncNow()
+
+    fun retrySync()
+
+    fun keepSyncCodeAgain()
+
+    fun spelledSyncCode(code: String): String?
+
+    fun joinSync(code: String)
+
+    fun newSyncGroup()
+
+    fun startSyncOver()
+
+    fun forgetSyncDevice(device: SyncedDevice)
+
+    fun syncInBackground(enabled: Boolean)
+
+    fun chooseSyncFolder(folder: MusicFolder)
+
+    fun saveSyncNames(device: String, server: String, stun: String, forOthers: String)
+
+    fun chooseSyncCertificate()
+
+    fun forgetSyncCertificate()
+}
+
+private class ModelSyncPresses(
+    private val model: SyncViewModel,
+    private val navigator: Navigator,
+    private val pickCertificate: () -> Unit,
+) : SyncPresses {
+    override fun open(screen: Screen) = navigator.open(screen)
+
+    override fun changeSync(edit: (SyncConfig) -> SyncConfig) = model.change(edit)
+
+    override fun syncNow() {
+        model.syncNow()
+    }
+
+    override fun retrySync() = model.retry()
+
+    override fun keepSyncCodeAgain() = model.keepCodeAgain()
+
+    override fun spelledSyncCode(code: String) = syncCodeSpelled(code)
+
+    override fun joinSync(code: String) = model.join(code)
+
+    override fun newSyncGroup() = model.newGroup()
+
+    override fun startSyncOver() = model.startOver()
+
+    override fun forgetSyncDevice(device: SyncedDevice) {
+        model.forget(device)
+    }
+
+    override fun syncInBackground(enabled: Boolean) = model.syncInBackground(enabled)
+
+    override fun chooseSyncFolder(folder: MusicFolder) = model.choose(folder)
+
+    override fun saveSyncNames(device: String, server: String, stun: String, forOthers: String) =
+        model.saveNames(device, server, stun, forOthers)
+
+    override fun chooseSyncCertificate() = pickCertificate()
+
+    override fun forgetSyncCertificate() = model.forgetCertificate()
+}
+
 @Composable
 fun SyncScreen() {
     val model = resonateViewModel { SyncViewModel(it) }
@@ -221,19 +313,66 @@ fun SyncScreen() {
     val keptNameForOthers by model.nameForOthers.collectAsStateWithLifecycle()
     val musicbrainzCopy by model.musicbrainzCopy.collectAsStateWithLifecycle()
     val offered = remember { syncControlOffered() }
+    val certificatePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) model.keepCertificate(uri)
+        }
+    val presses =
+        remember(model, navigator, certificatePicker) {
+            ModelSyncPresses(model, navigator) { certificatePicker.launch(CERTIFICATE_DOCUMENTS) }
+        }
+    LaunchedEffect(Unit) { model.refreshFolders() }
+    SyncPage(
+        SyncPageState(
+            config = stored,
+            trouble = trouble,
+            status = status,
+            chosen = chosen,
+            folders = folders,
+            notice = notice,
+            keeping = keeping,
+            online = online,
+            askedAt = askedAt,
+            inBackground = inBackground,
+            nameForOthers = keptNameForOthers,
+            musicbrainzCopy = musicbrainzCopy,
+            control = offered,
+        ),
+        presses,
+    ) { found ->
+        DrivenDevice(model.drivenBy, found) { zone, control, queueRevision ->
+            model.press(found, zone, control, queueRevision)
+        }
+    }
+}
+
+@Composable
+fun SyncPage(
+    state: SyncPageState,
+    presses: SyncPresses,
+    driven: @Composable (String) -> Unit,
+) {
+    val stored = state.config
+    val trouble = state.trouble
+    val status = state.status
+    val chosen = state.chosen
+    val folders = state.folders
+    val notice = state.notice
+    val keeping = state.keeping
+    val online = state.online
+    val askedAt = state.askedAt
+    val inBackground = state.inBackground
+    val keptNameForOthers = state.nameForOthers
+    val musicbrainzCopy = state.musicbrainzCopy
+    val offered = state.control
     var showCode by remember { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf<Asking?>(null) }
     var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     var driving by rememberSaveable { mutableStateOf<String?>(null) }
     var joinCode by rememberSaveable { mutableStateOf("") }
     val copy = rememberCopy()
-    val certificatePicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) model.keepCertificate(uri)
-        }
     val words = words()
     val pairingCode = stringResource(R.string.sync_pairing_code)
-    LaunchedEffect(Unit) { model.refreshFolders() }
     Page(stringResource(R.string.sync_title)) { padding ->
         val config = stored
         if (config == null && trouble == SyncSettingsTrouble.CODE_UNKEPT) {
@@ -243,7 +382,7 @@ fun SyncScreen() {
                 Modifier.padding(padding).testTag("sync-code-unkept"),
                 detail = stringResource(R.string.sync_code_unkept_told),
                 action = stringResource(R.string.sync_try_again),
-                onAction = model::keepCodeAgain,
+                onAction = presses::keepSyncCodeAgain,
             )
             return@Page
         }
@@ -277,7 +416,7 @@ fun SyncScreen() {
                 MainSwitch(
                     title = stringResource(R.string.sync_use),
                     checked = config.enabled,
-                    onCheckedChange = { value -> model.change { it.copy(enabled = value) } },
+                    onCheckedChange = { value -> presses.changeSync { it.copy(enabled = value) } },
                 )
             }
             item(key = "status") {
@@ -286,10 +425,10 @@ fun SyncScreen() {
                     status,
                     online,
                     askedAt,
-                    onSyncNow = model::syncNow,
-                    onRetry = model::retry,
+                    onSyncNow = presses::syncNow,
+                    onRetry = presses::retrySync,
                 ) {
-                    model.change { it.copy(nearbyOnly = true) }
+                    presses.changeSync { it.copy(nearbyOnly = true) }
                 }
             }
             notice?.let { said ->
@@ -299,7 +438,7 @@ fun SyncScreen() {
                         said,
                         error = true,
                         action = stringResource(R.string.sync_notice_folders),
-                        onAction = { navigator.open(Screen.Folders) },
+                        onAction = { presses.open(Screen.Folders) },
                     )
                 }
             }
@@ -367,11 +506,7 @@ fun SyncScreen() {
                     }
                 }
                 if (driving == found.id && mayDrive(found)) {
-                    item(key = "driven-${found.id}") {
-                        DrivenDevice(model.drivenBy, found.id) { zone, control, queueRevision ->
-                            model.press(found.id, zone, control, queueRevision)
-                        }
-                    }
+                    item(key = "driven-${found.id}") { driven(found.id) }
                 }
             }
             item(key = "pairing-header") {
@@ -414,7 +549,7 @@ fun SyncScreen() {
                 }
             }
             item(key = "join") {
-                val spelled = remember(joinCode) { syncCodeSpelled(joinCode) }
+                val spelled = remember(joinCode) { presses.spelledSyncCode(joinCode) }
                 val misread = joinCode.isNotBlank() && spelled == null
                 Field(
                     value = joinCode,
@@ -447,7 +582,7 @@ fun SyncScreen() {
                     icon = Icons.Rounded.Favorite,
                     supporting = stringResource(R.string.sync_favourites_detail),
                     checked = config.favourites,
-                    onCheckedChange = { value -> model.change { it.copy(favourites = value) } },
+                    onCheckedChange = { value -> presses.changeSync { it.copy(favourites = value) } },
                 )
             }
             item(key = "playlists") {
@@ -456,7 +591,7 @@ fun SyncScreen() {
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
                     supporting = stringResource(R.string.sync_playlists_detail),
                     checked = config.playlists,
-                    onCheckedChange = { value -> model.change { it.copy(playlists = value) } },
+                    onCheckedChange = { value -> presses.changeSync { it.copy(playlists = value) } },
                 )
             }
             item(key = "everything") {
@@ -465,7 +600,7 @@ fun SyncScreen() {
                     icon = Icons.Rounded.LibraryMusic,
                     supporting = stringResource(R.string.sync_everything_detail),
                     checked = config.everything,
-                    onCheckedChange = { value -> model.change { it.copy(everything = value) } },
+                    onCheckedChange = { value -> presses.changeSync { it.copy(everything = value) } },
                 )
             }
             item(key = "metered") {
@@ -474,7 +609,7 @@ fun SyncScreen() {
                     icon = Icons.Rounded.SignalCellularAlt,
                     supporting = stringResource(R.string.sync_metered_detail),
                     checked = config.meteredAllowed,
-                    onCheckedChange = { value -> model.change { it.copy(meteredAllowed = value) } },
+                    onCheckedChange = { value -> presses.changeSync { it.copy(meteredAllowed = value) } },
                 )
             }
             item(key = "background") {
@@ -483,7 +618,7 @@ fun SyncScreen() {
                     icon = Icons.Rounded.Autorenew,
                     supporting = stringResource(R.string.sync_background_says),
                     checked = inBackground,
-                    onCheckedChange = model::syncInBackground,
+                    onCheckedChange = presses::syncInBackground,
                 )
             }
             item(key = "musicbrainz-header") {
@@ -494,7 +629,7 @@ fun SyncScreen() {
                     title = stringResource(R.string.musicbrainz_copy_title),
                     icon = Icons.Rounded.Storage,
                     supporting = musicbrainzCopyLine(words, musicbrainzCopy, config.musicbrainzCopy),
-                    onClick = { navigator.open(Screen.MusicbrainzCopy) },
+                    onClick = { presses.open(Screen.MusicbrainzCopy) },
                     modifier = Modifier.testTag("musicbrainz-copy"),
                 )
             }
@@ -507,7 +642,7 @@ fun SyncScreen() {
                         title = stringResource(R.string.sync_no_destination),
                         icon = Icons.Rounded.CreateNewFolder,
                         supporting = stringResource(R.string.sync_no_destination_detail),
-                        onClick = { navigator.open(Screen.Folders) },
+                        onClick = { presses.open(Screen.Folders) },
                     )
                 }
             } else {
@@ -527,7 +662,7 @@ fun SyncScreen() {
                                     if (chosen == null && target == destination) chosenForYou
                                     else null,
                                 selected = target == destination,
-                                onClick = { model.choose(target) },
+                                onClick = { presses.chooseSyncFolder(target) },
                             )
                         }
                     }
@@ -543,7 +678,7 @@ fun SyncScreen() {
                     icon = Icons.Rounded.Wifi,
                     supporting = stringResource(R.string.sync_nearby_detail),
                     checked = config.nearbyOnly,
-                    onCheckedChange = { value -> model.change { it.copy(nearbyOnly = value) } },
+                    onCheckedChange = { value -> presses.changeSync { it.copy(nearbyOnly = value) } },
                 )
             }
             item(key = "names") {
@@ -584,7 +719,7 @@ fun SyncScreen() {
                         forOthers.trim() != keptNameForOthers
                 ButtonRow {
                     Button(
-                        onClick = { model.saveNames(device, server, stun, forOthers) },
+                        onClick = { presses.saveSyncNames(device, server, stun, forOthers) },
                         enabled = unsaved,
                     ) {
                         Text(
@@ -607,14 +742,14 @@ fun SyncScreen() {
                     ButtonRow {
                         if (config.certificate.isNotEmpty()) {
                             TextButton(
-                                onClick = model::forgetCertificate,
+                                onClick = presses::forgetSyncCertificate,
                                 modifier = Modifier.testTag("sync-certificate-forget"),
                             ) {
                                 Text(stringResource(R.string.sync_certificate_forget))
                             }
                         }
                         OutlinedButton(
-                            onClick = { certificatePicker.launch(CERTIFICATE_DOCUMENTS) },
+                            onClick = presses::chooseSyncCertificate,
                             modifier = Modifier.testTag("sync-certificate-choose"),
                         ) {
                             Text(stringResource(R.string.sync_certificate_choose))
@@ -631,7 +766,7 @@ fun SyncScreen() {
                             title = choice.label,
                             supporting = choice.meaning,
                             selected = config.control == choice.control,
-                            onClick = { model.change { it.copy(control = choice.control) } },
+                            onClick = { presses.changeSync { it.copy(control = choice.control) } },
                             modifier = Modifier.testTag("sync-control-${choice.label}"),
                         )
                     }
@@ -648,7 +783,7 @@ fun SyncScreen() {
                             else R.string.sync_deletions_from_others_kept
                         ),
                     checked = config.takesDeletions,
-                    onCheckedChange = { value -> model.change { it.copy(takesDeletions = value) } },
+                    onCheckedChange = { value -> presses.changeSync { it.copy(takesDeletions = value) } },
                 )
             }
             item(key = "keystore") {
@@ -664,7 +799,7 @@ fun SyncScreen() {
                 confirm = stringResource(R.string.sync_join),
                 icon = Icons.Rounded.GroupAdd,
                 onConfirm = {
-                    model.join(joinCode)
+                    presses.joinSync(joinCode)
                     joinCode = ""
                 },
                 onDismiss = { asking = null },
@@ -675,7 +810,7 @@ fun SyncScreen() {
                 text = stringResource(R.string.sync_new_group_text),
                 confirm = stringResource(R.string.sync_new_group_confirm),
                 icon = Icons.Rounded.GroupAdd,
-                onConfirm = model::newGroup,
+                onConfirm = presses::newSyncGroup,
                 onDismiss = { asking = null },
             )
         Asking.START_OVER ->
@@ -684,7 +819,7 @@ fun SyncScreen() {
                 text = stringResource(R.string.sync_start_over_text),
                 confirm = stringResource(R.string.sync_start_over_confirm),
                 icon = Icons.Rounded.GroupAdd,
-                onConfirm = model::startOver,
+                onConfirm = presses::startSyncOver,
                 onDismiss = { asking = null },
             )
         null -> Unit
@@ -697,7 +832,7 @@ fun SyncScreen() {
             confirm = stringResource(R.string.sync_forget),
             icon = Icons.Rounded.DeleteOutline,
             destructive = true,
-            onConfirm = { model.forget(leaving) },
+            onConfirm = { presses.forgetSyncDevice(leaving) },
             onDismiss = { forgetting = null },
         )
     }

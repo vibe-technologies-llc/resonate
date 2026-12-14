@@ -1247,6 +1247,320 @@
     ]
   },
   "language": "en",
+  "largest": [
+    {
+      "bytes": 57861234,
+      "track": {
+        "album": "Electric Ember",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2012",
+        "discNumber": null,
+        "durationMs": 328000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 22,
+        "name": "Bright Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Bright Mirror",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/errors/002/05.wav"
+      }
+    },
+    {
+      "bytes": 56979166,
+      "track": {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 323000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 2,
+        "name": "Midnight Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight Engine",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/errors/000/01.wav"
+      }
+    },
+    {
+      "bytes": 55744366,
+      "track": {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 316000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 3,
+        "name": "Broken Harbour.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Broken Harbour",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/errors/000/02.wav"
+      }
+    },
+    {
+      "bytes": 54686082,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1995",
+        "discNumber": null,
+        "durationMs": 310000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 12,
+        "name": "Hollow Morning.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Hollow Morning",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/errors/001/03.wav"
+      }
+    },
+    {
+      "bytes": 54686034,
+      "track": {
+        "album": "Electric Ember",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2012",
+        "discNumber": null,
+        "durationMs": 310000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 24,
+        "name": "Velvet Harbour.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Velvet Harbour",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/errors/002/07.wav"
+      }
+    },
+    {
+      "bytes": 53980482,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1995",
+        "discNumber": null,
+        "durationMs": 306000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 10,
+        "name": "Distant Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Distant Engine",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/errors/001/01.wav"
+      }
+    },
+    {
+      "bytes": 50805164,
+      "track": {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 288000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 4,
+        "name": "Hollow River.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Hollow River",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/errors/000/03.wav"
+      }
+    },
+    {
+      "bytes": 47982834,
+      "track": {
+        "album": "Electric Ember",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2012",
+        "discNumber": null,
+        "durationMs": 272000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 23,
+        "name": "Painted Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Engine",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/errors/002/06.wav"
+      }
+    },
+    {
+      "bytes": 46924434,
+      "track": {
+        "album": "Electric Ember",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2012",
+        "discNumber": null,
+        "durationMs": 266000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 19,
+        "name": "Painted Ember.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Ember",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/errors/002/02.wav"
+      }
+    },
+    {
+      "bytes": 46395170,
+      "track": {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 263000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 5,
+        "name": "Wandering Satellite.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Wandering Satellite",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/errors/000/04.wav"
+      }
+    },
+    {
+      "bytes": 44454882,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1995",
+        "discNumber": null,
+        "durationMs": 252000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 9,
+        "name": "Painted Morning.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Morning",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/errors/001/00.wav"
+      }
+    },
+    {
+      "bytes": 42867166,
+      "track": {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 243000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 8,
+        "name": "Distant Morning.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Distant Morning",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/errors/000/07.wav"
+      }
+    }
+  ],
   "library": [
     {
       "album": "Electric Ember",
@@ -2359,6 +2673,233 @@
       2.0
     ]
   },
+  "statistics": {
+    "breakdown": {
+      "decades": [
+        {
+          "durationMs": 1894000,
+          "name": "1980s",
+          "songs": 8
+        },
+        {
+          "durationMs": 1770000,
+          "name": "1990s",
+          "songs": 8
+        },
+        {
+          "durationMs": 1896000,
+          "name": "2010s",
+          "songs": 8
+        }
+      ],
+      "formats": [
+        {
+          "durationMs": 5560000,
+          "name": "PCM",
+          "songs": 24
+        }
+      ],
+      "genres": [
+        {
+          "durationMs": 1896000,
+          "name": "Classical",
+          "songs": 8
+        },
+        {
+          "durationMs": 1894000,
+          "name": "Indie Rock",
+          "songs": 8
+        },
+        {
+          "durationMs": 1770000,
+          "name": "Soul",
+          "songs": 8
+        }
+      ],
+      "rates": [
+        {
+          "durationMs": 5560000,
+          "name": "44.1 kHz",
+          "songs": 24
+        }
+      ]
+    },
+    "detail": {
+      "albums": [],
+      "artists": [],
+      "days": [],
+      "firstHeard": null,
+      "songsHeard": 0
+    },
+    "totals": {
+      "albums": 3,
+      "artists": 3,
+      "durationMs": 5560000,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 24,
+      "topTracks": []
+    }
+  },
+  "suggestions": [
+    {
+      "accents": {
+        "from": "Peach",
+        "to": "Red"
+      },
+      "covers": [
+        17
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1896000,
+      "id": "1.0.0.artist:=\"Glasshouse Choir\"",
+      "name": "Discover Glasshouse Choir",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Glasshouse Choir\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Red",
+        "to": "Peach"
+      },
+      "covers": [
+        9
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1770000,
+      "id": "1.0.0.artist:=\"Northbound Static\"",
+      "name": "Discover Northbound Static",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Northbound Static\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Blue"
+      },
+      "covers": [
+        1,
+        9,
+        17
+      ],
+      "detail": "You have never heard these",
+      "durationMs": 5560000,
+      "id": "4.1.0.plays:0",
+      "name": "Never heard",
+      "reason": "NeverHeard",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "plays:0"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 24
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Teal"
+      },
+      "covers": [
+        1,
+        9,
+        17
+      ],
+      "detail": "The newest in the library",
+      "durationMs": 5560000,
+      "id": "4.1.0.added:<1mo",
+      "name": "Recently added",
+      "reason": "RecentlyAdded",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "added:<1mo"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 24
+    }
+  ],
+  "syncControl": {
+    "asked": "What your other devices may do here",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "Everything",
+        "meaning": "Play, pause, skip, seek, set the volume and change the queue"
+      },
+      {
+        "control": "Transport",
+        "label": "Playback only",
+        "meaning": "Play, pause, skip, seek and set the volume, but not move or remove songs"
+      },
+      {
+        "control": "Nothing",
+        "label": "Nothing",
+        "meaning": "They cannot see or change what plays here"
+      }
+    ],
+    "title": "Driven by your other devices",
+    "told": "Your other devices drive this one from their list of devices."
+  },
+  "wanted": [
+    {
+      "held": true,
+      "id": 3,
+      "song": {
+        "album": "Painted Ember",
+        "artist": "The Paper Lanterns",
+        "durationMs": 316000,
+        "recording": "lab-wanted-2",
+        "title": "Broken Harbour"
+      }
+    },
+    {
+      "held": false,
+      "id": 2,
+      "song": {
+        "album": "Painted Lighthouse",
+        "artist": "The Paper Lanterns",
+        "durationMs": 147000,
+        "recording": "lab-wanted-1",
+        "title": "Bright Weather"
+      }
+    },
+    {
+      "held": true,
+      "id": 1,
+      "song": {
+        "album": "Electric Ember",
+        "artist": "Glasshouse Choir",
+        "durationMs": 328000,
+        "recording": "lab-wanted-0",
+        "title": "Bright Mirror"
+      }
+    }
+  ],
   "zones": [
     {
       "device": 0,

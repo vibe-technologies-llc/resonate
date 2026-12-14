@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.net.Uri
 import android.os.LocaleList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -31,14 +33,20 @@ import androidx.compose.ui.platform.LocalProvidableLocaleList
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.intl.LocaleList as ScriptLocales
 import androidx.compose.ui.unit.LayoutDirection
+import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.coroutines.EmptyCoroutineContext
 import org.resonate.android.Accent
 import org.resonate.android.Appearance
 import org.resonate.android.AudioOutput
+import org.resonate.android.KeptAccount
+import org.resonate.android.MusicFolder
 import org.resonate.android.OutputRoute
+import org.resonate.android.ProviderAccountBook
+import org.resonate.android.RecompressTo
 import org.resonate.android.RoomView
+import org.resonate.android.SpotifyAccount
 import org.resonate.android.ThemeMode
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
@@ -47,14 +55,23 @@ import org.resonate.android.nativecore.Bookmark
 import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CollectionOrder
 import org.resonate.android.nativecore.CrossfeedLevel
+import org.resonate.android.nativecore.DevicePlatform
+import org.resonate.android.nativecore.DownloadAccount
+import org.resonate.android.nativecore.EnrichmentStatus
+import org.resonate.android.nativecore.EnrichmentStop
 import org.resonate.android.nativecore.EqualiserCurve
 import org.resonate.android.nativecore.EqualiserPreset
+import org.resonate.android.nativecore.ExplorePlaylistsFeed
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.HandedOff
+import org.resonate.android.nativecore.KeptHistory
 import org.resonate.android.nativecore.LoopNudge
 import org.resonate.android.nativecore.LoopSide
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.MusicProvider
+import org.resonate.android.nativecore.MusicbrainzCopy
+import org.resonate.android.nativecore.MusicbrainzCopyStanding
 import org.resonate.android.nativecore.NewReleaseFound
 import org.resonate.android.nativecore.OutputEncoding
 import org.resonate.android.nativecore.OutputFormat
@@ -62,14 +79,26 @@ import org.resonate.android.nativecore.OutputPath
 import org.resonate.android.nativecore.OutputSetupsHeld
 import org.resonate.android.nativecore.OutputStream
 import org.resonate.android.nativecore.PartyReactionKind
+import org.resonate.android.nativecore.ProfileFollowed
 import org.resonate.android.nativecore.ReleaseNotHeld
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.nativecore.RoomCorrection
 import org.resonate.android.nativecore.SavedSearch
+import org.resonate.android.nativecore.ScrobbleAccount
+import org.resonate.android.nativecore.ScrobbleService
 import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.nativecore.ServedAlbum
+import org.resonate.android.nativecore.ServedArtist
+import org.resonate.android.nativecore.ServedFound
+import org.resonate.android.nativecore.ServedService
+import org.resonate.android.nativecore.ServedSong
 import org.resonate.android.nativecore.ShuffleStyle
 import org.resonate.android.nativecore.SuggestedList
+import org.resonate.android.nativecore.SyncConfig
+import org.resonate.android.nativecore.SyncControl
+import org.resonate.android.nativecore.SyncStanding
+import org.resonate.android.nativecore.SyncStatus
 import org.resonate.android.nativecore.SyncedDevice
 import org.resonate.android.nativecore.TestArm
 import org.resonate.android.nativecore.TestHear
@@ -80,6 +109,7 @@ import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.TrackFilter
 import org.resonate.android.nativecore.TrackOrder
 import org.resonate.android.nativecore.Transport
+import org.resonate.android.nativecore.WantedSong
 import org.resonate.android.outputKind
 import org.resonate.android.outputName
 import org.resonate.android.outputRouteOf
@@ -174,18 +204,65 @@ import org.resonate.android.ui.search.OnlineView
 import org.resonate.android.ui.search.SearchPage
 import org.resonate.android.ui.search.SearchPresses
 import org.resonate.android.ui.search.SearchState
+import org.resonate.android.ui.search.WantedPage
+import org.resonate.android.ui.search.WantedPresses
+import org.resonate.android.ui.search.WantedState
+import org.resonate.android.ui.server.ServedPresses
+import org.resonate.android.ui.server.ServerPage
+import org.resonate.android.ui.server.ServerPageState
+import org.resonate.android.ui.server.ServerPresses
 import org.resonate.android.ui.settings.AppearancePage
 import org.resonate.android.ui.settings.AppearancePresses
+import org.resonate.android.ui.settings.FoldersPage
+import org.resonate.android.ui.settings.FoldersPresses
+import org.resonate.android.ui.settings.FoldersState
+import org.resonate.android.ui.settings.LibraryToolsPage
+import org.resonate.android.ui.settings.LibraryToolsPresses
+import org.resonate.android.ui.settings.LibraryToolsState
+import org.resonate.android.ui.settings.Listening
+import org.resonate.android.ui.settings.MusicbrainzCopyPage
+import org.resonate.android.ui.settings.MusicbrainzCopyPageState
+import org.resonate.android.ui.settings.MusicbrainzCopyPresses
 import org.resonate.android.ui.settings.OutputPage
 import org.resonate.android.ui.settings.OutputPresses
 import org.resonate.android.ui.settings.OutputState
+import org.resonate.android.ui.settings.Period
 import org.resonate.android.ui.settings.PlaybackPage
 import org.resonate.android.ui.settings.PlaybackPresses
 import org.resonate.android.ui.settings.ProcessingPage
 import org.resonate.android.ui.settings.ProcessingPresses
+import org.resonate.android.ui.settings.ProviderAccountPage
+import org.resonate.android.ui.settings.ProviderAccountPresses
+import org.resonate.android.ui.settings.ProviderAccountState
+import org.resonate.android.ui.settings.ProviderField
+import org.resonate.android.ui.settings.ProvidersPage
+import org.resonate.android.ui.settings.ProvidersPresses
+import org.resonate.android.ui.settings.ProvidersState
+import org.resonate.android.ui.settings.ScrobbleDraft
+import org.resonate.android.ui.settings.ScrobblingPage
+import org.resonate.android.ui.settings.ScrobblingPresses
+import org.resonate.android.ui.settings.ScrobblingState
 import org.resonate.android.ui.settings.SettingsPage
 import org.resonate.android.ui.settings.SettingsPresses
 import org.resonate.android.ui.settings.SettingsState
+import org.resonate.android.ui.settings.SpotifyPage
+import org.resonate.android.ui.settings.SpotifyPresses
+import org.resonate.android.ui.settings.SpotifyState
+import org.resonate.android.ui.settings.StatisticsPage
+import org.resonate.android.ui.settings.StatisticsPageState
+import org.resonate.android.ui.settings.StatisticsPresses
+import org.resonate.android.ui.settings.StatisticsState
+import org.resonate.android.ui.settings.StoragePage
+import org.resonate.android.ui.settings.StoragePageState
+import org.resonate.android.ui.settings.StoragePresses
+import org.resonate.android.ui.settings.StorageView
+import org.resonate.android.ui.settings.SuggestionsPage
+import org.resonate.android.ui.settings.SuggestionsPresses
+import org.resonate.android.ui.settings.SuggestionsState
+import org.resonate.android.ui.settings.SyncPage
+import org.resonate.android.ui.settings.SyncPageState
+import org.resonate.android.ui.settings.SyncPresses
+import org.resonate.android.ui.settings.rankedBy
 import org.resonate.android.ui.theme.LocalDarkTheme
 import org.resonate.android.ui.theme.LocalSchemeWork
 import org.resonate.android.ui.theme.ResonateTheme
@@ -386,6 +463,12 @@ private const val STAGED_VERSION = "1.0.0"
 private const val STAGED_ROOM_RESPONSE = "Living room.wav"
 private const val STAGED_CALIBRATION = "Desk microphone.txt"
 private const val STAGED_HEADPHONE_SEARCH = "Aurora"
+private const val STAGED_WRAPPED_YEAR = 2026L
+private const val STAGED_DUMP = "20261130-002111"
+private const val STAGED_SERVER = "https://music.example"
+private const val STAGED_SYNC_SERVER = "https://sync.example"
+private const val STAGED_SYNC_CODE = "7KQ2M-X4HRT-9WPLD-C3NVB-6YFGA-8JSEZ"
+private const val STAGED_SPOTIFY_REDIRECT = "http://127.0.0.1:43879/spotify"
 
 private val stagedMeasuredHeadphones =
     listOf("Aurora 600", "Aurora 660 S", "Aurora Open").map {
@@ -740,6 +823,364 @@ fun SearchOnStage(scene: LabScene) {
     )
 }
 
+private fun stagedMusicFolders() =
+    listOf(
+        stagedFolder("Music", readable = true, writable = true),
+        stagedFolder("Vinyl rips", readable = true, writable = false),
+        stagedFolder("Memory card", readable = false, writable = false),
+    )
+
+private fun stagedFolder(name: String, readable: Boolean, writable: Boolean) =
+    MusicFolder(Uri.parse("content://lab/tree/${Uri.encode(name)}"), name, readable, writable)
+
+@Composable
+fun FoldersOnStage(scene: LabScene) =
+    FoldersPage(
+        FoldersState(
+            folders = if (scene.online) stagedMusicFolders() else emptyList(),
+            scanning = false,
+        ),
+        Unpressed,
+    )
+
+@Composable
+fun LibraryToolsOnStage(scene: LabScene) =
+    LibraryToolsPage(
+        LibraryToolsState(
+            online = scene.online,
+            automatic = true,
+            unmeteredOnly = true,
+            enrichOnMetered = false,
+            newReleases = true,
+            status = stagedEnrichment(scene).takeIf { scene.online },
+            coversAskedAgain = null,
+            recognitionKey = "",
+            auddToken = "",
+            rememberSearches = true,
+            tellsFindings = false,
+            scanning = false,
+            songs = scene.songs,
+            filesMayBePutBack = false,
+            organising = false,
+            tagsUndoable = true,
+            profilesFollowed =
+                listOf(ProfileFollowed("https://deezer.example/profile/1", "Night drive", "Deezer")),
+        ),
+        Unpressed,
+    )
+
+private fun stagedEnrichment(scene: LabScene) =
+    EnrichmentStatus(
+        running = false,
+        due = 0u,
+        asked = scene.songs.toUInt(),
+        matched = scene.songs.toUInt(),
+        covers = scene.albumCount.toUInt(),
+        portraits = scene.artistCount.toUInt(),
+        lyrics = 2u,
+        refused = 0u,
+        stopped = EnrichmentStop.FINISHED,
+    )
+
+@Composable
+fun StatisticsOnStage(scene: LabScene) {
+    val statistics = scene.statistics
+    val (albums, artists) = rankedBy(statistics.detail, scene.library)
+
+    StatisticsPage(
+        StatisticsPageState(
+            period = Period.ALL_TIME,
+            listening =
+                StatisticsState.Ready(
+                    Listening(Period.ALL_TIME, statistics.totals, statistics.detail, albums, artists)
+                ),
+            breakdown = statistics.breakdown,
+            wrappedYear = STAGED_WRAPPED_YEAR,
+            zone = ZoneOffset.UTC,
+            locale = Locale.forLanguageTag(scene.language),
+        ),
+        Unpressed,
+    )
+}
+
+@Composable
+fun SuggestionsOnStage(scene: LabScene) =
+    SuggestionsPage(
+        SuggestionsState(
+            loaded = Loaded.Ready(scene.suggestions),
+            explore = true,
+            online = scene.online,
+            exploreFeed = Loaded.Ready(ExplorePlaylistsFeed(emptyList(), 0u, 0u)),
+        ),
+        Unpressed,
+    )
+
+@Composable
+fun WantedOnStage(scene: LabScene) =
+    WantedPage(
+        WantedState(
+            songs = if (scene.online) scene.wanted else emptyList(),
+            automatic = scene.online,
+            remembered = stagedMusicFolders().first().takeIf { scene.online },
+            ready = true,
+        ),
+        Unpressed,
+        downloads = {},
+    )
+
+@Composable
+fun StorageOnStage(scene: LabScene) =
+    StoragePage(
+        StoragePageState(
+            view = StorageView(songs = scene.largest, reading = false, ended = true),
+            to = RecompressTo.LOSSLESS,
+            run = null,
+            flacs = 0,
+            recompressible = { false },
+            deletable = { true },
+        ),
+        Unpressed,
+    )
+
+@Composable
+fun MusicbrainzCopyOnStage(scene: LabScene) =
+    MusicbrainzCopyPage(
+        MusicbrainzCopyPageState(
+            config = stagedSyncConfig(scene),
+            copy = stagedMusicbrainzCopy(scene),
+            zone = ZoneOffset.UTC,
+        ),
+        Unpressed,
+    )
+
+private fun stagedMusicbrainzCopy(scene: LabScene) =
+    MusicbrainzCopy(
+        standing =
+            if (scene.online) MusicbrainzCopyStanding.HELD else MusicbrainzCopyStanding.RECEIVING,
+        dump = STAGED_DUMP.takeIf { scene.online },
+        bytes = if (scene.online) 10_600_000_000uL else 0uL,
+        amendedTo = 184_220uL.takeIf { scene.online },
+        amendedAt =
+            LocalDateTime.of(2026, 12, 12, 9, 30)
+                .toEpochSecond(ZoneOffset.UTC)
+                .toULong()
+                .takeIf { scene.online },
+        received = if (scene.online) 0uL else 4_200_000_000uL,
+        of = if (scene.online) 0uL else 10_600_000_000uL,
+    )
+
+private fun stagedSubsonic() =
+    DownloadAccount(
+        provider = MusicProvider.SUBSONIC,
+        server = STAGED_SERVER,
+        user = "listener",
+        password = "correct horse",
+        clientId = "",
+        clientSecret = "",
+        refreshToken = "",
+    )
+
+private fun stagedEmptyAccount(provider: MusicProvider) =
+    DownloadAccount(
+        provider = provider,
+        server = "",
+        user = "",
+        password = "",
+        clientId = "",
+        clientSecret = "",
+        refreshToken = "",
+    )
+
+@Composable
+fun ProvidersOnStage(scene: LabScene) =
+    ProvidersPage(
+        ProvidersState(
+            book =
+                ProviderAccountBook(
+                    if (scene.online)
+                        listOf(
+                            KeptAccount(1L, true, stagedSubsonic()),
+                            KeptAccount(2L, false, stagedEmptyAccount(MusicProvider.TIDAL)),
+                        )
+                    else emptyList()
+                ),
+            hostedServices = true,
+            downloadOnMetered = false,
+        ),
+        Unpressed,
+    )
+
+@Composable
+fun ProviderAccountOnStage(scene: LabScene) {
+    val adding = !scene.online
+    val account =
+        if (adding) stagedEmptyAccount(MusicProvider.JELLYFIN) else stagedSubsonic()
+
+    ProviderAccountPage(
+        ProviderAccountState(
+            provider = account.provider,
+            openedUnsaved = adding,
+            adding = adding,
+            draft = account,
+            stored = account.takeUnless { adding },
+            authorization = null,
+            busy = false,
+            jellyfinCode = null,
+            jellyfinBusy = false,
+        ),
+        Unpressed,
+    )
+}
+
+@Composable
+fun ServerOnStage(scene: LabScene) {
+    val subsonic = ServedService("subsonic", "Subsonic", favourites = true)
+    val monochrome = ServedService("monochrome", "Monochrome", favourites = false)
+    val field = rememberTextFieldState()
+
+    ServerPage(
+        ServerPageState(
+            services = if (scene.online) listOf(subsonic) else listOf(subsonic, monochrome),
+            chosen = if (scene.online) subsonic else monochrome,
+            firstPage =
+                Loaded.Ready(
+                    if (scene.online) stagedServed(scene)
+                    else ServedFound(emptyList(), emptyList(), emptyList())
+                ),
+            found = null,
+            field = field,
+            typed = false,
+        ),
+        Unpressed,
+        Unpressed,
+    )
+}
+
+private fun stagedServed(scene: LabScene) =
+    ServedFound(
+        artists =
+            scene.artists.take(3).mapIndexed { index, artist ->
+                ServedArtist("subsonic:artist/$index", artist.name, artist.albums, null)
+            },
+        albums =
+            scene.albums.take(3).mapIndexed { index, album ->
+                ServedAlbum(
+                    "subsonic:album/$index",
+                    album.title,
+                    album.artist,
+                    year = null,
+                    songs = album.songs,
+                    cover = null,
+                )
+            },
+        songs = emptyList(),
+    )
+
+@Composable
+fun ScrobblingOnStage(scene: LabScene) {
+    val account =
+        if (scene.online)
+            ScrobbleAccount(
+                listenbrainzToken = "1f0c6a9e-4d2b-4c51-9b7a-2e8d5c3f6a10",
+                lastfmKey = "8c2e4a6b0d1f3579",
+                lastfmSecret = "97531f1d0b6a4e2c",
+                lastfmSession = "signed-in",
+            )
+        else ScrobbleAccount("", "", "", "")
+
+    ScrobblingPage(
+        ScrobblingState(
+            draft = ScrobbleDraft(account),
+            stored = account,
+            status = null,
+            online = scene.online,
+            lastfmAddress = null,
+            lastfmBusy = false,
+            historyKept = KeptHistory.Forever,
+            historyBusy = false,
+            historyStatus = null,
+            spans = listOf(KeptHistory.Forever, KeptHistory.Days(365u), KeptHistory.Days(30u)),
+        ),
+        Unpressed,
+    )
+}
+
+@Composable
+fun SpotifyOnStage(scene: LabScene) {
+    val account =
+        if (scene.online) SpotifyAccount("9b1d5e7c3a2f4860", "signed-in") else SpotifyAccount()
+
+    SpotifyPage(
+        SpotifyState(
+            account = account,
+            address = null,
+            signingIn = false,
+            reading = false,
+            online = scene.online,
+            clientId = account.clientId,
+            redirect = STAGED_SPOTIFY_REDIRECT,
+        ),
+        Unpressed,
+    )
+}
+
+private fun stagedSyncConfig(scene: LabScene) =
+    SyncConfig(
+        enabled = true,
+        nearbyOnly = !scene.online,
+        server = STAGED_SYNC_SERVER,
+        key = STAGED_SYNC_CODE,
+        device = "Pixel",
+        favourites = true,
+        playlists = true,
+        everything = false,
+        meteredAllowed = false,
+        control = SyncControl.TRANSPORT,
+        stun = "",
+        certificate = "",
+    )
+
+private fun stagedSyncStatus(scene: LabScene) =
+    SyncStatus(
+        standing = if (scene.online) SyncStanding.CONNECTED else SyncStanding.NEARBY,
+        code = STAGED_SYNC_CODE,
+        devices =
+            listOf(
+                SyncedDevice("phone", "Pixel", DevicePlatform.ANDROID, true, false, true),
+                SyncedDevice("desk", "Studio desktop", DevicePlatform.LINUX, true, true, false),
+                SyncedDevice("laptop", "Travel laptop", DevicePlatform.MAC_OS, false, false, false),
+            ),
+        moving = 0u,
+        downloading = 0u,
+        waiting = 0u,
+        owed = 0u,
+        arrivals = 0uL,
+        settled = true,
+        transfers = emptyList(),
+    )
+
+@Composable
+fun SyncOnStage(scene: LabScene) =
+    SyncPage(
+        SyncPageState(
+            config = stagedSyncConfig(scene),
+            trouble = null,
+            status = stagedSyncStatus(scene),
+            chosen = null,
+            folders = stagedMusicFolders().take(2),
+            notice = null,
+            keeping = 0,
+            online = scene.online,
+            askedAt = null,
+            inBackground = true,
+            nameForOthers = "",
+            musicbrainzCopy = stagedMusicbrainzCopy(scene),
+            control = scene.syncControl,
+        ),
+        Unpressed,
+        driven = {},
+    )
+
 private const val STAGED_HOUR = 10
 
 val UNFILTERED =
@@ -787,7 +1228,21 @@ object Unpressed :
     OutputCurvesPresses,
     ListeningPresses,
     MeasurementPresses,
-    RoomCorrectionPresses {
+    RoomCorrectionPresses,
+    FoldersPresses,
+    LibraryToolsPresses,
+    StatisticsPresses,
+    SuggestionsPresses,
+    StoragePresses,
+    WantedPresses,
+    ProvidersPresses,
+    ProviderAccountPresses,
+    MusicbrainzCopyPresses,
+    ServerPresses,
+    ServedPresses,
+    ScrobblingPresses,
+    SpotifyPresses,
+    SyncPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -1237,4 +1692,194 @@ object Unpressed :
     override fun speakerElevation(degrees: Int) {}
 
     override fun headYaw(degrees: Int) {}
+
+    override fun removeFolder(folder: MusicFolder) {}
+
+    override fun setAutomatic(enabled: Boolean) {}
+
+    override fun setUnmeteredOnly(enabled: Boolean) {}
+
+    override fun setEnrichOnMetered(enabled: Boolean) {}
+
+    override fun setNewReleases(enabled: Boolean) {}
+
+    override fun stopEnrichment() {}
+
+    override fun refreshAll() {}
+
+    override fun retryCovers() {}
+
+    override fun putFilesBack() {}
+
+    override fun undoTags() {}
+
+    override fun unfollow(link: String) {}
+
+    override fun saveRecognitionKey(value: String) {}
+
+    override fun saveAuddToken(value: String) {}
+
+    override fun setRememberSearches(enabled: Boolean) {}
+
+    override fun setTellsFindings(enabled: Boolean) {}
+
+    override fun choosePeriod(period: Period) {}
+
+    override fun retryStatistics() {}
+
+    override fun openWrapped() {}
+
+    override fun playSongs(tracks: List<Track>, index: Int) {}
+
+    override fun songMenu(track: Track) {}
+
+    override fun readListsAgain() {}
+
+    override fun exploreAgain() {}
+
+    override fun chooseRecompressTo(to: RecompressTo) {}
+
+    override fun recompress(track: Track) {}
+
+    override fun recompressEvery() {}
+
+    override fun stopRecompressing() {}
+
+    override fun readSizesAgain() {}
+
+    override fun readMoreSizes() {}
+
+    override fun openSizedSong(track: Track) {}
+
+    override fun deleteSong(track: Track) {}
+
+    override fun deleteSongEverywhere(track: Track) {}
+
+    override fun downloadAutomatically(enabled: Boolean) {}
+
+    override fun forgetDownloadFolder() {}
+
+    override fun downloadWanted(songs: List<SearchSong>) {}
+
+    override fun searchForMusic() {}
+
+    override fun chooseWanted(wanted: WantedSong) {}
+
+    override fun turnAccount(id: Long, on: Boolean) {}
+
+    override fun setHostedServices(enabled: Boolean) {}
+
+    override fun setDownloadOnMetered(enabled: Boolean) {}
+
+    override fun editAccount(field: ProviderField, value: String) {}
+
+    override fun saveAccount() {}
+
+    override fun removeAccount() {}
+
+    override fun signInToTidal() {}
+
+    override fun openVerification() {}
+
+    override fun copyVerificationCode() {}
+
+    override fun cancelTidalSignIn() {}
+
+    override fun quickConnect() {}
+
+    override fun cancelQuickConnect() {}
+
+    override fun keepMusicbrainzCopy(keep: Boolean) {}
+
+    override fun removeMusicbrainzCopy() {}
+
+    override fun chooseService(service: ServedService) {}
+
+    override fun readFirstPageAgain() {}
+
+    override fun searchServiceAgain() {}
+
+    override fun clearServiceSearch() {}
+
+    override fun submitServiceSearch() {}
+
+    override fun play(uri: String) {}
+
+    override fun shuffle(uri: String) {}
+
+    override fun playNext(uri: String) {}
+
+    override fun addToQueue(uri: String) {}
+
+    override fun playFrom(songs: List<ServedSong>, index: Int) {}
+
+    override fun favour(uri: String, enabled: Boolean, undo: () -> Unit) {}
+
+    override fun goOnline() {}
+
+    override fun editScrobbling(change: (ScrobbleDraft) -> ScrobbleDraft) {}
+
+    override fun saveScrobbling() {}
+
+    override fun checkScrobbling() {}
+
+    override fun signInToLastFm() {}
+
+    override fun cancelLastFmSignIn() {}
+
+    override fun openLastFm(page: String) {}
+
+    override fun signOutOfLastFm() {}
+
+    override fun keepHistory(kept: KeptHistory) {}
+
+    override fun exportHistory() {}
+
+    override fun importHistoryFile() {}
+
+    override fun importHistory(service: ScrobbleService) {}
+
+    override fun typeClientId(value: String) {}
+
+    override fun keepClientId() {}
+
+    override fun signInToSpotify() {}
+
+    override fun cancelSpotifySignIn() {}
+
+    override fun signOutOfSpotify() {}
+
+    override fun openSpotifyPage(page: String) {}
+
+    override fun followAccount() {}
+
+    override fun moveAccountOnce() {}
+
+    override fun changeSync(edit: (SyncConfig) -> SyncConfig) {}
+
+    override fun syncNow() {}
+
+    override fun retrySync() {}
+
+    override fun keepSyncCodeAgain() {}
+
+    override fun spelledSyncCode(code: String): String? = null
+
+    override fun joinSync(code: String) {}
+
+    override fun newSyncGroup() {}
+
+    override fun startSyncOver() {}
+
+    override fun forgetSyncDevice(device: SyncedDevice) {}
+
+    override fun syncInBackground(enabled: Boolean) {}
+
+    override fun chooseSyncFolder(folder: MusicFolder) {}
+
+    override fun saveSyncNames(device: String, server: String, stun: String, forOthers: String) {}
+
+    override fun chooseSyncCertificate() {}
+
+    override fun forgetSyncCertificate() {}
 }

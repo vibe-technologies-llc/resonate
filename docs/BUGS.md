@@ -51,6 +51,8 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Window
 
 ## Android
+- [S · 0.22.1] A *Saved for later* row whose artist and album fill its one line cuts the song's
+  length mid-figure (*2:…*)
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked

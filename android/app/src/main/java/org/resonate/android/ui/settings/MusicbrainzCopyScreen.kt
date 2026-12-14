@@ -1,5 +1,6 @@
 package org.resonate.android.ui.settings
 
+import org.resonate.android.nativecore.MusicbrainzCopy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,13 +57,34 @@ class MusicbrainzCopyViewModel(resonate: Resonate) : ViewModel() {
     fun remove() = features.removeMusicbrainzCopy()
 }
 
+data class MusicbrainzCopyPageState(
+    val config: SyncConfig?,
+    val copy: MusicbrainzCopy?,
+    val zone: ZoneId,
+)
+
+interface MusicbrainzCopyPresses {
+    fun keepMusicbrainzCopy(keep: Boolean)
+
+    fun removeMusicbrainzCopy()
+}
+
+private class ModelMusicbrainzCopyPresses(private val model: MusicbrainzCopyViewModel) :
+    MusicbrainzCopyPresses {
+    override fun keepMusicbrainzCopy(keep: Boolean) {
+        model.change { it.copy(musicbrainzCopy = keep) }
+    }
+
+    override fun removeMusicbrainzCopy() {
+        model.remove()
+    }
+}
+
 @Composable
 fun MusicbrainzCopyScreen() {
     val model = resonateViewModel { MusicbrainzCopyViewModel(it) }
     val config by model.config.collectAsStateWithLifecycle()
     val copy by model.copy.collectAsStateWithLifecycle()
-    var removing by rememberSaveable { mutableStateOf(false) }
-    val words = words()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val receiving = musicbrainzCopyReceiving(copy)
     LaunchedEffect(lifecycle, receiving) {
@@ -74,17 +96,28 @@ fun MusicbrainzCopyScreen() {
             }
         }
     }
+    val presses = remember(model) { ModelMusicbrainzCopyPresses(model) }
+    MusicbrainzCopyPage(MusicbrainzCopyPageState(config, copy, ZoneId.systemDefault()), presses)
+}
+
+@Composable
+fun MusicbrainzCopyPage(state: MusicbrainzCopyPageState, presses: MusicbrainzCopyPresses) {
+    val config = state.config
+    val copy = state.copy
+    var removing by rememberSaveable { mutableStateOf(false) }
+    val words = words()
+    val receiving = musicbrainzCopyReceiving(copy)
     Page(stringResource(R.string.musicbrainz_copy_title)) { padding ->
         val keeping = config?.musicbrainzCopy ?: true
-        val state = musicbrainzCopyState(copy, keeping)
+        val standing = musicbrainzCopyState(copy, keeping)
         val locale = LocalConfiguration.current.locales[0]
         val progress = if (receiving) musicbrainzCopyProgress(words, copy) else null
-        val facts = remember(copy, locale) { musicbrainzCopyFacts(words, copy, locale, ZoneId.systemDefault()) }
+        val facts = remember(copy, locale) { musicbrainzCopyFacts(words, copy, locale, state.zone) }
         SettingsList(padding, Modifier.testTag("musicbrainz-copy-list")) {
             item(key = "state-header") { SectionHeader(stringResource(R.string.musicbrainz_copy_state_header)) }
             item(key = "state") {
                 SettingRow(
-                    title = musicbrainzCopyHeadline(words, state),
+                    title = musicbrainzCopyHeadline(words, standing),
                     icon = if (receiving) Icons.Rounded.Download else Icons.Rounded.Storage,
                     modifier = Modifier.testTag("musicbrainz-copy-state"),
                 )
@@ -123,7 +156,7 @@ fun MusicbrainzCopyScreen() {
                     supporting = musicbrainzCopyEffect(words, stored?.meteredAllowed ?: false),
                     checked = keeping,
                     enabled = stored != null,
-                    onCheckedChange = { value -> model.change { it.copy(musicbrainzCopy = value) } },
+                    onCheckedChange = presses::keepMusicbrainzCopy,
                     modifier = Modifier.testTag("musicbrainz-copy-switch"),
                 )
             }
@@ -148,7 +181,7 @@ fun MusicbrainzCopyScreen() {
             confirm = stringResource(R.string.sync_musicbrainz_copy_remove),
             icon = Icons.Rounded.DeleteOutline,
             destructive = true,
-            onConfirm = model::remove,
+            onConfirm = presses::removeMusicbrainzCopy,
             onDismiss = { removing = false },
         )
     }

@@ -1,5 +1,7 @@
 package org.resonate.android.ui.search
 
+import org.resonate.android.ui.navigation.Navigator
+import org.resonate.android.MusicFolder
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,58 +101,53 @@ private fun allWanted(native: MobilePlayer): List<WantedSong> {
 
 private const val WANTED_PAGE = 500u
 
-@Composable
-private fun WantedControls(
-    downloads: Downloads,
-    missing: List<SearchSong>,
-    choose: (List<SearchSong>) -> Unit,
-) {
-    val automatic by downloads.automatic.collectAsStateWithLifecycle()
-    val remembered by downloads.remembered.collectAsStateWithLifecycle()
-    val ready by downloads.ready.collectAsStateWithLifecycle()
-    Column {
-        SwitchRow(
-            title = stringResource(R.string.wanted_automatic),
-            supporting =
-                when {
-                    !automatic -> stringResource(R.string.wanted_automatic_off)
-                    remembered == null -> stringResource(R.string.wanted_automatic_no_folder)
-                    else ->
-                        stringResource(R.string.wanted_automatic_into, remembered?.name.orEmpty())
-                },
-            checked = automatic,
-            onCheckedChange = downloads::automatically,
-            modifier = Modifier.testTag("wants-automatic"),
-        )
-        if (remembered != null) {
-            TextButton(
-                onClick = downloads::forgetFolder,
-                modifier = Modifier.padding(horizontal = 8.dp).testTag("forget-download-folder"),
-            ) {
-                Text(stringResource(R.string.wanted_forget_folder, remembered?.name.orEmpty()))
-            }
-        }
-        if (ready && missing.isNotEmpty()) {
-            FilledTonalButton(
-                onClick = { downloads.request(missing) { choose(missing) } },
-                modifier = Modifier.padding(horizontal = Sizes.gutter).testTag("download-missing"),
-            ) {
-                Text(
-                    pluralStringResource(
-                        R.plurals.wanted_download_missing,
-                        missing.size,
-                        missing.size,
-                    )
-                )
-            }
-        }
+data class WantedState(
+    val songs: List<WantedSong>?,
+    val automatic: Boolean,
+    val remembered: MusicFolder?,
+    val ready: Boolean,
+)
+
+interface WantedPresses {
+    fun downloadAutomatically(enabled: Boolean)
+
+    fun forgetDownloadFolder()
+
+    fun downloadWanted(songs: List<SearchSong>)
+
+    fun searchForMusic()
+
+    fun chooseWanted(wanted: WantedSong)
+}
+
+private class ModelWantedPresses(
+    private val model: WantedViewModel,
+    private val navigator: Navigator,
+    private val choose: (List<SearchSong>) -> Unit,
+    private val act: (WantedSong) -> Unit,
+) : WantedPresses {
+    override fun downloadAutomatically(enabled: Boolean) = model.downloads.automatically(enabled)
+
+    override fun forgetDownloadFolder() = model.downloads.forgetFolder()
+
+    override fun downloadWanted(songs: List<SearchSong>) {
+        model.downloads.request(songs) { choose(songs) }
     }
+
+    override fun searchForMusic() {
+        navigator.selectAtRoot(Screen.Search)
+    }
+
+    override fun chooseWanted(wanted: WantedSong) = act(wanted)
 }
 
 @Composable
 fun WantedScreen() {
     val model = resonateViewModel { WantedViewModel(it) }
     val songs by model.shown.collectAsStateWithLifecycle()
+    val automatic by model.downloads.automatic.collectAsStateWithLifecycle()
+    val remembered by model.downloads.remembered.collectAsStateWithLifecycle()
+    val ready by model.downloads.ready.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val sheets = LocalSheets.current
     val scope = rememberCoroutineScope()
@@ -159,50 +156,13 @@ fun WantedScreen() {
     var choosing by remember { mutableStateOf<List<SearchSong>?>(null) }
     LaunchedEffect(Unit) { model.downloads.refresh() }
     val words = words()
-
-    Page(
-        stringResource(R.string.wanted_title),
-        subtitle = songs?.let { wantedSummary(words, it) },
-        size = TitleSize.MEDIUM,
-    ) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(
-                contentPadding = padding,
-                modifier = Modifier.widthIn(max = ContentWidth).fillMaxSize().testTag("wanted-list"),
-            ) {
-                item(key = "download") { DownloadCard(model.downloads) }
-                item(key = "controls") {
-                    WantedControls(
-                        model.downloads,
-                        songs.orEmpty().filter { !it.held }.map { it.song },
-                        choose = { choosing = it },
-                    )
-                }
-                val shown = songs
-                if (shown == null) loading()
-                else if (shown.isEmpty()) {
-                    item(key = "empty") {
-                        EmptyState(
-                            Icons.Outlined.BookmarkBorder,
-                            stringResource(R.string.wanted_empty),
-                            Modifier.fillParentMaxHeight(0.8f).padding(bottom = 32.dp),
-                            detail = stringResource(R.string.wanted_empty_detail),
-                            action = stringResource(R.string.wanted_search_online),
-                            onAction = { navigator.selectAtRoot(Screen.Search) },
-                        )
-                    }
-                }
-                items(shown.orEmpty(), key = { it.id.toString() }) { wanted ->
-                    OnlineSongRow(
-                        song = wanted.song,
-                        held = wanted.held,
-                        saved = true,
-                        onClick = { acting = wanted },
-                        modifier = Modifier.animateItem(),
-                    )
-                }
-            }
+    val presses =
+        remember(model, navigator) {
+            ModelWantedPresses(model, navigator, choose = { choosing = it }, act = { acting = it })
         }
+
+    WantedPage(WantedState(songs, automatic, remembered, ready), presses) {
+        DownloadCard(model.downloads)
     }
 
     acting?.let { wanted ->
@@ -231,4 +191,102 @@ fun WantedScreen() {
         )
     }
     choosing?.let { songs -> DownloadChooser(songs, model.downloads) { choosing = null } }
+}
+
+@Composable
+fun WantedPage(state: WantedState, presses: WantedPresses, downloads: @Composable () -> Unit) {
+    val songs = state.songs
+    val words = words()
+
+    Page(
+        stringResource(R.string.wanted_title),
+        subtitle = songs?.let { wantedSummary(words, it) },
+        size = TitleSize.MEDIUM,
+    ) { padding ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                contentPadding = padding,
+                modifier = Modifier.widthIn(max = ContentWidth).fillMaxSize().testTag("wanted-list"),
+            ) {
+                item(key = "download") { downloads() }
+                item(key = "controls") {
+                    WantedControls(
+                        state,
+                        songs.orEmpty().filter { !it.held }.map { it.song },
+                        presses,
+                    )
+                }
+                val shown = songs
+                if (shown == null) loading()
+                else if (shown.isEmpty()) {
+                    item(key = "empty") {
+                        EmptyState(
+                            Icons.Outlined.BookmarkBorder,
+                            stringResource(R.string.wanted_empty),
+                            Modifier.fillParentMaxHeight(0.8f).padding(bottom = 32.dp),
+                            detail = stringResource(R.string.wanted_empty_detail),
+                            action = stringResource(R.string.wanted_search_online),
+                            onAction = presses::searchForMusic,
+                        )
+                    }
+                }
+                items(shown.orEmpty(), key = { it.id.toString() }) { wanted ->
+                    OnlineSongRow(
+                        song = wanted.song,
+                        held = wanted.held,
+                        saved = true,
+                        onClick = { presses.chooseWanted(wanted) },
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WantedControls(
+    state: WantedState,
+    missing: List<SearchSong>,
+    presses: WantedPresses,
+) {
+    val automatic = state.automatic
+    val remembered = state.remembered
+    Column {
+        SwitchRow(
+            title = stringResource(R.string.wanted_automatic),
+            supporting =
+                when {
+                    !automatic -> stringResource(R.string.wanted_automatic_off)
+                    remembered == null -> stringResource(R.string.wanted_automatic_no_folder)
+                    else ->
+                        stringResource(R.string.wanted_automatic_into, remembered?.name.orEmpty())
+                },
+            checked = automatic,
+            onCheckedChange = presses::downloadAutomatically,
+            modifier = Modifier.testTag("wants-automatic"),
+        )
+        if (remembered != null) {
+            TextButton(
+                onClick = presses::forgetDownloadFolder,
+                modifier = Modifier.padding(horizontal = 8.dp).testTag("forget-download-folder"),
+            ) {
+                Text(stringResource(R.string.wanted_forget_folder, remembered?.name.orEmpty()))
+            }
+        }
+        if (state.ready && missing.isNotEmpty()) {
+            FilledTonalButton(
+                onClick = { presses.downloadWanted(missing) },
+                modifier = Modifier.padding(horizontal = Sizes.gutter).testTag("download-missing"),
+            ) {
+                Text(
+                    pluralStringResource(
+                        R.plurals.wanted_download_missing,
+                        missing.size,
+                        missing.size,
+                    )
+                )
+            }
+        }
+    }
 }

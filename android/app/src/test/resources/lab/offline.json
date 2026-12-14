@@ -1284,6 +1284,320 @@
     ]
   },
   "language": "en",
+  "largest": [
+    {
+      "bytes": 59096024,
+      "track": {
+        "album": "Bright Engine",
+        "albumArtist": "Velvet Arcade",
+        "artRevision": 1,
+        "artist": "Velvet Arcade",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1988",
+        "discNumber": null,
+        "durationMs": 335000,
+        "favourite": false,
+        "genre": "Electronic",
+        "id": 25,
+        "name": "Northern Satellite.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Northern Satellite",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/offline/003/00.wav"
+      }
+    },
+    {
+      "bytes": 58566770,
+      "track": {
+        "album": "Quiet Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1989",
+        "discNumber": null,
+        "durationMs": 332000,
+        "favourite": false,
+        "genre": "Electronic",
+        "id": 6,
+        "name": "Golden Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Golden Mirror",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/offline/000/05.wav"
+      }
+    },
+    {
+      "bytes": 57684818,
+      "track": {
+        "album": "Hollow Static",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1993",
+        "discNumber": null,
+        "durationMs": 327000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 14,
+        "name": "Electric Lanterns.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Electric Lanterns",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/offline/001/05.wav"
+      }
+    },
+    {
+      "bytes": 57155618,
+      "track": {
+        "album": "Hollow Static",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1993",
+        "discNumber": null,
+        "durationMs": 324000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 12,
+        "name": "Wandering Orchard.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Wandering Orchard",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/offline/001/03.wav"
+      }
+    },
+    {
+      "bytes": 56273618,
+      "track": {
+        "album": "Bright Engine",
+        "albumArtist": "Velvet Arcade",
+        "artRevision": 1,
+        "artist": "Velvet Arcade",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1988",
+        "discNumber": null,
+        "durationMs": 319000,
+        "favourite": false,
+        "genre": "Electronic",
+        "id": 32,
+        "name": "Golden Ember.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Golden Ember",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/offline/003/07.wav"
+      }
+    },
+    {
+      "bytes": 56097170,
+      "track": {
+        "album": "Quiet Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1989",
+        "discNumber": null,
+        "durationMs": 318000,
+        "favourite": false,
+        "genre": "Electronic",
+        "id": 8,
+        "name": "Northern River.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Northern River",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/offline/000/07.wav"
+      }
+    },
+    {
+      "bytes": 55744444,
+      "track": {
+        "album": "Paper Water",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1994",
+        "discNumber": null,
+        "durationMs": 316000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 21,
+        "name": "Bright Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Bright Engine",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/offline/002/04.wav"
+      }
+    },
+    {
+      "bytes": 50981614,
+      "track": {
+        "album": "Hollow Static",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1993",
+        "discNumber": null,
+        "durationMs": 289000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 10,
+        "name": "Painted Ember.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Ember",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/offline/001/01.wav"
+      }
+    },
+    {
+      "bytes": 50805244,
+      "track": {
+        "album": "Paper Water",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1994",
+        "discNumber": null,
+        "durationMs": 288000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 20,
+        "name": "Hollow Garden.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Hollow Garden",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/offline/002/03.wav"
+      }
+    },
+    {
+      "bytes": 50276044,
+      "track": {
+        "album": "Paper Water",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1994",
+        "discNumber": null,
+        "durationMs": 285000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 19,
+        "name": "Velvet Ember.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Velvet Ember",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/offline/002/02.wav"
+      }
+    },
+    {
+      "bytes": 49746776,
+      "track": {
+        "album": "Quiet Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1989",
+        "discNumber": null,
+        "durationMs": 282000,
+        "favourite": false,
+        "genre": "Electronic",
+        "id": 1,
+        "name": "Restless Lighthouse.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Restless Lighthouse",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/offline/000/00.wav"
+      }
+    },
+    {
+      "bytes": 48159216,
+      "track": {
+        "album": "Hollow Static",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1993",
+        "discNumber": null,
+        "durationMs": 273000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 16,
+        "name": "Bright Morning.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Bright Morning",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/offline/001/07.wav"
+      }
+    }
+  ],
   "library": [
     {
       "album": "Paper Water",
@@ -2580,6 +2894,255 @@
       2.0
     ]
   },
+  "statistics": {
+    "breakdown": {
+      "decades": [
+        {
+          "durationMs": 3837000,
+          "name": "1980s",
+          "songs": 16
+        },
+        {
+          "durationMs": 3710000,
+          "name": "1990s",
+          "songs": 16
+        }
+      ],
+      "formats": [
+        {
+          "durationMs": 7547000,
+          "name": "PCM",
+          "songs": 32
+        }
+      ],
+      "genres": [
+        {
+          "durationMs": 3837000,
+          "name": "Electronic",
+          "songs": 16
+        },
+        {
+          "durationMs": 1890000,
+          "name": "Folk",
+          "songs": 8
+        },
+        {
+          "durationMs": 1820000,
+          "name": "Soul",
+          "songs": 8
+        }
+      ],
+      "rates": [
+        {
+          "durationMs": 7547000,
+          "name": "44.1 kHz",
+          "songs": 32
+        }
+      ]
+    },
+    "detail": {
+      "albums": [],
+      "artists": [],
+      "days": [],
+      "firstHeard": null,
+      "songsHeard": 0
+    },
+    "totals": {
+      "albums": 4,
+      "artists": 4,
+      "durationMs": 7547000,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 32,
+      "topTracks": []
+    }
+  },
+  "suggestions": [
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Mauve"
+      },
+      "covers": [
+        25
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1856000,
+      "id": "1.0.0.artist:=\"Velvet Arcade\"",
+      "name": "Discover Velvet Arcade",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Velvet Arcade\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Peach",
+        "to": "Red"
+      },
+      "covers": [
+        17
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1820000,
+      "id": "1.0.0.artist:=\"Glasshouse Choir\"",
+      "name": "Discover Glasshouse Choir",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Glasshouse Choir\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Blue"
+      },
+      "covers": [
+        1,
+        9,
+        17,
+        25
+      ],
+      "detail": "You have never heard these",
+      "durationMs": 7547000,
+      "id": "4.1.0.plays:0",
+      "name": "Never heard",
+      "reason": "NeverHeard",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "plays:0"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 32
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Teal"
+      },
+      "covers": [
+        1,
+        9,
+        17,
+        25
+      ],
+      "detail": "The newest in the library",
+      "durationMs": 7547000,
+      "id": "4.1.0.added:<1mo",
+      "name": "Recently added",
+      "reason": "RecentlyAdded",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "added:<1mo"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 32
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Amber"
+      },
+      "covers": [
+        1,
+        25
+      ],
+      "detail": "Everything filed under it",
+      "durationMs": 3837000,
+      "id": "6.1.0.genre:=\"Electronic\"",
+      "name": "Electronic",
+      "reason": "Genre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "genre:=\"Electronic\""
+      },
+      "shelf": "Genres",
+      "shelfName": "Genres",
+      "songs": 16
+    }
+  ],
+  "syncControl": {
+    "asked": "What your other devices may do here",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "Everything",
+        "meaning": "Play, pause, skip, seek, set the volume and change the queue"
+      },
+      {
+        "control": "Transport",
+        "label": "Playback only",
+        "meaning": "Play, pause, skip, seek and set the volume, but not move or remove songs"
+      },
+      {
+        "control": "Nothing",
+        "label": "Nothing",
+        "meaning": "They cannot see or change what plays here"
+      }
+    ],
+    "title": "Driven by your other devices",
+    "told": "Your other devices drive this one from their list of devices."
+  },
+  "wanted": [
+    {
+      "held": false,
+      "id": 3,
+      "song": {
+        "album": "Quiet Ember",
+        "artist": "Northbound Static",
+        "durationMs": 182000,
+        "recording": "lab-wanted-2",
+        "title": "Bright River"
+      }
+    },
+    {
+      "held": true,
+      "id": 2,
+      "song": {
+        "album": "Hollow Static",
+        "artist": "Northbound Static",
+        "durationMs": 273000,
+        "recording": "lab-wanted-1",
+        "title": "Bright Morning"
+      }
+    },
+    {
+      "held": true,
+      "id": 1,
+      "song": {
+        "album": "Paper Water",
+        "artist": "Glasshouse Choir",
+        "durationMs": 316000,
+        "recording": "lab-wanted-0",
+        "title": "Bright Engine"
+      }
+    }
+  ],
   "zones": [
     {
       "device": 0,

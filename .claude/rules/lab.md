@@ -204,7 +204,10 @@ same data.
   its steps, the loop, the current song's bookmarks, the signal path, the equaliser's limits, band
   frequencies, presets, the one preset the pages are drawn holding and its response
   (`SHOWN_PRESET`, `DRAWN_POINTS`), the measurement offers, the speaker limits, the listening test's
-  lengths and default resampling contest, and every cover once (base64 PNG, `covers`) with
+  lengths and default resampling contest, what the settings pages read (`pages_of_settings`: the
+  statistics totals, listening detail and library breakdown, every suggested list and the largest
+  songs), the songs saved for later (which `wanted_saved_from` saves first, since a scene holds
+  none), the words device control is offered in, and every cover once (base64 PNG, `covers`) with
   `coverOf` naming a track's. For `hebrew-rtl`, `long-titles` and
   `huge-library`, `collection_pages` reads the first queued song's album and artist, with their
   songs and the artist's albums. It makes a playlist from queued songs and other albums' cover songs
@@ -235,7 +238,8 @@ same data.
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
   song and favourite counts, library, album count and albums, artist count and artists, playlists,
   collection pages, Home's feed, the search answer, queue, lyrics, zones, speed, loop, bookmarks,
-  signal path, the equaliser, measurement offers, speaker limits, listening test, covers, the failure
+  signal path, the equaliser, measurement offers, speaker limits, listening test, statistics,
+  suggestions, largest songs, saved songs, device-control wording, covers, the failure
   and the party (whose requests, clock and handing over a guest scene never holds). For the
   single-voice timed lyric fixtures, the staged frame uses the queue's exported moment to find the
   current timed row and lights it when it holds words. The mini player uses that same queue for the

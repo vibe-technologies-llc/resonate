@@ -1,5 +1,6 @@
 package org.resonate.android.ui.settings
 
+import org.resonate.android.ui.components.Sheets
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,6 +168,64 @@ class StorageViewModel(private val resonate: Resonate) : ViewModel() {
     }
 }
 
+data class StoragePageState(
+    val view: StorageView,
+    val to: RecompressTo,
+    val run: RecompressRun?,
+    val flacs: Int,
+    val recompressible: (Track) -> Boolean,
+    val deletable: (Track) -> Boolean,
+)
+
+interface StoragePresses {
+    fun chooseRecompressTo(to: RecompressTo)
+
+    fun recompress(track: Track)
+
+    fun recompressEvery()
+
+    fun stopRecompressing()
+
+    fun readSizesAgain()
+
+    fun readMoreSizes()
+
+    fun openSizedSong(track: Track)
+
+    fun deleteSong(track: Track)
+
+    fun deleteSongEverywhere(track: Track)
+}
+
+private class ModelStoragePresses(
+    private val model: StorageViewModel,
+    private val sheets: Sheets,
+) : StoragePresses {
+    override fun chooseRecompressTo(to: RecompressTo) = model.choose(to)
+
+    override fun recompress(track: Track) = model.recompress(track)
+
+    override fun recompressEvery() = model.recompressEvery()
+
+    override fun stopRecompressing() = model.stop()
+
+    override fun readSizesAgain() = model.again()
+
+    override fun readMoreSizes() = model.more()
+
+    override fun openSizedSong(track: Track) {
+        sheets.song = SongSheetRequest(track)
+    }
+
+    override fun deleteSong(track: Track) {
+        sheets.delete(listOf(track))
+    }
+
+    override fun deleteSongEverywhere(track: Track) {
+        sheets.delete(listOf(track), everywhere = true)
+    }
+}
+
 @Composable
 fun StorageScreen() {
     val model = resonateViewModel { StorageViewModel(it) }
@@ -174,10 +233,23 @@ fun StorageScreen() {
     val to by model.to.collectAsStateWithLifecycle()
     val run by model.run.collectAsStateWithLifecycle()
     val catalog by LocalResonate.current.library.allTracks.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val sheets = LocalSheets.current
-    var confirming by rememberSaveable { mutableStateOf(false) }
     val flacs = remember(catalog) { catalog.count(model::recompressible) }
+    val presses = remember(model, sheets) { ModelStoragePresses(model, sheets) }
+    StoragePage(
+        StoragePageState(view, to, run, flacs, model::recompressible, model::deletable),
+        presses,
+    )
+}
+
+@Composable
+fun StoragePage(state: StoragePageState, presses: StoragePresses) {
+    val view = state.view
+    val to = state.to
+    val run = state.run
+    val flacs = state.flacs
+    val context = LocalContext.current
+    var confirming by rememberSaveable { mutableStateOf(false) }
     val words = words()
     val choices = RecompressTo.entries.map { Choice(it, it.named(words), stringResource(it.detail)) }
     Page(stringResource(R.string.settings_storage_title)) { padding ->
@@ -193,7 +265,7 @@ fun StorageScreen() {
                         stringResource(R.string.storage_failed),
                         detail = view.failed,
                         action = stringResource(R.string.storage_try_again),
-                        onAction = model::again,
+                        onAction = presses::readSizesAgain,
                     )
                 }
             view.songs.isEmpty() ->
@@ -211,7 +283,7 @@ fun StorageScreen() {
                             title = stringResource(R.string.storage_recompress_to),
                             choices = choices,
                             selected = to,
-                            onChoose = model::choose,
+                            onChoose = presses::chooseRecompressTo,
                             icon = Icons.Rounded.Compress,
                             enabled = run == null,
                             modifier = Modifier.testTag("recompress-to"),
@@ -219,7 +291,7 @@ fun StorageScreen() {
                     }
                     item(key = "every") {
                         val running = run
-                        if (running != null) RecompressProgress(running, model::stop)
+                        if (running != null) RecompressProgress(running, presses::stopRecompressing)
                         else
                             SettingRow(
                                 title = stringResource(R.string.storage_recompress_every),
@@ -236,21 +308,28 @@ fun StorageScreen() {
                         val size = Formatter.formatShortFileSize(context, sized.bytes.toLong())
                         TrackRow(
                             track,
-                            onClick = { sheets.song = SongSheetRequest(track) },
+                            onClick = { presses.openSizedSong(track) },
                             supporting =
                                 if (track.byline.isEmpty())
                                     stringResource(R.string.storage_song_line_unnamed, size, track.codec)
                                 else stringResource(R.string.storage_song_line, size, track.codec, track.byline),
-                            trailing = { SongActions(model, track, run == null) },
+                            trailing = {
+                                SongActions(
+                                    track,
+                                    recompressible = run == null && state.recompressible(track),
+                                    deletable = state.deletable(track),
+                                    presses,
+                                )
+                            },
                             modifier = Modifier.testTag("storage-song-${track.id}"),
                         )
                     }
                     item(key = "end") {
                         if (!view.ended) {
-                            LaunchedEffect(view.songs.size) { model.more() }
+                            LaunchedEffect(view.songs.size) { presses.readMoreSizes() }
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                                 if (view.failed != null)
-                                    TextButton(onClick = model::more) {
+                                    TextButton(onClick = presses::readMoreSizes) {
                                         Text(stringResource(R.string.storage_try_again))
                                     }
                                 else CircularProgressIndicator()
@@ -266,33 +345,37 @@ fun StorageScreen() {
             text = stringResource(R.string.storage_recompress_every_text, to.named(words)),
             confirm = stringResource(R.string.storage_recompress),
             icon = Icons.Rounded.Compress,
-            onConfirm = model::recompressEvery,
+            onConfirm = presses::recompressEvery,
             onDismiss = { confirming = false },
         )
     }
 }
 
 @Composable
-private fun SongActions(model: StorageViewModel, track: Track, idle: Boolean) {
-    val sheets = LocalSheets.current
+private fun SongActions(
+    track: Track,
+    recompressible: Boolean,
+    deletable: Boolean,
+    presses: StoragePresses,
+) {
     val recompress = stringResource(R.string.storage_recompress)
     val delete = stringResource(R.string.storage_delete)
     val deleteEverywhere = stringResource(R.string.storage_delete_everywhere)
     OverflowMenu(
         listOf(
             listOfNotNull(
-                MenuEntry.Action(recompress, Icons.Rounded.Compress) { model.recompress(track) }
-                    .takeIf { idle && model.recompressible(track) },
+                MenuEntry.Action(recompress, Icons.Rounded.Compress) { presses.recompress(track) }
+                    .takeIf { recompressible },
             ),
             listOfNotNull(
                 MenuEntry.Action(delete, Icons.Rounded.DeleteOutline, destructive = true) {
-                        sheets.delete(listOf(track))
+                        presses.deleteSong(track)
                     }
-                    .takeIf { model.deletable(track) },
+                    .takeIf { deletable },
                 MenuEntry.Action(deleteEverywhere, Icons.Rounded.DeleteOutline, destructive = true) {
-                        sheets.delete(listOf(track), everywhere = true)
+                        presses.deleteSongEverywhere(track)
                     }
-                    .takeIf { model.deletable(track) },
+                    .takeIf { deletable },
             ),
         )
     )

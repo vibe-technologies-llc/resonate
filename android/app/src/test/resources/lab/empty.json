@@ -1036,6 +1036,7 @@
     "recent": []
   },
   "language": "en",
+  "largest": [],
   "library": [],
   "listeningTest": {
     "lengths": [
@@ -1131,6 +1132,54 @@
       2.0
     ]
   },
+  "statistics": {
+    "breakdown": {
+      "decades": [],
+      "formats": [],
+      "genres": [],
+      "rates": []
+    },
+    "detail": {
+      "albums": [],
+      "artists": [],
+      "days": [],
+      "firstHeard": null,
+      "songsHeard": 0
+    },
+    "totals": {
+      "albums": 0,
+      "artists": 0,
+      "durationMs": 0,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 0,
+      "topTracks": []
+    }
+  },
+  "suggestions": [],
+  "syncControl": {
+    "asked": "What your other devices may do here",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "Everything",
+        "meaning": "Play, pause, skip, seek, set the volume and change the queue"
+      },
+      {
+        "control": "Transport",
+        "label": "Playback only",
+        "meaning": "Play, pause, skip, seek and set the volume, but not move or remove songs"
+      },
+      {
+        "control": "Nothing",
+        "label": "Nothing",
+        "meaning": "They cannot see or change what plays here"
+      }
+    ],
+    "title": "Driven by your other devices",
+    "told": "Your other devices drive this one from their list of devices."
+  },
+  "wanted": [],
   "zones": [
     {
       "device": 0,

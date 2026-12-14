@@ -1247,6 +1247,320 @@
     ]
   },
   "language": "en",
+  "largest": [
+    {
+      "bytes": 57861218,
+      "track": {
+        "album": "Silver Satellite",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 328000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 17,
+        "name": "Golden Lighthouse.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Golden Lighthouse",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/party-guest/002/00.wav"
+      }
+    },
+    {
+      "bytes": 56097264,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 318000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 14,
+        "name": "Paper Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Paper Mirror",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/party-guest/001/05.wav"
+      }
+    },
+    {
+      "bytes": 55568064,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 315000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 15,
+        "name": "Velvet Signal.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Velvet Signal",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/party-guest/001/06.wav"
+      }
+    },
+    {
+      "bytes": 52216358,
+      "track": {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 296000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 1,
+        "name": "Electric Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Electric Mirror",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/party-guest/000/00.wav"
+      }
+    },
+    {
+      "bytes": 51863614,
+      "track": {
+        "album": "Silver Satellite",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 294000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 18,
+        "name": "Bright River.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Bright River",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/party-guest/002/01.wav"
+      }
+    },
+    {
+      "bytes": 50452416,
+      "track": {
+        "album": "Silver Satellite",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 286000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 22,
+        "name": "Restless Water.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Restless Water",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/party-guest/002/05.wav"
+      }
+    },
+    {
+      "bytes": 50099558,
+      "track": {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 284000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 7,
+        "name": "Northern Static.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Northern Static",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/party-guest/000/06.wav"
+      }
+    },
+    {
+      "bytes": 48335556,
+      "track": {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 274000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 5,
+        "name": "Painted Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Engine",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/party-guest/000/04.wav"
+      }
+    },
+    {
+      "bytes": 46747954,
+      "track": {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 265000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 6,
+        "name": "Slow Weather.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Slow Weather",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/party-guest/000/05.wav"
+      }
+    },
+    {
+      "bytes": 46218870,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 262000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 9,
+        "name": "Midnight Satellite.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight Satellite",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/party-guest/001/00.wav"
+      }
+    },
+    {
+      "bytes": 46218814,
+      "track": {
+        "album": "Silver Satellite",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 262000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 19,
+        "name": "Velvet Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Velvet Engine",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/party-guest/002/02.wav"
+      }
+    },
+    {
+      "bytes": 43043670,
+      "track": {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 244000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 13,
+        "name": "Distant Lighthouse.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Distant Lighthouse",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/party-guest/001/04.wav"
+      }
+    }
+  ],
   "library": [
     {
       "album": "Painted Lighthouse",
@@ -2292,6 +2606,228 @@
       2.0
     ]
   },
+  "statistics": {
+    "breakdown": {
+      "decades": [
+        {
+          "durationMs": 3884000,
+          "name": "1980s",
+          "songs": 16
+        },
+        {
+          "durationMs": 1775000,
+          "name": "1960s",
+          "songs": 8
+        }
+      ],
+      "formats": [
+        {
+          "durationMs": 5659000,
+          "name": "PCM",
+          "songs": 24
+        }
+      ],
+      "genres": [
+        {
+          "durationMs": 1901000,
+          "name": "Classical",
+          "songs": 8
+        },
+        {
+          "durationMs": 1775000,
+          "name": "Hip-Hop",
+          "songs": 8
+        },
+        {
+          "durationMs": 1983000,
+          "name": "Jazz",
+          "songs": 8
+        }
+      ],
+      "rates": [
+        {
+          "durationMs": 5659000,
+          "name": "44.1 kHz",
+          "songs": 24
+        }
+      ]
+    },
+    "detail": {
+      "albums": [],
+      "artists": [],
+      "days": [],
+      "firstHeard": null,
+      "songsHeard": 0
+    },
+    "totals": {
+      "albums": 3,
+      "artists": 3,
+      "durationMs": 5659000,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 24,
+      "topTracks": []
+    }
+  },
+  "suggestions": [
+    {
+      "accents": {
+        "from": "Peach",
+        "to": "Red"
+      },
+      "covers": [
+        17
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1983000,
+      "id": "1.0.0.artist:=\"Glasshouse Choir\"",
+      "name": "Discover Glasshouse Choir",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Glasshouse Choir\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Red",
+        "to": "Peach"
+      },
+      "covers": [
+        9
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1901000,
+      "id": "1.0.0.artist:=\"Northbound Static\"",
+      "name": "Discover Northbound Static",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Northbound Static\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Blue"
+      },
+      "covers": [
+        1,
+        9,
+        17
+      ],
+      "detail": "You have never heard these",
+      "durationMs": 5659000,
+      "id": "4.1.0.plays:0",
+      "name": "Never heard",
+      "reason": "NeverHeard",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "plays:0"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 24
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Teal"
+      },
+      "covers": [
+        1,
+        9,
+        17
+      ],
+      "detail": "The newest in the library",
+      "durationMs": 5659000,
+      "id": "4.1.0.added:<1mo",
+      "name": "Recently added",
+      "reason": "RecentlyAdded",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "added:<1mo"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 24
+    }
+  ],
+  "syncControl": {
+    "asked": "What your other devices may do here",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "Everything",
+        "meaning": "Play, pause, skip, seek, set the volume and change the queue"
+      },
+      {
+        "control": "Transport",
+        "label": "Playback only",
+        "meaning": "Play, pause, skip, seek and set the volume, but not move or remove songs"
+      },
+      {
+        "control": "Nothing",
+        "label": "Nothing",
+        "meaning": "They cannot see or change what plays here"
+      }
+    ],
+    "title": "Driven by your other devices",
+    "told": "Your other devices drive this one from their list of devices."
+  },
+  "wanted": [
+    {
+      "held": false,
+      "id": 3,
+      "song": {
+        "album": "Slow Engine",
+        "artist": "Northbound Static",
+        "durationMs": 208000,
+        "recording": "lab-wanted-2",
+        "title": "Broken Garden"
+      }
+    },
+    {
+      "held": false,
+      "id": 2,
+      "song": {
+        "album": "Silver Satellite",
+        "artist": "Northbound Static",
+        "durationMs": 294000,
+        "recording": "lab-wanted-1",
+        "title": "Bright River"
+      }
+    },
+    {
+      "held": true,
+      "id": 1,
+      "song": {
+        "album": "Painted Lighthouse",
+        "artist": "Northbound Static",
+        "durationMs": 234000,
+        "recording": "lab-wanted-0",
+        "title": "Bright Morning"
+      }
+    }
+  ],
   "zones": [
     {
       "device": 0,

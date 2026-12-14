@@ -103,6 +103,7 @@ private fun rememberCatalogArtwork(song: ULong?, revision: ULong, edgePx: Int): 
 
 @Composable
 fun rememberServedCover(uri: String, cover: String?, edgePx: Int, revision: ULong = 0u): Bitmap? {
+    if (LocalHeldCovers.current != null) return null
     val served = LocalResonate.current.features.served
     val bucket = ArtworkSizes.edgeFor(edgePx)
     val cached = remember(uri, bucket, revision) { served.cached(uri, bucket, revision) }

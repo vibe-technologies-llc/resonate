@@ -1260,6 +1260,320 @@
     ]
   },
   "language": "en",
+  "largest": [
+    {
+      "bytes": 175682040,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 305000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 1,
+        "name": "Before the Tide.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Before the Tide",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/00.wav"
+      }
+    },
+    {
+      "bytes": 148034198,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 257000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 7,
+        "name": "Small Hours.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Small Hours",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/06.wav"
+      }
+    },
+    {
+      "bytes": 127875140,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 222000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2,
+        "name": "Every Lamp You Lit.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Every Lamp You Lit",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/01.wav"
+      }
+    },
+    {
+      "bytes": 120962036,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 210000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 4,
+        "name": "Paper Boats.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Paper Boats",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/03.wav"
+      }
+    },
+    {
+      "bytes": 102530036,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 178000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 6,
+        "name": "Weathervane.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Weathervane",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/05.wav"
+      }
+    },
+    {
+      "bytes": 96194032,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 167000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 8,
+        "name": "Lanterns.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Lanterns",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/07.wav"
+      }
+    },
+    {
+      "bytes": 91010038,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 158000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 3,
+        "name": "Glass Harbour.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "Glass Harbour",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/02.wav"
+      }
+    },
+    {
+      "bytes": 83522042,
+      "track": {
+        "album": "Lanterns",
+        "albumArtist": "Mira Okafor",
+        "artRevision": 1,
+        "artist": "Mira Okafor",
+        "artistMbid": null,
+        "bits": 24,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1997",
+        "discNumber": null,
+        "durationMs": 145000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 5,
+        "name": "The Long Way Round.wav",
+        "rate": 96000,
+        "recording": null,
+        "release": null,
+        "title": "The Long Way Round",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/playing-with-lyrics/000/04.wav"
+      }
+    },
+    {
+      "bytes": 56979298,
+      "track": {
+        "album": "Silver Engine",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1976",
+        "discNumber": null,
+        "durationMs": 323000,
+        "favourite": false,
+        "genre": "Ambient",
+        "id": 21,
+        "name": "Quiet Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Quiet Engine",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/playing-with-lyrics/002/04.wav"
+      }
+    },
+    {
+      "bytes": 52569300,
+      "track": {
+        "album": "Silver Engine",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1976",
+        "discNumber": null,
+        "durationMs": 298000,
+        "favourite": false,
+        "genre": "Ambient",
+        "id": 20,
+        "name": "Northern River.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Northern River",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/playing-with-lyrics/002/03.wav"
+      }
+    },
+    {
+      "bytes": 50099704,
+      "track": {
+        "album": "Silver Engine",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1976",
+        "discNumber": null,
+        "durationMs": 284000,
+        "favourite": false,
+        "genre": "Ambient",
+        "id": 18,
+        "name": "Wandering Highway.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Wandering Highway",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/playing-with-lyrics/002/01.wav"
+      }
+    },
+    {
+      "bytes": 49923194,
+      "track": {
+        "album": "Paper Highway",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1989",
+        "discNumber": null,
+        "durationMs": 283000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 12,
+        "name": "Silver Satellite.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Silver Satellite",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/playing-with-lyrics/001/03.wav"
+      }
+    }
+  ],
   "library": [
     {
       "album": "Lanterns",
@@ -2680,6 +2994,238 @@
       2.0
     ]
   },
+  "statistics": {
+    "breakdown": {
+      "decades": [
+        {
+          "durationMs": 1825000,
+          "name": "1970s",
+          "songs": 8
+        },
+        {
+          "durationMs": 1879000,
+          "name": "1980s",
+          "songs": 8
+        },
+        {
+          "durationMs": 1642000,
+          "name": "1990s",
+          "songs": 8
+        }
+      ],
+      "formats": [
+        {
+          "durationMs": 5346000,
+          "name": "PCM",
+          "songs": 24
+        }
+      ],
+      "genres": [
+        {
+          "durationMs": 1825000,
+          "name": "Ambient",
+          "songs": 8
+        },
+        {
+          "durationMs": 1879000,
+          "name": "Folk",
+          "songs": 8
+        },
+        {
+          "durationMs": 1642000,
+          "name": "Jazz",
+          "songs": 8
+        }
+      ],
+      "rates": [
+        {
+          "durationMs": 3704000,
+          "name": "44.1 kHz",
+          "songs": 16
+        },
+        {
+          "durationMs": 1642000,
+          "name": "96 kHz",
+          "songs": 8
+        }
+      ]
+    },
+    "detail": {
+      "albums": [],
+      "artists": [],
+      "days": [],
+      "firstHeard": null,
+      "songsHeard": 0
+    },
+    "totals": {
+      "albums": 3,
+      "artists": 3,
+      "durationMs": 5346000,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 24,
+      "topTracks": []
+    }
+  },
+  "suggestions": [
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Amber"
+      },
+      "covers": [
+        1
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1642000,
+      "id": "1.0.0.artist:=\"Mira Okafor\"",
+      "name": "Discover Mira Okafor",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Mira Okafor\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Red",
+        "to": "Peach"
+      },
+      "covers": [
+        17
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 1825000,
+      "id": "1.0.0.artist:=\"Northbound Static\"",
+      "name": "Discover Northbound Static",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Northbound Static\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 8
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Blue"
+      },
+      "covers": [
+        1,
+        9,
+        17
+      ],
+      "detail": "You have never heard these",
+      "durationMs": 5346000,
+      "id": "4.1.0.plays:0",
+      "name": "Never heard",
+      "reason": "NeverHeard",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "plays:0"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 24
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Teal"
+      },
+      "covers": [
+        1,
+        9,
+        17
+      ],
+      "detail": "The newest in the library",
+      "durationMs": 5346000,
+      "id": "4.1.0.added:<1mo",
+      "name": "Recently added",
+      "reason": "RecentlyAdded",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "added:<1mo"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 24
+    }
+  ],
+  "syncControl": {
+    "asked": "What your other devices may do here",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "Everything",
+        "meaning": "Play, pause, skip, seek, set the volume and change the queue"
+      },
+      {
+        "control": "Transport",
+        "label": "Playback only",
+        "meaning": "Play, pause, skip, seek and set the volume, but not move or remove songs"
+      },
+      {
+        "control": "Nothing",
+        "label": "Nothing",
+        "meaning": "They cannot see or change what plays here"
+      }
+    ],
+    "title": "Driven by your other devices",
+    "told": "Your other devices drive this one from their list of devices."
+  },
+  "wanted": [
+    {
+      "held": false,
+      "id": 3,
+      "song": {
+        "album": "Silver Engine",
+        "artist": "Mira Okafor",
+        "durationMs": 203000,
+        "recording": "lab-wanted-2",
+        "title": "Broken Mirror"
+      }
+    },
+    {
+      "held": false,
+      "id": 2,
+      "song": {
+        "album": "Paper Highway",
+        "artist": "Mira Okafor",
+        "durationMs": 280000,
+        "recording": "lab-wanted-1",
+        "title": "Bright Mirror"
+      }
+    },
+    {
+      "held": true,
+      "id": 1,
+      "song": {
+        "album": "Lanterns",
+        "artist": "Mira Okafor",
+        "durationMs": 305000,
+        "recording": "lab-wanted-0",
+        "title": "Before the Tide"
+      }
+    }
+  ],
   "zones": [
     {
       "device": 0,

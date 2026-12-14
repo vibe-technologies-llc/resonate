@@ -260,3 +260,94 @@ private fun MeasurementPreview(@PreviewParameter(SettingsSceneNames::class) scen
 private fun RoomCorrectionPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
     OnStage(scene) { RoomCorrectionOnStage(it) }
 }
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun FoldersPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { FoldersOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun LibraryToolsPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { LibraryToolsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun StatisticsPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { StatisticsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SuggestionsPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { SuggestionsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun WantedPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { WantedOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun StoragePreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { StorageOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun MusicbrainzCopyPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { MusicbrainzCopyOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ProvidersPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { ProvidersOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ProviderAccountPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { ProviderAccountOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ServerPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { ServerOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ScrobblingPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { ScrobblingOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SpotifyPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { SpotifyOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SyncPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
+    OnStage(scene) { SyncOnStage(it) }
+}

@@ -2286,6 +2286,18 @@ The equaliser and its pages split alike: `EqualiserScreen` draws `EqualiserPage`
 `MeasurementPage` (the view model's `MeasurementView`) and `RoomCorrectionScreen`
 `RoomCorrectionPage` (a `RoomCorrectionPageState`), each plain page making no native call while it
 composes.
+The other pages Settings opens split alike, each with a presses interface: `FoldersScreen` draws
+`FoldersPage` (a `FoldersState`), `LibraryToolsScreen` `LibraryToolsPage` (a `LibraryToolsState`),
+`StatisticsScreen` `StatisticsPage` (a `StatisticsPageState`, which carries the zone, the locale and
+the year in review, so a stage fixes all three), `SuggestionsScreen` `SuggestionsPage` (a
+`SuggestionsState`), `WantedScreen` `WantedPage` (a `WantedState`, the download card a slot),
+`StorageScreen` `StoragePage` (a `StoragePageState`), `MusicbrainzCopyScreen` `MusicbrainzCopyPage`
+(a `MusicbrainzCopyPageState`), `ProvidersScreen` `ProvidersPage` (a `ProvidersState`),
+`ProviderAccountScreen` `ProviderAccountPage` (a `ProviderAccountState`), `ServerScreen`
+`ServerPage` (a `ServerPageState`, its rows pressed through `ServedPresses`, which `ServerActions`
+implements), `ScrobblingScreen` `ScrobblingPage` (a `ScrobblingState`), `SpotifyScreen`
+`SpotifyPage` (a `SpotifyState`) and `SyncScreen` `SyncPage` (a `SyncPageState`, which carries the
+device-control wording, a native call, and takes a driven device's zones as a slot).
 `HomeScreen` builds `HomeState` and `ModelHomePresses` (`HomePresses`) for `HomePage`; the state
 carries the greeting's hour, the glance's day and its time zone, so a stage fixes all three.
 `SearchScreen` builds `SearchState` and `ModelSearchPresses` (`SearchPresses`) for `SearchPage`,
@@ -2298,7 +2310,8 @@ message) and `BannersPresses` for `BannerStack`, and `ResonateApp` lays the foot
 through `AppShell`, which a stage draws as well. A plain screen still reads the UI holders
 `LocalSheets` and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
 `LocalHeldCovers` (`HeldCovers`, a bitmap per song; none in the app, so `rememberCover` and
-`rememberArtwork` read the catalog's art) and `LocalSchemeWork` (where a cover's seed and scheme
+`rememberArtwork` read the catalog's art, and a served row draws no cover while covers are held) and
+`LocalSchemeWork` (where a cover's seed and scheme
 are worked out, `Dispatchers.Default` in the app, inline on a stage so the palette is settled before
 the shot).
 
@@ -2313,7 +2326,9 @@ schemes inline and draws under `ResonateTheme` with the mauve accent, light or d
 `PlaylistOnStage`, `SettingsOnStage`, `AppearanceOnStage`, `PlaybackOnStage`, `ProcessingOnStage`,
 `OutputOnStage`, `EqualiserOnStage`, `HeadphoneCorrectionOnStage`, `OutputCurvesOnStage`,
 `ListeningTestOnStage`, `ListeningRunOnStage`, `MeasurementOnStage`, `RoomCorrectionOnStage`,
-`QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage`, `PartyOnStage`,
+`FoldersOnStage`, `LibraryToolsOnStage`, `StatisticsOnStage`, `SuggestionsOnStage`, `WantedOnStage`,
+`StorageOnStage`, `MusicbrainzCopyOnStage`, `ProvidersOnStage`, `ProviderAccountOnStage`,
+`ServerOnStage`, `ScrobblingOnStage`, `SpotifyOnStage`, `SyncOnStage`, `QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage`, `PartyOnStage`,
 `BannersOnStage` (the shell on the Library's songs under its banners and mini-player) and
 `Unpressed` (every press ignored). The settings stages draw the scene's
 `PlaybackPreferences` and, since a JVM test has no `AudioManager` devices, made-up outputs of their
@@ -2321,7 +2336,13 @@ own and a fixed version, so a release changes no reference. The equaliser's stag
 scene exported of the boundary (`LabScene.equaliser`, `measurementOffers`, `speakerLimits`,
 `listeningTest`) and make up what only a phone or a listener holds: the kept outputs, the AutoEq
 results (none while the scene is offline), a room response, a calibration file and a test's
-standing. A sheet is staged as its content at full
+standing. The other settings pages' stages draw what the scene exported
+(`LabScene.statistics`, `suggestions`, `largest`, `wanted` and `syncControl`) and make up what only a
+phone, a server or a listener holds: music folders, download accounts, a served catalog cut from the
+scene's artists and albums, scrobbling and Spotify accounts, paired devices and a copy of
+MusicBrainz. There the scene's online state also picks between two states of a page (folders or
+none, a saved account or one being added, a copy held or arriving, a browsed server or a service
+that shows nothing until searched). A sheet is staged as its content at full
 size under a drag handle, never through a live `ModalBottomSheet`, so no animation decides a shot;
 the zones stage lists the settings stages' USB output.
 `ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
@@ -2351,7 +2372,13 @@ then scrolls to the songs for a second reference. `SettingsScenesTest`, `Appeara
 `offline`, each page at its top and again scrolled to its end (`-end` in the reference's name).
 `EqualiserScenesTest`, `HeadphoneCorrectionScenesTest` and `RoomCorrectionScenesTest` do the same;
 `OutputCurvesScenesTest`, `ListeningTestScenesTest`, `ListeningRunScenesTest` (a test under way)
-and `MeasurementScenesTest` draw each page once.
+and `MeasurementScenesTest` draw each page once. `FoldersScenesTest`, `WantedScenesTest`,
+`MusicbrainzCopyScenesTest`, `ProviderAccountScenesTest`, `ServerScenesTest` and `SpotifyScenesTest`
+draw each page once; `StorageScenesTest`, `StatisticsScenesTest` (its end being the library),
+`ProvidersScenesTest` and `ScrobblingScenesTest` at the top and the end; `LibraryToolsScenesTest`
+also at its library section (`library-tools-library`), `SyncScenesTest` also at what follows the
+listener (`sync-follow`), and `SuggestionsScenesTest` scrolls to Explore only offline
+(`suggestions-explore`), where the short list of a scene online fits one shot.
 `QueueScenesTest` draws `empty`, `playing-with-lyrics`, `hebrew-rtl` and `long-titles`;
 `ZonesScenesTest` the last three; `SpeedScenesTest` `playing-with-lyrics` and `hebrew-rtl`;
 `MarksScenesTest` those two with `empty`, `offline` and `long-titles`; `SignalPathScenesTest` those

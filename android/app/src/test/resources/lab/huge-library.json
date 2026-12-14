@@ -2792,6 +2792,7 @@
     "101": 0,
     "1020": 31,
     "1021": 55,
+    "1023": 55,
     "1030": 55,
     "1031": 35,
     "1032": 35,
@@ -2822,12 +2823,15 @@
     "1231": 73,
     "1241": 12,
     "1251": 83,
+    "126": 10,
     "1271": 45,
     "1281": 18,
     "13": 29,
     "131": 56,
     "1311": 19,
     "1321": 10,
+    "1322": 10,
+    "1323": 10,
     "1336": 56,
     "1351": 66,
     "1361": 52,
@@ -2858,11 +2862,14 @@
     "1621": 51,
     "1628": 51,
     "1631": 96,
+    "164": 52,
     "1651": 11,
     "1681": 28,
     "17": 29,
+    "171": 69,
     "1720": 54,
     "1731": 102,
+    "1732": 102,
     "1741": 99,
     "1756": 57,
     "1761": 48,
@@ -2872,6 +2879,7 @@
     "181": 86,
     "1821": 111,
     "1841": 92,
+    "1851": 17,
     "1860": 17,
     "1861": 81,
     "1871": 58,
@@ -2892,6 +2900,7 @@
     "2001": 9,
     "2010": 9,
     "2011": 74,
+    "2016": 74,
     "2031": 103,
     "2051": 25,
     "2053": 25,
@@ -2905,10 +2914,15 @@
     "211": 2,
     "2113": 16,
     "2121": 82,
+    "215": 2,
     "2151": 60,
     "2153": 60,
+    "2167": 65,
     "217": 2,
     "2171": 68,
+    "2172": 68,
+    "2173": 68,
+    "2175": 68,
     "2181": 110,
     "22": 87,
     "2201": 90,
@@ -2920,10 +2934,12 @@
     "2261": 84,
     "2271": 105,
     "2281": 6,
+    "2288": 6,
     "23": 87,
     "2301": 77,
     "2311": 101,
     "2321": 26,
+    "2322": 26,
     "2323": 26,
     "2331": 80,
     "2341": 61,
@@ -2952,6 +2968,8 @@
     "2561": 52,
     "2563": 52,
     "2571": 69,
+    "2572": 69,
+    "2573": 69,
     "2581": 86,
     "26": 87,
     "2604": 20,
@@ -2968,6 +2986,7 @@
     "2691": 46,
     "27": 87,
     "2701": 3,
+    "2702": 3,
     "2703": 3,
     "271": 88,
     "2721": 7,
@@ -2985,7 +3004,10 @@
     "2831": 96,
     "2841": 72,
     "2851": 11,
+    "2852": 11,
+    "2853": 11,
     "2860": 11,
+    "2861": 13,
     "2866": 13,
     "2871": 67,
     "2881": 28,
@@ -3031,11 +3053,14 @@
     "415": 4,
     "42": 12,
     "431": 96,
+    "461": 13,
     "470": 13,
     "471": 67,
     "475": 67,
     "481": 28,
     "491": 38,
+    "492": 38,
+    "493": 38,
     "498": 38,
     "5": 50,
     "501": 108,
@@ -3063,17 +3088,20 @@
     "721": 39,
     "730": 39,
     "737": 34,
+    "751": 14,
     "759": 14,
     "761": 40,
     "765": 40,
     "778": 41,
     "780": 41,
     "787": 63,
+    "791": 30,
     "798": 30,
     "8": 50,
     "801": 9,
     "81": 18,
     "821": 107,
+    "831": 103,
     "841": 89,
     "851": 25,
     "860": 25,
@@ -3088,6 +3116,9 @@
     "911": 16,
     "913": 16,
     "915": 16,
+    "92": 70,
+    "928": 82,
+    "93": 70,
     "931": 98,
     "941": 75,
     "951": 60,
@@ -4804,6 +4835,320 @@
     ]
   },
   "language": "en",
+  "largest": [
+    {
+      "bytes": 59801698,
+      "track": {
+        "album": "Electric River",
+        "albumArtist": "Dmitri Okafor",
+        "artRevision": 1,
+        "artist": "Dmitri Okafor",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1991",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 215,
+        "name": "Paper Harbour.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Paper Harbour",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/huge-library/021/04.wav"
+      }
+    },
+    {
+      "bytes": 59801676,
+      "track": {
+        "album": "Broken Highway",
+        "albumArtist": "Dmitri Nakamura",
+        "artRevision": 1,
+        "artist": "Dmitri Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2024",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2016,
+        "name": "Slow Lighthouse.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Slow Lighthouse",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/huge-library/201/05.wav"
+      }
+    },
+    {
+      "bytes": 59801674,
+      "track": {
+        "album": "Silver Mirror",
+        "albumArtist": "Lena Okafor",
+        "artRevision": 1,
+        "artist": "Lena Okafor",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 126,
+        "name": "Midnight Satellite.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight Satellite",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/huge-library/012/05.wav"
+      }
+    },
+    {
+      "bytes": 59801674,
+      "track": {
+        "album": "Quiet Orchard",
+        "albumArtist": "Saoirse Moreau",
+        "artRevision": 1,
+        "artist": "Saoirse Moreau",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2011",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Ambient",
+        "id": 928,
+        "name": "Distant Signal.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Distant Signal",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/huge-library/092/07.wav"
+      }
+    },
+    {
+      "bytes": 59801666,
+      "track": {
+        "album": "Midnight Water",
+        "albumArtist": "Amara Nakamura",
+        "artRevision": 1,
+        "artist": "Amara Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2005",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2113,
+        "name": "Bright Lanterns.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Bright Lanterns",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/huge-library/211/02.wav"
+      }
+    },
+    {
+      "bytes": 59801650,
+      "track": {
+        "album": "Paper Engine",
+        "albumArtist": "Arjun Okafor",
+        "artRevision": 1,
+        "artist": "Arjun Okafor",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1973",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 164,
+        "name": "Hollow Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Hollow Engine",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/huge-library/016/03.wav"
+      }
+    },
+    {
+      "bytes": 59801638,
+      "track": {
+        "album": "Distant Ember",
+        "albumArtist": "Felix Varga",
+        "artRevision": 1,
+        "artist": "Felix Varga",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1984",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Electronic",
+        "id": 2871,
+        "name": "Hollow Lanterns.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Hollow Lanterns",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/huge-library/287/00.wav"
+      }
+    },
+    {
+      "bytes": 59801616,
+      "track": {
+        "album": "Slow Harbour",
+        "albumArtist": "Kofi Moreau",
+        "artRevision": 1,
+        "artist": "Kofi Moreau",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2006",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 831,
+        "name": "Silver Lanterns.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Silver Lanterns",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/huge-library/083/00.wav"
+      }
+    },
+    {
+      "bytes": 59801606,
+      "track": {
+        "album": "Distant Lanterns",
+        "albumArtist": "Lena Brennan",
+        "artRevision": 1,
+        "artist": "Lena Brennan",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1975",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2288,
+        "name": "Northern River.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Northern River",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/huge-library/228/07.wav"
+      }
+    },
+    {
+      "bytes": 59801602,
+      "track": {
+        "album": "Broken Ember",
+        "albumArtist": "Amara Moreau",
+        "artRevision": 1,
+        "artist": "Amara Moreau",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2007",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Folk",
+        "id": 1023,
+        "name": "Midnight Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight Mirror",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/huge-library/102/02.wav"
+      }
+    },
+    {
+      "bytes": 59801590,
+      "track": {
+        "album": "Wandering Mirror",
+        "albumArtist": "Bruno Castellanos",
+        "artRevision": 1,
+        "artist": "Bruno Castellanos",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1977",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 1732,
+        "name": "Painted Water.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Water",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/huge-library/173/01.wav"
+      }
+    },
+    {
+      "bytes": 59801588,
+      "track": {
+        "album": "Silver Mirror",
+        "albumArtist": "Tomas Okafor",
+        "artRevision": 1,
+        "artist": "Tomas Okafor",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1979",
+        "discNumber": null,
+        "durationMs": 339000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 41,
+        "name": "Paper Morning.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Paper Morning",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/huge-library/004/00.wav"
+      }
+    }
+  ],
   "library": [
     {
       "album": "Slow Weather",
@@ -8191,6 +8536,1684 @@
       2.0
     ]
   },
+  "statistics": {
+    "breakdown": {
+      "decades": [
+        {
+          "durationMs": 131028000,
+          "name": "1970s",
+          "songs": 550
+        },
+        {
+          "durationMs": 129800000,
+          "name": "2010s",
+          "songs": 550
+        },
+        {
+          "durationMs": 126914000,
+          "name": "1990s",
+          "songs": 540
+        },
+        {
+          "durationMs": 124941000,
+          "name": "2000s",
+          "songs": 530
+        },
+        {
+          "durationMs": 115838000,
+          "name": "1980s",
+          "songs": 490
+        },
+        {
+          "durationMs": 46752000,
+          "name": "2020s",
+          "songs": 200
+        },
+        {
+          "durationMs": 32480000,
+          "name": "1960s",
+          "songs": 140
+        }
+      ],
+      "formats": [
+        {
+          "durationMs": 707753000,
+          "name": "PCM",
+          "songs": 3000
+        }
+      ],
+      "genres": [
+        {
+          "durationMs": 100948000,
+          "name": "Classical",
+          "songs": 440
+        },
+        {
+          "durationMs": 105332000,
+          "name": "Electronic",
+          "songs": 440
+        },
+        {
+          "durationMs": 93933000,
+          "name": "Ambient",
+          "songs": 400
+        },
+        {
+          "durationMs": 95054000,
+          "name": "Jazz",
+          "songs": 400
+        },
+        {
+          "durationMs": 95193000,
+          "name": "Soul",
+          "songs": 400
+        },
+        {
+          "durationMs": 73436000,
+          "name": "Folk",
+          "songs": 320
+        },
+        {
+          "durationMs": 75463000,
+          "name": "Indie Rock",
+          "songs": 320
+        },
+        {
+          "durationMs": 68394000,
+          "name": "Hip-Hop",
+          "songs": 280
+        }
+      ],
+      "rates": [
+        {
+          "durationMs": 707753000,
+          "name": "44.1 kHz",
+          "songs": 3000
+        }
+      ]
+    },
+    "detail": {
+      "albums": [
+        {
+          "by": "Arjun Brennan",
+          "key": "bright orchard\u001farjun brennan",
+          "listenedMs": 1154000,
+          "name": "Bright Orchard",
+          "plays": 4
+        },
+        {
+          "by": "Lena Lindqvist",
+          "key": "bright harbour\u001flena lindqvist",
+          "listenedMs": 1047000,
+          "name": "Bright Harbour",
+          "plays": 4
+        },
+        {
+          "by": "Tomas Varga",
+          "key": "bright lanterns\u001ftomas varga",
+          "listenedMs": 1004000,
+          "name": "Bright Lanterns",
+          "plays": 4
+        },
+        {
+          "by": "Mira Brennan",
+          "key": "bright highway\u001fmira brennan",
+          "listenedMs": 885000,
+          "name": "Bright Highway",
+          "plays": 4
+        },
+        {
+          "by": "Saoirse Varga",
+          "key": "bright orchard\u001fsaoirse varga",
+          "listenedMs": 818000,
+          "name": "Bright Orchard",
+          "plays": 4
+        }
+      ],
+      "artists": [
+        {
+          "by": "",
+          "key": "arjun brennan",
+          "listenedMs": 1154000,
+          "name": "Arjun Brennan",
+          "plays": 4
+        },
+        {
+          "by": "",
+          "key": "lena lindqvist",
+          "listenedMs": 1047000,
+          "name": "Lena Lindqvist",
+          "plays": 4
+        },
+        {
+          "by": "",
+          "key": "tomas varga",
+          "listenedMs": 1004000,
+          "name": "Tomas Varga",
+          "plays": 4
+        },
+        {
+          "by": "",
+          "key": "mira brennan",
+          "listenedMs": 885000,
+          "name": "Mira Brennan",
+          "plays": 4
+        },
+        {
+          "by": "",
+          "key": "saoirse varga",
+          "listenedMs": 818000,
+          "name": "Saoirse Varga",
+          "plays": 4
+        }
+      ],
+      "days": [
+        {
+          "listenedMs": 243000,
+          "plays": 1,
+          "starts": 1780358400
+        },
+        {
+          "listenedMs": 404000,
+          "plays": 2,
+          "starts": 1780531200
+        },
+        {
+          "listenedMs": 819000,
+          "plays": 3,
+          "starts": 1780617600
+        },
+        {
+          "listenedMs": 335000,
+          "plays": 1,
+          "starts": 1780790400
+        },
+        {
+          "listenedMs": 347000,
+          "plays": 2,
+          "starts": 1780876800
+        },
+        {
+          "listenedMs": 1413000,
+          "plays": 6,
+          "starts": 1780963200
+        },
+        {
+          "listenedMs": 319000,
+          "plays": 1,
+          "starts": 1781049600
+        },
+        {
+          "listenedMs": 639000,
+          "plays": 3,
+          "starts": 1781136000
+        },
+        {
+          "listenedMs": 954000,
+          "plays": 5,
+          "starts": 1781222400
+        },
+        {
+          "listenedMs": 509000,
+          "plays": 2,
+          "starts": 1781395200
+        },
+        {
+          "listenedMs": 957000,
+          "plays": 4,
+          "starts": 1781481600
+        }
+      ],
+      "firstHeard": 1780398000,
+      "songsHeard": 24
+    },
+    "totals": {
+      "albums": 300,
+      "artists": 100,
+      "durationMs": 707753000,
+      "listenedMs": 6939000,
+      "plays": 30,
+      "songs": 3000,
+      "topTracks": [
+        {
+          "album": "Bright Harbour",
+          "albumArtist": "Lena Lindqvist",
+          "artRevision": 1,
+          "artist": "Lena Lindqvist",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2006",
+          "discNumber": null,
+          "durationMs": 319000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 491,
+          "name": "Hollow Morning.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Hollow Morning",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/huge-library/049/00.wav"
+        },
+        {
+          "album": "Bright Lanterns",
+          "albumArtist": "Tomas Varga",
+          "artRevision": 1,
+          "artist": "Tomas Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1991",
+          "discNumber": null,
+          "durationMs": 296000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2571,
+          "name": "Velvet Harbour.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Velvet Harbour",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/huge-library/257/00.wav"
+        },
+        {
+          "album": "Bright Orchard",
+          "albumArtist": "Arjun Brennan",
+          "artRevision": 1,
+          "artist": "Arjun Brennan",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2002",
+          "discNumber": null,
+          "durationMs": 266000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 2321,
+          "name": "Broken Engine.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Broken Engine",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/huge-library/232/00.wav"
+        },
+        {
+          "album": "Bright Orchard",
+          "albumArtist": "Saoirse Varga",
+          "artRevision": 1,
+          "artist": "Saoirse Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1971",
+          "discNumber": null,
+          "durationMs": 243000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2701,
+          "name": "Midnight Harbour.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Midnight Harbour",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/huge-library/270/00.wav"
+        },
+        {
+          "album": "Bright Highway",
+          "albumArtist": "Mira Brennan",
+          "artRevision": 1,
+          "artist": "Mira Brennan",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2018",
+          "discNumber": null,
+          "durationMs": 204000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 2171,
+          "name": "Hollow Water.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Hollow Water",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/huge-library/217/00.wav"
+        },
+        {
+          "album": "Bright Orchard",
+          "albumArtist": "Arjun Brennan",
+          "artRevision": 1,
+          "artist": "Arjun Brennan",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2002",
+          "discNumber": null,
+          "durationMs": 337000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 2322,
+          "name": "Velvet Static.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Velvet Static",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/huge-library/232/01.wav"
+        },
+        {
+          "album": "Bright River",
+          "albumArtist": "Yuki Haddad",
+          "artRevision": 1,
+          "artist": "Yuki Haddad",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1977",
+          "discNumber": null,
+          "durationMs": 335000,
+          "favourite": false,
+          "genre": "Indie Rock",
+          "id": 1323,
+          "name": "Quiet Ember.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Quiet Ember",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/huge-library/132/02.wav"
+        },
+        {
+          "album": "Bright River",
+          "albumArtist": "Kofi Okafor",
+          "artRevision": 1,
+          "artist": "Kofi Okafor",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2019",
+          "discNumber": null,
+          "durationMs": 319000,
+          "favourite": false,
+          "genre": "Electronic",
+          "id": 92,
+          "name": "Painted Satellite.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Painted Satellite",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/huge-library/009/01.wav"
+        },
+        {
+          "album": "Bright Orchard",
+          "albumArtist": "Arjun Brennan",
+          "artRevision": 1,
+          "artist": "Arjun Brennan",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2002",
+          "discNumber": null,
+          "durationMs": 285000,
+          "favourite": false,
+          "genre": "Soul",
+          "id": 2323,
+          "name": "Bright Garden.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Bright Garden",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/huge-library/232/02.wav"
+        },
+        {
+          "album": "Bright Lanterns",
+          "albumArtist": "Tomas Varga",
+          "artRevision": 1,
+          "artist": "Tomas Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1991",
+          "discNumber": null,
+          "durationMs": 281000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2573,
+          "name": "Electric Harbour.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Electric Harbour",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/huge-library/257/02.wav"
+        },
+        {
+          "album": "Bright Highway",
+          "albumArtist": "Mira Brennan",
+          "artRevision": 1,
+          "artist": "Mira Brennan",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2018",
+          "discNumber": null,
+          "durationMs": 281000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 2173,
+          "name": "Golden Signal.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Golden Signal",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/huge-library/217/02.wav"
+        },
+        {
+          "album": "Bright Lighthouse",
+          "albumArtist": "Felix Varga",
+          "artRevision": 1,
+          "artist": "Felix Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1968",
+          "discNumber": null,
+          "durationMs": 138000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2851,
+          "name": "Midnight Engine.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Midnight Engine",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/huge-library/285/00.wav"
+        },
+        {
+          "album": "Bright River",
+          "albumArtist": "Yuki Haddad",
+          "artRevision": 1,
+          "artist": "Yuki Haddad",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1977",
+          "discNumber": null,
+          "durationMs": 231000,
+          "favourite": false,
+          "genre": "Indie Rock",
+          "id": 1321,
+          "name": "Slow Signal.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Slow Signal",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/huge-library/132/00.wav"
+        },
+        {
+          "album": "Bright River",
+          "albumArtist": "Yuki Haddad",
+          "artRevision": 1,
+          "artist": "Yuki Haddad",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1977",
+          "discNumber": null,
+          "durationMs": 211000,
+          "favourite": false,
+          "genre": "Indie Rock",
+          "id": 1322,
+          "name": "Painted Satellite.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Painted Satellite",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/huge-library/132/01.wav"
+        },
+        {
+          "album": "Bright Harbour",
+          "albumArtist": "Lena Lindqvist",
+          "artRevision": 1,
+          "artist": "Lena Lindqvist",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2006",
+          "discNumber": null,
+          "durationMs": 206000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 492,
+          "name": "Bright Signal.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Bright Signal",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/huge-library/049/01.wav"
+        },
+        {
+          "album": "Bright Harbour",
+          "albumArtist": "Lena Lindqvist",
+          "artRevision": 1,
+          "artist": "Lena Lindqvist",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2006",
+          "discNumber": null,
+          "durationMs": 203000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 493,
+          "name": "Broken Engine.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Broken Engine",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/huge-library/049/02.wav"
+        },
+        {
+          "album": "Bright Orchard",
+          "albumArtist": "Saoirse Varga",
+          "artRevision": 1,
+          "artist": "Saoirse Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1971",
+          "discNumber": null,
+          "durationMs": 202000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2703,
+          "name": "Bright Highway.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Bright Highway",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/huge-library/270/02.wav"
+        },
+        {
+          "album": "Bright Highway",
+          "albumArtist": "Mira Brennan",
+          "artRevision": 1,
+          "artist": "Mira Brennan",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2018",
+          "discNumber": null,
+          "durationMs": 196000,
+          "favourite": false,
+          "genre": "Folk",
+          "id": 2172,
+          "name": "Silver Highway.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Silver Highway",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/huge-library/217/01.wav"
+        },
+        {
+          "album": "Bright River",
+          "albumArtist": "Kofi Okafor",
+          "artRevision": 1,
+          "artist": "Kofi Okafor",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2019",
+          "discNumber": null,
+          "durationMs": 190000,
+          "favourite": false,
+          "genre": "Electronic",
+          "id": 91,
+          "name": "Paper Satellite.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Paper Satellite",
+          "trackNumber": 1,
+          "uri": "content://resonate.lab/huge-library/009/00.wav"
+        },
+        {
+          "album": "Bright Lighthouse",
+          "albumArtist": "Felix Varga",
+          "artRevision": 1,
+          "artist": "Felix Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1968",
+          "discNumber": null,
+          "durationMs": 172000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2852,
+          "name": "Golden Lighthouse.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Golden Lighthouse",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/huge-library/285/01.wav"
+        },
+        {
+          "album": "Bright Lighthouse",
+          "albumArtist": "Felix Varga",
+          "artRevision": 1,
+          "artist": "Felix Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1968",
+          "discNumber": null,
+          "durationMs": 152000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2853,
+          "name": "Velvet Water.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Velvet Water",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/huge-library/285/02.wav"
+        },
+        {
+          "album": "Bright River",
+          "albumArtist": "Kofi Okafor",
+          "artRevision": 1,
+          "artist": "Kofi Okafor",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "2019",
+          "discNumber": null,
+          "durationMs": 145000,
+          "favourite": false,
+          "genre": "Electronic",
+          "id": 93,
+          "name": "Hollow Highway.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Hollow Highway",
+          "trackNumber": 3,
+          "uri": "content://resonate.lab/huge-library/009/02.wav"
+        },
+        {
+          "album": "Bright Lanterns",
+          "albumArtist": "Tomas Varga",
+          "artRevision": 1,
+          "artist": "Tomas Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1991",
+          "discNumber": null,
+          "durationMs": 131000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2572,
+          "name": "Broken Lighthouse.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Broken Lighthouse",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/huge-library/257/01.wav"
+        },
+        {
+          "album": "Bright Orchard",
+          "albumArtist": "Saoirse Varga",
+          "artRevision": 1,
+          "artist": "Saoirse Varga",
+          "artistMbid": null,
+          "bits": 16,
+          "channels": 2,
+          "codec": "PCM",
+          "date": "1971",
+          "discNumber": null,
+          "durationMs": 130000,
+          "favourite": false,
+          "genre": "Classical",
+          "id": 2702,
+          "name": "Bright Satellite.wav",
+          "rate": 44100,
+          "recording": null,
+          "release": null,
+          "title": "Bright Satellite",
+          "trackNumber": 2,
+          "uri": "content://resonate.lab/huge-library/270/01.wav"
+        }
+      ]
+    }
+  },
+  "suggestions": [
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        1271,
+        541,
+        561,
+        2581
+      ],
+      "detail": "Artists sharing its genres, that you hear less",
+      "durationMs": 43472000,
+      "id": "6.0.0.artist:=\"Amara Moreau\" or artist:=\"Ines Varga\" or artist:=\"Lena Castellanos\" or artist:=\"Lena Varga\" or artist:=\"Saoirse Haddad\" or artist:=\"Saoirse Lindqvist\"",
+      "name": "More like Mira Brennan",
+      "reason": "KindredArtists",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "artist:=\"Amara Moreau\" or artist:=\"Ines Varga\" or artist:=\"Lena Castellanos\" or artist:=\"Lena Varga\" or artist:=\"Saoirse Haddad\" or artist:=\"Saoirse Lindqvist\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 180
+    },
+    {
+      "accents": {
+        "from": "Peach",
+        "to": "Amber"
+      },
+      "covers": [
+        2451,
+        1351,
+        1,
+        1191
+      ],
+      "detail": "Artists sharing its genres, that you hear less",
+      "durationMs": 42716000,
+      "id": "6.0.0.artist:=\"Bruno Haddad\" or artist:=\"Kofi Haddad\" or artist:=\"Kofi Lindqvist\" or artist:=\"Mira Okafor\" or artist:=\"Bruno Brennan\" or artist:=\"Felix Castellanos\"",
+      "name": "More like Saoirse Varga",
+      "reason": "KindredArtists",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "artist:=\"Bruno Haddad\" or artist:=\"Kofi Haddad\" or artist:=\"Kofi Lindqvist\" or artist:=\"Mira Okafor\" or artist:=\"Bruno Brennan\" or artist:=\"Felix Castellanos\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 180
+    },
+    {
+      "accents": {
+        "from": "Red",
+        "to": "Amber"
+      },
+      "covers": [
+        2321,
+        2331,
+        2311
+      ],
+      "detail": "What you pass over by an artist you play",
+      "durationMs": 7500000,
+      "id": "1.0.0.artist:=\"Arjun Brennan\" plays:<=1",
+      "name": "Arjun Brennan, deep cuts",
+      "reason": "DeepCuts",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Arjun Brennan\" plays:<=1"
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 29
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Teal"
+      },
+      "covers": [
+        491,
+        481,
+        501
+      ],
+      "detail": "What you pass over by an artist you play",
+      "durationMs": 6557000,
+      "id": "1.0.0.artist:=\"Lena Lindqvist\" plays:<=1",
+      "name": "Lena Lindqvist, deep cuts",
+      "reason": "DeepCuts",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Lena Lindqvist\" plays:<=1"
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 29
+    },
+    {
+      "accents": {
+        "from": "Peach",
+        "to": "Teal"
+      },
+      "covers": [
+        661,
+        671,
+        681
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 7298000,
+      "id": "1.0.0.artist:=\"Amara Lindqvist\"",
+      "name": "Discover Amara Lindqvist",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Amara Lindqvist\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Red"
+      },
+      "covers": [
+        1041,
+        1021,
+        1031
+      ],
+      "detail": "An artist you hold and have never played",
+      "durationMs": 7391000,
+      "id": "1.0.0.artist:=\"Amara Moreau\"",
+      "name": "Discover Amara Moreau",
+      "reason": "ArtistToDiscover",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Amara Moreau\""
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Blue"
+      },
+      "covers": [
+        11,
+        81,
+        121,
+        131
+      ],
+      "detail": "A genre you play, in songs you have not",
+      "durationMs": 99203000,
+      "id": "4.1.0.genre:=\"Classical\" plays:0",
+      "name": "Unheard Classical",
+      "reason": "UnheardGenre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "genre:=\"Classical\" plays:0"
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 431
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Blue"
+      },
+      "covers": [
+        51,
+        151,
+        291,
+        331
+      ],
+      "detail": "A genre you play, in songs you have not",
+      "durationMs": 72027000,
+      "id": "4.1.0.genre:=\"Folk\" plays:0",
+      "name": "Unheard Folk",
+      "reason": "UnheardGenre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "genre:=\"Folk\" plays:0"
+      },
+      "shelf": "ForYou",
+      "shelfName": "Made for you",
+      "songs": 314
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Mauve"
+      },
+      "covers": [
+        91,
+        1321,
+        491,
+        2171
+      ],
+      "detail": "Played once, over a month ago",
+      "durationMs": 4007000,
+      "id": "7.1.0.plays:1 played:>1mo",
+      "name": "Second chances",
+      "reason": "SecondChances",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Played",
+        "rows": null,
+        "text": "plays:1 played:>1mo"
+      },
+      "shelf": "Rediscover",
+      "shelfName": "Rediscover",
+      "songs": 18
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Blue"
+      },
+      "covers": [
+        1,
+        11,
+        21,
+        31
+      ],
+      "detail": "You have never heard these",
+      "durationMs": 702280000,
+      "id": "4.1.0.plays:0",
+      "name": "Never heard",
+      "reason": "NeverHeard",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "plays:0"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 2976
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Teal"
+      },
+      "covers": [
+        1,
+        11,
+        21,
+        31
+      ],
+      "detail": "The newest in the library",
+      "durationMs": 707753000,
+      "id": "4.1.0.added:<1mo",
+      "name": "Recently added",
+      "reason": "RecentlyAdded",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Added",
+        "rows": null,
+        "text": "added:<1mo"
+      },
+      "shelf": "Listening",
+      "shelfName": "From your listening",
+      "songs": 3000
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        2171,
+        91,
+        291,
+        1571
+      ],
+      "detail": "Everything from the 2010s",
+      "durationMs": 129800000,
+      "id": "1.0.0.year:2010-2019",
+      "name": "The 2010s",
+      "reason": "Decade",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "year:2010-2019"
+      },
+      "shelf": "Eras",
+      "shelfName": "Eras",
+      "songs": 550
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        2701,
+        1321,
+        2841,
+        761
+      ],
+      "detail": "Everything from the seventies",
+      "durationMs": 131028000,
+      "id": "1.0.0.year:1970-1979",
+      "name": "The seventies",
+      "reason": "Decade",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "year:1970-1979"
+      },
+      "shelf": "Eras",
+      "shelfName": "Eras",
+      "songs": 550
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        2571,
+        711,
+        2001,
+        1231
+      ],
+      "detail": "Everything from the nineties",
+      "durationMs": 126914000,
+      "id": "1.0.0.year:1990-1999",
+      "name": "The nineties",
+      "reason": "Decade",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "year:1990-1999"
+      },
+      "shelf": "Eras",
+      "shelfName": "Eras",
+      "songs": 540
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        491,
+        2321,
+        2971,
+        1021
+      ],
+      "detail": "Everything from the 2000s",
+      "durationMs": 124941000,
+      "id": "1.0.0.year:2000-2009",
+      "name": "The 2000s",
+      "reason": "Decade",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "year:2000-2009"
+      },
+      "shelf": "Eras",
+      "shelfName": "Eras",
+      "songs": 530
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        1041,
+        941,
+        591,
+        401
+      ],
+      "detail": "Everything from the eighties",
+      "durationMs": 115838000,
+      "id": "1.0.0.year:1980-1989",
+      "name": "The eighties",
+      "reason": "Decade",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "year:1980-1989"
+      },
+      "shelf": "Eras",
+      "shelfName": "Eras",
+      "songs": 490
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        2361,
+        2961,
+        541
+      ],
+      "detail": "One genre, from the seventies",
+      "durationMs": 6899000,
+      "id": "6.1.0.year:1970-1979 genre:=\"Folk\"",
+      "name": "Folk of the seventies",
+      "reason": "GenreOfADecade",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "year:1970-1979 genre:=\"Folk\""
+      },
+      "shelf": "Eras",
+      "shelfName": "Eras",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        1521,
+        2071,
+        1941
+      ],
+      "detail": "One genre, from the seventies",
+      "durationMs": 7411000,
+      "id": "6.1.0.year:1970-1979 genre:=\"Hip-Hop\"",
+      "name": "Hip-Hop of the seventies",
+      "reason": "GenreOfADecade",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "year:1970-1979 genre:=\"Hip-Hop\""
+      },
+      "shelf": "Eras",
+      "shelfName": "Eras",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Peach"
+      },
+      "covers": [
+        2441,
+        1821,
+        1841
+      ],
+      "detail": "One genre, from the sixties",
+      "durationMs": 6769000,
+      "id": "6.1.0.year:1960-1969 genre:=\"Ambient\"",
+      "name": "Ambient of the sixties",
+      "reason": "GenreOfADecade",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "year:1960-1969 genre:=\"Ambient\""
+      },
+      "shelf": "Eras",
+      "shelfName": "Eras",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Peach"
+      },
+      "covers": [
+        2851,
+        2701,
+        2571,
+        11
+      ],
+      "detail": "Everything filed under it",
+      "durationMs": 100948000,
+      "id": "6.1.0.genre:=\"Classical\"",
+      "name": "Classical",
+      "reason": "Genre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "genre:=\"Classical\""
+      },
+      "shelf": "Genres",
+      "shelfName": "Genres",
+      "songs": 440
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Amber"
+      },
+      "covers": [
+        91,
+        411,
+        2001,
+        2521
+      ],
+      "detail": "Everything filed under it",
+      "durationMs": 105332000,
+      "id": "6.1.0.genre:=\"Electronic\"",
+      "name": "Electronic",
+      "reason": "Genre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "genre:=\"Electronic\""
+      },
+      "shelf": "Genres",
+      "shelfName": "Genres",
+      "songs": 440
+    },
+    {
+      "accents": {
+        "from": "Red",
+        "to": "Blue"
+      },
+      "covers": [
+        461,
+        911,
+        1851,
+        791
+      ],
+      "detail": "Everything filed under it",
+      "durationMs": 93933000,
+      "id": "6.1.0.genre:=\"Ambient\"",
+      "name": "Ambient",
+      "reason": "Genre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "genre:=\"Ambient\""
+      },
+      "shelf": "Genres",
+      "shelfName": "Genres",
+      "songs": 400
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Teal"
+      },
+      "covers": [
+        101,
+        301,
+        1571,
+        901
+      ],
+      "detail": "Everything filed under it",
+      "durationMs": 95054000,
+      "id": "6.1.0.genre:=\"Jazz\"",
+      "name": "Jazz",
+      "reason": "Genre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "genre:=\"Jazz\""
+      },
+      "shelf": "Genres",
+      "shelfName": "Genres",
+      "songs": 400
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Mauve"
+      },
+      "covers": [
+        141,
+        211,
+        681,
+        1521
+      ],
+      "detail": "Everything filed under it",
+      "durationMs": 68394000,
+      "id": "6.1.0.genre:=\"Hip-Hop\"",
+      "name": "Hip-Hop",
+      "reason": "Genre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "genre:=\"Hip-Hop\""
+      },
+      "shelf": "Genres",
+      "shelfName": "Genres",
+      "songs": 280
+    },
+    {
+      "accents": {
+        "from": "Mauve",
+        "to": "Green"
+      },
+      "covers": [
+        2321,
+        41,
+        751,
+        2481
+      ],
+      "detail": "Everything filed under it",
+      "durationMs": 95193000,
+      "id": "6.1.0.genre:=\"Soul\"",
+      "name": "Soul",
+      "reason": "Genre",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "genre:=\"Soul\""
+      },
+      "shelf": "Genres",
+      "shelfName": "Genres",
+      "songs": 400
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Red"
+      },
+      "covers": [
+        2321,
+        2331,
+        2311
+      ],
+      "detail": "Everything they made",
+      "durationMs": 7766000,
+      "id": "1.0.0.artist:=\"Arjun Brennan\"",
+      "name": "Arjun Brennan",
+      "reason": "Artist",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Arjun Brennan\""
+      },
+      "shelf": "Artists",
+      "shelfName": "Artists",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Teal",
+        "to": "Peach"
+      },
+      "covers": [
+        2851,
+        2871,
+        2861
+      ],
+      "detail": "Everything they made",
+      "durationMs": 6785000,
+      "id": "1.0.0.artist:=\"Felix Varga\"",
+      "name": "Felix Varga",
+      "reason": "Artist",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Felix Varga\""
+      },
+      "shelf": "Artists",
+      "shelfName": "Artists",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Green",
+        "to": "Blue"
+      },
+      "covers": [
+        491,
+        481,
+        501
+      ],
+      "detail": "Everything they made",
+      "durationMs": 6876000,
+      "id": "1.0.0.artist:=\"Lena Lindqvist\"",
+      "name": "Lena Lindqvist",
+      "reason": "Artist",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Lena Lindqvist\""
+      },
+      "shelf": "Artists",
+      "shelfName": "Artists",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Amber",
+        "to": "Red"
+      },
+      "covers": [
+        151,
+        161,
+        171
+      ],
+      "detail": "Everything they made",
+      "durationMs": 7393000,
+      "id": "1.0.0.artist:=\"Arjun Okafor\"",
+      "name": "Arjun Okafor",
+      "reason": "Artist",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Arjun Okafor\""
+      },
+      "shelf": "Artists",
+      "shelfName": "Artists",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Peach",
+        "to": "Mauve"
+      },
+      "covers": [
+        2671,
+        2681,
+        2691
+      ],
+      "detail": "Everything they made",
+      "durationMs": 7333000,
+      "id": "1.0.0.artist:=\"Arjun Varga\"",
+      "name": "Arjun Varga",
+      "reason": "Artist",
+      "search": {
+        "descending": false,
+        "keptOrder": null,
+        "order": "Album",
+        "rows": null,
+        "text": "artist:=\"Arjun Varga\""
+      },
+      "shelf": "Artists",
+      "shelfName": "Artists",
+      "songs": 30
+    },
+    {
+      "accents": {
+        "from": "Blue",
+        "to": "Mauve"
+      },
+      "covers": [
+        2851,
+        2701,
+        2571,
+        91
+      ],
+      "detail": "Two minutes or less",
+      "durationMs": 110681000,
+      "id": "6.1.0.length:<=2m",
+      "name": "Short and sharp",
+      "reason": "ShortAndSharp",
+      "search": {
+        "descending": true,
+        "keptOrder": null,
+        "order": "Plays",
+        "rows": null,
+        "text": "length:<=2m"
+      },
+      "shelf": "Sound",
+      "shelfName": "Sound",
+      "songs": 715
+    }
+  ],
+  "syncControl": {
+    "asked": "What your other devices may do here",
+    "choices": [
+      {
+        "control": "Everything",
+        "label": "Everything",
+        "meaning": "Play, pause, skip, seek, set the volume and change the queue"
+      },
+      {
+        "control": "Transport",
+        "label": "Playback only",
+        "meaning": "Play, pause, skip, seek and set the volume, but not move or remove songs"
+      },
+      {
+        "control": "Nothing",
+        "label": "Nothing",
+        "meaning": "They cannot see or change what plays here"
+      }
+    ],
+    "title": "Driven by your other devices",
+    "told": "Your other devices drive this one from their list of devices."
+  },
+  "wanted": [
+    {
+      "held": false,
+      "id": 3,
+      "song": {
+        "album": "Electric River",
+        "artist": "Arjun Varga",
+        "durationMs": 315000,
+        "recording": "lab-wanted-2",
+        "title": "Bright Ember"
+      }
+    },
+    {
+      "held": false,
+      "id": 2,
+      "song": {
+        "album": "Velvet Lighthouse",
+        "artist": "Arjun Varga",
+        "durationMs": 212000,
+        "recording": "lab-wanted-1",
+        "title": "Bright Ember"
+      }
+    },
+    {
+      "held": true,
+      "id": 1,
+      "song": {
+        "album": "Slow Weather",
+        "artist": "Kofi Okafor",
+        "durationMs": 319000,
+        "recording": "lab-wanted-0",
+        "title": "Bright Ember"
+      }
+    }
+  ],
   "zones": [
     {
       "device": 0,

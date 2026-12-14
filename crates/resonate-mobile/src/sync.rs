@@ -51,6 +51,8 @@ mod copied;
 
 pub(crate) use self::consulted::Layers;
 mod driving;
+#[cfg(test)]
+pub(crate) use self::driving::sync_control_offered;
 mod everywhere;
 mod holding;
 mod pairing;

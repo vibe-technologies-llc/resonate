@@ -23,8 +23,13 @@ import org.resonate.android.nativecore.EqualiserFilter
 import org.resonate.android.nativecore.EqualiserLimits
 import org.resonate.android.nativecore.EqualiserPreset
 import org.resonate.android.nativecore.GainMode
+import org.resonate.android.nativecore.LibraryBreakdown
 import org.resonate.android.nativecore.LibrarySearch
+import org.resonate.android.nativecore.LibraryShare
+import org.resonate.android.nativecore.LibraryStatistics
 import org.resonate.android.nativecore.ListenedOnDay
+import org.resonate.android.nativecore.ListenedTo
+import org.resonate.android.nativecore.ListeningDetail
 import org.resonate.android.nativecore.ListeningParty
 import org.resonate.android.nativecore.LoopedPassage
 import org.resonate.android.nativecore.LossyRestoration
@@ -53,6 +58,7 @@ import org.resonate.android.nativecore.RouteKind
 import org.resonate.android.nativecore.SavedSearch
 import org.resonate.android.nativecore.SearchColumn
 import org.resonate.android.nativecore.SearchOrder
+import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.ShuffleStyle
 import org.resonate.android.nativecore.SignalFormat
 import org.resonate.android.nativecore.SignalMode
@@ -60,17 +66,22 @@ import org.resonate.android.nativecore.SignalPath
 import org.resonate.android.nativecore.SignalRoute
 import org.resonate.android.nativecore.SignalSource
 import org.resonate.android.nativecore.SignalStage
+import org.resonate.android.nativecore.SizedSong
 import org.resonate.android.nativecore.SpeakerLimits
 import org.resonate.android.nativecore.SpeedHold
 import org.resonate.android.nativecore.SuggestedList
 import org.resonate.android.nativecore.SuggestionReason
 import org.resonate.android.nativecore.SuggestionShelf
 import org.resonate.android.nativecore.SungOffer
+import org.resonate.android.nativecore.SyncControl
+import org.resonate.android.nativecore.SyncControlChoice
+import org.resonate.android.nativecore.SyncControlOffered
 import org.resonate.android.nativecore.TestedSetting
 import org.resonate.android.nativecore.TextRange
 import org.resonate.android.nativecore.TogetherPerson
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
+import org.resonate.android.nativecore.WantedSong
 import org.resonate.android.ui.components.HeldCovers
 import org.resonate.android.ui.home.JumpBackTile
 import org.resonate.android.ui.home.ListeningGlance
@@ -121,6 +132,12 @@ class LabEqualiser(
 
 class LabListeningTest(val lengths: List<UInt>, val resampling: TestedSetting.Resampling)
 
+class LabStatistics(
+    val totals: LibraryStatistics,
+    val detail: ListeningDetail,
+    val breakdown: LibraryBreakdown,
+)
+
 class LabScene(
     val name: String,
     val language: String,
@@ -134,6 +151,10 @@ class LabScene(
     val artistCount: Int,
     val artists: List<ArtistHit>,
     val playlists: List<MusicPlaylist>,
+    val statistics: LabStatistics,
+    val suggestions: List<SuggestedList>,
+    val largest: List<SizedSong>,
+    val wanted: List<WantedSong>,
     val collectionPages: LabCollectionPages?,
     val home: LabHome,
     val search: LibraryAnswer?,
@@ -152,6 +173,7 @@ class LabScene(
     val measurementOffers: MeasurementOffers,
     val speakerLimits: SpeakerLimits,
     val listeningTest: LabListeningTest,
+    val syncControl: SyncControlOffered,
 ) {
     companion object {
         val NAMES =
@@ -187,6 +209,10 @@ class LabScene(
                 artistCount = scene.getInt("artistCount"),
                 artists = scene.getJSONArray("artists").artists(),
                 playlists = scene.getJSONArray("playlists").playlists(),
+                statistics = scene.getJSONObject("statistics").statistics(),
+                suggestions = scene.getJSONArray("suggestions").mixes(),
+                largest = scene.getJSONArray("largest").sizedSongs(),
+                wanted = scene.getJSONArray("wanted").wantedSongs(),
                 collectionPages = scene.optJSONObject("collectionPages")?.collectionPages(queue?.current?.id, online),
                 home = scene.getJSONObject("home").home(),
                 search = search?.searchAnswer(),
@@ -205,6 +231,7 @@ class LabScene(
                 measurementOffers = scene.getJSONObject("measurementOffers").measurementOffers(),
                 speakerLimits = scene.getJSONObject("speakerLimits").speakerLimits(),
                 listeningTest = scene.getJSONObject("listeningTest").listeningTest(),
+                syncControl = scene.getJSONObject("syncControl").syncControl(),
             )
         }
 
@@ -252,6 +279,89 @@ class LabScene(
                 ),
             )
         }
+
+        private fun JSONObject.statistics(): LabStatistics {
+            val totals = getJSONObject("totals")
+            val detail = getJSONObject("detail")
+            val breakdown = getJSONObject("breakdown")
+            return LabStatistics(
+                totals =
+                    LibraryStatistics(
+                        songs = totals.getLong("songs").toULong(),
+                        albums = totals.getLong("albums").toULong(),
+                        artists = totals.getLong("artists").toULong(),
+                        durationMs = totals.getLong("durationMs").toULong(),
+                        plays = totals.getLong("plays").toULong(),
+                        listenedMs = totals.getLong("listenedMs").toULong(),
+                        topTracks = totals.getJSONArray("topTracks").tracks(),
+                    ),
+                detail =
+                    ListeningDetail(
+                        albums = detail.getJSONArray("albums").listenedTo(),
+                        artists = detail.getJSONArray("artists").listenedTo(),
+                        days = detail.getJSONArray("days").listenedDays(),
+                        songsHeard = detail.getLong("songsHeard").toULong(),
+                        firstHeard = detail.longCount("firstHeard"),
+                    ),
+                breakdown =
+                    LibraryBreakdown(
+                        formats = breakdown.getJSONArray("formats").shares(),
+                        rates = breakdown.getJSONArray("rates").shares(),
+                        genres = breakdown.getJSONArray("genres").shares(),
+                        decades = breakdown.getJSONArray("decades").shares(),
+                    ),
+            )
+        }
+
+        private fun JSONArray.listenedTo(): List<ListenedTo> =
+            List(length()) {
+                val item = getJSONObject(it)
+                ListenedTo(
+                    key = item.getString("key"),
+                    name = item.getString("name"),
+                    by = item.getString("by"),
+                    plays = item.getLong("plays").toULong(),
+                    listenedMs = item.getLong("listenedMs").toULong(),
+                )
+            }
+
+        private fun JSONArray.shares(): List<LibraryShare> =
+            List(length()) {
+                val item = getJSONObject(it)
+                LibraryShare(
+                    name = item.getString("name"),
+                    songs = item.getLong("songs").toULong(),
+                    durationMs = item.getLong("durationMs").toULong(),
+                )
+            }
+
+        private fun JSONArray.sizedSongs(): List<SizedSong> =
+            List(length()) {
+                val item = getJSONObject(it)
+                SizedSong(
+                    track = item.getJSONObject("track").track(),
+                    bytes = item.getLong("bytes").toULong(),
+                )
+            }
+
+        private fun JSONArray.wantedSongs(): List<WantedSong> =
+            List(length()) {
+                val item = getJSONObject(it)
+                val song = item.getJSONObject("song")
+                WantedSong(
+                    id = item.getLong("id").toULong(),
+                    held = item.getBoolean("held"),
+                    song =
+                        SearchSong(
+                            recording = song.getString("recording"),
+                            title = song.getString("title"),
+                            artist = song.getString("artist"),
+                            album = song.getString("album"),
+                            durationMs = song.longCount("durationMs"),
+                            isrcs = emptyList(),
+                        ),
+                )
+            }
 
         private fun JSONObject.party(): ListeningParty {
             val people = getJSONArray("people")
@@ -754,6 +864,27 @@ class LabScene(
                 yawLeastDegrees = getInt("yawLeastDegrees").toShort(),
                 yawMostDegrees = getInt("yawMostDegrees").toShort(),
             )
+
+        private fun JSONObject.syncControl(): SyncControlOffered {
+            val choices = getJSONArray("choices")
+
+            return SyncControlOffered(
+                title = getString("title"),
+                asked = getString("asked"),
+                told = getString("told"),
+                choices =
+                    (0 until choices.length()).map { index ->
+                        val choice = choices.getJSONObject(index)
+
+                        SyncControlChoice(
+                            control =
+                                SyncControl.valueOf(choice.getString("control").uppercase(Locale.ROOT)),
+                            label = choice.getString("label"),
+                            meaning = choice.getString("meaning"),
+                        )
+                    },
+            )
+        }
 
         private fun JSONObject.listeningTest(): LabListeningTest {
             val lengths = getJSONArray("lengths")
