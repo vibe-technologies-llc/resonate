@@ -41,6 +41,7 @@ pub struct RestoreConfig {
     pub restoration: Restoration,
     pub tuning: Tuning,
     pub wall: Option<Frequency>,
+    pub declared: Option<Frequency>,
 }
 
 struct Droop {
@@ -59,6 +60,16 @@ impl Tuning {
             Self::Mp3 => (11_000.0, 20_500.0),
             Self::Aac => (11_000.0, 21_000.0),
             Self::Vorbis => (13_000.0, 21_000.0),
+        }
+    }
+
+    fn unscaled_band_from_hz(self, rate_hz: u32) -> Option<f64> {
+        match self {
+            Self::Mp3 => MPEG_ONE_UNSCALED_BAND_FROM_LINE
+                .iter()
+                .find(|(rate, _)| *rate == rate_hz)
+                .map(|(_, line)| line / MPEG_ONE_GRANULE_LINES * f64::from(rate_hz) / 2.0),
+            Self::Aac | Self::Vorbis => None,
         }
     }
 
@@ -113,6 +124,11 @@ const BAND_HZ: f64 = 100.0;
 const BELOW_A_WALL_HZ: f64 = 1_000.0;
 const ABOVE_A_WALL_FROM_HZ: f64 = 200.0;
 const WALL_DB: f64 = 27.0;
+const AN_ENCODERS_WALL_UNDER_ITS_DECLARED_LOWPASS_HZ: f64 = 1_000.0;
+const MPEG_ONE_GRANULE_LINES: f64 = 576.0;
+const MPEG_ONE_UNSCALED_BAND_FROM_LINE: [(u32, f64); 3] =
+    [(32_000, 550.0), (44_100, 418.0), (48_000, 384.0)];
+const AN_UNSCALED_BANDS_WALL_WITHIN_HZ: f64 = 400.0;
 const EDGE_WITHIN_DB: f64 = 10.0;
 const BELOW_A_WALL_WITHIN_DB: f64 = 50.0;
 const REFERENCE_FROM_HZ: f64 = 2_000.0;
@@ -298,6 +314,7 @@ pub struct Restore {
     hops: u64,
     hops_before_a_window_is_whole: u64,
     wall_bin: Option<usize>,
+    masters_top: Option<usize>,
     moving_to: Option<usize>,
     wall_locked: bool,
     following: Option<(usize, u32)>,
@@ -352,6 +369,7 @@ impl Restore {
             hops: 0,
             hops_before_a_window_is_whole: HOPS_BEFORE_A_WINDOW_IS_WHOLE,
             wall_bin: None,
+            masters_top: None,
             moving_to: None,
             wall_locked: false,
             following: None,
@@ -375,12 +393,31 @@ impl Restore {
 
     fn studied_wall(&self) -> Option<usize> {
         self.config.wall.and_then(|wall| {
-            let hertz = f64::from(wall.centihertz()) / 100.0;
+            let hertz = wall.hertz();
             let (lowest, highest) = self.config.tuning.plausible_walls_hz();
             (lowest..=highest)
                 .contains(&hertz)
                 .then(|| self.bin_of(hertz))
         })
+    }
+
+    fn is_the_masters_own_lowpass(&self, wall: usize) -> bool {
+        let hertz = self.hertz_of(wall);
+        let under_the_declared = self.config.declared.is_some_and(|declared| {
+            hertz < declared.hertz() - AN_ENCODERS_WALL_UNDER_ITS_DECLARED_LOWPASS_HZ
+        });
+        let at_an_unscaled_band = self
+            .config
+            .tuning
+            .unscaled_band_from_hz(self.rate.round() as u32)
+            .is_some_and(|from| (hertz - from).abs() <= AN_UNSCALED_BANDS_WALL_WITHIN_HZ);
+
+        under_the_declared && !at_an_unscaled_band
+    }
+
+    fn top_of_the_music(&self) -> usize {
+        let top = self.highest_bin();
+        self.wall_bin.or(self.masters_top).unwrap_or(top).min(top)
     }
 
     fn hertz_of(&self, bin: usize) -> f64 {
@@ -532,12 +569,15 @@ impl Restore {
         let Some(found) = self.wall_in_what_was_heard(Heard::LongTerm) else {
             return;
         };
+
         let held = self.moving_to.or(self.wall_bin);
         let moves = held.is_none_or(|held| {
             (self.hertz_of(held) - self.hertz_of(found)).abs() > WALL_MOVES_PAST_HZ
         });
 
-        if moves {
+        if self.is_the_masters_own_lowpass(found) {
+            self.masters_top = Some(found);
+        } else if moves {
             match self.wall_bin {
                 None => self.wall_bin = Some(found),
                 Some(_) => self.moving_to = Some(found),
@@ -548,9 +588,11 @@ impl Restore {
 
     fn follow_the_wall(&mut self) {
         let held = self.moving_to.or(self.wall_bin);
-        let found = self.wall_in_what_was_heard(Heard::Recent);
+        let found = self
+            .wall_in_what_was_heard(Heard::Recent)
+            .filter(|found| !self.is_the_masters_own_lowpass(*found));
         let moved = found.filter(|found| {
-            held.is_some_and(|held| {
+            held.is_none_or(|held| {
                 (self.hertz_of(held) - self.hertz_of(*found)).abs() > WALL_MOVES_PAST_HZ
             })
         });
@@ -750,8 +792,7 @@ impl Restore {
     }
 
     fn holes_below(&self) -> usize {
-        let top = self.highest_bin();
-        self.slice_bin_of(self.hertz_of(self.wall_bin.unwrap_or(top).min(top)))
+        self.slice_bin_of(self.hertz_of(self.top_of_the_music()))
             .min(self.slice_bins())
     }
 
@@ -875,8 +916,7 @@ impl Restore {
     }
 
     fn short_holes_below(&self) -> usize {
-        let top = self.highest_bin();
-        self.short_bin_of(self.hertz_of(self.wall_bin.unwrap_or(top).min(top)))
+        self.short_bin_of(self.hertz_of(self.top_of_the_music()))
             .min(self.short_bins())
     }
 
@@ -1497,7 +1537,11 @@ impl Processor for Restore {
         self.hops = 0;
         self.hops_before_a_window_is_whole =
             HOPS_BEFORE_A_WINDOW_IS_WHOLE + u64::from(self.filled > 0);
-        self.wall_bin = self.studied_wall();
+
+        let studied = self.studied_wall();
+
+        self.masters_top = studied.filter(|wall| self.is_the_masters_own_lowpass(*wall));
+        self.wall_bin = studied.filter(|wall| !self.is_the_masters_own_lowpass(*wall));
         self.moving_to = None;
         self.wall_locked = self.wall_bin.is_some();
         self.presence = if self.wall_locked { 1.0 } else { 0.0 };
@@ -1595,6 +1639,7 @@ mod tests {
             restoration,
             tuning: Tuning::Mp3,
             wall: None,
+            declared: None,
         }
     }
 
@@ -1721,6 +1766,7 @@ mod tests {
         let (_, mut learnt) = through(restored(Restoration::Extend), &input);
         let studied = RestoreConfig {
             wall: Frequency::from_hertz(18_000.0).ok(),
+            declared: None,
             ..restored(Restoration::Extend)
         };
 
@@ -1776,10 +1822,105 @@ mod tests {
         );
     }
 
+    fn declaring(hertz: f64) -> RestoreConfig {
+        RestoreConfig {
+            declared: Frequency::from_hertz(hertz).ok(),
+            ..restored(Restoration::Extend)
+        }
+    }
+
+    #[test]
+    fn a_wall_well_under_the_encoders_declared_lowpass_is_the_masters_and_left_alone() {
+        let input = tones(3 * 44_100, 100.0, 17_000.0, 300);
+
+        let (output, stage) = through(declaring(19_500.0), &input);
+
+        assert_eq!(
+            stage.wall(),
+            None,
+            "a master's own lowpass was taken for a wall"
+        );
+
+        let over_the_master =
+            |samples: &[f64]| band_db(samples, 2 * 44_100, 17_500.0, 19_000.0, 4_096);
+
+        assert!(
+            (over_the_master(&output) - over_the_master(&input)).abs() < 0.01,
+            "the band over a master's own lowpass was extended"
+        );
+    }
+
+    #[test]
+    fn a_wall_at_the_encoders_declared_lowpass_is_still_found() {
+        let input = tones(3 * 44_100, 100.0, 16_000.0, 300);
+
+        for declared in [16_000.0, 16_500.0] {
+            let (_, stage) = through(declaring(declared), &input);
+            let wall = stage.wall().map(Frequency::hertz);
+
+            assert!(
+                wall.is_some_and(|wall| (15_900.0..=16_300.0).contains(&wall)),
+                "under a lowpass declared at {declared} Hz the wall was read at {wall:?} Hz"
+            );
+        }
+    }
+
+    #[test]
+    fn an_mp3_wall_where_the_unscaled_band_begins_is_the_encoders_under_any_lowpass() {
+        let input = tones(3 * 44_100, 100.0, 16_000.0, 300);
+
+        let (_, stage) = through(declaring(22_050.0), &input);
+        let wall = stage.wall().map(Frequency::hertz);
+
+        assert!(
+            wall.is_some_and(|wall| (15_900.0..=16_300.0).contains(&wall)),
+            "a wall where MPEG audio stops scaling its bands was read at {wall:?} Hz"
+        );
+
+        let aac = RestoreConfig {
+            tuning: Tuning::Aac,
+            ..declaring(22_050.0)
+        };
+        let (_, stage) = through(aac, &input);
+
+        assert_eq!(
+            stage.wall(),
+            None,
+            "an AAC wall at 16 kHz under its encoder's lowpass was kept"
+        );
+    }
+
+    #[test]
+    fn a_studied_wall_well_under_the_declared_lowpass_is_not_taken() {
+        let studied = |wall: f64, declared: f64| RestoreConfig {
+            wall: Frequency::from_hertz(wall).ok(),
+            ..declaring(declared)
+        };
+        let prepared = |config: RestoreConfig| {
+            let mut stage = Restore::new(config);
+
+            stage
+                .prepare(
+                    StreamSpec::new(
+                        SampleRate::HZ_44100,
+                        ChannelLayout::Stereo,
+                        SampleFormat::F32,
+                    ),
+                    BLOCK,
+                )
+                .expect("the stage prepares");
+            stage
+        };
+
+        assert_eq!(prepared(studied(17_100.0, 22_050.0)).wall(), None);
+        assert!(prepared(studied(17_000.0, 17_000.0)).wall().is_some());
+    }
+
     #[test]
     fn a_studied_wall_is_taken_from_the_start_and_an_implausible_one_is_not() {
         let studied = |hertz: f64| RestoreConfig {
             wall: Frequency::from_hertz(hertz).ok(),
+            declared: None,
             ..restored(Restoration::Extend)
         };
         let mut stage = Restore::new(studied(16_000.0));

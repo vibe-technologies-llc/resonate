@@ -50,6 +50,7 @@ const XING_FIELDS: [(u8, u64); 4] = [
     (0b1000, 4),
 ];
 const LAME_TAG_BYTES: usize = 19;
+const LAME_LOWPASS_AT: usize = 10;
 const LAME_PEAK_AT: usize = 11;
 const LAME_ENCODERS: [&[u8]; 5] = [b"LAME", b"Lavc", b"Lavf", b"GOGO", b"L3.99"];
 const LAME_GAINS_AT: [usize; 2] = [15, 17];
@@ -299,11 +300,17 @@ enum Opening {
     Music,
 }
 
-pub(crate) fn encoder_gain<S: Read + Seek + ?Sized>(source: &mut S) -> ReplayGain {
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct LameTag {
+    pub(crate) gain: ReplayGain,
+    pub(crate) lowpass: u8,
+}
+
+pub(crate) fn lame_tag<S: Read + Seek + ?Sized>(source: &mut S) -> LameTag {
     let Ok(origin) = source.stream_position() else {
-        return ReplayGain::default();
+        return LameTag::default();
     };
-    let found = lame_gain(source).unwrap_or_default();
+    let found = lame_tag_at_the_head(source).unwrap_or_default();
 
     if source.seek(SeekFrom::Start(origin)).is_err() {
         tracing::debug!("a LAME header read could not restore the stream position");
@@ -311,7 +318,7 @@ pub(crate) fn encoder_gain<S: Read + Seek + ?Sized>(source: &mut S) -> ReplayGai
     found
 }
 
-fn lame_gain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<ReplayGain> {
+fn lame_tag_at_the_head<S: Read + Seek + ?Sized>(source: &mut S) -> Option<LameTag> {
     let start = past_id3(source)?;
     let first = header_at(source, start)?;
 
@@ -352,7 +359,10 @@ fn lame_gain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<ReplayGain> {
             Some(_) | None => {}
         }
     }
-    Some(gain)
+    Some(LameTag {
+        gain,
+        lowpass: *lame.get(LAME_LOWPASS_AT)?,
+    })
 }
 
 fn lame_gain_field(field: u16) -> Option<(u16, Decibels)> {
@@ -597,7 +607,7 @@ mod tests {
     }
 
     #[test]
-    fn the_gains_a_lame_header_names_are_read_and_an_unset_one_is_not() {
+    fn the_gains_and_the_lowpass_a_lame_header_names_are_read_and_an_unset_one_is_not() {
         let mut file = frames(AT_128, AT_128_LENGTH, 3);
 
         file[36..40].copy_from_slice(INFO);
@@ -611,26 +621,34 @@ mod tests {
         let radio_by_the_model_minus_6_5_db: u16 = (0b001 << 13) | (0b011 << 10) | 0x200 | 65;
 
         file[lame + 15..lame + 17].copy_from_slice(&radio_by_the_model_minus_6_5_db.to_be_bytes());
+        file[lame + 10] = 196;
 
-        let gain = encoder_gain(&mut Cursor::new(file.clone()));
+        let tag = lame_tag(&mut Cursor::new(file.clone()));
 
-        assert_eq!(gain.track_gain.map(Decibels::get), Some(-6.5));
-        assert_eq!(gain.track_peak, Some(0.5));
-        assert_eq!(gain.album_gain, None, "an unset audiophile gain was read");
+        assert_eq!(tag.gain.track_gain.map(Decibels::get), Some(-6.5));
+        assert_eq!(tag.gain.track_peak, Some(0.5));
+        assert_eq!(
+            tag.gain.album_gain, None,
+            "an unset audiophile gain was read"
+        );
+        assert_eq!(
+            tag.lowpass, 196,
+            "the lowpass in hundreds of hertz was not read"
+        );
 
         let mut unnamed = file.clone();
 
         unnamed[lame..lame + 9].copy_from_slice(&[0x55; 9]);
 
         assert_eq!(
-            encoder_gain(&mut Cursor::new(unnamed)),
-            ReplayGain::default(),
-            "bytes after a Xing header no encoder named were read as its gains"
+            lame_tag(&mut Cursor::new(unnamed)),
+            LameTag::default(),
+            "bytes after a Xing header no encoder named were read as its gains and lowpass"
         );
 
         file[lame + 15..lame + 17].copy_from_slice(&0_u16.to_be_bytes());
 
-        assert_eq!(encoder_gain(&mut Cursor::new(file)).track_gain, None);
+        assert_eq!(lame_tag(&mut Cursor::new(file)).gain.track_gain, None);
     }
 
     #[test]

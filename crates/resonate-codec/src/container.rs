@@ -37,6 +37,7 @@ use crate::{
     carried::Carrier,
     chapters,
     cue::{self, CueFile, CueSheet},
+    declared,
     dsd::{self, Packing},
     matroska::Voided,
     mpa, ogg, opus,
@@ -690,6 +691,7 @@ pub(crate) fn coded_info(
         packing: Packing::Samples,
         cue: embedded_cue(opened, track, &tags).or_else(|| chaptered(opened, spec.rate, &tags)),
         walked: prescan.walked.clone(),
+        declared_lowpass: declared::encoders_lowpass(params, spec, prescan, &tags),
         tags,
     })
 }

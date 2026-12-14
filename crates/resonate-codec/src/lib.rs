@@ -9,6 +9,7 @@ mod chapters;
 mod container;
 mod counted;
 mod cue;
+mod declared;
 mod decoder;
 mod dsd;
 mod error;

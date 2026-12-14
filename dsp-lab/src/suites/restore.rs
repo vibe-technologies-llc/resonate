@@ -105,6 +105,7 @@ impl Suite for Restoring {
                     restoration,
                     tuning,
                     wall: Some(wall),
+                    declared: None,
                 };
 
                 Box::new(

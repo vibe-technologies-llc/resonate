@@ -605,6 +605,7 @@ fn main() {
                 restoration: Restoration::Extend,
                 tuning: Tuning::Mp3,
                 wall: Frequency::from_hertz(16_000.0).ok(),
+                declared: None,
             }))
         },
     );

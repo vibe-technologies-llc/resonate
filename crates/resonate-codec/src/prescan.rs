@@ -55,6 +55,8 @@ pub(crate) struct Prescan {
     pub(crate) chain: Option<Chain>,
     pub(crate) layout: Option<boxes::BoxLayout>,
     pub(crate) encoder_gain: ReplayGain,
+    pub(crate) lame_lowpass: u8,
+    pub(crate) vorbis_vendor: Option<String>,
     pub(crate) walked: Option<Walked>,
 }
 
@@ -66,6 +68,7 @@ impl Prescan {
     fn read_knowing<S: Read + Seek + ?Sized>(source: &mut S, known: Option<&ClusterTally>) -> Self {
         let riff = riff::read(source);
         let segment = matroska::read_segment_counted(source, known);
+        let lame = mpa::lame_tag(source);
         Self {
             riff,
             boxes: boxes::read_movie(source),
@@ -76,7 +79,9 @@ impl Prescan {
             mpeg_frames: None,
             chain: None,
             layout: None,
-            encoder_gain: mpa::encoder_gain(source),
+            encoder_gain: lame.gain,
+            lame_lowpass: lame.lowpass,
+            vorbis_vendor: ogg::vorbis_vendor(source),
             walked: None,
         }
     }

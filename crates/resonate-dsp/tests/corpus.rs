@@ -3,6 +3,7 @@ use std::{
     env,
     f64::consts::PI,
     fs,
+    io::Read,
     ops::Range,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -11,7 +12,9 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_core::{ChannelLayout, SampleFormat, SampleRate, StreamSpec};
+use resonate_core::{
+    ChannelCount, ChannelLayout, Encoder, SampleFormat, SampleRate, StreamSpec, eq::Frequency,
+};
 use resonate_dsp::{Processor, Restoration, Restore, RestoreConfig, Tuning};
 use rustfft::{FftPlanner, num_complex::Complex};
 
@@ -57,6 +60,13 @@ const LOSSLESS_CELLS_FILLED_AT_MOST: f64 = 0.003;
 const FILLED_LOUDLY_WHERE_KEPT_AT_MOST: f64 = 0.1;
 const LOSSLESS_FILLS_A_MINUTE_IN_MOST_AT_MOST: f64 = 800.0;
 const SILENT: f64 = 1e-30;
+const LAME_LOOKED_WITHIN: usize = 4_096;
+const XING_NOTES: [&[u8; 4]; 2] = [b"Xing", b"Info"];
+const XING_FLAGS_AT: usize = 7;
+const XING_NOTE_BYTES: usize = 8;
+const XING_FIELDS: [(u8, usize); 4] = [(0b0001, 4), (0b0010, 4), (0b0100, 100), (0b1000, 4)];
+const LAME_ENCODERS: [&[u8]; 2] = [b"LAME", b"L3.99"];
+const LAME_LOWPASS_AT: usize = 10;
 
 #[derive(Clone)]
 struct Entry {
@@ -65,6 +75,7 @@ struct Entry {
     tuning: Tuning,
     encoding: String,
     rate: u32,
+    declared: Option<Frequency>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -94,6 +105,7 @@ impl Holes {
 struct Walls {
     cut: Option<f64>,
     found: Option<f64>,
+    declared: Option<f64>,
     timeline: Timeline,
     extended_against_the_original_db: Option<f64>,
     added_where_kept_db: Option<f64>,
@@ -176,15 +188,97 @@ fn entries(folder: &Path) -> Vec<Entry> {
                 "vorbis" => Tuning::Vorbis,
                 _ => return None,
             };
+            let rate = rate.parse().ok()?;
+            let encoded = folder.join(encoded);
+
+            let declared = declared_lowpass(&encoded, tuning, rate);
+
             Some(Entry {
                 original: folder.join(original),
-                encoded: folder.join(encoded),
+                encoded,
                 tuning,
                 encoding: format!("{encoder} {setting}"),
-                rate: rate.parse().ok()?,
+                rate,
+                declared,
             })
         })
         .collect()
+}
+
+fn lame_lowpass(path: &Path) -> Option<u8> {
+    let mut head = Vec::with_capacity(LAME_LOOKED_WITHIN);
+
+    fs::File::open(path)
+        .ok()?
+        .take(LAME_LOOKED_WITHIN as u64)
+        .read_to_end(&mut head)
+        .ok()?;
+
+    let note = head
+        .windows(4)
+        .position(|named| XING_NOTES.iter().any(|note| named == note.as_slice()))?;
+    let flags = *head.get(note + XING_FLAGS_AT)?;
+    let fields: usize = XING_FIELDS
+        .iter()
+        .filter(|(flag, _)| flags & flag != 0)
+        .map(|(_, bytes)| bytes)
+        .sum();
+
+    let lame = head.get(note + XING_NOTE_BYTES + fields..)?;
+
+    LAME_ENCODERS
+        .iter()
+        .any(|encoder| lame.starts_with(encoder))
+        .then(|| lame.get(LAME_LOWPASS_AT).copied())
+        .flatten()
+}
+
+fn declared_by_ffprobe(path: &Path) -> (Vec<String>, Option<u32>) {
+    let Ok(output) = Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "a:0",
+            "-show_entries",
+            "stream=bit_rate:stream_tags=encoder:format_tags=encoder",
+            "-of",
+            "default=noprint_wrappers=1",
+        ])
+        .arg(path)
+        .stdin(Stdio::null())
+        .output()
+    else {
+        return (Vec::new(), None);
+    };
+    let text = String::from_utf8_lossy(&output.stdout);
+    let names = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("TAG:encoder="))
+        .map(str::to_owned)
+        .collect();
+    let bitrate = text
+        .lines()
+        .find_map(|line| line.strip_prefix("bit_rate="))
+        .and_then(|bitrate| bitrate.parse().ok());
+    (names, bitrate)
+}
+
+fn declared_lowpass(path: &Path, tuning: Tuning, rate: u32) -> Option<Frequency> {
+    let encoder = match tuning {
+        Tuning::Mp3 => Encoder::of_a_lame_tag(lame_lowpass(path)?),
+        Tuning::Aac => {
+            let (names, bitrate) = declared_by_ffprobe(path);
+            names
+                .iter()
+                .find_map(|name| Encoder::of_an_mp4(name, bitrate?))
+        }
+        Tuning::Vorbis => {
+            let (names, bitrate) = declared_by_ffprobe(path);
+            Encoder::of_vorbis(names.iter().map(String::as_str), bitrate?)
+        }
+    }?;
+    encoder.lowpass(SampleRate::new(rate).ok()?, ChannelCount::STEREO)
 }
 
 fn decoded(path: &Path, rate: u32) -> Vec<f64> {
@@ -281,11 +375,12 @@ struct Restored {
     walls: Vec<(f64, Option<f64>)>,
 }
 
-fn restored(tuning: Tuning, rate: u32, input: &[f64]) -> Restored {
+fn restored(tuning: Tuning, declared: Option<Frequency>, rate: u32, input: &[f64]) -> Restored {
     let mut stage = Restore::new(RestoreConfig {
         restoration: Restoration::Extend,
         tuning,
         wall: None,
+        declared,
     });
     let sample_rate = SampleRate::new(rate).expect("the corpus names a rate");
 
@@ -542,7 +637,7 @@ fn read(entry: &Entry, original: &[f64]) -> Reading {
     let lag = lag_of(original, &encoded, entry.rate);
 
     let (original, encoded) = aligned(original, &encoded, lag);
-    let restored = restored(entry.tuning, entry.rate, &encoded);
+    let restored = restored(entry.tuning, entry.declared, entry.rate, &encoded);
     let taken = long_term(&original);
     let heard = long_term(&encoded);
     let extended = long_term(&restored.samples);
@@ -573,6 +668,7 @@ fn read(entry: &Entry, original: &[f64]) -> Reading {
         walls: Walls {
             cut,
             found,
+            declared: entry.declared.map(Frequency::hertz),
             timeline: timeline(&restored.walls, cut),
             extended_against_the_original_db,
             added_where_kept_db,
@@ -594,7 +690,7 @@ struct Lossless {
 
 fn lossless(tuning: Tuning, rate: u32, original: &[f64]) -> Lossless {
     let rate_hz = f64::from(rate);
-    let restored = restored(tuning, rate, original);
+    let restored = restored(tuning, None, rate, original);
     let found = restored.walls.last().and_then(|(_, wall)| *wall);
     let top = HIGHEST_NYQUISTS * rate_hz / 2.0;
 
@@ -665,6 +761,8 @@ struct Summary {
     found_where_cut: usize,
     found_where_kept: usize,
     wall_errors: Vec<f64>,
+    declared: Vec<f64>,
+    against_the_declared: Vec<f64>,
     first_found_at: Vec<f64>,
     moves_toward: usize,
     moves_away: usize,
@@ -699,6 +797,10 @@ fn summarised(readings: &[(Entry, Reading)]) -> BTreeMap<String, Summary> {
         if let (Some(cut), Some(found)) = (walls.cut, walls.found) {
             summary.wall_errors.push(found - cut);
         }
+        summary.declared.extend(walls.declared);
+        if let (Some(declared), Some(found)) = (walls.declared, walls.found) {
+            summary.against_the_declared.push(found - declared);
+        }
         summary.first_found_at.extend(walls.timeline.first_found_at);
         summary.moves_toward += walls.timeline.moves_toward;
         summary.moves_away += walls.timeline.moves_away;
@@ -730,7 +832,7 @@ fn share(part: usize, whole: usize) -> String {
 
 fn table(summaries: &mut BTreeMap<String, Summary>) {
     eprintln!(
-        "encoding\tencodes\tcut\tfound where cut\tfound where kept\twall error Hz\tworst Hz\tfirst found s\tmoves toward\tmoves away\tunder the cut %\tover the cut %\textension against the original dB\tadded where kept dB\tholes a minute\tholes filled %\tfills a minute\tfills where kept %\tloud where kept %\tnearer the original dB a minute"
+        "encoding\tencodes\tcut\tfound where cut\tfound where kept\twall error Hz\tworst Hz\tdeclared Hz\twall against the declared Hz\tfirst found s\tmoves toward\tmoves away\tunder the cut %\tover the cut %\textension against the original dB\tadded where kept dB\tholes a minute\tholes filled %\tfills a minute\tfills where kept %\tloud where kept %\tnearer the original dB a minute"
     );
     for (encoding, summary) in summaries.iter_mut() {
         let worst = summary
@@ -742,13 +844,15 @@ fn table(summaries: &mut BTreeMap<String, Summary>) {
         let holes = summary.holes;
 
         eprintln!(
-            "{encoding}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{:.1}\t{}\t{}\t{:.0}\t{}\t{:.0}\t{}\t{}\t{:.0}",
+            "{encoding}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{:.1}\t{}\t{}\t{:.0}\t{}\t{:.0}\t{}\t{}\t{:.0}",
             summary.encodes,
             summary.cut,
             summary.found_where_cut,
             summary.found_where_kept,
             shown(median(&mut summary.wall_errors), 0),
             shown(worst, 0),
+            shown(median(&mut summary.declared), 0),
+            shown(median(&mut summary.against_the_declared), 0),
             shown(median(&mut summary.first_found_at), 2),
             summary.moves_toward,
             summary.moves_away,

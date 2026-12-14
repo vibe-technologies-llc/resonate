@@ -204,6 +204,7 @@ pub struct Decoded {
     pub packing: Packing,
     pub tuning: Option<Tuning>,
     pub lowpass: Option<Frequency>,
+    pub declared_lowpass: Option<Frequency>,
 }
 
 impl Decoded {
@@ -213,6 +214,7 @@ impl Decoded {
             packing: Packing::Samples,
             tuning: None,
             lowpass: None,
+            declared_lowpass: None,
         }
     }
 
@@ -222,6 +224,7 @@ impl Decoded {
             packing: info.packing,
             tuning: tuning_of(Codec::from_id(info.codec)),
             lowpass,
+            declared_lowpass: info.declared_lowpass,
         }
     }
 }
@@ -699,6 +702,7 @@ pub fn plan_for(
             restoration: config.restoration,
             tuning,
             wall: source.lowpass,
+            declared: source.declared_lowpass,
         });
     let source = source.spec;
     let stream = target;
@@ -1502,6 +1506,7 @@ mod tests {
         let lossy = Decoded {
             tuning: Some(Tuning::Mp3),
             lowpass: Frequency::from_hertz(16_000.0).ok(),
+            declared_lowpass: Frequency::from_hertz(17_000.0).ok(),
             ..Decoded::samples(source)
         };
 
@@ -1513,6 +1518,7 @@ mod tests {
                 restoration: Restoration::Extend,
                 tuning: Tuning::Mp3,
                 wall: Frequency::from_hertz(16_000.0).ok(),
+                declared: Frequency::from_hertz(17_000.0).ok(),
             })
         );
         assert_eq!(restored.mode, OutputMode::Converted);

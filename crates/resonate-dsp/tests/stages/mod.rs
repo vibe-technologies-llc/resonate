@@ -158,6 +158,7 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             restoration: Restoration::Off,
             tuning: Tuning::Mp3,
             wall: None,
+            declared: None,
         }))
     }));
     for restoration in [Restoration::Repair, Restoration::Extend] {
@@ -171,6 +172,7 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
                         restoration,
                         tuning,
                         wall: None,
+                        declared: None,
                     }))
                 },
             ));

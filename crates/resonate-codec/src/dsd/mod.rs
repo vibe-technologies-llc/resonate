@@ -445,6 +445,7 @@ pub(crate) fn info(layout: &Layout, is_seekable: bool, tags: crate::TagSet) -> M
         tags,
         cue: None,
         walked: None,
+        declared_lowpass: None,
     }
 }
 

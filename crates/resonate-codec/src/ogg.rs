@@ -28,6 +28,8 @@ const TAILS_LOOKED_AT: [u64; 2] = [8 * 1024, 64 * 1024];
 const MOST_PAGES_WALKED: usize = 1 << 20;
 const IDENTIFICATION_READ: usize = 16;
 const VORBIS_RATE_AT: usize = 12;
+const VENDOR_LENGTH_BYTES: usize = 4;
+const LONGEST_VENDOR: usize = 1_024;
 const OPUS_PRE_SKIP_AT: usize = 10;
 const OPUS_DECODED_HZ: u32 = 48_000;
 
@@ -232,6 +234,43 @@ impl PageHead {
             body: 0,
         })
     }
+}
+
+pub(crate) fn vorbis_vendor<S: Read + Seek + ?Sized>(source: &mut S) -> Option<String> {
+    let origin = source.stream_position().ok()?;
+    let found = vendor_at(source, origin);
+
+    if source.seek(SeekFrom::Start(origin)).is_err() {
+        tracing::debug!("a Vorbis vendor read could not restore the stream position");
+    }
+    found
+}
+
+fn vendor_at<S: Read + Seek + ?Sized>(source: &mut S, origin: u64) -> Option<String> {
+    let identification = page_at(source, origin)?;
+    let mut opening = [0_u8; IDENTIFICATION_READ];
+
+    source.read_exact(&mut opening).ok()?;
+    if !opening.starts_with(VORBIS_IDENTIFICATION) {
+        return None;
+    }
+
+    let comment = page_at(source, origin + identification.length())
+        .filter(|comment| comment.serial == identification.serial)?;
+    let mut named = [0_u8; VORBIS_COMMENT.len() + VENDOR_LENGTH_BYTES];
+
+    source.read_exact(&mut named).ok()?;
+
+    let length = named
+        .strip_prefix(VORBIS_COMMENT)
+        .and_then(|length| Some(u32::from_le_bytes(length.try_into().ok()?)))
+        .and_then(|length| usize::try_from(length).ok())
+        .filter(|length| *length <= LONGEST_VENDOR)
+        .filter(|length| (named.len() + length) as u64 <= comment.body)?;
+    let mut vendor = vec![0_u8; length];
+
+    source.read_exact(&mut vendor).ok()?;
+    String::from_utf8(vendor).ok()
 }
 
 fn page_at<S: Read + Seek + ?Sized>(source: &mut S, at: u64) -> Option<PageHead> {
@@ -698,6 +737,45 @@ mod tests {
         .expect("a tail held in memory reads");
         written.extend_from_slice(from);
         written
+    }
+
+    fn vorbis_head(vendor: &[u8]) -> Vec<u8> {
+        let mut identification = VORBIS_IDENTIFICATION.to_vec();
+
+        identification.extend_from_slice(&0_u32.to_le_bytes());
+        identification.push(2);
+        identification.extend_from_slice(&44_100_u32.to_le_bytes());
+        identification.extend_from_slice(&[0; 12]);
+        identification.extend_from_slice(&[0xb8, 0x01]);
+
+        let mut comment = VORBIS_COMMENT.to_vec();
+
+        comment.extend_from_slice(&(vendor.len() as u32).to_le_bytes());
+        comment.extend_from_slice(vendor);
+        comment.extend_from_slice(&0_u32.to_le_bytes());
+        comment.push(1);
+        paginated(0x5EED, &[&identification, &comment, b"\x05vorbis-setup"])
+    }
+
+    #[test]
+    fn the_vendor_a_vorbis_comment_names_is_read_and_the_position_kept() {
+        let vendor = b"Xiph.Org libVorbis I 20200704 (Reducing Environment)";
+        let mut head = Cursor::new(vorbis_head(vendor));
+
+        assert_eq!(
+            vorbis_vendor(&mut head).as_deref(),
+            Some("Xiph.Org libVorbis I 20200704 (Reducing Environment)")
+        );
+        assert_eq!(head.position(), 0, "the read moved the stream");
+
+        let opus = head_with(64);
+
+        assert_eq!(vorbis_vendor(&mut Cursor::new(opus)), None);
+        assert_eq!(
+            vorbis_vendor(&mut Cursor::new(vorbis_head(&[0xff, 0xfe]))),
+            None,
+            "a vendor that is not UTF-8 was read"
+        );
     }
 
     #[test]

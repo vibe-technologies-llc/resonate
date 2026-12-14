@@ -259,6 +259,7 @@ fn through(restoration: Restoration, tuning: Tuning, input: &[f64]) -> (Vec<f64>
         restoration,
         tuning,
         wall: None,
+        declared: None,
     });
 
     let most = stage

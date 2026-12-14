@@ -1029,6 +1029,7 @@ mod tests {
             restoration: Restoration::Repair,
             tuning: Tuning::Mp3,
             wall: None,
+            declared: None,
         }))
     }
 

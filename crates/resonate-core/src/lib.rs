@@ -9,6 +9,7 @@ mod channel;
 mod config_key;
 mod date;
 pub mod elapsed;
+mod encoders;
 pub mod eq;
 mod error;
 mod feel;
@@ -75,6 +76,7 @@ pub use crate::{
     channel::{ChannelCount, ChannelFold, ChannelLayout, ChannelPosition, Places},
     config_key::{ConfigKey, Sorted, Switch, Switches, Valued},
     date::{CivilDate, SECONDS_PER_DAY, seconds_since_the_epoch},
+    encoders::{Encoder, FfmpegAacCoder},
     eq::{HeadYaw, SpeakerAngle, SpeakerElevation, Speakers},
     error::{Error, Result},
     feel::{Camelot, Energy, Feel, Mode, MusicalKey, OpenKey, Tempo, Tonality},
@@ -164,6 +166,9 @@ mod said_through_the_catalog {
         "Wikimedia Commons",
         "Facebook",
         "Instagram",
+        "Lavf",
+        "Lavc",
+        "Xiph.Org libVorbis I ",
     ];
 
     #[test]

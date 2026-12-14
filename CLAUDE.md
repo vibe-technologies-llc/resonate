@@ -207,7 +207,8 @@ Invariants the layering protects (the rules files have the rest):
   `CivilDate`, `Calendar`, `eq`'s arithmetic, `presence`, `naming`, `titles`, `words_of_a_name`,
   `Answer` (what a lookup or study learnt, shared between devices), `ConfigKey` (a settings file's
   keys, which the window's `Setting` names), `lrc` (LRC's bracket grammar and its escape, which the
-  codec's SYLT writer and the lyrics reader agree on).
+  codec's SYLT writer and the lyrics reader agree on), `Encoder` (the lowpass an encoder declares,
+  which the codec reads and the DSP corpus test measures against).
 - **The sync server never reads what it keeps**: every record is sealed under keys the pairing
   code derives, songs travel device to device, and a device names itself only inside the sealed
   records (`sync.md`). A shared playlist or a party has a key of its own, passed as a link; there

@@ -1741,8 +1741,8 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `Off`/`Repair`/`Extend`, `restore-lossy`; `LossySources` settings group has the `EXPERIMENTAL`
   badge). `Restore` is pushed after remix, before the resampler, at the source rate where the encoder
   cut. `Decoded` carries the source's `Tuning` (engine `tuning_of` names the lossy codecs, not
-  `is_lossless`, which calls `Unknown` lossy too) and the lowpass wall, off `TrackHints`, else found
-  as the music plays. Lossless sources never get it; one that does makes the plan `Converted`.
+  `is_lossless`, which calls `Unknown` lossy too), the lowpass wall, off `TrackHints`, else found
+  as the music plays, and the encoder's declared lowpass (`declared_lowpass`, below). Lossless sources never get it; one that does makes the plan `Converted`.
   **Repair** lifts the droop under the wall, fills holes with noise; **Extend** also rebuilds the
   wall to 97 % of Nyquist, never louder than 3 dB under its source. The reshaping runs on a
   1 024-frame window (at 48 kHz) a quarter hop apart. **Holes are found a hop at a time, not a
@@ -1876,14 +1876,57 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   dips 20 to 28 dB in a 1 kHz band for one to three slices and comes back, as a codec's hole
   does; on its own it takes every setting's encode further from its original, enough to take
   libvorbis q9's sum below nothing on the 25 (FAAC's default and q9 before the return). **A
-  wall over a top the music let fall is the master's own lowpass:** every wall whose extension
-  stands over its original (by up to 30 dB) is in one of four excerpts mastered with a lowpass of
-  their own (at 17.1, 17.6 and 20.1 kHz, each found as a wall in the lossless original too, and
-  one at 16.7 kHz into a noise floor 30 dB down that an encoder's partial coding deepens past
-  `WALL_DB`), and every encoder whose own lowpass lies above it shows the same cliff. In the
-  stage's running spectrum both are one cliff to a flat floor, and the encoder's own lowpass
-  above a master's floor (a second step) sits under the floor its window reads, so nothing the
-  stage hears tells them apart; the encoder's lowpass (LAME's tag names it) would.
+  wall well under the encoder's declared lowpass is the master's own and left alone.** Four
+  excerpts are mastered with a lowpass of their own (at 17.1, 17.6 and 20.1 kHz, each a wall in
+  the lossless original too, and one at 16.7 kHz into a noise floor 30 dB down that an encoder's
+  partial coding deepens past `WALL_DB`); an encoder whose own lowpass lies above shows the same
+  cliff, and in the stage's running spectrum the two are one cliff to a flat floor, so nothing
+  the stage hears tells them apart. The encoder says where it cut: the codec reads it as
+  `MediaInfo::declared_lowpass` (`declared.rs`'s `encoders_lowpass`, through core's `Encoder`,
+  since the DSP corpus test may not reach the codec), `Decoded` carries it and `RestoreConfig`'s
+  `declared` hands it to the stage beside the studied wall; nothing stores it. It is read only
+  where the encoder is named, never guessed: **LAME** writes its lowpass in its tag (the byte after
+  the revision, in hundreds of hertz, `mpa.rs`'s `lame_tag`; ffmpeg's `libmp3lame` writes 0, which
+  names none). **ffmpeg's AAC** is named by the muxer's `Lavf` in the MP4's tool tag and its
+  average bitrate in the `esds` descriptor (`boxes.rs`' `average_bitrate`): releases 57.25 to
+  63.1 (ffmpeg 3.0 to 9.0, `TWO_LOOP_RELEASES`) cut at AAC_CUTOFF_FROM_BITRATE of the bits a
+  channel (the coder's own is 15 % wider, the psychoacoustic model's is taken as the lower), and
+  63.16 to 63.21 (9.1 on, `NOISE_TO_MASK_LADDER`) at the NMR coder's bandwidth ladder (14 to
+  22 kHz from 24 to 192 kbit/s a channel, the formula 15 % wider under it, never under 8 kHz);
+  the development snapshots between, and anything later, use other ladders and are left
+  unnamed. **libvorbis** is named by its vendor string (`Xiph.Org libVorbis I ` dated from
+  1.1's 20040629, when setup_44.h's rate mapping and psych_44.h's
+  lowpass table took the values used since) or ffmpeg's ENCODER tag naming it
+  (`ogg.rs`' `vorbis_vendor`); the nominal bitrate a channel is interpolated along those rates to
+  the lowpass, stereo at 40 to 50 kHz only, the one template measured, a q6 or higher reading
+  past 20 kHz to Nyquist. FAAC, Apple's AAC, an Opus or anything else names none. **A wall found
+  `AN_ENCODERS_WALL_UNDER_ITS_DECLARED_LOWPASS_HZ` (1 kHz) or more under the declared lowpass is
+  the master's** (`is_the_masters_own_lowpass`): it is kept as `masters_top`, which bounds the
+  hole readers as a wall would (`top_of_the_music`), so nothing over the master's top is read as
+  a hole or rebuilt, and it still locks the look so the follower reads on; the follower never
+  moves to one, and a studied wall that is one is not taken. LAME's real walls sit up to 893 Hz
+  under its declared lowpass (128 kbit/s), the masters 1 156 Hz or more. **MPEG-1 Layer III's
+  last band carries no scale factor** and LAME drops it frame by frame, so a wall within
+  `AN_UNSCALED_BANDS_WALL_WITHIN_HZ` of where it begins (`MPEG_ONE_UNSCALED_BAND_FROM_LINE`:
+  line 418 of 576 at 44.1 kHz, about 16 kHz) is the encoder's under any declared lowpass
+  (`a_wall_well_under_the_encoders_declared_lowpass_is_the_masters_and_left_alone`,
+  `a_wall_at_the_encoders_declared_lowpass_is_still_found`,
+  `an_mp3_wall_where_the_unscaled_band_begins_is_the_encoders_under_any_lowpass`,
+  `a_studied_wall_well_under_the_declared_lowpass_is_not_taken`). On the 26 excerpts and 475
+  encodes (LAME 4.0, ffmpeg 9.1, FAAC 2.1.0) the walls and extensions where
+  the encoder kept the top went: LAME V0 from 1 found where cut and 3 where kept, its extension
+  12.8 dB over the original, to none; libvorbis q6 from 3 and 6 to none, q9 from 3 and 2 to none
+  (its sum over the corpus from 965 dB a minute further from the originals to 152 nearer);
+  ffmpeg's AAC at 256 kbit/s from an extension 25.7 dB over to 12.0, one wall where kept rather
+  than two. The cut settings kept their walls within 65 Hz in the median; LAME's 192 kbit/s
+  finds 19 of 24 rather than 22, 320 kbit/s 19 of 23 rather than 21, V2 20 of 23 rather than 22
+  and V5 22 of 24 rather than 23, and each lost wall at 192 kbit/s is a master's (at 17.2 to
+  17.4 kHz under a declared 18.6, its extension up to 24 dB over the original), so the table's
+  *nearer* and *loud where kept* for those settings, measured under the lower of the wall found
+  and the cut, now take in bands the stage used to cut away. Still left: libvorbis and LAME's
+  VBR cut far under their declared lowpass on some songs (V5 at 13.8 kHz under 17, q6 at 18.9 and
+  19.1 kHz under 22), walls now taken for a master's and left unrestored, and a master within
+  1 kHz of the encoder's lowpass (one at 20.06 kHz under LAME's 320 kbit/s 20.5) is still found.
 - **A `Chain` carries a channel width per stage** (`Remix` changes frame width mid-chain). **One
   flush drains a chain; a flush with less room is refused:** `Chain::max_flush_frames` sums what
   every stage can still hand on and `Chain::flush` answers `Error::OutputTooSmall` for a shorter

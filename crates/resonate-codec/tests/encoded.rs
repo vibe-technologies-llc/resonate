@@ -2440,6 +2440,69 @@ fn a_lame_encoded_rip_declares_the_priming_its_xing_header_carries() {
 }
 
 #[test]
+fn the_lowpass_a_lame_tag_declares_reaches_the_probe() {
+    if !ffmpeg() || !tool("lame", "--version") {
+        passed_over!("no lame to build an mp3 that declares its lowpass");
+        return;
+    }
+
+    let tree = Tree::new();
+    let source = tree.at("cut.wav");
+
+    wav(&source, CD, &tone(CD));
+
+    let target = tree.at("cut.mp3");
+    let encoded = ran(
+        "lame",
+        &[
+            "--quiet",
+            "-b",
+            "128",
+            "--lowpass",
+            "17",
+            &source.to_string_lossy(),
+            &target.to_string_lossy(),
+        ],
+    );
+
+    if !encoded {
+        passed_over!("lame would not build the mp3");
+        return;
+    }
+
+    let info = probe(&Sources::local(), &MediaLocation::local(&target)).expect("an mp3 probes");
+
+    assert_eq!(
+        info.declared_lowpass.map(|lowpass| lowpass.hertz()),
+        Some(17_000.0),
+        "the LAME tag's lowpass never reached the probe"
+    );
+}
+
+#[test]
+fn the_lowpass_libvorbis_keeps_for_its_nominal_bitrate_reaches_the_probe_and_flac_declares_none() {
+    let tree = Tree::new();
+    let Some((vorbis, _)) = fixture(&tree, "cut.ogg", &["-c:a", "libvorbis", "-b:a", "128k"])
+    else {
+        return;
+    };
+    let Some((flac, _)) = fixture(&tree, "whole.flac", &["-c:a", "flac"]) else {
+        return;
+    };
+
+    let sources = Sources::local();
+    let cut = probe(&sources, &MediaLocation::local(&vorbis)).expect("an ogg probes");
+    let whole = probe(&sources, &MediaLocation::local(&flac)).expect("a flac probes");
+
+    assert_eq!(
+        cut.declared_lowpass.map(|lowpass| lowpass.hertz()),
+        Some(18_900.0),
+        "libvorbis's lowpass for 64 kbit/s a channel at 44.1 kHz was not inferred"
+    );
+    assert_eq!(whole.declared_lowpass, None);
+}
+
+#[test]
 fn a_vorbis_rip_over_a_pipe_is_spooled_and_drops_the_priming_and_padding_its_pages_declare() {
     if !ffmpeg() {
         passed_over!("no ffmpeg to build an ogg the way an encoder does");

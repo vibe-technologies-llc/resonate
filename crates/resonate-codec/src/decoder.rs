@@ -6,7 +6,8 @@ use std::{
 };
 
 use resonate_core::{
-    AudioBuffer, FrameSpan, Frames, MediaLocation, SampleData, SampleFormat, SampleRate, StreamSpec,
+    AudioBuffer, FrameSpan, Frames, MediaLocation, SampleData, SampleFormat, SampleRate,
+    StreamSpec, eq::Frequency,
 };
 use symphonia::core::{
     audio::{AudioSpec, GenericAudioSlice},
@@ -316,6 +317,7 @@ pub struct MediaInfo {
     pub tags: TagSet,
     pub cue: Option<CueFile>,
     pub walked: Option<Walked>,
+    pub declared_lowpass: Option<Frequency>,
 }
 
 impl MediaInfo {
