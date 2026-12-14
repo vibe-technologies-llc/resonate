@@ -315,7 +315,8 @@ Invariants the layering protects (the rules files have the rest):
   IPv6 loopback, multicast delivery; `RESONATE_SYNC_NEARBY_TESTS`); `resonate-cast`'s mDNS test
   (multicast; `RESONATE_CAST_MULTICAST_TESTS`); `resonate-codec`'s `encoded::` (ffmpeg, `metaflac`,
   `wavpack`, `mac`, `lame`; `RESONATE_CODEC_ENCODED_TESTS`, CI); `resonate-dsp`'s `restoration::`
-  (ffmpeg; `RESONATE_DSP_RESTORATION_TESTS`, CI); `resonate-library`'s `cues::`, `keeps::`,
+  (ffmpeg; `RESONATE_DSP_RESTORATION_TESTS`, CI) and `corpus::` (ffmpeg and a folder
+  `dsp-lab/restoration_corpus.py` writes, named by `RESONATE_DSP_RESTORATION_CORPUS`, the opt-in gate); `resonate-library`'s `cues::`, `keeps::`,
   `lossless::` and `retag::` (ffmpeg; `RESONATE_LIBRARY_FFMPEG_TESTS`, CI); `resonate-vault`
   (ffmpeg, `flac`; `RESONATE_VAULT_TESTS`, CI); `resonate-engine`'s ffmpeg tests
   (`RESONATE_ENGINE_FFMPEG_TESTS`, CI); `resonate-analysis`'s `references::` and `turns::` (ffmpeg with

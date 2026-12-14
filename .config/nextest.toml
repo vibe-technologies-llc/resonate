@@ -20,6 +20,10 @@ filter = "package(resonate-library) | package(resonate-mobile) | package(resonat
 priority = 50
 
 [[profile.default.overrides]]
+filter = "package(resonate-dsp) & test(/^corpus::/)"
+slow-timeout = { period = "60s", terminate-after = 30 }
+
+[[profile.default.overrides]]
 filter = "package(resonate-mpris) & test(/gaming::/)"
 test-group = "game-mode-name"
 

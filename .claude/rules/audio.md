@@ -1816,6 +1816,43 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   Vorbis encodes through it at several bitrates each, built from synthetic music (notes,
   strikes), and a transient-rich AAC encode at 32 kbit/s whose short-block holes it must fill;
   it skips without ffmpeg.
+  **Real music holds the thresholds:** `corpus::real_music_is_restored_where_its_encoder_cut_and_nowhere_else`
+  reads the folder `RESONATE_DSP_RESTORATION_CORPUS` names (written by `dsp-lab`'s
+  `restoration_corpus.py`, `build.md`; unset, it skips, and no corpus audio is committed). Each
+  encode is decoded by ffmpeg at its own rate (LAME takes 96 kbit/s to 32 kHz), aligned to its
+  original by cross-correlation and run through `Extend`. The encoder's cut is where the encode
+  falls 20 dB under the original up to the original's last audible band; a hole is a 128-frame,
+  1 kHz cell 20 dB under the encode's own median over about 0.2 s where the original held to its
+  own. It prints a table per encoder and setting and holds what the corpus showed: every row
+  kept whole, every setting brought nearer its originals in log-spectral distance, a wall found in
+  three quarters of the encodes where the setting cut under most of the corpus's music, within
+  300 Hz of the cut in the median and its extension under the original, and a lossless original
+  read as lossy rarely given a wall or a fill. Measured on 26 excerpts across genres, each at 19
+  settings (LAME CBR 96 to 320 and V0, V2, V5; ffmpeg's AAC 64 to 256 kbit/s; FAAC at 64, 128 and
+  its default; libvorbis q0, q3, q6, q9): where the encoder cut below the music's top, the wall
+  is found in 86 to 96 % of the encodes, within 130 Hz in the median, and the extension sits 7
+  to 17 dB under what the original held there. **Two thresholds moved for it.** The cliff a wall
+  needs (`WALL_DB`) is 27 dB: ffmpeg's AAC at 64 and 96 kbit/s codes the kilohertz under its cut
+  only in part and leaves a floor some 50 dB under the original past it, so at 30 dB its wall
+  took a median 4.8 s to be found, and three of 26 never were
+  (`a_wall_less_than_thirty_decibels_over_the_encoder_floor_is_found_within_a_second`); a
+  lossless original then shows a wall of its own in 3 of 26 rather than 2. AAC's lowest
+  plausible wall is 11 kHz, as MP3's: FAAC at 64 kbit/s cuts at 11.8 kHz, so it was found in 2 of
+  22 encodes (`a_wall_an_aac_encoder_set_under_thirteen_kilohertz_is_found`). **The rest were
+  confirmed.** The follower (eight looks, half a second of memory, 300 Hz) moved 41 times in 494
+  encodes whose lowpass never moves, 31 of them toward the cut; four or twelve looks, a second of
+  memory or 500 Hz left the time a wall is held off the cut as it was, adding moves away or
+  removing moves toward. The short-hole reader's thresholds, each moved alone (a run of 600 or
+  1 500 Hz, 30 or 50 dB of the loudest, the window holding to 6 or 18 dB, a return within 6 or
+  14 dB, a hole 6 dB deeper or 4 shallower), traded the holes it fills against what it fills in a
+  lossless original in proportion or lost both: alone it fills 28 to 37 % of the AAC encoders'
+  holes and a tenth of LAME's (granule-long, the slice reader's), and 20 to 190 cells a minute
+  of a lossless original. The slice reader is the weaker of the two: half or more of its fills
+  land on a band the encoder kept, and it fills ten times as much of a lossless original, since
+  nothing asks that its band come back. Where the encoder kept the music's top (LAME V0, AAC at
+  256 kbit/s, libvorbis q6 and q9, FAAC's default), a wall is still found in 2 to 8 of 26 where
+  its lowpass meets the music's own falling top, and the extension there stands some 26 dB over
+  the little the original held.
 - **A `Chain` carries a channel width per stage** (`Remix` changes frame width mid-chain). **One
   flush drains a chain; a flush with less room is refused:** `Chain::max_flush_frames` sums what
   every stage can still hand on and `Chain::flush` answers `Error::OutputTooSmall` for a shorter

@@ -57,7 +57,8 @@ impl Tuning {
     const fn plausible_walls_hz(self) -> (f64, f64) {
         match self {
             Self::Mp3 => (11_000.0, 20_500.0),
-            Self::Aac | Self::Vorbis => (13_000.0, 21_000.0),
+            Self::Aac => (11_000.0, 21_000.0),
+            Self::Vorbis => (13_000.0, 21_000.0),
         }
     }
 
@@ -111,7 +112,7 @@ const RESTORATION_FADES_OVER_SECONDS: f64 = 0.25;
 const BAND_HZ: f64 = 100.0;
 const BELOW_A_WALL_HZ: f64 = 1_000.0;
 const ABOVE_A_WALL_FROM_HZ: f64 = 200.0;
-const WALL_DB: f64 = 30.0;
+const WALL_DB: f64 = 27.0;
 const EDGE_WITHIN_DB: f64 = 10.0;
 const BELOW_A_WALL_WITHIN_DB: f64 = 50.0;
 const REFERENCE_FROM_HZ: f64 = 2_000.0;
@@ -1513,6 +1514,8 @@ mod tests {
     const SETTLED_FROM: usize = 5 * 44_100;
     const SETTLED_FOR: usize = 3 * 44_100;
     const SETTLED_LEVELS_AGREE_WITHIN_DB: f64 = 0.002;
+    const AAC_WALL_UNDER_THIRTEEN_KILOHERTZ: f64 = 11_800.0;
+    const ENCODER_FLOOR_UNDER_THE_KEPT_BAND_DB: f64 = 33.0;
 
     fn restored(restoration: Restoration) -> RestoreConfig {
         RestoreConfig {
@@ -2328,6 +2331,50 @@ mod tests {
             assert!(
                 LOWER_WALL_HZ.contains(&wall),
                 "the wall was moved to {wall} Hz by a dip"
+            );
+        }
+    }
+
+    #[test]
+    fn a_wall_an_aac_encoder_set_under_thirteen_kilohertz_is_found() {
+        let input = tones(3 * 44_100, 100.0, AAC_WALL_UNDER_THIRTEEN_KILOHERTZ, 300);
+        let (_, stage) = through(tuned(Restoration::Extend, Tuning::Aac), &input);
+        let wall = f64::from(stage.wall().expect("a wall").centihertz()) / 100.0;
+
+        assert!(
+            (11_700.0..=12_100.0).contains(&wall),
+            "the wall was read at {wall} Hz"
+        );
+    }
+
+    #[test]
+    fn a_wall_less_than_thirty_decibels_over_the_encoder_floor_is_found_within_a_second() {
+        let kept = Band {
+            lowest: 100.0,
+            highest: 16_000.0,
+            count: 800,
+        };
+        let encoder_floor = Band {
+            lowest: 16_300.0,
+            highest: 22_000.0,
+            count: 285,
+        };
+
+        let input = banded(3 * 44_100, &[kept, encoder_floor], |band, _| {
+            if band == 0 {
+                1.0
+            } else {
+                gain_of(-ENCODER_FLOOR_UNDER_THE_KEPT_BAND_DB)
+            }
+        });
+        let (_, walls) = walls_heard(tuned(Restoration::Extend, Tuning::Aac), &input);
+
+        for wall in walls_between(&walls, 1.0, 3.0) {
+            let wall = wall.expect("a wall within a second");
+
+            assert!(
+                (15_900.0..=16_300.0).contains(&wall),
+                "the wall was read at {wall} Hz"
             );
         }
     }

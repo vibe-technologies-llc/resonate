@@ -328,7 +328,8 @@ Linux sound server or GUI libraries are needed.
   so a hung test fails its job long before the job's timeout. The CPU-heavy packages start first
   (`priority`: `resonate-analysis` at 100, the library, the phones' boundary, UPnP, Cast and the
   engine at 50), so the long tests are not the tail of a run whose sum of test time is about sixteen
-  times its length on sixteen threads. The `ci` profile, which every CI line names (`--profile ci`),
+  times its length on sixteen threads. `resonate-dsp`'s `corpus::` is killed at thirty minutes
+  instead, since it reads as much as the corpus folder it is given holds. The `ci` profile, which every CI line names (`--profile ci`),
   prints each failure again at the end and on macOS puts `resonate-engine`'s tests in the
   `engine-alone` group (one at a time, `macos.md`).
 - **A crate's integration tests are one binary, `suite`**: `autotests = false` and one `[[test]]`
@@ -368,7 +369,8 @@ Linux sound server or GUI libraries are needed.
   with `RESONATE_COREAUDIO_TESTS` and `RESONATE_SYNC_NEARBY_TESTS`. A skip that is the machine's
   doing and no tool's (a user who writes through a read-only mode, no second filesystem, no user
   namespace) stays a skip. A suite behind an opt-in gate (`RESONATE_ONLINE_TESTS`,
-  `RESONATE_DRAG_TESTS`) skips only while the gate is closed: past it, a missing tool fails.
+  `RESONATE_DRAG_TESTS`, `RESONATE_DSP_RESTORATION_CORPUS`) skips only while the gate is closed:
+  past it, a missing tool fails.
   The `headless` job sets the switches for what `ARCH_PACKAGES` installs (and the portal's tools, which its own step adds) and a hosted daemon needs
   (the bus, portal, terminal, hosted PipeWire, ffmpeg and encoder switches, and the server's pages
   with the `nodejs` its own step adds) and the `workspace` job sets
@@ -585,6 +587,12 @@ Linux sound server or GUI libraries are needed.
   through `Resampler::with_params`). That is how every preset was chosen: a window that wins at
   44.1 to 48 kHz can lose going up. `design_window.py` (numpy alone) prints a level's window as
   `resample.rs` holds it, to the bit.
+- **`restoration_corpus.py` writes the restoration's real-music corpus** (`audio.md`): it cuts an
+  excerpt of each lossless file it is given (`--seconds`, from `--at` of the track, kept at 44.1 or
+  48 kHz, any other rate taken to 48 kHz) and encodes it with every encoder found (`lame`, ffmpeg's
+  `aac` and `libvorbis`, `faac`), writing `corpus.tsv` (original, encode, codec, encoder, setting
+  and the encode's own rate) beside them. The sources are only read; the folder is the listener's
+  and never committed.
 - **Not in CI**: a hosted runner has no libsoxr and its timings would mean nothing.
   `docs/DSP.md` is the report of every suite, `docs/dsp/` its plots, and `docs/RESAMPLING.md` the
   resampler's own report with `docs/resampling/` its plots. The `measure-dsp` skill runs the lab
