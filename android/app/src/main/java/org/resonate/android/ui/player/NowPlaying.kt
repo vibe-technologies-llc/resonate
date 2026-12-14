@@ -937,7 +937,7 @@ private fun Volume(presses: PlayerPresses, playing: Playing?) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlayerActions(
+internal fun PlayerActions(
     state: NowPlayingState,
     presses: PlayerPresses,
     lyricsShown: Boolean,
