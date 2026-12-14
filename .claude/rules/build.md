@@ -349,13 +349,30 @@ Linux sound server or GUI libraries are needed.
 
 ## Profiles and target
 
-- **A debug build is optimised**, since an unoptimised resampler cannot keep up with the music:
-  `[profile.dev]` is `opt-level = 1`, the DSP, codec, analysis and vault crates and their heavy
-  dependencies (`rustfft`, `realfft`, `flacenc`, `zstd-sys`...) at 3; debug assertions stay on.
-  **Debuginfo is `line-tables-only`**: a panic's backtrace still names file and line, while full
-  DWARF made every test binary over half a gigabyte, most of a cold build's 31 GB of `target` and
-  most of each link. A debugger session that needs variables builds with
-  `CARGO_PROFILE_DEV_DEBUG=full`.
+- **A debug build optimises what plays and nothing else**, since an unoptimised resampler cannot
+  keep up with the music while an unoptimised window, catalog or network crate only compiles
+  faster: `[profile.dev]` is `opt-level = 0`; every dependency (`package."*"`) and the crates on
+  the realtime path (`resonate-core`, `-audio`, `-engine`, `-pipewire`, `-wasapi`, `-coreaudio`,
+  `-apple`, `-listen`, `-upnp`'s live stream and `-mobile`'s Oboe callback, `realtime.md`) are at
+  1, the DSP, codec, analysis and vault crates and their heavy dependencies (`rustfft`, `realfft`,
+  `flacenc`, `zstd-sys`...) at 3; debug assertions stay on. A crate joining the realtime path takes
+  a `[profile.dev.package]` table at 1. At 1, `resonate-library` alone took 51 s to build where 0
+  takes 13 s; the window's own spectrum transform (`spectrum.rs`) is the cost a debug build pays.
+- **Debuginfo is `line-tables-only` for the workspace and none for dependencies, split out of the
+  link** (`split-debuginfo = "unpacked"`; Cargo leaves it off on Windows MSVC, whose only stable
+  choice is `packed`): a panic's backtrace still names file and line in our code from the line
+  tables kept in the binary, and a dependency's frame keeps its name. The rest of the DWARF stays in
+  each object instead of being copied into every test binary, which had made the binary 691 MB,
+  most of it `.debug_info` and `.debug_str`. Measured cold over `cargo nextest run --workspace
+  --no-run` on sixteen threads against `opt-level = 1` everywhere with line tables in every crate:
+  2 872 CPU seconds against 4 298, 223 s against 393, `target` 15 GB against 22, the binary 347 MB
+  against 691; a new item in `resonate-core` rebuilt every test binary in 71 s against 89, in
+  `resonate-library` the binary in 9.5 s against 17.4, in `resonate-engine` in 14 s against 23. An
+  item added to `resonate-ui` cost the same 26 CPU seconds under both, its 158 000 lines being one
+  crate. A debugger session that needs variables builds with `CARGO_PROFILE_DEV_DEBUG=full`.
+- **The release profile is speed first**: `opt-level = 3`, never `"s"` or `"z"`. Measured on the
+  binary (89.3 MB, 3 min 56 s cold): fat LTO took 82.4 MB at 9 min 46 s and lld's `--icf=all` 86.0
+  MB, neither worth its cost; `"s"` took 68.2 MB and is refused, since it slows what plays.
 - **The linker stays `rust-lld`, rustc's default on x86-64 Linux.** Measured over the headless test
   build (`cargo test --no-run --workspace --exclude resonate-ui --no-default-features`, 61 links,
   16 threads, every link timed through a wrapper, one target directory each): cold build `rust-lld`

@@ -61,3 +61,9 @@ are in [ROADMAP.md](ROADMAP.md).
   48 kHz, `docs/RESAMPLING.md`'s *Deeper windows*): the overlap is a larger share of a block whose steep hop
   was held for latency. A hop swept again for each, or a hop of its own for each phase, since a shaped
   phase's latency moved both ways with the kernels (High minimum 57.89 ms for 34.60 ms at 192 to 48 kHz)
+
+## Later: Build
+- [L] An item added to `resonate-ui` costs about 26 CPU seconds to build again at `opt-level` 0 and 1
+  alike, so not code generation: its 158 000 lines are one crate, which every edit to the window
+  checks again and links into the binary. Panes split into crates of their own over the shell's
+  types would let an edit to one rebuild that pane alone

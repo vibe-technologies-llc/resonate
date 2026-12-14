@@ -23,8 +23,8 @@ PipeWire's `process` callback runs on the data thread (`StreamFlags::RT_PROCESS`
 `StreamRequest::realtime`, which the engine sets; capture always). Its only job: ring → graph
 buffer. Decode, resample and dither stay on the engine thread, since a top-quality sinc resampler
 cannot fit a 256-frame callback budget. Exception: a track that cannot seek decodes on a worker
-(`audio.md`). The engine thread has no slack either, hence the optimised `[profile.dev]`; costs
-measured on an unoptimised build mean nothing.
+(`audio.md`). The engine thread has no slack either, hence `[profile.dev]` optimising every crate on this
+path (`build.md`); costs measured on an unoptimised build mean nothing.
 
 In the RT modules and everything they call:
 
