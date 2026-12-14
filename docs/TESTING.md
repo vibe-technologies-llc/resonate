@@ -75,11 +75,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   manifest's own permissions have never been in the path
 
 ## Mobile catalog
-- [S · 0.22.1] `lab::tests::the_scenes_exported_for_the_android_previews_are_what_the_scenes_load_to`
-  fails now and then in a loaded whole-workspace run (5.7 to 8 s in, so a differing export rather
-  than its 20 s limit; three of three loaded runs of seven crates on 2026-12-14) and passes alone
-  and in loaded runs of `resonate-mobile` with the engine: which paths its stale-exports message
-  names, and what differs from the committed JSON, have not been caught
 - [S · 0.22.1] The look for new releases is proved on iOS by the host alone (`NewReleasesTests`):
   neither the *New releases* shelf on Home nor the notice a release raises has been seen on an iPhone
 - [S · 0.22.1] Wrapped recalled in December is proved on the iPhone by the host alone
@@ -219,6 +214,11 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   build-time `paste` (lofty) and `basic-toml` (uniffi's askama)
 
 ## Later: Structure
+- [S] A test's output can differ between its crate's own build and a workspace build that unifies
+  other crates' features (gpui turns on `serde_json`'s `preserve_order`, which reordered the lab
+  exports' keys until they were sorted on writing): nothing runs a fixture compared as text under
+  the workspace's feature set beside its crate's own, so the next one is found only by a loaded
+  whole run failing
 - [M · blocked: jxl-oxide reading jxl-encoder's ANS-coded output] The vault builds two JPEG XL
   encoders, `zune-jpegxl` for a cover's pixels and `jxl-encoder` for a JPEG's transcode. Measured on
   600 to 1400 px covers, `jxl-encoder` 0.3.4's lossless effort 7 is about half zune's size (0.6 to
