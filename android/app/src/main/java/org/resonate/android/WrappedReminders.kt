@@ -42,6 +42,7 @@ class WrappedReminder(private val library: LibraryRepository, private val settin
     val deck: StateFlow<WrappedYear?> = mutableDeck.asStateFlow()
 
     suspend fun due(): Long? {
+        if (library.staged.value != null) return null
         val reminded = StoredChoices.wrappedReminded(settings::storedLong)
         val zone = TimeZone.getDefault()
         val offset = zone.getOffset(System.currentTimeMillis()) / 1000

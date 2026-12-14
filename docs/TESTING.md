@@ -113,9 +113,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   zones, speed, bookmarks and signal-path sheets, settings, the party screens (`party-guest`, the
   reader learning `party`) and the `offline` and `errors` banners (the reader learning `failure` and
   `online`)
-- [S · 0.23.0] Android lab scenes: a debug build opens no scene, where iOS opens one from `-lab`
-  (`ios.md`'s *Lab scenes*); an intent extra read through `MobilePlayer.staged`, the native library
-  built with `resonate-mobile`'s `lab` feature, would let the emulator show a scene with no reinstall
 - [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
   installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
   changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);

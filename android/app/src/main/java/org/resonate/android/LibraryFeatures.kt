@@ -60,6 +60,7 @@ import org.resonate.android.nativecore.DownloadAccount
 import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.HistoryBroughtIn
 import org.resonate.android.nativecore.KeptHistory
+import org.resonate.android.nativecore.LabScene
 import org.resonate.android.nativecore.LibraryStatistics
 import org.resonate.android.nativecore.LyricFrame
 import org.resonate.android.nativecore.LyricNudge
@@ -406,6 +407,29 @@ class LibraryFeatures(private val context: Context, private val library: Library
             .distinctUntilChanged()
 
     fun routeInUse(): OutputRoute? = routes.routeNow()
+
+    fun initializeStaged(native: MobilePlayer, scene: LabScene) {
+        boundaryOpen = true
+        tellHowClosely()
+        online.value = scene.online
+        together.readParty(native)
+    }
+
+    fun resetForStage() {
+        trimMemory()
+        home.clear()
+        playlists.value = emptyList()
+        playlistRows.value = emptyList()
+        openPlaylist.value = null
+        lyrics.value = null
+        lyricFrame.value = null
+        statistics.value = null
+        wanted.value = emptyList()
+        folders.value = emptyList()
+        syncStatus.value = null
+        providerAccounts.value = null
+        refreshArtwork()
+    }
 
     fun initialize(native: MobilePlayer) {
         boundaryOpen = true
@@ -953,6 +977,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     fun carryOnInBackground() {
+        if (library.staged.value != null) return
         val config = syncConfig.value ?: return
         val status = syncStatus.value ?: return
         if (!wakesInBackground(config)) return
@@ -999,6 +1024,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         shown.value = visible
         tellHowClosely()
         library.wakePoll()
+        if (library.staged.value != null) return
         enrichment.foreground(visible)
         renderers.foreground(visible)
         updateSyncMulticast()
@@ -1449,6 +1475,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
 
     fun useDownloadsAndScan() {
+        if (library.staged.value != null) return
         scope.launch {
             useDownloads()
             library.scan(MusicDocuments.downloads)
@@ -1460,6 +1487,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
             settings.getStringSet("folders", emptySet()).orEmpty()
 
     fun refreshFolders() {
+        if (library.staged.value != null) return
         foldersReadAt = SystemClock.elapsedRealtime()
         scope.launch {
             val granted =
@@ -1563,6 +1591,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
 
     fun forgetMissing(afterScan: Boolean) {
+        if (library.staged.value != null) return
         val now = SystemClock.elapsedRealtime()
         if (!afterScan && now - missingChecked < MISSING_CHECKED_EVERY_MS) return
         if (
@@ -2096,13 +2125,14 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     fun tick(native: MobilePlayer, snapshot: Snapshot) {
-        enrichment.playing(snapshot.current?.id)
+        val staged = library.staged.value != null
+        if (!staged) enrichment.playing(snapshot.current?.id)
         if (snapshot.outputRate != 0u || lastDeviceRate != 0u || lastDeviceZone != snapshot.zone) {
             lastDeviceRate = snapshot.outputRate
             lastDeviceZone = snapshot.zone
             val device = native.outputDevice()
             actualOutput.value = device
-            routes.streamOn(device)
+            if (!staged) routes.streamOn(device)
         }
         zones.tick(native, snapshot)
         zones.listed.value.firstOrNull { it.shown }?.let { selectedOutput.value = it.device }

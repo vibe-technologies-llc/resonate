@@ -148,6 +148,10 @@ class Together(
         mutableParty.value = withContext(Dispatchers.IO) { library.holding { it.partyShown() } }
     }
 
+    fun readParty(native: MobilePlayer) {
+        mutableParty.value = native.partyShown()
+    }
+
     fun handOver(person: ByteArray) = work { native ->
         native.partyHandOver(person)
         mutableParty.value = native.partyShown()

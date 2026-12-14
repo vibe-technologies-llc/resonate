@@ -123,6 +123,7 @@ abstract class RustBuild : DefaultTask() {
     @get:Internal abstract val sdkDirectory: DirectoryProperty
     @get:Internal abstract val repository: DirectoryProperty
     @get:Input abstract val profile: Property<String>
+    @get:Input abstract val lab: Property<Boolean>
     @get:Input abstract val abis: ListProperty<String>
     @get:Inject abstract val execution: ExecOperations
 
@@ -142,8 +143,9 @@ abstract class RustBuild : DefaultTask() {
                     profile.get(),
                     "--output",
                     kotlinDirectory.get().asFile.parentFile.absolutePath,
-                    "--abis",
                 )
+            if (lab.get()) command.add("--lab")
+            command.add("--abis")
             command.addAll(requestedAbis)
             commandLine(command)
         }
@@ -158,6 +160,7 @@ androidComponents.onVariants { variant ->
             repository.set(rootProject.layout.projectDirectory.dir(".."))
             sdkDirectory.set(androidComponents.sdkComponents.sdkDirectory)
             profile.set(if (release) "release" else "debug")
+            lab.set(!release)
             abis.set(if (release) listOf("arm64-v8a") else debugAbis)
             inputs.files(
                 fileTree(repository.dir("crates")) {

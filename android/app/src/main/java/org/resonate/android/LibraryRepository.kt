@@ -2,6 +2,7 @@ package org.resonate.android
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.SystemClock
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
@@ -34,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.resonate.android.nativecore.Documents
+import org.resonate.android.nativecore.LabScene
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.OutputDevice
 import org.resonate.android.nativecore.OutputFormat
@@ -67,7 +70,8 @@ private data class PollSignature(
 )
 
 class ResonateApplication : Application() {
-    val library by lazy { LibraryRepository(this) }
+    val staging: Staging = labStaging()
+    val library by lazy { LibraryRepository(this, staging) }
     val current by lazy { CurrentActivity() }
     val welcoming by lazy {
         Welcoming(getSharedPreferences("library-features", MODE_PRIVATE)) {
@@ -81,6 +85,14 @@ class ResonateApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         welcoming
+    }
+
+    fun stageFrom(intent: Intent): Boolean {
+        val request = staging.asked(intent)
+        if (request !is StageRequest.Asked) return false
+        welcoming.hide()
+        library.stage(request)
+        return true
     }
 
     fun inBackgroundUnlessShown() {
@@ -128,7 +140,10 @@ data class Place(
 }
 
 @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
-class LibraryRepository(private val context: Context) {
+class LibraryRepository(
+    private val context: Context,
+    private val staging: Staging = object : Staging {},
+) {
     val words: Words = ResourceWords(context.resources)
     private val scope =
         CoroutineScope(
@@ -167,6 +182,9 @@ class LibraryRepository(private val context: Context) {
     private val mutableBoundRoutes = MutableStateFlow<List<OutputRoute>>(emptyList())
     private val mutableOutputSetups = MutableStateFlow(NO_SETUPS)
     private val mutableRoomWorn = MutableStateFlow<Boolean?>(null)
+    private val mutableStaged = MutableStateFlow<LabScene?>(null)
+    val staged: StateFlow<LabScene?> = mutableStaged.asStateFlow()
+    @Volatile private var stageRequest: StageRequest = StageRequest.Ordinary
     private val mutableFavourites = MutableSharedFlow<Favourited>(extraBufferCapacity = 64)
     val favourites: SharedFlow<Favourited> = mutableFavourites.asSharedFlow()
     val tracks = mutableTracks.asStateFlow()
@@ -312,9 +330,62 @@ class LibraryRepository(private val context: Context) {
     }
 
     fun languagesChanged(configuration: Configuration) {
-        if (!engine.isCompleted) return
+        if (!engine.isCompleted || mutableStaged.value != null) return
         scope.launch { SpokenLanguages.tell(configuration) }
     }
+
+    @Synchronized
+    fun stage(request: StageRequest) {
+        stageRequest = request
+        if (started) {
+            close()
+            start()
+        }
+    }
+
+    private fun clearForStage() {
+        failureText = null
+        mutableStatus.value = null
+        mutablePlace.value = null
+        mutableAllTracks.value = emptyList()
+        mutableTracks.value = emptyList()
+        mutableUnread.value = false
+        filter.value = null
+        search = ""
+        queueShown = QueueShown()
+        features.resetForStage()
+        trimPictureMemory()
+        trimThemeMemory()
+    }
+
+    private fun openOrdinaryPlayer(): MobilePlayer =
+        MobilePlayer(
+            context.filesDir.absolutePath,
+            object : Documents {
+                override fun openDocument(uri: String): Int =
+                    openedFiles.descriptor(uri) ?: openGranted(uri)
+
+                private fun openGranted(uri: String): Int {
+                    val document = Uri.parse(uri)
+                    return try {
+                        context.contentResolver.openFileDescriptor(document, "r")?.detachFd()
+                            ?: documentRefused()
+                    } catch (failure: Exception) {
+                        val answer =
+                            DocumentPresence.failure(failure) {
+                                MusicDocuments.presence(context, document)
+                            }
+                        when (answer) {
+                            OpenFailure.NotFound -> documentNotFound()
+                            OpenFailure.Refused -> {
+                                Log.w("Resonate", "Document grant could not be opened", failure)
+                                documentRefused()
+                            }
+                        }
+                    }
+                }
+            },
+        )
 
     @Synchronized
     fun start() {
@@ -328,46 +399,21 @@ class LibraryRepository(private val context: Context) {
             previous?.join()
             var opened: MobilePlayer? = null
             try {
+                val requested = stageRequest
+                if (requested is StageRequest.Asked || mutableStaged.value != null) clearForStage()
                 Logcat.install()
-                val native =
-                    MobilePlayer(
-                        context.filesDir.absolutePath,
-                        object : Documents {
-                            override fun openDocument(uri: String): Int =
-                                openedFiles.descriptor(uri) ?: openGranted(uri)
-
-                            private fun openGranted(uri: String): Int {
-                                val document = Uri.parse(uri)
-                                return try {
-                                    context.contentResolver
-                                        .openFileDescriptor(document, "r")
-                                        ?.detachFd() ?: documentRefused()
-                                } catch (failure: Exception) {
-                                    val answer =
-                                        DocumentPresence.failure(failure) {
-                                            MusicDocuments.presence(context, document)
-                                        }
-                                    when (answer) {
-                                        OpenFailure.NotFound -> documentNotFound()
-                                        OpenFailure.Refused -> {
-                                            Log.w(
-                                                "Resonate",
-                                                "Document grant could not be opened",
-                                                failure,
-                                            )
-                                            documentRefused()
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                    )
-                opened = native
                 SpokenLanguages.tell(context.resources.configuration)
+                val stagedOpened = staging.open(context, requested)
+                val scene = stagedOpened?.scene
+                val native = stagedOpened?.player ?: openOrdinaryPlayer()
+                opened = native
+                mutableStaged.value = scene
                 val store = preferencesStore()
-                native.rewriteDocumentsWith(DocumentRewrites(context))
-                native.writeSheetsBesideWith(SheetsBesideTree(context))
-                native.watchOutputMixer(BitPerfectMixer(context))
+                if (scene == null) {
+                    native.rewriteDocumentsWith(DocumentRewrites(context))
+                    native.writeSheetsBesideWith(SheetsBesideTree(context))
+                    native.watchOutputMixer(BitPerfectMixer(context))
+                }
                 mutableFollowsSongRate.value = store.followsSongRate()
                 native.setFollowSongRate(mutableFollowsSongRate.value)
                 mutableRoute.value = features.routeInUse()
@@ -377,7 +423,8 @@ class LibraryRepository(private val context: Context) {
                 mutablePreferences.value = worn.preferences
                 mutableOutputSetups.value = setupsOf(native, mutableRoute.value)
                 mutableRoomWorn.value = worn.roomCorrection
-                features.initialize(native)
+                if (scene != null) features.initializeStaged(native, scene)
+                else features.initialize(native)
                 native.watchPlayer(
                     object : PlayerWatch {
                         override fun moved() = wakePoll()
@@ -387,6 +434,7 @@ class LibraryRepository(private val context: Context) {
                 ready.complete(native)
                 try {
                     refresh()
+                    if (scene != null) features.refreshArtwork()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
@@ -513,7 +561,7 @@ class LibraryRepository(private val context: Context) {
                     saveOwed = false
                     shouldSave = true
                 }
-                if (shouldSave) {
+                if (shouldSave && mutableStaged.value == null) {
                     openEngine.holding(native) { it.save() }
                 }
                 failing = null
@@ -572,7 +620,10 @@ class LibraryRepository(private val context: Context) {
 
     @Synchronized
     private fun ended(job: Job?) {
-        if (playbackJob === job) started = false
+        if (playbackJob === job) {
+            started = false
+            mutableStaged.value = null
+        }
     }
 
     fun request(action: (MobilePlayer) -> Unit) {
@@ -587,6 +638,7 @@ class LibraryRepository(private val context: Context) {
     }
 
     fun saveNow() {
+        if (mutableStaged.value != null) return
         actions.trySend { native -> native.save() }
     }
 
@@ -774,6 +826,7 @@ class LibraryRepository(private val context: Context) {
     }
 
     fun scan(tree: Uri) {
+        if (mutableStaged.value != null) return
         val workers = documentScope ?: return
         features.refreshFolders()
         workers.launch { scanAccess.withLock { scanFolder(tree) } }
@@ -936,6 +989,7 @@ class LibraryRepository(private val context: Context) {
         }
 
     fun rescan() {
+        if (mutableStaged.value != null) return
         if (features.downloadsEnabled()) scan(MusicDocuments.downloads)
         context.contentResolver.persistedUriPermissions
             .filter { it.isReadPermission }

@@ -68,4 +68,9 @@ class Welcoming(private val storage: SharedPreferences, earlier: () -> EarlierIn
         returning = welcomedBefore
         mutableShown.value = true
     }
+
+    fun hide() {
+        returning = false
+        mutableShown.value = false
+    }
 }

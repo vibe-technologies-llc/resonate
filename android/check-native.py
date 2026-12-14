@@ -51,3 +51,4 @@ for abi in ("arm64-v8a", "x86_64"):
         "CARGO_PROFILE_DEV_DEBUG": "0",
     })
     subprocess.run(["cargo", "clippy", "--locked", "-p", "resonate-mobile", "--lib", "--target", triple, "--", "-D", "warnings"], cwd=repository, env=environment, check=True)
+    subprocess.run(["cargo", "clippy", "--locked", "-p", "resonate-mobile", "--lib", "--features", "lab", "--target", triple, "--", "-D", "warnings"], cwd=repository, env=environment, check=True)

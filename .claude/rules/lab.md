@@ -167,8 +167,13 @@ same data.
 - **iOS opens a scene from a launch argument**: a debug app passed `-lab <scene>` opens its player
   through `staged` over a folder of its temporary directory, and its own background work (scans of the
   listener's folders, sync, accounts) stays off for the scene; `ios/build-native.py --lab` builds the
-  library with the scenes and refuses a release (`ios.md`'s *Lab scenes*). Android has no such
-  launch yet.
+  library with the scenes and refuses a release (`ios.md`'s *Lab scenes*).
+- **Android opens a scene from an intent extra**: a debug app launched with `--es lab <scene>`
+  opens its player through `staged` over a fresh folder under `cacheDir`, switches scenes on a
+  second `am start` with no reinstall, speaks the scene's language and direction in the UI, and
+  keeps the listener's own background work off; Gradle passes `--lab` to `android/build-native.py`
+  for debug alone, and release refuses `--lab` and carries none of the lab classes or scenes
+  (`android.md`'s *Lab scenes*).
 - **A staged player is the real one**: `Launch` names an in-memory catalog and puts the scene's
   `Files` beside the granted documents under `content`, at `content://resonate.lab/<scene>/<key>`,
   each song indexed by `index_document` (the probe, tags, embedded art and lyrics), the engine over

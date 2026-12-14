@@ -8,10 +8,13 @@ import sys
 parser = argparse.ArgumentParser()
 parser.add_argument("--sdk", required=True, type=Path)
 parser.add_argument("--profile", choices=("debug", "release"), default="debug")
+parser.add_argument("--lab", action="store_true", help="build the lab's scenes into the library, so a debug app opened with the lab intent extra stages one (debug only)")
 parser.add_argument("--output", type=Path)
 parser.add_argument("--abis", nargs="+", choices=("arm64-v8a", "x86_64"), default=["arm64-v8a", "x86_64"])
 parser.add_argument("--free-space-floor", help="refuse to build with less free than this on the disk, as `cargo xtask sweep --floor` reads it (20G)")
 args = parser.parse_args()
+if args.lab and args.profile == "release":
+    parser.error("a lab build is a debug build: the scenes never ship in a release")
 repository = Path(__file__).resolve().parent.parent
 output = args.output or repository / "android/app/build/generated"
 target = repository / "android/.cargo-target"
@@ -60,6 +63,8 @@ for triple, abi in selected:
         "RUSTFLAGS": "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--no-undefined",
     })
     command = [cargo, "build", "--locked", "-p", "resonate-mobile", "--lib", "--target", triple]
+    if args.lab:
+        command += ["--features", "lab"]
     if args.profile == "release":
         native["CARGO_PROFILE_RELEASE_STRIP"] = "debuginfo"
         native["CARGO_PROFILE_RELEASE_PANIC"] = "unwind"

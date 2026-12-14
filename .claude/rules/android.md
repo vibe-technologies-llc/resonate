@@ -105,9 +105,10 @@ screen, and write the preferences only when the words or the artwork move, never
 play or a pause; a drawing that fails (a launcher refusing the views, a cover too big for memory, the
 cover decoded at most 512 px) is logged and never ends the process. No widget starts a second engine or decodes the original music file.
 
-Each APK variant owns its native build task. Release uses Cargo's release profile, including
-optimization and thin LTO, in a separate generated directory and packages ARM64 alone without
-emulator binaries; it never packages
+Each APK variant owns its native build task. Debug passes `--lab` to `build-native.py`, building
+`resonate-mobile` with its `lab` feature; release omits it (and `build-native.py --lab` refuses
+`--profile release`), uses Cargo's release profile, including optimization and thin LTO, in a
+separate generated directory and packages ARM64 alone without emulator binaries; it never packages
 the debug variant's native libraries. Native symbols remain until binding generation finishes;
 Android packaging strips the APK's libraries afterward. Release signing is supplied separately, with no signing
 key or password stored in the repository: the `release` signing config exists only where Gradle
@@ -124,7 +125,8 @@ The four absent `java.awt` types referenced by JNA's desktop-only helpers have e
 suppressions; no missing Android or native-boundary type is suppressed.
 Keeping only Java references is insufficient: renaming `Pointer.peer` makes JNA's `initIDs`
 fail at startup with `UnsatisfiedLinkError`, before the Rust player opens. Debug startup cannot
-verify these rules; CI checks the release APK's DEX for the kept names (`check-release.py`), and
+verify these rules; CI checks the release APK's DEX for the kept names and the absence of
+`org.resonate.android.lab`, and its native library for the absence of lab scenes (`check-release.py`), and
 release validation by hand cold-starts the signed release APK through native player initialization.
 
 The native boundary is `resonate-mobile`, shared with iOS (`mobile.md`). On Android the owned
@@ -2199,7 +2201,7 @@ both native ABIs and checks Kotlin and the manifest, and `:app:testDebugUnitTest
 JVM tests (`android/app/src/test`: queue edit arithmetic, queue read pacing, the loves sentence, the settings search, the search words, the lyric lines, the accents, the organising of a tree against a fake one, the welcome tour's first-launch decision and its steps) and the screenshot tests of
 `android/app/src/testDebug` (*Previews and screenshots*, below).
 `python3 android/check-native.py --sdk "$ANDROID_HOME"` checks ELF/APK alignment and runs
-clippy for both native targets. With an emulator or device connected,
+clippy for both native targets, with and without `resonate-mobile`'s `lab` feature. With an emulator or device connected,
 `android/gradlew -p android :app:connectedDebugAndroidTest` exercises native loading, document
 identity, decode, playback, seeking, resumption, sound-setting restoration, sleep timers,
 metadata/artwork/sidecar lyrics, analysis, filtering, duplicate playlist/queue rows, listening
@@ -2277,6 +2279,32 @@ deliberate change, run `android/gradlew -p android :app:testDebugUnitTest --test
 'org.resonate.android.lab.*' -Proborazzi.test.record=true -Proborazzi.test.verify=false`, look at
 the shots and commit them with the change. Robolectric's test JVM is capped at 2 GB
 (`testOptions.unitTests`).
+
+## Lab scenes
+
+- **A debug build opens a lab scene from an intent extra** (`lab.md`'s *The phones*):
+  `adb shell am start -n org.resonate.android/.MainActivity --es lab <scene>` (`LabLaunch.EXTRA`).
+  `Staging` (`Staging.kt`, `StageRequest`, `StagedPlayer`) is the seam in `main`, filled by
+  `LabStage` (`android/app/src/debug/java/org/resonate/android/lab/`) through `labStaging` in
+  `src/debug` and a no-op in `src/release`, so release carries none of the lab code or extra
+  handling.
+- **Switching scenes needs no reinstall.** `MainActivity` hands launch (`onCreate`, when
+  `savedInstanceState` is null, before `startService` and `setContent`) and `onNewIntent` intents
+  to `ResonateApplication.stageFrom`: an intent carrying the extra hides the welcome tour without
+  marking `welcomed` (`Welcoming.hide`) and calls `LibraryRepository.stage`, which restarts a
+  running player after `clearForStage` (evicting artwork and theme caches, resetting `HomeFeed.clear`
+  and `LibraryFeatures.resetForStage`) and opens `MobilePlayer.staged` over a fresh
+  `cacheDir/lab/<scene>` (`LabLaunch.freshFolder`). `LabStage.Present` wraps `ResonateApp` in the
+  scene's `language` and layout direction while staged.
+- **What cannot be staged opens the ordinary library and logs why** under `ResonateLab`: a blank or
+  non-string extra (`LabLaunch.Unnamed`), a native library built without scenes
+  (`LabLaunch.NoScenesBuilt`), an unknown scene name listing the offered ones (`LabLaunch.Unknown`)
+  or a staging failure (`LabLaunchTest`, `LabStageTest`).
+- **A staged library reaches nothing of the listener's**: `LibraryFeatures.initializeStaged` sets
+  `online` from `LabScene.online` and reads `Together.readParty` while leaving the native online
+  client off, accounts unread, and sync, scrobbling, enrichment, downloads, renderers, scans,
+  `forgetMissing`, `carryOnInBackground`, `saveNow` and `WrappedReminder` off. The app's own look
+  and playback preferences stay the device's.
 
 ## Together
 
