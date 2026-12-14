@@ -45,6 +45,10 @@ are in [ROADMAP.md](ROADMAP.md).
   and left a loud one as it was: `analysis.md`, *Loudness*); a read that costs less per window, not a
   better skip, is what is left of it, and parting its tiles across the crew would want each tile's meter
   primed by the samples before it without moving a read
+- [S] `BandGains::of` takes about 240 ms for a chain refused what came together (each node's
+  transient gain read through `transients_over`, an FFT a band and level), against about 45 ms
+  otherwise, measured on a loaded desktop: the phones' *Fit the preamp* calls it and was not timed
+  on a phone
 - [S] `excerpt` walks on one thread: its decode is the 14 to 20 ms of it (20 s of 16/44.1 stereo FLAC) and
   the mono mix is two multiply-adds a frame, so handing slabs to another thread, as `peak_through` and `print`
   do now (`analysis.md`), could hide only the mix; not built

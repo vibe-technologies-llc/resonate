@@ -179,19 +179,23 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [L] Sing-along cancels the centre of a stereo song, so a voice panned off the centre, a centred
   instrument and a mono or surround song are not reduced: a source separation model in place of the
   centre cancellation would take the voice alone, in any layout
-- [M] *Fit the preamp*'s solved bound still sits 2.67 dB over the decode on average over twenty-three
-  real songs under the bench's six curves (0.45 to 4.65; `RESONATE_BENCH_SONGS`), down from 3.55 by
-  keeping what came together at one instant (`eq.md`); that figure's own rectified limit is about
-  0.6 dB, and what keeps it from there is what makes it sound against a turned phase, so more
-  needs a joint figure that knows the groups' phases rather than their envelopes, each group's real
-  and imaginary parts apart, in a space too large for this few figures. A finer reading of the nodes
-  reaching above 10 kHz, whose tone shortfall costs at most 0.63 dB of the old bound, was not measured
-  again since the figures read those bands by envelope
-- [M] A song built as the exact inverse of a chain of all-passes, heard through that chain, passes
-  under *Fit the preamp*'s bound by 3.65 dB (`eq.md`), since each narrow node is priced at its steady
-  gain and only the whole signal's at its transient gain: a chain refused the figures could be priced
-  rigorously, but a dispersive correction then bounds 6 to 12 dB looser, so the price wants a test
-  that tells such a song from music
+- [M] *Fit the preamp*'s solved bound sits 3.29 dB over the decode on average over twenty-three
+  library songs under the bench's six curves (0.65 to 8.20; `RESONATE_BENCH_SONGS`): 2.64 for the
+  five curves that keep what came together, 6.58 for the turned phase, refused the figures since a
+  chirp through two narrow all-passes passed under them by 3 dB (`eq.md`). The five need a joint
+  figure that knows the groups' phases rather than their envelopes, each group's real and imaginary
+  parts apart; the turned phase needs figures that stay sound under a narrow all-pass (pricing them
+  at the groups' transient factors still let a sweep 0.97 dB under). A finer reading above 10 kHz is
+  now worth at most 0.20 dB
+- [M] *Fit the preamp*'s bound still passes under a song made of the signs of a chain's response, a
+  full-scale binary burst: by 2.60 dB through a linear-phase bass lift that keeps what came
+  together, 1.19 through eight all-passes of Q 1, 0.66 through four of Q 2 and through a dispersive
+  burst, 0.30 through two narrow all-passes beside a bell; that response clipped at three times full
+  scale passes under by 0.65 (`eq.md`). The node factors divide by the band's own L1, so they are a
+  measure, not a proof; dropping that division would charge every chain the 1 to 2 a band-limited
+  response carries whatever the curve
+- [M] *Fit the preamp*'s bound prices the response beyond the near window (the reverberant tail past
+  0.2 s) at its steady gain, and no adversarial song has been tried against it (`eq.md`)
 - [S · blocked: hardware] The phones' *Measure* (a sweep through an `AudioTrack` or an `AVAudioPlayerNode` of its
   own beside the engine, recorded by the microphone and fitted by `fit_recorded_sweep`; `eq.md`) is
   proved on the host against a known filter, and its Kotlin on the JVM, but not heard through a real
