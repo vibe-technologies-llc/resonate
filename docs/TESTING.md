@@ -128,12 +128,13 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   a day of phone iteration leaves every folder under its budget, what one real fuzz build and one lab
   release leave, and whether the sweep's own wake at a session start stays cheap on a busy disk (3 to
   35 s measured), is unseen
-- [L · 0.23.0] Desktop `ui-lab`, a binary beside `dsp-lab`: one view or pane opened on a scene
-  (`lab.md`; `resonate-ui`'s `stage` under its `lab` feature), with
-  live switches for theme, language, region, text size and palette, reopening the last scene after a
-  rebuild; `ui-lab shoot <scene> --out FILE` renders in a hosted `kwin_wayland --virtual` (the
-  `drive-a-drag` recipe), so a screen is seen and compared without the live session, and a skill
-  says how. It reaches a state faster, not a build: relinking `resonate-ui` stays the floor
+- [S · 0.23.0] `cargo xtask lint` and `test` leave out the UI lab: its two lines (`clippy -p
+  resonate-ui-lab --features window --all-targets`, `nextest run -p resonate-ui-lab --features
+  window`) run in CI's `clippy` and `workspace` jobs but not in `check`, and `--changed` does not
+  select them when `crates/resonate-ui-lab` or `resonate-ui` changes
+- [M · 0.23.0] No visual regression check: `ui-lab shoot` renders a scene the same to the byte from run
+  to run, but no committed reference PNGs are compared, so a change to a screen is seen only by
+  looking
 - [L · 0.23.0] Android previews and screenshot tests: a `@Preview` per screen for Android Studio and
   Roborazzi on Robolectric rendering each scene to a PNG on the JVM with no emulator, references
   kept and diffed under `:app:testDebugUnitTest`. A JVM test cannot load the native library, so each
