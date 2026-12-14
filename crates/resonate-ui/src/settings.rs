@@ -14,10 +14,10 @@ use crossbeam_channel::Sender;
 use futures_channel::oneshot;
 use gpui::{Pixels, Size, px, size};
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, ConfigKey, Frames, HeadYaw, Icon, Pictured, PlaylistId, Presence,
-    RemoteTrust, ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation, Spectral, SpectrumBands,
-    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize,
-    Theme, Trim, Volume,
+    Accent, AppId, ArtistsDrawn, ChannelFold, ConfigKey, Frames, HeadYaw, Icon, Pictured,
+    PlaylistId, Presence, RemoteTrust, ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation,
+    Spectral, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch,
+    SyncedSongs, TextSize, Theme, Trim, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learning, Learnt, NodeName, NoiseShaping, Plays,
@@ -180,6 +180,7 @@ pub enum Setting {
     TruePeak(bool),
     Restoration(Restoration),
     Crossfeed(Crossfeed),
+    ChannelFold(ChannelFold),
     Dither(DitherKind),
     NoiseShaping(NoiseShaping),
     ReplayGain(ReplayGainMode),
@@ -330,6 +331,7 @@ impl Setting {
             Self::TruePeak(_) => ConfigKey::TruePeak,
             Self::Restoration(_) => ConfigKey::RestoreLossy,
             Self::Crossfeed(_) => ConfigKey::Crossfeed,
+            Self::ChannelFold(_) => ConfigKey::Channels,
             Self::Dither(_) => ConfigKey::Dither,
             Self::NoiseShaping(_) => ConfigKey::NoiseShaping,
             Self::ReplayGain(_) => ConfigKey::ReplayGain,

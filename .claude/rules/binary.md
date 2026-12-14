@@ -562,6 +562,9 @@ subject.
   as `ConfigValue`; `speed-pitch`: `kept` or `tape`. The first zone's (`settings::is_the_zones_own`),
   written by the window's speed control only while it steers the first zone; a party or a DoP
   stream plays at 1× whatever they say (`audio.md`).
+- `channels`: `source` (the default, and what a file without the key plays), `stereo` or `mono`,
+  `resonate_core::ChannelFold` (`audio.md`'s *Channel layout*); one of `SETUP_KEYS`, so a setup
+  holds its own. The Output category offers it beside the sample rate (`Group::Channels`).
 - `sing-along`: a boolean, false by default, valued rather than a switch since no settings group
   shows it: the first zone's, written by the lyrics pane's switch only while it steers the first
   zone (`audio.md`'s *A zone sings along*). `explain` names the stage and its crossover where the

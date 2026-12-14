@@ -143,6 +143,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::Device => worn.sink != built.sink,
         Group::DeviceVolume => worn.device_volume != built.device_volume,
         Group::SampleRate => worn.prefer_bit_perfect != built.prefer_bit_perfect,
+        Group::Channels => worn.channel_fold != built.channel_fold,
         Group::GraphRate => worn.force_graph_rate != built.force_graph_rate,
         Group::Buffer => worn.buffer != built.buffer,
         Group::Dop => worn.dop != built.dop || worn.dsd_like_pcm != built.dsd_like_pcm,
@@ -269,6 +270,7 @@ pub(crate) fn puts_back(group: Group) -> Vec<Command> {
         Group::Device => vec![Command::SetSink(built.sink)],
         Group::DeviceVolume => vec![Command::SetDeviceVolume(built.device_volume)],
         Group::SampleRate => vec![Command::SetBitPerfect(built.prefer_bit_perfect)],
+        Group::Channels => vec![Command::SetChannelFold(built.channel_fold)],
         Group::GraphRate => vec![Command::SetForceGraphRate(built.force_graph_rate)],
         Group::Buffer => vec![Command::SetBuffer(built.buffer)],
         Group::Dop => vec![
@@ -369,6 +371,7 @@ mod tests {
                 Group::Device
                     | Group::DeviceVolume
                     | Group::SampleRate
+                    | Group::Channels
                     | Group::GraphRate
                     | Group::Buffer
                     | Group::Dop

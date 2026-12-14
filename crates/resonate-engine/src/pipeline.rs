@@ -3,8 +3,8 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use resonate_audio::{NodeName, SinkInfo};
 use resonate_codec::{Codec, Delivery, DsdRate, MediaInfo, Packing, ReplayGain};
 use resonate_core::{
-    AppliedGain, BitDepth, ChannelLayout, Decibels, Frames, Gain, PlaybackSpeed, SampleFormat,
-    SampleRate, Silence, Speed, SpeedPitch, StreamSpec, Trim, Volume,
+    AppliedGain, BitDepth, ChannelFold, ChannelLayout, Decibels, Frames, Gain, PlaybackSpeed,
+    SampleFormat, SampleRate, Silence, Speed, SpeedPitch, StreamSpec, Trim, Volume,
     eq::{Frequency, Profile},
 };
 use resonate_dsp::{
@@ -76,6 +76,7 @@ pub struct EngineConfig {
     pub equaliser: Arc<Equalisation>,
     pub convolution: Option<Arc<Impulse>>,
     pub crossfeed: Crossfeed,
+    pub channel_fold: ChannelFold,
     pub skip_under_repeat: SkipUnderRepeat,
     pub previous_restarts: PreviousRestarts,
     pub smart_shuffle: SmartShuffle,
@@ -177,6 +178,7 @@ impl Default for EngineConfig {
             equaliser: Arc::new(Equalisation::default()),
             convolution: None,
             crossfeed: Crossfeed::Off,
+            channel_fold: ChannelFold::Source,
             skip_under_repeat: SkipUnderRepeat::default(),
             previous_restarts: PreviousRestarts::default(),
             smart_shuffle: SmartShuffle::default(),
@@ -271,13 +273,49 @@ impl Paced {
     }
 }
 
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub struct Remixing {
+    pub from: ChannelLayout,
+    pub folded: Option<ChannelLayout>,
+    pub to: ChannelLayout,
+}
+
+impl Remixing {
+    pub const fn direct(from: ChannelLayout, to: ChannelLayout) -> Self {
+        Self {
+            from,
+            folded: None,
+            to,
+        }
+    }
+
+    fn planned(source: ChannelLayout, stream: ChannelLayout, fold: ChannelFold) -> Option<Self> {
+        match fold.folds(source) {
+            Some(folded) if folded != stream => Some(Self {
+                from: source,
+                folded: Some(folded),
+                to: stream,
+            }),
+            Some(_) => Some(Self::direct(source, stream)),
+            None => (stream.count() != source.count()).then_some(Self::direct(source, stream)),
+        }
+    }
+
+    pub fn stage(self) -> Remix {
+        match self.folded {
+            Some(folded) => Remix::through(self.from, folded, self.to),
+            None => Remix::new(self.from, self.to),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct OutputPlan {
     pub stream: StreamSpec,
     pub speed: Option<Paced>,
     pub mode: OutputMode,
     pub packing: Packing,
-    pub remix: Option<(ChannelLayout, ChannelLayout)>,
+    pub remix: Option<Remixing>,
     pub restoration: Option<RestoreConfig>,
     pub sing_along: bool,
     pub resample: Option<(SampleRate, SampleRate)>,
@@ -499,8 +537,8 @@ impl OutputPlan {
         config: &EngineConfig,
         block: usize,
     ) -> Result<ChainBuilder> {
-        if let Some((from, to)) = self.remix {
-            builder = builder.push(Box::new(Remix::new(from, to)));
+        if let Some(remixing) = self.remix {
+            builder = builder.push(Box::new(remixing.stage()));
         }
         if let Some(paced) = self.speed.filter(|paced| paced.pitch == SpeedPitch::Kept) {
             builder = builder.push(Box::new(Stretch::new(paced.from)));
@@ -578,15 +616,18 @@ pub fn plan_output(
     }
 
     let decoded = source;
-    let source = source.spec;
+    let asked = StreamSpec {
+        channels: config.channel_fold.asked_of(source.spec.channels),
+        ..source.spec
+    };
     let target = if config.prefer_bit_perfect {
-        sink.best_spec_for(source)
+        sink.best_spec_for(asked)
     } else {
         sink.current_rate
-            .and_then(|rate| sink.best_spec_on(source, rate))
-            .or_else(|| sink.best_spec_for(source))
+            .and_then(|rate| sink.best_spec_on(asked, rate))
+            .or_else(|| sink.best_spec_for(asked))
     }
-    .unwrap_or(source);
+    .unwrap_or(asked);
 
     let attenuator = Attenuator::of(config, sink);
     plan_for(decoded, sink, target, config, replay_gain, attenuator)
@@ -612,6 +653,7 @@ fn dop_survives(
     replay_gain: AppliedGain,
 ) -> bool {
     config.dop
+        && config.channel_fold.folds(source.channels).is_none()
         && sink.supports(source)
         && gain_config(config, Attenuator::of(config, sink), replay_gain).is_none()
         && eq_config(config, sink, source.rate).is_none()
@@ -665,8 +707,7 @@ pub fn plan_for(
     let resampled_from = speed.map_or(source.rate, Paced::resampled_from);
 
     let resample = (stream.rate != resampled_from).then_some((resampled_from, stream.rate));
-    let remix = (stream.channel_count() != source.channel_count())
-        .then_some((source.channels, stream.channels));
+    let remix = Remixing::planned(source.channels, stream.channels, config.channel_fold);
     let equalisation = eq_config(config, sink, stream.rate);
     let convolution = config.convolution.clone();
     let crossfeed = crossfeed_config(config, stream);
@@ -1824,7 +1865,7 @@ mod tests {
         assert_eq!(plan.stream, target);
         assert_eq!(
             plan.remix,
-            Some((ChannelLayout::Stereo, ChannelLayout::Mono))
+            Some(Remixing::direct(ChannelLayout::Stereo, ChannelLayout::Mono))
         );
         assert_eq!(plan.mode, OutputMode::Converted);
     }
@@ -1877,7 +1918,10 @@ mod tests {
         assert_eq!(plan.stream.channels, ChannelLayout::Stereo);
         assert_eq!(
             plan.remix,
-            Some((ChannelLayout::Surround51, ChannelLayout::Stereo))
+            Some(Remixing::direct(
+                ChannelLayout::Surround51,
+                ChannelLayout::Stereo
+            ))
         );
         assert_eq!(plan.mode, OutputMode::Converted);
         assert!(!plan.is_transparent());
@@ -1946,7 +1990,10 @@ mod tests {
 
         assert_eq!(
             plan.remix,
-            Some((ChannelLayout::Surround51, ChannelLayout::Stereo))
+            Some(Remixing::direct(
+                ChannelLayout::Surround51,
+                ChannelLayout::Stereo
+            ))
         );
         assert_eq!(
             plan.resample,
@@ -1971,6 +2018,154 @@ mod tests {
         }
 
         assert!(frames_out > 0);
+    }
+
+    fn folding(fold: ChannelFold) -> EngineConfig {
+        EngineConfig {
+            channel_fold: fold,
+            ..EngineConfig::default()
+        }
+    }
+
+    fn surround() -> StreamSpec {
+        StreamSpec::new(
+            SampleRate::HZ_48000,
+            ChannelLayout::Surround51,
+            SampleFormat::S32,
+        )
+    }
+
+    #[test]
+    fn a_stereo_fold_asks_a_surround_sink_for_its_stereo_and_the_source_layout_does_not() {
+        let sink = taking(
+            &[SampleRate::HZ_48000],
+            &[SampleFormat::S32],
+            &[ChannelLayout::Stereo, ChannelLayout::Surround51],
+        );
+
+        let standard = plan(surround(), &sink, &EngineConfig::default());
+        let folded = plan(surround(), &sink, &folding(ChannelFold::Stereo));
+        let mono = plan(surround(), &sink, &folding(ChannelFold::Mono));
+
+        assert_eq!(
+            standard,
+            plan(surround(), &sink, &folding(ChannelFold::Source))
+        );
+        assert_eq!(standard.stream.channels, ChannelLayout::Surround51);
+        assert!(standard.remix.is_none());
+        assert_eq!(folded.stream.channels, ChannelLayout::Stereo);
+        assert_eq!(
+            folded.remix,
+            Some(Remixing::direct(
+                ChannelLayout::Surround51,
+                ChannelLayout::Stereo
+            ))
+        );
+        assert_eq!(folded.mode, OutputMode::Converted);
+        assert_eq!(mono.stream.channels, ChannelLayout::Stereo);
+        assert_eq!(
+            mono.remix,
+            Some(Remixing {
+                from: ChannelLayout::Surround51,
+                folded: Some(ChannelLayout::Mono),
+                to: ChannelLayout::Stereo,
+            })
+        );
+    }
+
+    #[test]
+    fn a_stereo_fold_on_a_sink_offering_only_surround_plays_the_pair_into_its_fronts() {
+        let sink = taking(
+            &[SampleRate::HZ_48000],
+            &[SampleFormat::S32],
+            &[ChannelLayout::Surround51],
+        );
+        let config = EngineConfig {
+            dither: DitherKind::None,
+            ..folding(ChannelFold::Stereo)
+        };
+
+        let plan = plan(surround(), &sink, &config);
+
+        assert!(sink.supports(plan.stream));
+        assert_eq!(plan.stream.channels, ChannelLayout::Surround51);
+        assert_eq!(
+            plan.remix,
+            Some(Remixing {
+                from: ChannelLayout::Surround51,
+                folded: Some(ChannelLayout::Stereo),
+                to: ChannelLayout::Surround51,
+            })
+        );
+
+        let mut chain = plan
+            .build_chain(surround(), &config, BLOCK)
+            .expect("a folding chain builds");
+        let fed: Vec<f64> = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].repeat(BLOCK);
+        let mut produced = vec![0.0; chain.max_output_frames() * 6];
+
+        let mut heard = 0;
+
+        for _ in 0..8 {
+            let count = chain.process(&fed, &mut produced);
+
+            for frame in produced.chunks(6).take(count.frames_out) {
+                assert!(
+                    frame.iter().skip(2).all(|rest| *rest == 0.0),
+                    "a channel past the pair was fed: {frame:?}"
+                );
+
+                heard += usize::from(frame.iter().take(2).all(|front| *front > 0.0));
+            }
+        }
+
+        assert!(heard > 0, "the pair never sounded");
+    }
+
+    #[test]
+    fn a_fold_leaves_a_source_no_wider_than_it_untouched() {
+        let sink = taking(
+            &[SampleRate::HZ_48000],
+            &[SampleFormat::S32],
+            &[ChannelLayout::Stereo, ChannelLayout::Surround51],
+        );
+        let stereo = spec(SampleRate::HZ_48000, SampleFormat::S32);
+
+        let folded = plan(stereo, &sink, &folding(ChannelFold::Stereo));
+
+        assert_eq!(folded.mode, OutputMode::BitPerfect);
+        assert!(folded.remix.is_none());
+    }
+
+    #[test]
+    fn a_folding_plan_names_only_a_spec_the_sink_advertised() {
+        let sinks = [
+            vec![ChannelLayout::Surround51],
+            vec![ChannelLayout::Surround71, ChannelLayout::Quad],
+            vec![ChannelLayout::Mono],
+            vec![ChannelLayout::Stereo, ChannelLayout::Surround51],
+        ];
+
+        for channels in sinks {
+            let sink = taking(
+                &[SampleRate::HZ_44100, SampleRate::HZ_48000],
+                &[SampleFormat::S16, SampleFormat::S32],
+                &channels,
+            );
+            for fold in ChannelFold::ALL {
+                for source in [ChannelLayout::Stereo, ChannelLayout::Surround71] {
+                    let source = StreamSpec::new(SampleRate::HZ_44100, source, SampleFormat::S24);
+
+                    let plan = plan(source, &sink, &folding(fold));
+
+                    assert!(
+                        sink.supports(plan.stream),
+                        "{fold:?} planned {source} onto {stream}, which the sink never advertised",
+                        stream = plan.stream
+                    );
+                }
+            }
+        }
     }
 
     #[test]

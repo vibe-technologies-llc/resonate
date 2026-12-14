@@ -22,9 +22,9 @@ use resonate_codec::{
     Arriving, Error as CodecError, Placement as SpeakerPlacement, Result as CodecResult,
 };
 use resonate_core::{
-    ChannelLayout, Decibels, FrameSpan, Frames, Gain, MeasuredGain, MediaLocation, PlaybackSpeed,
-    Ratio, SampleFormat, SampleRate, Span, Speed, StreamSpec, TrackHints, TrackId, Volume,
-    abx::Arm,
+    ChannelFold, ChannelLayout, Decibels, FrameSpan, Frames, Gain, MeasuredGain, MediaLocation,
+    PlaybackSpeed, Ratio, SampleFormat, SampleRate, Span, Speed, StreamSpec, TrackHints, TrackId,
+    Volume, abx::Arm,
 };
 use resonate_engine::{
     AudioSource, Audition, Backend, Band, BandGain, BandKind, Caught, Cause, Command, Contest,
@@ -1444,6 +1444,72 @@ fn a_surround_sink_is_handed_every_channel_the_file_carries() -> Result<()> {
     assert_eq!(
         graph.played, source.stream,
         "a sink that takes 5.1 was handed something else"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back() -> Result<()> {
+    const SURROUND: u16 = 6;
+
+    let tree = Tree::new();
+    let source = pcm_of(16, SURROUND, FRAMES * 4);
+
+    let path = tree.write("surround.wav", &source.file);
+
+    let (player, graph) = player(vec![surround(
+        &[SampleRate::HZ_44100],
+        &[SampleFormat::S16],
+    )])?;
+    let block = BLOCK_FRAMES * usize::from(SURROUND) * 2;
+    let asked_last = |graph: &Graph| graph.requests.last().map(|request| request.spec.channels);
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| asked_last(graph) == Some(ChannelLayout::Surround51),
+        "the surround stream to open",
+    );
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Stereo))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| asked_last(graph) == Some(ChannelLayout::Stereo),
+        "the stream to fold to stereo",
+    );
+
+    assert_eq!(player.output_settings().channel_fold, ChannelFold::Stereo);
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Source))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| asked_last(graph) == Some(ChannelLayout::Surround51),
+        "the stream to carry every channel again",
+    );
+
+    let graph = graph.lock();
+
+    assert_eq!(
+        graph
+            .requests
+            .iter()
+            .map(|request| request.spec.channels)
+            .collect::<Vec<_>>(),
+        [
+            ChannelLayout::Surround51,
+            ChannelLayout::Stereo,
+            ChannelLayout::Surround51
+        ]
     );
     Ok(())
 }
@@ -6758,6 +6824,7 @@ fn choosing_the_bound_device_or_a_setting_the_plan_does_not_read_leaves_the_stre
     answered(&player, Command::SetRestoration(Restoration::Extend))?;
     answered(&player, Command::SetNoiseShaping(NoiseShaping::Lipshitz))?;
     answered(&player, Command::SetConvolution(None))?;
+    answered(&player, Command::SetChannelFold(ChannelFold::Stereo))?;
     thread::sleep(A_SHORT_DOZE);
 
     assert_eq!(

@@ -69,6 +69,7 @@ fn setup_table(setup: &Setup<Binding>) -> Table {
             processing.restoration.as_str().into(),
         ),
         (ConfigKey::Crossfeed, processing.crossfeed.as_str().into()),
+        (ConfigKey::Channels, processing.channel_fold.as_str().into()),
         (
             ConfigKey::ReplayGain,
             replay_gain_text(processing.replay_gain).into(),
@@ -101,7 +102,7 @@ fn setup_table(setup: &Setup<Binding>) -> Table {
 mod tests {
     use std::{env, fs, path::PathBuf, process};
 
-    use resonate_core::{SetupName, SpeakerAngle, Speakers, Trim};
+    use resonate_core::{ChannelFold, SetupName, SpeakerAngle, Speakers, Trim};
     use resonate_engine::{
         Crossfeed, DitherKind, Levelling, Processing, Quality, ReplayGainMode, Room,
     };
@@ -155,6 +156,7 @@ mod tests {
         let headphones = Setup {
             processing: Processing {
                 crossfeed: Crossfeed::Moderate,
+                channel_fold: ChannelFold::Stereo,
                 ..Processing::default()
             },
             equaliser: Some(Binding::Own),
@@ -177,6 +179,12 @@ mod tests {
         let held = resolved.of(&sink).expect("the device's setups");
 
         assert_eq!(held, &setups);
+        assert_eq!(
+            held.named()
+                .map(|(_, setup)| setup.processing.channel_fold)
+                .collect::<Vec<_>>(),
+            [ChannelFold::Stereo, ChannelFold::Source]
+        );
         assert_eq!(
             resolved.chosen_for(&sink).map(|(name, _)| name),
             Some(&named("Speakers"))
@@ -221,6 +229,15 @@ mod tests {
         assert_eq!(in_force, config.equaliser_for);
         assert_eq!(config.quality, Some(Quality::VeryHigh));
         assert_eq!(config.crossfeed, Some(Crossfeed::Light));
+        assert_eq!(config.channel_fold, None);
+        assert_eq!(
+            crate::engine_settings::standard_engine_config(
+                &crate::fixtures::parsed(&["resonate", "sinks"]),
+                &config
+            )
+            .channel_fold,
+            ChannelFold::Source
+        );
     }
 
     #[test]
@@ -237,7 +254,7 @@ mod tests {
              chosen = \"Speakers\"\n\n\
              [output-setups.\"alsa_output.usb-Topping_E30-00.analog-stereo\".setups.Speakers]\n\
              crossfeed = \"off\"\nquality = \"not a quality\"\nequaliser-profile = \"\"\n\
-             volume = 0.5\n",
+             channels = \"stereo\"\nvolume = 0.5\n",
         )
         .expect("a hand-written file");
 
@@ -255,6 +272,8 @@ mod tests {
         let in_force = config.bindings_in_force().expect("bindings");
 
         assert_eq!(chosen.processing.crossfeed, Crossfeed::Off);
+        assert_eq!(chosen.processing.channel_fold, ChannelFold::Stereo);
+        assert_eq!(config.channel_fold, None);
         assert_eq!(chosen.processing.quality, Quality::default());
         assert_eq!(chosen.equaliser, None);
         assert_eq!(chosen.room.response, Some(PathBuf::from("/music/room.wav")));

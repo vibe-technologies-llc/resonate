@@ -1,6 +1,8 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
-use resonate_core::{ConfigKey, HeadYaw, SpeakerAngle, SpeakerElevation, Speakers, Trim};
+use resonate_core::{
+    ChannelFold, ConfigKey, HeadYaw, SpeakerAngle, SpeakerElevation, Speakers, Trim,
+};
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Levelling, NodeName, NoiseShaping, OutputSetups,
     Processing, Quality, ReplayGainMode, Restoration, Room, Setup, Setups,
@@ -9,7 +11,7 @@ use resonate_eq::Binding;
 
 use super::{Bindings, Config};
 
-pub const SETUP_KEYS: [ConfigKey; 14] = [
+pub const SETUP_KEYS: [ConfigKey; 15] = [
     ConfigKey::EqualiserProfile,
     ConfigKey::Quality,
     ConfigKey::FilterPhase,
@@ -17,6 +19,7 @@ pub const SETUP_KEYS: [ConfigKey; 14] = [
     ConfigKey::NoiseShaping,
     ConfigKey::RestoreLossy,
     ConfigKey::Crossfeed,
+    ConfigKey::Channels,
     ConfigKey::ReplayGain,
     ConfigKey::ReplayGainPreAmp,
     ConfigKey::ReplayGainUntagged,
@@ -39,6 +42,7 @@ pub struct SetupSaid {
     pub noise_shaping: Option<NoiseShaping>,
     pub restoration: Option<Restoration>,
     pub crossfeed: Option<Crossfeed>,
+    pub channel_fold: Option<ChannelFold>,
     pub replay_gain: Option<ReplayGainMode>,
     pub pre_amp: Option<Trim>,
     pub untagged: Option<Trim>,
@@ -64,6 +68,7 @@ impl SetupSaid {
             ConfigKey::NoiseShaping => self.noise_shaping = said.noise_shaping,
             ConfigKey::RestoreLossy => self.restoration = said.restoration,
             ConfigKey::Crossfeed => self.crossfeed = said.crossfeed,
+            ConfigKey::Channels => self.channel_fold = said.channel_fold,
             ConfigKey::ReplayGain => self.replay_gain = said.replay_gain,
             ConfigKey::ReplayGainPreAmp => self.pre_amp = said.pre_amp,
             ConfigKey::ReplayGainUntagged => self.untagged = said.untagged,
@@ -87,6 +92,7 @@ impl SetupSaid {
                 noise_shaping: self.noise_shaping.unwrap_or(processing.noise_shaping),
                 restoration: self.restoration.unwrap_or(processing.restoration),
                 crossfeed: self.crossfeed.unwrap_or(processing.crossfeed),
+                channel_fold: self.channel_fold.unwrap_or(processing.channel_fold),
                 replay_gain: self.replay_gain.unwrap_or(processing.replay_gain),
                 levelling: Levelling {
                     pre_amp: self.pre_amp.unwrap_or(processing.levelling.pre_amp),

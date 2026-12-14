@@ -137,6 +137,7 @@ pub(crate) fn standard_engine_config(cli: &Cli, config: &Config) -> EngineConfig
         true_peak: config.true_peak.unwrap_or(defaults.true_peak),
         restoration: config.restoration.unwrap_or(defaults.restoration),
         crossfeed: config.crossfeed.unwrap_or(defaults.crossfeed),
+        channel_fold: config.channel_fold.unwrap_or(defaults.channel_fold),
         force_graph_rate: config.force_graph_rate.unwrap_or(defaults.force_graph_rate),
         bluetooth: BluetoothWake {
             on: config.bluetooth_wake.unwrap_or(defaults.bluetooth.on),

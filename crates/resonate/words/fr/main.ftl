@@ -173,6 +173,7 @@ explain-sink = sortie : { $description } ({ $name })
 explain-output = flux : { $stream } [{ $mode }]
 explain-words = échantillons : proposés en { $offered } ; le périphérique indique { $named }
 explain-remix = remix : { $from } -> { $to }
+explain-remix-folded = remix : { $from } -> { $folded } -> { $to }
 explain-resample = rééchantillonnage : { $from } -> { $to } [{ $quality }, phase { $phase }]
 explain-eq =
     eq : { $bands ->

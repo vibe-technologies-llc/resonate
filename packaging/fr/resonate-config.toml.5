@@ -56,6 +56,15 @@ passe-bas de l’autre canal. Le rendu au casque se rapproche de celui des encei
 particulier pour les sons placés d’un seul côté. Le niveau est ajusté pour limiter l’écrêtage.
 Valable en stéréo. Par défaut : off.
 .TP
+.B channels
+Chaîne : source, stereo ou mono. Les canaux demandés à la sortie. source joue la disposition du
+fichier autant que la sortie l’accepte ; stereo réduit à une paire une source de plus de deux
+canaux, et mono réduit à un seul canal une source de deux canaux ou plus, par la matrice qu’aurait
+utilisée une sortie de disposition plus étroite. Une sortie qui n’offre rien d’aussi étroit reçoit
+le mélange à sa place (une paire dans ses canaux avant gauche et droit, le mono entre les deux), ses
+autres canaux restant silencieux. Une source qui n’est pas plus large que le mélange est jouée telle
+quelle. Par défaut : source.
+.TP
 .B dither
 Chaîne : none, rectangular ou triangular. Dither appliqué lorsque la résolution de la sortie
 doit être réduite. Par défaut : triangular.
@@ -182,7 +191,7 @@ Table associant la valeur node.name d’une sortie aux réglages nommés gardés
 nom du réglage en vigueur (absent pour le réglage standard, celui des clés ci\-dessus), et setups,
 une table des réglages par nom. Chaque réglage contient equaliser\-profile (un nom de profil, true
 pour la propre courbe de la sortie, ou vide pour la courbe des autres sorties), quality,
-filter\-phase, dither, noise\-shaping, restore\-lossy, crossfeed, replay\-gain,
+filter\-phase, dither, noise\-shaping, restore\-lossy, crossfeed, channels, replay\-gain,
 replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (vide pour aucune), speaker\-angle,
 speaker\-elevation et head\-yaw, écrits comme les clés de même nom ; une valeur absente est celle
 du réglage standard, et une valeur illisible est ignorée avec un avertissement. Par défaut : table

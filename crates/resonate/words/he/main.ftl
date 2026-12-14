@@ -177,6 +177,7 @@ explain-sink = התקן: { $description } ({ $name })
 explain-output = פלט: { $stream } [{ $mode }]
 explain-words = מילות דגימה: הוצעו בגודל { $offered }; ההתקן מציין { $named }
 explain-remix = מיקס ערוצים: { $from } -> { $to }
+explain-remix-folded = מיקס ערוצים: { $from } -> { $folded } -> { $to }
 explain-resample = דגימה מחדש: { $from } -> { $to } [{ $quality }, פאזה { $phase }]
 explain-eq = אקולייזר: { $bands ->
     [one] פס אחד

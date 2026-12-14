@@ -7,9 +7,10 @@ use std::{
 
 use resonate_cast::Given;
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, Presence, RemoteTrust, ScrollbarMode,
-    Shown, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands, SpectrumFalls, SpectrumFloor,
-    SpectrumTilt, Speed, SpeedPitch, Switch, Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
+    Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
+    ScrollbarMode, Shown, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands, SpectrumFalls,
+    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, Switches, SyncedSongs, TextSize, Theme,
+    Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
 use resonate_core::{Appearance, Following};
@@ -64,6 +65,7 @@ pub struct Config {
     pub true_peak: Option<bool>,
     pub restoration: Option<Restoration>,
     pub crossfeed: Option<Crossfeed>,
+    pub channel_fold: Option<ChannelFold>,
     pub dither: Option<DitherKind>,
     pub noise_shaping: Option<NoiseShaping>,
     pub replay_gain: Option<ReplayGainMode>,
@@ -213,6 +215,7 @@ impl fmt::Debug for Config {
             true_peak,
             restoration,
             crossfeed,
+            channel_fold,
             dither,
             noise_shaping,
             replay_gain,
@@ -341,6 +344,7 @@ impl fmt::Debug for Config {
             .field("true_peak", true_peak)
             .field("restoration", restoration)
             .field("crossfeed", crossfeed)
+            .field("channel_fold", channel_fold)
             .field("dither", dither)
             .field("noise_shaping", noise_shaping)
             .field("replay_gain", replay_gain)

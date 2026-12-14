@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use resonate_audio::{NodeName, SinkInfo};
-use resonate_core::{SetupName, Setups, Speakers};
+use resonate_core::{ChannelFold, SetupName, Setups, Speakers};
 use resonate_dsp::{
     Crossfeed, DitherKind, FilterPhase, NoiseShaping, Quality, ReplayGainMode, Restoration,
 };
@@ -16,6 +16,7 @@ pub struct Processing {
     pub noise_shaping: NoiseShaping,
     pub restoration: Restoration,
     pub crossfeed: Crossfeed,
+    pub channel_fold: ChannelFold,
     pub replay_gain: ReplayGainMode,
     pub levelling: Levelling,
 }
@@ -29,6 +30,7 @@ impl Processing {
             noise_shaping: config.noise_shaping,
             restoration: config.restoration,
             crossfeed: config.crossfeed,
+            channel_fold: config.channel_fold,
             replay_gain: config.replay_gain,
             levelling: config.levelling,
         }
@@ -41,6 +43,7 @@ impl Processing {
         config.noise_shaping = self.noise_shaping;
         config.restoration = self.restoration;
         config.crossfeed = self.crossfeed;
+        config.channel_fold = self.channel_fold;
         config.replay_gain = self.replay_gain;
         config.levelling = self.levelling;
     }
@@ -53,6 +56,8 @@ impl Processing {
             (self.restoration != standing.restoration)
                 .then_some(Command::SetRestoration(self.restoration)),
             (self.crossfeed != standing.crossfeed).then_some(Command::SetCrossfeed(self.crossfeed)),
+            (self.channel_fold != standing.channel_fold)
+                .then_some(Command::SetChannelFold(self.channel_fold)),
             (self.dither != standing.dither).then_some(Command::SetDither(self.dither)),
             (self.noise_shaping != standing.noise_shaping)
                 .then_some(Command::SetNoiseShaping(self.noise_shaping)),
@@ -173,6 +178,7 @@ mod tests {
         Processing {
             quality: Quality::VeryHigh,
             crossfeed: Crossfeed::Off,
+            channel_fold: ChannelFold::Mono,
             replay_gain: ReplayGainMode::Album,
             levelling: Levelling {
                 pre_amp: Trim::from_millibels(-300).expect("a trim"),
@@ -201,6 +207,7 @@ mod tests {
             [
                 Command::SetQuality(Quality::VeryHigh),
                 Command::SetCrossfeed(Crossfeed::Off),
+                Command::SetChannelFold(ChannelFold::Mono),
                 Command::SetDither(DitherKind::default()),
                 Command::SetReplayGain(ReplayGainMode::Album),
                 Command::SetLevelling(speakers().levelling),
@@ -211,12 +218,30 @@ mod tests {
             [
                 Command::SetQuality(Quality::default()),
                 Command::SetCrossfeed(Crossfeed::Moderate),
+                Command::SetChannelFold(ChannelFold::Source),
                 Command::SetDither(DitherKind::None),
                 Command::SetReplayGain(ReplayGainMode::default()),
                 Command::SetLevelling(Levelling::default()),
             ]
         );
         assert!(unmoved.is_empty());
+    }
+
+    #[test]
+    fn two_setups_apart_only_in_their_channels_switch_by_that_one_command() {
+        let folded = Processing {
+            channel_fold: ChannelFold::Stereo,
+            ..headphones()
+        };
+
+        assert_eq!(
+            folded.commands_from(headphones()),
+            [Command::SetChannelFold(ChannelFold::Stereo)]
+        );
+        assert_eq!(
+            headphones().commands_from(folded),
+            [Command::SetChannelFold(ChannelFold::Source)]
+        );
     }
 
     #[test]

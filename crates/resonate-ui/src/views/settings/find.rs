@@ -255,6 +255,7 @@ pub(crate) enum Group {
     Setups,
     DeviceVolume,
     SampleRate,
+    Channels,
     GraphRate,
     Buffer,
     Dop,
@@ -341,11 +342,12 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 87] = [
+    pub(crate) const ALL: [Self; 88] = [
         Self::Device,
         Self::Setups,
         Self::DeviceVolume,
         Self::SampleRate,
+        Self::Channels,
         Self::GraphRate,
         Self::Buffer,
         Self::Dop,
@@ -510,6 +512,14 @@ impl Group {
                 hint: sample_rate_hint(),
                 also_called: words::settings_find::bit_perfect_khz_hz_resample_untouched(),
                 keys: &[ConfigKey::BitPerfect],
+            },
+            Self::Channels => Described {
+                category: Category::Output,
+                page: None,
+                title: words::settings_find::channels(),
+                hint: words::settings_find::channels_hint(),
+                also_called: words::settings_find::channels_also_called(),
+                keys: &[ConfigKey::Channels],
             },
             Self::GraphRate => Described {
                 category: Category::Output,

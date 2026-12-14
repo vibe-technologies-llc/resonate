@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, time::Duration};
 
 use gpui::{ClickEvent, Context, Div, SharedString, Stateful, Window, div, prelude::*, px};
-use resonate_core::{SampleFormat, SampleRate, StreamSpec, Switch};
+use resonate_core::{ChannelFold, SampleFormat, SampleRate, StreamSpec, Switch};
 use resonate_engine::{
     BluetoothWake, Command, HardwareVolume, Learning, Learnt, NodeName, Plays, Plugged, SinkId,
     SinkInfo, Trial, TrialVerdict, Unlearnt, Unplayed,
@@ -162,6 +162,26 @@ impl Choice for SourceRate {
                 words::settings_output::following_the_graph_meaning(sound_system!()),
             ),
         }
+    }
+}
+
+impl Choice for ChannelFold {
+    const ALL: &'static [Self] = &Self::ALL;
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Source => words::settings_output::the_files_own_channels(),
+            Self::Stereo => words::settings_output::fold_to_stereo(),
+            Self::Mono => words::settings_output::fold_to_mono(),
+        }
+    }
+
+    fn meaning(self) -> SharedString {
+        SharedString::new_static(match self {
+            Self::Source => words::settings_output::every_channel_the_file_carries(),
+            Self::Stereo => words::settings_output::a_wider_file_is_folded_to_a_pair(),
+            Self::Mono => words::settings_output::every_channel_is_folded_to_one(),
+        })
     }
 }
 
@@ -807,6 +827,19 @@ impl RootView {
                 this.store(&Setting::BitPerfect(rate.matches_the_file()), cx);
             },
         ))
+    }
+
+    pub(super) fn channels_group(&mut self, cx: &mut Context<Self>) -> Rows {
+        let fold = self.player.read(cx).output_settings().channel_fold;
+
+        kit::rows()
+            .child(
+                self.choices("channels", fold, cx, |this, fold: ChannelFold, cx| {
+                    this.send(Command::SetChannelFold(fold), cx);
+                    this.store(&Setting::ChannelFold(fold), cx);
+                }),
+            )
+            .note(words::settings_output::channels_note())
     }
 
     pub(super) fn graph_rate_group(&mut self, cx: &mut Context<Self>) -> Rows {

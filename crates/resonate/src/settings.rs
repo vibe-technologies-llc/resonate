@@ -281,6 +281,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::TruePeak(guarded) => Some((*guarded).into()),
         Setting::Restoration(restoration) => Some(restoration.as_str().into()),
         Setting::Crossfeed(crossfeed) => Some(crossfeed.as_str().into()),
+        Setting::ChannelFold(fold) => Some(fold.as_str().into()),
         Setting::Dither(dither) => Some(dither_text(*dither).into()),
         Setting::NoiseShaping(shaping) => Some(shaping_text(*shaping).into()),
         Setting::ReplayGain(mode) => Some(replay_gain_text(*mode).into()),

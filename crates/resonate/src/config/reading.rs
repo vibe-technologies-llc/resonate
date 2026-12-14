@@ -10,8 +10,8 @@ use std::{
 use clap::ValueEnum as _;
 use resonate_cast::Given;
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode, SetupName,
-    Setups, Shown, Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls,
+    Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode,
+    SetupName, Setups, Shown, Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls,
     SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, Switch, SyncedSongs, TextSize, Theme, Trim,
     Valued, Volume,
 };
@@ -275,6 +275,9 @@ impl Config {
             }
             Valued::Crossfeed => {
                 config.crossfeed = Some(at.one_of(value, Crossfeed::named)?);
+            }
+            Valued::Channels => {
+                config.channel_fold = Some(at.one_of(value, ChannelFold::named)?);
             }
             Valued::ForceGraphRate => config.force_graph_rate = Some(at.boolean(value)?),
             Valued::BluetoothWake => config.bluetooth_wake = Some(at.boolean(value)?),

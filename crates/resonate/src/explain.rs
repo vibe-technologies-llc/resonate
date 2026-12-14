@@ -4,8 +4,8 @@ use resonate_codec::Packing;
 use resonate_core::{MediaLocation, StreamSpec};
 use resonate_dsp::CROSSOVER_HZ;
 use resonate_engine::{
-    Decoded, EngineConfig, FilterPhase, NoiseShaping, OutputPlan, Quality, SinkInfo, Tuning, Words,
-    plan_output, resolve_replay_gain,
+    Decoded, EngineConfig, FilterPhase, NoiseShaping, OutputPlan, Quality, Remixing, SinkInfo,
+    Tuning, Words, plan_output, resolve_replay_gain,
 };
 
 use crate::{
@@ -79,14 +79,8 @@ fn lines(
             .said(),
         );
     }
-    if let Some((from, to)) = plan.remix {
-        lines.push(
-            words::main::ExplainRemix {
-                from: from.to_string(),
-                to: to.to_string(),
-            }
-            .said(),
-        );
+    if let Some(remixing) = plan.remix {
+        lines.push(remixed(remixing));
     }
     if let Some((from, to)) = plan.resample {
         lines.push(
@@ -168,6 +162,22 @@ fn lines(
     lines
 }
 
+fn remixed(remixing: Remixing) -> String {
+    match remixing.folded {
+        Some(folded) => words::main::ExplainRemixFolded {
+            folded: folded.to_string(),
+            from: remixing.from.to_string(),
+            to: remixing.to.to_string(),
+        }
+        .said(),
+        None => words::main::ExplainRemix {
+            from: remixing.from.to_string(),
+            to: remixing.to.to_string(),
+        }
+        .said(),
+    }
+}
+
 fn quality_words(quality: Quality) -> &'static str {
     match quality {
         Quality::LowLatency => words::main::quality_low_latency(),
@@ -228,7 +238,7 @@ fn dop_reading(
 
 #[cfg(test)]
 mod tests {
-    use resonate_core::{ChannelLayout, SampleFormat, SampleRate, StreamSpec};
+    use resonate_core::{ChannelFold, ChannelLayout, SampleFormat, SampleRate, StreamSpec};
     use resonate_engine::{DitherKind, NodeName, Restoration, SinkFormats, SinkId, plan_output};
 
     use super::*;
@@ -282,6 +292,33 @@ mod tests {
         let plan = plan_output(decoded, &sink, &config, Default::default());
 
         lines(source, Packing::Samples, &sink, &config, &plan).join("\n")
+    }
+
+    #[test]
+    fn explain_names_the_layout_a_fold_passes_through_on_its_way_to_the_device() {
+        let sink = SinkInfo {
+            formats: vec![SinkFormats {
+                format: SampleFormat::S16,
+                words: Words::offered_for(SampleFormat::S16),
+                rates: vec![SampleRate::HZ_48000],
+                channels: vec![ChannelLayout::Surround51],
+            }],
+            ..sink_taking_sixteen_bits_at_48k()
+        };
+        let source = StreamSpec::new(
+            SampleRate::HZ_48000,
+            ChannelLayout::Surround51,
+            SampleFormat::S16,
+        );
+        let config = EngineConfig {
+            channel_fold: ChannelFold::Stereo,
+            ..EngineConfig::default()
+        };
+
+        let plan = plan_output(Decoded::samples(source), &sink, &config, Default::default());
+        let text = lines(source, Packing::Samples, &sink, &config, &plan).join("\n");
+
+        assert!(text.contains("5.1 -> stereo -> 5.1"), "{text}");
     }
 
     fn assert_said_in_words(text: &str, fragment: &str, word: &str, debug: String) {

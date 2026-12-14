@@ -49,8 +49,8 @@ pub use resonate_codec::{
     StreamProfile, TagSet, TopLevelBox, Variability, WINDOW,
 };
 pub use resonate_core::{
-    KeptZone, Locator, MediaLocation, PlaybackSpeed, Resumable, Resumption, SetupName, Setups,
-    SourceId, Span, Speed, SpeedPitch, ZoneId, ZoneName,
+    ChannelFold, KeptZone, Locator, MediaLocation, PlaybackSpeed, Resumable, Resumption, SetupName,
+    Setups, SourceId, Span, Speed, SpeedPitch, ZoneId, ZoneName,
     eq::{
         Band, BandGain, BandKind, Biquad, Frequency, MAX_BANDS, Preamp, Profile, Q,
         RESPONSE_POINTS, sweep,
@@ -79,7 +79,7 @@ pub use crate::{
     },
     pipeline::{
         BluetoothWake, Decoded, EngineConfig, Equalisation, Levelling, OutputMode, OutputPlan,
-        Paced, SingAlongRefused, plan_for, plan_output, resolve_replay_gain,
+        Paced, Remixing, SingAlongRefused, plan_for, plan_output, resolve_replay_gain,
     },
     player::{Player, cuts_to_fit},
     queue::{Placement, QueueItem, QueueRows, Queued, Unclaimed, stamp_of, unclaimed_id},

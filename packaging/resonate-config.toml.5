@@ -57,6 +57,14 @@ String: off, light, moderate or strong. Feed a lowpassed, slightly delayed copy 
 into the other, as a loudspeaker mix reaches both ears, so hard-panned recordings sit less far apart on
 headphones. Level is kept so it never clips more than the source. Stereo output only. Default: off.
 .TP
+.B channels
+String: source, stereo or mono. The channels asked of the device. source plays the file's own
+layout as far as the device takes it; stereo folds a source of more than two channels to a pair,
+and mono folds a source of two or more to one, by the matrix the device's own narrower layout would
+use. A device offering nothing as narrow is handed the fold where it stands (a pair in its front
+left and right, mono between them), its other channels silent. A source no wider than the fold
+plays as it is. Default: source.
+.TP
 .B dither
 String: none, rectangular or triangular. The dither covering a word length the output is too short
 to hold. Default: triangular.
@@ -177,7 +185,7 @@ Table. Maps a sink's node.name to the named setups kept for it: chosen, the name
 force (absent for the standard one, which is the keys above), and setups, a table of setups by name.
 Each setup holds equaliser\-profile (a profile name, true for the device's own curve, or empty for
 the curve every other device uses), quality, filter\-phase, dither, noise\-shaping, restore\-lossy,
-crossfeed, replay\-gain, replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (empty for
+crossfeed, channels, replay\-gain, replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (empty for
 none), speaker\-angle, speaker\-elevation and head\-yaw, spelled as the keys of those names; one
 it leaves out is the standard setup's, and one that will not read is ignored with a warning.
 Default: empty.

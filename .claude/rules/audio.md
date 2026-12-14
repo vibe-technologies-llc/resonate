@@ -1675,6 +1675,20 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   positions are unknown (`ChannelLayout::Discrete` either side): channel *i* to output *i* mod the output count at the one gain
   `1 / ceil(inputs / outputs)` (`in_turn`). Each row sums to at most one gain: no downmix clips a
   full-scale source.
+  **The listener may fold before the device is asked** (`channels`: `ChannelFold`'s `Source`,
+  `Stereo` or `Mono`, `EngineConfig::channel_fold`, a setup's to keep per output, `eq.md`). `Source`, the
+  default, is the behaviour above. A fold narrows only a source wider than it (`ChannelFold::folds`):
+  `plan_output` asks `best_spec_for` with the folded layout in place of the source's, so the plan
+  still names only what the sink advertised, and `plan_for` remixes through it
+  (a `Remixing` naming the layout `folded` through, `Remix::through`, the product of the two matrices, so it never
+  clips either). A sink taking the folded layout gets the plain matrix; one offering only wider
+  layouts gets the fold placed by position (a pair in its fronts; mono in its centre, or at -3 dB
+  into a pair where it has none), every other channel silent (`a_stereo_fold_on_a_sink_offering_only_surround_plays_the_pair_into_its_fronts`,
+  `a_folding_plan_names_only_a_spec_the_sink_advertised`). A fold that narrows holds DoP off
+  (`dop_survives`). `Command::SetChannelFold` is `Within::EveryZone` and rebinds through
+  `rebind_where_the_plan_moves(ReadBy::PlanAlone)`, which reopens where the stream's layout moves
+  (`a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back`); `explain` names the
+  layout folded through (`5.1 -> stereo -> 5.1`).
   **No decoded stream carries downmix coefficients a reader could take**, so the matrix never
   reads one: FLAC, ALAC, WAVE, AIFF, CAF, DSF and DSDIFF, WavPack, Monkey's Audio and Matroska name
   a layout and nothing more; Vorbis and Opus family 0 and 1 (Vorbis order, a mapping table, no

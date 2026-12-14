@@ -51,6 +51,7 @@ pub fn processing_published(settings: &OutputSettings) -> Processing {
         noise_shaping: settings.noise_shaping,
         restoration: settings.restoration,
         crossfeed: settings.crossfeed,
+        channel_fold: settings.channel_fold,
         replay_gain: settings.replay_gain,
         levelling: settings.levelling,
     }
@@ -65,6 +66,7 @@ fn holds(key: ConfigKey) -> bool {
             | ConfigKey::NoiseShaping
             | ConfigKey::RestoreLossy
             | ConfigKey::Crossfeed
+            | ConfigKey::Channels
             | ConfigKey::ReplayGain
             | ConfigKey::ReplayGainPreAmp
             | ConfigKey::ReplayGainUntagged
@@ -86,6 +88,7 @@ fn worn_into(setup: &mut OutputSetup, setting: &Setting) -> bool {
         Setting::NoiseShaping(shaping) => processing.noise_shaping = *shaping,
         Setting::Restoration(restoration) => processing.restoration = *restoration,
         Setting::Crossfeed(crossfeed) => processing.crossfeed = *crossfeed,
+        Setting::ChannelFold(fold) => processing.channel_fold = *fold,
         Setting::ReplayGain(mode) => processing.replay_gain = *mode,
         Setting::PreAmp(trim) => processing.levelling.pre_amp = *trim,
         Setting::Untagged(trim) => processing.levelling.untagged = *trim,
@@ -110,6 +113,7 @@ fn put_back(setup: &mut OutputSetup, key: ConfigKey) {
         ConfigKey::NoiseShaping => setup.processing.noise_shaping = built.noise_shaping,
         ConfigKey::RestoreLossy => setup.processing.restoration = built.restoration,
         ConfigKey::Crossfeed => setup.processing.crossfeed = built.crossfeed,
+        ConfigKey::Channels => setup.processing.channel_fold = built.channel_fold,
         ConfigKey::ReplayGain => setup.processing.replay_gain = built.replay_gain,
         ConfigKey::ReplayGainPreAmp => setup.processing.levelling.pre_amp = built.levelling.pre_amp,
         ConfigKey::ReplayGainUntagged => {

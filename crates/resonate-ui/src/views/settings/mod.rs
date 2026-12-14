@@ -620,6 +620,7 @@ impl RootView {
             Group::SharedCatalog => self.shared_catalog_group(cx),
             Group::DeviceVolume => self.device_volume_group(cx),
             Group::SampleRate => self.sample_rate_group(cx),
+            Group::Channels => self.channels_group(cx),
             Group::GraphRate => self.graph_rate_group(cx),
             Group::Buffer => self.buffer_group(cx),
             Group::Dop => self.dop_group(cx),

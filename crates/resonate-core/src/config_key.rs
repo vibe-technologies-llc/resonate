@@ -91,6 +91,7 @@ keys! {
     TruePeak = "true-peak";
     RestoreLossy = "restore-lossy";
     Crossfeed = "crossfeed";
+    Channels = "channels";
     Dither = "dither";
     NoiseShaping = "noise-shaping";
     ReplayGain = "replay-gain";

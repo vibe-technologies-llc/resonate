@@ -163,6 +163,7 @@ explain-sink = sink:   { $description } ({ $name })
 explain-output = output: { $stream } [{ $mode }]
 explain-words = words:  offered as { $offered }; the device names { $named }
 explain-remix = remix:    { $from } -> { $to }
+explain-remix-folded = remix:    { $from } -> { $folded } -> { $to }
 explain-resample = resample: { $from } -> { $to } [{ $quality }, { $phase } phase]
 explain-eq = eq:      { $bands ->
     [one] { $bands } band

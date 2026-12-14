@@ -1063,32 +1063,35 @@ The stereo image, apart from the transducer: both are stereo-only, off by defaul
 
 A listener with headphones and speakers on one DAC keeps several named setups for that output and
 switches between them; each holds its own equaliser binding (and so its curve's preamp), room
-correction (the response and the speaker pair it is read at) and crossfeed, resampler quality,
-filter phase, dither and noise shaping, lossy restoration and volume levelling (ReplayGain's mode,
-the preamp and the untagged level). What is not in one (the switch, bit-perfect, the buffer, DSD,
-the device's volume) stays the output's or the whole program's. There is no channel layout or
-downmix setting anywhere (the plan remixes on its own), so a setup holds none.
+correction (the response and the speaker pair it is read at) and crossfeed, the channels asked of
+the device (`ChannelFold`, `audio.md`'s *Channel layout*), resampler quality, filter phase, dither
+and noise shaping, lossy restoration and volume levelling (ReplayGain's mode, the preamp and the
+untagged level), so headphones keep a stereo fold beside speakers playing the source's surround on
+one DAC. What is not in one (the switch, bit-perfect, the buffer, DSD, the device's volume) stays
+the output's or the whole program's.
 
 - **The vocabulary is core's and the engine's.** `resonate_core::Setups<S>` is the named setups of
   one output and the one chosen (`None`, the standard settings, until one is): a `SetupName`
   (trimmed, never blank, at most `LONGEST_SETUP_NAME` letters, no control character) is unique
   ignoring case (`SetupNameTaken`), an output keeps at most `SETUPS_AT_MOST` (16,
   `TooManySetups`), a rename keeps the choice and forgetting the chosen one chooses the standard
-  settings. The engine's `Setup<E>` is a `Processing` (the eight values a setup sets on the engine),
+  settings. The engine's `Setup<E>` is a `Processing` (the nine values a setup sets on the engine),
   an equaliser binding `E` and a `Room`; `OutputSetups<E>` maps an output's `NodeName` to its
   `Setups`, and `owner_of` reads a sink's setups under its name or, failing that, an alias holding
   some, as `Equalisation::for_sink` does.
 - **A switch sends the commands that exist, for what moved and nothing else**:
   `Processing::commands_from(standing)` answers `SetQuality`, `SetFilterPhase`, `SetRestoration`,
-  `SetCrossfeed`, `SetDither`, `SetNoiseShaping`, `SetReplayGain` and `SetLevelling`, each only where
+  `SetCrossfeed`, `SetChannelFold`, `SetDither`, `SetNoiseShaping`, `SetReplayGain` and
+  `SetLevelling`, each only where
   the value differs, so each follows its own rule (`realtime.md`, `audio.md`: a rebind where the
   plan moves, a re-level, a plan alone); the room is a `SetConvolution` of the response read at its
   speakers, and the curve is the whole `SetEqualisation` the engine already resolves per sink
-  (`a_setup_switched_to_sends_the_command_of_every_setting_it_moves_and_no_other`).
+  (`a_setup_switched_to_sends_the_command_of_every_setting_it_moves_and_no_other`,
+  `two_setups_apart_only_in_their_channels_switch_by_that_one_command`).
 - **`config.toml`: `[output-setups."<node.name>"]`** holds `chosen` and a `setups` table of named
   tables, each taking the keys the standard settings take (`equaliser-profile` for its binding,
   `""` for none; `quality`, `filter-phase`, `dither`, `noise-shaping`, `restore-lossy`, `crossfeed`,
-  `replay-gain`, `replay-gain-preamp`, `replay-gain-untagged`, `convolution`, `""` for none;
+  `channels`, `replay-gain`, `replay-gain-preamp`, `replay-gain-untagged`, `convolution`, `""` for none;
   `speaker-angle`, `speaker-elevation`, `head-yaw`), read by the reader of those keys
   (`SETUP_KEYS`). A key missing reads as the standard settings', a value that will not read is warned
   and left at the standard's, a key a setup does not hold is passed over, a `chosen` naming none is

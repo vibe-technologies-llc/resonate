@@ -10660,6 +10660,15 @@ mod tests {
         pressed_until(&mut driven, "sample-rate", 0, |settings| {
             settings.prefer_bit_perfect
         });
+        for (index, held) in resonate_core::ChannelFold::ALL
+            .into_iter()
+            .enumerate()
+            .rev()
+        {
+            pressed_until(&mut driven, "channels", index, |settings| {
+                settings.channel_fold == held
+            });
+        }
         if Group::GraphRate.is_offered() {
             pressed_until(&mut driven, "graph-rate", 0, |settings| {
                 settings.force_graph_rate

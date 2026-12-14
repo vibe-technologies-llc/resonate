@@ -914,6 +914,28 @@ fn a_crossfeed_is_read_by_name() {
 }
 
 #[test]
+fn the_channels_asked_of_a_device_are_read_by_name_and_a_file_without_them_plays_the_source() {
+    let folded = read("channels = \"stereo\"").expect("a known fold");
+    let unsaid = read("crossfeed = \"moderate\"").expect("a file without the key");
+
+    assert_eq!(folded.channel_fold, Some(ChannelFold::Stereo));
+    assert_eq!(
+        read("channels = \"mono\"")
+            .ok()
+            .and_then(|config| config.channel_fold),
+        Some(ChannelFold::Mono)
+    );
+    assert_eq!(
+        read("channels = \"source\"")
+            .ok()
+            .and_then(|config| config.channel_fold),
+        Some(ChannelFold::Source)
+    );
+    assert_eq!(unsaid.channel_fold, None);
+    assert!(read("channels = \"5.1\"").is_err());
+}
+
+#[test]
 fn a_lossy_restoration_is_read_by_name() {
     let config = read("restore-lossy = \"extend\"").expect("a known restoration");
 

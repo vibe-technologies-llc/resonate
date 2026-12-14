@@ -8,8 +8,8 @@ use parking_lot::{Condvar, Mutex, RwLock};
 use resonate_audio::{NodeName, SinkId, SinkInfo, StreamVolume, Words};
 use resonate_codec::{BoxLayout, MediaInfo, PacketSpan, StreamProfile};
 use resonate_core::{
-    AppliedGain, FrameSpan, Frames, MediaLocation, PlaybackSpeed, QueueStamp, SampleRate, Speed,
-    StreamSpec, TrackId, Volume,
+    AppliedGain, ChannelFold, FrameSpan, Frames, MediaLocation, PlaybackSpeed, QueueStamp,
+    SampleRate, Speed, StreamSpec, TrackId, Volume,
 };
 
 use crate::{
@@ -161,6 +161,7 @@ pub struct OutputSettings {
     pub true_peak: bool,
     pub restoration: Restoration,
     pub crossfeed: Crossfeed,
+    pub channel_fold: ChannelFold,
     pub dither: DitherKind,
     pub noise_shaping: NoiseShaping,
     pub replay_gain: ReplayGainMode,
@@ -184,6 +185,7 @@ impl OutputSettings {
             true_peak: config.true_peak,
             restoration: config.restoration,
             crossfeed: config.crossfeed,
+            channel_fold: config.channel_fold,
             dither: config.dither,
             noise_shaping: config.noise_shaping,
             replay_gain: config.replay_gain,
@@ -207,6 +209,7 @@ impl OutputSettings {
             true_peak: self.true_peak,
             restoration: self.restoration,
             crossfeed: self.crossfeed,
+            channel_fold: self.channel_fold,
             dither: self.dither,
             noise_shaping: self.noise_shaping,
             replay_gain: self.replay_gain,
@@ -230,6 +233,7 @@ impl OutputSettings {
             && self.true_peak == config.true_peak
             && self.restoration == config.restoration
             && self.crossfeed == config.crossfeed
+            && self.channel_fold == config.channel_fold
             && self.dither == config.dither
             && self.noise_shaping == config.noise_shaping
             && self.replay_gain == config.replay_gain
@@ -419,6 +423,10 @@ mod tests {
         note("crossfeed", config);
         *config = EngineConfig::default();
 
+        config.channel_fold = ChannelFold::Stereo;
+        note("channel_fold", config);
+        *config = EngineConfig::default();
+
         config.dither = DitherKind::None;
         note("dither", config);
         *config = EngineConfig::default();
@@ -501,7 +509,7 @@ mod tests {
 
         assert_eq!(
             moved.len(),
-            18,
+            19,
             "a field OutputSettings publishes but already_says does not compare would stop the \
              engine publishing it; noticed {moved:?}"
         );
