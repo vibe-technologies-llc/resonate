@@ -5,11 +5,11 @@ use gpui::{
     SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rems,
     rgb,
 };
-use resonate_core::{AppliedGain, Decibels, Feel, Frames, SampleRate};
+use resonate_core::{AppliedGain, ChannelLayout, Decibels, Feel, Frames, SampleRate};
 use resonate_engine::{
     BitRate, BoxLayout, Codec, Container, Faststart, MediaInfo, OutputMode, OutputStatus,
-    PacketSpan, Packing, PlayerState, ReplayGain, ReplayGainMode, StreamDigest, TagSet,
-    TopLevelBox, WINDOW, Words,
+    PacketSpan, Packing, PlayerState, ReplayGain, ReplayGainMode, Stage, Stages, StreamDigest,
+    TagSet, TopLevelBox, WINDOW, Words,
 };
 
 use crate::{
@@ -217,6 +217,13 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
             ),
         },
     );
+    let remix = output.and_then(|output| {
+        remix_said(
+            output.stages,
+            info.spec.channels,
+            output.negotiated.channels,
+        )
+    });
     let gain = match (digest.replay_gain.gain, digest.replay_gain.is_capped()) {
         (None, false) => words::inspector::no_gain().to_owned(),
         _ => words::inspector::gain(format::applied(digest.replay_gain)),
@@ -239,8 +246,9 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
                 words::inspector::processing(),
                 processing,
                 theme::text(),
-                done_to
+                remix
                     .into_iter()
+                    .chain(done_to)
                     .chain([gain, replay_gain_said(digest.replay_gain_mode).to_owned()])
                     .collect(),
             )
@@ -260,6 +268,24 @@ fn signal_path(digest: &StreamDigest, output: Option<OutputStatus>, sink: Option
             .into_any_element(),
         ],
     )
+}
+
+fn remix_said(stages: Stages, from: ChannelLayout, to: ChannelLayout) -> Option<String> {
+    stages
+        .runs(Stage::Remix)
+        .then(|| match stages.folded_through() {
+            Some(folded) => words::inspector::RemixedThrough {
+                from: from.to_string(),
+                folded: folded.to_string(),
+                to: to.to_string(),
+            }
+            .said(),
+            None => words::inspector::Remixed {
+                from: from.to_string(),
+                to: to.to_string(),
+            }
+            .said(),
+        })
 }
 
 fn stage(label: &'static str, figure: String, colour: u32, lines: Vec<String>) -> Div {
@@ -1008,8 +1034,16 @@ mod tests {
     use std::sync::Arc;
 
     use gpui::TestAppContext;
+    use resonate_core::{
+        AppliedGain, ChannelFold, ChannelLayout, SampleFormat, SampleRate, StreamSpec,
+    };
+    use resonate_engine::{
+        Decoded, EngineConfig, NodeName, SinkFormats, SinkId, SinkInfo, Stages, Words as SinkWords,
+        plan_output,
+    };
     use resonate_library::Library;
 
+    use super::remix_said;
     use crate::{
         Pane,
         driven::{Driven, Folder},
@@ -1052,5 +1086,71 @@ mod tests {
         assert!(measured > gpui::px(0.0));
         assert!(closed_at_first);
         assert!(still_open);
+    }
+
+    fn a_dac() -> SinkInfo {
+        SinkInfo {
+            id: SinkId::new(1),
+            name: NodeName::new("alsa_output.dac"),
+            aliases: Vec::new(),
+            description: "DAC".to_owned(),
+            is_default: true,
+            is_hardware: true,
+            port: None,
+            profile: None,
+            formats: vec![SinkFormats {
+                format: SampleFormat::S16,
+                words: SinkWords::offered_for(SampleFormat::S16),
+                rates: vec![SampleRate::HZ_44100],
+                channels: vec![ChannelLayout::Stereo],
+            }],
+            allowed_rates: vec![SampleRate::HZ_44100],
+            current_rate: Some(SampleRate::HZ_44100),
+        }
+    }
+
+    fn stages_of(source: ChannelLayout, fold: ChannelFold) -> Stages {
+        let config = EngineConfig {
+            channel_fold: fold,
+            ..EngineConfig::default()
+        };
+        let spec = StreamSpec::new(SampleRate::HZ_44100, source, SampleFormat::S16);
+
+        Stages::of(&plan_output(
+            Decoded::samples(spec),
+            &a_dac(),
+            &config,
+            AppliedGain::default(),
+        ))
+    }
+
+    #[test]
+    fn a_remix_is_said_from_the_source_layout_to_the_stream_and_a_fold_names_the_layout_between() {
+        let through_mono = stages_of(ChannelLayout::Stereo, ChannelFold::Mono);
+        let direct = stages_of(ChannelLayout::Surround51, ChannelFold::Stereo);
+        let none = stages_of(ChannelLayout::Stereo, ChannelFold::Stereo);
+
+        let folded = remix_said(through_mono, ChannelLayout::Stereo, ChannelLayout::Stereo);
+        let plain = remix_said(direct, ChannelLayout::Surround51, ChannelLayout::Stereo);
+        let absent = remix_said(none, ChannelLayout::Stereo, ChannelLayout::Stereo);
+
+        assert_eq!(
+            folded,
+            Some(format!(
+                "{} to {} to {}",
+                ChannelLayout::Stereo,
+                ChannelLayout::Mono,
+                ChannelLayout::Stereo
+            ))
+        );
+        assert_eq!(
+            plain,
+            Some(format!(
+                "{} to {}",
+                ChannelLayout::Surround51,
+                ChannelLayout::Stereo
+            ))
+        );
+        assert_eq!(absent, None);
     }
 }

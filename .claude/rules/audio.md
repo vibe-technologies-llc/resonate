@@ -1340,7 +1340,9 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   force (`take_chain`, the same-shape retune, a boundary's retune; a listening test's arm swap
   recounts it), so the stages never fall behind the plan, and a change that adds or drops one is
   told by `OutputChanged` wherever the chain is rebuilt. The phones' signal path reads it
-  (`mobile.md`); the desktop's inspector still reads the mode and the digest
+  (`mobile.md`); the desktop's inspector names a remix on its Processing stage from the stages and
+  the source and stream layouts, a fold through its middle layout (`remix_said`,
+  `a_remix_is_said_from_the_source_layout_to_the_stream_and_a_fold_names_the_layout_between`)
   (`a_resample_beside_the_equaliser_names_every_stage_in_the_order_the_chain_runs_them`,
   `a_volume_below_full_and_a_replay_gain_are_each_a_stage_and_a_unity_gain_is_neither`,
   `a_narrowing_is_rounded_only_into_an_integer_word`).
