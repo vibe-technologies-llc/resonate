@@ -5,7 +5,10 @@ use std::{
 
 use resonate_core::Frames;
 
-use super::{Engine, digest_is_due, output::Output};
+use super::{
+    Engine, digest_is_due,
+    output::{Carried, Output},
+};
 use crate::{
     Event, OutputSettings, OutputStatus, Packing, PlaybackState, PlayerState, SingAlongState,
     Sleeping, SpeedState, Tapped, TrackState, TransportState, pipeline::sing_along_refused_for,
@@ -63,10 +66,10 @@ impl Engine {
         decoded.saturating_sub(on_the_clock)
     }
 
-    fn sing_along_state(&self) -> SingAlongState {
+    fn sing_along_state(&self, carried: Option<Carried>) -> SingAlongState {
         let (heard, refused) = match (self.track.as_ref(), self.output.as_ref()) {
             (Some(track), Some(output)) => (
-                output.plan.sing_along,
+                carried.map_or(output.plan.sing_along, |carried| carried.sing_along),
                 sing_along_refused_for(track.decoded().spec, &output.plan),
             ),
             _ => (false, None),
@@ -79,12 +82,13 @@ impl Engine {
         }
     }
 
-    fn speed_state(&self) -> SpeedState {
+    fn speed_state(&self, carried: Option<Carried>) -> SpeedState {
         let chosen = self.config.speed;
-        let heard = self.output.as_ref().map_or_else(
-            || self.config.speed_in_force().speed,
-            |output| output.plan.speed_heard(),
-        );
+        let heard = match (carried, self.output.as_ref()) {
+            (Some(carried), _) => carried.speed,
+            (None, Some(output)) => output.plan.speed_heard(),
+            (None, None) => self.config.speed_in_force().speed,
+        };
         let refused_by_the_stream = self.output.as_ref().is_some_and(|output| {
             matches!(output.plan.packing, Packing::DopMarked(_))
                 || (!chosen.is_normal() && output.plan.speed.is_none() && !self.rebind_owed)
@@ -115,6 +119,8 @@ impl Engine {
             looped: track.looped,
         });
 
+        let carried = self.what_the_graph_holds();
+
         self.published.heard.tell(self.heard_at());
         *self.published.stepping.write() = self.stepping;
         self.publish_queue();
@@ -131,8 +137,8 @@ impl Engine {
                 playback,
                 current,
                 volume: self.heard_volume(),
-                speed: self.speed_state(),
-                sing_along: self.sing_along_state(),
+                speed: self.speed_state(carried),
+                sing_along: self.sing_along_state(carried),
                 repeat: self.queue.repeat(),
                 skip_under_repeat: self.config.skip_under_repeat,
                 previous_restarts: self.config.previous_restarts,
@@ -144,7 +150,7 @@ impl Engine {
                 queue_stamp: self.queue.playing_from(),
                 seeks: self.seeks,
                 sleeping: self.sleep.map(Sleeping::published),
-                output: self.output_the_graph_holds(),
+                output: carried.map(|carried| carried.status),
             };
             previous
         };
@@ -164,17 +170,17 @@ impl Engine {
         }
     }
 
-    fn output_the_graph_holds(&self) -> Option<OutputStatus> {
+    fn what_the_graph_holds(&self) -> Option<Carried> {
         let output = self.output.as_ref()?;
 
         if output.stream.is_some() {
-            return Some(output.status);
+            return Some(output.carried());
         }
         self.retiring
             .as_ref()
-            .map(|retiring| retiring.output.status)
-            .or_else(|| self.kept.as_ref().map(|kept| kept.handed.status))
-            .or_else(|| output.handed.map(|handed| handed.status))
+            .map(|retiring| retiring.output.carried())
+            .or_else(|| self.kept.as_ref().map(|kept| kept.handed.carried))
+            .or_else(|| output.handed.map(|handed| handed.carried))
     }
 
     fn publish_tap(&self) {

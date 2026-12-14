@@ -8,7 +8,7 @@ use resonate_audio::{
     Downstream, NodeName, SinkId, SinkInfo, SinkStream, StreamEvent, StreamVolume,
 };
 use resonate_codec::Packing;
-use resonate_core::{AudioBuffer, Frames, Gain, StreamSpec};
+use resonate_core::{AudioBuffer, Frames, Gain, Speed, StreamSpec};
 use resonate_dsp::{Chain, Recall};
 
 use super::{
@@ -85,7 +85,14 @@ pub(super) enum Retire {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Handed {
     pub(super) spec: StreamSpec,
+    pub(super) carried: Carried,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Carried {
     pub(super) status: OutputStatus,
+    pub(super) speed: Speed,
+    pub(super) sing_along: bool,
 }
 
 pub(super) struct Kept {
@@ -507,6 +514,14 @@ impl Output {
         self.stream.is_some() && self.active && !self.deaf
     }
 
+    pub(super) fn carried(&self) -> Carried {
+        Carried {
+            status: self.status,
+            speed: self.plan.speed_heard(),
+            sing_along: self.plan.sing_along,
+        }
+    }
+
     pub(super) fn kept(mut self) -> Option<Kept> {
         let stream = self.stream.take()?;
         Some(Kept {
@@ -514,7 +529,7 @@ impl Output {
             sink: self.sink,
             handed: Handed {
                 spec: self.plan.stream,
-                status: self.status,
+                carried: self.carried(),
             },
         })
     }
@@ -524,7 +539,7 @@ impl Output {
             return;
         };
 
-        self.status.stream_volume = handed.status.stream_volume;
+        self.status.stream_volume = handed.carried.status.stream_volume;
 
         let asked_alike = handed.spec == self.plan.stream;
 
@@ -533,7 +548,7 @@ impl Output {
             .filter(|event| asked_alike || !matches!(event, StreamEvent::FormatChanged { .. }))
             .collect();
         if asked_alike {
-            self.status.words = handed.status.words;
+            self.status.words = handed.carried.status.words;
             return;
         }
         self.format_owed_since = Some(Instant::now());

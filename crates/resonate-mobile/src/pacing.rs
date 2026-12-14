@@ -320,15 +320,16 @@ mod tests {
 
         assert!(test.is_ok());
 
-        let held = harness.settled(|snapshot| snapshot.speed_held.is_some());
+        let held = harness
+            .settled(|snapshot| snapshot.speed_held.is_some() && snapshot.speed_heard == 1.0);
 
         harness.player.end_listening_test().expect("the test ended");
 
-        let free = harness.settled(|snapshot| snapshot.speed_held.is_none());
+        let free = harness
+            .settled(|snapshot| snapshot.speed_held.is_none() && snapshot.speed_heard == 1.5);
 
         assert_eq!(held.speed_held, Some(SpeedHold::ListeningTest));
-        assert_eq!((held.speed, held.speed_heard), (1.5, 1.0));
-        assert_eq!(free.speed_heard, 1.5);
+        assert_eq!((held.speed, free.speed), (1.5, 1.5));
     }
 
     #[test]

@@ -15959,6 +15959,12 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
     let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
     let mode = |player: &Player| player.state().output.map(|output| output.mode);
     let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+    let heard_on = |player: &Player, graph: &Graph, speed: Speed, mode: OutputMode, asked| {
+        let state = player.state();
+
+        heard_once_asked(graph, asked, state.speed.heard == speed)
+            && state.output.map(|output| output.mode) == Some(mode)
+    };
 
     player.send(Command::Load {
         items: vec![track(&path, 1)],
@@ -15975,58 +15981,60 @@ fn a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_
 
     assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
 
-    player
-        .request(Command::SetSpeed(faster))?
-        .wait_for(PATIENCE)?;
+    answered(&player, Command::SetSpeed(faster))?;
 
-    assert_eq!(player.state().speed.heard, faster);
+    assert_eq!(player.state().speed.chosen.speed, faster);
 
     play_until(
         &player,
         &graph,
         block,
-        |player, _| mode(player) == Some(OutputMode::Converted),
+        |player, graph| heard_on(player, graph, faster, OutputMode::Converted, 2),
         "the faster stream to open converted",
     );
 
-    player
-        .request(Command::HoldTheSpeed(true))?
-        .wait_for(PATIENCE)?;
+    answered(&player, Command::HoldTheSpeed(true))?;
 
     let held = player.state().speed;
 
     assert!(held.held);
-    assert_eq!(held.heard, Speed::NORMAL);
     assert_eq!(held.chosen.speed, faster);
 
     play_until(
         &player,
         &graph,
         block,
-        |player, _| mode(player) == Some(OutputMode::BitPerfect),
+        |player, graph| heard_on(player, graph, Speed::NORMAL, OutputMode::BitPerfect, 3),
         "the held speed's stream to open bit-perfect",
     );
 
-    player
-        .request(Command::HoldTheSpeed(false))?
-        .wait_for(PATIENCE)?;
-
-    assert_eq!(player.state().speed.heard, faster);
-
-    player
-        .request(Command::SetSpeed(Speed::NORMAL))?
-        .wait_for(PATIENCE)?;
-
-    assert_eq!(player.state().speed.heard, Speed::NORMAL);
-
+    answered(&player, Command::HoldTheSpeed(false))?;
     play_until(
         &player,
         &graph,
         block,
-        |player, _| mode(player) == Some(OutputMode::BitPerfect),
+        |player, graph| heard_on(player, graph, faster, OutputMode::Converted, 4),
+        "the freed speed's stream to open converted",
+    );
+
+    answered(&player, Command::SetSpeed(Speed::NORMAL))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| heard_on(player, graph, Speed::NORMAL, OutputMode::BitPerfect, 5),
         "the normal speed's stream to open bit-perfect",
     );
     Ok(())
+}
+
+fn heard_once_asked(graph: &Graph, asked: usize, heard: bool) -> bool {
+    assert!(
+        !heard || graph.requests.len() >= asked,
+        "a change was published as heard before the graph was asked for the stream carrying it: {}",
+        pulls(graph)
+    );
+    heard
 }
 
 #[test]
@@ -16057,20 +16065,21 @@ fn sing_along_converts_a_stereo_song_and_tells_why_a_mono_one_is_left_as_it_is()
     assert_eq!(mode(&player), Some(OutputMode::BitPerfect));
     assert!(!player.state().sing_along.chosen);
 
-    player
-        .request(Command::SetSingAlong(true))?
-        .wait_for(PATIENCE)?;
+    answered(&player, Command::SetSingAlong(true))?;
 
-    let sung = player.state().sing_along;
+    let chosen = player.state().sing_along;
 
-    assert!(sung.chosen && sung.heard);
-    assert_eq!(sung.refused, None);
+    assert!(chosen.chosen);
+    assert_eq!(chosen.refused, None);
 
     play_until(
         &player,
         &graph,
         BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
-        |player, _| mode(player) == Some(OutputMode::Converted),
+        |player, graph| {
+            heard_once_asked(graph, 2, player.state().sing_along.heard)
+                && mode(player) == Some(OutputMode::Converted)
+        },
         "the sung stream to open converted",
     );
 

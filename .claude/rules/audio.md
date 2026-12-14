@@ -1301,13 +1301,23 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `PlayerState::output` is the bound output's `OutputStatus` once `land_the_stream` has given it its
   stream. While a rebind's new output primes its ring or its stream opens on the
   `resonate-stream-open` worker, it stays the status of the stream the graph still has
-  (`output_the_graph_holds`: the output `retiring` as it fades, then the one `kept` for a reshape,
-  then the one handed to the worker, which `Handed::status` carries), and is none where that stream
+  (`what_the_graph_holds`: the output `retiring` as it fades, then the one `kept` for a reshape,
+  then the one handed to the worker, whose `Carried` the `Handed` keeps), and is none where that stream
   was closed (a track change, a lost device). So the playback bar, MPRIS, the phones' signal path,
   `Zones::holding` and an audition read the format being played, never the one about to be: a
   status published at the bind named a layout the graph had not been asked for until the ring
   primed. A command that moves the stream (`SetChannelFold`, a speed, sing-along, a device) is
   answered once its settings are published, and the status follows as the stream lands.
+  **`SpeedState::heard` and `SingAlongState::heard` follow the same stream**: `Carried` is what a
+  stream carries (its status, `speed_heard` and whether it sings along), read from the one the graph
+  holds, so MPRIS's `Rate`, the phones' `speed_heard` (what a position is carried forward at) and the
+  lyrics pane's switch name the speed and the cancelled voice the listener hears, while `chosen` and
+  `refused` (and the speed's `held`) say at once what was asked and what the plan makes of it. Where
+  the graph holds no stream (nothing bound yet, or the gap after a closed one) nothing is heard and
+  they read the plan the next stream will carry, the speed in force with no output at all
+  (`a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_back`,
+  `sing_along_converts_a_stereo_song_and_tells_why_a_mono_one_is_left_as_it_is`, each failing if a
+  change reads as heard before the graph was asked for its stream).
   `Event::OutputChanged` is told as the stream lands, and at once for a chain rebuilt on an open
   stream (`tell_the_output_changed`); one rebuilt while the stream opens is told by the landing
   (`a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back`,
@@ -1487,7 +1497,7 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `Seat::on` and its `Drop`, kept as the engine's `held_by_a_party`; `hold_the_speed` joins the
   two), since a party's clock is the host's song time at 1×. A DoP stream reaches the device
   untouched (`untouched` plans no speed). A fed rate past what a `SampleRate` holds plans none.
-  `PlayerState::speed` is a `SpeedState`: `chosen` (kept and restored), `heard` (what plays), `held`
+  `PlayerState::speed` is a `SpeedState`: `chosen` (kept and restored), `heard` (what the stream the graph holds plays), `held`
   (a speed would not be heard now: held by the config or a DoP stream, or a chosen one the plan
   refused), which the window draws as an unavailable control and the palette offers no step under
   (`a_speed_takes_a_bit_perfect_stream_off_its_path_and_the_normal_speed_puts_it_back`,
