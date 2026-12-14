@@ -864,7 +864,10 @@ room correction stay one for every output, as on the desktop and iOS
 correction's switch included), *Rename* and *Remove* (confirmed) for the chosen one. While a named
 setup is chosen, `updatePreferences` keeps the change in it (`keep_in_output_setup`) and writes the
 store `standard_beside_a_setup`, so the standard choices stay as they were; room correction turned
-on or off is kept in the setup too (`roomKeptInSetup`).
+on or off is kept in the setup too (`roomKeptInSetup`). A setup's name is the listener's own text, so
+its row draws it through `SuppliedText` (`RadioRow`'s `titleSupplied`, full width so a Latin name sits at
+the left in a Hebrew layout). Created, chosen, renamed, removed and kept over a restart on the emulator
+(English, Hebrew, dark and at font scale 2).
 
 **A measurement of the listener's own is fitted on *Measure with a microphone*** (`MeasurementScreen`,
 its own `MeasurementViewModel`, `MeasurementAim.kt`): *Fit toward* is a row opening a `ChoiceDialog`
@@ -2245,7 +2248,9 @@ deck in front (`WrappedReminders.step`; `WrappedDeck` reports the year it shows 
 Then it keeps the year and shows *Your 2026 in Resonate Wrapped is ready* with *Open Wrapped*, which
 reads the year and opens the deck over whatever screen stands; where a deck already shows that year the
 year is kept and nothing told. A year kept is never told again, whether taken, dismissed or let go
-(`WrappedRemindersTest`; the decision is the boundary's, `mobile.md`).
+(`WrappedRemindersTest`; the decision is the boundary's, `mobile.md`). Seen on the emulator: the
+snackbar over Home and over the output page, *Open Wrapped* opening the deck over each and closing back
+to it (`run-android` has how to stage December's offer).
 
 ## Accessibility
 

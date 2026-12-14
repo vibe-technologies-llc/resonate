@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.resonate.android.R
 import org.resonate.android.ui.components.Sizes
+import org.resonate.android.ui.components.SuppliedText
 
 val PageWidth = 840.dp
 
@@ -222,6 +223,7 @@ fun RadioRow(
     icon: ImageVector? = null,
     supporting: String? = null,
     enabled: Boolean = true,
+    titleSupplied: Boolean = false,
 ) {
     ListItem(
         selected = selected,
@@ -233,7 +235,7 @@ fun RadioRow(
         trailingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
         colors = rowColors(),
     ) {
-        Text(title)
+        if (titleSupplied) SuppliedText(title, Modifier.fillMaxWidth()) else Text(title)
     }
 }
 

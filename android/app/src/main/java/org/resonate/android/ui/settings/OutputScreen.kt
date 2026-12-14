@@ -335,6 +335,7 @@ private fun LazyListScope.outputSetups(
                     selected = setups.chosen == name,
                     onClick = { model.chooseSetup(name) },
                     modifier = Modifier.testTag("setup-$name"),
+                    titleSupplied = true,
                 )
             }
         }

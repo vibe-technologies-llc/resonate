@@ -748,17 +748,17 @@
     <string name="sheet_add_to_playlist">Ajouter à la playlist</string>
     <string name="sheet_share_unresolved">Le lien de partage n’a pas pu être résolu</string>
     <string name="sheet_share_none">Aucun lien à partager pour « %1$s »</string>
-    <plurals name="sheet_delete_explained">
+    <plurals name="sheet_delete_explained" tools:ignore="ImpliedQuantity">
         <item quantity="one">Son fichier est supprimé de votre téléphone, et il quitte la file d’attente, vos playlists et vos favoris.</item>
         <item quantity="other">Leurs fichiers sont supprimés de votre téléphone, et ils quittent la file d’attente, vos playlists et vos favoris.</item>
     </plurals>
     <string name="sheet_delete_song">Supprimer le morceau</string>
     <string name="sheet_delete_everywhere">Supprimer de chaque appareil</string>
-    <plurals name="sheet_delete_everywhere_explained">
+    <plurals name="sheet_delete_everywhere_explained" tools:ignore="ImpliedQuantity">
         <item quantity="one">Son fichier est supprimé de votre téléphone, et vos autres appareils qui autorisent les suppressions à distance suppriment aussi leur copie.</item>
         <item quantity="other">Leurs fichiers sont supprimés de votre téléphone, et vos autres appareils qui autorisent les suppressions à distance suppriment aussi leurs copies.</item>
     </plurals>
-    <plurals name="sheet_delete_everywhere_when_sync_runs_explained">
+    <plurals name="sheet_delete_everywhere_when_sync_runs_explained" tools:ignore="ImpliedQuantity">
         <item quantity="one">Son fichier est supprimé de votre téléphone dès maintenant. La synchronisation est désactivée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui autorisent les suppressions à distance supprimeront alors leur copie.</item>
         <item quantity="other">Leurs fichiers sont supprimés de votre téléphone dès maintenant. La synchronisation est désactivée : vos autres appareils seront prévenus la prochaine fois qu’elle tournera, et ceux qui autorisent les suppressions à distance supprimeront alors leurs copies.</item>
     </plurals>
@@ -2154,7 +2154,7 @@
         <item quantity="one">Écoute sur %1$d jour, surtout le %2$s</item>
         <item quantity="other">Écoute sur %1$d jours, surtout le %2$s</item>
     </plurals>
-    <plurals name="stats_days_chart">
+    <plurals name="stats_days_chart" tools:ignore="ImpliedQuantity">
         <item quantity="one">Écoute par jour · dernier jour</item>
         <item quantity="other">Écoute par jour · %1$d derniers jours</item>
     </plurals>

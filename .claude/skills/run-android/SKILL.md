@@ -62,6 +62,18 @@ adb shell pm grant org.resonate.android android.permission.READ_MEDIA_AUDIO
 
 Then choose **Use Downloads** in the app (Library's menu or Settings → Music folders).
 
+## December's Wrapped offer
+
+The offer needs a counted listen in the current year and no `wrapped-reminded` year in
+`library-features`. On a debug build, stop the app, pull `files/documents.sqlite` with
+`adb exec-out run-as org.resonate.android cat`, insert rows into `listens`
+(`track`, `began` in seconds, `heard_ms`, `counted` 1, `elsewhere` 0) with the host's `sqlite3`, push it
+back through `/data/local/tmp` and `run-as … cp` (deleting its `-wal` and `-shm`), and drop the
+`wrapped-reminded` line from `shared_prefs/library-features.xml` the same way (to set it to a year
+instead, replace that line: a second line for the key is read as the later one). Launch: the snackbar stands about ten seconds
+after five of quiet, and the year is kept as soon as it is shown, so poll the hierarchy for
+*Open Wrapped* and tap in the same command.
+
 ## Several agents, one emulator
 
 Installs replace each other's build. Hold a lock for each whole install-drive-screenshot sequence:
