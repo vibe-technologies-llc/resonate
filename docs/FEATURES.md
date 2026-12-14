@@ -94,9 +94,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   `MACOS_NOTARY_ISSUER` are set
 
 ## Playback and output
-- [S · 0.23.0] The desktop's signal inspector names no remix or fold: it reads only the mode and the
-  digest, not the published `Stages`, so only `explain` says "stereo to mono to stereo" on the
-  desktop while both phones say it on their signal path
 - [M · blocked: pipewire-rs] A rebind or turn inside a row that moves the rate while
   `force-graph-rate` pins it (on by default), or switches the pin, still reopens the PipeWire stream:
   the pin is the node's `node.rate` property, which only `pw_stream_update_properties` moves, and
