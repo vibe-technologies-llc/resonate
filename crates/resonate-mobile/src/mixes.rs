@@ -383,6 +383,22 @@ impl MobilePlayer {
 }
 
 #[cfg(test)]
+impl MobilePlayer {
+    pub(crate) fn suggested_lists_at(
+        &self,
+        calendar: &Calendar,
+        now: SystemTime,
+    ) -> Result<Vec<SuggestedList>> {
+        Ok(
+            offer(&self.services.searching, &self.catalog, calendar, now)?
+                .iter()
+                .map(Offered::listed)
+                .collect(),
+        )
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use std::path::Path;
 

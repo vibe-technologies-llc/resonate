@@ -116,6 +116,13 @@ private fun SettingsPreview(@PreviewParameter(SettingsSceneNames::class) scene: 
 @Preview(widthDp = 360, heightDp = 760)
 @Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
 @Composable
+private fun HomePreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { HomeOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
 private fun AppearancePreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
     OnStage(scene) { AppearanceOnStage() }
 }
@@ -174,4 +181,11 @@ private fun MarksPreview(@PreviewParameter(LabSceneNames::class) scene: String) 
 @Composable
 private fun SignalPathPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
     OnStage(scene) { SignalPathOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SearchPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { SearchOnStage(it) }
 }

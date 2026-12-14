@@ -30,12 +30,21 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import org.resonate.android.R
+import org.resonate.android.nativecore.AlbumHit
+import org.resonate.android.nativecore.HandedOff
+import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.NewReleaseFound
+import org.resonate.android.nativecore.SuggestedList
+import org.resonate.android.nativecore.SyncedDevice
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.BrowseTiles
 import org.resonate.android.ui.components.CollectionRow
 import org.resonate.android.ui.components.HandoffRow
@@ -44,6 +53,7 @@ import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.SettingsAction
+import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.TitleSize
 import org.resonate.android.ui.library.LibraryOpening
 import org.resonate.android.ui.library.Loading
@@ -56,6 +66,7 @@ import org.resonate.android.ui.library.greeting
 import org.resonate.android.ui.library.screen
 import org.resonate.android.ui.library.showLibrary
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.player.LocalPlayerExpansion
 import org.resonate.android.ui.resonateViewModel
@@ -63,12 +74,109 @@ import org.resonate.android.ui.settings.deviceState
 import org.resonate.android.ui.settings.iconFor
 import org.resonate.android.words
 
+data class HomeState(
+    val ready: Boolean,
+    val empty: Boolean,
+    val unread: Boolean,
+    val refreshing: Boolean,
+    val hour: Int,
+    val played: List<JumpBackTile.Album>,
+    val anyFavourite: Boolean,
+    val mixes: List<SuggestedList>,
+    val recent: List<AlbumHit>,
+    val artists: List<PlayedArtist>,
+    val playlists: List<MusicPlaylist>,
+    val heard: ListeningGlance.Heard?,
+    val day: LocalDate?,
+    val zone: ZoneId = ZoneId.systemDefault(),
+    val newReleases: List<NewReleaseFound> = emptyList(),
+    val devices: List<SyncedDevice> = emptyList(),
+    val handoffs: List<HandedOff> = emptyList(),
+)
+
+interface HomePresses {
+    fun reread()
+
+    fun pull()
+
+    fun open(screen: Screen)
+
+    fun addFolder()
+
+    fun useDownloads()
+
+    fun showLibrary(opening: LibraryOpening)
+
+    fun playMix(list: SuggestedList)
+
+    fun playAlbum(album: AlbumHit)
+
+    fun createPlaylist()
+
+    fun continueFrom(handoff: HandedOff)
+
+    fun wantRelease(release: NewReleaseFound)
+
+    fun dismissRelease(release: NewReleaseFound)
+}
+
+private class ModelHomePresses(
+    private val model: HomeViewModel,
+    private val resonate: Resonate,
+    private val navigator: Navigator,
+    private val sheets: Sheets,
+    private val newPlaylistTitle: String,
+) : HomePresses {
+    override fun reread() = model.reread()
+
+    override fun pull() = model.pull()
+
+    override fun open(screen: Screen) = navigator.open(screen)
+
+    override fun addFolder() = resonate.host.chooseFolder()
+
+    override fun useDownloads() = resonate.host.useDownloads()
+
+    override fun showLibrary(opening: LibraryOpening) = navigator.showLibrary(resonate.features, opening)
+
+    override fun playMix(list: SuggestedList) {
+        model.playMix(list)
+    }
+
+    override fun playAlbum(album: AlbumHit) {
+        model.playAlbum(album)
+    }
+
+    override fun createPlaylist() = sheets.name(newPlaylistTitle) { model.createPlaylist(it) }
+
+    override fun continueFrom(handoff: HandedOff) = model.continueFrom(handoff)
+
+    override fun wantRelease(release: NewReleaseFound) = resonate.features.newReleases.want(release)
+
+    override fun dismissRelease(release: NewReleaseFound) = resonate.features.newReleases.dismiss(release)
+}
+
 @Composable
 fun HomeScreen() {
     val model = resonateViewModel { HomeViewModel(it) }
+    val resonate = LocalResonate.current
+    val navigator = LocalNavigator.current
+    val sheets = LocalSheets.current
     val ready by model.ready.collectAsStateWithLifecycle()
     val empty by model.empty.collectAsStateWithLifecycle()
     val unread by model.unread.collectAsStateWithLifecycle()
+    val refreshing by model.refreshing.collectAsStateWithLifecycle()
+    val played by model.played.collectAsStateWithLifecycle()
+    val anyFavourite by model.anyFavourite.collectAsStateWithLifecycle()
+    val mixes by model.mixes.collectAsStateWithLifecycle()
+    val recent by model.recent.collectAsStateWithLifecycle()
+    val artists by model.artists.collectAsStateWithLifecycle()
+    val playlists by model.playlists.collectAsStateWithLifecycle()
+    val heard by model.heard.collectAsStateWithLifecycle()
+    val day by model.feed.day.collectAsStateWithLifecycle()
+    val released by resonate.features.newReleases.found.collectAsStateWithLifecycle()
+    val devices by model.devices.collectAsStateWithLifecycle()
+    val handoffs by model.handoffs.collectAsStateWithLifecycle()
     var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
     FollowTheFeed(model)
     LifecycleResumeEffect(model) {
@@ -76,11 +184,41 @@ fun HomeScreen() {
         model.cameForward()
         onPauseOrDispose {}
     }
-    Page(greeting(words(), hour), size = TitleSize.LARGE, back = false, actions = { SettingsAction() }) { padding ->
+    val newPlaylistTitle = stringResource(R.string.library_new_playlist)
+    val presses =
+        remember(model, resonate, navigator, sheets, newPlaylistTitle) {
+            ModelHomePresses(model, resonate, navigator, sheets, newPlaylistTitle)
+        }
+    HomePage(
+        HomeState(
+            ready = ready,
+            empty = empty,
+            unread = unread,
+            refreshing = refreshing,
+            hour = hour,
+            played = played,
+            anyFavourite = anyFavourite,
+            mixes = mixes,
+            recent = recent,
+            artists = artists,
+            playlists = playlists,
+            heard = heard,
+            day = day,
+            newReleases = released,
+            devices = devices,
+            handoffs = handoffs,
+        ),
+        presses,
+    )
+}
+
+@Composable
+fun HomePage(state: HomeState, presses: HomePresses) {
+    Page(greeting(words(), state.hour), size = TitleSize.LARGE, back = false, actions = { SettingsAction() }) { padding ->
         when {
-            !ready -> Loading(Modifier.padding(padding))
-            empty && unread -> Unreadable(model::reread, Modifier.padding(padding))
-            else -> HomeFeedList(model, empty = empty, padding = padding)
+            !state.ready -> Loading(Modifier.padding(padding))
+            state.empty && state.unread -> Unreadable(presses::reread, Modifier.padding(padding))
+            else -> HomeFeedList(state, presses, padding)
         }
     }
 }
@@ -104,94 +242,92 @@ private fun FollowTheFeed(model: HomeViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeFeedList(model: HomeViewModel, empty: Boolean, padding: PaddingValues) {
-    val refreshing by model.refreshing.collectAsStateWithLifecycle()
+private fun HomeFeedList(state: HomeState, presses: HomePresses, padding: PaddingValues) {
     val pulled = rememberPullToRefreshState()
     PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = model::pull,
+        isRefreshing = state.refreshing,
+        onRefresh = presses::pull,
         state = pulled,
         modifier = Modifier.fillMaxSize(),
         indicator = {
             PullToRefreshDefaults.Indicator(
                 state = pulled,
-                isRefreshing = refreshing,
+                isRefreshing = state.refreshing,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()),
             )
         },
     ) {
-        val navigator = LocalNavigator.current
-        val features = LocalResonate.current.features
-        val sheets = LocalSheets.current
-        val playlists by model.playlists.collectAsStateWithLifecycle()
-        val devices by model.devices.collectAsStateWithLifecycle()
-        val handoffs by model.handoffs.collectAsStateWithLifecycle()
-        val released by features.newReleases.found.collectAsStateWithLifecycle()
-        val feed = rememberCatalogSections(model)
+        val feed = rememberHomeSections(state)
         val newPlaylist = stringResource(R.string.library_new_playlist)
         val seeAll = stringResource(R.string.search_see_all)
         LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize().testTag("home")) {
-            item("browse") { BrowseTiles(navigator::open) }
-            if (empty) {
+            item("browse") { BrowseTiles(presses::open) }
+            if (state.empty) {
                 item("welcome") {
-                    val host = LocalResonate.current.host
-                    WelcomeWords(host::chooseFolder, host::useDownloads, Modifier.fillMaxWidth())
+                    WelcomeWords(presses::addFolder, presses::useDownloads, Modifier.fillMaxWidth())
                 }
             } else {
-                catalogSections(feed, model, navigator, features, seeAll)
-                newReleases(released, features.newReleases, navigator)
+                catalogSections(feed, presses, seeAll)
+                newReleases(
+                    state.newReleases,
+                    onOpen = { presses.open(Screen.Artist(it.artist)) },
+                    onWant = presses::wantRelease,
+                    onDismiss = presses::dismissRelease,
+                )
             }
-            if (playlists.isNotEmpty() || !empty) {
+            if (state.playlists.isNotEmpty() || !state.empty) {
                 item("playlists-title") {
                     SectionHeader(
                         stringResource(R.string.library_your_playlists),
-                        action = seeAll.takeIf { playlists.isNotEmpty() },
-                        onAction = { navigator.showLibrary(features, LibraryOpening.playlists) },
+                        action = seeAll.takeIf { state.playlists.isNotEmpty() },
+                        onAction = { presses.showLibrary(LibraryOpening.playlists) },
                     )
                 }
-                if (playlists.isEmpty()) {
+                if (state.playlists.isEmpty()) {
                     item("playlists-none") {
                         CollectionRow(
                             title = newPlaylist,
                             supporting = stringResource(R.string.library_playlist_invitation),
-                            onClick = { sheets.name(newPlaylist) { model.createPlaylist(it) } },
+                            onClick = presses::createPlaylist,
                             leading = { IconTile(Icons.Rounded.Add) },
                             modifier = Modifier.testTag("home-new-playlist"),
                         )
                     }
                 } else {
                     item("playlists") {
-                        Shelf(playlists.take(HomeFeed.SHELVED), key = { it.id.toString() }, Modifier.testTag("home-playlists")) {
+                        Shelf(state.playlists.take(HomeFeed.SHELVED), key = { it.id.toString() }, Modifier.testTag("home-playlists")) {
                             playlist ->
                             PlaylistCard(
                                 playlist,
-                                onClick = { navigator.open(playlist.screen) },
+                                onClick = { presses.open(playlist.screen) },
                                 modifier = Modifier.width(Shelves.playlistWidth),
                             )
                         }
                     }
                 }
             }
-            if (!empty) {
+            if (!state.empty) {
                 item("listening-title") {
                     SectionHeader(
                         stringResource(R.string.home_your_listening),
                         action = seeAll,
-                        onAction = { navigator.open(Screen.Statistics) },
+                        onAction = { presses.open(Screen.Statistics) },
                     )
                 }
                 item("listening") {
-                    ListeningGlanceCard(feed.heard, feed.glanceDay, feed.wide) { navigator.open(Screen.Statistics) }
+                    ListeningGlanceCard(feed.heard, feed.glanceDay, feed.wide, state.zone) {
+                        presses.open(Screen.Statistics)
+                    }
                 }
             }
             item("devices-title") { SectionHeader(stringResource(R.string.home_devices)) }
-            devices.forEach { device ->
+            state.devices.forEach { device ->
                 item("device-${device.id}") {
                     val words = words()
                     CollectionRow(
                         title = device.name.ifBlank { stringResource(R.string.sync_unnamed_device) },
                         supporting = deviceState(words, device),
-                        onClick = { navigator.open(Screen.SyncDevice(device.id)) },
+                        onClick = { presses.open(Screen.SyncDevice(device.id)) },
                         leading = { IconTile(iconFor(device)) },
                         modifier = Modifier.testTag("home-device"),
                     )
@@ -201,20 +337,20 @@ private fun HomeFeedList(model: HomeViewModel, empty: Boolean, padding: PaddingV
                 CollectionRow(
                     title = stringResource(R.string.home_remote),
                     supporting = stringResource(R.string.home_remote_detail),
-                    onClick = { navigator.open(Screen.Sync) },
+                    onClick = { presses.open(Screen.Sync) },
                     leading = { IconTile(Icons.Rounded.SettingsRemote) },
                     modifier = Modifier.testTag("home-remote"),
                 )
             }
-            handoffs.forEach { handoff ->
-                item("handoff-${handoff.id}") { HandoffRow(handoff, onClick = { model.continueFrom(handoff) }) }
+            state.handoffs.forEach { handoff ->
+                item("handoff-${handoff.id}") { HandoffRow(handoff, onClick = { presses.continueFrom(handoff) }) }
             }
             item("together-title") { SectionHeader(stringResource(R.string.home_together)) }
             item("party") {
                 CollectionRow(
                     title = stringResource(R.string.library_listening_party),
                     supporting = stringResource(R.string.home_party_detail),
-                    onClick = { navigator.open(Screen.Party) },
+                    onClick = { presses.open(Screen.Party) },
                     leading = { IconTile(Icons.Rounded.Groups) },
                     modifier = Modifier.testTag("home-party"),
                 )

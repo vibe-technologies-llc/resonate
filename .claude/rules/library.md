@@ -237,6 +237,9 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   - **More like an artist is a local reading of genres, no network.** `kindred_to` scores every other
     artist by the genres it shares with the seed, a rarer genre weighing more (`1 / ln(2 + holders)`),
     passes over the artists heard lately and asks for the best `KINDRED_ARTISTS_AT_MOST` in one `or`.
+    Each artist's genres are a sorted set, so every score is summed in one order and artists sharing
+    the same genres tie exactly and are taken by name; a hashed set summed them apart by a last bit,
+    and the list and its id changed between two reads of one catalog.
   - **Variety is a turn, not chance.** `taken_in_turn` starts a list at `today % len`, so the genres
     and artists past those always offered, the genre-of-a-decade cards, the seeds of *More like*
     and *deep cuts*, and *Discover* and *Back to* change daily yet read the same all day and in tests.

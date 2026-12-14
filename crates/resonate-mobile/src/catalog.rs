@@ -1070,6 +1070,15 @@ impl Catalog {
             .map_err(|source| Error::store(StoreOp::Write, source))
     }
 
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn stamp_added_at(&self, seconds: i64) -> Result<()> {
+        self.0
+            .lock()
+            .execute("UPDATE documents SET added = ?1", [seconds])
+            .map(drop)
+            .map_err(|source| Error::store(StoreOp::Write, source))
+    }
+
     #[cfg(test)]
     pub(crate) fn upsert(&self, track: Track) -> Result<Track> {
         let by_the_file = NamedByTheFile {

@@ -530,6 +530,122 @@
   ],
   "failure": null,
   "favourites": 0,
+  "home": {
+    "artists": [
+      {
+        "cover": 1,
+        "name": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "plays": 15
+      },
+      {
+        "cover": 7,
+        "name": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "plays": 15
+      }
+    ],
+    "day": "2026-06-15",
+    "heard": {
+      "days": [
+        {
+          "listenedMs": 298000,
+          "plays": 1,
+          "starts": 1780358400
+        },
+        {
+          "listenedMs": 453000,
+          "plays": 2,
+          "starts": 1780531200
+        },
+        {
+          "listenedMs": 803000,
+          "plays": 3,
+          "starts": 1780617600
+        },
+        {
+          "listenedMs": 298000,
+          "plays": 1,
+          "starts": 1780790400
+        },
+        {
+          "listenedMs": 453000,
+          "plays": 2,
+          "starts": 1780876800
+        },
+        {
+          "listenedMs": 1554000,
+          "plays": 6,
+          "starts": 1780963200
+        },
+        {
+          "listenedMs": 307000,
+          "plays": 1,
+          "starts": 1781049600
+        },
+        {
+          "listenedMs": 794000,
+          "plays": 3,
+          "starts": 1781136000
+        },
+        {
+          "listenedMs": 1256000,
+          "plays": 5,
+          "starts": 1781222400
+        },
+        {
+          "listenedMs": 450000,
+          "plays": 2,
+          "starts": 1781395200
+        },
+        {
+          "listenedMs": 1104000,
+          "plays": 4,
+          "starts": 1781481600
+        }
+      ],
+      "firstHeard": 1780398000,
+      "listenedMs": 7770000,
+      "plays": 30,
+      "songs": 9,
+      "songsHeard": 6
+    },
+    "mixes": [],
+    "played": [
+      {
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "cover": 7,
+        "key": "collected recordings, rarities, demos, alternate takes and unreleased sessions 1998-2024\u001fmira okafor, tomas lindqvist, ines moreau, kofi haddad, lena castellanos & arjun nakamura",
+        "title": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024"
+      },
+      {
+        "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "cover": 1,
+        "key": "the unbearably long and winding road back home through every town we ever played (live at the old harbour ballroom, remastered deluxe edition)\u001fthe extraordinarily verbose philharmonic orchestra and chorus of the northern coast",
+        "title": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)"
+      }
+    ],
+    "recent": [
+      {
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artworkTrack": 7,
+        "durationMs": 623000,
+        "key": "collected recordings, rarities, demos, alternate takes and unreleased sessions 1998-2024\u001fmira okafor, tomas lindqvist, ines moreau, kofi haddad, lena castellanos & arjun nakamura",
+        "songs": 3,
+        "title": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "variousArtists": false,
+        "year": 2023
+      },
+      {
+        "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artworkTrack": 1,
+        "durationMs": 1555000,
+        "key": "the unbearably long and winding road back home through every town we ever played (live at the old harbour ballroom, remastered deluxe edition)\u001fthe extraordinarily verbose philharmonic orchestra and chorus of the northern coast",
+        "songs": 6,
+        "title": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "variousArtists": false,
+        "year": 2024
+      }
+    ]
+  },
   "language": "en",
   "library": [
     {
@@ -916,6 +1032,168 @@
   },
   "rightToLeft": false,
   "scene": "long-titles",
+  "search": {
+    "albums": [
+      {
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artworkTrack": 7,
+        "durationMs": 623000,
+        "key": "collected recordings, rarities, demos, alternate takes and unreleased sessions 1998-2024\u001fmira okafor, tomas lindqvist, ines moreau, kofi haddad, lena castellanos & arjun nakamura",
+        "songs": 3,
+        "title": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "variousArtists": false,
+        "year": 2023
+      },
+      {
+        "artist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artworkTrack": 1,
+        "durationMs": 1555000,
+        "key": "the unbearably long and winding road back home through every town we ever played (live at the old harbour ballroom, remastered deluxe edition)\u001fthe extraordinarily verbose philharmonic orchestra and chorus of the northern coast",
+        "songs": 6,
+        "title": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "variousArtists": false,
+        "year": 2024
+      }
+    ],
+    "artists": [
+      {
+        "albums": 2,
+        "artworkTrack": 7,
+        "name": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "songs": 4
+      },
+      {
+        "albums": 1,
+        "artworkTrack": 1,
+        "name": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "songs": 6
+      }
+    ],
+    "completions": [
+      "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura"
+    ],
+    "didYouMean": null,
+    "lit": [
+      {
+        "column": "Title",
+        "ranges": [
+          {
+            "end": 32,
+            "start": 28
+          }
+        ],
+        "text": "Song for the Harbour (feat. Mira Okafor, Tomas Lindqvist, Ines Moreau & Kofi Haddad) [Midnight Ferry Remix]"
+      },
+      {
+        "column": "Artist",
+        "ranges": [
+          {
+            "end": 4,
+            "start": 0
+          }
+        ],
+        "text": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura"
+      }
+    ],
+    "query": "Mira",
+    "reads": [],
+    "sung": null,
+    "trackCount": 4,
+    "tracks": [
+      {
+        "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artRevision": 1,
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2023",
+        "discNumber": null,
+        "durationMs": 307000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 8,
+        "name": "Alternate Take of a Song Whose Original Title Nobody in the Band Can Remember Any Longer.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Alternate Take of a Song Whose Original Title Nobody in the Band Can Remember Any Longer",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/long-titles/001/01.wav"
+      },
+      {
+        "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artRevision": 1,
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2023",
+        "discNumber": null,
+        "durationMs": 164000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 7,
+        "name": "Demo.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Demo",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/long-titles/001/00.wav"
+      },
+      {
+        "album": "Collected Recordings, Rarities, Demos, Alternate Takes and Unreleased Sessions 1998-2024",
+        "albumArtist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artRevision": 1,
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2023",
+        "discNumber": null,
+        "durationMs": 152000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 9,
+        "name": "Untitled Session Recording Number Forty-Seven, Second Half, Recorded Live in One Take.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Untitled Session Recording Number Forty-Seven, Second Half, Recorded Live in One Take",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/long-titles/001/02.wav"
+      },
+      {
+        "album": "The Unbearably Long and Winding Road Back Home Through Every Town We Ever Played (Live at the Old Harbour Ballroom, Remastered Deluxe Edition)",
+        "albumArtist": "The Extraordinarily Verbose Philharmonic Orchestra and Chorus of the Northern Coast",
+        "artRevision": 1,
+        "artist": "Mira Okafor, Tomas Lindqvist, Ines Moreau, Kofi Haddad, Lena Castellanos & Arjun Nakamura",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2024",
+        "discNumber": null,
+        "durationMs": 137000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 4,
+        "name": "Song for the Harbour (feat. Mira Okafor, Tomas Lindqvist, Ines Moreau & Kofi Haddad) [Midnight Ferry Remix].wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Song for the Harbour (feat. Mira Okafor, Tomas Lindqvist, Ines Moreau & Kofi Haddad) [Midnight Ferry Remix]",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/long-titles/000/03.wav"
+      }
+    ]
+  },
   "signalPath": {
     "foldedThrough": null,
     "mode": "BitPerfect",

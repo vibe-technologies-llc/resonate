@@ -29,7 +29,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,10 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import java.time.LocalDate
-import org.resonate.android.LibraryFeatures
 import org.resonate.android.R
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.SuggestedList
@@ -73,9 +70,7 @@ import org.resonate.android.ui.library.Shelves
 import org.resonate.android.ui.library.byline
 import org.resonate.android.ui.library.rememberRowHeldAtItsHead
 import org.resonate.android.ui.library.screen
-import org.resonate.android.ui.library.showLibrary
 import org.resonate.android.ui.library.shownTitle
-import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.screen
 import org.resonate.android.words
@@ -93,54 +88,44 @@ data class HomeSections(
 )
 
 @Composable
-fun rememberCatalogSections(model: HomeViewModel): HomeSections {
-    val played by model.played.collectAsStateWithLifecycle()
-    val favourite by model.anyFavourite.collectAsStateWithLifecycle()
-    val mixes by model.mixes.collectAsStateWithLifecycle()
-    val recent by model.recent.collectAsStateWithLifecycle()
-    val artists by model.artists.collectAsStateWithLifecycle()
-    val heard by model.heard.collectAsStateWithLifecycle()
-    val day by model.feed.day.collectAsStateWithLifecycle()
+fun rememberHomeSections(state: HomeState): HomeSections {
     val wide =
         currentWindowAdaptiveInfo()
             .windowSizeClass
             .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val columns = JumpBackGrid.columns(wide, rememberLargeText())
-    val tiles = remember(played, favourite, columns) { JumpBackIn.shown(played, favourite, columns) }
+    val tiles =
+        remember(state.played, state.anyFavourite, columns) {
+            JumpBackIn.shown(state.played, state.anyFavourite, columns)
+        }
     return HomeSections(
         tiles = tiles,
         columns = columns,
-        mixes = mixes,
-        recent = recent,
-        artists = artists,
-        heard = heard,
-        glanceDay = day,
+        mixes = state.mixes,
+        recent = state.recent,
+        artists = state.artists,
+        heard = state.heard,
+        glanceDay = state.day,
         wide = wide,
     )
 }
 
-fun LazyListScope.catalogSections(
-    sections: HomeSections,
-    model: HomeViewModel,
-    navigator: Navigator,
-    features: LibraryFeatures,
-    seeAll: String,
-) {
+fun LazyListScope.catalogSections(sections: HomeSections, presses: HomePresses, seeAll: String) {
     if (sections.tiles.isEmpty()) {
-        recentlyAdded(sections.recent, model, navigator, features, seeAll)
-        madeForYou(sections.mixes, model, navigator, seeAll)
+        recentlyAdded(sections.recent, presses, seeAll)
+        madeForYou(sections.mixes, presses, seeAll)
     } else {
         item("jump-back-title") { SectionHeader(stringResource(R.string.home_jump_back_in)) }
-        item("jump-back") { JumpBackGridOf(sections.tiles, sections.columns) { navigator.open(it.screen) } }
-        madeForYou(sections.mixes, model, navigator, seeAll)
-        recentlyAdded(sections.recent, model, navigator, features, seeAll)
+        item("jump-back") { JumpBackGridOf(sections.tiles, sections.columns) { presses.open(it.screen) } }
+        madeForYou(sections.mixes, presses, seeAll)
+        recentlyAdded(sections.recent, presses, seeAll)
     }
     if (sections.artists.isNotEmpty()) {
         item("artists-title") {
             SectionHeader(
                 stringResource(R.string.home_artists),
                 action = seeAll,
-                onAction = { navigator.showLibrary(features, LibraryOpening.mostPlayedArtists) },
+                onAction = { presses.showLibrary(LibraryOpening.mostPlayedArtists) },
             )
         }
         item("artists") {
@@ -149,50 +134,39 @@ fun LazyListScope.catalogSections(
                     artist.name.ifBlank { stringResource(R.string.unknown_artist) },
                     artist.cover,
                     pluralStringResource(R.plurals.home_artist_plays, artist.plays.toInt(), artist.plays.toInt()),
-                    onClick = { navigator.open(Screen.Artist(artist.name, artist.cover)) },
+                    onClick = { presses.open(Screen.Artist(artist.name, artist.cover)) },
                 )
             }
         }
     }
 }
 
-private fun LazyListScope.madeForYou(
-    mixes: List<SuggestedList>,
-    model: HomeViewModel,
-    navigator: Navigator,
-    seeAll: String,
-) {
+private fun LazyListScope.madeForYou(mixes: List<SuggestedList>, presses: HomePresses, seeAll: String) {
     if (mixes.isEmpty()) return
     item("mixes-title") {
         SectionHeader(
             stringResource(R.string.library_made_for_you),
             action = seeAll,
-            onAction = { navigator.open(Screen.Suggestions) },
+            onAction = { presses.open(Screen.Suggestions) },
         )
     }
     item("mixes") {
         Shelf(mixes, key = { it.id }, Modifier.testTag("home-mixes")) { list ->
-            MixCard(list, onOpen = { navigator.open(list.screen) }, onPlay = { model.playMix(list) })
+            MixCard(list, onOpen = { presses.open(list.screen) }, onPlay = { presses.playMix(list) })
         }
     }
 }
 
-private fun LazyListScope.recentlyAdded(
-    albums: List<AlbumHit>,
-    model: HomeViewModel,
-    navigator: Navigator,
-    features: LibraryFeatures,
-    seeAll: String,
-) {
+private fun LazyListScope.recentlyAdded(albums: List<AlbumHit>, presses: HomePresses, seeAll: String) {
     if (albums.isEmpty()) return
     item("recent-title") {
         SectionHeader(
             stringResource(R.string.home_recently_added),
             action = seeAll,
-            onAction = { navigator.showLibrary(features, LibraryOpening.recentlyAdded) },
+            onAction = { presses.showLibrary(LibraryOpening.recentlyAdded) },
         )
     }
-    item("recent") { RecentAlbums(albums, onOpen = { navigator.open(it.screen) }, onPlay = model::playAlbum) }
+    item("recent") { RecentAlbums(albums, onOpen = { presses.open(it.screen) }, onPlay = presses::playAlbum) }
 }
 
 @Composable

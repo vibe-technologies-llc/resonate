@@ -88,6 +88,153 @@
   ],
   "failure": "That song couldn't be opened",
   "favourites": 0,
+  "home": {
+    "artists": [],
+    "day": "2026-06-15",
+    "heard": {
+      "days": [],
+      "firstHeard": null,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 24,
+      "songsHeard": 0
+    },
+    "mixes": [
+      {
+        "accents": {
+          "from": "Peach",
+          "to": "Red"
+        },
+        "covers": [
+          17
+        ],
+        "detail": "An artist you hold and have never played",
+        "durationMs": 1896000,
+        "id": "1.0.0.artist:=\"Glasshouse Choir\"",
+        "name": "Discover Glasshouse Choir",
+        "reason": "ArtistToDiscover",
+        "search": {
+          "descending": false,
+          "keptOrder": null,
+          "order": "Album",
+          "rows": null,
+          "text": "artist:=\"Glasshouse Choir\""
+        },
+        "shelf": "ForYou",
+        "shelfName": "Made for you",
+        "songs": 8
+      },
+      {
+        "accents": {
+          "from": "Red",
+          "to": "Peach"
+        },
+        "covers": [
+          9
+        ],
+        "detail": "An artist you hold and have never played",
+        "durationMs": 1770000,
+        "id": "1.0.0.artist:=\"Northbound Static\"",
+        "name": "Discover Northbound Static",
+        "reason": "ArtistToDiscover",
+        "search": {
+          "descending": false,
+          "keptOrder": null,
+          "order": "Album",
+          "rows": null,
+          "text": "artist:=\"Northbound Static\""
+        },
+        "shelf": "ForYou",
+        "shelfName": "Made for you",
+        "songs": 8
+      },
+      {
+        "accents": {
+          "from": "Teal",
+          "to": "Blue"
+        },
+        "covers": [
+          1,
+          9,
+          17
+        ],
+        "detail": "You have never heard these",
+        "durationMs": 5560000,
+        "id": "4.1.0.plays:0",
+        "name": "Never heard",
+        "reason": "NeverHeard",
+        "search": {
+          "descending": true,
+          "keptOrder": null,
+          "order": "Added",
+          "rows": null,
+          "text": "plays:0"
+        },
+        "shelf": "Listening",
+        "shelfName": "From your listening",
+        "songs": 24
+      },
+      {
+        "accents": {
+          "from": "Green",
+          "to": "Teal"
+        },
+        "covers": [
+          1,
+          9,
+          17
+        ],
+        "detail": "The newest in the library",
+        "durationMs": 5560000,
+        "id": "4.1.0.added:<1mo",
+        "name": "Recently added",
+        "reason": "RecentlyAdded",
+        "search": {
+          "descending": true,
+          "keptOrder": null,
+          "order": "Added",
+          "rows": null,
+          "text": "added:<1mo"
+        },
+        "shelf": "Listening",
+        "shelfName": "From your listening",
+        "songs": 24
+      }
+    ],
+    "played": [],
+    "recent": [
+      {
+        "artist": "Glasshouse Choir",
+        "artworkTrack": 17,
+        "durationMs": 1896000,
+        "key": "electric ember\u001fglasshouse choir",
+        "songs": 8,
+        "title": "Electric Ember",
+        "variousArtists": false,
+        "year": 2012
+      },
+      {
+        "artist": "Northbound Static",
+        "artworkTrack": 9,
+        "durationMs": 1770000,
+        "key": "painted lighthouse\u001fnorthbound static",
+        "songs": 8,
+        "title": "Painted Lighthouse",
+        "variousArtists": false,
+        "year": 1995
+      },
+      {
+        "artist": "The Paper Lanterns",
+        "artworkTrack": 1,
+        "durationMs": 1894000,
+        "key": "painted ember\u001fthe paper lanterns",
+        "songs": 8,
+        "title": "Painted Ember",
+        "variousArtists": false,
+        "year": 1986
+      }
+    ]
+  },
   "language": "en",
   "library": [
     {
@@ -865,6 +1012,281 @@
   },
   "rightToLeft": false,
   "scene": "errors",
+  "search": {
+    "albums": [
+      {
+        "artist": "The Paper Lanterns",
+        "artworkTrack": 1,
+        "durationMs": 1894000,
+        "key": "painted ember\u001fthe paper lanterns",
+        "songs": 8,
+        "title": "Painted Ember",
+        "variousArtists": false,
+        "year": 1986
+      },
+      {
+        "artist": "Glasshouse Choir",
+        "artworkTrack": 17,
+        "durationMs": 1896000,
+        "key": "electric ember\u001fglasshouse choir",
+        "songs": 8,
+        "title": "Electric Ember",
+        "variousArtists": false,
+        "year": 2012
+      }
+    ],
+    "artists": [
+      {
+        "albums": 1,
+        "artworkTrack": 1,
+        "name": "The Paper Lanterns",
+        "songs": 8
+      },
+      {
+        "albums": 1,
+        "artworkTrack": 17,
+        "name": "Glasshouse Choir",
+        "songs": 8
+      }
+    ],
+    "completions": [],
+    "didYouMean": null,
+    "lit": [
+      {
+        "column": "Title",
+        "ranges": [
+          {
+            "end": 15,
+            "start": 7
+          }
+        ],
+        "text": "Velvet Lanterns"
+      },
+      {
+        "column": "Artist",
+        "ranges": [
+          {
+            "end": 18,
+            "start": 10
+          }
+        ],
+        "text": "The Paper Lanterns"
+      }
+    ],
+    "query": "Lanterns",
+    "reads": [],
+    "sung": null,
+    "trackCount": 9,
+    "tracks": [
+      {
+        "album": "Electric Ember",
+        "albumArtist": "Glasshouse Choir",
+        "artRevision": 1,
+        "artist": "Glasshouse Choir",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2012",
+        "discNumber": null,
+        "durationMs": 183000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 21,
+        "name": "Velvet Lanterns.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Velvet Lanterns",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/errors/002/04.wav"
+      },
+      {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 316000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 3,
+        "name": "Broken Harbour.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Broken Harbour",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/errors/000/02.wav"
+      },
+      {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 243000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 8,
+        "name": "Distant Morning.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Distant Morning",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/errors/000/07.wav"
+      },
+      {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 288000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 4,
+        "name": "Hollow River.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Hollow River",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/errors/000/03.wav"
+      },
+      {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 156000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 1,
+        "name": "Hollow Signal.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Hollow Signal",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/errors/000/00.wav"
+      },
+      {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 323000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 2,
+        "name": "Midnight Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight Engine",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/errors/000/01.wav"
+      },
+      {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 145000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 7,
+        "name": "Painted Garden.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Garden",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/errors/000/06.wav"
+      },
+      {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 160000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 6,
+        "name": "Paper Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Paper Mirror",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/errors/000/05.wav"
+      },
+      {
+        "album": "Painted Ember",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1986",
+        "discNumber": null,
+        "durationMs": 263000,
+        "favourite": false,
+        "genre": "Indie Rock",
+        "id": 5,
+        "name": "Wandering Satellite.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Wandering Satellite",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/errors/000/04.wav"
+      }
+    ]
+  },
   "signalPath": null,
   "songs": 24,
   "speed": {

@@ -1,4 +1,9 @@
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    path::PathBuf,
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use resonate_core::{Frames, MediaLocation, Resumable, Resumption, SourceId, TrackId, ZoneId};
 use resonate_engine::{Command, EngineConfig, Player, SinkId};
@@ -197,6 +202,14 @@ pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
 
         indexed.insert(placed.id, track.id);
     }
+
+    let stamped = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+        });
+
+    player.catalog.stamp_added_at(stamped)?;
     files.vanish();
     player.configure_online(false);
 
@@ -215,6 +228,7 @@ pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
 #[cfg(test)]
 mod tests {
     use std::{
+        collections::BTreeSet,
         env, fmt, fs,
         path::{Path, PathBuf},
         process, thread,
@@ -222,19 +236,25 @@ mod tests {
     };
 
     use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use resonate_core::Calendar;
     use serde_json::{Map, Value, json};
 
     use super::*;
     use crate::{
         PlaybackPreferences, Snapshot, Track, Transport,
         bookmarks::Bookmark,
-        features::TrackFilter,
+        features::{ListenedOnDay, TrackFilter, TrackOrder},
+        history::tests::heard_here,
         lab_scenes,
         looping::LoopedPassage,
         lyrics::{LyricDetail, LyricSheet},
+        mixes::{SuggestedList, SuggestionShelf},
         pacing::speed_steps,
         playlists::MusicPlaylist,
-        search::{AlbumHit, ArtistHit, CollectionOrder},
+        search::{
+            AlbumHit, ArtistHit, CollectionOrder, LibrarySearch, SearchColumn, album_key,
+            folded_text, highlights,
+        },
         signal_path::{SignalPath, SignalStage},
         together::PartyHandingOver,
         zoning::PlayerZone,
@@ -245,6 +265,16 @@ mod tests {
     const EXPORTED_PAGE: u32 = 100;
     const OTHER_DEVICE: i32 = 7;
     const LISTED_A_PAGE_AT_A_TIME: u32 = 200;
+    const HOME_SHELVED: u32 = 12;
+    const JUMP_BACK_SONGS_READ: u32 = 100;
+    const JUMP_BACK_ALBUMS_KEPT: usize = 8;
+    const COMPLETIONS_SHOWN: usize = 5;
+    const LAB_DAY: &str = "2026-06-15";
+    const LAB_MOMENT_SECONDS: u64 = 1_781_524_800;
+    const LISTENS_ON_EACH_DAY_BACK: [u64; 14] = [4, 2, 0, 5, 3, 1, 6, 2, 1, 0, 3, 2, 0, 1];
+    const SONGS_HEARD_OF_AN_ALBUM: usize = 3;
+    const HOUR_SECONDS: u64 = 3_600;
+    const DAY_SECONDS: u64 = 24 * HOUR_SECONDS;
     const EXPORTED_TO: &str = "../../android/app/src/test/resources/lab";
     const EXPORT_WRITTEN_WHEN: &str = "RESONATE_LAB_EXPORT";
     const WRITTEN: &str = "write";
@@ -906,6 +936,232 @@ mod tests {
         })
     }
 
+    fn listened_up_to_the_lab_day(name: SceneName, player: &MobilePlayer, albums: &[AlbumHit]) {
+        if !matches!(
+            name,
+            SceneName::HebrewRtl | SceneName::LongTitles | SceneName::HugeLibrary
+        ) {
+            return;
+        }
+
+        let shelved: Vec<Vec<Track>> = albums
+            .iter()
+            .take(JUMP_BACK_ALBUMS_KEPT)
+            .map(|album| {
+                player
+                    .album_tracks(album.key.clone())
+                    .expect("the album tracks")
+            })
+            .collect();
+        let songs: Vec<&Track> = (0..SONGS_HEARD_OF_AN_ALBUM)
+            .flat_map(|at| shelved.iter().filter_map(move |album| album.get(at)))
+            .collect();
+        let moments = (0u64..)
+            .zip(LISTENS_ON_EACH_DAY_BACK)
+            .flat_map(|(days_back, listens)| {
+                (1..=listens).map(move |hours_back| {
+                    LAB_MOMENT_SECONDS - days_back * DAY_SECONDS - hours_back * HOUR_SECONDS
+                })
+            });
+
+        for (began, song) in moments.zip(songs.into_iter().cycle()) {
+            heard_here(
+                player,
+                song.id.cast_signed(),
+                began.cast_signed(),
+                song.duration_ms.cast_signed(),
+            );
+        }
+    }
+
+    fn mix_exported(list: &SuggestedList) -> Value {
+        json!({
+            "id": list.id,
+            "name": list.name,
+            "detail": list.detail,
+            "reason": format!("{:?}", list.reason),
+            "shelf": format!("{:?}", list.shelf),
+            "shelfName": list.shelf_name,
+            "search": {
+                "text": list.search.text,
+                "order": format!("{:?}", list.search.order),
+                "descending": list.search.descending,
+                "rows": list.search.rows,
+                "keptOrder": list.search.kept_order,
+            },
+            "songs": list.songs,
+            "durationMs": list.duration_ms,
+            "covers": list.covers,
+            "accents": {
+                "from": format!("{:?}", list.accents.from),
+                "to": format!("{:?}", list.accents.to),
+            },
+        })
+    }
+
+    fn listened_day_exported(day: &ListenedOnDay) -> Value {
+        json!({
+            "starts": day.starts,
+            "plays": day.plays,
+            "listenedMs": day.listened_ms,
+        })
+    }
+
+    struct JumpBackAlbum {
+        key: String,
+        title: String,
+        artist: String,
+        cover: u64,
+    }
+
+    fn jump_back_albums(heard: &[Track]) -> Vec<JumpBackAlbum> {
+        let mut seen = BTreeSet::new();
+        let mut tiles = Vec::new();
+
+        for song in heard {
+            if tiles.len() >= JUMP_BACK_ALBUMS_KEPT {
+                break;
+            }
+            if song.album.is_empty() {
+                continue;
+            }
+
+            let Some(key) = album_key(
+                song.album.clone(),
+                song.artist.clone(),
+                song.album_artist.clone(),
+            ) else {
+                continue;
+            };
+
+            if !seen.insert(key.clone()) {
+                continue;
+            }
+
+            let artist = if song.album_artist.is_empty() {
+                song.artist.clone()
+            } else {
+                song.album_artist.clone()
+            };
+
+            tiles.push(JumpBackAlbum {
+                key,
+                title: song.album.clone(),
+                artist,
+                cover: song.id,
+            });
+        }
+        tiles
+    }
+
+    const fn search_query(name: SceneName) -> Option<&'static str> {
+        match name {
+            SceneName::Empty => None,
+            SceneName::HugeLibrary => Some("Mira Okafor"),
+            SceneName::LongTitles => Some("Mira"),
+            SceneName::HebrewRtl => Some("אור"),
+            SceneName::PlayingWithLyrics
+            | SceneName::Offline
+            | SceneName::Errors
+            | SceneName::PartyGuest => Some("Lanterns"),
+        }
+    }
+
+    fn offered_completions(completions: &[String], query: &str) -> Vec<String> {
+        let typed = folded_text(query.to_owned());
+        let mut seen = BTreeSet::new();
+        let mut offered = Vec::new();
+
+        for completion in completions {
+            let folded = folded_text(completion.clone());
+
+            if folded == typed || !folded.starts_with(&typed) {
+                continue;
+            }
+            if seen.insert(completion.clone()) {
+                offered.push(completion.clone());
+                if offered.len() >= COMPLETIONS_SHOWN {
+                    break;
+                }
+            }
+        }
+        offered
+    }
+
+    fn search_lit(query: &str, found: &LibrarySearch) -> Vec<Value> {
+        let mut asked: BTreeSet<(u8, String)> = BTreeSet::new();
+
+        let mut ask = |column: SearchColumn, text: &str| {
+            if !text.trim().is_empty() {
+                let order = match column {
+                    SearchColumn::Title => 0,
+                    SearchColumn::Artist => 1,
+                    SearchColumn::Album => 2,
+                    SearchColumn::Genre => 3,
+                    SearchColumn::Lyrics => 4,
+                };
+
+                asked.insert((order, text.to_owned()));
+            }
+        };
+
+        for track in &found.tracks {
+            ask(SearchColumn::Title, &track.title);
+            ask(SearchColumn::Artist, &track.artist);
+            ask(SearchColumn::Album, &track.album);
+        }
+        for album in &found.albums {
+            ask(SearchColumn::Album, &album.title);
+            ask(SearchColumn::Artist, &album.artist);
+        }
+        for artist in &found.artists {
+            ask(SearchColumn::Artist, &artist.name);
+        }
+
+        let mut lit = Vec::new();
+
+        for (order, text) in asked {
+            let column = match order {
+                0 => SearchColumn::Title,
+                1 => SearchColumn::Artist,
+                2 => SearchColumn::Album,
+                3 => SearchColumn::Genre,
+                _ => SearchColumn::Lyrics,
+            };
+            let ranges = highlights(query.to_owned(), text.clone(), column);
+
+            if !ranges.is_empty() {
+                lit.push(json!({
+                    "column": format!("{column:?}"),
+                    "text": text,
+                    "ranges": ranges
+                        .into_iter()
+                        .map(|range| json!({ "start": range.start, "end": range.end }))
+                        .collect::<Vec<_>>(),
+                }));
+            }
+        }
+        lit
+    }
+
+    fn search_exported(query: &str, found: &LibrarySearch) -> Value {
+        json!({
+            "query": query,
+            "tracks": found.tracks.iter().map(track_exported).collect::<Vec<_>>(),
+            "trackCount": found.track_count,
+            "albums": found.albums.iter().map(album_exported).collect::<Vec<_>>(),
+            "artists": found.artists.iter().map(artist_exported).collect::<Vec<_>>(),
+            "reads": found.reads,
+            "didYouMean": found.did_you_mean,
+            "completions": offered_completions(&found.completions, query),
+            "sung": found.sung.as_ref().map(|sung| json!({
+                "query": sung.query,
+                "songs": sung.songs,
+            })),
+            "lit": search_lit(query, found),
+        })
+    }
+
     fn exported(name: SceneName) -> Value {
         let stage = staged_for_a_test(name);
         let library = stage.library();
@@ -934,6 +1190,74 @@ mod tests {
             .collect();
         let playlists = stage.player.playlists().expect("the playlists");
         let favourites = library.iter().filter(|track| track.favourite).count();
+
+        listened_up_to_the_lab_day(name, &stage.player, &albums);
+
+        let heard_lately = stage
+            .player
+            .filtered_tracks(
+                TrackFilter {
+                    played: true,
+                    order: TrackOrder::Played,
+                    descending: true,
+                    ..TrackFilter::default()
+                },
+                0,
+                JUMP_BACK_SONGS_READ,
+            )
+            .expect("the played tracks");
+        let played = jump_back_albums(&heard_lately);
+        let recent: Vec<AlbumHit> = stage
+            .player
+            .albums(CollectionOrder::Added)
+            .expect("the recent albums")
+            .into_iter()
+            .take(HOME_SHELVED as usize)
+            .collect();
+        let mixes: Vec<SuggestedList> = stage
+            .player
+            .suggested_lists_at(
+                &Calendar::utc(),
+                UNIX_EPOCH + Duration::from_secs(LAB_MOMENT_SECONDS),
+            )
+            .expect("the suggested lists")
+            .into_iter()
+            .filter(|list| {
+                matches!(
+                    list.shelf,
+                    SuggestionShelf::ForYou
+                        | SuggestionShelf::Rediscover
+                        | SuggestionShelf::Listening
+                )
+            })
+            .take(HOME_SHELVED as usize)
+            .collect();
+        let statistics = stage.player.statistics(0).expect("the statistics");
+        let detail = stage
+            .player
+            .listening_detail(0, HOME_SHELVED, "UTC".to_owned(), 0)
+            .expect("the listening detail");
+
+        let home_artists: Vec<(String, u64, Option<u64>)> = detail
+            .artists
+            .iter()
+            .map(|artist| {
+                let cover = stage
+                    .player
+                    .most_played_by(artist.name.clone(), 1)
+                    .expect("the artist cover")
+                    .first()
+                    .map(|track| track.id);
+                (artist.name.clone(), artist.plays, cover)
+            })
+            .collect();
+        let searched = search_query(name).map(|query| {
+            let found = stage
+                .player
+                .search_library(query.to_owned(), EXPORTED_PAGE)
+                .expect("the search results");
+            (query, found)
+        });
         let queued = stage.player.queue().expect("the queue");
 
         let pages = collection_pages(name, &stage.player, &albums, &artists, &queued);
@@ -961,6 +1285,18 @@ mod tests {
                     .iter()
                     .flat_map(|playlist| playlist.covers.iter().copied()),
             )
+            .chain(played.iter().map(|tile| tile.cover))
+            .chain(recent.iter().map(|album| album.artwork_track))
+            .chain(mixes.iter().flat_map(|mix| mix.covers.iter().copied()))
+            .chain(home_artists.iter().filter_map(|(_, _, cover)| *cover))
+            .chain(searched.iter().flat_map(|(_, found)| {
+                found
+                    .tracks
+                    .iter()
+                    .map(|track| track.id)
+                    .chain(found.albums.iter().map(|album| album.artwork_track))
+                    .chain(found.artists.iter().map(|artist| artist.artwork_track))
+            }))
             .chain(pages.iter().flat_map(CollectionPages::cover_ids));
 
         for id in cover_ids {
@@ -999,6 +1335,39 @@ mod tests {
             "artists": artists_page.iter().map(artist_exported).collect::<Vec<_>>(),
             "playlists": playlists.iter().map(playlist_exported).collect::<Vec<_>>(),
             "collectionPages": pages.as_ref().map(CollectionPages::exported),
+            "home": {
+                "played": played
+                    .iter()
+                    .map(|tile| json!({
+                        "key": tile.key,
+                        "title": tile.title,
+                        "artist": tile.artist,
+                        "cover": tile.cover,
+                    }))
+                    .collect::<Vec<_>>(),
+                "recent": recent.iter().map(album_exported).collect::<Vec<_>>(),
+                "mixes": mixes.iter().map(mix_exported).collect::<Vec<_>>(),
+                "artists": home_artists
+                    .iter()
+                    .map(|(name, plays, cover)| json!({
+                        "name": name,
+                        "plays": plays,
+                        "cover": cover,
+                    }))
+                    .collect::<Vec<_>>(),
+                "heard": {
+                    "days": detail.days.iter().map(listened_day_exported).collect::<Vec<_>>(),
+                    "firstHeard": detail.first_heard,
+                    "plays": statistics.plays,
+                    "listenedMs": statistics.listened_ms,
+                    "songsHeard": detail.songs_heard,
+                    "songs": statistics.songs,
+                },
+                "day": LAB_DAY,
+            },
+            "search": searched
+                .as_ref()
+                .map(|(query, found)| search_exported(query, found)),
             "queue": stage.scene.queue.as_ref().map(|queue| json!({
                 "tracks": queued.iter().map(track_exported).collect::<Vec<_>>(),
                 "row": queue.row,

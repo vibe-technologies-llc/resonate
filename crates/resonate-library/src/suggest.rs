@@ -1,4 +1,7 @@
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    collections::BTreeSet,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use ahash::{AHashMap, AHashSet};
 use resonate_codec::LISTED_APART_BY;
@@ -1193,7 +1196,7 @@ fn named_and_filed(connection: &Connection) -> Result<Vec<(String, String)>> {
         .map_err(|source| Error::store(StoreOp::Query, source))
 }
 
-type ArtistsFiled = AHashMap<String, (String, AHashSet<String>)>;
+type ArtistsFiled = AHashMap<String, (String, BTreeSet<String>)>;
 
 fn artists_and_who_shares_their_genres(
     shelved: &[(String, String)],
@@ -1210,7 +1213,7 @@ fn artists_and_who_shares_their_genres(
 
         let held = filed
             .entry(store::folded_letters(name))
-            .or_insert_with(|| (name.to_owned(), AHashSet::new()));
+            .or_insert_with(|| (name.to_owned(), BTreeSet::new()));
         for genre in offerable_genres(listed).map(store::folded_letters) {
             if held.1.insert(genre.clone()) {
                 *holders.entry(genre).or_default() += 1;
@@ -1723,6 +1726,37 @@ mod tests {
             ["Neighbour", "Anyone", "Everyone", "Others"]
         );
         assert!(kindred_to(&shelf.kin, "Nobody", &known).is_empty());
+    }
+
+    #[test]
+    fn artists_sharing_the_same_genres_are_kin_in_name_order_every_time_asked() {
+        let every_genre = "Rock; Krautrock; Polka; Dub; Ambient; Folk; Bop; Fado";
+        let alike = [
+            "Ada", "Bela", "Cleo", "Dara", "Edie", "Faro", "Gwen", "Hale",
+        ];
+        let fillers: Vec<(String, String)> = every_genre
+            .split("; ")
+            .enumerate()
+            .flat_map(|(at, genre)| {
+                (0..at * at).map(move |one| (format!("{genre} {one}"), genre.to_owned()))
+            })
+            .collect();
+
+        let shelf: Vec<(&str, &str)> = std::iter::once("Seed")
+            .chain(alike)
+            .map(|name| (name, every_genre))
+            .chain(
+                fillers
+                    .iter()
+                    .map(|(name, genre)| (name.as_str(), genre.as_str())),
+            )
+            .collect();
+
+        for _ in 0..32 {
+            let kindred = kindred_to(&filed(&shelf).kin, "Seed", &AHashSet::new());
+
+            assert_eq!(kindred, alike[..KINDRED_ARTISTS_AT_MOST]);
+        }
     }
 
     #[test]

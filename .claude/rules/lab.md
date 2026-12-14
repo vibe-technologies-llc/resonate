@@ -198,33 +198,44 @@ same data.
   `the_scenes_exported_for_the_android_previews_are_what_the_scenes_load_to` from what the staged
   player answers: the language and its direction, online, the song and favourite counts, the first
   hundred `Track`s, the album count and first hundred `AlbumHit`s, the artist count and first
-  hundred `ArtistHit`s, the `MusicPlaylist`s, the queue's tracks with its row, moment and state,
-  the failure the phone was told, the lyric lines, the party, the staged player's
-  `PlaybackPreferences`, the zones, the playback speed with its steps, the loop, the current song's
-  bookmarks, the signal path, and every cover once (base64 PNG, `covers`) with `coverOf` naming a
-  track's. For `hebrew-rtl`, `long-titles` and `huge-library`,
-  `collection_pages` reads the first queued song's album and artist, with their songs and the
-  artist's albums. It makes a playlist from queued songs and other albums' cover songs in the
-  exporter's staged catalog after reading the playlist shelf, then exports its header and rows.
-  A scene loads with one zone, no bookmarks, no loop and songs at their own speed, so for
-  `playing-with-lyrics`, `hebrew-rtl` and `long-titles` the exporter gives its staged player what
-  the sheets draw (`furnishing`): a second zone on another device, bookmarks, a loop in the first
-  two and a 1.25 times speed in the first, then reads once the signal path says so. A debug build
-  opening the scene has none of it.
-  Field names are the Kotlin bindings' (camelCase), an enum by its variant's name. The test fails
-  when a file no longer matches its scene, naming each
-  stale file and its first differing line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo
+  hundred `ArtistHit`s, the `MusicPlaylist`s, Home's feed (`home`), a library search (`search`),
+  the queue's tracks with its row, moment and state, the failure the phone was told, the lyric
+  lines, the party, the staged player's `PlaybackPreferences`, the zones, the playback speed with
+  its steps, the loop, the current song's bookmarks, the signal path, and every cover once (base64
+  PNG, `covers`) with `coverOf` naming a track's. For `hebrew-rtl`, `long-titles` and
+  `huge-library`, `collection_pages` reads the first queued song's album and artist, with their
+  songs and the artist's albums. It makes a playlist from queued songs and other albums' cover songs
+  in the exporter's staged catalog after reading the playlist shelf and Home's feed, then exports its
+  header and rows. A scene loads with one zone, no bookmarks, no loop and songs at their own speed,
+  so for `playing-with-lyrics`, `hebrew-rtl` and `long-titles` the exporter gives its staged player
+  what the sheets draw (`furnishing`): a second zone on another device, bookmarks, a loop in the
+  first two and a 1.25 times speed in the first, then reads once the signal path says so. A debug
+  build opening the scene has none of it. Field names are the Kotlin bindings' (camelCase), an enum
+  by its variant's name. The test fails when a file no longer matches its scene, naming each stale
+  file and its first differing line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo
   nextest run -p resonate-mobile lab::` writes them again, and the change is committed with the
   scene's.
+- **Home's feed is exported as a phone reads it, at a moment of the export's own**: the albums of
+  the songs heard lately, the recently added albums, the mixes of Home's three shelves weighed at
+  `LAB_MOMENT_SECONDS` in UTC (`suggested_lists_at`), the most played artists, the listening glance
+  and its day (`LAB_DAY`). Every staged document is stamped as added at one time
+  (`stamp_added_at`), since a mix ordered by `SortOrder::DateAdded` would otherwise turn on whether
+  the indexing crossed a second. A scene carries no listening history, so for `hebrew-rtl`,
+  `long-titles` and `huge-library` the exporter writes a fixed run of counted listens into its own
+  staged catalog (`listened_up_to_the_lab_day`) before the feed is read, which is what *Jump back
+  in*, the most played artists and the glance are drawn from.
+- **A search is one query a scene** (`search_query`; `empty` has none), answered by
+  `search_library`, with the completions a phone offers for it and the UTF-16 ranges it lights.
 - **Android draws the scenes on the JVM**: the debug build carries that folder as assets, so
   `LabScene.read` (`android/app/src/debug`) reads `lab/<scene>.json` alike in Android Studio's
   previews and in the Robolectric screenshot tests, into the plain state the reworked screens take
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
   song and favourite counts, library, album count and albums, artist count and artists, playlists,
-  collection pages, queue, lyrics, zones, speed, loop, bookmarks, signal path and covers. For the single-voice timed lyric fixtures, the staged
-  frame uses the queue's exported moment to find the current timed row and lights it when it holds
-  words. The mini player uses that same queue for the current song, transport and progress. The
-  failure and party remain unread.
+  collection pages, Home's feed, the search answer, queue, lyrics, zones, speed, loop, bookmarks,
+  signal path and covers. For the single-voice timed lyric fixtures, the staged frame uses the
+  queue's exported moment to find the current timed row and lights it when it holds words. The mini
+  player uses that same queue for the current song, transport and progress. The failure and party
+  remain unread.
 - **An export's keys are written in order whatever order they were put in** (`keyed_in_order`,
   `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): `serde_json` keeps
   insertion order in every build (`preserve_order`, pinned in the root manifest, `build.md`), so the

@@ -537,6 +537,170 @@
   ],
   "failure": null,
   "favourites": 0,
+  "home": {
+    "artists": [
+      {
+        "cover": 1,
+        "name": "להקת הנמל",
+        "plays": 10
+      },
+      {
+        "cover": 6,
+        "name": "נועה בן־דוד",
+        "plays": 10
+      },
+      {
+        "cover": 11,
+        "name": "שירי אור",
+        "plays": 10
+      }
+    ],
+    "day": "2026-06-15",
+    "heard": {
+      "days": [
+        {
+          "listenedMs": 201000,
+          "plays": 1,
+          "starts": 1780358400
+        },
+        {
+          "listenedMs": 474000,
+          "plays": 2,
+          "starts": 1780531200
+        },
+        {
+          "listenedMs": 798000,
+          "plays": 3,
+          "starts": 1780617600
+        },
+        {
+          "listenedMs": 221000,
+          "plays": 1,
+          "starts": 1780790400
+        },
+        {
+          "listenedMs": 622000,
+          "plays": 2,
+          "starts": 1780876800
+        },
+        {
+          "listenedMs": 1473000,
+          "plays": 6,
+          "starts": 1780963200
+        },
+        {
+          "listenedMs": 221000,
+          "plays": 1,
+          "starts": 1781049600
+        },
+        {
+          "listenedMs": 823000,
+          "plays": 3,
+          "starts": 1781136000
+        },
+        {
+          "listenedMs": 1272000,
+          "plays": 5,
+          "starts": 1781222400
+        },
+        {
+          "listenedMs": 518000,
+          "plays": 2,
+          "starts": 1781395200
+        },
+        {
+          "listenedMs": 1000000,
+          "plays": 4,
+          "starts": 1781481600
+        }
+      ],
+      "firstHeard": 1780398000,
+      "listenedMs": 7623000,
+      "plays": 30,
+      "songs": 15,
+      "songsHeard": 9
+    },
+    "mixes": [
+      {
+        "accents": {
+          "from": "Green",
+          "to": "Teal"
+        },
+        "covers": [
+          1,
+          6,
+          11
+        ],
+        "detail": "החדשים ביותר בספרייה",
+        "durationMs": 3391000,
+        "id": "4.1.0.added:<1mo",
+        "name": "נוספו לאחרונה",
+        "reason": "RecentlyAdded",
+        "search": {
+          "descending": true,
+          "keptOrder": null,
+          "order": "Added",
+          "rows": null,
+          "text": "added:<1mo"
+        },
+        "shelf": "Listening",
+        "shelfName": "מתוך ההאזנות שלך",
+        "songs": 15
+      }
+    ],
+    "played": [
+      {
+        "artist": "שירי אור",
+        "cover": 11,
+        "key": "tel aviv nights\u001fשירי אור",
+        "title": "Tel Aviv Nights"
+      },
+      {
+        "artist": "להקת הנמל",
+        "cover": 1,
+        "key": "אור ראשון\u001fלהקת הנמל",
+        "title": "אור ראשון"
+      },
+      {
+        "artist": "נועה בן־דוד",
+        "cover": 6,
+        "key": "רחוב הזיכרון\u001fנועה בן־דוד",
+        "title": "רחוב הזיכרון"
+      }
+    ],
+    "recent": [
+      {
+        "artist": "שירי אור",
+        "artworkTrack": 11,
+        "durationMs": 1050000,
+        "key": "tel aviv nights\u001fשירי אור",
+        "songs": 5,
+        "title": "Tel Aviv Nights",
+        "variousArtists": false,
+        "year": 2001
+      },
+      {
+        "artist": "נועה בן־דוד",
+        "artworkTrack": 6,
+        "durationMs": 1091000,
+        "key": "רחוב הזיכרון\u001fנועה בן־דוד",
+        "songs": 5,
+        "title": "רחוב הזיכרון",
+        "variousArtists": false,
+        "year": 2014
+      },
+      {
+        "artist": "להקת הנמל",
+        "artworkTrack": 1,
+        "durationMs": 1250000,
+        "key": "אור ראשון\u001fלהקת הנמל",
+        "songs": 5,
+        "title": "אור ראשון",
+        "variousArtists": false,
+        "year": 2013
+      }
+    ]
+  },
   "language": "he",
   "library": [
     {
@@ -1089,6 +1253,316 @@
   },
   "rightToLeft": true,
   "scene": "hebrew-rtl",
+  "search": {
+    "albums": [
+      {
+        "artist": "להקת הנמל",
+        "artworkTrack": 1,
+        "durationMs": 1250000,
+        "key": "אור ראשון\u001fלהקת הנמל",
+        "songs": 5,
+        "title": "אור ראשון",
+        "variousArtists": false,
+        "year": 2013
+      },
+      {
+        "artist": "שירי אור",
+        "artworkTrack": 11,
+        "durationMs": 1050000,
+        "key": "tel aviv nights\u001fשירי אור",
+        "songs": 5,
+        "title": "Tel Aviv Nights",
+        "variousArtists": false,
+        "year": 2001
+      }
+    ],
+    "artists": [
+      {
+        "albums": 1,
+        "artworkTrack": 11,
+        "name": "שירי אור",
+        "songs": 5
+      },
+      {
+        "albums": 1,
+        "artworkTrack": 1,
+        "name": "להקת הנמל",
+        "songs": 5
+      }
+    ],
+    "completions": [
+      "אור ראשון"
+    ],
+    "didYouMean": null,
+    "lit": [
+      {
+        "column": "Title",
+        "ranges": [
+          {
+            "end": 3,
+            "start": 0
+          }
+        ],
+        "text": "אור של רחוב"
+      },
+      {
+        "column": "Artist",
+        "ranges": [
+          {
+            "end": 8,
+            "start": 5
+          }
+        ],
+        "text": "שירי אור"
+      },
+      {
+        "column": "Album",
+        "ranges": [
+          {
+            "end": 3,
+            "start": 0
+          }
+        ],
+        "text": "אור ראשון"
+      }
+    ],
+    "query": "אור",
+    "reads": [],
+    "sung": null,
+    "trackCount": 10,
+    "tracks": [
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 267000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 14,
+        "name": "אור של רחוב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "אור של רחוב",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/hebrew-rtl/002/03.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 321000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 1,
+        "name": "שיר לבוקר.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "שיר לבוקר",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 322000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 3,
+        "name": "הדרך הביתה.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "הדרך הביתה",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/hebrew-rtl/000/02.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 297000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 2,
+        "name": "מים שקטים.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "מים שקטים",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/hebrew-rtl/000/01.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 156000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 5,
+        "name": "Midnight בתל אביב.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Midnight בתל אביב",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/000/04.wav"
+      },
+      {
+        "album": "אור ראשון",
+        "albumArtist": "להקת הנמל",
+        "artRevision": 1,
+        "artist": "להקת הנמל",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2013",
+        "discNumber": null,
+        "durationMs": 154000,
+        "favourite": false,
+        "genre": "Jazz",
+        "id": 4,
+        "name": "לילה 1999.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "לילה 1999",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/hebrew-rtl/000/03.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 153000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 11,
+        "name": "Neon Sea.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Neon Sea",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/hebrew-rtl/002/00.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 141000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 13,
+        "name": "Dizengoff 4AM.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Dizengoff 4AM",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/hebrew-rtl/002/02.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 325000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 12,
+        "name": "יפו בלילה.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "יפו בלילה",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/hebrew-rtl/002/01.wav"
+      },
+      {
+        "album": "Tel Aviv Nights",
+        "albumArtist": "שירי אור",
+        "artRevision": 1,
+        "artist": "שירי אור",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "2001",
+        "discNumber": null,
+        "durationMs": 164000,
+        "favourite": false,
+        "genre": "Soul",
+        "id": 15,
+        "name": "Last Bus Home.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Last Bus Home",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/hebrew-rtl/002/04.wav"
+      }
+    ]
+  },
   "signalPath": {
     "foldedThrough": null,
     "mode": "BitPerfect",

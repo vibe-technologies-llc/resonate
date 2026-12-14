@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.resonate.android.NewReleases
-import org.resonate.android.NewReleasesLook
 import org.resonate.android.R
 import org.resonate.android.nativecore.NewReleaseFound
 import org.resonate.android.ui.LocalResonate
@@ -35,19 +34,22 @@ import org.resonate.android.ui.library.CoverCard
 import org.resonate.android.ui.library.NOT_HELD_COVER_ALPHA
 import org.resonate.android.ui.library.Shelf
 import org.resonate.android.ui.library.Shelves
-import org.resonate.android.ui.navigation.Navigator
-import org.resonate.android.ui.navigation.Screen
 
-fun LazyListScope.newReleases(releases: List<NewReleaseFound>, look: NewReleasesLook, navigator: Navigator) {
+fun LazyListScope.newReleases(
+    releases: List<NewReleaseFound>,
+    onOpen: (NewReleaseFound) -> Unit,
+    onWant: (NewReleaseFound) -> Unit,
+    onDismiss: (NewReleaseFound) -> Unit,
+) {
     if (releases.isEmpty()) return
     item("new-releases-title") { SectionHeader(stringResource(R.string.new_releases_title)) }
     item("new-releases") {
         Shelf(releases, key = { it.group }, Modifier.testTag("home-new-releases")) { release ->
             NewReleaseCard(
                 release,
-                onOpen = { navigator.open(Screen.Artist(release.artist)) },
-                onWant = { look.want(release) },
-                onDismiss = { look.dismiss(release) },
+                onOpen = { onOpen(release) },
+                onWant = { onWant(release) },
+                onDismiss = { onDismiss(release) },
             )
         }
     }

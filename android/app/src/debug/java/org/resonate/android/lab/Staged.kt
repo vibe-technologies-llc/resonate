@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -25,8 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalProvidableLocaleList
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.intl.LocaleList as ScriptLocales
 import androidx.compose.ui.unit.LayoutDirection
+import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.coroutines.EmptyCoroutineContext
 import org.resonate.android.Accent
@@ -45,6 +50,7 @@ import org.resonate.android.nativecore.LoopNudge
 import org.resonate.android.nativecore.LoopSide
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.NewReleaseFound
 import org.resonate.android.nativecore.OutputEncoding
 import org.resonate.android.nativecore.OutputFormat
 import org.resonate.android.nativecore.OutputPath
@@ -56,6 +62,7 @@ import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.nativecore.SavedSearch
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.ShuffleStyle
+import org.resonate.android.nativecore.SuggestedList
 import org.resonate.android.nativecore.SyncedDevice
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.TrackFilter
@@ -71,6 +78,9 @@ import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.SelectionRemoval
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.rememberSelection
+import org.resonate.android.ui.home.HomePage
+import org.resonate.android.ui.home.HomePresses
+import org.resonate.android.ui.home.HomeState
 import org.resonate.android.ui.library.AlbumPresses
 import org.resonate.android.ui.library.AlbumScreen
 import org.resonate.android.ui.library.AlbumsPresses
@@ -81,6 +91,7 @@ import org.resonate.android.ui.library.ArtistScreen
 import org.resonate.android.ui.library.ArtistsPresses
 import org.resonate.android.ui.library.ArtistsShelf
 import org.resonate.android.ui.library.ArtistsState
+import org.resonate.android.ui.library.LibraryOpening
 import org.resonate.android.ui.library.LibraryPage
 import org.resonate.android.ui.library.LibraryPresses
 import org.resonate.android.ui.library.LibraryShelf
@@ -117,6 +128,12 @@ import org.resonate.android.ui.player.SpeedPresses
 import org.resonate.android.ui.player.ZonesContent
 import org.resonate.android.ui.player.ZonesPresses
 import org.resonate.android.ui.player.ZonesState
+import org.resonate.android.ui.search.LibraryScope
+import org.resonate.android.ui.search.LibraryShown
+import org.resonate.android.ui.search.OnlineView
+import org.resonate.android.ui.search.SearchPage
+import org.resonate.android.ui.search.SearchPresses
+import org.resonate.android.ui.search.SearchState
 import org.resonate.android.ui.settings.AppearancePage
 import org.resonate.android.ui.settings.AppearancePresses
 import org.resonate.android.ui.settings.OutputPage
@@ -145,6 +162,7 @@ fun Staged(scene: LabScene, dark: Boolean, content: @Composable () -> Unit) {
         LocalContext provides spoken,
         LocalConfiguration provides spoken.resources.configuration,
         LocalResources provides spoken.resources,
+        LocalProvidableLocaleList provides ScriptLocales(scene.language),
         LocalLayoutDirection provides
             if (scene.rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalHeldCovers provides scene.covers,
@@ -485,6 +503,56 @@ fun SignalPathOnStage(scene: LabScene) {
     SheetStage { SignalPathContent(SignalPathState(scene.signalPath), Modifier.fillMaxSize()) }
 }
 
+@Composable
+fun HomeOnStage(scene: LabScene) {
+    HomePage(
+        HomeState(
+            ready = true,
+            empty = scene.library.isEmpty(),
+            unread = false,
+            refreshing = false,
+            hour = STAGED_HOUR,
+            played = scene.home.played,
+            anyFavourite = scene.favourites > 0,
+            mixes = scene.home.mixes,
+            recent = scene.home.recent,
+            artists = scene.home.artists,
+            playlists = scene.playlists,
+            heard = scene.home.heard,
+            day = scene.home.day,
+            zone = ZoneOffset.UTC,
+        ),
+        Unpressed,
+    )
+}
+
+@Composable
+fun SearchOnStage(scene: LabScene) {
+    val answer = scene.search
+    val query = answer?.query.orEmpty()
+    val field = remember(query) { TextFieldState(query) }
+    val listState = rememberLazyListState()
+    val selection = rememberSelection<ULong>()
+    SearchPage(
+        SearchState(
+            typed = query,
+            library =
+                if (answer == null) LibraryShown.Idle
+                else LibraryShown.Answered(answer, asking = false),
+            scope = LibraryScope.TOP,
+            playing = scene.queue?.current?.id,
+            recent = emptyList(),
+            online = scene.online,
+        ),
+        field = field,
+        listState = listState,
+        selection = selection,
+        presses = Unpressed,
+    )
+}
+
+private const val STAGED_HOUR = 10
+
 val UNFILTERED =
     TrackFilter(
         text = "",
@@ -501,10 +569,28 @@ val UNFILTERED =
     )
 
 object Unpressed :
-    PlayerPresses, MiniPlayerPresses, LyricsPresses, LibraryPresses, SongsPresses,
-    AlbumsPresses, ArtistsPresses, PlaylistsPresses, AlbumPresses, ArtistPresses, PlaylistPresses,
-    SettingsPresses, AppearancePresses, PlaybackPresses, ProcessingPresses, OutputPresses,
-    QueuePresses, ZonesPresses, SpeedPresses, MarksPresses {
+    PlayerPresses,
+    MiniPlayerPresses,
+    LyricsPresses,
+    LibraryPresses,
+    SongsPresses,
+    AlbumsPresses,
+    ArtistsPresses,
+    PlaylistsPresses,
+    AlbumPresses,
+    ArtistPresses,
+    PlaylistPresses,
+    SettingsPresses,
+    AppearancePresses,
+    PlaybackPresses,
+    ProcessingPresses,
+    OutputPresses,
+    QueuePresses,
+    ZonesPresses,
+    SpeedPresses,
+    MarksPresses,
+    HomePresses,
+    SearchPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -804,4 +890,58 @@ object Unpressed :
     override fun renameBookmark(bookmark: Bookmark, name: String?) {}
 
     override fun forgetBookmark(bookmark: Bookmark) {}
+
+    override fun pull() {}
+
+    override fun open(screen: Screen) {}
+
+    override fun showLibrary(opening: LibraryOpening) {}
+
+    override fun playMix(list: SuggestedList) {}
+
+    override fun playAlbum(album: AlbumHit) {}
+
+    override fun createPlaylist() {}
+
+    override fun wantRelease(release: NewReleaseFound) {}
+
+    override fun dismissRelease(release: NewReleaseFound) {}
+
+    override fun clearSearch() {}
+
+    override fun submitSearch() {}
+
+    override fun listen() {}
+
+    override fun search(query: String) {}
+
+    override fun forgetSearch(query: String) {}
+
+    override fun forgetAllSearches() {}
+
+    override fun turnOnline() {}
+
+    override fun retryLibrary() {}
+
+    override fun chooseScope(scope: LibraryScope) {}
+
+    override fun playSearch(songs: List<Track>, index: Int) {}
+
+    override fun moreSearchSongs() {}
+
+    override fun saveSearch(name: String, search: SavedSearch) {}
+
+    override fun openSearchAlbum(album: AlbumHit) {}
+
+    override fun openSearchArtist(artist: ArtistHit) {}
+
+    override fun openBrowse(screen: Screen) {}
+
+    override fun joinInvitation(link: String) {}
+
+    override fun retryOnline() {}
+
+    override fun openOnline(view: OnlineView) {}
+
+    override fun actOnline(song: SearchSong) {}
 }

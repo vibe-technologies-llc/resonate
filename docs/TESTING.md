@@ -101,23 +101,24 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   iOS, a browser in front of a backgrounded process on Android) has not been seen on a device
 
 ## Tooling
-- [L · 0.23.0] Android screenshot tests cover Now Playing with its lyrics pane, the mini player, the
-  library's four shelves, the album, artist and playlist pages, the queue, zones, speed, bookmarks
-  and signal-path sheets and the settings root, Appearance, Playback, Sound processing and Audio
-  output pages alone (`android.md`'s *Previews and screenshots*): each other screen wants the same
-  split, a state class and a presses interface, a stage composable, a preview and a test per scene
-  in light and dark. Left: Home's feed and shelves, search, the other settings pages (the equaliser
-  and its own pages, music folders, library tools, statistics, suggestions, wanted, storage,
-  MusicBrainz copy, download sources and accounts, server, scrobbling, Spotify and device sync), the
-  party screens (`party-guest`, the reader learning `party`) and the `offline` and `errors` banners
-  (the reader learning `failure` and `online`)
-- [S · 0.23.0] No lab scene holds a playlist, so the playlists shelf's screenshots show it empty
-  and Android's playlist page is drawn from a playlist the export makes after reading the shelf
-  (`collection_pages` in `resonate-mobile`'s `lab.rs`), which neither the shelf, the desktop nor iOS
-  sees; a scene that holds its playlists would give all three the same ones. The same export test
-  alone gives its scenes a second zone, bookmarks, a loop and a speed (`furnishing`), written only
-  to the JSON, so the debug app's scenes, the desktop and iOS see none of them; a scene that holds
-  them would give all of them the same state
+- [L · 0.23.0] Android screenshot tests cover Now Playing with its lyrics pane, the mini player,
+  Home, the library's four shelves, the album, artist and playlist pages, search, the queue, zones,
+  speed, bookmarks and signal-path sheets and the settings root, Appearance, Playback, Sound
+  processing and Audio output pages alone (`android.md`'s *Previews and screenshots*): each other
+  screen wants the same split, a state class and a presses interface, a stage composable, a preview
+  and a test per scene in light and dark. Left: the other settings pages (the equaliser and its own
+  pages, music folders, library tools, statistics, suggestions, wanted, storage, MusicBrainz copy,
+  download sources and accounts, server, scrobbling, Spotify and device sync), the party screens
+  (`party-guest`, the reader learning `party`), the `offline` and `errors` banners (the reader
+  learning `failure` and `online`), Home's new releases, paired devices and handoffs (no scene holds
+  any) and search's online results and its Songs, Albums and Artists scopes
+- [S · 0.23.0] No lab scene holds a playlist or a listening history, so the playlists shelf's
+  screenshots show it empty, Android's playlist page is drawn from a playlist the export makes after
+  reading the shelf (`collection_pages` in `resonate-mobile`'s `lab.rs`) and Home's feed from listens
+  the export writes first (`listened_up_to_the_lab_day`). The same export test alone gives its
+  scenes a second zone, bookmarks, a loop and a speed (`furnishing`). All of it is written only to
+  the JSON, so the shelf, the debug app's scenes, the desktop and iOS see none of it; a scene that
+  holds its own would give all of them the same state
 - [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
   installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
   changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);

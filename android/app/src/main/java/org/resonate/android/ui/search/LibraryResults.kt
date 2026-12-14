@@ -76,13 +76,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.R
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.LibrarySearch
 import org.resonate.android.nativecore.SearchColumn
-import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.ArtistPortrait
 import org.resonate.android.ui.components.BrowseShortcuts
@@ -98,7 +96,6 @@ import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.lit
 import org.resonate.android.ui.library.SavedSearchDraft
 import org.resonate.android.ui.library.shownName
-import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.shownArtist
 import org.resonate.android.ui.shownTitle
@@ -106,24 +103,16 @@ import org.resonate.android.words
 
 @Composable
 fun LibraryResults(
-    model: SearchViewModel,
-    state: LazyListState,
+    state: SearchState,
+    listState: LazyListState,
     padding: PaddingValues,
     selection: Selection<ULong>,
-    act: (SearchSong) -> Unit,
+    presses: SearchPresses,
+    downloadCard: @Composable () -> Unit = {},
 ) {
-    val shown by model.libraryShown.collectAsStateWithLifecycle()
-    val chosen by model.scope.collectAsStateWithLifecycle()
-    val playing by model.playing.collectAsStateWithLifecycle()
-    val recent by model.recent.collectAsStateWithLifecycle()
-    val online by model.online.collectAsStateWithLifecycle()
-    val onlineFound by model.onlineTop.collectAsStateWithLifecycle()
-    val typed by model.typed.collectAsStateWithLifecycle()
-    val invitation = invitationIn(typed)
-    val navigator = LocalNavigator.current
-    val sheets = LocalSheets.current
+    val invitation = invitationIn(state.typed)
     val showing =
-        when (val current = shown) {
+        when (val current = state.library) {
             is LibraryShown.Answered -> current.answer.query
             is LibraryShown.Failed -> current.query
             LibraryShown.Asking -> null
@@ -132,7 +121,7 @@ fun LibraryResults(
     var lastShowing by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(showing) {
         if (showing != null && showing != lastShowing) {
-            if (lastShowing != null) state.scrollToItem(0)
+            if (lastShowing != null) listState.scrollToItem(0)
             lastShowing = showing
         }
     }
@@ -140,11 +129,11 @@ fun LibraryResults(
         val width = minOf(maxWidth, ContentWidth)
         val columns = columnsFor(width)
         LazyColumn(
-            state = state,
+            state = listState,
             contentPadding = padding,
             modifier = Modifier.widthIn(max = ContentWidth).fillMaxSize().testTag("library-results"),
         ) {
-            item(key = "download") { DownloadCard(model.downloads) }
+            item(key = "download") { downloadCard() }
             if (invitation != null) {
                 item(key = "invitation") {
                     EmptyState(
@@ -156,21 +145,21 @@ fun LibraryResults(
                         Modifier.fillParentMaxHeight(0.7f),
                         detail = stringResource(R.string.search_invitation_detail),
                         action = stringResource(R.string.search_invitation_join),
-                        onAction = { model.join(typed) },
+                        onAction = { presses.joinInvitation(state.typed) },
                     )
                 }
                 return@LazyColumn
             }
-            when (val current = shown) {
+            when (val current = state.library) {
                 LibraryShown.Idle ->
                     browse(
-                        recent = recent,
-                        online = online,
-                        search = model::search,
-                        forget = model::forget,
-                        forgetAll = model::forgetAll,
-                        turnOnline = model::turnOnline,
-                        open = navigator::open,
+                        recent = state.recent,
+                        online = state.online,
+                        search = presses::search,
+                        forget = presses::forgetSearch,
+                        forgetAll = presses::forgetAllSearches,
+                        turnOnline = presses::turnOnline,
+                        open = presses::openBrowse,
                     )
                 LibraryShown.Asking -> loading()
                 is LibraryShown.Failed ->
@@ -181,30 +170,15 @@ fun LibraryResults(
                             Modifier.fillParentMaxHeight(0.7f),
                             detail = stringResource(R.string.search_failed_detail),
                             action = stringResource(R.string.search_try_again),
-                            onAction = model::retryLibrary,
+                            onAction = presses::retryLibrary,
                         )
                     }
                 is LibraryShown.Answered ->
                     answered(
                         answer = current.answer,
-                        chosen = chosen,
-                        playing = playing,
-                        online = online,
-                        onlineFound = onlineFound,
-                        act = act,
+                        state = state,
                         columns = columns,
-                        model = model,
-                        openAlbum = { album ->
-                            model.keep()
-                            navigator.open(
-                                Screen.Album(album.key, album.title, album.artist, album.artworkTrack)
-                            )
-                        },
-                        openArtist = { artist ->
-                            model.keep()
-                            navigator.open(Screen.Artist(artist.name, artist.artworkTrack))
-                        },
-                        more = { track -> sheets.song(track) },
+                        presses = presses,
                         selection = selection,
                     )
             }
@@ -331,21 +305,14 @@ fun OnlineOffCard(turnOnline: () -> Unit) {
 
 private fun LazyListScope.answered(
     answer: LibraryAnswer,
-    chosen: LibraryScope,
-    playing: ULong?,
-    online: Boolean,
-    onlineFound: OnlineTop?,
-    act: (SearchSong) -> Unit,
+    state: SearchState,
     columns: Int,
-    model: SearchViewModel,
-    openAlbum: (AlbumHit) -> Unit,
-    openArtist: (ArtistHit) -> Unit,
-    more: (Track) -> Unit,
+    presses: SearchPresses,
     selection: Selection<ULong>,
 ) {
     val found = answer.found
-    val scope = shownScope(chosen, found)
-    hints(answer, model::search)
+    val scope = shownScope(state.scope, found)
+    hints(answer, presses::search)
     if (matchedNothing(found)) {
         item(key = "nothing") {
             ListItem(
@@ -357,13 +324,13 @@ private fun LazyListScope.answered(
                 Text(stringResource(R.string.search_nothing, answer.query), maxLines = 2)
             }
         }
-        onlineSection(online, onlineFound, model, act)
+        onlineSection(state.online, state.onlineTop, presses)
         return
     }
-    item(key = "scopes") { ScopeChips(found, scope, model::choose) }
+    item(key = "scopes") { ScopeChips(found, scope, presses::chooseScope) }
     when (scope) {
         LibraryScope.TOP -> {
-            songs(answer, found.tracks.take(TOP_SONGS), found.tracks, playing, model, more, selection)
+            songs(answer, found.tracks.take(TOP_SONGS), found.tracks, state.playing, presses, selection)
             if (found.tracks.size > TOP_SONGS) {
                 item(key = "songs-all") {
                     val total = found.trackCount.toInt()
@@ -374,7 +341,7 @@ private fun LazyListScope.answered(
                             songsCounted(words(), found),
                         )
                     ) {
-                        model.choose(LibraryScope.SONGS)
+                        presses.chooseScope(LibraryScope.SONGS)
                     }
                 }
             }
@@ -386,7 +353,7 @@ private fun LazyListScope.answered(
                             if (found.albums.size > TOP_SHELF) {
                                 stringResource(R.string.search_see_all)
                             } else null,
-                        onAction = { model.choose(LibraryScope.ALBUMS) },
+                        onAction = { presses.chooseScope(LibraryScope.ALBUMS) },
                     )
                 }
                 item(key = "albums-shelf") {
@@ -396,7 +363,7 @@ private fun LazyListScope.answered(
                         modifier = Modifier.testTag("album-shelf"),
                     ) {
                         items(found.albums.take(TOP_SHELF), key = { it.key }) { album ->
-                            AlbumTile(album, answer.lit, Sizes.carouselCover) { openAlbum(album) }
+                            AlbumTile(album, answer.lit, Sizes.carouselCover) { presses.openSearchAlbum(album) }
                         }
                     }
                 }
@@ -409,7 +376,7 @@ private fun LazyListScope.answered(
                             if (found.artists.size > TOP_SHELF) {
                                 stringResource(R.string.search_see_all)
                             } else null,
-                        onAction = { model.choose(LibraryScope.ARTISTS) },
+                        onAction = { presses.chooseScope(LibraryScope.ARTISTS) },
                     )
                 }
                 item(key = "artists-shelf") {
@@ -419,12 +386,12 @@ private fun LazyListScope.answered(
                         modifier = Modifier.testTag("artist-shelf"),
                     ) {
                         items(found.artists.take(TOP_SHELF), key = { it.name }) { artist ->
-                            ArtistTile(artist, answer.lit) { openArtist(artist) }
+                            ArtistTile(artist, answer.lit) { presses.openSearchArtist(artist) }
                         }
                     }
                 }
             }
-            onlineSection(online, onlineFound, model, act)
+            onlineSection(state.online, state.onlineTop, presses)
         }
         LibraryScope.SONGS -> {
             item(key = "save-search") {
@@ -437,7 +404,7 @@ private fun LazyListScope.answered(
                                 saving,
                                 SavedSearchDraft.starting(answer.query, answer.query),
                             ) { name, search ->
-                                model.saveSearch(name, search)
+                                presses.saveSearch(name, search)
                             }
                         },
                         modifier = Modifier.testTag("save-search"),
@@ -446,7 +413,7 @@ private fun LazyListScope.answered(
                     }
                 }
             }
-            songs(answer, found.tracks, found.tracks, playing, model, more, selection)
+            songs(answer, found.tracks, found.tracks, state.playing, presses, selection)
             if (found.trackCount > found.tracks.size.toUInt()) {
                 item(key = "songs-capped") {
                     Column(Modifier.padding(horizontal = Sizes.gutter, vertical = 16.dp)) {
@@ -460,11 +427,10 @@ private fun LazyListScope.answered(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        val loadingMore by model.loadingMoreSongs.collectAsStateWithLifecycle()
-                        if (loadingMore) {
+                        if (state.loadingMoreSongs) {
                             LoadingIndicator(Modifier.size(40.dp).testTag("more-songs-loading"))
                         } else {
-                            TextButton(onClick = model::moreSongs, modifier = Modifier.testTag("more-songs")) {
+                            TextButton(onClick = presses::moreSearchSongs, modifier = Modifier.testTag("more-songs")) {
                                 Text(stringResource(R.string.search_show_more))
                             }
                         }
@@ -482,7 +448,7 @@ private fun LazyListScope.answered(
                             horizontalArrangement = Arrangement.spacedBy(TILE_SPACING),
                         ) {
                             albums.forEach { album ->
-                                AlbumTile(album, answer.lit, tile) { openAlbum(album) }
+                                AlbumTile(album, answer.lit, tile) { presses.openSearchAlbum(album) }
                             }
                         }
                     }
@@ -491,7 +457,7 @@ private fun LazyListScope.answered(
         LibraryScope.ARTISTS ->
             items(found.artists, key = { "artist-${it.name}" }) { artist ->
                 ListItem(
-                    modifier = Modifier.clickable { openArtist(artist) },
+                    modifier = Modifier.clickable { presses.openSearchArtist(artist) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     leadingContent = { ArtistPortrait(artist.artworkTrack, Sizes.rowArt) },
                     supportingContent = {
@@ -525,15 +491,14 @@ private fun LazyListScope.answered(
 private fun LazyListScope.onlineSection(
     online: Boolean,
     onlineFound: OnlineTop?,
-    model: SearchViewModel,
-    act: (SearchSong) -> Unit,
+    presses: SearchPresses,
 ) {
     when {
         !online -> {
             item(key = "online-header") { SectionHeader(stringResource(R.string.search_online)) }
-            item(key = "online-off") { OnlineOffCard(model::turnOnline) }
+            item(key = "online-off") { OnlineOffCard(presses::turnOnline) }
         }
-        onlineFound != null -> onlineTop(onlineFound, model, act)
+        onlineFound != null -> onlineTop(onlineFound, presses::retryOnline, presses::openOnline, presses::actOnline)
     }
 }
 
@@ -672,8 +637,7 @@ private fun LazyListScope.songs(
     shown: List<Track>,
     all: List<Track>,
     playing: ULong?,
-    model: SearchViewModel,
-    more: (Track) -> Unit,
+    presses: SearchPresses,
     selection: Selection<ULong>,
 ) {
     if (shown.isEmpty()) return
@@ -683,8 +647,8 @@ private fun LazyListScope.songs(
             track = track,
             lit = answer.lit,
             playing = playing == track.id,
-            onClick = { model.play(all, index) },
-            onMore = { more(track) },
+            onClick = { presses.playSearch(all, index) },
+            onMore = { presses.songOptions(track) },
             selection = selection.row(track.id),
         )
     }

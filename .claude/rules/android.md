@@ -2265,7 +2265,12 @@ root, which holds the search typed into it; `AppearanceScreen`, `PlaybackScreen`
 `ModelProcessingPresses` and `ModelOutputPresses` for `AppearancePage` (an `Appearance`),
 `PlaybackPage` and `ProcessingPage` (the `PlaybackPreferences`, none while they are read) and
 `OutputPage` (an `OutputState`), and `OutputScreen` follows the device list while it is up.
-`Welcome` and `WelcomeWords` take their two presses. A plain screen still reads the UI holders `LocalSheets`
+`HomeScreen` builds `HomeState` and `ModelHomePresses` (`HomePresses`) for `HomePage`; the state
+carries the greeting's hour, the glance's day and its time zone, so a stage fixes all three.
+`SearchScreen` builds `SearchState` and `ModelSearchPresses` (`SearchPresses`) for `SearchPage`,
+which draws the library answer through `LibraryResults` and takes slots for the selection bar, the
+`DownloadCard` and the online page (`OnlineResults`). `Welcome` and `WelcomeWords` take their two
+presses. A plain screen still reads the UI holders `LocalSheets`
 and `LocalNavigator`, which a stage provides, and two seams answer what would reach the catalog:
 `LocalHeldCovers` (`HeldCovers`, a bitmap per song; none in the app, so `rememberCover` and
 `rememberArtwork` read the catalog's art) and `LocalSchemeWork` (where a cover's seed and scheme
@@ -2275,17 +2280,18 @@ the shot).
 **The scenes are the state** (`lab.md`): the debug source set (`android/app/src/debug`, let past
 the root `.gitignore`'s `debug`) holds `LabScene`, which reads `lab/<scene>.json` from the debug
 assets (the build adds `src/test/resources` to them), `Staged`, which speaks the scene's language
-and direction through a configuration context of its own, holds its covers, works schemes inline and
-draws under `ResonateTheme` with the mauve accent, light or dark, `NowPlayingOnStage`,
-`MiniPlayerOnStage`, `LibraryOnStage`, `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage`,
-`AlbumOnStage`, `ArtistOnStage`, `PlaylistOnStage`, `SettingsOnStage`, `AppearanceOnStage`,
-`PlaybackOnStage`, `ProcessingOnStage`, `OutputOnStage`, `QueueOnStage`, `ZonesOnStage`,
-`SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage` and `Unpressed` (every press ignored). The
-settings stages draw the scene's `PlaybackPreferences` and, since a JVM test has no `AudioManager`
-devices, made-up outputs of their own and a fixed version, so a release changes no reference. A
-sheet is staged as its content at full size under a drag handle, never through a live
-`ModalBottomSheet`, so no animation decides a shot; the zones stage lists the settings stages' USB
-output.
+and direction through a configuration context of its own and Compose's
+`LocalProvidableLocaleList` (which dates and weekday letters are read from), holds its covers, works
+schemes inline and draws under `ResonateTheme` with the mauve accent, light or dark,
+`NowPlayingOnStage`, `MiniPlayerOnStage`, `HomeOnStage`, `SearchOnStage`, `LibraryOnStage`,
+`AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage`, `AlbumOnStage`, `ArtistOnStage`,
+`PlaylistOnStage`, `SettingsOnStage`, `AppearanceOnStage`, `PlaybackOnStage`, `ProcessingOnStage`,
+`OutputOnStage`, `QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`,
+`SignalPathOnStage` and `Unpressed` (every press ignored). The settings stages draw the scene's
+`PlaybackPreferences` and, since a JVM test has no `AudioManager` devices, made-up outputs of their
+own and a fixed version, so a release changes no reference. A sheet is staged as its content at full
+size under a drag handle, never through a live `ModalBottomSheet`, so no animation decides a shot;
+the zones stage lists the settings stages' USB output.
 `ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
 `LyricsSceneNames` selects the two with lyrics for Now Playing
 with the pane already open, `MiniPlayerSceneNames` selects the seven with a current queue track,
@@ -2298,9 +2304,13 @@ SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at 
 and draw in light and dark. `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`, `long-titles` and
 `playing-with-lyrics`; `LyricsScenesTest` shows the lyric pane in `hebrew-rtl` and
 `playing-with-lyrics`; `MiniPlayerScenesTest` captures the capsule in every queued scene.
-`LibraryScenesTest` draws `empty`, `hebrew-rtl`,
+`HomeScenesTest`, `SearchScenesTest` and `LibraryScenesTest` draw `empty`, `hebrew-rtl`,
 `long-titles` and `huge-library`; `AlbumsScenesTest` and `ArtistsScenesTest` draw `hebrew-rtl`,
 `long-titles` and `huge-library`; `PlaylistsScenesTest` draws `hebrew-rtl` and `huge-library`.
+`SearchScenesTest` shows the Top scope of the query the scene's export typed, and in `empty` the
+page before a query is typed. Where a scene has songs, `HomeScenesTest` also scrolls to the artists
+and to the listening glance for a reference of each, and `SearchScenesTest` to the artist results of
+a scene with a query.
 `AlbumPageScenesTest`, `ArtistPageScenesTest` and `PlaylistPageScenesTest` each draw
 `hebrew-rtl`, `long-titles` and `huge-library`. The artist test captures the header and album shelf,
 then scrolls to the songs for a second reference. `SettingsScenesTest`, `AppearanceScenesTest`,

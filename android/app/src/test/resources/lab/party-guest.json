@@ -88,6 +88,153 @@
   ],
   "failure": null,
   "favourites": 0,
+  "home": {
+    "artists": [],
+    "day": "2026-06-15",
+    "heard": {
+      "days": [],
+      "firstHeard": null,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 24,
+      "songsHeard": 0
+    },
+    "mixes": [
+      {
+        "accents": {
+          "from": "Peach",
+          "to": "Red"
+        },
+        "covers": [
+          17
+        ],
+        "detail": "An artist you hold and have never played",
+        "durationMs": 1983000,
+        "id": "1.0.0.artist:=\"Glasshouse Choir\"",
+        "name": "Discover Glasshouse Choir",
+        "reason": "ArtistToDiscover",
+        "search": {
+          "descending": false,
+          "keptOrder": null,
+          "order": "Album",
+          "rows": null,
+          "text": "artist:=\"Glasshouse Choir\""
+        },
+        "shelf": "ForYou",
+        "shelfName": "Made for you",
+        "songs": 8
+      },
+      {
+        "accents": {
+          "from": "Red",
+          "to": "Peach"
+        },
+        "covers": [
+          9
+        ],
+        "detail": "An artist you hold and have never played",
+        "durationMs": 1901000,
+        "id": "1.0.0.artist:=\"Northbound Static\"",
+        "name": "Discover Northbound Static",
+        "reason": "ArtistToDiscover",
+        "search": {
+          "descending": false,
+          "keptOrder": null,
+          "order": "Album",
+          "rows": null,
+          "text": "artist:=\"Northbound Static\""
+        },
+        "shelf": "ForYou",
+        "shelfName": "Made for you",
+        "songs": 8
+      },
+      {
+        "accents": {
+          "from": "Teal",
+          "to": "Blue"
+        },
+        "covers": [
+          1,
+          9,
+          17
+        ],
+        "detail": "You have never heard these",
+        "durationMs": 5659000,
+        "id": "4.1.0.plays:0",
+        "name": "Never heard",
+        "reason": "NeverHeard",
+        "search": {
+          "descending": true,
+          "keptOrder": null,
+          "order": "Added",
+          "rows": null,
+          "text": "plays:0"
+        },
+        "shelf": "Listening",
+        "shelfName": "From your listening",
+        "songs": 24
+      },
+      {
+        "accents": {
+          "from": "Green",
+          "to": "Teal"
+        },
+        "covers": [
+          1,
+          9,
+          17
+        ],
+        "detail": "The newest in the library",
+        "durationMs": 5659000,
+        "id": "4.1.0.added:<1mo",
+        "name": "Recently added",
+        "reason": "RecentlyAdded",
+        "search": {
+          "descending": true,
+          "keptOrder": null,
+          "order": "Added",
+          "rows": null,
+          "text": "added:<1mo"
+        },
+        "shelf": "Listening",
+        "shelfName": "From your listening",
+        "songs": 24
+      }
+    ],
+    "played": [],
+    "recent": [
+      {
+        "artist": "Glasshouse Choir",
+        "artworkTrack": 17,
+        "durationMs": 1983000,
+        "key": "silver satellite\u001fglasshouse choir",
+        "songs": 8,
+        "title": "Silver Satellite",
+        "variousArtists": false,
+        "year": 1984
+      },
+      {
+        "artist": "Northbound Static",
+        "artworkTrack": 9,
+        "durationMs": 1901000,
+        "key": "painted lighthouse\u001fnorthbound static",
+        "songs": 8,
+        "title": "Painted Lighthouse",
+        "variousArtists": false,
+        "year": 1981
+      },
+      {
+        "artist": "The Paper Lanterns",
+        "artworkTrack": 1,
+        "durationMs": 1775000,
+        "key": "slow engine\u001fthe paper lanterns",
+        "songs": 8,
+        "title": "Slow Engine",
+        "variousArtists": false,
+        "year": 1968
+      }
+    ]
+  },
   "language": "en",
   "library": [
     {
@@ -776,6 +923,281 @@
   },
   "rightToLeft": false,
   "scene": "party-guest",
+  "search": {
+    "albums": [
+      {
+        "artist": "The Paper Lanterns",
+        "artworkTrack": 1,
+        "durationMs": 1775000,
+        "key": "slow engine\u001fthe paper lanterns",
+        "songs": 8,
+        "title": "Slow Engine",
+        "variousArtists": false,
+        "year": 1968
+      },
+      {
+        "artist": "Northbound Static",
+        "artworkTrack": 9,
+        "durationMs": 1901000,
+        "key": "painted lighthouse\u001fnorthbound static",
+        "songs": 8,
+        "title": "Painted Lighthouse",
+        "variousArtists": false,
+        "year": 1981
+      }
+    ],
+    "artists": [
+      {
+        "albums": 1,
+        "artworkTrack": 1,
+        "name": "The Paper Lanterns",
+        "songs": 8
+      },
+      {
+        "albums": 1,
+        "artworkTrack": 9,
+        "name": "Northbound Static",
+        "songs": 8
+      }
+    ],
+    "completions": [],
+    "didYouMean": null,
+    "lit": [
+      {
+        "column": "Title",
+        "ranges": [
+          {
+            "end": 15,
+            "start": 7
+          }
+        ],
+        "text": "Silver Lanterns"
+      },
+      {
+        "column": "Artist",
+        "ranges": [
+          {
+            "end": 18,
+            "start": 10
+          }
+        ],
+        "text": "The Paper Lanterns"
+      }
+    ],
+    "query": "Lanterns",
+    "reads": [],
+    "sung": null,
+    "trackCount": 9,
+    "tracks": [
+      {
+        "album": "Painted Lighthouse",
+        "albumArtist": "Northbound Static",
+        "artRevision": 1,
+        "artist": "Northbound Static",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1981",
+        "discNumber": null,
+        "durationMs": 171000,
+        "favourite": false,
+        "genre": "Classical",
+        "id": 10,
+        "name": "Silver Lanterns.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Silver Lanterns",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/party-guest/001/01.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 208000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 3,
+        "name": "Broken Garden.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Broken Garden",
+        "trackNumber": 3,
+        "uri": "content://resonate.lab/party-guest/000/02.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 135000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 8,
+        "name": "Electric Harbour.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Electric Harbour",
+        "trackNumber": 8,
+        "uri": "content://resonate.lab/party-guest/000/07.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 296000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 1,
+        "name": "Electric Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Electric Mirror",
+        "trackNumber": 1,
+        "uri": "content://resonate.lab/party-guest/000/00.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 284000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 7,
+        "name": "Northern Static.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Northern Static",
+        "trackNumber": 7,
+        "uri": "content://resonate.lab/party-guest/000/06.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 274000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 5,
+        "name": "Painted Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Engine",
+        "trackNumber": 5,
+        "uri": "content://resonate.lab/party-guest/000/04.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 150000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 4,
+        "name": "Painted Mirror.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Painted Mirror",
+        "trackNumber": 4,
+        "uri": "content://resonate.lab/party-guest/000/03.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 163000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 2,
+        "name": "Paper Engine.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Paper Engine",
+        "trackNumber": 2,
+        "uri": "content://resonate.lab/party-guest/000/01.wav"
+      },
+      {
+        "album": "Slow Engine",
+        "albumArtist": "The Paper Lanterns",
+        "artRevision": 1,
+        "artist": "The Paper Lanterns",
+        "artistMbid": null,
+        "bits": 16,
+        "channels": 2,
+        "codec": "PCM",
+        "date": "1968",
+        "discNumber": null,
+        "durationMs": 265000,
+        "favourite": false,
+        "genre": "Hip-Hop",
+        "id": 6,
+        "name": "Slow Weather.wav",
+        "rate": 44100,
+        "recording": null,
+        "release": null,
+        "title": "Slow Weather",
+        "trackNumber": 6,
+        "uri": "content://resonate.lab/party-guest/000/05.wav"
+      }
+    ]
+  },
   "signalPath": {
     "foldedThrough": null,
     "mode": "BitPerfect",

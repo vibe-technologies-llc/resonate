@@ -337,7 +337,7 @@ private fun LazyListScope.answer(
                 )
                 return
             }
-            albums(answer.albums, model)
+            albums(answer.albums, model::open)
             if (top is OnlineView.Discography && answer.next != null) {
                 item(key = "more") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -361,7 +361,7 @@ private fun LazyListScope.answer(
                 )
                 return
             }
-            artists(answer.artists, model)
+            artists(answer.artists, model::open)
         }
         is OnlineAnswer.Editions -> {
             if (answer.releases.isEmpty()) {
@@ -432,7 +432,7 @@ private fun LazyListScope.answer(
                 item(key = "link-artists") {
                     SectionHeader(stringResource(R.string.search_artists))
                 }
-                artists(answer.artists, model)
+                artists(answer.artists, model::open)
             }
         }
     }
@@ -464,26 +464,26 @@ private fun LazyListScope.songs(songs: List<SearchSong>, numbered: Boolean, act:
     }
 }
 
-private fun LazyListScope.albums(albums: List<SearchAlbum>, model: SearchViewModel) {
+private fun LazyListScope.albums(albums: List<SearchAlbum>, open: (OnlineView) -> Unit) {
     items(albums, key = { "album-${it.id}" }) { album ->
         OnlineCollectionRow(
             title = album.title,
             detail = albumDetail(album),
             icon = Icons.Rounded.Album,
-            onClick = { model.open(OnlineView.Editions(album.id, album.title, album.artist)) },
+            onClick = { open(OnlineView.Editions(album.id, album.title, album.artist)) },
             modifier = Modifier.testTag("online-album"),
         )
     }
 }
 
-private fun LazyListScope.artists(artists: List<SearchArtist>, model: SearchViewModel) {
+private fun LazyListScope.artists(artists: List<SearchArtist>, open: (OnlineView) -> Unit) {
     items(artists, key = { "artist-${it.id}" }) { artist ->
         OnlineCollectionRow(
             title = artist.name,
             detail = artist.kind,
             icon = Icons.Rounded.Person,
             round = true,
-            onClick = { model.open(OnlineView.Discography(artist.id, artist.name)) },
+            onClick = { open(OnlineView.Discography(artist.id, artist.name)) },
             modifier = Modifier.testTag("online-artist"),
         )
     }
@@ -553,7 +553,12 @@ private fun CollectionActions(
 private const val ONLINE_SONGS_SHOWN = 5
 private const val ONLINE_SHELF_SHOWN = 3
 
-fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (SearchSong) -> Unit) {
+fun LazyListScope.onlineTop(
+    top: OnlineTop,
+    onRetry: () -> Unit,
+    onOpen: (OnlineView) -> Unit,
+    act: (SearchSong) -> Unit,
+) {
     item(key = "online-header") { SectionHeader(stringResource(R.string.search_online)) }
     val sections = listOf(top.songs, top.albums, top.artists)
     if (sections.all { it is OnlineSection.Failed }) {
@@ -566,7 +571,7 @@ fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (Search
                     Text(reason ?: stringResource(R.string.online_unreached_detail))
                 },
                 trailingContent = {
-                    TextButton(onClick = model::retryOnline) {
+                    TextButton(onClick = onRetry) {
                         Text(stringResource(R.string.online_try_again))
                     }
                 },
@@ -586,7 +591,7 @@ fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (Search
                 action =
                     if (songs.size > ONLINE_SONGS_SHOWN) stringResource(R.string.search_see_all)
                     else null,
-                onAction = { model.open(OnlineView.Found(OnlineKind.SONGS)) },
+                onAction = { onOpen(OnlineView.Found(OnlineKind.SONGS)) },
             )
         }
         songs(songs.take(ONLINE_SONGS_SHOWN), numbered = false, act = act)
@@ -598,10 +603,10 @@ fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (Search
                 action =
                     if (albums.size > ONLINE_SHELF_SHOWN) stringResource(R.string.search_see_all)
                     else null,
-                onAction = { model.open(OnlineView.Found(OnlineKind.ALBUMS)) },
+                onAction = { onOpen(OnlineView.Found(OnlineKind.ALBUMS)) },
             )
         }
-        albums(albums.take(ONLINE_SHELF_SHOWN), model)
+        albums(albums.take(ONLINE_SHELF_SHOWN), onOpen)
     }
     if (artists.isNotEmpty()) {
         item(key = "online-artists-header") {
@@ -610,10 +615,10 @@ fun LazyListScope.onlineTop(top: OnlineTop, model: SearchViewModel, act: (Search
                 action =
                     if (artists.size > ONLINE_SHELF_SHOWN) stringResource(R.string.search_see_all)
                     else null,
-                onAction = { model.open(OnlineView.Found(OnlineKind.ARTISTS)) },
+                onAction = { onOpen(OnlineView.Found(OnlineKind.ARTISTS)) },
             )
         }
-        artists(artists.take(ONLINE_SHELF_SHOWN), model)
+        artists(artists.take(ONLINE_SHELF_SHOWN), onOpen)
     }
     val awaited =
         listOf(

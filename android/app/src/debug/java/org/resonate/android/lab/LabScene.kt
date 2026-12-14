@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.mutableStateOf
+import java.time.LocalDate
 import java.util.Base64
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import org.resonate.android.Pace
@@ -18,6 +20,8 @@ import org.resonate.android.nativecore.EqualiserBand
 import org.resonate.android.nativecore.EqualiserCurve
 import org.resonate.android.nativecore.EqualiserFilter
 import org.resonate.android.nativecore.GainMode
+import org.resonate.android.nativecore.LibrarySearch
+import org.resonate.android.nativecore.ListenedOnDay
 import org.resonate.android.nativecore.LoopedPassage
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.LyricDetail
@@ -26,6 +30,8 @@ import org.resonate.android.nativecore.LyricReads
 import org.resonate.android.nativecore.LyricRow
 import org.resonate.android.nativecore.LyricSheet
 import org.resonate.android.nativecore.LyricTiming
+import org.resonate.android.nativecore.MixAccent
+import org.resonate.android.nativecore.MixAccents
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.OutputPath
 import org.resonate.android.nativecore.PlaybackPreferences
@@ -33,6 +39,9 @@ import org.resonate.android.nativecore.PlayerZone
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.nativecore.RouteKind
+import org.resonate.android.nativecore.SavedSearch
+import org.resonate.android.nativecore.SearchColumn
+import org.resonate.android.nativecore.SearchOrder
 import org.resonate.android.nativecore.ShuffleStyle
 import org.resonate.android.nativecore.SignalFormat
 import org.resonate.android.nativecore.SignalMode
@@ -41,9 +50,17 @@ import org.resonate.android.nativecore.SignalRoute
 import org.resonate.android.nativecore.SignalSource
 import org.resonate.android.nativecore.SignalStage
 import org.resonate.android.nativecore.SpeedHold
+import org.resonate.android.nativecore.SuggestedList
+import org.resonate.android.nativecore.SuggestionReason
+import org.resonate.android.nativecore.SuggestionShelf
+import org.resonate.android.nativecore.SungOffer
+import org.resonate.android.nativecore.TextRange
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
 import org.resonate.android.ui.components.HeldCovers
+import org.resonate.android.ui.home.JumpBackTile
+import org.resonate.android.ui.home.ListeningGlance
+import org.resonate.android.ui.home.PlayedArtist
 import org.resonate.android.ui.library.AlbumPage
 import org.resonate.android.ui.library.AlbumScreenState
 import org.resonate.android.ui.library.ArtistPage
@@ -52,6 +69,9 @@ import org.resonate.android.ui.library.Loaded
 import org.resonate.android.ui.library.PlaylistScreenState
 import org.resonate.android.ui.library.playlistEntries
 import org.resonate.android.ui.player.SpeedState
+import org.resonate.android.ui.search.LibraryAnswer
+import org.resonate.android.ui.search.Lit
+import org.resonate.android.ui.search.litRanges
 import org.resonate.android.ui.tools.LyricsState
 
 class LabQueue(val tracks: List<Track>, val row: Int, val positionMs: Long, val playing: Boolean) {
@@ -68,6 +88,15 @@ class LabCollectionPages(
     val playlist: PlaylistScreenState,
 )
 
+class LabHome(
+    val played: List<JumpBackTile.Album>,
+    val recent: List<AlbumHit>,
+    val mixes: List<SuggestedList>,
+    val artists: List<PlayedArtist>,
+    val heard: ListeningGlance.Heard,
+    val day: LocalDate,
+)
+
 class LabScene(
     val name: String,
     val language: String,
@@ -82,6 +111,8 @@ class LabScene(
     val artists: List<ArtistHit>,
     val playlists: List<MusicPlaylist>,
     val collectionPages: LabCollectionPages?,
+    val home: LabHome,
+    val search: LibraryAnswer?,
     val queue: LabQueue?,
     val lyrics: LyricsState?,
     val zones: List<PlayerZone>,
@@ -112,6 +143,7 @@ class LabScene(
             val scene = JSONObject(text)
             val queue = scene.optJSONObject("queue")?.queue()
             val online = scene.getBoolean("online")
+            val search = scene.optJSONObject("search")
             return LabScene(
                 name = scene.getString("scene"),
                 language = scene.getString("language"),
@@ -126,6 +158,8 @@ class LabScene(
                 artists = scene.getJSONArray("artists").artists(),
                 playlists = scene.getJSONArray("playlists").playlists(),
                 collectionPages = scene.optJSONObject("collectionPages")?.collectionPages(queue?.current?.id, online),
+                home = scene.getJSONObject("home").home(),
+                search = search?.searchAnswer(),
                 queue = queue,
                 lyrics = queue?.let { scene.optJSONObject("lyrics")?.lyrics(it, online) },
                 zones = scene.getJSONArray("zones").zones(),
@@ -282,6 +316,146 @@ class LabScene(
 
         private fun JSONArray.songIds(): List<ULong> = List(length()) { getLong(it).toULong() }
 
+        private fun JSONArray.strings(): List<String> = List(length()) { getString(it) }
+
+        private fun JSONObject.home() =
+            LabHome(
+                played = getJSONArray("played").playedAlbums(),
+                recent = getJSONArray("recent").albums(),
+                mixes = getJSONArray("mixes").mixes(),
+                artists = getJSONArray("artists").playedArtists(),
+                heard = getJSONObject("heard").heard(),
+                day = LocalDate.parse(getString("day")),
+            )
+
+        private fun JSONArray.playedAlbums(): List<JumpBackTile.Album> =
+            List(length()) {
+                val item = getJSONObject(it)
+                JumpBackTile.Album(
+                    key = item.getString("key"),
+                    title = item.getString("title"),
+                    artist = item.getString("artist"),
+                    cover = item.getLong("cover").toULong(),
+                )
+            }
+
+        private fun JSONArray.playedArtists(): List<PlayedArtist> =
+            List(length()) {
+                val item = getJSONObject(it)
+                PlayedArtist(
+                    name = item.getString("name"),
+                    plays = item.getLong("plays").toULong(),
+                    cover = item.longCount("cover"),
+                )
+            }
+
+        private fun JSONObject.heard() =
+            ListeningGlance.Heard(
+                days = getJSONArray("days").listenedDays(),
+                firstHeard = longCount("firstHeard"),
+                plays = getLong("plays").toULong(),
+                listenedMs = getLong("listenedMs").toULong(),
+                songsHeard = getLong("songsHeard").toULong(),
+                songs = getLong("songs").toULong(),
+            )
+
+        private fun JSONArray.listenedDays(): List<ListenedOnDay> =
+            List(length()) {
+                val item = getJSONObject(it)
+                ListenedOnDay(
+                    starts = item.getLong("starts").toULong(),
+                    plays = item.getLong("plays").toULong(),
+                    listenedMs = item.getLong("listenedMs").toULong(),
+                )
+            }
+
+        private fun JSONArray.mixes(): List<SuggestedList> = List(length()) { getJSONObject(it).mix() }
+
+        private fun JSONObject.mix(): SuggestedList {
+            val search = getJSONObject("search")
+            val accents = getJSONObject("accents")
+            return SuggestedList(
+                id = getString("id"),
+                name = getString("name"),
+                detail = getString("detail"),
+                reason = enumNamed(getString("reason")),
+                shelf = enumNamed(getString("shelf")),
+                shelfName = getString("shelfName"),
+                search =
+                    SavedSearch(
+                        text = search.getString("text"),
+                        order = enumNamed(search.getString("order")),
+                        descending = search.getBoolean("descending"),
+                        rows = search.count("rows"),
+                        keptOrder = search.byteCount("keptOrder"),
+                    ),
+                songs = getInt("songs").toUInt(),
+                durationMs = getLong("durationMs").toULong(),
+                covers = getJSONArray("covers").songIds(),
+                accents =
+                    MixAccents(
+                        from = enumNamed(accents.getString("from")),
+                        to = enumNamed(accents.getString("to")),
+                    ),
+            )
+        }
+
+        private fun JSONObject.searchAnswer(): LibraryAnswer {
+            val completions = getJSONArray("completions").strings()
+            val sung =
+                optJSONObject("sung")?.let {
+                    SungOffer(query = it.getString("query"), songs = it.getInt("songs").toUInt())
+                }
+            val found =
+                LibrarySearch(
+                    tracks = getJSONArray("tracks").tracks(),
+                    trackCount = getInt("trackCount").toUInt(),
+                    albums = getJSONArray("albums").albums(),
+                    artists = getJSONArray("artists").artists(),
+                    reads = getJSONArray("reads").strings(),
+                    didYouMean = text("didYouMean"),
+                    completions = completions,
+                    sung = sung,
+                )
+            return LibraryAnswer(
+                query = getString("query"),
+                found = found,
+                lit = getJSONArray("lit").lit(),
+                completions = completions,
+            )
+        }
+
+        private fun JSONArray.lit(): Lit {
+            val ranges = mutableMapOf<Pair<SearchColumn, String>, List<IntRange>>()
+            for (index in 0 until length()) {
+                val entry = getJSONObject(index)
+                val column: SearchColumn = enumNamed(entry.getString("column"))
+                val text = entry.getString("text")
+                val runs = entry.getJSONArray("ranges")
+                val textRanges =
+                    List(runs.length()) { run ->
+                        val item = runs.getJSONObject(run)
+                        TextRange(
+                            start = item.getInt("start").toUInt(),
+                            end = item.getInt("end").toUInt(),
+                        )
+                    }
+                ranges[column to text] = litRanges(text, textRanges)
+            }
+            return Lit(ranges)
+        }
+
+        private inline fun <reified E : Enum<E>> enumNamed(name: String): E =
+            enumValueOf(name.screaming())
+
+        private fun String.screaming(): String =
+            replace(CAMEL_BOUNDARY, "$1_$2")
+                .replace(ACRONYM_BOUNDARY, "$1_$2")
+                .uppercase(Locale.ROOT)
+
+        private val CAMEL_BOUNDARY = Regex("([a-z0-9])([A-Z])")
+        private val ACRONYM_BOUNDARY = Regex("([A-Z]+)([A-Z][a-z])")
+
         private fun JSONObject.album() =
             AlbumHit(
                 key = getString("key"),
@@ -387,8 +561,6 @@ class LabScene(
                 channels = getInt("channels").toUInt(),
             )
 
-        private fun String.screaming(): String = replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").uppercase()
-
         private fun JSONObject.track() =
             Track(
                 id = getLong("id").toULong(),
@@ -412,7 +584,7 @@ class LabScene(
                 release = text("release"),
                 artistMbid = text("artistMbid"),
                 artRevision = getLong("artRevision").toULong(),
-                queueId = if (isNull("queueId")) null else getLong("queueId").toULong(),
+                queueId = longCount("queueId"),
             )
 
         private fun JSONObject.preferences(): PlaybackPreferences {
@@ -459,8 +631,14 @@ class LabScene(
             return enumValues<T>().first { it.name.replace("_", "").equals(named, ignoreCase = true) }
         }
 
+        private fun JSONObject.byteCount(key: String): UByte? =
+            if (isNull(key)) null else getInt(key).toUByte()
+
         private fun JSONObject.count(key: String): UInt? =
             if (isNull(key)) null else getInt(key).toUInt()
+
+        private fun JSONObject.longCount(key: String): ULong? =
+            if (isNull(key)) null else getLong(key).toULong()
 
         private fun JSONObject.text(key: String): String? = if (isNull(key)) null else getString(key)
     }

@@ -52,14 +52,19 @@ import org.resonate.android.ui.components.rememberLargeText
 import org.resonate.android.words
 
 @Composable
-fun ListeningGlanceCard(heard: ListeningGlance.Heard?, day: LocalDate?, wide: Boolean, onOpen: () -> Unit) {
+fun ListeningGlanceCard(
+    heard: ListeningGlance.Heard?,
+    day: LocalDate?,
+    wide: Boolean,
+    zone: ZoneId = ZoneId.systemDefault(),
+    onOpen: () -> Unit,
+) {
     val words = words()
     val locale = LocalLocale.current.platformLocale
-    val zone = ZoneId.systemDefault()
     val today = day ?: LocalDate.now(zone)
     val dated = remember(locale) { datedIn(locale) }
     val glance =
-        remember(heard, words, today, locale) {
+        remember(heard, words, today, zone, locale) {
             if (heard == null) ListeningGlance.unread(words, today, zone, dated)
             else ListeningGlance.of(heard, words, today, zone, dated)
         }

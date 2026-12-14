@@ -9,6 +9,21 @@
   "covers": [],
   "failure": null,
   "favourites": 0,
+  "home": {
+    "artists": [],
+    "day": "2026-06-15",
+    "heard": {
+      "days": [],
+      "firstHeard": null,
+      "listenedMs": 0,
+      "plays": 0,
+      "songs": 0,
+      "songsHeard": 0
+    },
+    "mixes": [],
+    "played": [],
+    "recent": []
+  },
   "language": "en",
   "library": [],
   "looped": null,
@@ -43,6 +58,7 @@
   "queue": null,
   "rightToLeft": false,
   "scene": "empty",
+  "search": null,
   "signalPath": null,
   "songs": 0,
   "speed": {
