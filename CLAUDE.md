@@ -258,7 +258,7 @@ Invariants the layering protects (the rules files have the rest):
   every package. Each step prints one line and keeps its output under `target/xtask/`, a failure
   showing its last lines (`--verbose` streams instead); `cargo xtask fmt`, `audit`, `android`, `ios
   [--build]`, `sweep` and `help` are the rest (`build.md`).
-- `cargo xtask sweep`: the build folders of every checkout (`target`, `target/fuzzing`, the phones'
+- `cargo xtask sweep`: the build folders of every checkout (`target`, `target/fuzzing`, `fuzz/target`, `dsp-lab/target`, a target directory cargo is told to use elsewhere, the phones'
   `.cargo-target`, Gradle's `build` and `.cxx`, `ios/.build`, `ios/xtool`, the IPAs), what no build
   touched in 7 days removed, then the oldest past each folder's budget, the newest output of each
   target and profile and the last IPA and APK kept, a folder a running build holds passed over;

@@ -124,9 +124,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 
 ## Tooling
 - [S · 0.23.0] `cargo xtask sweep`'s budgets (`build.md`'s *The build folders*) are set from one
-  session's sizes: whether a day of phone iteration leaves every folder under its budget, and the
-  sweep's own wake at a session start stays cheap on a busy disk (3 to 35 s measured), is unseen;
-  `fuzz/target`, `dsp-lab/target` and a `CARGO_TARGET_DIR` outside the checkout are not swept
+  session's sizes, and `fuzz-target` (16 GiB) and `dsp-lab-target` (4 GiB) from reasoning alone: whether
+  a day of phone iteration leaves every folder under its budget, what one real fuzz build and one lab
+  release leave, and whether the sweep's own wake at a session start stays cheap on a busy disk (3 to
+  35 s measured), is unseen
 - [L · 0.23.0] Desktop `ui-lab`, a binary beside `dsp-lab`: one view or pane opened on a scene
   (`lab.md`; `resonate-ui`'s `stage` under its `lab` feature), with
   live switches for theme, language, region, text size and palette, reopening the last scene after a
