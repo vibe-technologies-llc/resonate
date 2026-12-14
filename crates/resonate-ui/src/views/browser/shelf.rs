@@ -109,6 +109,7 @@ pub(super) fn shelf(
     };
     let strip = div()
         .id(id)
+        .debug_selector(|| id.to_owned())
         .flex()
         .flex_none()
         .items_start()

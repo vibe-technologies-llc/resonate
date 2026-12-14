@@ -864,6 +864,8 @@ impl RootView {
         pressable: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let scroll = self.listen.read(cx).microphones_scroll();
+
         if unheard {
             return div()
                 .flex_in_reading_order()
@@ -897,11 +899,13 @@ impl RootView {
                 .fold(
                     div()
                         .id("listen-microphones")
+                        .debug_selector(|| "listen-microphones".to_owned())
                         .flex()
                         .flex_col()
                         .gap_0p5()
                         .max_h(px(MICROPHONES_DRAWN_AT_MOST))
                         .overflow_y_scroll()
+                        .track_scroll(&scroll)
                         .child(self.microphone_row(
                             kit::radio_row(
                                 "listen-microphone-default",
@@ -987,6 +991,7 @@ impl RootView {
         let rows = earlier.iter().enumerate().fold(
             div()
                 .id("listen-earlier-rows")
+                .debug_selector(|| "listen-earlier-rows".to_owned())
                 .flex()
                 .flex_col()
                 .gap_0p5()

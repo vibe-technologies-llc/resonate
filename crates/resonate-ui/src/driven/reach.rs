@@ -1,4 +1,4 @@
-use gpui::{Bounds, Pixels, Point, ScrollHandle, point, size};
+use gpui::{Bounds, Pixels, Point, ScrollHandle, point, px, size};
 use thiserror::Error;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,6 +23,27 @@ impl Scrolling {
                 ),
             ),
         }
+    }
+
+    pub(crate) fn hides(&self, at: Point<Pixels>) -> bool {
+        self.content.contains(&at) && !self.viewport.contains(&at)
+    }
+
+    pub(crate) fn nudge_towards(&self, at: Point<Pixels>) -> Point<Pixels> {
+        let step = |at: Pixels, from: Pixels, to: Pixels| {
+            if at > to {
+                px(-1.0)
+            } else if at < from {
+                px(1.0)
+            } else {
+                px(0.0)
+            }
+        };
+
+        point(
+            step(at.x, self.viewport.left(), self.viewport.right()),
+            step(at.y, self.viewport.top(), self.viewport.bottom()),
+        )
     }
 }
 
@@ -66,10 +87,7 @@ pub(crate) fn pressed_at(
         });
     }
 
-    match scrolling
-        .iter()
-        .find(|held| held.content.contains(&at) && !held.viewport.contains(&at))
-    {
+    match scrolling.iter().find(|held| held.hides(at)) {
         Some(held) => Err(OutOfReach::ScrolledOut {
             selector,
             bounds,
@@ -176,6 +194,28 @@ mod tests {
         };
 
         assert_eq!(pressed_at("play", bar, window(), &[pane]), Ok(bar.center()));
+    }
+
+    #[test]
+    fn a_nudge_goes_the_way_the_pane_must_scroll_to_bring_the_point_in() {
+        let pane = pane_scrolled_by(0.0);
+
+        assert_eq!(
+            pane.nudge_towards(point(px(300.0), px(650.0))),
+            point(px(0.0), px(-1.0))
+        );
+        assert_eq!(
+            pane.nudge_towards(point(px(300.0), px(50.0))),
+            point(px(0.0), px(1.0))
+        );
+        assert_eq!(
+            pane.nudge_towards(point(px(900.0), px(300.0))),
+            point(px(-1.0), px(0.0))
+        );
+        assert_eq!(
+            pane.nudge_towards(point(px(300.0), px(300.0))),
+            point(px(0.0), px(0.0))
+        );
     }
 
     #[test]

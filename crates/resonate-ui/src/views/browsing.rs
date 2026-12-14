@@ -222,6 +222,25 @@ impl BrowsePanes {
         cx.notify();
     }
 
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        let mut known = vec![
+            ("artist-overview", self.scrolls.artist_overview.clone()),
+            ("artist-records", self.scrolls.artist_records.clone()),
+            ("order-choices", self.scrolls.ordering.clone()),
+            ("top-results", self.scrolls.search.clone()),
+        ];
+
+        known.extend(
+            self.scrolls
+                .shelves
+                .borrow()
+                .iter()
+                .map(|(id, handle)| (*id, handle.clone())),
+        );
+        known
+    }
+
     pub(crate) fn shelf(&self, id: &'static str) -> ScrollHandle {
         self.scrolls
             .shelves

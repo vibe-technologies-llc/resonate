@@ -32,6 +32,11 @@ pub(crate) struct DownloadsPanel {
 }
 
 impl DownloadsPanel {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("download-list", self.scroll.clone())]
+    }
+
     pub(crate) const fn is_open(&self) -> bool {
         self.open
     }
@@ -172,6 +177,7 @@ impl RootView {
 
         let mut list = div()
             .id("download-list")
+            .debug_selector(|| "download-list".to_owned())
             .flex()
             .flex_col()
             .gap_0p5()

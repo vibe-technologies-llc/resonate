@@ -8,7 +8,7 @@ use gpui::{Context, Entity, ScrollHandle, UniformListScrollHandle};
 use resonate_core::{PlaylistId, TrackId};
 use resonate_library::{BookmarkId, Looked, LookingFor, Replaceable};
 
-use super::Standing;
+use super::{SheetScrolls, Standing, scrolls::Open};
 use crate::{
     LibraryModel, toast,
     views::{
@@ -25,6 +25,7 @@ pub(crate) struct Sheets {
     deleting: Option<Deleting>,
     replacing: Option<ReplacingSheet>,
     replacing_rows: ScrollHandle,
+    scrolls: SheetScrolls,
     naming: Option<Naming>,
     adding: Option<Held>,
     picker_rows: UniformListScrollHandle,
@@ -41,6 +42,7 @@ impl Sheets {
             deleting: None,
             replacing: None,
             replacing_rows: ScrollHandle::new(),
+            scrolls: SheetScrolls::new(),
             naming: None,
             adding: None,
             picker_rows: UniformListScrollHandle::default(),
@@ -61,6 +63,19 @@ impl Sheets {
 
     pub(crate) const fn replacing_rows(&self) -> &ScrollHandle {
         &self.replacing_rows
+    }
+
+    pub(crate) const fn scrolls(&self) -> &SheetScrolls {
+        &self.scrolls
+    }
+
+    pub(super) fn rewind_what_is_closed(&self, wrapped: bool, sharing: bool) {
+        self.scrolls.rewind_what_is_closed(Open {
+            shortcuts: self.shortcuts,
+            sharing,
+            welcome: self.welcome.is_some(),
+            wrapped,
+        });
     }
 
     pub(crate) const fn naming(&self) -> Option<Naming> {

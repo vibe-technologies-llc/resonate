@@ -345,6 +345,11 @@ pub(crate) struct PartyPane {
 impl EventEmitter<Beat> for PartyPane {}
 
 impl PartyPane {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("party-page", self.scroll.clone())]
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let chat = cx.new(|cx| Field::new(words::party::say_something, window, cx));
 
@@ -442,11 +447,15 @@ impl RootView {
             .flex_1()
             .min_w(px(0.0))
             .min_h(px(0.0))
-            .child(Scrollbars::of(cx).around(
-                "party-scrollbar",
-                scroll.clone(),
-                page.overflow_y_scroll().track_scroll(&scroll),
-            ))
+            .child(
+                Scrollbars::of(cx).around(
+                    "party-scrollbar",
+                    scroll.clone(),
+                    page.debug_selector(|| "party-page".to_owned())
+                        .overflow_y_scroll()
+                        .track_scroll(&scroll),
+                ),
+            )
             .into_any_element()
     }
 

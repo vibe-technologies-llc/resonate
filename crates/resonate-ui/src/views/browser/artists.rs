@@ -643,6 +643,7 @@ impl RootView {
 
         div()
             .id(("artist-records", artist.get() as usize))
+            .debug_selector(|| "artist-records".to_owned())
             .flex_1()
             .min_h(px(0.0))
             .overflow_y_scroll()

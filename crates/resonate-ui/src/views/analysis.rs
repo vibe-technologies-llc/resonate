@@ -203,6 +203,7 @@ impl RootView {
 
         let pane = div()
             .id("analysis")
+            .debug_selector(|| "analysis".to_owned())
             .flex()
             .flex_col()
             .flex_1()

@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use gpui::{Context, Image, ImageFormat, Task};
+use gpui::{Context, Image, ImageFormat, ScrollHandle, Task, point, px};
 use resonate_core::folded_letters;
 use resonate_listen::{
     Error as ListenError, Heard, Hearing, Listener, Listening, PictureFormat, Recognisers,
@@ -162,6 +162,7 @@ pub(crate) struct ListenModel {
     stage: Stage,
     heard: Vec<Found>,
     microphones: Vec<(String, String)>,
+    microphones_scroll: ScrollHandle,
     looked_for_microphones: bool,
     microphones_read: bool,
     keeps_listening: bool,
@@ -181,6 +182,7 @@ impl ListenModel {
             stage: Stage::Idle,
             heard: Vec::new(),
             microphones: Vec::new(),
+            microphones_scroll: ScrollHandle::new(),
             looked_for_microphones: false,
             microphones_read: false,
             keeps_listening: false,
@@ -200,8 +202,18 @@ impl ListenModel {
         self.open = true;
     }
 
-    pub(crate) const fn close(&mut self) {
+    pub(crate) fn close(&mut self) {
         self.open = false;
+        self.microphones_scroll.set_offset(point(px(0.0), px(0.0)));
+    }
+
+    pub(crate) fn microphones_scroll(&self) -> ScrollHandle {
+        self.microphones_scroll.clone()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("listen-microphones", self.microphones_scroll.clone())]
     }
 
     pub(crate) fn stage(&self) -> Stage {

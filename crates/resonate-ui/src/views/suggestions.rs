@@ -107,6 +107,14 @@ impl SuggestionsPane {
         self.rows.clone()
     }
 
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![
+            ("suggestions", self.shelves.clone()),
+            ("explore-playlist-rows", self.explore.opened_scroll()),
+        ]
+    }
+
     fn open(&mut self, query: Option<SavedQuery>, cx: &mut Context<Self>) {
         self.explore.open_playlist(None);
         self.explore.mix_changed();
@@ -215,6 +223,7 @@ impl RootView {
 
         let mut shelves = div()
             .id("suggestions")
+            .debug_selector(|| "suggestions".to_owned())
             .flex()
             .flex_col()
             .flex_1()

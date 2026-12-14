@@ -285,6 +285,7 @@ impl RootView {
         let placed = held.place_said();
         let turns = held.turns();
         let from = held.slides_from();
+        let scroll = self.sheets.read(cx).scrolls().welcome_at(turns);
 
         let top = self.welcome_top(tour, window, cx);
         let shown = self.step_drawn(step, tour, cx);
@@ -314,11 +315,13 @@ impl RootView {
             .child(
                 div()
                     .id(("welcome-body", turns))
+                    .debug_selector(|| "welcome-body".to_owned())
                     .flex()
                     .flex_col()
                     .flex_1()
                     .min_h(px(0.0))
                     .overflow_y_scroll()
+                    .track_scroll(&scroll)
                     .child(
                         div()
                             .id("welcome-placed")

@@ -59,6 +59,11 @@ pub(crate) struct InspectorPane {
 }
 
 impl InspectorPane {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("inspector", self.scroll.clone())]
+    }
+
     fn toggle_the_graph(&mut self, cx: &mut Context<Self>) {
         self.graphing = !self.graphing;
         cx.notify();
@@ -164,6 +169,7 @@ impl RootView {
         let carried = self.player.update(cx, |model, _| model.carried_lines());
         let pane = div()
             .id("inspector")
+            .debug_selector(|| "inspector".to_owned())
             .flex()
             .flex_col()
             .flex_1()

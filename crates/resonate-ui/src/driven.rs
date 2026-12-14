@@ -13,8 +13,8 @@ use std::{
 
 use crossbeam_channel::Receiver;
 use gpui::{
-    Bounds, Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, ScrollSource,
-    TestAppContext, TouchPhase, VisualTestContext, point, px, size,
+    Bounds, Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, ScrollHandle,
+    ScrollSource, TestAppContext, TouchPhase, VisualTestContext, point, px, size,
 };
 use resonate_core::{
     Appearance, DesktopLook, Frames, Gate, Ground, MediaLocation, Metering, QueueStamp, Resumable,
@@ -36,6 +36,7 @@ use crate::{
     theme,
 };
 
+mod containers;
 mod reach;
 
 pub(crate) const WIDE: f32 = 1_400.0;
@@ -592,24 +593,57 @@ impl Driven {
         let window = self
             .cx
             .update(|window, _| Bounds::new(Point::default(), window.viewport_size()));
-        let scrolling = self.scrolling();
+        let scrolling = self.scrolling_over(selector, bounds);
 
         reach::pressed_at(selector, bounds, window, &scrolling)
             .unwrap_or_else(|refused| panic!("{refused}"))
     }
 
-    fn scrolling(&mut self) -> Vec<reach::Scrolling> {
-        if self.cx.debug_bounds("settings").is_none() {
-            return Vec::new();
-        }
+    fn scrolling_over(
+        &mut self,
+        selector: &'static str,
+        bounds: Bounds<Pixels>,
+    ) -> Vec<reach::Scrolling> {
+        let at = bounds.center();
+        let known = self.read(containers::known);
 
-        let handles = self.read(|root, cx| {
-            let shown = &root.settings_pane.read(cx).shown;
+        let hiding: Vec<ScrollHandle> = known
+            .into_iter()
+            .filter(|(drawn, _)| self.cx.debug_bounds(drawn).is_some())
+            .map(|(_, handle)| handle)
+            .filter(|handle| reach::Scrolling::of(handle).hides(at))
+            .collect();
 
-            [shown.scroll.clone(), shown.rail_scroll.clone()]
-        });
+        hiding
+            .iter()
+            .filter(|handle| self.is_carried_by(handle, selector, bounds))
+            .map(reach::Scrolling::of)
+            .collect()
+    }
 
-        handles.iter().map(reach::Scrolling::of).collect()
+    fn is_carried_by(
+        &mut self,
+        handle: &ScrollHandle,
+        selector: &'static str,
+        bounds: Bounds<Pixels>,
+    ) -> bool {
+        let before = handle.offset();
+        let nudge = reach::Scrolling::of(handle).nudge_towards(bounds.center());
+
+        handle.set_offset(before + nudge);
+        self.redraw();
+
+        let carried = self.cx.debug_bounds(selector) != Some(bounds);
+
+        handle.set_offset(before);
+        self.redraw();
+
+        carried
+    }
+
+    fn redraw(&mut self) {
+        self.cx.update(|window, _| window.refresh());
+        self.settle();
     }
 
     pub(crate) fn click(&mut self, selector: &'static str) {
@@ -10982,6 +11016,53 @@ mod tests {
 
         assert!(!listening(&mut driven), "the palette left the view open");
         assert!(driven.cx.debug_bounds("tab-albums").is_some());
+    }
+
+    #[gpui::test]
+    fn a_press_on_a_palette_entry_scrolled_out_of_the_results_is_refused_naming_the_selector(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = Driven::open(cx, catalog());
+
+        driven.cx.simulate_keystrokes("secondary-k");
+        driven.settle();
+
+        let results = driven.bounds_of("palette-results-scroll");
+        let hidden = (0..200)
+            .map(|index| named("palette-entry", index))
+            .find(|entry| {
+                driven
+                    .cx
+                    .debug_bounds(entry)
+                    .is_some_and(|bounds| !results.contains(&bounds.center()))
+            })
+            .expect("the palette lists more than its results show");
+
+        let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            driven.click(hidden);
+        }))
+        .expect_err("a press on an entry out of view went through");
+        let said = refused
+            .downcast_ref::<String>()
+            .expect("the refusal says why");
+
+        assert!(said.contains(hidden), "{said}");
+        assert!(said.contains("scroll it into reach first"), "{said}");
+
+        driven.scroll("palette-results-scroll", 10_000.0);
+        driven.settle();
+
+        let reachable = (0..200)
+            .map(|index| named("palette-entry", index))
+            .filter(|entry| {
+                driven
+                    .cx
+                    .debug_bounds(entry)
+                    .is_some_and(|bounds| results.contains(&bounds.center()))
+            })
+            .count();
+
+        assert!(reachable > 0, "scrolling the results showed no entry");
     }
 
     #[gpui::test]

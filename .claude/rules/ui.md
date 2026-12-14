@@ -2322,11 +2322,28 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   **A press by selector is refused at once outside what is shown**: `Driven::click`, `click_with` and
   `right_click` pass the element's centre through `reach::pressed_at`, which panics naming the
   selector, the point and both rectangles where the point lies outside the window or inside a
-  scrolling container's content but outside its viewport (`Scrolling::of` reads a `ScrollHandle`; the
-  settings body and its rail are the containers known, drawn only while `settings` is). A test
-  scrolls the element into reach first (`scrolled_to`); gpui's test platform records no clipping
-  ancestor, so a container is added to `Driven::scrolling` as a test presses inside it
-  (`a_press_below_what_a_pane_shows_of_its_content_is_refused_naming_the_selector_and_both_rectangles`).
+  scrolling container's content but outside its viewport (`Scrolling::of` reads a `ScrollHandle`).
+  **Every non-virtualised scrolling pane is a known container** (`driven/containers.rs`, `known`): the
+  settings body and its rail, analysis, inspector, statistics, the party page, suggestions and the
+  opened Explore playlist, the lyric sheet, the sidebar, the artist overview and records, the order
+  choices, every horizontal shelf (`Scrolls::shelves`), search's results, the match, download and
+  replacing lists, the command palette's results, the remote devices, the microphones and earlier
+  hearings of the Listen sheet, and the welcome, Wrapped, shortcuts and sharing sheets. Each is a
+  selector paired with its handle and counts only while its selector is drawn: the scrolling `div`
+  carries `.debug_selector` (a no-op outside tests) and its owner a `#[cfg(test)] scrolling()`
+  accessor. A pane that scrolls without a handle of ours gets one on the entity that owns its sheet
+  (`SheetScrolls` on `Sheets`, the microphones' on `ListenModel`), never a field on the root,
+  rewound where gpui's element state would have reset it (`welcome_at`, `slide_at`,
+  `rewind_what_is_closed`, `ListenModel::close`); a virtualised list (`uniform_list`) draws only
+  what shows and needs none. **Geometry cannot say whose content a point is**: a header above a
+  scrolled lyric sheet or the sidebar's footer lies inside the sheet's scrolled-out content
+  rectangle yet is not in it, so `Driven::scrolling_over` asks `is_carried_by`: the pane is
+  nudged a pixel towards the point (`Scrolling::nudge_towards`), and only an element that moves
+  with it is refused. A test scrolls the element into reach first (`scrolled_to`); gpui's test
+  platform records no clipping ancestor, so a new scrolling pane is added to `known` with the code
+  that draws it
+  (`a_press_below_what_a_pane_shows_of_its_content_is_refused_naming_the_selector_and_both_rectangles`,
+  `a_press_on_a_palette_entry_scrolled_out_of_the_results_is_refused_naming_the_selector`).
   **`Driven::until` waits on a state that stays, never on one that passes**: a pass whose thread
   ends before its poll task first runs starts and ends inside one settle, so `is_enriching` may
   never read true; a test waits on the notice told or what was written, and dismisses a standing

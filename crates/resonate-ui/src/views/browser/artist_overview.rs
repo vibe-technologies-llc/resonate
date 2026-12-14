@@ -231,6 +231,7 @@ impl RootView {
 
         let mut body = div()
             .id(("artist-overview", artist.get() as usize))
+            .debug_selector(|| "artist-overview".to_owned())
             .flex_1()
             .min_h(px(0.0))
             .overflow_y_scroll()
@@ -740,6 +741,7 @@ impl RootView {
                     .child(
                         div()
                             .id("artist-similar-strip")
+                            .debug_selector(|| "artist-similar-strip".to_owned())
                             .flex()
                             .items_start()
                             .gap_4()

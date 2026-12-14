@@ -505,6 +505,16 @@ pub(crate) struct WindowScrolls {
     pub(crate) heard_earlier: ScrollHandle,
 }
 
+impl WindowScrolls {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![
+            ("sidebar-scroll", self.sidebar.clone()),
+            ("listen-earlier-rows", self.heard_earlier.clone()),
+        ]
+    }
+}
+
 pub(crate) struct Rooms {
     pub(crate) grid_width: Rc<kit::GridWidth>,
     pub(crate) hero_row: Rc<Cell<Pixels>>,

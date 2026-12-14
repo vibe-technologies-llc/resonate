@@ -544,6 +544,7 @@ impl RootView {
 
         let column = div()
             .id("lyric-sheet")
+            .debug_selector(|| "lyric-sheet".to_owned())
             .named_as(Role::List, words::lyrics_pane::the_lyrics(), "")
             .track_scroll(&scroll)
             .overflow_y_scroll()

@@ -66,6 +66,11 @@ pub(crate) struct CommandPalette {
 }
 
 impl CommandPalette {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("palette-results-scroll", self.scroll.clone())]
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let query =
             cx.new(|cx| Field::new(words::command_palette::placeholder, window, cx).searching());
@@ -900,6 +905,7 @@ impl RootView {
             .child(
                 div()
                     .id("palette-results-scroll")
+                    .debug_selector(|| "palette-results-scroll".to_owned())
                     .w_full()
                     .max_h(px(max_height))
                     .overflow_y_scroll()

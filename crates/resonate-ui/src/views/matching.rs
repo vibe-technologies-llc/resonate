@@ -78,6 +78,11 @@ pub(crate) struct MatchSheet {
 }
 
 impl MatchSheet {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("likely-recordings", self.scroll.clone())]
+    }
+
     pub(crate) fn new(
         library: Entity<LibraryModel>,
         window_focus: FocusHandle,
@@ -366,6 +371,7 @@ impl RootView {
             ));
         let found = div()
             .id("likely-recordings")
+            .debug_selector(|| "likely-recordings".to_owned())
             .max_h(px(LIKELY_LIST_AT_MOST))
             .overflow_y_scroll()
             .track_scroll(&scroll)

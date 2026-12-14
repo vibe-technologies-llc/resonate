@@ -103,6 +103,11 @@ pub(crate) struct StatisticsPane {
 }
 
 impl StatisticsPane {
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("statistics", self.scroll.clone())]
+    }
+
     pub(crate) fn new(library: &Entity<LibraryModel>, cx: &mut Context<Self>) -> Self {
         let mut pane = Self {
             scroll: ScrollHandle::new(),
@@ -571,6 +576,7 @@ impl RootView {
 
         div()
             .id("statistics")
+            .debug_selector(|| "statistics".to_owned())
             .flex()
             .flex_col()
             .flex_1()

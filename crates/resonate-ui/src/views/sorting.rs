@@ -307,6 +307,7 @@ impl RootView {
                     }
                     .said(),
                 )
+                .debug_selector(|| "order-choices".to_owned())
                 .flex()
                 .flex_col()
                 .gap_0p5()

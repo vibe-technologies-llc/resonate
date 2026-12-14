@@ -360,6 +360,7 @@ impl RootView {
                     .child(
                         div()
                             .id("sidebar-scroll")
+                            .debug_selector(|| "sidebar-scroll".to_owned())
                             .flex()
                             .flex_col()
                             .flex_1()

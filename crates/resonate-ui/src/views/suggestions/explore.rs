@@ -114,6 +114,11 @@ pub(super) enum MixPage {
 }
 
 impl ExplorePane {
+    #[cfg(test)]
+    pub(super) fn opened_scroll(&self) -> ScrollHandle {
+        self.opened_scroll.clone()
+    }
+
     pub(super) fn opened_playlist(&self) -> Option<&str> {
         self.opened_playlist.as_deref()
     }
@@ -826,6 +831,7 @@ impl RootView {
 
         let mut rows = div()
             .id("explore-playlist-rows")
+            .debug_selector(|| "explore-playlist-rows".to_owned())
             .flex()
             .flex_col()
             .flex_1()

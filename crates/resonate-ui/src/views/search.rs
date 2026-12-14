@@ -1638,6 +1638,7 @@ impl RootView {
 
         let mut sections = div()
             .id("top-results")
+            .debug_selector(|| "top-results".to_owned())
             .flex()
             .flex_col()
             .flex_1()
@@ -1978,6 +1979,7 @@ impl RootView {
                     scroll.clone(),
                     div()
                         .id("search-albums-found-grid")
+                        .debug_selector(|| "search-albums-found-grid".to_owned())
                         .flex_1()
                         .min_h(px(0.0))
                         .overflow_y_scroll()
@@ -2064,6 +2066,7 @@ impl RootView {
                     scroll.clone(),
                     div()
                         .id("search-artists-found-section")
+                        .debug_selector(|| "search-artists-found-section".to_owned())
                         .flex_1()
                         .min_h(px(0.0))
                         .overflow_y_scroll()
@@ -2135,6 +2138,7 @@ impl RootView {
             .child(
                 div()
                     .id(id)
+                    .debug_selector(|| id.to_owned())
                     .flex()
                     .items_start()
                     .gap_4()

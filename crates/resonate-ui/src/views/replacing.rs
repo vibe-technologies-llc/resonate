@@ -437,6 +437,7 @@ impl RootView {
         let listed = rows.iter().fold(
             div()
                 .id("replacing-rows")
+                .debug_selector(|| "replacing-rows".to_owned())
                 .flex()
                 .flex_col()
                 .gap_0p5()
