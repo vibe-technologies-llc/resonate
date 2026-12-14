@@ -225,7 +225,7 @@ pub(crate) struct Paid {
 pub(crate) struct Solving<'a> {
     tones: &'a Tones,
     prices: Prices,
-    whole: f64,
+    steady: Prices,
     covering: [bool; COVERS],
     basis: [usize; COVERS],
     inverse: Box<[[f64; COVERS]; COVERS]>,
@@ -254,7 +254,7 @@ impl<'a> Solving<'a> {
         let mut solving = Self {
             tones,
             prices,
-            whole: prices[WHOLE],
+            steady: prices,
             covering,
             room,
             basis: [0; COVERS],
@@ -279,13 +279,16 @@ impl<'a> Solving<'a> {
         self.values = self.prices;
     }
 
-    fn priced_whole_at(&mut self, transient: f64) {
-        let price = self.whole * transient;
+    fn priced_at(&mut self, transients: &Heights) {
+        let mut prices = self.steady;
 
-        if price == self.prices[WHOLE] {
+        for (price, transient) in prices.iter_mut().zip(transients) {
+            *price *= transient;
+        }
+        if prices == self.prices {
             return;
         }
-        self.prices[WHOLE] = price;
+        self.prices = prices;
 
         let largest = self.prices.iter().copied().fold(0.0, f64::max);
         let values: Prices = std::array::from_fn(|row| {
@@ -315,8 +318,8 @@ impl<'a> Solving<'a> {
             .unwrap_or(0.0)
     }
 
-    pub(crate) fn heard_alone(&self, apart: &[f64], transient: f64) -> f64 {
-        let price = self.whole * transient;
+    pub(crate) fn heard_alone(&self, apart: &[f64], transients: &Heights) -> f64 {
+        let price = self.steady[WHOLE] * transients[WHOLE];
         apart
             .iter()
             .zip(&self.room)
@@ -338,11 +341,11 @@ impl<'a> Solving<'a> {
     pub(crate) fn bound(
         &mut self,
         apart: &[f64],
-        transient: f64,
+        transients: &Heights,
         beaten_at: f64,
         enough_at: f64,
     ) -> Option<Paid> {
-        self.priced_whole_at(transient);
+        self.priced_at(transients);
 
         let mut paid_at_most = Paid {
             paid: f64::INFINITY,

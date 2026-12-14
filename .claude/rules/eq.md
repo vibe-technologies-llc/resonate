@@ -230,17 +230,25 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   at its main lobe (`Soon::swung_by`, the most of any channel), the term `r * x` peaks at most at
   `L1(r) * P_W` whatever the music (Young's inequality), so the partition's root reaches at least
   `L1(r)` and the programme holds the whole node with its price multiplied by `L1(r)` over the most
-  `D` reaches (`Anchor::transient`, never under 1): alone it costs that rigorous term, and it joins
-  the other nodes no cheaper. At its steady price the root passed under the decode of a curve that
-  only turns phase, claiming at level 0 that `|G| = 1` could never raise a peak: an allpass pair
+  `D` reaches (`Anchor::transients` at the whole node, never under 1): alone it costs that rigorous
+  term, and it joins the other nodes no cheaper. At its steady price the root passed under the
+  decode of a curve that only turns phase, claiming at level 0 that `|G| = 1` could never raise a
+  peak: an allpass pair
   alone (300 Hz and 3 kHz, Q 4) bounded noise 0.91 dB and a kick, hat and pads 0.81 dB under their
   decodes (`a phase turned and nothing else` in the test below); in the programme at its steady
   price it passed the decode of a turned curve by up to 0.38 dB, which is why it was once left out.
-  Every other node keeps its steady price: weighing each by its band's transient gain too (the L1
-  of the near response filtered by the node's band, over the band's own, over its steady gain) was
-  measured and dropped, since a dispersive correction's band responses have an L1 far over their
-  steady gain (a dispersive burst bounded 6 to 12 dB looser) and it moved the mean of the corpus
-  below from 2.36 to 2.89 dB over the decode while the root alone holds every case. **A node that held nothing
+  **Every other node keeps its steady price where what came together holds, and is priced at its
+  own transient gain where it is refused** (below): `Soon::transients_over` takes the near window
+  less the level through each node's band (the bank's edges in closed form, `passed_within`), and
+  the node's factor is that response's L1 over its steady gain (the most `|Z - c|` times the band
+  reaches), over the band's own L1 over its own steady gain, never under 1, the most of any
+  channel; the node's reach and its price in the programme are multiplied by it, level by level
+  (`a_node_is_priced_at_its_own_transient_gain_only_where_what_came_together_is_refused`). Dividing
+  by the band's own keeps a flat gain at 1, the music's band signal already carrying the band's own
+  ringing in its peak. Weighing every chain so moved the mean of the corpus below from 2.36 to 2.89
+  dB over the decode, a dispersive correction's band responses having an L1 far over their steady
+  gain (a dispersive burst 6 to 12 dB looser), which is why it is kept to the chains the figures
+  refuse, where nothing cheaper holds a song built against the chain. **A node that held nothing
   covers nothing** (`Solving::covering`): it is left out of the programme (its room, its prices,
   its columns), never offered as a free coverer. Every band's filter leaks into its neighbours, so
   a node reads nothing beside one that held something only in figures no decode makes
@@ -264,8 +272,9 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   and the nodes per moment, so every moment reads the same figures; a row with no figures (a row kept
   before them, `BandPeaks::at_once`) solves as it did, and `at_least` adds the level to the loudest
   single tone only then, a figure being able to pay both at once. **A chain that spreads the groups
-  in time is refused the figures** (`BandGains::stays_together`, `coinciding::stays_together`): they
-  say what came together at one instant, so a response that moves a group far from the main lobe could
+  in time, or turns a group's phase, is refused the figures** (`BandGains::stays_together`,
+  `coinciding::stays_together`): they say what came together at one instant, so a response that
+  moves a group far from the main lobe could
   bring together what the music kept apart. Each near response is taken through a smooth window a
   group (`HEARD_AROUND_HZ`, `HEARD_ACROSS_OCTAVES`, smooth so the band edge's own ringing is not
   charged to the curve), and the share of its amplitude further than `HELD_TOGETHER_WITHIN_SECONDS`
@@ -274,17 +283,47 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   gap is wide: bells, shelves, smiles, ragged curves and even two all-passes of Q 4 read about 0.40 at most
   beside the 0.18 of no curve at all; eight all-passes of Q 1 read 0.93, a dispersive burst 0.75 to
   0.99, a noise tail 0.56 to 0.73
-  (`a_chain_that_spreads_the_bands_in_time_is_not_bounded_by_what_came_together`). **Measured**
+  (`a_chain_that_spreads_the_bands_in_time_is_not_bounded_by_what_came_together`). That share
+  misses a narrow all-pass: two of Q 4 (300 Hz and 3 kHz) read 0.40, yet a chirp sweeping through
+  them rings each group past its envelope, and a sweep from 40 Hz to 18 kHz in 50 ms passed under the
+  bound by 3.0 dB through them beside a 4 dB bell at 300 Hz (2.9 alone), a riser of 0.15 s by 2.1
+  (1.8 alone) and a kick's sweep from 400 to 40 Hz by 0.17 through the pair alone. So the figures
+  are refused too where the chain alone (level 0) turns a group: the group's transient factor, a
+  node's (above) taken over the
+  group's bands (`GROUP_EDGES`), must stay within `TURNED_WITHIN_A_GROUP_AT_MOST` (1.1). Every
+  ordinary chain of the corpus reads 1.00 there (1.03 at most, a rippled net cut under boosts and
+  cuts), two all-passes of Q 4 read 1.61 and 1.15 (1.26 and 1.15 beside the bell), eight of Q 1 1.85,
+  four of Q 2 1.50 and a dispersive burst 2.89; the chirps hold over their decodes
+  (`the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart` sweeps them through
+  both). The factor is taken at level 0 alone, for the chain as a whole: taken level by level, the
+  figures refused only where a level's factor passes 1.1, a ragged curve lost them at the levels
+  where its gain crosses the level and read 3.22 to 4.21 dB over the real songs below. **Measured**
   (`RESONATE_BENCH_SONGS`, twenty-three library songs evenly through the library, 30 s from 0:40
   each, 44.1 kHz FLAC, under the bench's six curves, 138 cases): 3.55 dB over the decode on average
   before (0.48 to 6.72) and 2.67 after (0.45 to 4.65): bass boost 1.28 to 1.26, boosts and cuts 3.78
-  to 2.88, ragged 4.02 to 3.26, smile 3.93 to 2.77, tilt 3.75 to 2.90, turned phase 4.52 to 2.97. The
-  synthetic corpus below stays over its decode and moves little, its sums being few, about 1.0 dB
+  to 2.88, ragged 4.02 to 3.26, smile 3.93 to 2.77, tilt 3.75 to 2.90, turned phase 4.52 to 2.97.
+  Refusing the figures to a chain that turns a group, its nodes at their transient gain, leaves the
+  five other curves bit for bit as they were and takes the turned phase (two all-passes of Q 4 beside
+  a bell) from 3.04 to 6.58 over twenty-three songs drawn the same way again (2.70 on average before,
+  0.65 to 4.66; 3.29 after, 0.65 to 8.20); with the figures refused and no transient gain, the kick's
+  sweep still passed under the pair alone by 0.17 dB. Over sixteen synthetic songs (the eight below,
+  hats, noise clipped as a master is, squared tones, a sweep each way, a riser, a kick's sweep and a
+  quick sweep from 1 to 6 kHz) under sixteen curves alone and five under each of nine corrections,
+  904 cases above -20 dBFS, the mean went from 2.59 dB over the decode, two cases 3.0 and 2.9 under,
+  to 3.26, none under: chains that keep the figures and those refused before with nodes reading near
+  1 (an echo, a linear-phase low pass) unchanged within 0.01, the narrow pair 0.77 to 4.40 (0.91 to
+  3.94 beside its bell), eight all-passes of Q 1 2.77 to 5.56, four of Q 2 2.68 to 5.05, a dispersive
+  burst 6.71 to 11.87. The synthetic corpus below stays over its decode and moves little, its sums
+  being few, about 1.0 dB
   with no correction and 2.8 under one. Soundness has its own songs
   (`the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart`: hats, noise clipped
-  as a master is, chirps each way, tones squared off, clicks and a click undone by a chain of
-  all-passes, under twelve curves). The figures take a bound to about 2 ms a song and leave a fold
-  about 19 us (`BandGains::of` about 45 ms, 250 under a ten-second response). **Measured and dropped on the way to it**: fixed probe curves as the level, the
+  as a master is, chirps each way, a riser, a kick's sweep, tones squared off, clicks and a click
+  undone by a chain of all-passes, under fourteen curves, two narrow all-passes among them;
+  `a_song_built_to_undo_its_chain_is_bounded_over_what_the_chain_makes_of_it` undoes three more).
+  The figures take a bound to about 2 ms a song and leave a fold
+  about 19 us (`BandGains::of` about 45 ms, 250 under a ten-second response, about 240 under a chain
+  refused them, whose 57 nodes are each filtered at every level). **Measured and dropped on the way
+  to it**: fixed probe curves as the level, the
   lead this section used to name, bought 0.5 dB at 128 probes, since a linear figure helps only a
   curve close to it and each costs a filter; the least ellipsoid holding the groups' signal, which
   answers every direction at once, 0.07 dB, the cloud being sliced flat by a limiter rather than
@@ -293,7 +332,15 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   of their lowest period lost a decibel; paying what lies outside the hold by its L1 undid the gain,
   a band-limited response's L1 being 1 to 2 whatever the curve; dividing each group's cover by its
   L1 over the steady gain lost 0.3 dB and took everything from a curve with a narrow all-pass; three
-  groups beat four and six. **Time**: a moment holds every
+  groups beat four and six; with the songs and chirps above, figures priced at the most transient
+  factor of the groups they weigh, beside every node at its own in every chain, still let the fast
+  sweep 0.97 dB and the riser 0.15 under the narrow pair beside its bell, the factors there reading
+  1.26 and 1.15; envelope factors (the analytic response with a flat gain taken out, not divided by
+  the band's own) read the narrow pair 3.1 and 3.3 at level 0 but a smile 1.4 to 2.3 and a bass boost
+  1.1 to 3.0 across their levels, so they would take the figures from every curve; every node at its
+  factor in every chain, the figures as they were, moved the chains keeping them 1.87 to 1.91 dB but
+  left the sweeps under, the figures carrying them, and cost about 250 ms a `BandGains::of`.
+  **Time**: a moment holds every
   node's peak over its stretch widened by a tenth of a second each way, so the response may be
   split around a delay `d`: the chain's impulse response (`Applied::impulse_responses`, the
   correction's taps run through the profile's biquads, the whole correction long) is searched for
@@ -338,9 +385,15 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   band peaks are read at each sample and its cubic midpoint scaled by a tone's shortfall at the
   band's reach, the bank is zero-phase only to within its margin (`analysis.md`), and the bank's
   response is taken at the fit rate though the study ran at the file's. A song built as the exact
-  inverse of a chain that turns phase and little else, heard through it, passes under the bound by
-  3.65 dB, the programme's own limit with or without the figures, since each narrow node keeps its
-  steady price (the one pairing the test leaves out). **Measured** over eight
+  inverse of a chain the figures refuse, heard through it, passed under the bound with every node at
+  its steady price, by 3.65 dB through eight all-passes of Q 1, 1.64 through four of Q 2 and 5.03
+  through a dispersive burst; at each node's transient gain it is bounded 1.12, 1.35 and 3.70 dB over
+  (`a_song_built_to_undo_its_chain_is_bounded_over_what_the_chain_makes_of_it`). The factor is not a
+  proof: the response's signs alone at 0.9, a full-scale binary song, still pass under by 1.19 dB
+  through the eight, 0.66 through the four and the burst, 0.30 through the narrow pair beside its
+  bell, 0.05 through a high pass and 2.60 through the linear-phase bass lift, which keeps the
+  figures; the response three times over full scale clipped at 0.9 passes under by 0.65 through the
+  four and 0.14 through the eight. **Measured** over eight
   songs (a tone low and high, bursts, beats, noise, a band, clicks, bass then treble) under
   thirteen curves with no correction and four curves under each of nine corrections (the six
   below, a 32 767-tap linear-phase low pass, the same length of linear-phase bass lift, and that
@@ -393,13 +446,16 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   more moments to solve and a stored format to migrate. The rest is the sum of every node's term
   in phase within a few hundredths of a second, which a joint figure of how the bands' phases sum
   would have to answer (the peak of the signal through a few fixed probe curves, taken as an
-  anchor in place of `c * x`), not a per-node one. **The reading's shortfall** costs at most
+  anchor in place of `c * x`), not a per-node one. **The reading's shortfall** cost at most
   0.63 dB (dividing by nothing, which no longer bounds the continuous peak: 3.69 to 3.06), all
   of it in the nodes reaching bands 26 to 28, whose reach at 0.9 of Nyquist leaves the sample and
   cubic midpoint a shortfall of 0.71 within four frames (3 dB); reading each node as the lesser of
   its own figure and the sum of its halves' (sound, free in the study) recovered only 0.10, and a
   longer interpolator at three phases still reads 0.84 there, at more than the bank's own cost a
-  sample. **Cost**: before the figures' columns `BandGains::of` took
+  sample. With the figures it costs at most 0.20 dB: taking the shortfall out (no longer a bound)
+  moves the twenty-three songs above from 3.29 to 3.09 dB over the decode, the five curves keeping
+  the figures 2.64 to 2.45 and the turned phase 6.58 to 6.30, so a finer reading above 10 kHz is not
+  worth a costlier interpolator. **Cost**: before the figures' columns `BandGains::of` took
   about 15 ms for a profile and 75 ms with a ten-second response (it was 28 and 320 ms here), since
   the near window is summed by `resonate_dsp::response_of`, which shares the points among
   `available_parallelism` scoped threads once taps times points pass `TURNS_WORTH_A_THREAD` (2^24),

@@ -115,16 +115,18 @@ pub(crate) fn weighing(index: usize) -> Weighing {
 }
 
 pub(crate) fn group_passes(group: usize, hertz: f64, rate: SampleRate) -> f64 {
-    let below = |edge: usize| {
-        if edge == 0 {
-            0.0
-        } else if edge >= BANDS {
-            1.0
-        } else {
-            passed_at(edge, hertz, rate)
-        }
-    };
-    below(GROUP_EDGES[group + 1]) - below(GROUP_EDGES[group])
+    passed_within(GROUP_EDGES[group + 1], hertz, rate)
+        - passed_within(GROUP_EDGES[group], hertz, rate)
+}
+
+pub(crate) fn passed_within(edge: usize, hertz: f64, rate: SampleRate) -> f64 {
+    if edge == 0 {
+        0.0
+    } else if edge >= BANDS {
+        1.0
+    } else {
+        passed_at(edge, hertz, rate)
+    }
 }
 
 fn passed_at(edge: usize, hertz: f64, rate: SampleRate) -> f64 {

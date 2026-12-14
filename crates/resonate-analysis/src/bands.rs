@@ -13,7 +13,7 @@ use crate::{
     Error, Result, Spectrum, Watching,
     analysis::{native_format, opened},
     applied::{Applied, Heard},
-    coinciding::{WEIGHINGS, stays_together},
+    coinciding::{GROUP_EDGES, WEIGHINGS, passed_within, stays_together},
     conform::Walking,
     crew::{Crew, Noting},
     peaks::{BandPeaks, Heights, NODES, TILES_REACHED_EACH_WAY, TREE, WHOLE},
@@ -49,6 +49,12 @@ const TAPERED_SHARE: usize = 4;
 const ENVELOPE_BINS_A_TAP: usize = 32;
 
 const HINTS_KEPT: usize = 4;
+
+const BANDED_BINS_A_TAP: usize = 4;
+
+const BANDED_FRAMES_AT_LEAST: usize = 1 << 15;
+
+const TURNED_WITHIN_A_GROUP_AT_MOST: f64 = 1.1;
 
 const RING_BINS_A_TAP: usize = 8;
 
@@ -158,7 +164,7 @@ struct Anchor {
     level: f64,
     reach: Heights,
     apart: Vec<f64>,
-    transient: f64,
+    transients: Heights,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -234,19 +240,45 @@ impl BandGains {
         let levels = levels_of(&heard);
 
         let spread = soon.spread_over(&levels, tones.spans(), rate);
+        let groups: Vec<(usize, usize)> = GROUP_EDGES
+            .windows(2)
+            .map(|edges| (edges[0], edges[1]))
+            .collect();
+        let turned_within_a_group = soon.transients_over(&[0.0], &groups, rate)[0]
+            .iter()
+            .any(|transient| *transient > TURNED_WITHIN_A_GROUP_AT_MOST);
+        let stays_together =
+            !turned_within_a_group && stays_together(&soon.around_the_lobe(), rate);
+        let nodes: Vec<(usize, usize)> = TREE.iter().map(|node| (node.from, node.to)).collect();
+
+        let transients: Vec<Heights> = if stays_together {
+            vec![[1.0; NODES]; levels.len()]
+        } else {
+            soon.transients_over(&levels, &nodes, rate)
+                .into_iter()
+                .map(|transients| std::array::from_fn(|node| transients[node]))
+                .collect()
+        };
 
         Ok(Self {
             anchors: levels
                 .into_iter()
                 .zip(spread)
-                .map(|(level, mut apart)| {
+                .zip(transients)
+                .map(|((level, mut apart), mut transients)| {
                     let swung = soon.swung_by(level);
                     let mut reach = reach_of(&near, &shares, level);
 
-                    reach[WHOLE] = reach[WHOLE].max(swung);
+                    let whole = reach[WHOLE].max(swung);
+
+                    for (reach, transient) in reach.iter_mut().zip(&transients) {
+                        *reach *= transient;
+                    }
+                    reach[WHOLE] = whole;
 
                     let steady = apart.iter().copied().fold(0.0, f64::max);
-                    let transient = if steady > 0.0 {
+
+                    transients[WHOLE] = if steady > 0.0 {
                         (swung / steady).max(1.0)
                     } else {
                         1.0
@@ -257,13 +289,13 @@ impl BandGains {
                         level,
                         reach,
                         apart,
-                        transient,
+                        transients,
                     }
                 })
                 .collect(),
             ringing: ringing_of(&at_the_rate, &soon, lasting, &hertz, &later, &shares, rate)?,
             tones,
-            stays_together: stays_together(&soon.around_the_lobe(), rate),
+            stays_together,
             hints: Hints::default(),
         })
     }
@@ -320,7 +352,9 @@ impl BandGains {
                 let anchor = self.anchors.get(hint.anchor)?;
                 let mut prices = prices_of(heights, together);
 
-                prices[WHOLE] *= anchor.transient;
+                for (price, transient) in prices.iter_mut().zip(&anchor.transients) {
+                    *price *= transient;
+                }
                 Some(self.tones.paid_by(&hint.weights, &prices, &anchor.apart))
             })
             .fold(f64::INFINITY, f64::min)
@@ -341,7 +375,7 @@ impl BandGains {
             .enumerate()
             .map(|(index, anchor)| {
                 let level = anchor.level.abs() * heights[WHOLE];
-                let alone = solving.heard_alone(&anchor.apart, anchor.transient);
+                let alone = solving.heard_alone(&anchor.apart, &anchor.transients);
 
                 let at_least = if together.is_some() {
                     alone
@@ -361,7 +395,7 @@ impl BandGains {
             if least <= floor || at_least >= least {
                 continue;
             }
-            if let Some(paid) = solving.bound(&anchor.apart, anchor.transient, least, floor)
+            if let Some(paid) = solving.bound(&anchor.apart, &anchor.transients, least, floor)
                 && paid.paid < least
             {
                 least = paid.paid;
@@ -758,6 +792,95 @@ impl Soon {
             }
         }
         spread
+    }
+
+    fn transients_over(
+        &self,
+        levels: &[f64],
+        spans: &[(usize, usize)],
+        rate: SampleRate,
+    ) -> Vec<Vec<f64>> {
+        let longest = self.taps.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        let size = (longest * BANDED_BINS_A_TAP)
+            .next_power_of_two()
+            .max(BANDED_FRAMES_AT_LEAST);
+        let mut planner = FftPlanner::<f64>::new();
+
+        let forward = planner.plan_fft_forward(size);
+        let inverse = planner.plan_fft_inverse(size);
+        let hertz_a_bin = f64::from(rate.hz()) / size as f64;
+        let last_bin = size / 2;
+
+        let passed: Vec<Vec<f64>> = spans
+            .iter()
+            .map(|(from, to)| {
+                (0..=last_bin)
+                    .map(|bin| {
+                        let hertz = bin as f64 * hertz_a_bin;
+                        (passed_within(*to, hertz, rate) - passed_within(*from, hertz, rate))
+                            .max(0.0)
+                    })
+                    .collect()
+            })
+            .collect();
+        let banded = |spectrum: &[Complex<f64>], passed: &[f64]| -> Vec<f64> {
+            let mut heard: Vec<Complex<f64>> = spectrum
+                .iter()
+                .enumerate()
+                .map(|(bin, value)| value * passed[bin.min(size - bin)])
+                .collect();
+
+            inverse.process(&mut heard);
+            heard.iter().map(|value| value.re / size as f64).collect()
+        };
+        let unit = vec![Complex::new(1.0, 0.0); size];
+
+        let alone: Vec<(Vec<f64>, f64)> = passed
+            .iter()
+            .map(|passed| {
+                let alone = banded(&unit, passed);
+                let swung: f64 = alone.iter().map(|tap| tap.abs()).sum();
+                let steady = passed.iter().copied().fold(0.0, f64::max);
+
+                let own = if steady > 0.0 { swung / steady } else { 1.0 };
+                (alone, own)
+            })
+            .collect();
+        let mut transients = vec![vec![1.0_f64; spans.len()]; levels.len()];
+
+        for taps in &self.taps {
+            let mut heard = vec![Complex::new(0.0, 0.0); size];
+
+            for (into, tap) in taps.iter().enumerate() {
+                heard[(self.from + into + size - self.centre % size) % size] =
+                    Complex::new(*tap, 0.0);
+            }
+            forward.process(&mut heard);
+
+            for (span, (passed, (alone, own))) in passed.iter().zip(&alone).enumerate() {
+                let through = banded(&heard, passed);
+                for (level, transients) in levels.iter().zip(&mut transients) {
+                    let steady = heard[..=last_bin]
+                        .iter()
+                        .zip(passed)
+                        .map(|(heard, passed)| (heard.re - level).hypot(heard.im) * passed)
+                        .fold(0.0, f64::max);
+
+                    if steady <= 0.0 {
+                        continue;
+                    }
+
+                    let swung: f64 = through
+                        .iter()
+                        .zip(alone)
+                        .map(|(through, alone)| (through - level * alone).abs())
+                        .sum();
+
+                    transients[span] = transients[span].max(swung / steady / own);
+                }
+            }
+        }
+        transients
     }
 
     fn heard_at(&self, hertz: &[f64], rate: SampleRate) -> (Vec<Vec<Heard>>, Vec<Vec<Heard>>) {
@@ -1266,6 +1389,46 @@ mod tests {
         assert!(corrected_by(&flat, vec![1.0, 1.0]).stays_together);
         assert!(!gains_under(&turning).stays_together);
         assert!(!corrected_by(&flat, burst).stays_together);
+        assert!(!gains_under(&two_narrow_all_passes()).stays_together);
+    }
+
+    fn two_narrow_all_passes() -> Arc<Profile> {
+        let bands = [300.0, 3_000.0]
+            .into_iter()
+            .map(|hertz| {
+                Band::new(
+                    BandKind::AllPass,
+                    Frequency::from_hertz(hertz).expect("in range"),
+                    BandGain::FLAT,
+                    Q::from_units(4.0).expect("in range"),
+                )
+            })
+            .collect();
+        Arc::new(Profile::new(Preamp::NONE, bands).expect("a profile in range"))
+    }
+
+    #[test]
+    fn a_node_is_priced_at_its_own_transient_gain_only_where_what_came_together_is_refused() {
+        let ordinary = gains_under(&bell(5_000.0, 9.0, 5.0));
+        let turned = gains_under(&two_narrow_all_passes());
+
+        let loudest_beside_the_whole = |gains: &BandGains| {
+            gains
+                .anchors
+                .iter()
+                .flat_map(|anchor| anchor.transients.iter().skip(WHOLE + 1).copied())
+                .fold(0.0, f64::max)
+        };
+
+        assert_eq!(loudest_beside_the_whole(&ordinary), 1.0);
+        assert!(loudest_beside_the_whole(&turned) > 1.5);
+        assert!(
+            turned
+                .anchors
+                .iter()
+                .flat_map(|anchor| &anchor.transients)
+                .all(|transient| *transient >= 1.0)
+        );
     }
 
     #[test]
@@ -1293,7 +1456,7 @@ mod tests {
                         .map(|anchor| {
                             anchor.level.abs() * heights[WHOLE]
                                 + Solving::over(&gains.tones, &prices_of(&heights, None))
-                                    .heard_alone(&anchor.apart, anchor.transient)
+                                    .heard_alone(&anchor.apart, &anchor.transients)
                         })
                         .fold(f64::INFINITY, f64::min);
 

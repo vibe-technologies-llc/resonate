@@ -1509,9 +1509,7 @@ fn the_bound_still_holds_over_what_the_decode_measures_with_a_correction_in_the_
 
 const ADVERSARY_FRAMES: usize = 2 * RATE as usize;
 
-const CLICK_UNDONE: &str = "a click undone by the turning chain";
-
-const TURNING_CHAIN: &str = "the turning chain";
+const CHIRPS_A_SWEEP_APART: f64 = 4.0;
 
 fn stereo_of(samples: impl Iterator<Item = f64>) -> Vec<i32> {
     samples
@@ -1556,10 +1554,9 @@ fn noise_clipped_as_a_loud_master_is() -> Vec<i32> {
     }))
 }
 
-fn chirps(from_hz: f64, to_hz: f64) -> Vec<i32> {
-    let sweep = 0.05;
+fn chirps(from_hz: f64, to_hz: f64, sweep: f64) -> Vec<i32> {
     stereo_of((0..ADVERSARY_FRAMES).map(|frame| {
-        let seconds = (frame as f64 / f64::from(RATE)) % 0.2;
+        let seconds = (frame as f64 / f64::from(RATE)) % (CHIRPS_A_SWEEP_APART * sweep);
 
         if seconds >= sweep {
             return 0.0;
@@ -1588,22 +1585,12 @@ fn turning_chain() -> Vec<(BandKind, f64, f64, f64)> {
         .collect()
 }
 
-fn a_click_undone_by(profile: &Arc<Profile>) -> Vec<i32> {
+fn a_click_undone_by(applied: &Applied) -> Vec<i32> {
     let frames = RATE as usize / 2;
-    let mut response = vec![0.0_f64; frames];
-
-    response[0] = 1.0;
-    for biquad in profile.designed(SampleRate::HZ_44100) {
-        let (mut first, mut second) = (0.0, 0.0);
-        for sample in &mut response {
-            let input = *sample;
-            let output = biquad.b0 * input + first;
-
-            first = biquad.b1 * input - biquad.a1 * output + second;
-            second = biquad.b2 * input - biquad.a2 * output;
-            *sample = output;
-        }
-    }
+    let responses = applied
+        .impulse_responses(frames, SampleRate::HZ_44100)
+        .expect("the chain's response");
+    let response = &responses[0];
 
     let loudest = response
         .iter()
@@ -1615,6 +1602,13 @@ fn a_click_undone_by(profile: &Arc<Profile>) -> Vec<i32> {
             .chain(std::iter::repeat_n(&0.0, frames))
             .map(|tap| tap / loudest * 0.9),
     )
+}
+
+fn two_narrow_all_passes() -> Vec<(BandKind, f64, f64, f64)> {
+    vec![
+        (BandKind::AllPass, 300.0, 0.0, 4.0),
+        (BandKind::AllPass, 3_000.0, 0.0, 4.0),
+    ]
 }
 
 #[test]
@@ -1635,11 +1629,19 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
         ),
         (
             "a rising chirp",
-            tree.wave("rising.wav", RATE, 16, &chirps(40.0, 18_000.0)),
+            tree.wave("rising.wav", RATE, 16, &chirps(40.0, 18_000.0, 0.05)),
         ),
         (
             "a falling chirp",
-            tree.wave("falling.wav", RATE, 16, &chirps(18_000.0, 40.0)),
+            tree.wave("falling.wav", RATE, 16, &chirps(18_000.0, 40.0, 0.05)),
+        ),
+        (
+            "a riser",
+            tree.wave("riser.wav", RATE, 16, &chirps(40.0, 18_000.0, 0.15)),
+        ),
+        (
+            "a kick's sweep",
+            tree.wave("kick.wav", RATE, 16, &chirps(400.0, 40.0, 0.05)),
         ),
         (
             "tones squared off",
@@ -1647,12 +1649,28 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
         ),
         ("clicks", tree.wave("clicks.wav", RATE, 16, &clicks())),
         (
-            CLICK_UNDONE,
-            tree.wave("undone.wav", RATE, 16, &a_click_undone_by(&turning)),
+            "a click undone by the turning chain",
+            tree.wave(
+                "undone.wav",
+                RATE,
+                16,
+                &a_click_undone_by(&Applied::from(Arc::clone(&turning))),
+            ),
         ),
     ];
     let curves = [
-        (TURNING_CHAIN, Arc::clone(&turning)),
+        ("the turning chain", Arc::clone(&turning)),
+        ("two narrow all-passes", shaped(&two_narrow_all_passes())),
+        (
+            "two narrow all-passes beside a bell",
+            shaped(
+                &[
+                    two_narrow_all_passes(),
+                    vec![(BandKind::Peaking, 300.0, 4.0, 1.0)],
+                ]
+                .concat(),
+            ),
+        ),
         ("no curve", shaped(&[])),
         (
             "a shelf at 1 kHz",
@@ -1707,10 +1725,6 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
     for (song, location) in &songs {
         let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
         for ((curve, profile), gains) in curves.iter().zip(&bounds) {
-            if *song == CLICK_UNDONE && *curve == TURNING_CHAIN {
-                continue;
-            }
-
             let bounded = decibels_of_the_bound(gains, &studied);
             let decoded = peak_db_through(profile, location);
 
@@ -1719,6 +1733,55 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
                 "{song} under {curve}: {bounded} under {decoded}"
             );
         }
+    }
+}
+
+#[test]
+fn a_song_built_to_undo_its_chain_is_bounded_over_what_the_chain_makes_of_it() {
+    let tree = Tree::new();
+    let dispersive = corrections()
+        .into_iter()
+        .find(|(name, _)| *name == "a dispersive burst")
+        .map(|(_, impulse)| impulse)
+        .expect("a dispersive burst");
+    let chains = [
+        ("the turning chain", Applied::from(shaped(&turning_chain()))),
+        (
+            "four all-passes of Q 2",
+            Applied::from(shaped(&[
+                (BandKind::AllPass, 100.0, 0.0, 2.0),
+                (BandKind::AllPass, 400.0, 0.0, 2.0),
+                (BandKind::AllPass, 1_600.0, 0.0, 2.0),
+                (BandKind::AllPass, 6_400.0, 0.0, 2.0),
+            ])),
+        ),
+        (
+            "a dispersive burst",
+            Applied::from(Arc::new(Profile::flat())).corrected_by(Some(Arc::clone(&dispersive))),
+        ),
+        (
+            "a bass boost under a dispersive burst",
+            Applied::from(boosting_the_bass()).corrected_by(Some(dispersive)),
+        ),
+    ];
+
+    for (index, (chain, applied)) in chains.iter().enumerate() {
+        let location = tree.wave(
+            &format!("undone-{index}.wav"),
+            RATE,
+            16,
+            &a_click_undone_by(applied),
+        );
+        let studied =
+            study(&Sources::local(), &location, None, &Watch::default()).expect("a study");
+
+        let bounded = decibels_of_the_bound(&bounded_under(applied), &studied);
+        let decoded = peak_db_through_chain(applied, &location);
+
+        assert!(
+            bounded >= decoded - 0.02,
+            "{chain}: {bounded} under {decoded}"
+        );
     }
 }
 
