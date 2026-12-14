@@ -648,6 +648,18 @@ mod tests {
     }
 
     #[test]
+    fn serde_json_keeps_keys_in_the_order_they_were_put_in_in_every_build() {
+        let mut map = Map::new();
+
+        map.insert("later".to_owned(), json!(1));
+        map.insert("earlier".to_owned(), json!(2));
+
+        let keys: Vec<&str> = map.keys().map(String::as_str).collect();
+
+        assert_eq!(keys, ["later", "earlier"]);
+    }
+
+    #[test]
     fn the_scenes_exported_for_the_android_previews_are_what_the_scenes_load_to() {
         let writing = env::var(EXPORT_WRITTEN_WHEN).is_ok_and(|asked| asked == WRITTEN);
         let mut stale = Vec::new();

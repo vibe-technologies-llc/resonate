@@ -191,8 +191,7 @@ same data.
   previews and in the Robolectric screenshot tests, into the plain state the reworked screens take
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
   song count, library, queue and covers; the lyrics, the failure and the party are not read yet.
-- **An export's keys are written in order whatever `serde_json` keeps** (`keyed_in_order`,
-  `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): gpui turns on
-  `serde_json`'s `preserve_order`, so a build that unifies it (a whole-workspace run, or any `-p`
-  list holding a gpui crate) keeps `json!`'s insertion order where `resonate-mobile`'s own build
-  sorts. Written as the map left them, the files would match one build and be stale in the other.
+- **An export's keys are written in order whatever order they were put in** (`keyed_in_order`,
+  `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): `serde_json` keeps
+  insertion order in every build (`preserve_order`, pinned in the root manifest, `build.md`), so the
+  files are sorted on writing to be the same however a scene's `json!` was ordered.

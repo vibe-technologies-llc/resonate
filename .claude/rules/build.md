@@ -379,6 +379,32 @@ Linux sound server or GUI libraries are needed.
   A lib or bin target holding no test sets `test = false` (`resonate-driven`, the server's and the
   sign-in window's binaries, `resonate-bindgen`), so no empty harness is linked.
 
+## One resolve or the other
+
+**A test's output must not depend on which packages one `cargo` line names**, since cargo unifies a
+dependency's features across everything the line builds: gpui turns on `serde_json`'s
+`preserve_order` and `image`'s `dds`, `exr`, `ff`, `hdr`, `ico`, `pnm`, `qoi`, `tga` and `tiff`,
+so a crate's own build and a build holding gpui read the same bytes differently where a feature
+changes what is read or written. Which run holds which resolve:
+
+- `cargo xtask test` and `nextest run --workspace` hold the whole workspace's, gpui in; `--changed`
+  and CI's `-p` lines hold the named packages' alone, gpui only when a gpui crate is named.
+- CI's `headless`, `windows-tests` and `macos-tests` lines leave `resonate-ui` out and run
+  `--no-default-features`, so no gpui is in them; its `workspace` job runs `resonate`,
+  `resonate-ui` and `resonate-ui-lab` alone (`-p`), so no crate's text fixture is read under gpui's
+  features there. The whole-workspace resolve is local (`cargo xtask check`).
+- **A feature that changes an output is pinned in the root manifest**, so every resolve agrees:
+  `serde_json` takes `preserve_order` there (`serde_json_keeps_keys_in_the_order_they_were_put_in_in_every_build`
+  fails the build of any crate that drops it), and a map put in `json!` is kept in insertion order
+  wherever it is built. A file written from such a map is still sorted on writing where it is
+  committed (`lab.md`'s export), so it does not follow a scene's code order.
+- The other features gpui unifies in change no text a test compares: `image`'s extra decoders are
+  reached only through a format the code names (`a_picture_in_a_format_the_vocabulary_does_not_name_is_never_drawn_as_one_it_does`),
+  `jiff`'s bundled zone data and `roxmltree`'s `positions` change no output. To check a new candidate,
+  run the crate's own build with the feature on, `cargo nextest run -p <crate> --features
+  <dependency>/<feature>`, which is the resolve a unification makes; a test that fails there
+  compared output the feature changed, and the feature is pinned or the output made independent of it.
+
 ## Profiles and target
 
 - **A debug build optimises what plays and nothing else**, since an unoptimised resampler cannot

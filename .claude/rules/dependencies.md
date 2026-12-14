@@ -316,14 +316,16 @@ here, add it there.
   `serde_json::from_slice`, so nothing uncapped is parsed. `gzip` only reads, so `flate2`
   (`rust_backend`) is `resonate-online`'s for AcoustID's packed request body and `resonate-sync`'s
   for a sealed record's deflate (`seal.rs`).
-- **`serde`** (`std`, `derive`), **`serde_json`** (`std`): `resonate-online`, `-mcp`, `-discord` and
+- **`serde`** (`std`, `derive`), **`serde_json`** (`std`, `preserve_order`): `resonate-online`, `-mcp`, `-discord` and
   the Subsonic, Jellyfin, TIDAL, Monochrome and YouTube Music providers alone (`serde_json` also a
   dev-dependency of `resonate-cast` and `resonate-mobile`); `serde` alone in `resonate-lyrics`. Every struct
   deriving `Deserialize` is private (online: a `...Doc` mapped by hand; mcp: an argument struct made
   a domain value before a tool runs; discord: a frame doc; mcp's unit enums `Action`, `Pass` are the
   only public derives), so a renamed field breaks one mapping in one crate. The layering job refuses
   `serde_json` beside gpui and `ureq` in `cargo tree -p resonate --no-default-features`; `serde` is
-  there via `zbus`.
+  there via `zbus`. `preserve_order` is the root manifest's, not gpui's, so a map's order in a
+  crate's own build is the order of a workspace build that unifies gpui in (`build.md`'s *One resolve
+  or the other*).
 - **`serde-saphyr`**: `resonate-lyrics`' (`deserialize` only), reads a Lyricsfile, so a build
   without `online` still reads a sidecar `.lyricsfile.yaml`. Its node, depth and document budgets
   make a network document parseable at all. **`roxmltree`** (`std`) is `resonate-lyrics`' for TTML
