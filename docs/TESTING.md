@@ -130,10 +130,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   a day of phone iteration leaves every folder under its budget, what one real fuzz build and one lab
   release leave, and whether the sweep's own wake at a session start stays cheap on a busy disk (3 to
   35 s measured), is unseen
-- [S · 0.23.0] `cargo xtask lint` and `test` leave out the UI lab: its two lines (`clippy -p
-  resonate-ui-lab --features window --all-targets`, `nextest run -p resonate-ui-lab --features
-  window`) run in CI's `clippy` and `workspace` jobs but not in `check`, and `--changed` does not
-  select them when `crates/resonate-ui-lab` or `resonate-ui` changes
 - [M · 0.23.0] No visual regression check: `ui-lab shoot` renders a scene the same to the byte from run
   to run, but no committed reference PNGs are compared, so a change to a screen is seen only by
   looking
