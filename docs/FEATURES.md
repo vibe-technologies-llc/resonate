@@ -135,10 +135,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   lyric text (LRCLIB's text search finds none)
 
 ## Language
-- [S · 0.23.0] Right-to-left languages: Hebrew is spoken by every catalog, and the desktop window
-  and Android mirror and order mixed-direction text, but the iPhone's mirroring, its lyric lines and
-  a signed figure inside a Hebrew sentence are unseen on a device, and Windows's and macOS's ordering
-  of mixed-direction runs unseen on either
 - [S · blocked: gpui] In a right-to-left window gpui places a tooltip at the pointer whatever the
   direction, a field's `left` and `right` move the caret in the text's logical order, and a strip that
   scrolls across stays left to right, since its scroll reaches only rightward overflow: gpui builds

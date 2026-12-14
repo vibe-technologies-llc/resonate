@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, Context, Div, ElementId, FontWeight, ObjectFit, Role, SharedString, Stateful,
-    Window, div, img, prelude::*, px, relative, rgb,
+    Window, div, img, point, prelude::*, px, relative, rgb,
 };
 use resonate_core::SourceId;
 use resonate_engine::NodeName;
@@ -541,6 +541,9 @@ impl RootView {
             listen.stop(cx);
             listen.close();
         });
+        self.window_scrolls
+            .heard_earlier
+            .set_offset(point(px(0.0), px(0.0)));
         cx.notify();
     }
 
@@ -1081,9 +1084,10 @@ mod tests {
     use std::{sync::Arc, time::Duration};
 
     use gpui::{TestAppContext, px};
+    use resonate_core::SourceId;
     use resonate_engine::NodeName;
     use resonate_library::Library;
-    use resonate_listen::Listening;
+    use resonate_listen::{Heard, Listening};
 
     use super::{
         DESKTOP_UNRECORDED, MICROPHONE_UNRECORDED, Next, OFFLINE, Weight, ending_of, seconds_left,
@@ -1352,5 +1356,75 @@ mod tests {
         driven.settle();
 
         assert_eq!(handle.offset().y, px(0.0));
+    }
+
+    #[gpui::test]
+    fn the_earlier_hearings_are_back_at_their_top_once_the_sheet_closes(cx: &mut TestAppContext) {
+        let mut driven = Driven::open(cx, catalog());
+
+        let listen = driven.read(|root, _| root.listen.clone());
+        let service = SourceId::new("shazam").expect("a source name");
+
+        driven.click("listen");
+        driven.cx.update(|_, cx| {
+            listen.update(cx, |listen, cx| {
+                for at in 0..8 {
+                    listen.heard_in_run(
+                        Heard {
+                            title: format!("Heard song {at}"),
+                            artist: Some(format!("Artist {at}")),
+                            album: None,
+                            year: None,
+                            isrc: None,
+                            recording: None,
+                            picture: None,
+                            link: None,
+                            by: service.clone(),
+                        },
+                        cx,
+                    );
+                }
+            });
+        });
+        driven.settle();
+
+        let titles = |driven: &mut Driven| {
+            driven.read(|root, cx| {
+                root.listen
+                    .read(cx)
+                    .heard()
+                    .iter()
+                    .map(|found| found.heard.title.clone())
+                    .collect::<Vec<_>>()
+            })
+        };
+        let expected = titles(&mut driven);
+
+        assert_eq!(expected.len(), 8);
+
+        let handle = driven.scroll_handle_of("listen-earlier-rows");
+        let root = driven.root.clone();
+
+        driven.scroll("listen-earlier-rows", 100_000.0);
+
+        assert!(handle.offset().y < px(0.0));
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.close_the_listener(cx)));
+        driven.settle();
+
+        assert_eq!(handle.offset().y, px(0.0));
+        assert_eq!(titles(&mut driven), expected);
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.open_the_listener(cx)));
+        driven.settle();
+        driven.bounds_of("listen-earlier-rows");
+
+        assert!(handle.max_offset().y > px(0.0));
+        assert_eq!(handle.offset().y, px(0.0));
+        assert_eq!(titles(&mut driven), expected);
     }
 }

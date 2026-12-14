@@ -273,6 +273,11 @@ impl ListenModel {
         self.listing = Task::ready(());
     }
 
+    #[cfg(test)]
+    pub(crate) fn heard_in_run(&mut self, heard: Heard, cx: &mut Context<Self>) {
+        self.landed(heard, cx);
+    }
+
     pub(crate) const fn is_listening(&self) -> bool {
         matches!(self.stage, Stage::Recording { .. } | Stage::Asking)
     }

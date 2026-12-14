@@ -2338,10 +2338,12 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `put_the_deck_away`, `rewind_the_slide` on a turned slide, `show_the_sharing`,
   `put_the_sharing_away`), the shortcuts' on `Sheets` when it closes
   (`Sheets::show_the_shortcuts`), the microphones' on `ListenModel` when the sheet closes (`close`,
-  the one place `open` goes false) and when the source stops being a microphone (`choose`)
+  the one place `open` goes false) and when the source stops being a microphone (`choose`), and the
+  earlier hearings' (`WindowScrolls::heard_earlier`) when the sheet closes (`close_the_listener`)
   (`the_welcome_is_back_at_its_top_on_each_turn_and_each_time_it_opens`,
   `wrapped_is_back_at_the_top_of_each_slide_and_each_time_it_opens`,
-  `the_microphones_are_back_at_their_top_once_the_sheet_closes_or_the_desktop_is_chosen`). A virtualised list (`uniform_list`)
+  `the_microphones_are_back_at_their_top_once_the_sheet_closes_or_the_desktop_is_chosen`,
+  `the_earlier_hearings_are_back_at_their_top_once_the_sheet_closes`). A virtualised list (`uniform_list`)
   draws only what shows and needs none. **Geometry cannot say whose content a point is**: a
   header above a scrolled lyric sheet or the sidebar's footer lies inside the sheet's scrolled-out
   content rectangle yet is not in it, so `Driven::scrolling_over` asks `is_carried_by`: the pane is

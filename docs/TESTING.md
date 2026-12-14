@@ -7,11 +7,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 - [S · 0.22.1] The restoration corpus test's cut detector reads an original whose top falls off as
   kept, and its 1 kHz cells cannot see a hole narrower than that, though AAC's scale-factor bands
   are 344 to 689 Hz wide (`crates/resonate-dsp/tests/corpus.rs`)
-- [S · 0.23.0] Named setups and the channel fold on the iPhone (`OutputSetupsSection`, the *Channels*
-  picker) compile with no warning and their logic passes on the host (`ios/check-build.py`,
-  `ios/test-logic.py`), but have never been seen on a device; Android's were seen on the emulator in
-  English, Hebrew, dark and at font scale 2, a setup stored before the fold reading as the file's own
-  channels
 - [L · blocked: hardware] No forced graph rate change proved against hardware (the only card here
   offers 48 kHz alone), nor DoP against a DAC that decodes it
 - [S · blocked: hardware] A zone handover's alignment is proved against a fake graph whose
@@ -78,11 +73,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   manifest's own permissions have never been in the path
 
 ## Mobile catalog
-- [S · 0.22.1] The look for new releases is proved on iOS by the host alone (`NewReleasesTests`):
-  neither the *New releases* shelf on Home nor the notice a release raises has been seen on an iPhone
-- [S · 0.22.1] Wrapped recalled in December is proved on the iPhone by the host alone
-  (`WrappedReminderTests`): the status offer and the deck it opens over the screen standing have not
-  been seen on a device; Android's snackbar and deck were seen on the emulator over Home and Output
 
 ## Device sync
 
@@ -111,18 +101,10 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   iOS, a browser in front of a backgrounded process on Android) has not been seen on a device
 
 ## Tooling
-- [S · 0.23.0] `cargo xtask sweep`'s budgets (`build.md`'s *The build folders*) are set from one
-  session's sizes, and `fuzz-target` (16 GiB) and `dsp-lab-target` (4 GiB) from reasoning alone: whether
-  a day of phone iteration leaves every folder under its budget, what one real fuzz build and one lab
-  release leave, and whether the sweep's own wake at a session start stays cheap on a busy disk (3 to
-  35 s measured), is unseen
 - [S · 0.23.0] The UI lab's shot waits a fixed three seconds to settle, so a loaded machine can
   catch a cover mid-fade: `cargo ui-lab check` shoots a reference twice before calling it changed
   and `record` keeps a shot only once two agree; the window telling when its covers are decoded and
   no motion runs would make one shot enough
-- [S · 0.23.0] The UI lab's references (`crates/resonate-ui-lab/references/`) were recorded on one
-  machine's GPU: whether another GPU or Mesa version draws them to the pixel is unmeasured, so the
-  exact comparison's tolerances may need loosening once a second machine checks them
 - [L · 0.23.0] Android screenshot tests cover Now Playing and the library's songs shelf alone
   (`android.md`'s *Previews and screenshots*): each other screen wants the same split, a state class
   and a presses interface, a stage composable, a preview and a test per scene in light and dark. Left:
@@ -135,15 +117,9 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 - [S · 0.23.0] Android's songs shelf takes its count from its rows, so `huge-library`'s screenshot
   reads the hundred songs the lab export holds rather than its 3,000: the count wants to arrive
   apart from the rows
-- [S · 0.23.0] Android's screenshot references were recorded and verified on this machine alone:
-  CI's runner verifies them under `:app:testDebugUnitTest`, and a font that moves pixels there
-  fails until the comparison is widened or the references are recorded where they are verified
 - [S · 0.23.0] Android lab scenes: a debug build opens no scene, where iOS opens one from `-lab`
   (`ios.md`'s *Lab scenes*); an intent extra read through `MobilePlayer.staged`, the native library
   built with `resonate-mobile`'s `lab` feature, would let the emulator show a scene with no reinstall
-- [S · 0.23.0] iOS's lab launch is compiled in a debug build alone: `python3 ios/check-build.py`
-  has not been run in release since it landed, so `LabStage`'s ordinary path under `#else` is read
-  but not compiled
 - [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
   installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
   changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);
@@ -215,14 +191,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   been held by the contrast tests but not looked at in a window
 
 ## Release
-- [S · 0.20.1] The signed legs have not run. The `release-signing` environment holds the Android
-  keystore and admits `v*` tags alone, and every leg run from a branch passed (`android-apk.yml`,
-  `macos-dmg.yml`, `release.yml`: the build and sign jobs apart, an empty environment name read as
-  none), but no `v*` tag has yet reached a signing job: `apksigner sign` with the release keystore,
-  `build.ps1 -Stage` and the macOS `image` stage under a certificate. A throwaway tag would burn a
-  release name (releases are immutable), so the next release's tag is the run. The repository's own
-  copies of the four Android secrets stay while `release/0.15` to `release/0.17` sign from them.
-  Done when a release's signed APK installs over the one before.
 
 ## Dependencies
 - [S · blocked: flacenc] `heapless` 0.8.0, which `flacenc` 0.5.1 (the latest, and upstream's
