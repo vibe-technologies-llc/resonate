@@ -4,6 +4,9 @@ Proof and plumbing: what no test, fuzz target, hardware or CI step yet covers, a
 packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Playback and output
+- [S · 0.22.1] The restoration corpus test's cut detector reads an original whose top falls off as
+  kept, and its 1 kHz cells cannot see a hole narrower than that, though AAC's scale-factor bands
+  are 344 to 689 Hz wide (`crates/resonate-dsp/tests/corpus.rs`)
 - [S · 0.23.0] Named setups and the channel fold on the iPhone (`OutputSetupsSection`, the *Channels*
   picker) compile with no warning and their logic passes on the host (`ios/check-build.py`,
   `ios/test-logic.py`), but have never been seen on a device; Android's were seen on the emulator in

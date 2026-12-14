@@ -202,6 +202,9 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   phone's speaker and microphone: the iOS path is built and not run, the Android path was run end to end on an
   emulator, whose virtual microphone proves the path and says nothing of the sound, and neither phone corrects its own microphone or speaker
   except by a calibration file the listener has
+- [M] A LAME or Vorbis hole longer than lossy restoration's 1,024-frame window is filled only in its
+  last held slices once its band is heard again: the return check cost 6 to 12 points of holes
+  filled on those encoders (`audio.md`), which more lookahead or another cue would win back
 - [M · blocked: encoders] Lossy restoration's thresholds are measured on real music from LAME,
   ffmpeg's AAC, FAAC and libvorbis (`dsp-lab/restoration_corpus.py`, `audio.md`), not on Fraunhofer,
   Apple, Nero or libfdk encodes: none of those encoders is installed here
