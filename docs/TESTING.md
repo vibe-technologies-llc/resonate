@@ -4,36 +4,33 @@ Proof and plumbing: what no test, fuzz target, hardware or CI step yet covers, a
 packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Playback and output
+- [S · 0.23.0] Named setups and the channel fold on the iPhone (`OutputSetupsSection`, the *Channels*
+  picker) compile with no warning and their logic passes on the host (`ios/check-build.py`,
+  `ios/test-logic.py`), but have never been seen on a device; Android's were seen on the emulator in
+  English, Hebrew, dark and at font scale 2, a setup stored before the fold reading as the file's own
+  channels
 - [L · blocked: hardware] No forced graph rate change proved against hardware (the only card here
   offers 48 kHz alone), nor DoP against a DAC that decodes it
-
 - [S · blocked: hardware] A zone handover's alignment is proved against a fake graph whose
   callbacks run late by varying amounts while their device timestamps stay true (within two
   frames); no two devices here are heard side by side, so how closely two real sound cards meet
   (how true their own timestamps and latency readings are, and clock drift over the overlap) has
   not been measured
-
 - [S · blocked: hardware] A phone driven from another device is proved on the host over a real engine
   and the peer wire alone: audio focus asked for a play pressed elsewhere (`soundBegan`) and the
   iPhone's session activated for one (`SessionAsked`) have not been heard on a device
-
 - [S · blocked: hardware] Android zones on two outputs are proved on the host alone: no USB DAC or
   Bluetooth device is attached here, so whether Android plays two Oboe streams asking two device ids
   (`setDeviceId`) on those two devices at once, rather than routing media to one, has not been heard
-
 - [S · blocked: hardware] Android's *Curves for other outputs* page (`OutputCurvesScreen`) has not
   been seen: the emulator offers one output, so no other output keeps a curve and the equaliser
   never shows the row; its arithmetic is held by `OutputCurvesTest` alone
-
 - [S · blocked: hardware] The phones' signal path on Now Playing (`signal_path.rs`, `SignalPathSheet`) was
   seen on the emulator's speaker alone: a route change to a USB DAC or Bluetooth redrawing it is proved
   by host tests, and the iPhone's sheet has been built and its words tested but never seen on a device
-
 - [S · blocked: hardware] An iPhone following the song's rate (`follow-song-rate`) is not proved on
   a USB DAC: no device is attached here, so neither the route taking `preferredSampleRate` nor the
   gap of the RemoteIO reopen it causes has been heard
-
-
 - [S · blocked: hardware] Learning what a device plays is proved against loopback fakes alone
   (`resonate-upnp/tests/renderer.rs`, `resonate-cast/tests/receiver.rs`): no streamer or receiver
   has been tried, so whether a real one that cannot decode a rate says `ERROR_OCCURRED` or
@@ -43,7 +40,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   speaker or speaker group is on the network here, so whether the Default Media Receiver takes an
   endless `LIVE` FLAC from the player's address, how `currentTime` runs on it, and the TLS 1.2
   handshake of an older receiver have not been heard
-
 - [S · blocked: hardware] Cast on a phone has never been heard against a real receiver: the
   phones' receivers are proved on the host by what `resonate-mobile` holds of them (an address
   parsed, held, refused when it is neither an address nor a name, listed with the renderers and
@@ -51,22 +47,11 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   `MulticastLock` held), a receiver given by name from a phone, a Default Media Receiver fetching
   the phone's stream across the network and an iPhone's browse being refused without the multicast
   entitlement have not been seen
-
 - [S · blocked: hardware] A phone's zone on a network renderer is proved on the host alone, over a
   fake renderer on loopback: no renderer is on this network and neither phone ran it, so the
   search over Wi-Fi (Android's `MulticastLock` held), a renderer fetching the phone's stream across
   the network, playback with the screen off (no Wi-Fi lock is taken) and an iPhone's search being
   refused without the multicast entitlement have not been seen
-
-- [S · 0.23.0] Named setups and the channel fold on the iPhone (`OutputSetupsSection`, the *Channels*
-  picker) compile with no warning and their logic passes on the host (`ios/check-build.py`,
-  `ios/test-logic.py`), but have never been seen on a device; Android's were seen on the emulator in
-  English, Hebrew, dark and at font scale 2, a setup stored before the fold reading as the file's own
-  channels
-
-- [S · 0.22.1] `a_lyric_line_lights_when_its_words_are_heard_…` keeps `LIT_LATE_BY_AT_MOST` at 62.5 ms,
-  sized for the 16 ms publish tick it no longer waits on; it could be tightened to the pull block and
-  the chain's own error
 
 ## iOS
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
