@@ -47,7 +47,16 @@ public enum SignalWords {
         case .resample:
             said("signal.from-to", kilohertz(path.source.rate), kilohertz(path.route.format.rate))
         case .remix:
-            said("signal.from-to", channels(path.source.channels), channels(path.route.format.channels))
+            if let folded = path.foldedThrough {
+                said(
+                    "signal.from-through-to",
+                    channels(path.source.channels),
+                    channels(folded),
+                    channels(path.route.format.channels)
+                )
+            } else {
+                said("signal.from-to", channels(path.source.channels), channels(path.route.format.channels))
+            }
         case .dither, .rounding:
             said("signal.to", depth(path.route.format))
         default:

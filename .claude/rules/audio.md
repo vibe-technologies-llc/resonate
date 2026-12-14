@@ -1331,7 +1331,12 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `Stages::of` from the plan in force: remix, speed, restoration, sing-along, resample, convolution,
   crossfeed, equaliser, a replay gain that adjusts, a volume below full (a gain stage at unity is
   neither), the true-peak guard, dither and rounding (only into an integer word: the plan's
-  `rounds` marks any narrowing, but a float stream takes the samples as they are). `Output::plans` is the one way a plan is put in
+  `rounds` marks any narrowing, but a float stream takes the samples as they are). A remix through a
+  fold carries the layout it folded through (`Stages::folded_through`, the plan's `Remixing::folded`;
+  `None` for a direct remix), so a reader says *stereo to mono to stereo* as `explain` does, the two
+  ends being the source's layout and the negotiated one
+  (`a_remix_through_a_fold_names_the_layout_it_folded_through_and_a_direct_one_names_none`,
+  `a_mono_fold_of_a_stereo_song_publishes_its_remix_through_mono_and_the_source_choice_none`). `Output::plans` is the one way a plan is put in
   force (`take_chain`, the same-shape retune, a boundary's retune; a listening test's arm swap
   recounts it), so the stages never fall behind the plan, and a change that adds or drops one is
   told by `OutputChanged` wherever the chain is rebuilt. The phones' signal path reads it

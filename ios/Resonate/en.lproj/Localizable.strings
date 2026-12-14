@@ -2108,6 +2108,7 @@
 "signal.stage.dither" = "Dither";
 "signal.stage.rounding" = "Rounded without dither";
 "signal.from-to" = "%1$@ to %2$@";
+"signal.from-through-to" = "%1$@ to %2$@ to %3$@";
 "signal.to" = "To %@";
 "signal.depth.float" = "32-bit float";
 "signal.mono" = "mono";

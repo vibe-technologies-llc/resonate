@@ -17,7 +17,7 @@ import Testing
 
     @Test func theCompactLineSaysTheSourceAndWhatReachesTheOutput() {
         let untouched = SignalPath(
-            source: Self.flac, stages: [], mode: .bitPerfect, route: Self.route(.usb, "FiiO K5")
+            source: Self.flac, stages: [], foldedThrough: nil, mode: .bitPerfect, route: Self.route(.usb, "FiiO K5")
         )
 
         #expect(SignalWords.compact(untouched) == "FLAC · 44.1 kHz · 16-bit · Bit-perfect")
@@ -29,6 +29,7 @@ import Testing
         let resampled = SignalPath(
             source: surround,
             stages: [.remix, .resample, .equaliser, .dither],
+            foldedThrough: nil,
             mode: .converted,
             route: Self.route(nil, nil, SignalFormat(rate: 48_000, bits: 16, float: false, channels: 2))
         )
@@ -36,6 +37,22 @@ import Testing
         let details = resampled.stages.map { SignalWords.stageDetail($0, of: resampled) }
 
         #expect(details == ["6 channels to stereo", "96 kHz to 48 kHz", nil, "To 16-bit"])
+    }
+
+    @Test func aRemixThroughAFoldSaysTheLayoutItFoldedThroughBetweenTheTwo() {
+        let throughMono = SignalPath(
+            source: Self.flac, stages: [.remix], foldedThrough: 1, mode: .converted, route: Self.route(nil, nil)
+        )
+        let throughThePair = SignalPath(
+            source: SignalSource(codec: "FLAC", lossless: true, rate: 48_000, bits: 24, channels: 6),
+            stages: [.remix],
+            foldedThrough: 2,
+            mode: .converted,
+            route: Self.route(nil, nil, SignalFormat(rate: 48_000, bits: 24, float: false, channels: 6))
+        )
+
+        #expect(SignalWords.stageDetail(.remix, of: throughMono) == "stereo to mono to stereo")
+        #expect(SignalWords.stageDetail(.remix, of: throughThePair) == "6 channels to stereo to 6 channels")
     }
 
     @Test func everyStageAndModeIsSaidInWordsOfItsOwn() {

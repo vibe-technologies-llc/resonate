@@ -37,9 +37,9 @@ use resonate_engine::{
     Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result,
     Resumable, Resumption, Seat, Seeks, SingAlongRefused, SinkChange, SinkError, SinkFormats,
     SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, Sounding,
-    SourceId, Sources, SpeedPitch, Stepping, StreamClock, StreamCommand, StreamEvent,
-    StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable, Until,
-    Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
+    SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, StreamClock, StreamCommand,
+    StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable,
+    Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -1541,6 +1541,64 @@ fn a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back() -> R
             ChannelLayout::Surround51
         ]
     );
+    Ok(())
+}
+
+#[test]
+fn a_mono_fold_of_a_stereo_song_publishes_its_remix_through_mono_and_the_source_choice_none()
+-> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(16, FRAMES * 4);
+
+    let path = tree.write("stereo.wav", &source.file);
+
+    let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+    let published = |player: &Player| player.state().output.map(|output| output.stages);
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| published(player).is_some(),
+        "the stereo stream to open",
+    );
+
+    let opened = published(&player);
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Mono))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| published(player).is_some_and(|stages| stages.runs(Stage::Remix)),
+        "the remix through mono to be published",
+    );
+
+    let folded = published(&player);
+
+    answered(&player, Command::SetChannelFold(ChannelFold::Source))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, _| published(player).is_some_and(|stages| !stages.runs(Stage::Remix)),
+        "the remix to be dropped again",
+    );
+
+    let unfolded = published(&player);
+
+    assert_eq!(opened.and_then(Stages::folded_through), None);
+    assert_eq!(
+        folded.and_then(Stages::folded_through),
+        Some(ChannelLayout::Mono)
+    );
+    assert_eq!(unfolded.and_then(Stages::folded_through), None);
     Ok(())
 }
 

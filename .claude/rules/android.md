@@ -560,7 +560,8 @@ source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz · 16 bit · Bit-p
 route's icon (`SignalWords.icon`: phone, headphones, USB, Bluetooth, HDMI, car, renderer, Cast) and
 says the route too to TalkBack (`SignalWords.described`); a press opens `SignalPathSheet`, which reads
 the same flow so it moves while open: *Source* (codec, rate, depth, channels), *Processing* (each
-stage in the chain's order, a resample or remix saying what it went from and to and a dither or
+stage in the chain's order, a resample or remix saying what it went from and to (a remix through a
+fold naming the fold between, *stereo to mono to stereo*, `signal_from_through_to`) and a dither or
 rounding the depth it went to, or *Nothing is done to the signal*), *Output* (the route's name under
 its kind where the two differ, `SignalWords.kindAbove`, the negotiated format, the Oboe path in the
 output settings' words where it passes the mixer by, `SignalWords.way` and `outputPathWords`, since a

@@ -99,12 +99,14 @@ object SignalWords {
                     kilohertz(words, path.source.rate),
                     kilohertz(words, path.route.format.rate),
                 )
-            SignalStage.REMIX ->
-                words.string(
-                    R.string.signal_from_to,
-                    channels(words, path.source.channels),
-                    channels(words, path.route.format.channels),
-                )
+            SignalStage.REMIX -> {
+                val from = channels(words, path.source.channels)
+                val to = channels(words, path.route.format.channels)
+                when (val folded = path.foldedThrough) {
+                    null -> words.string(R.string.signal_from_to, from, to)
+                    else -> words.string(R.string.signal_from_through_to, from, channels(words, folded), to)
+                }
+            }
             SignalStage.DITHER,
             SignalStage.ROUNDING -> words.string(R.string.signal_to, depth(words, path.route.format))
             else -> null

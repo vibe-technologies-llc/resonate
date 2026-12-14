@@ -2752,6 +2752,7 @@
     <string name="signal_stage_dither">Dither</string>
     <string name="signal_stage_rounding">Arrondi sans dither</string>
     <string name="signal_from_to">De %1$s à %2$s</string>
+    <string name="signal_from_through_to">De %1$s à %2$s puis à %3$s</string>
     <string name="signal_to">Vers %1$s</string>
     <string name="signal_route_this_phone">Ce téléphone</string>
     <string name="signal_route_air_play">AirPlay</string>

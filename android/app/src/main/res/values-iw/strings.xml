@@ -2894,6 +2894,7 @@
     <string name="signal_stage_dither">דיתרינג</string>
     <string name="signal_stage_rounding">עוגל ללא דיתרינג</string>
     <string name="signal_from_to">מתוך %1$s אל %2$s</string>
+    <string name="signal_from_through_to">מתוך %1$s אל %2$s ואז אל %3$s</string>
     <string name="signal_to">אל %1$s</string>
     <string name="signal_route_this_phone">הטלפון הזה</string>
     <string name="signal_route_air_play">AirPlay</string>

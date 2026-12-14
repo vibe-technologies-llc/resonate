@@ -1,4 +1,4 @@
-use resonate_core::Volume;
+use resonate_core::{ChannelLayout, Volume};
 
 use crate::OutputPlan;
 
@@ -42,15 +42,20 @@ impl Stage {
 }
 
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
-pub struct Stages(u16);
+pub struct Stages {
+    running: u16,
+    folded_through: Option<ChannelLayout>,
+}
 
 impl Stages {
-    pub const NONE: Self = Self(0);
+    pub const NONE: Self = Self {
+        running: 0,
+        folded_through: None,
+    };
 
     pub fn of(plan: &OutputPlan) -> Self {
         let gain = plan.gain.as_ref();
-
-        [
+        let ran: Self = [
             (Stage::Remix, plan.remix.is_some()),
             (Stage::Speed, plan.speed.is_some()),
             (Stage::Restoration, plan.restoration.is_some()),
@@ -76,11 +81,20 @@ impl Stages {
         ]
         .into_iter()
         .filter_map(|(stage, runs)| runs.then_some(stage))
-        .collect()
+        .collect();
+
+        Self {
+            folded_through: plan.remix.and_then(|remixing| remixing.folded),
+            ..ran
+        }
     }
 
     pub const fn runs(self, stage: Stage) -> bool {
-        self.0 & stage.bit() != 0
+        self.running & stage.bit() != 0
+    }
+
+    pub const fn folded_through(self) -> Option<ChannelLayout> {
+        self.folded_through
     }
 
     pub fn in_order(self) -> impl Iterator<Item = Stage> {
@@ -92,7 +106,10 @@ impl Stages {
 
 impl FromIterator<Stage> for Stages {
     fn from_iter<I: IntoIterator<Item = Stage>>(stages: I) -> Self {
-        Self(stages.into_iter().fold(0, |held, stage| held | stage.bit()))
+        Self {
+            running: stages.into_iter().fold(0, |held, stage| held | stage.bit()),
+            folded_through: None,
+        }
     }
 }
 
@@ -102,7 +119,7 @@ mod tests {
 
     use resonate_audio::{NodeName, SinkFormats, SinkId, SinkInfo, Words};
     use resonate_core::{
-        AppliedGain, ChannelLayout, Decibels, SampleFormat, SampleRate, StreamSpec,
+        AppliedGain, ChannelFold, Decibels, SampleFormat, SampleRate, StreamSpec,
         eq::{Band, BandGain, BandKind, Frequency, Preamp, Profile, Q},
     };
 
@@ -242,6 +259,46 @@ mod tests {
     }
 
     #[test]
+    fn a_remix_through_a_fold_names_the_layout_it_folded_through_and_a_direct_one_names_none() {
+        let sink = dac(SampleRate::HZ_44100, SampleFormat::S16);
+        let folding = |fold| EngineConfig {
+            channel_fold: fold,
+            ..EngineConfig::default()
+        };
+        let surround = StreamSpec::new(
+            SampleRate::HZ_44100,
+            ChannelLayout::Surround51,
+            SampleFormat::S16,
+        );
+
+        let through_mono = Stages::of(&plan_output(
+            Decoded::samples(cd()),
+            &sink,
+            &folding(ChannelFold::Mono),
+            AppliedGain::default(),
+        ));
+        let to_the_pair = Stages::of(&plan_output(
+            Decoded::samples(surround),
+            &sink,
+            &folding(ChannelFold::Stereo),
+            AppliedGain::default(),
+        ));
+        let unfolded = Stages::of(&plan_output(
+            Decoded::samples(cd()),
+            &sink,
+            &folding(ChannelFold::Stereo),
+            AppliedGain::default(),
+        ));
+
+        assert!(through_mono.runs(Stage::Remix));
+        assert_eq!(through_mono.folded_through(), Some(ChannelLayout::Mono));
+        assert!(to_the_pair.runs(Stage::Remix));
+        assert_eq!(to_the_pair.folded_through(), None);
+        assert!(!unfolded.runs(Stage::Remix));
+        assert_eq!(unfolded.folded_through(), None);
+    }
+
+    #[test]
     fn stages_gathered_in_any_order_are_told_in_the_chains() {
         let gathered = [Stage::Dither, Stage::Remix, Stage::Equaliser]
             .into_iter()
@@ -253,6 +310,7 @@ mod tests {
             gathered.in_order().collect::<Vec<_>>(),
             [Stage::Remix, Stage::Equaliser, Stage::Dither]
         );
+        assert_eq!(gathered.folded_through(), None);
         assert_eq!(Stages::NONE.in_order().count(), 0);
     }
 }

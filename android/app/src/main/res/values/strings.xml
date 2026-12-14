@@ -2753,6 +2753,7 @@
     <string name="signal_stage_dither">Dither</string>
     <string name="signal_stage_rounding">Rounded without dither</string>
     <string name="signal_from_to">%1$s to %2$s</string>
+    <string name="signal_from_through_to">%1$s to %2$s to %3$s</string>
     <string name="signal_to">To %1$s</string>
     <string name="signal_route_this_phone">This phone</string>
     <string name="signal_route_air_play">AirPlay</string>

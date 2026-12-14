@@ -31,7 +31,8 @@ class SignalWordsTest {
         stages: List<SignalStage> = emptyList(),
         route: SignalRoute = route(RouteKind.USB, "FiiO K5"),
         source: SignalSource = flac,
-    ) = SignalPath(source, stages, mode, route)
+        foldedThrough: UInt? = null,
+    ) = SignalPath(source, stages, foldedThrough, mode, route)
 
     @Test
     fun theCompactLineSaysTheSourceAndWhatReachesTheOutput() {
@@ -64,6 +65,29 @@ class SignalWordsTest {
             details,
         )
         assertEquals("Equaliser", SignalWords.stage(English, SignalStage.EQUALISER))
+    }
+
+    @Test
+    fun aRemixThroughAFoldSaysTheLayoutItFoldedThroughBetweenTheTwo() {
+        val throughMono = path(SignalMode.CONVERTED, listOf(SignalStage.REMIX), foldedThrough = 1u)
+        val surround = SignalSource("FLAC", true, 48_000u, 24u, 6u)
+        val throughThePair =
+            path(
+                SignalMode.CONVERTED,
+                listOf(SignalStage.REMIX),
+                route(null, null, SignalFormat(44_100u, 16u, false, 6u)),
+                surround,
+                foldedThrough = 2u,
+            )
+
+        assertEquals(
+            "stereo to mono to stereo",
+            SignalWords.stageDetail(English, SignalStage.REMIX, throughMono),
+        )
+        assertEquals(
+            "6 channels to stereo to 6 channels",
+            SignalWords.stageDetail(English, SignalStage.REMIX, throughThePair),
+        )
     }
 
     @Test

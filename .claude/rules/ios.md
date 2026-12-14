@@ -932,7 +932,8 @@ every route change (a pair of headphones at the same rate included), not from th
   `mobile.md`'s *The signal path*): the source and the mode (`SignalWords.compact`, *FLAC · 44.1 kHz
   · 16-bit · Bit-perfect*) beside the route's symbol (`SignalWords.symbol`), spoken with the route
   (`SignalWords.described`), a button opening `SignalPathSheet` (*Source*, *Processing* in the
-  chain's order with what a resample, remix or dither went from and to, *Output*: the route's name,
+  chain's order with what a resample, remix or dither went from and to, a remix through a fold
+  naming the fold between, *stereo to mono to stereo*, `signal.from-through-to`, *Output*: the route's name,
   the negotiated format and the mode with a sentence of what it means), which reads the library so
   it moves while open. The words are `ResonateLogic`'s `SignalWords` over the `signal.*` strings
   (`SignalWordsTests`). The route is described to the boundary by `NowPlaying.report` with every

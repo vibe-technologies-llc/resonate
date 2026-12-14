@@ -143,6 +143,7 @@ pub struct SignalRoute {
 pub struct SignalPath {
     pub source: SignalSource,
     pub stages: Vec<SignalStage>,
+    pub folded_through: Option<u32>,
     pub mode: SignalMode,
     pub route: SignalRoute,
 }
@@ -210,6 +211,10 @@ fn path_of(info: &MediaInfo, output: &OutputStatus, named: Named) -> SignalPath 
     SignalPath {
         source: SignalSource::of(info),
         stages: output.stages.in_order().map(SignalStage::from).collect(),
+        folded_through: output
+            .stages
+            .folded_through()
+            .map(|layout| u32::from(layout.count().get())),
         mode: SignalMode::of(output.mode, path),
         route: SignalRoute {
             kind: named.kind,
@@ -268,7 +273,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        PlaybackPreferences, PlayerWatch,
+        ChannelFold, PlaybackPreferences, PlayerWatch,
         harness::{Harness, RATE},
         ten_band_curve,
     };
@@ -341,6 +346,7 @@ mod tests {
                     channels: 2,
                 },
                 stages: Vec::new(),
+                folded_through: None,
                 mode: SignalMode::BitPerfect,
                 route: SignalRoute {
                     kind: Some(RouteKind::Wired),
@@ -387,6 +393,38 @@ mod tests {
         assert_eq!(path.route.format, sixteen_bit_stereo(STREAMED_AT));
         assert_eq!(path.route.kind, None);
         assert_eq!(path.route.name, None);
+    }
+
+    #[test]
+    fn a_stereo_song_folded_to_mono_for_a_stereo_route_names_the_fold_its_remix_passes_through() {
+        let harness = Harness::sounding();
+
+        harness.resumed("a", 0, 0);
+        harness.player.play().expect("played");
+        path_when(&harness, |path| path.stages.is_empty());
+        harness
+            .player
+            .configure_playback(PlaybackPreferences {
+                channel_fold: ChannelFold::Mono,
+                ..PlaybackPreferences::default()
+            })
+            .expect("a fold to mono");
+
+        let folded = path_when(&harness, |path| path.stages.contains(&SignalStage::Remix));
+
+        harness
+            .player
+            .configure_playback(PlaybackPreferences::default())
+            .expect("every channel again");
+
+        let unfolded = path_when(&harness, |path| !path.stages.contains(&SignalStage::Remix));
+
+        assert_eq!(folded.folded_through, Some(1));
+        assert_eq!(folded.source.channels, 2);
+        assert_eq!(folded.route.format.channels, 2);
+        assert_eq!(folded.mode, SignalMode::Converted);
+        assert_eq!(unfolded.folded_through, None);
+        assert_eq!(unfolded.mode, SignalMode::BitPerfect);
     }
 
     #[test]

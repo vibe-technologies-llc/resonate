@@ -2108,6 +2108,7 @@
 "signal.stage.dither" = "דיתרינג";
 "signal.stage.rounding" = "עוגל ללא דיתרינג";
 "signal.from-to" = "מתוך %1$@ אל %2$@";
+"signal.from-through-to" = "מתוך %1$@ אל %2$@ ואז אל %3$@";
 "signal.to" = "אל %@";
 "signal.depth.float" = "32 סיביות float";
 "signal.mono" = "מונו";

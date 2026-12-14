@@ -1129,7 +1129,9 @@ tells: a song change (`TrackStarted`), a reopened or reshaped stream and a setti
 drops a stage (`OutputChanged`, `audio.md`'s *The stages a plan runs are published with it*). A
 `SignalPath` is the `SignalSource` (codec, lossless, rate, coded depth, channels, from the playing
 row's `StreamDigest`, so it is `None` until the digest names the row the engine plays), the
-`SignalStage`s the plan runs in the chain's order (`OutputStatus::stages`), a `SignalMode` and the
+`SignalStage`s the plan runs in the chain's order (`OutputStatus::stages`), `folded_through` (the
+channel count a remix folded through, `Stages::folded_through`, `None` for a direct remix or none:
+`a_stereo_song_folded_to_mono_for_a_stereo_route_names_the_fold_its_remix_passes_through`), a `SignalMode` and the
 `SignalRoute`: its `RouteKind` and name where known, the negotiated `SignalFormat` (rate, valid bits,
 float, channels) and Android's `OutputPath` while an Oboe stream is open. **The mode is the engine's
 unless the system mixes**: an Android stream opened `Mixed` is `SignalMode::Mixed` whatever the plan
