@@ -40,8 +40,8 @@ sweep flags:
   --budget-only             remove only the oldest past a budget, whatever their age
   --older-than <days>       the window a build must have touched a file within to keep it (7)
   --budget <folder>=<size>  another budget for one kind of folder, a size as 30G or 512M: target (48G), fuzzing (8G),
-                            android-target (20G), ios-target (16G), gradle (4G), cxx (1G), swift-build (8G),
-                            xtool (2G), ipa (512M)
+                            fuzz-target (16G), dsp-lab-target (4G), outside-target (96G), android-target (20G),
+                            ios-target (16G), gradle (4G), cxx (1G), swift-build (8G), xtool (2G), ipa (512M)
   --refuse-under-floor      fail after sweeping when the disk still has less free than the floor, naming the folders
   --floor <size>            the free-space floor (20G); implies --refuse-under-floor
   --leave <folder>          pass over one kind of folder, as a script Gradle runs leaves gradle and cxx

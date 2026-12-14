@@ -95,19 +95,39 @@ written here, since xtask reaches nothing but `thiserror` and `fs4`.
 - **The folders are every checkout's** (`folders::checkouts`: the workspace root, then each entry of
   `git worktree list --porcelain` but a bare one and one gone from disk, so an agent's worktree and
   its copy of `target` are swept from any checkout): `target`, `target/fuzzing` (a target directory
-  of its own, told by its `CACHEDIR.TAG`, so `target` neither measures nor sweeps it),
-  `android/.cargo-target`, `ios/.cargo-target`, Gradle's `build` and `.cxx` in `android` and in each
+  of its own, told by its `CACHEDIR.TAG`, so `target` neither measures nor sweeps it), `fuzz/target`
+  and `dsp-lab/target` (the detached workspaces' own, `cargo +nightly fuzz build` putting its
+  profiles under a triple folder, which `profiles_of` finds), `android/.cargo-target`,
+  `ios/.cargo-target`, Gradle's `build` and `.cxx` in `android` and in each
   module beside a `build.gradle.kts`, `ios/.build`, `ios/xtool` and the IPAs in `ios/`. Each kind
   has a budget (`Kind::budget`, `--budget <folder>=<size>`): `target` 48 GiB, since a worktree's warm
   copy is about 28 GiB and the main checkout's passed 39 in a day of merging and checking, and a
   budget under a day's working set would only evict what the next check builds again (at a budget
   of nothing, a warm 28 GiB keeps 5.5 as the newest of each output: one build of a package serves
   several lint lines and test builds, each its own unit of one group, so eviction is in practice
-  oldest-first, the newest of each group its last line); `fuzzing` 8 GiB (clippy alone, about 4); `android-target` 20 GiB
+  oldest-first, the newest of each group its last line); `fuzzing` 8 GiB (clippy alone, about 4); `fuzz-target`
+  16 GiB and `dsp-lab-target` 4 GiB, which are reasoned from what each build holds and not yet measured (`cargo xtask
+  sweep --dry-run` after a fuzz build or a lab release is the check): `fuzz/target` is nightly
+  release builds with the sanitizer and coverage instrumentation, `debug = 1`, of 43 binaries over
+  one dependency graph of the library crates, so its warm tree is a few GiB of dependencies and some
+  hundred MiB of linked binaries, and 16 GiB is a nightly or `RUSTFLAGS` bump kept beside the
+  last; `dsp-lab/target` held 713 MB after one clippy, and its dev profile (optimised
+  dependencies), release (`codegen-units = 1`, thin LTO) and libsoxr's C build are each a
+  generation of about that size, so 4 GiB keeps two; `android-target` 20 GiB
   (two ABIs in two profiles and the host's binding tool); `ios-target` 16 GiB (one triple, the
   binding tool in release and the host fallback); `gradle` 4 GiB, `cxx` 1 GiB, `swift-build` 8 GiB,
-  `xtool` 2 GiB, `ipa` 512 MiB. A `fuzz/target`, `dsp-lab/target` or a `CARGO_TARGET_DIR` elsewhere
-  is not swept.
+  `xtool` 2 GiB, `ipa` 512 MiB.
+- **A target directory cargo is told to use elsewhere is swept too** (`outside.rs`): one kind,
+  `outside-target`, 96 GiB, twice `target` since it stands for the main checkout's and every
+  worktree's that share it. Each checkout's directory is resolved as cargo does:
+  `CARGO_TARGET_DIR` (then `CARGO_BUILD_TARGET_DIR`) against the working directory, else the
+  `target-dir` of `[build]` (or a dotted `build.target-dir`) in the nearest `.cargo/config.toml`
+  (or `config`) of the checkout or a parent, else `$CARGO_HOME`'s, relative to the parent of the
+  `.cargo` folder holding it, with `{workspace-root}` and `{cargo-cache-home}` filled and any other
+  `{template}` passed over. A folder several checkouts name is swept once. **It is passed over unless
+  it is a cargo target directory** (a `CACHEDIR.TAG` or a profile holding a `.cargo-lock`,
+  `units::is_a_cargo_target`), holds no checkout, and is no folder already swept (`target` itself
+  when the variable names it): a misread config or a variable naming `~` never reaches `remove_dir_all`.
 - **A unit is what one fingerprint describes, removed whole.** This cargo keeps a unit in
   `<profile>/build/<package>/<hash>/` beside its `fingerprint/`; an older cargo's
   `.fingerprint/<package>-<hash>/` takes with it every entry of `deps/` and `build/` named by the

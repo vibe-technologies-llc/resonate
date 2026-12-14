@@ -10,6 +10,7 @@ use super::{
     Kind, Sweeping, bytes_named,
     choice::{self, Rule, Why},
     folders::{self, Folder},
+    outside::{self, Environment},
     shown, swept, under_the_floor,
     units::{self, Unit},
 };
@@ -46,6 +47,29 @@ impl Fixture {
         fs::write(&path, vec![0_u8; bytes as usize]).expect("the file is written");
         aged(&path, self.now - age);
         path
+    }
+
+    fn text(&self, relative: &str, text: &str) {
+        let path = self.root.join(relative);
+
+        fs::create_dir_all(path.parent().expect("a file has a folder"))
+            .expect("the file's folder is made");
+        fs::write(&path, text).expect("the file is written");
+    }
+
+    fn checkout(&self, relative: &str) -> PathBuf {
+        let checkout = self.root.join(relative);
+
+        fs::create_dir_all(&checkout).expect("the checkout is made");
+        checkout
+    }
+
+    fn environment(&self) -> Environment {
+        Environment {
+            target_dir: None,
+            cargo_home: Some(self.root.join("cargo-home")),
+            working_dir: self.root.clone(),
+        }
     }
 
     fn cargo_target(&self, relative: &str) -> PathBuf {
@@ -611,4 +635,261 @@ fn every_folder_kind_is_named_by_its_word() {
     }
 
     assert_eq!(Kind::named("targets"), None);
+}
+
+#[test]
+fn the_detached_fuzz_and_dsp_lab_targets_are_swept_by_their_triple_folders_and_profiles() {
+    let fixture = Fixture::new("detached");
+    let checkout = fixture.checkout("repo");
+
+    fixture.cargo_target("repo/fuzz/target");
+    fixture.cargo_target("repo/dsp-lab/target");
+    fixture.profile("repo/fuzz/target/x86_64-unknown-linux-gnu/release");
+    fixture.profile("repo/dsp-lab/target/release");
+    fixture.unit(
+        "repo/fuzz/target/x86_64-unknown-linux-gnu/release",
+        "core",
+        "a1",
+        "lib-core",
+        64 * KIB,
+        30 * DAY,
+    );
+    fixture.unit(
+        "repo/fuzz/target/x86_64-unknown-linux-gnu/release",
+        "core",
+        "b2",
+        "lib-core",
+        64 * KIB,
+        DAY,
+    );
+    fixture.unit(
+        "repo/dsp-lab/target/release",
+        "soxr",
+        "c3",
+        "lib-soxr",
+        64 * KIB,
+        DAY,
+    );
+
+    let found = folders::folders_of(&checkout);
+    let fuzz = found
+        .iter()
+        .find(|folder| folder.kind == Kind::FuzzTarget)
+        .expect("the fuzz target is found");
+    let lab = found
+        .iter()
+        .find(|folder| folder.kind == Kind::DspLabTarget)
+        .expect("the dsp lab's target is found");
+
+    let outcome = swept(fuzz, &the_whole_rule(), fixture.now).unwrap();
+
+    swept(lab, &the_budget_alone(Kind::DspLabTarget, 0), fixture.now).unwrap();
+
+    assert_eq!(
+        outcome
+            .chosen
+            .expect("the fuzz target is swept")
+            .going
+            .len(),
+        1
+    );
+    assert!(
+        !fixture
+            .at("repo/fuzz/target/x86_64-unknown-linux-gnu/release/build/core/a1")
+            .exists()
+    );
+    assert!(
+        fixture
+            .at("repo/fuzz/target/x86_64-unknown-linux-gnu/release/build/core/b2")
+            .exists()
+    );
+    assert!(
+        fixture
+            .at("repo/dsp-lab/target/release/build/soxr/c3")
+            .exists()
+    );
+}
+
+#[test]
+fn a_target_directory_named_by_the_environment_is_swept_once_for_every_checkout() {
+    let fixture = Fixture::new("outside-env");
+    let one = fixture.checkout("one");
+    let two = fixture.checkout("two");
+
+    fixture.cargo_target("shared");
+    fixture.profile("shared/debug");
+
+    let environment = Environment {
+        target_dir: Some(PathBuf::from("shared")),
+        ..fixture.environment()
+    };
+
+    let found = outside::folders_of(&[one, two], &environment, &[]);
+
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].kind, Kind::OutsideTarget);
+    assert_eq!(
+        found[0].path,
+        fs::canonicalize(fixture.at("shared")).unwrap()
+    );
+}
+
+#[test]
+fn the_environment_outranks_a_config_and_the_closest_config_outranks_the_cargo_home() {
+    let fixture = Fixture::new("outside-precedence");
+    let checkout = fixture.checkout("work/repo");
+
+    fixture.text(
+        "cargo-home/config.toml",
+        "[build]\ntarget-dir = \"from-home\"\n",
+    );
+    fixture.text(
+        "work/.cargo/config.toml",
+        "[build]\ntarget-dir = \"from-parent\"\n",
+    );
+
+    let from_parent = outside::target_dir_of(&checkout, &fixture.environment());
+
+    fixture.text(
+        "work/repo/.cargo/config.toml",
+        "[build]\ntarget-dir = \"from-repo\"\n",
+    );
+
+    let from_repo = outside::target_dir_of(&checkout, &fixture.environment());
+
+    let from_environment = outside::target_dir_of(
+        &checkout,
+        &Environment {
+            target_dir: Some(PathBuf::from("from-environment")),
+            ..fixture.environment()
+        },
+    );
+
+    assert_eq!(from_parent, Some(fixture.at("work/from-parent")));
+    assert_eq!(from_repo, Some(fixture.at("work/repo/from-repo")));
+    assert_eq!(from_environment, Some(fixture.at("from-environment")));
+}
+
+#[test]
+fn the_cargo_home_names_a_target_relative_to_its_parent_and_a_template_is_filled_or_refused() {
+    let fixture = Fixture::new("outside-home");
+    let checkout = fixture.checkout("repo");
+
+    fixture.text(
+        "cargo-home/config.toml",
+        "[build]\ntarget-dir = \"shared\"\n",
+    );
+
+    let relative = outside::target_dir_of(&checkout, &fixture.environment());
+
+    fixture.text(
+        "repo/.cargo/config.toml",
+        "[build]\ntarget-dir = \"{workspace-root}/out\"\n",
+    );
+
+    let in_the_workspace = outside::target_dir_of(&checkout, &fixture.environment());
+
+    fixture.text(
+        "repo/.cargo/config.toml",
+        "[build]\ntarget-dir = \"{workspace-path-hash}\"\n",
+    );
+
+    let unknown = outside::target_dir_of(&checkout, &fixture.environment());
+
+    assert_eq!(relative, Some(fixture.at("shared")));
+    assert_eq!(in_the_workspace, Some(checkout.join("out")));
+    assert_eq!(unknown, None);
+}
+
+#[test]
+fn a_config_is_read_for_the_build_sections_target_dir_alone() {
+    let section = "[net]\ntarget-dir = \"no\"\n\n[build]\nrustflags = []\ntarget-dir = \"yes\" \n";
+    let dotted = "build.target-dir = 'literal'\n";
+    let other = "[build]\njobs = 4\n[[bin]]\ntarget-dir = \"no\"\n";
+    let escaped = "[ build ]\ntarget-dir = \"a\\\\b\\\"c\"\n";
+    let unclosed = "[build]\ntarget-dir = \"open\n";
+
+    assert_eq!(outside::target_dir_in(section), Some("yes".to_owned()));
+    assert_eq!(outside::target_dir_in(dotted), Some("literal".to_owned()));
+    assert_eq!(outside::target_dir_in(other), None);
+    assert_eq!(outside::target_dir_in(escaped), Some("a\\b\"c".to_owned()));
+    assert_eq!(outside::target_dir_in(unclosed), None);
+}
+
+#[test]
+fn a_folder_that_is_no_cargo_target_or_holds_a_checkout_or_is_already_swept_is_left_out() {
+    let fixture = Fixture::new("outside-refused");
+    let checkout = fixture.checkout("repo");
+
+    fixture.file("plain/notes.txt", 1, Duration::ZERO);
+    fixture.cargo_target("repo/target");
+    fixture.cargo_target("tagged-above");
+    fixture.file("tagged-above/repo2/readme", 1, Duration::ZERO);
+
+    let environment = |target: &str| Environment {
+        target_dir: Some(PathBuf::from(target)),
+        ..fixture.environment()
+    };
+    let known = [folder(checkout.join("target"), Kind::Target)];
+
+    let plain = outside::folders_of(std::slice::from_ref(&checkout), &environment("plain"), &[]);
+    let missing = outside::folders_of(
+        std::slice::from_ref(&checkout),
+        &environment("missing"),
+        &[],
+    );
+    let swept_already = outside::folders_of(
+        std::slice::from_ref(&checkout),
+        &environment("repo/target"),
+        &known,
+    );
+    let above = outside::folders_of(
+        &[fixture.at("tagged-above/repo2")],
+        &environment("tagged-above"),
+        &[],
+    );
+    let whole = outside::folders_of(&[checkout], &environment("."), &[]);
+
+    assert!(plain.is_empty());
+    assert!(missing.is_empty());
+    assert!(swept_already.is_empty());
+    assert!(above.is_empty());
+    assert!(whole.is_empty());
+}
+
+#[test]
+fn a_target_with_a_profile_lock_and_no_mark_is_still_a_cargo_target() {
+    let fixture = Fixture::new("outside-lock");
+    let checkout = fixture.checkout("repo");
+
+    fixture.profile("unmarked/debug");
+
+    let environment = Environment {
+        target_dir: Some(PathBuf::from("unmarked")),
+        ..fixture.environment()
+    };
+
+    let found = outside::folders_of(&[checkout], &environment, &[]);
+
+    assert_eq!(found.len(), 1);
+}
+
+#[test]
+fn an_outside_target_is_swept_like_a_checkouts_and_named_by_its_whole_path() {
+    let fixture = Fixture::new("outside-swept");
+    let target = fixture.cargo_target("shared");
+
+    fixture.profile("shared/debug");
+    fixture.unit("shared/debug", "core", "a1", "lib-core", 64 * KIB, 30 * DAY);
+    fixture.unit("shared/debug", "core", "b2", "lib-core", 64 * KIB, DAY);
+
+    let outside = folder(target.clone(), Kind::OutsideTarget);
+    let outcome = swept(&outside, &the_whole_rule(), fixture.now).unwrap();
+
+    assert_eq!(outcome.chosen.expect("the folder is swept").going.len(), 1);
+    assert!(!fixture.at("shared/debug/build/core/a1").exists());
+    assert_eq!(
+        outside.named_within(&fixture.at("repo")),
+        target.display().to_string()
+    );
 }

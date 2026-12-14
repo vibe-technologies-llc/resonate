@@ -1,5 +1,6 @@
 mod choice;
 mod folders;
+mod outside;
 mod sizes;
 mod units;
 
@@ -91,11 +92,18 @@ impl Outcome {
 }
 
 pub fn run(root: &Path, sweeping: &Sweeping) -> Result<(), Error> {
-    let folders: Vec<Folder> = folders::checkouts(root)?
+    let checkouts = folders::checkouts(root)?;
+
+    let mut folders: Vec<Folder> = checkouts
         .iter()
         .flat_map(|checkout| folders::folders_of(checkout))
-        .filter(|folder| !sweeping.left_alone.contains(&folder.kind))
         .collect();
+
+    let outside = outside::folders_of(&checkouts, &outside::Environment::here(), &folders);
+
+    folders.extend(outside);
+    folders.retain(|folder| !sweeping.left_alone.contains(&folder.kind));
+
     let now = SystemTime::now();
 
     let outcomes = thread::scope(|scope| {

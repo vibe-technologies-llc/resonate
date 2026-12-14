@@ -19,6 +19,9 @@ const FETCHED_BY_SWIFT_PM: [&str; 3] = ["checkouts", "repositories", "artifacts"
 pub enum Kind {
     Target,
     Fuzzing,
+    FuzzTarget,
+    DspLabTarget,
+    OutsideTarget,
     AndroidTarget,
     IosTarget,
     Gradle,
@@ -40,9 +43,12 @@ pub enum Shape {
 }
 
 impl Kind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 12] = [
         Self::Target,
         Self::Fuzzing,
+        Self::FuzzTarget,
+        Self::DspLabTarget,
+        Self::OutsideTarget,
         Self::AndroidTarget,
         Self::IosTarget,
         Self::Gradle,
@@ -56,6 +62,9 @@ impl Kind {
         match self {
             Self::Target => "target",
             Self::Fuzzing => "fuzzing",
+            Self::FuzzTarget => "fuzz-target",
+            Self::DspLabTarget => "dsp-lab-target",
+            Self::OutsideTarget => "outside-target",
             Self::AndroidTarget => "android-target",
             Self::IosTarget => "ios-target",
             Self::Gradle => "gradle",
@@ -74,6 +83,9 @@ impl Kind {
         match self {
             Self::Target => 48 * GIBIBYTE,
             Self::Fuzzing => 8 * GIBIBYTE,
+            Self::FuzzTarget => 16 * GIBIBYTE,
+            Self::DspLabTarget => 4 * GIBIBYTE,
+            Self::OutsideTarget => 96 * GIBIBYTE,
             Self::AndroidTarget => 20 * GIBIBYTE,
             Self::IosTarget => 16 * GIBIBYTE,
             Self::Gradle => 4 * GIBIBYTE,
@@ -86,7 +98,13 @@ impl Kind {
 
     pub const fn shape(self) -> Shape {
         match self {
-            Self::Target | Self::Fuzzing | Self::AndroidTarget | Self::IosTarget => Shape::Cargo,
+            Self::Target
+            | Self::Fuzzing
+            | Self::FuzzTarget
+            | Self::DspLabTarget
+            | Self::OutsideTarget
+            | Self::AndroidTarget
+            | Self::IosTarget => Shape::Cargo,
             Self::Gradle => Shape::Plain {
                 depth: 2,
                 aside: &[],
@@ -171,7 +189,7 @@ pub fn worktrees_listed(porcelain: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-fn same_folder(one: &Path, other: &Path) -> bool {
+pub fn same_folder(one: &Path, other: &Path) -> bool {
     match (fs::canonicalize(one), fs::canonicalize(other)) {
         (Ok(one), Ok(other)) => one == other,
         _ => one == other,
@@ -190,6 +208,14 @@ pub fn folders_of(checkout: &Path) -> Vec<Folder> {
         Folder {
             path: checkout.join("target").join("fuzzing"),
             kind: Kind::Fuzzing,
+        },
+        Folder {
+            path: checkout.join("fuzz").join("target"),
+            kind: Kind::FuzzTarget,
+        },
+        Folder {
+            path: checkout.join("dsp-lab").join("target"),
+            kind: Kind::DspLabTarget,
         },
         Folder {
             path: android.join(".cargo-target"),

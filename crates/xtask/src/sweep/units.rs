@@ -71,6 +71,10 @@ pub fn bytes_of(folder: &Folder) -> Result<u64, Error> {
     Ok(measure.bytes)
 }
 
+pub fn is_a_cargo_target(folder: &Path) -> bool {
+    folder.join(CARGO_TARGET_MARK).is_file() || !profiles_of(folder).is_empty()
+}
+
 pub fn profiles_of(target: &Path) -> Vec<PathBuf> {
     let mut profiles = Vec::new();
 
