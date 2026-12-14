@@ -9,6 +9,8 @@ use gpui::{
     Transformation, Window, px, radians, size,
 };
 
+use crate::settling;
+
 pub(crate) const ARRIVES_OVER: Duration = Duration::from_millis(150);
 
 pub(crate) const FLIPS_OVER: Duration = Duration::from_millis(140);
@@ -100,7 +102,7 @@ pub(crate) fn lifted_in<E: IntoElement + Styled + 'static>(
 ) -> AnimationElement<E> {
     element.with_animation(
         key,
-        Animation::new(ARRIVES_OVER).with_easing(settling),
+        Animation::new(ARRIVES_OVER).with_easing(settling::tracked(settling)),
         |arriving, share| arriving.relative().top(LIFT * (1.0 - share)).opacity(share),
     )
 }
@@ -112,7 +114,7 @@ pub(crate) fn risen_in<E: IntoElement + Styled + 'static>(
 ) -> AnimationElement<E> {
     element.with_animation(
         key,
-        Animation::new(ARRIVES_OVER).with_easing(settling),
+        Animation::new(ARRIVES_OVER).with_easing(settling::tracked(settling)),
         move |arriving, share| {
             arriving
                 .bottom(resting - LIFT * (1.0 - share))
@@ -128,7 +130,7 @@ pub(crate) fn faded_in<E: IntoElement + Styled + 'static>(
 ) -> AnimationElement<E> {
     element.with_animation(
         key,
-        Animation::new(over).with_easing(settling),
+        Animation::new(over).with_easing(settling::tracked(settling)),
         |arriving, share| arriving.opacity(share),
     )
 }
@@ -140,7 +142,7 @@ pub(crate) fn slid_in<E: IntoElement + Styled + 'static>(
 ) -> AnimationElement<E> {
     element.with_animation(
         key,
-        Animation::new(STEPS_OVER).with_easing(settling),
+        Animation::new(STEPS_OVER).with_easing(settling::tracked(settling)),
         move |arriving, share| {
             arriving
                 .relative()
@@ -170,7 +172,7 @@ pub(crate) fn staggered_in<E: IntoElement + Styled + 'static>(
 
     element.with_animation(
         key,
-        Animation::new(whole).with_easing(eased),
+        Animation::new(whole).with_easing(settling::tracked(eased)),
         |arriving, share| arriving.relative().top(LIFT * (1.0 - share)).opacity(share),
     )
 }
@@ -183,7 +185,11 @@ pub(crate) fn sketched<E: IntoElement + 'static>(
 ) -> AnimationElement<E> {
     let (whole, eased) = waited(place, SKETCHES_OVER);
 
-    element.with_animation(key, Animation::new(whole).with_easing(eased), drawn)
+    element.with_animation(
+        key,
+        Animation::new(whole).with_easing(settling::tracked(eased)),
+        drawn,
+    )
 }
 
 pub(crate) fn faded_out<E: IntoElement + Styled + 'static>(
@@ -192,15 +198,19 @@ pub(crate) fn faded_out<E: IntoElement + Styled + 'static>(
 ) -> AnimationElement<E> {
     element.with_animation(
         key,
-        Animation::new(LEAVES_OVER).with_easing(smooth),
+        Animation::new(LEAVES_OVER).with_easing(settling::tracked(smooth)),
         |leaving, share| leaving.opacity(1.0 - share),
     )
 }
 
 pub(crate) fn spinning(icon: Svg, key: impl Into<ElementId>) -> AnimationElement<Svg> {
-    icon.with_animation(key, Animation::new(TURNS_OVER).repeat(), |icon, share| {
-        icon.with_transformation(Transformation::rotate(radians(share * TAU)))
-    })
+    icon.with_animation(
+        key,
+        Animation::new(TURNS_OVER)
+            .repeat()
+            .with_easing(settling::tracked_repeating(linear)),
+        |icon, share| icon.with_transformation(Transformation::rotate(radians(share * TAU))),
+    )
 }
 
 pub(crate) fn popped<T: Copy + PartialEq + 'static>(
@@ -246,7 +256,7 @@ fn scaled(icon: Svg, by: f32) -> Svg {
     icon.with_transformation(Transformation::scale(size(by, by)))
 }
 
-fn linear(share: f32) -> f32 {
+pub(crate) fn linear(share: f32) -> f32 {
     share
 }
 
@@ -379,6 +389,7 @@ impl<E: IntoElement + 'static, T: Copy + PartialEq + 'static> Element for Flip<E
             });
 
         if share < 1.0 {
+            settling::motion_running();
             window.request_animation_frame();
         }
 

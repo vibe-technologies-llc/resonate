@@ -4,6 +4,7 @@ paths:
   - "crates/resonate-ui/src/staged.rs"
   - "crates/resonate-ui/src/driven.rs"
   - "crates/resonate-ui/src/on_stage.rs"
+  - "crates/resonate-ui/src/settling.rs"
   - "crates/resonate-ui-lab/**"
   - ".claude/skills/ui-lab/**"
   - "crates/resonate-mobile/src/lab.rs"
@@ -67,8 +68,10 @@ same data.
   `lab_root` (a folder never made), the engine over the sounding backend, `Lyricists::local()`, the
   scene's language spoken and chosen, `Online.enabled` from the scene with no `Reference` behind
   it, and a `Together` that sits at the scene's party (`Seated`). The queue is resumed at the
-  scene's row and moment, then played where the scene plays. `app_over` builds the `ResonateApp`
-  both the stage and `Driven` use, so a field the app gains is written once.
+  scene's row and moment, then played where the scene plays, each command settled through
+  `Player::settle` before the window opens so the engine's state, queue, digest and any refusal are
+  already published. `app_over` builds the `ResonateApp` both the stage and `Driven` use, so a field
+  the app gains is written once.
 - **`Driven::staged` opens a window over a scene**; one test per scene in `staged.rs` proves it
   loads and draws (`the_empty_scene_offers_to_add_songs` through
   `the_party_guest_scene_sits_at_the_party_with_everyone_in_it`).
@@ -113,41 +116,50 @@ same data.
   itself again under `dbus-run-session` with a bus config naming no service (`hosted_in` names the
   scratch folder to the second run), hosts `kwin_wayland --virtual` on a socket of its own at
   `ScreenSize`, opens the scene `Placing::Maximised` with `--fresh` and scratch `XDG_*` folders,
-  waits for the window to tell it has settled (a file written two frames after `--settle`
-  seconds, `told_ready`), and has `spectacle` write the screen. The children are ended by pid
+  waits for the window to tell it has settled (`told_ready` through `wait_until_settled`, under
+  `--settle-within`, 30 s by default), and has `spectacle` write the screen. Readiness is computed
+  by `settling.rs` (zero-cost no-ops outside `test` and `lab`): catalog reads finished, the player
+  caught up with the engine's events and state, every drawn cover and image decoded (`Drawer` idle,
+  no model decode in flight, and no cache miss in the last rendered frame, catching covers throttled
+  by `DECODES_AT_ONCE`), lyrics loaded and placed where shown, no layout measurement resizing, no
+  motion running (`with_animation` via `settling::tracked`, `Flip`, `Handover` in `NowPlaying` and
+  `ListeningView`, withdrawing toasts, lyrics glide/turns, continuous visualiser/backdrop), and no
+  `AutoHidden` scrollbar lingering or fading, followed by a full uncached refresh and two quiet
+  frames (`QUIET_FRAMES`) before the ready file is written atomically. If the ceiling expires first,
+  the window reports `Settled::TimedOut` and `shoot` fails with `Error::SceneUnsettled` naming what
+  never settled (`Unsettled::Catalog` through `Unsettled::Scrollbar`). The children are ended by pid
   (`Hosted`'s drop, TERM then KILL), never by name, and the scratch is removed on success and kept,
-  named, on failure. Every leak the `drive-a-drag` skill names is closed the same way. Two shots
-  of one scene are byte for byte the same, since a scene holds its moment over `Unplugged`.
+  named, on failure. Every leak the `drive-a-drag` skill names is closed the same way. Two shots of
+  one scene are byte for byte the same, since a scene holds its moment over `Unplugged`
+  (`a_window_is_unsettled_while_a_cover_decodes_and_ready_once_it_finishes`,
+  `a_window_is_unsettled_while_motion_or_a_handover_runs_and_ready_after`,
+  `a_window_is_unsettled_while_a_scrollbar_fades_and_ready_after`,
+  `wait_until_settled_reports_timeout_when_a_drawer_job_never_finishes`).
 - **The references are the screens a change is held to** (`references.rs`, `picture.rs`, Linux
   only): `REFERENCES` lists each `Reference`, a scene and the switches it turns, named
   `<scene>` as built and `<scene>.<switch>-<value>` per switch turned
   (`hebrew-rtl.pane-albums`), and kept as `crates/resonate-ui-lab/references/<name>.png`. Every
   scene is kept as built (`every_scene_is_kept_as_built`), with the lyrics pane, the albums grid
   right to left and the light theme at a larger text beside them; about 1.5 MB in all, each
-  re-encoded as 8-bit RGB at `png`'s highest compression. `ui-lab record [NAME…]` shoots and
-  keeps them (every one, and any file no reference names removed, when none is named); `ui-lab
-  check [NAME…]` shoots each again by running `shoot` as a child and compares pixel by pixel
+  re-encoded as 8-bit RGB at `png`'s highest compression. `ui-lab record [NAME…]` shoots each once
+  and keeps it (every one, and any file no reference names removed, when none is named); `ui-lab
+  check [NAME…]` shoots each once by running `shoot` as a child and compares pixel by pixel
   (`Picture::compared`): a pixel changed is one whose red, green or blue strays more than
   `--channel-tolerance` (`CHANNEL_TOLERANCE`, 0) from the reference, and a shot passes with at most
-  `--pixels-tolerated` (`PIXELS_TOLERATED`, 0) changed. Exact is the default because it holds:
-  every reference came out the same to the pixel over repeated checks and across a rebuild of
-  `resonate-ui`, the fonts being the bundled faces and the moment held. What varies is time, not
-  pixels: the settle is a fixed three seconds, and on a loaded machine (a load of 14 here) one shot
-  in eleven caught the now-playing cover mid-fade. So a check shoots a reference that differs once
-  more before calling it changed (`SHOTS_FOR_A_CHECK_AT_MOST`, 2), and `record` keeps a shot only
-  once two in a row agree to the pixel (`SHOTS_FOR_A_RECORD_AT_MOST`, 3, else
-  `Error::ReferenceUnsettled`), so a half-drawn screen is never kept. A failing check names each
-  changed reference, how many pixels and their bounds, keeps the fresh shot and a marked copy
-  (`<name>.difference.png`: unchanged pixels dimmed to grey, changed ones red) in a scratch folder
-  under the temp folder, and ends failing (`Error::ScreensChanged`); a file in the folder no
-  reference names fails it as stale. A change meant to show is accepted by `ui-lab record` and
-  committed with it. A machine whose GPU draws anti-aliasing apart from the one that recorded
-  passes the tolerances or records for itself; the references are never compared in CI, which has
-  no compositor. `every_reference_listed_is_recorded_and_nothing_else_is` and
+  `--pixels-tolerated` (`PIXELS_TOLERATED`, 0) changed. Exact on one shot is the default because it
+  holds even under heavy load: with the window signalling its own readiness, every reference matched
+  to the exact pixel on the first shot across idle and saturated-CPU runs (load 18 to 38 on 16
+  cores), so neither `check` nor `record` retries. A failing check names each changed reference, how
+  many pixels and their bounds, keeps the fresh shot and a marked copy (`<name>.difference.png`:
+  unchanged pixels dimmed to grey, changed ones red) in a scratch folder under the temp folder, and
+  ends failing (`Error::ScreensChanged`); a file in the folder no reference names fails it as stale.
+  A change meant to show is accepted by `ui-lab record` and committed with it. A machine whose GPU
+  draws anti-aliasing apart from the one that recorded passes the tolerances or records for itself;
+  the references are never compared in CI, which has no compositor.
+  `every_reference_listed_is_recorded_and_nothing_else_is` and
   `every_reference_recorded_is_a_picture_of_the_screen_a_shot_fills` hold the folder to the list
-  without one, and the suite's
-  `every_screen_a_reference_keeps_is_drawn_as_it_was_recorded` runs `ui-lab check` behind the
-  opt-in `RESONATE_UI_LAB_REFERENCE_TESTS` (`build.md`).
+  without one, and the suite's `every_screen_a_reference_keeps_is_drawn_as_it_was_recorded` runs
+  `ui-lab check` behind the opt-in `RESONATE_UI_LAB_REFERENCE_TESTS` (`build.md`).
 
 ## The library
 

@@ -26,6 +26,7 @@ use crate::{
     keymap::{self, KeyAction},
     models::Notice,
     motion::{self, HANDS_OVER},
+    settling,
     theme::{self, Inks},
     toast,
     views::{
@@ -134,9 +135,14 @@ pub(crate) fn handed_over<E: IntoElement + Styled + 'static>(
     handing: bool,
     opacity: fn(f32) -> f32,
 ) -> AnimationElement<E> {
+    let animation = if handing {
+        Animation::new(HANDS_OVER).with_easing(settling::tracked(motion::linear))
+    } else {
+        Animation::new(HANDS_OVER)
+    };
     element.with_animation(
         ElementId::NamedInteger(key.0.into(), key.1),
-        Animation::new(HANDS_OVER),
+        animation,
         move |faded, share| faded.opacity(if handing { opacity(share) } else { 1.0 }),
     )
 }

@@ -11,7 +11,7 @@ use resonate_library::Codec;
 use crate::{
     format,
     icons::{self, Icon},
-    motion, theme,
+    motion, settling, theme,
     views::{
         focus,
         hint::Names,
@@ -1928,6 +1928,7 @@ pub(crate) fn measures_its_width(measured: Rc<Cell<Pixels>>) -> impl IntoElement
         move |bounds, window, _| {
             if measured.get() != bounds.size.width {
                 measured.set(bounds.size.width);
+                settling::layout_measuring();
                 window.request_animation_frame();
             }
         },
@@ -1966,6 +1967,7 @@ pub(crate) fn measures_the_grid(grid: Rc<GridWidth>) -> impl IntoElement {
             grid.seen_in(across);
             if grid.narrower_than_the_window.get() != narrower {
                 grid.narrower_than_the_window.set(narrower);
+                settling::layout_measuring();
                 window.request_animation_frame();
             }
         },
@@ -2002,6 +2004,7 @@ pub(crate) fn measures_its_height(measured: Rc<Cell<Pixels>>) -> impl IntoElemen
         move |bounds, window, _| {
             if measured.get() != bounds.size.height {
                 measured.set(bounds.size.height);
+                settling::layout_measuring();
                 window.request_animation_frame();
             }
         },

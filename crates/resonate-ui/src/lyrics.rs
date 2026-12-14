@@ -617,6 +617,8 @@ pub struct LyricsModel {
     ahead: LyricsAhead,
     ahead_for: Option<Nudged>,
     reading_ahead: Task<()>,
+    #[cfg(any(test, feature = "lab"))]
+    reading_ahead_in_flight: bool,
     _find: Task<()>,
 }
 
@@ -651,8 +653,20 @@ impl LyricsModel {
             ahead: LyricsAhead::ZERO,
             ahead_for: None,
             reading_ahead: Task::ready(()),
+            #[cfg(any(test, feature = "lab"))]
+            reading_ahead_in_flight: false,
             _find: Task::ready(()),
         }
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) const fn is_reading_ahead(&self) -> bool {
+        self.reading_ahead_in_flight
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_moving(&self, now: Instant) -> bool {
+        self.glide.is_some_and(|glide| !glide.settled(now)) || self.is_turning(now)
     }
 
     pub const fn ahead(&self) -> LyricsAhead {
@@ -661,6 +675,10 @@ impl LyricsModel {
 
     pub fn hold_ahead(&mut self, ahead: LyricsAhead) {
         self.reading_ahead = Task::ready(());
+        #[cfg(any(test, feature = "lab"))]
+        {
+            self.reading_ahead_in_flight = false;
+        }
         self.ahead = ahead;
         self.ahead_for = self.looked_for.as_ref().map(Nudged::of);
     }
@@ -681,10 +699,18 @@ impl LyricsModel {
 
         let Some(wanted) = wanted else {
             self.reading_ahead = Task::ready(());
+            #[cfg(any(test, feature = "lab"))]
+            {
+                self.reading_ahead_in_flight = false;
+            }
             return;
         };
         let asked = wanted.clone();
 
+        #[cfg(any(test, feature = "lab"))]
+        {
+            self.reading_ahead_in_flight = true;
+        }
         self.reading_ahead = cx.spawn(async move |this, cx| {
             let ahead = cx
                 .background_executor()
@@ -699,6 +725,10 @@ impl LyricsModel {
                 .await;
             let landed = this.update(cx, |this, cx| {
                 if this.ahead_for == Some(Nudged::of(&wanted)) {
+                    #[cfg(any(test, feature = "lab"))]
+                    {
+                        this.reading_ahead_in_flight = false;
+                    }
                     this.ahead = ahead;
                     cx.notify();
                 }

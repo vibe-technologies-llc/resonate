@@ -15,6 +15,7 @@ use crate::{
     switches::{Switch, Switches},
 };
 
+pub const SETTLES_WITHIN_SECONDS: u64 = 30;
 #[cfg(target_os = "linux")]
 pub const SCREEN_SIZE: &str = "1280x820";
 
@@ -63,8 +64,8 @@ pub struct Opening {
     pub fresh: bool,
     #[arg(long, hide = true, value_name = "FILE")]
     pub ready: Option<PathBuf>,
-    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = 3)]
-    pub settle: u64,
+    #[arg(long, hide = true, value_name = "SECONDS", default_value_t = SETTLES_WITHIN_SECONDS)]
+    pub settle_within: u64,
 }
 
 #[derive(Clone, Debug, Default, Args)]
@@ -141,10 +142,10 @@ pub struct Shooting {
     #[arg(
         long,
         value_name = "SECONDS",
-        default_value_t = 3,
-        help = "How long the scene settles before it is shot"
+        default_value_t = SETTLES_WITHIN_SECONDS,
+        help = "How long the scene is given to settle before the shot fails"
     )]
-    pub settle: u64,
+    pub settle_within: u64,
     #[arg(long, hide = true, value_name = "DIR")]
     pub hosted_in: Option<PathBuf>,
 }
@@ -364,7 +365,7 @@ mod tests {
             (shooting.size.width.get(), shooting.size.height.get()),
             (1600, 900)
         );
-        assert_eq!(shooting.settle, 3);
+        assert_eq!(shooting.settle_within, SETTLES_WITHIN_SECONDS);
         assert_eq!(shooting.hosted_in, None);
     }
 

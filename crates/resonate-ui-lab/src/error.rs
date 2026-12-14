@@ -1,10 +1,31 @@
-use std::{io, path::PathBuf, result, time::Duration};
+use std::{fmt, io, path::PathBuf, result, time::Duration};
 
+#[cfg(target_os = "linux")]
+use resonate_lab::SceneName;
 use thiserror::Error;
 
 use crate::switches::Switch;
 #[cfg(target_os = "linux")]
 use crate::{references::Reference, shoot::Tool};
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unsettled(pub resonate_ui::Unsettled);
+
+#[cfg(target_os = "linux")]
+impl fmt::Display for Unsettled {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self.0 {
+            resonate_ui::Unsettled::Catalog => "the catalog read",
+            resonate_ui::Unsettled::Player => "the player state",
+            resonate_ui::Unsettled::Covers => "cover decoding",
+            resonate_ui::Unsettled::Lyrics => "lyrics loading",
+            resonate_ui::Unsettled::Layout => "layout measurement",
+            resonate_ui::Unsettled::Motion => "motion",
+            resonate_ui::Unsettled::Scrollbar => "a scrollbar fade",
+        })
+    }
+}
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -87,6 +108,29 @@ pub enum Error {
 
     #[cfg(target_os = "linux")]
     #[error(
+        "the scene {scene} did not settle within {waited:?} ({because} still running); its log is in {log}"
+    )]
+    SceneUnsettled {
+        scene: SceneName,
+        because: Unsettled,
+        waited: Duration,
+        log: PathBuf,
+    },
+
+    #[cfg(target_os = "linux")]
+    #[error("the window's readiness could not be read from {path}")]
+    ReadinessUnread {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+
+    #[cfg(target_os = "linux")]
+    #[error("the window's readiness in {path} was unreadable")]
+    ReadinessUnreadable { path: PathBuf },
+
+    #[cfg(target_os = "linux")]
+    #[error(
         "neither XDG_RUNTIME_DIR nor /run/user names a folder the compositor's socket can be in"
     )]
     NoRuntimeFolder,
@@ -122,12 +166,6 @@ pub enum Error {
     #[cfg(target_os = "linux")]
     #[error("the reference {reference} could not be shot")]
     ReferenceUnshot { reference: Reference },
-
-    #[cfg(target_os = "linux")]
-    #[error(
-        "no two shots in a row of the reference {reference} agreed in {shots} shots, so the scene never settled"
-    )]
-    ReferenceUnsettled { reference: Reference, shots: usize },
 
     #[cfg(target_os = "linux")]
     #[error("the references kept in {folder} could not be listed")]

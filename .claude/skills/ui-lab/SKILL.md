@@ -26,12 +26,14 @@ cargo ui-lab shoot party-guest --pane party --language fr --region de-DE --out s
 
 `shoot` re-runs itself under `dbus-run-session` with a bus of its own (a config naming no service, so
 a screenshot activates no portal), hosts `kwin_wayland --virtual` on a socket of its own
-(`resonate-ui-lab-<pid>`) at `--size` (1280x820 by default, the window's own opening size), runs the
-lab's window maximised in it with every scratch `XDG_*` folder under the temp folder, waits
-`--settle` seconds (3) and two frames more, and has `spectacle --background --nonotify --fullscreen`
-write the screen. Then it ends the window and the compositor by their pids (TERM, then KILL after
-3 s) and removes its scratch folder; on a failure the scratch is kept and named, with each tool's log
-(`kwin.log`, `window.log`, `spectacle.log`). A shot takes about four seconds once built.
+(`resonate-ui-lab-<pid>`) at `--size` (1280x820 by default, the window's own opening size), runs the lab's window maximised in
+it with every scratch `XDG_*` folder under the temp folder, waits for the window to report that all
+covers are decoded and drawn and no motion runs (up to `--settle-within` seconds, 30 by default,
+failing with what never settled if it expires), and has `spectacle --background --nonotify
+--fullscreen` write the screen. Then it ends the window and the compositor by their pids (TERM, then
+KILL after 3 s) and removes its scratch folder; on a failure the scratch is kept and named, with
+each tool's log (`kwin.log`, `window.log`, `spectacle.log`). A shot takes about three to four
+seconds once built.
 
 A shot starts from the switches as built (`--fresh`: the Resonate theme, its own accent, medium
 text, the scene's language, en-US), never from what the switchboard last showed, so one command
@@ -54,16 +56,13 @@ cargo ui-lab record playing-with-lyrics.pane-lyrics
 `crates/resonate-ui-lab/references/` keeps one PNG a reference: every scene as built, plus
 `playing-with-lyrics.pane-lyrics`, `hebrew-rtl.pane-albums` and
 `long-titles.theme-resonate-light.text-size-large` (`ui-lab list` names them on its `reference:`
-line). `check` shoots each again (five to eleven seconds a shot by the machine's load, one to two
-minutes for all) and compares it pixel by pixel with its picture, shooting a second time before it
-calls a reference changed, since a loaded machine can catch a cover still fading in after the
-three seconds' settle; it prints `same`, `changed`, `resized`, `unrecorded` or `stale`
-a line, and on a change keeps the fresh shot and `<name>.difference.png` (the reference dimmed to
-grey, every changed pixel red) in the scratch folder it names, exiting 1. Look at the marked copy
-first: a change you meant is accepted by `cargo ui-lab record <name>` (or a bare `record`, which
-also removes any file no reference names; it keeps a shot only once two in a row agree, up to
-three, so a half-drawn screen is never recorded), and the new PNGs are committed with the change that
-drew them. A change you did not mean is the regression the check is for.
+line). `check` shoots each once (about forty seconds for all eleven idle, around a minute under
+load) and compares it pixel by pixel with its picture; it prints `same`, `changed`, `resized`,
+`unrecorded` or `stale` a line, and on a change keeps the fresh shot and `<name>.difference.png`
+(the reference dimmed to grey, every changed pixel red) in the scratch folder it names, exiting 1.
+Look at the marked copy first: a change you meant is accepted by `cargo ui-lab record <name>` (or a
+bare `record`, which also removes any file no reference names), and the new PNGs are committed with
+the change that drew them. A change you did not mean is the regression the check is for.
 
 The comparison is exact by default, since shots here are the same to the pixel from run to run and
 across rebuilds. On a machine whose GPU anti-aliases differently, loosen it with

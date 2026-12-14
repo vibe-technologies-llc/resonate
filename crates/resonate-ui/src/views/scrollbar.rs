@@ -11,7 +11,7 @@ use gpui::{
 };
 use resonate_core::ScrollbarMode;
 
-use crate::{app::ResonateApp, theme, views::kit::Reading as _};
+use crate::{app::ResonateApp, settling, theme, views::kit::Reading as _};
 
 pub(crate) const SHELF_INSET: f32 = 24.0;
 const TRACK_BREADTH: f32 = 12.0;
@@ -308,21 +308,33 @@ fn scrolled_presence(target: &Target, window: &mut Window, cx: &App) -> f32 {
     let offset = target.handle().offset();
     let now = Instant::now();
 
-    let (presence, fresh) = window.with_global_id(LAST_SCROLLED.into(), |global, window| {
+    let (presence, fresh, until) = window.with_global_id(LAST_SCROLLED.into(), |global, window| {
         window.with_element_state(global, |held: Option<Scrolled>, _| {
             let scrolled = Scrolled::seen(held, offset, now);
             let fresh = scrolled.at == Some(now);
-            (
-                (scrolled.presence(now, cx.reduce_motion()), fresh),
-                scrolled,
-            )
+            let reduced = cx.reduce_motion();
+
+            let until = scrolled.at.and_then(|at| {
+                if reduced {
+                    scrolled
+                        .shown_until_it_would_leave(now)
+                        .then_some(at + SCROLLED_LINGERS - THUMB_LEAVES_OVER)
+                } else {
+                    scrolled.lately(now).then_some(at + SCROLLED_LINGERS)
+                }
+            });
+            ((scrolled.presence(now, reduced), fresh, until), scrolled)
         })
     });
 
+    if let Some(until) = until {
+        settling::scrollbar_lingering_until(until);
+    }
     if fresh {
         hide_once_it_settles(window, cx);
     }
     if presence > 0.0 && presence < 1.0 && !cx.reduce_motion() {
+        settling::scrollbar_fading();
         window.request_animation_frame();
     }
 

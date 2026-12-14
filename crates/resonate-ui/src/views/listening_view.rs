@@ -406,6 +406,18 @@ impl ListeningView {
         self.open
     }
 
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) const fn is_sampling(&self) -> bool {
+        self.sampling.is_some()
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_handing_over(&self) -> bool {
+        self.backdrops.leaving().is_some()
+            || self.covers.leaving().is_some()
+            || self.words.leaving().is_some()
+    }
+
     pub(crate) fn holds_the_shuffle_of(&self, zone: ZoneId) -> bool {
         self.one_piece.holds(zone)
     }

@@ -10,11 +10,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use resonate_ui::Settled;
 use rustix::process::{Pid, Signal, getuid, kill_process};
 
 use crate::{
-    error::{Error, Result},
+    error::{Error, Result, Unsettled},
     grammar::Shooting,
+    window::parse_readiness,
 };
 
 const SESSION_CONFIG: &str = r#"<!DOCTYPE busconfig PUBLIC
@@ -45,8 +47,8 @@ const RUNTIME_VARIABLE: &str = "XDG_RUNTIME_DIR";
 const RUNTIME_UNDER: &str = "/run/user";
 const DISPLAY_VARIABLES: [&str; 2] = ["WAYLAND_DISPLAY", "DISPLAY"];
 const COMPOSITOR_UP_WITHIN: Duration = Duration::from_secs(20);
-const DRAWN_WITHIN_BEYOND_SETTLING: Duration = Duration::from_secs(90);
-const LOOKED_AGAIN_EVERY: Duration = Duration::from_millis(100);
+const WINDOW_UP_BEYOND_SETTLING: Duration = Duration::from_secs(30);
+const LOOKED_AGAIN_EVERY: Duration = Duration::from_millis(50);
 const ENDED_WITHIN: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -245,6 +247,9 @@ fn until(
 
     while !holds() {
         hosted.alive(tool, scratch)?;
+        if holds() {
+            return Ok(());
+        }
         if began.elapsed() > within {
             return Err(Error::ToolNotReady {
                 tool,
@@ -311,14 +316,16 @@ fn hosted(shooting: &Shooting, scratch: &Path) -> Result<()> {
     let mut window = Command::new(myself);
     let (out_log, error_log) = logged_in(Tool::Window, scratch)?;
 
+    let within = Duration::from_secs(shooting.settle_within);
+
     hosted_environment(&mut window, scratch, &runtime)?;
     window
         .env(DISPLAY_VARIABLES[0], &socket)
         .arg(shooting.scene.as_str())
         .arg("--fresh")
         .args(shooting.switched.spelled())
-        .arg("--settle")
-        .arg(shooting.settle.to_string())
+        .arg("--settle-within")
+        .arg(shooting.settle_within.to_string())
         .arg("--ready")
         .arg(&ready)
         .stdout(out_log)
@@ -330,9 +337,26 @@ fn hosted(shooting: &Shooting, scratch: &Path) -> Result<()> {
         &mut hosted,
         Tool::Window,
         scratch,
-        Duration::from_secs(shooting.settle) + DRAWN_WITHIN_BEYOND_SETTLING,
+        within + WINDOW_UP_BEYOND_SETTLING,
         || ready.exists(),
     )?;
+
+    let said = fs::read_to_string(&ready).map_err(|source| Error::ReadinessUnread {
+        path: ready.clone(),
+        source,
+    })?;
+
+    match parse_readiness(&said).ok_or_else(|| Error::ReadinessUnreadable { path: ready })? {
+        Settled::Ready => {}
+        Settled::TimedOut(because) => {
+            return Err(Error::SceneUnsettled {
+                scene: shooting.scene,
+                because: Unsettled(because),
+                waited: within,
+                log: scratch.join(Tool::Window.log()),
+            });
+        }
+    }
 
     let mut spectacle = Command::new(Tool::Spectacle.program());
     let (out_log, error_log) = logged_in(Tool::Spectacle, scratch)?;

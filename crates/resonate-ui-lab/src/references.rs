@@ -18,8 +18,6 @@ use crate::{
 pub const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/references");
 pub const CHANNEL_TOLERANCE: u8 = 0;
 pub const PIXELS_TOLERATED: u64 = 0;
-pub const SHOTS_FOR_A_CHECK_AT_MOST: usize = 2;
-pub const SHOTS_FOR_A_RECORD_AT_MOST: usize = 3;
 
 const EXTENSION: &str = "png";
 const MARKED_SUFFIX: &str = "difference";
@@ -209,50 +207,6 @@ fn passes(compared: &Compared) -> bool {
     matches!(compared, Compared::Same | Compared::Within { .. })
 }
 
-fn compared_over_shots(
-    reference: Reference,
-    recorded: &Picture,
-    shot_at: &Path,
-    tolerance: Tolerance,
-) -> Result<(Compared, usize)> {
-    let mut shots = 0;
-
-    loop {
-        shots += 1;
-
-        let compared = recorded.compared(&shot(reference, shot_at)?, tolerance);
-
-        if passes(&compared) || shots == SHOTS_FOR_A_CHECK_AT_MOST {
-            return Ok((compared, shots));
-        }
-    }
-}
-
-fn settled_shot(reference: Reference, shot_at: &Path) -> Result<Picture> {
-    let mut last = shot(reference, shot_at)?;
-
-    for _ in 1..SHOTS_FOR_A_RECORD_AT_MOST {
-        let again = shot(reference, shot_at)?;
-
-        if again == last {
-            return Ok(again);
-        }
-        last = again;
-    }
-    Err(Error::ReferenceUnsettled {
-        reference,
-        shots: SHOTS_FOR_A_RECORD_AT_MOST,
-    })
-}
-
-fn told(shots: usize) -> String {
-    if shots > 1 {
-        format!(" (shot {shots} of {SHOTS_FOR_A_CHECK_AT_MOST})")
-    } else {
-        String::new()
-    }
-}
-
 pub fn check(checking: &Checking) -> Result<()> {
     let folder = &checking.referencing.references;
     let tolerance = Tolerance {
@@ -277,16 +231,14 @@ pub fn check(checking: &Checking) -> Result<()> {
             continue;
         }
 
-        let (compared, shots) =
-            compared_over_shots(reference, &Picture::read(&recorded)?, &shot_at, tolerance)?;
+        let compared = Picture::read(&recorded)?.compared(&shot(reference, &shot_at)?, tolerance);
         let passed = passes(&compared);
 
         match compared {
-            Compared::Same => println!("same       {reference}{}", told(shots)),
-            Compared::Within { pixels } => println!(
-                "within     {reference}: {pixels} pixels changed, as many as tolerated{}",
-                told(shots)
-            ),
+            Compared::Same => println!("same       {reference}"),
+            Compared::Within { pixels } => {
+                println!("within     {reference}: {pixels} pixels changed, as many as tolerated")
+            }
             Compared::Resized {
                 reference: was,
                 shot,
@@ -310,7 +262,7 @@ pub fn check(checking: &Checking) -> Result<()> {
 
                 marked.write(&marked_at)?;
                 println!(
-                    "changed    {reference}: {pixels} pixels between ({}, {}) and ({}, {}) in each of {shots} shots; the last is {}, its changes are marked in {}",
+                    "changed    {reference}: {pixels} pixels between ({}, {}) and ({}, {}); the shot is {}, its changes are marked in {}",
                     bounds.left,
                     bounds.top,
                     bounds.right,
@@ -355,7 +307,7 @@ pub fn record(referencing: &Referencing) -> Result<()> {
     for reference in referencing.chosen() {
         let recorded = folder.join(reference.file_name());
 
-        settled_shot(reference, &scratch.join(reference.file_name()))?.write(&recorded)?;
+        shot(reference, &scratch.join(reference.file_name()))?.write(&recorded)?;
         println!("recorded   {}", recorded.display());
     }
 

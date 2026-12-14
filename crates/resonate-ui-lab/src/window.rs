@@ -1,11 +1,17 @@
-use std::{cell::RefCell, fs, path::PathBuf, rc::Rc, time::Duration};
+use std::{
+    cell::RefCell,
+    fs,
+    path::{Path, PathBuf},
+    rc::Rc,
+    time::Duration,
+};
 
 use gpui::{
     App, AppContext as _, AsyncApp, Bounds, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, TitlebarOptions,
     Window, WindowBounds, WindowHandle, WindowOptions, div, px, rgb, size,
 };
-use resonate_ui::{Placing, RootView};
+use resonate_ui::{Placing, RootView, Settled, Unsettled};
 use resonate_words::Language;
 
 use crate::{
@@ -27,11 +33,33 @@ const TEXT_SIZE: f32 = 14.0;
 const LABEL_WIDTH: f32 = 96.0;
 const VALUE_WIDTH: f32 = 170.0;
 const BUTTON_SIDE: f32 = 26.0;
+const READY_ANSWER: &str = "ready";
+const UNSETTLED_PREFIX: &str = "unsettled:";
 
 #[derive(Clone, Debug)]
 pub enum Shown {
     Switchable { kept: PathBuf },
-    Shot { ready: PathBuf, settle: Duration },
+    Shot { ready: PathBuf, within: Duration },
+}
+
+pub fn format_readiness(settled: Settled) -> String {
+    match settled {
+        Settled::Ready => READY_ANSWER.to_owned(),
+        Settled::TimedOut(because) => format!("{UNSETTLED_PREFIX}{}", because.as_str()),
+    }
+}
+
+#[cfg(any(target_os = "linux", test))]
+pub fn parse_readiness(text: &str) -> Option<Settled> {
+    let trimmed = text.trim();
+
+    if trimmed == READY_ANSWER {
+        return Some(Settled::Ready);
+    }
+    trimmed
+        .strip_prefix(UNSETTLED_PREFIX)
+        .and_then(Unsettled::parse)
+        .map(Settled::TimedOut)
 }
 
 struct Stage {
@@ -178,26 +206,27 @@ fn switchboard_options(cx: &App) -> WindowOptions {
     }
 }
 
-fn told_ready(ready: PathBuf, settle: Duration, handle: WindowHandle<RootView>, cx: &mut App) {
-    cx.spawn(async move |cx: &mut AsyncApp| {
-        cx.background_executor().timer(settle).await;
+fn write_readiness(ready: &Path, settled: Settled) -> Result<()> {
+    let staged = ready.with_extension("staging");
+    let map_err = |source| Error::ReadinessUntold {
+        path: ready.to_owned(),
+        source,
+    };
 
-        let drawn = handle.update(cx, move |_, window, _| {
-            window.on_next_frame(move |window, _| {
-                window.on_next_frame(move |_, _| {
-                    if let Err(source) = fs::write(&ready, []) {
-                        tracing::error!(
-                            error = %Error::ReadinessUntold { path: ready.clone(), source },
-                            "the shot will wait in vain"
-                        );
-                    }
-                });
-                window.refresh();
-            });
-            window.refresh();
-        });
+    fs::write(&staged, format_readiness(settled)).map_err(map_err)?;
+    fs::rename(&staged, ready).map_err(map_err)
+}
 
-        if drawn.is_err() {
+fn told_ready(ready: PathBuf, within: Duration, handle: WindowHandle<RootView>, cx: &mut App) {
+    let settling = resonate_ui::wait_until_settled(handle, within, cx);
+
+    cx.spawn(async move |_: &mut AsyncApp| match settling.await {
+        Some(settled) => {
+            if let Err(error) = write_readiness(&ready, settled) {
+                tracing::error!(%error, "the shot will wait in vain");
+            }
+        }
+        None => {
             tracing::error!("the window over the scene was gone before it settled");
         }
     })
@@ -223,7 +252,7 @@ fn shown(
 
     stage.apply_every_switch(cx);
     match shown {
-        Shown::Shot { ready, settle } => told_ready(ready, settle, handle, cx),
+        Shown::Shot { ready, within } => told_ready(ready, within, handle, cx),
         Shown::Switchable { kept } => {
             let options = switchboard_options(cx);
             let opening = cx.open_window(options, move |_, cx| {
@@ -287,4 +316,27 @@ pub fn run(opened: Opened, shown_as: Shown) -> Result<()> {
     });
 
     failure.borrow_mut().take().map_or(Ok(()), Err)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_settled_outcome_round_trips_through_the_ready_file() {
+        assert_eq!(
+            parse_readiness(&format_readiness(Settled::Ready)),
+            Some(Settled::Ready)
+        );
+
+        for because in Unsettled::ALL {
+            assert_eq!(
+                parse_readiness(&format_readiness(Settled::TimedOut(because))),
+                Some(Settled::TimedOut(because))
+            );
+        }
+
+        assert_eq!(parse_readiness("unsettled:bogus"), None);
+        assert_eq!(parse_readiness(""), None);
+    }
 }

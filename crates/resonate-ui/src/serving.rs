@@ -13,6 +13,8 @@ use resonate_core::{MediaLocation, SourceId};
 use resonate_library::{CoverArt, ExploreOffer, ImageFormat, Library, SongToKeep};
 use resonate_providers::{Error as ProviderError, Named};
 
+#[cfg(any(test, feature = "lab"))]
+use crate::settling;
 use crate::{
     ResonateApp,
     asking::Underway,
@@ -626,6 +628,10 @@ impl ServerModel {
         if let Some(held) = self.covers.get(&wanted) {
             return held.clone();
         }
+        #[cfg(any(test, feature = "lab"))]
+        if !self.fetching.has_failed(&key) {
+            settling::picture_pending();
+        }
         if !self.fetching.may_ask(&key) {
             return None;
         }
@@ -700,6 +706,11 @@ impl ServerModel {
             side: drawn.side(self.scale),
         };
         matches!(self.covers.peek(&wanted), Some(None))
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_fetching_covers(&self) -> bool {
+        !self.fetching.is_idle()
     }
 }
 

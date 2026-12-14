@@ -8,7 +8,7 @@ use super::{
     DECODES_KEPT_FOR_WHAT_IS_SHOWN, LibraryModel, side,
     watched::{drawn_cover, drawn_portrait, picture_or_trouble, whole_cover_of},
 };
-use crate::{drawing::Drawer, recent::Leaving, theme, words};
+use crate::{drawing::Drawer, recent::Leaving, settling, theme, words};
 
 impl LibraryModel {
     pub fn scaled_by(&mut self, scale: Scale) {
@@ -45,6 +45,7 @@ impl LibraryModel {
         if let Some(held) = self.pictures.covers.get(&wanted) {
             return held.clone();
         }
+        settling::picture_pending();
         if !self.pictures.decoding.may_ask(&wanted) {
             return None;
         }
@@ -83,8 +84,14 @@ impl LibraryModel {
         if let Some(magnified) = &self.pictures.magnified
             && magnified.names(&id)
         {
-            return magnified.whole();
+            let whole = magnified.whole();
+
+            if matches!(magnified, Magnifying::Reading(_)) {
+                settling::picture_pending();
+            }
+            return whole;
         }
+        settling::picture_pending();
         self.pictures
             .magnified
             .replace(Magnifying::Reading(id))
@@ -147,6 +154,10 @@ impl LibraryModel {
 
         let reference = self.reference.clone().filter(|_| self.choices.online);
 
+        #[cfg(any(test, feature = "lab"))]
+        if !self.pictures.fetching_covers.has_failed(release) {
+            settling::picture_pending();
+        }
         if !self.pictures.fetching_covers.may_ask(release) {
             return None;
         }
@@ -243,6 +254,7 @@ impl LibraryModel {
         if let Some(held) = self.pictures.portraits.get(&wanted) {
             return held.clone();
         }
+        settling::picture_pending();
         if !self.pictures.decoding_portraits.may_ask(&wanted) {
             return None;
         }

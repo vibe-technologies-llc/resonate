@@ -38,6 +38,7 @@ mod serial;
 mod served;
 mod serving;
 mod settings;
+mod settling;
 mod setups;
 mod spectrum;
 #[cfg(any(test, feature = "lab"))]
@@ -55,11 +56,6 @@ mod wrapped_card;
 
 pub(crate) use resonate_core::ConfigKey;
 
-#[cfg(feature = "lab")]
-pub use crate::on_stage::{
-    Placing, body_face, carry_the_fonts, lab_application, open_on_stage, settle_in, show_in,
-    speak_in, wear,
-};
 #[cfg(any(test, feature = "lab"))]
 pub use crate::staged::{Staged, lab_root, stage};
 pub use crate::{
@@ -94,4 +90,12 @@ pub use crate::{
         SharedReach, SharedSeen, Together,
     },
     views::{Pane, RootView},
+};
+#[cfg(feature = "lab")]
+pub use crate::{
+    on_stage::{
+        Placing, body_face, carry_the_fonts, lab_application, open_on_stage, settle_in, show_in,
+        speak_in, wear,
+    },
+    settling::{Settled, Unsettled, wait_until_settled},
 };

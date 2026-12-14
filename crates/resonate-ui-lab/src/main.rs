@@ -58,7 +58,7 @@ fn opened(opening: Opening) -> Result<()> {
             Opened { scene, switches },
             Shown::Shot {
                 ready,
-                settle: Duration::from_secs(opening.settle),
+                within: Duration::from_secs(opening.settle_within),
             },
         );
     }

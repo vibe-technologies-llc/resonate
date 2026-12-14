@@ -959,6 +959,8 @@ struct Pictures {
     decoding_portraits: Underway<AtSide<ArtistId>>,
     scale: Scale,
     albums_shown: bool,
+    #[cfg(any(test, feature = "lab"))]
+    warming: bool,
 }
 
 struct Shelf {
@@ -1369,6 +1371,8 @@ impl LibraryModel {
                 decoding_portraits: Underway::decoding(),
                 scale: Scale::ONE,
                 albums_shown: false,
+                #[cfg(any(test, feature = "lab"))]
+                warming: false,
             },
             shelf: Shelf {
                 playlists: Arc::default(),
@@ -1541,5 +1545,19 @@ impl LibraryModel {
         model.look_for_new_releases_now_and_then(cx);
         model.keep_what_was_left_queued(cx);
         model
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_reading_catalog(&self) -> bool {
+        self.in_flight.is_some() || !self.versions.read
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_decoding_pictures(&self) -> bool {
+        !self.pictures.decoding.is_idle()
+            || !self.pictures.fetching_covers.is_idle()
+            || !self.pictures.decoding_portraits.is_idle()
+            || matches!(self.pictures.magnified, Some(Magnifying::Reading(_)))
+            || self.pictures.warming
     }
 }

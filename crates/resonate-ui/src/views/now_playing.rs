@@ -205,6 +205,11 @@ impl NowPlaying {
         None
     }
 
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_handing_over(&self) -> bool {
+        self.song.leaving().is_some() || self.cover.leaving().is_some()
+    }
+
     #[cfg(test)]
     pub(super) fn song_shown(&self) -> Option<&(Rc<Playing>, bool)> {
         self.song.shown()

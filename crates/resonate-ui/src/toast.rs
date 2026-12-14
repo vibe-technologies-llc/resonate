@@ -11,7 +11,7 @@ use crate::{
     app::{CONTROL_CONTEXT, PressControl},
     icons::{self, Icon},
     models::{Notice, Tone},
-    theme,
+    settling, theme,
     views::{
         RootView, focus,
         kit::{self, Casts as _, Reading as _},
@@ -258,6 +258,13 @@ pub(crate) fn is_showing(cx: &App) -> bool {
         .is_some_and(|toast| !toast.leaving)
 }
 
+#[cfg(any(test, feature = "lab"))]
+pub(crate) fn is_leaving(cx: &App) -> bool {
+    cx.try_global::<Toaster>()
+        .and_then(|toaster| toaster.showing.as_ref())
+        .is_some_and(|toast| toast.leaving)
+}
+
 fn show(
     Waiting {
         notice,
@@ -408,7 +415,7 @@ pub(crate) fn drawn(
     Some(if toast.leaving {
         floated.with_animation(
             SharedString::from(format!("toast-out-{}", toast.serial)),
-            Animation::new(WITHDRAWAL).with_easing(ease_in_out),
+            Animation::new(WITHDRAWAL).with_easing(settling::tracked(ease_in_out)),
             move |floated, delta| {
                 floated
                     .bottom(resting + RISE * delta)
@@ -418,7 +425,7 @@ pub(crate) fn drawn(
     } else {
         floated.with_animation(
             SharedString::from(format!("toast-in-{}", toast.serial)),
-            Animation::new(ARRIVAL).with_easing(ease_out_quint()),
+            Animation::new(ARRIVAL).with_easing(settling::tracked(ease_out_quint())),
             move |floated, delta| {
                 floated
                     .bottom(resting - RISE * (1.0 - delta))

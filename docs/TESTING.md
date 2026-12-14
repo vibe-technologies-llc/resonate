@@ -101,10 +101,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   iOS, a browser in front of a backgrounded process on Android) has not been seen on a device
 
 ## Tooling
-- [S · 0.23.0] The UI lab's shot waits a fixed three seconds to settle, so a loaded machine can
-  catch a cover mid-fade: `cargo ui-lab check` shoots a reference twice before calling it changed
-  and `record` keeps a shot only once two agree; the window telling when its covers are decoded and
-  no motion runs would make one shot enough
 - [L · 0.23.0] Android screenshot tests cover Now Playing with its lyrics pane, the mini player and
   the library's four shelves alone (`android.md`'s *Previews and screenshots*): each other screen
   wants the same split, a state class and a presses interface, a stage composable, a preview and a

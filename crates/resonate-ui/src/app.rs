@@ -54,7 +54,7 @@ use crate::{
         ChecksYoutubeMusic, Followed, Online, Places, Present, SettingsCategory, SignsInToJellyfin,
         SignsInToYoutubeMusic, Sourcing, Stored, Tabs, WindowButtons, WindowSize,
     },
-    theme, toast,
+    settling, theme, toast,
     views::{chrome, dropping::Copying, field},
 };
 
@@ -627,6 +627,10 @@ impl PlayerModel {
         if let Some(held) = self.pictures.get(&wanted) {
             return held.clone();
         }
+        #[cfg(any(test, feature = "lab"))]
+        if !self.decoding.has_failed(&wanted) {
+            settling::picture_pending();
+        }
         if !self.decoding.may_ask(&wanted) || self.unsettled.get(&wanted) == Some(&self.reads) {
             return None;
         }
@@ -685,8 +689,14 @@ impl PlayerModel {
         if let Some(magnified) = &self.magnified
             && magnified.names(location)
         {
-            return magnified.whole();
+            let whole = magnified.whole();
+
+            if matches!(magnified, Magnifying::Reading(_)) {
+                settling::picture_pending();
+            }
+            return whole;
         }
+        settling::picture_pending();
         self.magnified
             .replace(Magnifying::Reading(location.clone()))
             .forget(cx);
@@ -764,6 +774,22 @@ impl PlayerModel {
 
     pub const fn poll_interval() -> Duration {
         POLL_INTERVAL
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_catching_up(&self) -> bool {
+        !self.player.events().is_empty()
+            || self.seeking.is_some()
+            || self.state.playback == PlaybackState::Buffering
+            || self.state != read_to_the_second(self.player.state())
+            || self.queued.revision != self.player.queued().revision
+            || self.reads != self.player.media_revision()
+            || !is_same_digest(self.digest.as_ref(), self.player.digest().as_ref())
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_decoding_pictures(&self) -> bool {
+        !self.decoding.is_idle() || matches!(self.magnified, Some(Magnifying::Reading(_)))
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) -> Poll {

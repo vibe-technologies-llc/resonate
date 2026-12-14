@@ -35,6 +35,7 @@ use crate::{
 
 const LAB_FOLDER: &str = "resonate-lab";
 const LISTENED_FOR: Duration = Duration::from_secs(12);
+const STAGE_SETTLES_WITHIN: Duration = Duration::from_secs(15);
 
 pub(crate) fn nobody_provides() -> Registering {
     Arc::new(|_: &Supplying<'_>| Providers::none())
@@ -477,9 +478,13 @@ pub fn stage(name: SceneName, cx: &mut App) -> Result<Staged> {
     cx.bind_keys(Keymap::as_built(cx.platform_info().os).bindings());
 
     if let Some((resumption, playing)) = resumed(&scene, &root) {
-        player.send(Command::Resume(resumption))?;
+        player
+            .settle(Command::Resume(resumption))?
+            .wait_for(STAGE_SETTLES_WITHIN)?;
         if playing {
-            player.send(Command::Play)?;
+            player
+                .settle(Command::Play)?
+                .wait_for(STAGE_SETTLES_WITHIN)?;
         }
     }
     Ok(Staged { scene, files })

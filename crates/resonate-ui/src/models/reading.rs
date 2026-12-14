@@ -383,6 +383,10 @@ impl LibraryModel {
         if shown {
             self.warm_the_covers(cx);
         } else {
+            #[cfg(any(test, feature = "lab"))]
+            {
+                self.pictures.warming = false;
+            }
             self._warming = Task::ready(());
         }
     }
@@ -483,6 +487,10 @@ impl LibraryModel {
 
         let library = Arc::clone(&self.library);
 
+        #[cfg(any(test, feature = "lab"))]
+        {
+            self.pictures.warming = true;
+        }
         self._warming = cx.spawn(async move |this, cx| {
             for id in wanted {
                 let Ok(sized) = this.update(cx, |this, _| {
@@ -530,6 +538,10 @@ impl LibraryModel {
             }
 
             let _ = this.update(cx, |this, _| {
+                #[cfg(any(test, feature = "lab"))]
+                {
+                    this.pictures.warming = false;
+                }
                 if this.pictures.albums_shown {
                     this.warmed = true;
                 }

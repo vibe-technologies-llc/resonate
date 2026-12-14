@@ -1,3 +1,8 @@
+#[cfg(any(test, feature = "lab"))]
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 use std::{future::Future, thread};
 
 use crossbeam_channel::{Receiver, SendError, Sender, unbounded};
@@ -13,6 +18,18 @@ type Job = Box<dyn FnOnce() + Send>;
 #[derive(Clone)]
 pub(crate) struct Drawer {
     jobs: Sender<Job>,
+    #[cfg(any(test, feature = "lab"))]
+    in_flight: Arc<AtomicUsize>,
+}
+
+#[cfg(any(test, feature = "lab"))]
+struct Running(Arc<AtomicUsize>);
+
+#[cfg(any(test, feature = "lab"))]
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Release);
+    }
 }
 
 impl Global for Drawer {}
@@ -31,7 +48,16 @@ impl Drawer {
             }
         }
 
-        Self { jobs }
+        Self {
+            jobs,
+            #[cfg(any(test, feature = "lab"))]
+            in_flight: Arc::new(AtomicUsize::new(0)),
+        }
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_idle(&self) -> bool {
+        self.in_flight.load(Ordering::Acquire) == 0
     }
 
     pub(crate) fn draw<T, W>(&self, work: W) -> impl Future<Output = Option<T>> + use<T, W>
@@ -40,7 +66,15 @@ impl Drawer {
         W: FnOnce() -> T + Send + 'static,
     {
         let (drawn, landed) = oneshot::channel();
+        #[cfg(any(test, feature = "lab"))]
+        let running = {
+            self.in_flight.fetch_add(1, Ordering::AcqRel);
+            Running(Arc::clone(&self.in_flight))
+        };
+
         let job: Job = Box::new(move || {
+            #[cfg(any(test, feature = "lab"))]
+            let _running = running;
             let _ = drawn.send(work());
         });
 
