@@ -370,7 +370,198 @@ impl RootView {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use gpui::{ScrollHandle, TestAppContext, px, size};
+    use resonate_core::PlaylistId;
+    use resonate_library::Library;
+
     use super::*;
+    use crate::{
+        driven::{Driven, WIDE},
+        views::wrapped::tests::a_deck,
+    };
+
+    const A_SHORT_WINDOW: f32 = 120.0;
+
+    const A_WINDOW_THE_SLIDE_FITS_BADLY: f32 = 250.0;
+
+    const SCROLLED_PAST_ANY_END: f32 = 100_000.0;
+
+    fn opened_short(cx: &mut TestAppContext) -> Driven {
+        opened_this_tall(cx, A_SHORT_WINDOW)
+    }
+
+    fn opened_this_tall(cx: &mut TestAppContext, height: f32) -> Driven {
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.cx.simulate_resize(size(px(WIDE), px(height)));
+        driven.settle();
+        driven
+    }
+
+    fn through_root(driven: &mut Driven, act: impl FnOnce(&mut RootView, &mut Context<RootView>)) {
+        let root = driven.root.clone();
+
+        driven.cx.update(|window, cx| {
+            root.update(cx, |root, cx| {
+                act(root, cx);
+                window.focus(&root.focus, cx);
+            });
+        });
+        driven.settle();
+    }
+
+    fn scrolled_down(driven: &mut Driven, selector: &'static str) -> ScrollHandle {
+        let handle = driven.scroll_handle_of(selector);
+
+        assert_eq!(handle.offset().y, px(0.0), "{selector} opened scrolled");
+
+        driven.scroll(selector, SCROLLED_PAST_ANY_END);
+
+        assert!(
+            handle.offset().y < px(0.0),
+            "{selector} did not scroll in the window it opened in"
+        );
+        handle
+    }
+
+    fn scrolled_just_past(
+        driven: &mut Driven,
+        pane: &'static str,
+        element: &'static str,
+    ) -> String {
+        let handle = driven.scroll_handle_of(pane);
+
+        let centre = driven.centre_of(element).y;
+        let by = centre - handle.bounds().top() + px(2.0);
+
+        driven.scroll(pane, f32::from(by));
+
+        driven.refusal_of_a_press_on(element)
+    }
+
+    fn a_deck_shown(root: &mut RootView, cx: &mut Context<RootView>) {
+        root.social
+            .update(cx, |social, _| social.show_the_deck(a_deck()));
+    }
+
+    #[gpui::test]
+    fn a_press_on_a_control_the_shortcuts_sheet_scrolled_out_of_view_is_refused(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = opened_short(cx);
+
+        through_root(&mut driven, RootView::open_the_shortcuts);
+
+        let said = scrolled_just_past(&mut driven, "shortcuts-sheet", "shortcuts-close");
+
+        assert!(said.contains("shortcuts-close"), "{said}");
+        assert!(said.contains("scroll it into reach first"), "{said}");
+    }
+
+    #[gpui::test]
+    fn a_press_on_the_welcomes_body_scrolled_out_of_view_is_refused(cx: &mut TestAppContext) {
+        let mut driven = opened_short(cx);
+
+        through_root(&mut driven, RootView::welcome);
+
+        let said = scrolled_just_past(&mut driven, "welcome-body", "welcome-placed");
+
+        assert!(said.contains("welcome-placed"), "{said}");
+        assert!(said.contains("scroll it into reach first"), "{said}");
+    }
+
+    #[gpui::test]
+    fn the_shortcuts_sheet_opens_at_its_top_after_it_was_closed_scrolled(cx: &mut TestAppContext) {
+        let mut driven = opened_short(cx);
+
+        through_root(&mut driven, RootView::open_the_shortcuts);
+
+        let handle = scrolled_down(&mut driven, "shortcuts-sheet");
+
+        through_root(&mut driven, RootView::close_the_shortcuts);
+
+        assert_eq!(handle.offset().y, px(0.0));
+
+        through_root(&mut driven, RootView::open_the_shortcuts);
+
+        assert_eq!(
+            driven.scroll_handle_of("shortcuts-sheet").offset().y,
+            px(0.0)
+        );
+    }
+
+    #[gpui::test]
+    fn the_welcome_is_back_at_its_top_on_each_turn_and_each_time_it_opens(cx: &mut TestAppContext) {
+        let mut driven = opened_short(cx);
+
+        through_root(&mut driven, RootView::welcome);
+
+        let handle = scrolled_down(&mut driven, "welcome-body");
+
+        through_root(&mut driven, |root, cx| {
+            root.turn_the_welcome(1, cx);
+        });
+
+        assert_eq!(handle.offset().y, px(0.0));
+
+        driven.scroll("welcome-body", SCROLLED_PAST_ANY_END);
+
+        through_root(&mut driven, RootView::leave_the_welcome);
+        through_root(&mut driven, RootView::welcome);
+
+        assert_eq!(driven.scroll_handle_of("welcome-body").offset().y, px(0.0));
+    }
+
+    #[gpui::test]
+    fn wrapped_is_back_at_the_top_of_each_slide_and_each_time_it_opens(cx: &mut TestAppContext) {
+        let mut driven = opened_this_tall(cx, A_WINDOW_THE_SLIDE_FITS_BADLY);
+
+        through_root(&mut driven, a_deck_shown);
+
+        let handle = scrolled_down(&mut driven, "wrapped-slide-body");
+
+        through_root(&mut driven, |root, cx| {
+            root.turn_the_slide(1, cx);
+        });
+
+        assert!(
+            handle.max_offset().y.abs() > px(0.0),
+            "the next slide fits, so a clamped offset would pass"
+        );
+        assert_eq!(handle.offset().y, px(0.0));
+
+        driven.scroll("wrapped-slide-body", SCROLLED_PAST_ANY_END);
+
+        through_root(&mut driven, RootView::close_wrapped);
+        through_root(&mut driven, a_deck_shown);
+
+        assert_eq!(
+            driven.scroll_handle_of("wrapped-slide-body").offset().y,
+            px(0.0)
+        );
+    }
+
+    #[gpui::test]
+    fn the_sharing_sheet_opens_at_its_top_after_it_was_closed_scrolled(cx: &mut TestAppContext) {
+        let mut driven = opened_short(cx);
+
+        let playlist = PlaylistId::new(1).expect("an id above zero");
+
+        through_root(&mut driven, |root, cx| root.open_sharing(playlist, cx));
+
+        let handle = scrolled_down(&mut driven, "sharing-sheet");
+
+        through_root(&mut driven, RootView::close_sharing);
+
+        assert_eq!(handle.offset().y, px(0.0));
+
+        through_root(&mut driven, |root, cx| root.open_sharing(playlist, cx));
+
+        assert_eq!(driven.scroll_handle_of("sharing-sheet").offset().y, px(0.0));
+    }
 
     #[test]
     fn a_sheet_opening_replacing_or_closing_is_told_apart() {

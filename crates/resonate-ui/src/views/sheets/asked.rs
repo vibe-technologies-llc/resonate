@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 use futures_channel::mpsc::unbounded;
-use gpui::{Context, Entity, ScrollHandle, UniformListScrollHandle};
+use gpui::{Context, Entity, ScrollHandle, UniformListScrollHandle, point, px};
 use resonate_core::{PlaylistId, TrackId};
 use resonate_library::{BookmarkId, Looked, LookingFor, Replaceable};
 
@@ -30,6 +30,7 @@ pub(crate) struct Sheets {
     picker_rows: UniformListScrollHandle,
     naming_a_bookmark: Option<BookmarkId>,
     shortcuts: bool,
+    shortcuts_scroll: ScrollHandle,
     welcome: Option<Entity<WelcomeTour>>,
     library: Entity<LibraryModel>,
 }
@@ -46,6 +47,7 @@ impl Sheets {
             picker_rows: UniformListScrollHandle::default(),
             naming_a_bookmark: None,
             shortcuts: false,
+            shortcuts_scroll: ScrollHandle::new(),
             welcome: None,
             library,
         }
@@ -81,6 +83,22 @@ impl Sheets {
 
     pub(crate) const fn shortcuts_open(&self) -> bool {
         self.shortcuts
+    }
+
+    pub(crate) const fn shortcuts_scroll(&self) -> &ScrollHandle {
+        &self.shortcuts_scroll
+    }
+
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self, cx: &gpui::App) -> Vec<(&'static str, ScrollHandle)> {
+        let mut known = vec![("shortcuts-sheet", self.shortcuts_scroll.clone())];
+
+        known.extend(
+            self.welcome
+                .as_ref()
+                .map(|tour| ("welcome-body", tour.read(cx).scroll().clone())),
+        );
+        known
     }
 
     pub(crate) const fn welcome(&self) -> Option<&Entity<WelcomeTour>> {
@@ -133,6 +151,9 @@ impl Sheets {
     }
 
     pub(crate) fn show_the_shortcuts(&mut self, shown: bool, cx: &mut Context<Self>) {
+        if !shown {
+            self.shortcuts_scroll.set_offset(point(px(0.0), px(0.0)));
+        }
         self.shortcuts = shown;
         cx.notify();
     }

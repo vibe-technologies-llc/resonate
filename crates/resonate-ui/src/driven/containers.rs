@@ -16,6 +16,9 @@ pub(super) fn known(root: &RootView, cx: &App) -> Vec<(&'static str, ScrollHandl
         ),
     ];
 
+    known.extend(root.sheets.read(cx).scrolling(cx));
+    known.extend(root.social.read(cx).scrolling());
+    known.extend(root.listen.read(cx).scrolling());
     known.extend(root.inspector.read(cx).scrolling());
     known.extend(root.statistics.read(cx).scrolling());
     known.extend(root.party.read(cx).scrolling());

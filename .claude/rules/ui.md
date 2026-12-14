@@ -2327,13 +2327,21 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `known`): the settings body and its rail, analysis, inspector, statistics, the party page,
   suggestions and the opened Explore playlist, the lyric sheet, the sidebar, the artist overview and
   records, the order choices, every horizontal shelf (`Scrolls::shelves`), search's results, the
-  match, download and replacing lists, the command palette's results, the remote devices and the
-  Listen sheet's earlier hearings. Each is a selector paired with its handle and counts only while
+  match, download and replacing lists, the command palette's results, the remote devices, the
+  Listen sheet's earlier hearings and its microphones, the welcome body, Wrapped's slide body and
+  the shortcuts and sharing sheets. Each is a selector paired with its handle and counts only while
   its selector is drawn: the scrolling `div` carries `.debug_selector` (a no-op outside tests) and
-  its owner a `#[cfg(test)] scrolling()` accessor. **Not known**: the Listen sheet's microphones,
-  the welcome, Wrapped, shortcuts and sharing sheets, which scroll by element state with no handle
-  of ours, so a press hidden inside them is not refused; giving one a handle changes when its
-  offset resets, so it is a window change, not a driver one. A virtualised list (`uniform_list`)
+  its owner a `#[cfg(test)] scrolling()` accessor. **A pane that once scrolled by gpui's element
+  state keeps its offset where that state was dropped**, so a handle is rewound where the element
+  would have been rebuilt: the welcome's own handle in `WelcomeTour::turned_by` (the body's id
+  carries the turn), Wrapped's and the sharing sheet's on `Social` (`show_the_deck`,
+  `put_the_deck_away`, `rewind_the_slide` on a turned slide, `show_the_sharing`,
+  `put_the_sharing_away`), the shortcuts' on `Sheets` when it closes
+  (`Sheets::show_the_shortcuts`), the microphones' on `ListenModel` when the sheet closes (`close`,
+  the one place `open` goes false) and when the source stops being a microphone (`choose`)
+  (`the_welcome_is_back_at_its_top_on_each_turn_and_each_time_it_opens`,
+  `wrapped_is_back_at_the_top_of_each_slide_and_each_time_it_opens`,
+  `the_microphones_are_back_at_their_top_once_the_sheet_closes_or_the_desktop_is_chosen`). A virtualised list (`uniform_list`)
   draws only what shows and needs none. **Geometry cannot say whose content a point is**: a
   header above a scrolled lyric sheet or the sidebar's footer lies inside the sheet's scrolled-out
   content rectangle yet is not in it, so `Driven::scrolling_over` asks `is_carried_by`: the pane is
@@ -2342,7 +2350,9 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   platform records no clipping ancestor, so a new scrolling pane is added to `known` with the code
   that draws it
   (`a_press_below_what_a_pane_shows_of_its_content_is_refused_naming_the_selector_and_both_rectangles`,
-  `a_press_on_a_palette_entry_scrolled_out_of_the_results_is_refused_naming_the_selector`).
+  `a_press_on_a_palette_entry_scrolled_out_of_the_results_is_refused_naming_the_selector`,
+  `a_press_on_a_microphone_the_list_scrolled_out_of_view_is_refused`,
+  `a_press_on_a_control_the_shortcuts_sheet_scrolled_out_of_view_is_refused`).
   **`Driven::until` waits on a state that stays, never on one that passes**: a pass whose thread
   ends before its poll task first runs starts and ends inside one settle, so `is_enriching` may
   never read true; a test waits on the notice told or what was written, and dismisses a standing

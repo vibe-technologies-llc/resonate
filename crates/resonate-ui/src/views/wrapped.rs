@@ -1,7 +1,8 @@
 use std::{env, fs, path::PathBuf, sync::Arc, time::SystemTime};
 
 use gpui::{
-    Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px, relative, rgb,
+    Context, Div, FontWeight, Role, ScrollHandle, SharedString, Stateful, div, prelude::*, px,
+    relative, rgb,
 };
 use resonate_core::{
     Calendar,
@@ -122,16 +123,19 @@ impl RootView {
     }
 
     pub(crate) fn close_wrapped(&mut self, cx: &mut Context<Self>) {
-        self.social.update(cx, |social, _| {
-            social.wrapped = None;
-            social.reading_wrapped = None;
-        });
+        self.social
+            .update(cx, |social, _| social.put_the_deck_away());
         cx.notify();
     }
 
     pub(crate) fn turn_the_slide(&mut self, slides: isize, cx: &mut Context<Self>) -> bool {
         let turned = self.social.update(cx, |social, _| {
-            social.wrapped.as_mut().map(|deck| deck.turned_by(slides))
+            let turned = social.wrapped.as_mut().map(|deck| deck.turned_by(slides));
+
+            if turned == Some(true) {
+                social.rewind_the_slide();
+            }
+            turned
         });
 
         if turned == Some(true) {
@@ -153,7 +157,7 @@ impl RootView {
                 match answer {
                     Ok(Some(deck)) => this
                         .social
-                        .update(cx, |social, _| social.wrapped = Some(deck)),
+                        .update(cx, |social, _| social.show_the_deck(deck)),
                     Ok(None) => toast::tell(
                         Notice::Noted(words::wrapped::nothing_played().to_owned()),
                         cx,
@@ -267,6 +271,7 @@ impl RootView {
             return div();
         };
         let slide = deck.slides.get(deck.at).cloned();
+        let scroll = self.social.read(cx).slide_scroll.clone();
 
         let stage = div()
             .flex()
@@ -277,7 +282,7 @@ impl RootView {
             .min_h(px(0.0))
             .when_some(slide, |stage, slide| {
                 stage.child(motion::faded_in(
-                    slide_drawn(&slide, &deck.review),
+                    slide_drawn(&slide, &deck.review, &scroll),
                     ("wrapped-slide", deck.at),
                     motion::HANDS_OVER,
                 ))
@@ -471,7 +476,7 @@ fn named_file(path: &std::path::Path) -> String {
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
-fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
+fn slide_drawn(slide: &Slide, review: &YearReview, scroll: &ScrollHandle) -> Stateful<Div> {
     let headline = SharedString::from(slide.headline.clone());
     let tallied = slide.kind == SlideKind::Whole && review.holds_anything();
     let says_little = slide.rows.is_empty() && slide.bars.is_empty();
@@ -484,11 +489,13 @@ fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
 
     div()
         .id("wrapped-slide-body")
+        .debug_selector(|| "wrapped-slide-body".to_owned())
         .flex()
         .flex_col()
         .gap_3()
         .min_h(px(0.0))
         .overflow_y_scroll()
+        .track_scroll(scroll)
         .when(says_little, |body| body.items_center().text_center())
         .child(kit::eyebrow(slide.eyebrow.clone()).text_color(rgb(theme::accent())))
         .child(
@@ -681,14 +688,14 @@ fn bars_drawn(bars: &[SlideBar]) -> Stateful<Div> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::time::Duration;
 
     use resonate_core::wrapped::Ranked;
 
     use super::*;
 
-    fn a_deck() -> Deck {
+    pub(crate) fn a_deck() -> Deck {
         Deck::of(
             vec![2026],
             YearReview {
@@ -719,7 +726,7 @@ mod tests {
         driven.cx.update(|window, cx| {
             root.update(cx, |root, cx| {
                 root.social
-                    .update(cx, |social, _| social.wrapped = Some(a_deck()));
+                    .update(cx, |social, _| social.show_the_deck(a_deck()));
                 window.focus(&root.focus, cx);
                 cx.notify();
             });

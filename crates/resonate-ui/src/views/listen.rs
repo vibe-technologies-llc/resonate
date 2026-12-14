@@ -884,6 +884,7 @@ impl RootView {
                 .into_any_element();
         }
 
+        let scroll = self.listen.read(cx).microphones_scroll().clone();
         let held = match from {
             Listening::Microphone(Some(node)) => Some(node.as_str()),
             Listening::Microphone(None) | Listening::Desktop => None,
@@ -897,11 +898,13 @@ impl RootView {
                 .fold(
                     div()
                         .id("listen-microphones")
+                        .debug_selector(|| "listen-microphones".to_owned())
                         .flex()
                         .flex_col()
                         .gap_0p5()
                         .max_h(px(MICROPHONES_DRAWN_AT_MOST))
                         .overflow_y_scroll()
+                        .track_scroll(&scroll)
                         .child(self.microphone_row(
                             kit::radio_row(
                                 "listen-microphone-default",
@@ -1077,7 +1080,7 @@ fn listen_stage(
 mod tests {
     use std::{sync::Arc, time::Duration};
 
-    use gpui::TestAppContext;
+    use gpui::{TestAppContext, px};
     use resonate_engine::NodeName;
     use resonate_library::Library;
     use resonate_listen::Listening;
@@ -1272,5 +1275,82 @@ mod tests {
         driven.settle();
 
         assert!(matches!(stage(&mut driven), Stage::NoService));
+    }
+
+    fn hearing_many(driven: &mut Driven) {
+        let listen = driven.read(|root, _| root.listen.clone());
+        let microphones = (0..12)
+            .map(|at| (format!("alsa_input.{at}"), format!("Microphone {at}")))
+            .collect();
+
+        driven.cx.update(|_, cx| {
+            listen.update(cx, |listen, cx| {
+                listen.hearing_of(microphones);
+                cx.notify();
+            });
+        });
+        driven.settle();
+    }
+
+    fn among_many_microphones(cx: &mut TestAppContext) -> Driven {
+        let mut driven = Driven::open(cx, catalog());
+
+        driven.click("listen");
+        driven.click("listen-microphone");
+        hearing_many(&mut driven);
+        driven
+    }
+
+    #[gpui::test]
+    fn a_press_on_a_microphone_the_list_scrolled_out_of_view_is_refused(cx: &mut TestAppContext) {
+        let mut driven = among_many_microphones(cx);
+
+        let said = driven.refusal_of_a_press_on("listen-microphone-choice-11");
+
+        assert!(said.contains("listen-microphone-choice-11"), "{said}");
+        assert!(said.contains("scroll it into reach first"), "{said}");
+
+        driven.scroll("listen-microphones", 100_000.0);
+
+        let said = driven.refusal_of_a_press_on("listen-microphone-default");
+
+        assert!(said.contains("listen-microphone-default"), "{said}");
+    }
+
+    #[gpui::test]
+    fn the_microphones_are_back_at_their_top_once_the_sheet_closes_or_the_desktop_is_chosen(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = among_many_microphones(cx);
+
+        let handle = driven.scroll_handle_of("listen-microphones");
+        let root = driven.root.clone();
+
+        driven.scroll("listen-microphones", 100_000.0);
+
+        assert!(handle.offset().y < px(0.0));
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.close_the_listener(cx)));
+        driven.settle();
+
+        assert_eq!(handle.offset().y, px(0.0));
+
+        driven
+            .cx
+            .update(|_, cx| root.update(cx, |root, cx| root.open_the_listener(cx)));
+        driven.settle();
+        hearing_many(&mut driven);
+        driven.scroll("listen-microphones", 100_000.0);
+
+        assert!(handle.offset().y < px(0.0));
+
+        driven.cx.update(|_, cx| {
+            root.update(cx, |root, cx| root.listen_from(Listening::Desktop, cx));
+        });
+        driven.settle();
+
+        assert_eq!(handle.offset().y, px(0.0));
     }
 }

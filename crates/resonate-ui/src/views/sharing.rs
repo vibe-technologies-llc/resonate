@@ -119,7 +119,7 @@ impl RootView {
         });
 
         self.social.update(cx, |social, _| {
-            social.sharing = Some(Sharing {
+            social.show_the_sharing(Sharing {
                 playlist,
                 armed: Armed::Nothing,
                 seen,
@@ -130,10 +130,8 @@ impl RootView {
     }
 
     pub(crate) fn close_sharing(&mut self, cx: &mut Context<Self>) {
-        self.social.update(cx, |social, _| {
-            social.sharing = None;
-            social.reading_the_shares = None;
-        });
+        self.social
+            .update(cx, |social, _| social.put_the_sharing_away());
         if let Some(together) = together_of(cx) {
             together.watch(None);
         }
@@ -186,13 +184,17 @@ impl RootView {
         };
         let can_share = together_of(cx).is_some();
 
+        let scroll = self.social.read(cx).sharing_scroll.clone();
+
         let mut card = kit::sheet()
             .id("sharing-sheet")
+            .debug_selector(|| "sharing-sheet".to_owned())
             .dialog(words::sharing::share_label())
             .track_focus(&self.sheet_panels.holding(sheets::SHARING_PANEL, cx))
             .w(px(theme::wrapped_width()))
             .max_h(relative(0.94))
             .overflow_y_scroll()
+            .track_scroll(&scroll)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_sharing(cx)));
 
         card = match &sharing.seen {

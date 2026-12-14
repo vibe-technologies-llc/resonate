@@ -6,7 +6,7 @@ mod tests;
 
 use gpui::{
     AppContext as _, Context, Div, Entity, FontWeight, KeyDownEvent, MouseButton, Pixels,
-    SharedString, Stateful, Window, div, prelude::*, px, rgb,
+    ScrollHandle, SharedString, Stateful, Window, div, point, prelude::*, px, rgb,
 };
 
 pub(crate) use self::accounts::Account;
@@ -82,6 +82,7 @@ pub(crate) struct WelcomeTour {
     turns: usize,
     opened: Option<Account>,
     refocus: bool,
+    scroll: ScrollHandle,
 }
 
 impl WelcomeTour {
@@ -93,6 +94,7 @@ impl WelcomeTour {
             turns: 0,
             opened: None,
             refocus: false,
+            scroll: ScrollHandle::new(),
         }
     }
 
@@ -110,6 +112,10 @@ impl WelcomeTour {
 
     pub(crate) const fn turns(&self) -> usize {
         self.turns
+    }
+
+    pub(crate) const fn scroll(&self) -> &ScrollHandle {
+        &self.scroll
     }
 
     pub(crate) fn is_last(&self) -> bool {
@@ -145,6 +151,7 @@ impl WelcomeTour {
         };
         self.at = to;
         self.turns += 1;
+        self.scroll.set_offset(point(px(0.0), px(0.0)));
         self.opened = None;
         self.refocus = true;
         true
@@ -285,6 +292,7 @@ impl RootView {
         let placed = held.place_said();
         let turns = held.turns();
         let from = held.slides_from();
+        let scroll = held.scroll().clone();
 
         let top = self.welcome_top(tour, window, cx);
         let shown = self.step_drawn(step, tour, cx);
@@ -314,11 +322,13 @@ impl RootView {
             .child(
                 div()
                     .id(("welcome-body", turns))
+                    .debug_selector(|| "welcome-body".to_owned())
                     .flex()
                     .flex_col()
                     .flex_1()
                     .min_h(px(0.0))
                     .overflow_y_scroll()
+                    .track_scroll(&scroll)
                     .child(
                         div()
                             .id("welcome-placed")

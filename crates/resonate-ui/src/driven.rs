@@ -1,6 +1,7 @@
 use std::{
     env, fs,
     num::NonZeroUsize,
+    panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
     process,
     sync::{
@@ -650,6 +651,24 @@ impl Driven {
         let at = self.pressed_at(selector);
 
         self.click_at(at);
+    }
+
+    pub(crate) fn refusal_of_a_press_on(&mut self, selector: &'static str) -> String {
+        let refused = catch_unwind(AssertUnwindSafe(|| self.click(selector)))
+            .expect_err("a press on an element out of view went through");
+
+        refused
+            .downcast_ref::<String>()
+            .cloned()
+            .expect("the refusal says why")
+    }
+
+    pub(crate) fn scroll_handle_of(&mut self, selector: &'static str) -> ScrollHandle {
+        self.read(containers::known)
+            .into_iter()
+            .find(|(drawn, _)| *drawn == selector)
+            .map(|(_, handle)| handle)
+            .unwrap_or_else(|| panic!("no known scrolling pane is drawn as {selector}"))
     }
 
     pub(crate) fn click_with(&mut self, selector: &'static str, modifiers: Modifiers) {
