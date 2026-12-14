@@ -3,14 +3,23 @@ package org.resonate.android.lab
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.runtime.mutableStateOf
 import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import org.resonate.android.lyricsKey
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.LyricDetail
+import org.resonate.android.nativecore.LyricFrame
+import org.resonate.android.nativecore.LyricReads
+import org.resonate.android.nativecore.LyricRow
+import org.resonate.android.nativecore.LyricSheet
+import org.resonate.android.nativecore.LyricTiming
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.HeldCovers
+import org.resonate.android.ui.tools.LyricsState
 
 class LabQueue(val tracks: List<Track>, val row: Int, val positionMs: Long, val playing: Boolean) {
     val current: Track?
@@ -34,6 +43,7 @@ class LabScene(
     val artists: List<ArtistHit>,
     val playlists: List<MusicPlaylist>,
     val queue: LabQueue?,
+    val lyrics: LyricsState?,
     val covers: HeldCovers,
 ) {
     companion object {
@@ -54,12 +64,13 @@ class LabScene(
 
         fun parsed(text: String): LabScene {
             val scene = JSONObject(text)
-            val queue = scene.optJSONObject("queue")
+            val queue = scene.optJSONObject("queue")?.queue()
+            val online = scene.getBoolean("online")
             return LabScene(
                 name = scene.getString("scene"),
                 language = scene.getString("language"),
                 rightToLeft = scene.getBoolean("rightToLeft"),
-                online = scene.getBoolean("online"),
+                online = online,
                 songs = scene.getInt("songs"),
                 favourites = scene.getInt("favourites"),
                 library = scene.getJSONArray("library").tracks(),
@@ -68,16 +79,76 @@ class LabScene(
                 artistCount = scene.getInt("artistCount"),
                 artists = scene.getJSONArray("artists").artists(),
                 playlists = scene.getJSONArray("playlists").playlists(),
-                queue =
-                    queue?.let {
-                        LabQueue(
-                            tracks = it.getJSONArray("tracks").tracks(),
-                            row = it.getInt("row"),
-                            positionMs = it.getLong("positionMs"),
-                            playing = it.getBoolean("playing"),
-                        )
-                    },
+                queue = queue,
+                lyrics = queue?.let { scene.optJSONObject("lyrics")?.lyrics(it, online) },
                 covers = covers(scene.getJSONArray("covers"), scene.getJSONObject("coverOf")),
+            )
+        }
+
+        private fun JSONObject.queue() =
+            LabQueue(
+                tracks = getJSONArray("tracks").tracks(),
+                row = getInt("row"),
+                positionMs = getLong("positionMs"),
+                playing = getBoolean("playing"),
+            )
+
+        private fun JSONObject.lyrics(queue: LabQueue, online: Boolean): LyricsState {
+            val song = requireNotNull(queue.current).lyricsKey
+            val detail = LyricDetail.valueOf(getString("detail").uppercase())
+            val rows = getJSONArray("lines")
+            val lines = List(rows.length()) { index -> rows.getJSONObject(index).lyricRow(index) }
+            val sheet =
+                LyricSheet(
+                    trackId = song,
+                    origin = "",
+                    detail = detail,
+                    twoVoices = false,
+                    end = lines.size.toUInt(),
+                    writtenEnd = lines.count { !it.blank }.toUInt(),
+                    lines = lines,
+                    timing = LyricTiming(aheadMs = 0, moved = false, said = ""),
+                )
+            val current =
+                lines.indexOfLast { it.atMs?.let { at -> at <= queue.positionMs.toULong() } == true }
+                    .takeIf { it >= 0 }
+            val lit = current?.takeUnless { lines[it].blank }?.toUInt()
+            val frame =
+                LyricFrame(
+                    line = lit,
+                    active = listOfNotNull(lit),
+                    voiceOne = lit,
+                    voiceTwo = null,
+                    readAt = current?.toUInt(),
+                    reads = if (lit != null) LyricReads.At(lit) else LyricReads.Spent(current?.toUInt()),
+                    waiting = null,
+                    ended = false,
+                    wipes = emptyList(),
+                )
+            return LyricsState(
+                song = song,
+                sheet = sheet,
+                frame = mutableStateOf(frame),
+                following = true,
+                loading = false,
+                unread = false,
+                online = online,
+            )
+        }
+
+        private fun JSONObject.lyricRow(index: Int): LyricRow {
+            val text = getString("text")
+            val at = if (isNull("atMs")) null else getLong("atMs").toULong()
+            return LyricRow(
+                text = text,
+                atMs = at,
+                heardAtMs = at,
+                untilMs = null,
+                voice = 1u,
+                words = emptyList(),
+                blank = text.isBlank(),
+                written = index.toUInt(),
+                breathes = false,
             )
         }
 

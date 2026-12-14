@@ -342,6 +342,7 @@ fun NowPlayingScreen(
     lyrics: @Composable (Track, Modifier) -> Unit,
     servedDownload: @Composable (String) -> Unit,
     modifier: Modifier = Modifier,
+    showLyricsInitially: Boolean = false,
     sheetsOver: @Composable () -> Unit,
 ) {
     val playing = state.playing
@@ -352,7 +353,7 @@ fun NowPlayingScreen(
     var height by remember { mutableFloatStateOf(1f) }
     var dragged by remember { mutableFloatStateOf(0f) }
     val sheets = LocalSheets.current
-    var pane by rememberSaveable { mutableStateOf(Pane.ARTWORK) }
+    var pane by rememberSaveable { mutableStateOf(if (showLyricsInitially) Pane.LYRICS else Pane.ARTWORK) }
     PredictiveBackHandler(enabled = expansion.expanded) { events ->
         try {
             events.collect { event -> expansion.follow(1f - event.progress * BACK_PEEK) }

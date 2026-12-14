@@ -198,7 +198,10 @@ same data.
   previews and in the Robolectric screenshot tests, into the plain state the reworked screens take
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
   song and favourite counts, library, album count and albums, artist count and artists, playlists,
-  queue and covers; the lyrics, the failure and the party are not read yet.
+  queue, lyrics and covers. For the single-voice timed lyric fixtures, the staged frame uses the
+  queue's exported moment to find the current timed row and lights it when it holds words. The mini
+  player uses that same queue for the current song, transport and progress. The failure and party
+  remain unread.
 - **An export's keys are written in order whatever order they were put in** (`keyed_in_order`,
   `an_export_is_written_with_its_keys_in_order_whatever_order_they_were_put_in`): `serde_json` keeps
   insertion order in every build (`preserve_order`, pinned in the root manifest, `build.md`), so the

@@ -13,6 +13,14 @@ class LabSceneNames : PreviewParameterProvider<String> {
     override val values = LabScene.NAMES.asSequence()
 }
 
+class LyricsSceneNames : PreviewParameterProvider<String> {
+    override val values = sequenceOf("playing-with-lyrics", "hebrew-rtl")
+}
+
+class MiniPlayerSceneNames : PreviewParameterProvider<String> {
+    override val values = LabScene.NAMES.asSequence().filterNot { it == "empty" }
+}
+
 @Composable
 private fun OnStage(name: String, screen: @Composable (LabScene) -> Unit) {
     val context = LocalContext.current
@@ -25,6 +33,20 @@ private fun OnStage(name: String, screen: @Composable (LabScene) -> Unit) {
 @Composable
 private fun NowPlayingPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
     OnStage(scene) { NowPlayingOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun LyricsPreview(@PreviewParameter(LyricsSceneNames::class) scene: String) {
+    OnStage(scene) { NowPlayingOnStage(it, showLyrics = true) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun MiniPlayerPreview(@PreviewParameter(MiniPlayerSceneNames::class) scene: String) {
+    OnStage(scene) { MiniPlayerOnStage(it) }
 }
 
 @Preview(widthDp = 360, heightDp = 760)

@@ -736,10 +736,10 @@ and offers *Follow lyrics*; tapping a timed line seeks. Blur is dropped where an
 (`ANIMATOR_DURATION_SCALE` zero) or TalkBack is exploring (`rememberCalm`). A pane with no lyrics scrolls its empty state (`NoLyrics`), since large text makes it taller than the room above the controls and an unscrolled column squeezes its last child, the button; `EmptyState` itself cannot scroll, as many callers put it in a `LazyColumn` item.
 
 **The player's lyrics pane carries the *Sing along* switch** (`SingAlongSwitch`, `SingAlong.kt`, under
-`LyricsView` in `LyricsPane`): a row with a Material switch, toggled as one `Role.Switch` target, that reads the
-shown zone's `sing_along` from the snapshot (`singingAlong`, through `snapshotPart`) and presses
-`setSingAlong` through `LibraryRepository.request`, so the switch shows what the engine published, never
-a state of its own. A refusal (`SingAlongRefusal`, worded by `words` into `sing_along_mono`,
+the lyric lines in `LyricsPane`): a row with a Material switch, toggled as one `Role.Switch` target.
+The wired pane reads the shown zone's `sing_along` from the snapshot (`singingAlong`, through
+`snapshotPart`) and `ModelLyricsPresses` presses `setSingAlong` through `LibraryRepository.request`,
+so the switch shows what the engine published. A refusal (`SingAlongRefusal`, worded by `words` into `sing_along_mono`,
 `sing_along_surround`, `sing_along_not_stereo` and `sing_along_untouched`) is said beneath it while the
 switch stays pressable, so a choice made on a mono song can still be turned off
 (`SingAlongWordsTest`). The choice is kept per zone by the boundary (`mobile.md`'s *Lyrics*).
@@ -2234,9 +2234,13 @@ and `LocalResonate` into a state class and implements an interface of presses ov
 plain one draws from those alone. `NowPlaying` builds `NowPlayingState` (the `Playing`, the next
 song, the `Appearance`, the sleep timer's remainder, the zone shown, whether a favourite may be
 marked) and `ModelPresses` (a `PlayerPresses`) for `NowPlayingScreen`, which takes the position as a
-`State<Long>` (read only by the scrubber, so the 50 ms ticks recompose nothing else), the key
-handling as a modifier, and slots for what still reaches the boundary: the lyrics pane, a served
-song's download button and the sheets, drawn inside the artwork's theme. `LibraryScreen` builds
+`State<Long>` (read only by the scrubber, so the 50 ms ticks recompose nothing else) and takes the
+key handling as a modifier. It draws its lyrics, served download and sheet slots inside the
+artwork's theme. The wired `LyricsPane` supplies `LyricsState`, the zone's `SingingAlong`, and
+`ModelLyricsPresses` to the plain pane. The state carries the song's sheet, whether to follow it,
+and the empty state's flags. Only the lines read the clock's `State<LyricFrame?>`. The song's lyrics page shares `LyricsContent`.
+`MiniPlayer` gives `MiniPlayerCapsule` a `MiniPlayerState`, the position as a `State<Long>`, and
+`ModelMiniPlayerPresses` for transport and expansion. `LibraryScreen` builds
 `LibraryState` and `ModelLibraryPresses` for `LibraryPage`, whose shelves are a slot; `SongsTab`
 builds the default filter (`defaultTrackFilter` is a native call) and `ModelSongsPresses` for
 `SongsShelf`, which takes the whole song count apart from its rows so a paged scene reads its whole
@@ -2256,16 +2260,18 @@ the root `.gitignore`'s `debug`) holds `LabScene`, which reads `lab/<scene>.json
 assets (the build adds `src/test/resources` to them), `Staged`, which speaks the scene's language
 and direction through a configuration context of its own, holds its covers, works schemes inline and
 draws under `ResonateTheme` with the mauve accent, light or dark, `NowPlayingOnStage`,
-`LibraryOnStage`, `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage` and `Unpressed` (every press
-ignored), and `ScenePreviews.kt`, one `@Preview` a screen over every scene (`LabSceneNames`), light
-and dark, for Android Studio.
+`MiniPlayerOnStage`, `LibraryOnStage`, `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage` and
+`Unpressed` (every press ignored). `ScenePreviews.kt` gives Android Studio light and dark previews:
+`LabSceneNames` lists all scenes, `LyricsSceneNames` selects the two with lyrics for Now Playing
+with the pane already open, and `MiniPlayerSceneNames` selects the seven with a current queue track.
 
 **Roborazzi on Robolectric holds them** (`io.github.takahirom.roborazzi` 1.82, Robolectric 4.18,
 SDK 36, `GraphicsMode.NATIVE`, a plain `Application`, `PHONE`: 360 by 760 dp at hdpi, so a shot is
-540 by 1140 px). `NowPlayingScenesTest`, `LibraryScenesTest`, `AlbumsScenesTest`,
-`ArtistsScenesTest` and `PlaylistsScenesTest` (`android/app/src/testDebug`, since they read the
-debug sources) draw in light and dark: `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`,
-`long-titles` and `playing-with-lyrics`; `LibraryScenesTest` draws `empty`, `hebrew-rtl`,
+540 by 1140 px for a full screen). Tests in `android/app/src/testDebug` read the debug sources
+and draw in light and dark. `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`, `long-titles` and
+`playing-with-lyrics`; `LyricsScenesTest` shows the lyric pane in `hebrew-rtl` and
+`playing-with-lyrics`; `MiniPlayerScenesTest` captures the capsule in every queued scene.
+`LibraryScenesTest` draws `empty`, `hebrew-rtl`,
 `long-titles` and `huge-library`; `AlbumsScenesTest` and `ArtistsScenesTest` draw `hebrew-rtl`,
 `long-titles` and `huge-library`; `PlaylistsScenesTest` draws `hebrew-rtl` and `huge-library`,
 against the references in `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`

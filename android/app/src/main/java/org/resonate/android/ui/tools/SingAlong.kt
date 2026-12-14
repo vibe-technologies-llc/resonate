@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -23,8 +22,6 @@ import androidx.compose.ui.unit.dp
 import org.resonate.android.R
 import org.resonate.android.nativecore.SingAlongRefusal
 import org.resonate.android.nativecore.Snapshot
-import org.resonate.android.ui.LocalResonate
-import org.resonate.android.ui.library.snapshotPart
 
 private const val QUIET_REASON_ALPHA = 0.6f
 
@@ -42,10 +39,7 @@ fun SingAlongRefusal.words(): Int =
     }
 
 @Composable
-fun SingAlongSwitch(modifier: Modifier = Modifier) {
-    val resonate = LocalResonate.current
-    val singing by resonate.snapshotPart { it?.singingAlong() }
-    val now = singing ?: return
+fun SingAlongSwitch(now: SingingAlong, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("sing-along")) {
         Row(
             Modifier.fillMaxWidth()
@@ -53,7 +47,7 @@ fun SingAlongSwitch(modifier: Modifier = Modifier) {
                 .toggleable(
                     value = now.chosen,
                     role = Role.Switch,
-                    onValueChange = { on -> resonate.library.request { it.setSingAlong(on) } },
+                    onValueChange = onChange,
                 )
                 .testTag("sing-along-switch"),
             horizontalArrangement = Arrangement.SpaceBetween,

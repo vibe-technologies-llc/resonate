@@ -3,13 +3,19 @@ package org.resonate.android.lab
 import android.content.Context
 import android.content.res.Configuration
 import android.os.LocaleList
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -51,6 +57,9 @@ import org.resonate.android.ui.library.SongsPresses
 import org.resonate.android.ui.library.SongsShelf
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.rememberNavigator
+import org.resonate.android.ui.player.MiniPlayerCapsule
+import org.resonate.android.ui.player.MiniPlayerPresses
+import org.resonate.android.ui.player.MiniPlayerState
 import org.resonate.android.ui.player.NowPlayingScreen
 import org.resonate.android.ui.player.NowPlayingState
 import org.resonate.android.ui.player.PlayerExpansion
@@ -58,6 +67,9 @@ import org.resonate.android.ui.player.PlayerPresses
 import org.resonate.android.ui.player.Playing
 import org.resonate.android.ui.theme.LocalSchemeWork
 import org.resonate.android.ui.theme.ResonateTheme
+import org.resonate.android.ui.tools.LyricsPane
+import org.resonate.android.ui.tools.LyricsPresses
+import org.resonate.android.ui.tools.SingingAlong
 
 @Composable
 fun Staged(scene: LabScene, dark: Boolean, content: @Composable () -> Unit) {
@@ -92,7 +104,7 @@ private fun Context.speaking(language: String): Context {
 }
 
 @Composable
-fun NowPlayingOnStage(scene: LabScene) {
+fun NowPlayingOnStage(scene: LabScene, showLyrics: Boolean = false) {
     val queue = scene.queue
     val track = queue?.current
     val scope = rememberCoroutineScope()
@@ -110,10 +122,30 @@ fun NowPlayingOnStage(scene: LabScene) {
         position = position,
         presses = Unpressed,
         expansion = expansion,
-        lyrics = { _, _ -> },
+        lyrics = { _, slot ->
+            scene.lyrics?.let { LyricsPane(it, SingingAlong(chosen = false, refused = null), Unpressed, slot) }
+        },
         servedDownload = {},
+        showLyricsInitially = showLyrics,
         sheetsOver = {},
     )
+}
+
+@Composable
+fun MiniPlayerOnStage(scene: LabScene) {
+    val queue = requireNotNull(scene.queue)
+    val track = requireNotNull(queue.current)
+    val position = remember(queue) { mutableLongStateOf(queue.positionMs) }
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        MiniPlayerCapsule(
+            MiniPlayerState(track, queue.playing, track.durationMs.toLong(), showProgress = true),
+            position,
+            Unpressed,
+        )
+    }
 }
 
 private fun playingOf(queue: LabQueue, track: Track?) =
@@ -194,7 +226,8 @@ val UNFILTERED =
     )
 
 object Unpressed :
-    PlayerPresses, LibraryPresses, SongsPresses, AlbumsPresses, ArtistsPresses, PlaylistsPresses {
+    PlayerPresses, MiniPlayerPresses, LyricsPresses, LibraryPresses, SongsPresses,
+    AlbumsPresses, ArtistsPresses, PlaylistsPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -202,6 +235,16 @@ object Unpressed :
     override fun next() {}
 
     override fun seek(positionMs: Long) {}
+
+    override fun openPlayer() {}
+
+    override suspend fun followExpansion(fraction: Float) {}
+
+    override fun settleExpansion(velocity: Float, dragged: Float) {}
+
+    override fun retryLyrics() {}
+
+    override fun singAlong(enabled: Boolean) {}
 
     override fun skipBy(deltaMs: Long, durationMs: Long) {}
 

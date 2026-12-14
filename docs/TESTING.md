@@ -105,14 +105,13 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   catch a cover mid-fade: `cargo ui-lab check` shoots a reference twice before calling it changed
   and `record` keeps a shot only once two agree; the window telling when its covers are decoded and
   no motion runs would make one shot enough
-- [L · 0.23.0] Android screenshot tests cover Now Playing and the library's four shelves alone
-  (`android.md`'s *Previews and screenshots*): each other screen wants the same split, a state class
-  and a presses interface, a stage composable, a preview and a test per scene in light and dark. Left:
-  Now Playing's lyrics pane (`playing-with-lyrics`, the reader learning the scene's `lyrics`), the
-  mini player, Home's feed and shelves, search, the album, artist and playlist pages, the queue,
-  zones, speed, bookmarks and signal-path sheets, settings, the party screens (`party-guest`, the
-  reader learning `party`) and the `offline` and `errors` banners (the reader learning `failure` and
-  `online`)
+- [L · 0.23.0] Android screenshot tests cover Now Playing with its lyrics pane, the mini player and
+  the library's four shelves alone (`android.md`'s *Previews and screenshots*): each other screen
+  wants the same split, a state class and a presses interface, a stage composable, a preview and a
+  test per scene in light and dark. Left: Home's feed and shelves, search, the album, artist and
+  playlist pages, the queue, zones, speed, bookmarks and signal-path sheets, settings, the party
+  screens (`party-guest`, the reader learning `party`) and the `offline` and `errors` banners (the
+  reader learning `failure` and `online`)
 - [S · blocked: hardware] iOS lab scenes on a device: `python3 ios/install.py --lab hebrew-rtl`
   installs a debug build that opens the scene and `xtool launch org.resonate.ios -- -lab offline`
   changes scene with no reinstall (whether `xtool launch` ends a running copy is unseen);
