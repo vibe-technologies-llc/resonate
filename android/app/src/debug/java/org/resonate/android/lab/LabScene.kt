@@ -7,15 +7,18 @@ import androidx.compose.runtime.mutableStateOf
 import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import org.resonate.android.Pace
 import org.resonate.android.lyricsKey
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.Bookmark
 import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.EqualiserBand
 import org.resonate.android.nativecore.EqualiserCurve
 import org.resonate.android.nativecore.EqualiserFilter
 import org.resonate.android.nativecore.GainMode
+import org.resonate.android.nativecore.LoopedPassage
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.LyricDetail
 import org.resonate.android.nativecore.LyricFrame
@@ -24,11 +27,22 @@ import org.resonate.android.nativecore.LyricRow
 import org.resonate.android.nativecore.LyricSheet
 import org.resonate.android.nativecore.LyricTiming
 import org.resonate.android.nativecore.MusicPlaylist
+import org.resonate.android.nativecore.OutputPath
 import org.resonate.android.nativecore.PlaybackPreferences
+import org.resonate.android.nativecore.PlayerZone
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
+import org.resonate.android.nativecore.RouteKind
 import org.resonate.android.nativecore.ShuffleStyle
+import org.resonate.android.nativecore.SignalFormat
+import org.resonate.android.nativecore.SignalMode
+import org.resonate.android.nativecore.SignalPath
+import org.resonate.android.nativecore.SignalRoute
+import org.resonate.android.nativecore.SignalSource
+import org.resonate.android.nativecore.SignalStage
+import org.resonate.android.nativecore.SpeedHold
 import org.resonate.android.nativecore.Track
+import org.resonate.android.nativecore.Transport
 import org.resonate.android.ui.components.HeldCovers
 import org.resonate.android.ui.library.AlbumPage
 import org.resonate.android.ui.library.AlbumScreenState
@@ -37,6 +51,7 @@ import org.resonate.android.ui.library.ArtistScreenState
 import org.resonate.android.ui.library.Loaded
 import org.resonate.android.ui.library.PlaylistScreenState
 import org.resonate.android.ui.library.playlistEntries
+import org.resonate.android.ui.player.SpeedState
 import org.resonate.android.ui.tools.LyricsState
 
 class LabQueue(val tracks: List<Track>, val row: Int, val positionMs: Long, val playing: Boolean) {
@@ -69,6 +84,11 @@ class LabScene(
     val collectionPages: LabCollectionPages?,
     val queue: LabQueue?,
     val lyrics: LyricsState?,
+    val zones: List<PlayerZone>,
+    val speed: SpeedState,
+    val looped: LoopedPassage?,
+    val bookmarks: List<Bookmark>,
+    val signalPath: SignalPath?,
     val covers: HeldCovers,
     val preferences: PlaybackPreferences,
 ) {
@@ -108,6 +128,11 @@ class LabScene(
                 collectionPages = scene.optJSONObject("collectionPages")?.collectionPages(queue?.current?.id, online),
                 queue = queue,
                 lyrics = queue?.let { scene.optJSONObject("lyrics")?.lyrics(it, online) },
+                zones = scene.getJSONArray("zones").zones(),
+                speed = scene.getJSONObject("speed").speed(),
+                looped = scene.optJSONObject("looped")?.looped(),
+                bookmarks = scene.getJSONArray("bookmarks").bookmarks(),
+                signalPath = scene.optJSONObject("signalPath")?.signalPath(),
                 covers = covers(scene.getJSONArray("covers"), scene.getJSONObject("coverOf")),
                 preferences = scene.getJSONObject("preferences").preferences(),
             )
@@ -246,6 +271,15 @@ class LabScene(
 
         private fun JSONArray.playlists(): List<MusicPlaylist> = List(length()) { getJSONObject(it).playlist() }
 
+        private fun JSONArray.zones(): List<PlayerZone> = List(length()) { getJSONObject(it).zone() }
+
+        private fun JSONArray.bookmarks(): List<Bookmark> = List(length()) { getJSONObject(it).bookmark() }
+
+        private fun JSONArray.doubles(): List<Double> = List(length()) { getDouble(it) }
+
+        private fun JSONArray.signalStages(): List<SignalStage> =
+            List(length()) { SignalStage.valueOf(getString(it).screaming()) }
+
         private fun JSONArray.songIds(): List<ULong> = List(length()) { getLong(it).toULong() }
 
         private fun JSONObject.album() =
@@ -278,6 +312,82 @@ class LabScene(
                 followed = getBoolean("followed"),
                 shared = getBoolean("shared"),
             )
+
+        private fun JSONObject.zone() =
+            PlayerZone(
+                id = getInt("id").toUInt(),
+                name = getString("name"),
+                route = getString("route"),
+                device = getInt("device"),
+                shown = getBoolean("shown"),
+                volume = getDouble("volume").toFloat(),
+                transport = Transport.valueOf(getString("transport").screaming()),
+                playing = text("playing"),
+                renderer = text("renderer"),
+                rendererName = text("rendererName"),
+            )
+
+        private fun JSONObject.speed() =
+            SpeedState(
+                pace =
+                    Pace(
+                        chosen = getDouble("speed"),
+                        pitchFollows = getBoolean("pitchFollowsSpeed"),
+                        heard = getDouble("speedHeard"),
+                        held = text("speedHeld")?.let { SpeedHold.valueOf(it.screaming()) },
+                    ),
+                steps = getJSONArray("steps").doubles(),
+            )
+
+        private fun JSONObject.looped() =
+            LoopedPassage(
+                startMs = getLong("startMs").toULong(),
+                endMs = if (isNull("endMs")) null else getLong("endMs").toULong(),
+            )
+
+        private fun JSONObject.bookmark() =
+            Bookmark(
+                id = getLong("id").toULong(),
+                track = getLong("track").toULong(),
+                atMs = getLong("atMs").toULong(),
+                name = text("name"),
+            )
+
+        private fun JSONObject.signalPath() =
+            SignalPath(
+                source = getJSONObject("source").signalSource(),
+                stages = getJSONArray("stages").signalStages(),
+                foldedThrough = count("foldedThrough"),
+                mode = SignalMode.valueOf(getString("mode").screaming()),
+                route = getJSONObject("route").signalRoute(),
+            )
+
+        private fun JSONObject.signalSource() =
+            SignalSource(
+                codec = getString("codec"),
+                lossless = getBoolean("lossless"),
+                rate = getInt("rate").toUInt(),
+                bits = count("bits"),
+                channels = getInt("channels").toUInt(),
+            )
+
+        private fun JSONObject.signalRoute() =
+            SignalRoute(
+                kind = text("kind")?.let { RouteKind.valueOf(it.screaming()) },
+                name = text("name"),
+                format = getJSONObject("format").signalFormat(),
+                path = text("path")?.let { OutputPath.valueOf(it.screaming()) },
+            )
+
+        private fun JSONObject.signalFormat() =
+            SignalFormat(
+                rate = getInt("rate").toUInt(),
+                bits = getInt("bits").toUInt(),
+                float = getBoolean("float"),
+                channels = getInt("channels").toUInt(),
+            )
+
+        private fun String.screaming(): String = replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").uppercase()
 
         private fun JSONObject.track() =
             Track(

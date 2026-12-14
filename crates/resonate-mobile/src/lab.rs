@@ -175,6 +175,9 @@ pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
             })
             .map_err(unbuilt)?,
     );
+
+    resonate_words::speak(scene.language);
+
     let player = MobilePlayer::launched(
         folder,
         Arc::new(Refused),
@@ -186,8 +189,6 @@ pub(crate) fn staged(asked: &str, folder: &str) -> Result<Arc<MobilePlayer>> {
             beside: Some(Arc::clone(&files) as Arc<_>),
         },
     )?;
-
-    resonate_words::speak(scene.language);
 
     let mut indexed = BTreeMap::new();
 
@@ -226,17 +227,23 @@ mod tests {
     use super::*;
     use crate::{
         PlaybackPreferences, Snapshot, Track, Transport,
+        bookmarks::Bookmark,
         features::TrackFilter,
         lab_scenes,
+        looping::LoopedPassage,
         lyrics::{LyricDetail, LyricSheet},
+        pacing::speed_steps,
         playlists::MusicPlaylist,
         search::{AlbumHit, ArtistHit, CollectionOrder},
+        signal_path::{SignalPath, SignalStage},
         together::PartyHandingOver,
+        zoning::PlayerZone,
     };
 
     const SETTLED_WITHIN: Duration = Duration::from_secs(20);
     const LOOKED_AGAIN_AFTER: Duration = Duration::from_millis(10);
     const EXPORTED_PAGE: u32 = 100;
+    const OTHER_DEVICE: i32 = 7;
     const LISTED_A_PAGE_AT_A_TIME: u32 = 200;
     const EXPORTED_TO: &str = "../../android/app/src/test/resources/lab";
     const EXPORT_WRITTEN_WHEN: &str = "RESONATE_LAB_EXPORT";
@@ -310,6 +317,7 @@ mod tests {
                         .current
                         .as_ref()
                         .is_some_and(|current| current.title == playing.song.title)
+                    && (!queue.playing || snapshot.signal_path.is_some())
             })
         }
 
@@ -734,6 +742,170 @@ mod tests {
         })
     }
 
+    struct Furnishing {
+        other_zone: &'static str,
+        speed: Option<f64>,
+        looped: Option<(u64, Option<u64>)>,
+        bookmarks: &'static [(u64, Option<&'static str>)],
+    }
+
+    const fn furnishing(name: SceneName) -> Option<Furnishing> {
+        match name {
+            SceneName::PlayingWithLyrics => Some(Furnishing {
+                other_zone: "Kitchen",
+                speed: Some(1.25),
+                looped: Some((58_000, Some(79_000))),
+                bookmarks: &[
+                    (21_000, Some("Where the second voice comes in")),
+                    (96_000, None),
+                ],
+            }),
+            SceneName::HebrewRtl => Some(Furnishing {
+                other_zone: "מטבח",
+                speed: None,
+                looped: Some((20_000, None)),
+                bookmarks: &[(12_000, Some("הפזמון")), (48_000, None)],
+            }),
+            SceneName::LongTitles => Some(Furnishing {
+                other_zone: "The Speaker in the Back Room by the Window",
+                speed: None,
+                looped: None,
+                bookmarks: &[(
+                    33_000,
+                    Some("The part where everyone in the carriage starts to sing along"),
+                )],
+            }),
+            _ => None,
+        }
+    }
+
+    impl Stage {
+        fn furnished(&self, rested: Snapshot) -> Snapshot {
+            let (Some(furnishing), Some(current)) =
+                (furnishing(self.scene.name), rested.current.as_ref())
+            else {
+                return rested;
+            };
+
+            Arc::clone(&self.player)
+                .add_zone(
+                    furnishing.other_zone.to_owned(),
+                    OTHER_DEVICE,
+                    String::new(),
+                )
+                .expect("a second zone");
+
+            for (at_ms, name) in furnishing.bookmarks {
+                let bookmark = self
+                    .player
+                    .catalog
+                    .add_bookmark(current.id, *at_ms)
+                    .expect("a bookmark kept")
+                    .expect("the queued song is a document");
+
+                if let Some(name) = name {
+                    self.player
+                        .rename_bookmark(bookmark.id, Some((*name).to_owned()))
+                        .expect("a bookmark named");
+                }
+            }
+
+            if let Some(speed) = furnishing.speed {
+                self.player.set_speed(speed).expect("a speed");
+            }
+            if let Some((start, end)) = furnishing.looped {
+                self.player.set_loop_start(Some(start)).expect("a start");
+                if end.is_some() {
+                    self.player.set_loop_end(end).expect("an end");
+                }
+            }
+
+            let looped = furnishing
+                .looped
+                .map(|(start_ms, end_ms)| LoopedPassage { start_ms, end_ms });
+            let speed = furnishing.speed.unwrap_or(rested.speed);
+
+            self.settled(|snapshot| {
+                snapshot.looped == looped
+                    && snapshot.speed_heard == speed
+                    && snapshot.signal_path.as_ref().is_some_and(|path| {
+                        furnishing.speed.is_none() || path.stages.contains(&SignalStage::Speed)
+                    })
+            })
+        }
+    }
+
+    fn zone_exported(zone: &PlayerZone) -> Value {
+        json!({
+            "id": zone.id,
+            "name": zone.name,
+            "route": zone.route,
+            "device": zone.device,
+            "shown": zone.shown,
+            "volume": zone.volume,
+            "transport": format!("{:?}", zone.transport),
+            "playing": zone.playing,
+            "renderer": zone.renderer,
+            "rendererName": zone.renderer_name,
+        })
+    }
+
+    fn speed_exported(snapshot: &Snapshot) -> Value {
+        json!({
+            "speed": snapshot.speed,
+            "pitchFollowsSpeed": snapshot.pitch_follows_speed,
+            "speedHeard": snapshot.speed_heard,
+            "speedHeld": snapshot.speed_held.map(|hold| format!("{hold:?}")),
+            "steps": speed_steps(),
+        })
+    }
+
+    fn bookmark_exported(bookmark: &Bookmark) -> Value {
+        json!({
+            "id": bookmark.id,
+            "track": bookmark.track,
+            "atMs": bookmark.at_ms,
+            "name": bookmark.name,
+        })
+    }
+
+    fn looped_exported(looped: LoopedPassage) -> Value {
+        json!({
+            "startMs": looped.start_ms,
+            "endMs": looped.end_ms,
+        })
+    }
+
+    fn signal_path_exported(path: &SignalPath) -> Value {
+        json!({
+            "source": {
+                "codec": path.source.codec,
+                "lossless": path.source.lossless,
+                "rate": path.source.rate,
+                "bits": path.source.bits,
+                "channels": path.source.channels,
+            },
+            "stages": path
+                .stages
+                .iter()
+                .map(|stage| format!("{stage:?}"))
+                .collect::<Vec<_>>(),
+            "foldedThrough": path.folded_through,
+            "mode": format!("{:?}", path.mode),
+            "route": {
+                "kind": path.route.kind.map(|kind| format!("{kind:?}")),
+                "name": path.route.name,
+                "format": {
+                    "rate": path.route.format.rate,
+                    "bits": path.route.format.bits,
+                    "float": path.route.format.float,
+                    "channels": path.route.format.channels,
+                },
+                "path": path.route.path.map(|way| format!("{way:?}")),
+            },
+        })
+    }
+
     fn exported(name: SceneName) -> Value {
         let stage = staged_for_a_test(name);
         let library = stage.library();
@@ -766,6 +938,15 @@ mod tests {
 
         let pages = collection_pages(name, &stage.player, &albums, &artists, &queued);
         let rested = stage.at_rest();
+        let failure = rested.failure.clone();
+        let heard = stage.furnished(rested);
+        let zones = stage.player.zones();
+
+        let bookmarks = heard
+            .current
+            .as_ref()
+            .map(|track| stage.player.bookmarks_of(track.id).expect("the bookmarks"))
+            .unwrap_or_default();
         let mut covers: Vec<String> = Vec::new();
         let mut covered = Map::new();
 
@@ -824,9 +1005,14 @@ mod tests {
                 "positionMs": u64::try_from(queue.at.as_millis()).expect("a moment"),
                 "playing": queue.playing,
             })),
-            "failure": rested.failure,
+            "failure": failure,
             "lyrics": stage.sheet().as_ref().map(sheet_exported),
             "party": stage.player.party_shown().as_ref().map(party_exported),
+            "zones": zones.iter().map(zone_exported).collect::<Vec<_>>(),
+            "speed": speed_exported(&heard),
+            "looped": heard.looped.map(looped_exported),
+            "bookmarks": bookmarks.iter().map(bookmark_exported).collect::<Vec<_>>(),
+            "signalPath": heard.signal_path.as_ref().map(signal_path_exported),
             "covers": covers,
             "coverOf": covered,
             "preferences": preferences_exported(&stage.player.playback_preferences()),

@@ -53,6 +53,20 @@
       "songs": 5
     }
   ],
+  "bookmarks": [
+    {
+      "atMs": 12000,
+      "id": 1,
+      "name": "הפזמון",
+      "track": 1
+    },
+    {
+      "atMs": 48000,
+      "id": 2,
+      "name": null,
+      "track": 1
+    }
+  ],
   "collectionPages": {
     "album": {
       "album": {
@@ -871,6 +885,10 @@
       "uri": "content://resonate.lab/hebrew-rtl/000/00.wav"
     }
   ],
+  "looped": {
+    "endMs": null,
+    "startMs": 20000
+  },
   "lyrics": {
     "detail": "Lines",
     "lines": [
@@ -1071,5 +1089,71 @@
   },
   "rightToLeft": true,
   "scene": "hebrew-rtl",
-  "songs": 15
+  "signalPath": {
+    "foldedThrough": null,
+    "mode": "BitPerfect",
+    "route": {
+      "format": {
+        "bits": 16,
+        "channels": 2,
+        "float": false,
+        "rate": 44100
+      },
+      "kind": null,
+      "name": null,
+      "path": null
+    },
+    "source": {
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "lossless": true,
+      "rate": 44100
+    },
+    "stages": []
+  },
+  "songs": 15,
+  "speed": {
+    "pitchFollowsSpeed": false,
+    "speed": 1.0,
+    "speedHeard": 1.0,
+    "speedHeld": null,
+    "steps": [
+      0.5,
+      0.75,
+      0.9,
+      1.0,
+      1.1,
+      1.25,
+      1.5,
+      1.75,
+      2.0
+    ]
+  },
+  "zones": [
+    {
+      "device": 0,
+      "id": 1,
+      "name": "אזור ⁨1⁩",
+      "playing": "שיר לבוקר",
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": true,
+      "transport": "Playing",
+      "volume": 1.0
+    },
+    {
+      "device": 7,
+      "id": 2,
+      "name": "מטבח",
+      "playing": null,
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": false,
+      "transport": "Stopped",
+      "volume": 1.0
+    }
+  ]
 }

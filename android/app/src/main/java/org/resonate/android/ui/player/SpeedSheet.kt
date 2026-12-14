@@ -38,60 +38,84 @@ import org.resonate.android.nativecore.speedSteps
 internal fun speedReading(speed: Double): String =
     stringResource(R.string.speed_reading, Pacing.figure(speed, LocalConfiguration.current.locales[0]))
 
+data class SpeedState(val pace: Pace, val steps: List<Double>)
+
+interface SpeedPresses {
+    fun chooseSpeed(rate: Double)
+
+    fun pitchFollowsSpeed(follows: Boolean)
+}
+
+private class ModelSpeedPresses(private val model: PlayerViewModel) : SpeedPresses {
+    override fun chooseSpeed(rate: Double) = model.speed(rate)
+
+    override fun pitchFollowsSpeed(follows: Boolean) = model.pitchFollowsSpeed(follows)
+}
+
 @Composable
 internal fun SpeedSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
     val playing by model.playing.collectAsStateWithLifecycle()
     val pace = playing?.pace ?: Pace.NORMAL
     val steps = remember { speedSteps() }
-    val unfilled = ListItemDefaults.colors(containerColor = Color.Transparent)
+    val presses = remember(model) { ModelSpeedPresses(model) }
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("speed-sheet")) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+        SpeedContent(SpeedState(pace, steps), presses)
+    }
+}
+
+@Composable
+fun SpeedContent(
+    state: SpeedState,
+    presses: SpeedPresses,
+    modifier: Modifier = Modifier,
+) {
+    val unfilled = ListItemDefaults.colors(containerColor = Color.Transparent)
+    Column(modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+        Text(
+            stringResource(R.string.speed_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        state.pace.held?.let { hold ->
             Text(
-                stringResource(R.string.speed_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            pace.held?.let { hold ->
-                Text(
-                    stringResource(Pacing.heldBy(hold)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Column(Modifier.selectableGroup()) {
-                steps.forEach { step ->
-                    val chosen = step == pace.chosen
-                    ListItem(
-                        headlineContent = { Text(speedReading(step)) },
-                        trailingContent =
-                            if (chosen) {
-                                { Icon(Icons.Rounded.Check, contentDescription = null) }
-                            } else null,
-                        colors = unfilled,
-                        modifier =
-                            Modifier.selectable(
-                                selected = chosen,
-                                role = Role.RadioButton,
-                                onClick = { model.speed(step) },
-                            ),
-                    )
-                }
-            }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.speed_pitch_follows)) },
-                supportingContent = { Text(stringResource(R.string.speed_pitch_follows_detail)) },
-                trailingContent = { Switch(checked = pace.pitchFollows, onCheckedChange = null) },
-                colors = unfilled,
-                modifier =
-                    Modifier.toggleable(
-                        value = pace.pitchFollows,
-                        role = Role.Switch,
-                        onValueChange = model::pitchFollowsSpeed,
-                    ),
+                stringResource(Pacing.heldBy(hold)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             )
         }
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.selectableGroup()) {
+            state.steps.forEach { step ->
+                val chosen = step == state.pace.chosen
+                ListItem(
+                    headlineContent = { Text(speedReading(step)) },
+                    trailingContent =
+                        if (chosen) {
+                            { Icon(Icons.Rounded.Check, contentDescription = null) }
+                        } else null,
+                    colors = unfilled,
+                    modifier =
+                        Modifier.selectable(
+                            selected = chosen,
+                            role = Role.RadioButton,
+                            onClick = { presses.chooseSpeed(step) },
+                        ),
+                )
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.speed_pitch_follows)) },
+            supportingContent = { Text(stringResource(R.string.speed_pitch_follows_detail)) },
+            trailingContent = { Switch(checked = state.pace.pitchFollows, onCheckedChange = null) },
+            colors = unfilled,
+            modifier =
+                Modifier.toggleable(
+                    value = state.pace.pitchFollows,
+                    role = Role.Switch,
+                    onValueChange = presses::pitchFollowsSpeed,
+                ),
+        )
     }
 }

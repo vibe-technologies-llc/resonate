@@ -140,3 +140,38 @@ private fun ProcessingPreview(@PreviewParameter(SettingsSceneNames::class) scene
 private fun OutputPreview(@PreviewParameter(SettingsSceneNames::class) scene: String) {
     OnStage(scene) { OutputOnStage(it) }
 }
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun QueuePreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { QueueOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ZonesPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { ZonesOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SpeedPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { SpeedOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun MarksPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { MarksOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SignalPathPreview(@PreviewParameter(LabSceneNames::class) scene: String) {
+    OnStage(scene) { SignalPathOnStage(it) }
+}

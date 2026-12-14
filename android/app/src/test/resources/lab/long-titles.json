@@ -37,6 +37,14 @@
       "songs": 6
     }
   ],
+  "bookmarks": [
+    {
+      "atMs": 33000,
+      "id": 1,
+      "name": "The part where everyone in the carriage starts to sing along",
+      "track": 1
+    }
+  ],
   "collectionPages": {
     "album": {
       "album": {
@@ -732,6 +740,7 @@
       "uri": "content://resonate.lab/long-titles/001/02.wav"
     }
   ],
+  "looped": null,
   "lyrics": null,
   "online": true,
   "party": null,
@@ -907,5 +916,71 @@
   },
   "rightToLeft": false,
   "scene": "long-titles",
-  "songs": 9
+  "signalPath": {
+    "foldedThrough": null,
+    "mode": "BitPerfect",
+    "route": {
+      "format": {
+        "bits": 16,
+        "channels": 2,
+        "float": false,
+        "rate": 44100
+      },
+      "kind": null,
+      "name": null,
+      "path": null
+    },
+    "source": {
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "lossless": true,
+      "rate": 44100
+    },
+    "stages": []
+  },
+  "songs": 9,
+  "speed": {
+    "pitchFollowsSpeed": false,
+    "speed": 1.0,
+    "speedHeard": 1.0,
+    "speedHeld": null,
+    "steps": [
+      0.5,
+      0.75,
+      0.9,
+      1.0,
+      1.1,
+      1.25,
+      1.5,
+      1.75,
+      2.0
+    ]
+  },
+  "zones": [
+    {
+      "device": 0,
+      "id": 1,
+      "name": "Zone 1",
+      "playing": "An Overture for Everyone Who Ever Missed the Last Train Home and Walked the Whole Way Instead (Extended Version)",
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": true,
+      "transport": "Playing",
+      "volume": 1.0
+    },
+    {
+      "device": 7,
+      "id": 2,
+      "name": "The Speaker in the Back Room by the Window",
+      "playing": null,
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": false,
+      "transport": "Stopped",
+      "volume": 1.0
+    }
+  ]
 }

@@ -53,6 +53,7 @@
       "songs": 8
     }
   ],
+  "bookmarks": [],
   "collectionPages": null,
   "coverOf": {
     "1": 2,
@@ -642,6 +643,7 @@
       "uri": "content://resonate.lab/party-guest/001/06.wav"
     }
   ],
+  "looped": null,
   "lyrics": null,
   "online": true,
   "party": {
@@ -774,5 +776,59 @@
   },
   "rightToLeft": false,
   "scene": "party-guest",
-  "songs": 24
+  "signalPath": {
+    "foldedThrough": null,
+    "mode": "BitPerfect",
+    "route": {
+      "format": {
+        "bits": 16,
+        "channels": 2,
+        "float": false,
+        "rate": 44100
+      },
+      "kind": null,
+      "name": null,
+      "path": null
+    },
+    "source": {
+      "bits": 16,
+      "channels": 2,
+      "codec": "PCM",
+      "lossless": true,
+      "rate": 44100
+    },
+    "stages": []
+  },
+  "songs": 24,
+  "speed": {
+    "pitchFollowsSpeed": false,
+    "speed": 1.0,
+    "speedHeard": 1.0,
+    "speedHeld": null,
+    "steps": [
+      0.5,
+      0.75,
+      0.9,
+      1.0,
+      1.1,
+      1.25,
+      1.5,
+      1.75,
+      2.0
+    ]
+  },
+  "zones": [
+    {
+      "device": 0,
+      "id": 1,
+      "name": "Zone 1",
+      "playing": "Paper Ember",
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": true,
+      "transport": "Playing",
+      "volume": 1.0
+    }
+  ]
 }

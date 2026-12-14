@@ -200,11 +200,17 @@ same data.
   hundred `Track`s, the album count and first hundred `AlbumHit`s, the artist count and first
   hundred `ArtistHit`s, the `MusicPlaylist`s, the queue's tracks with its row, moment and state,
   the failure the phone was told, the lyric lines, the party, the staged player's
-  `PlaybackPreferences`, and every cover once (base64 PNG,
-  `covers`) with `coverOf` naming a track's. For `hebrew-rtl`, `long-titles` and `huge-library`,
+  `PlaybackPreferences`, the zones, the playback speed with its steps, the loop, the current song's
+  bookmarks, the signal path, and every cover once (base64 PNG, `covers`) with `coverOf` naming a
+  track's. For `hebrew-rtl`, `long-titles` and `huge-library`,
   `collection_pages` reads the first queued song's album and artist, with their songs and the
   artist's albums. It makes a playlist from queued songs and other albums' cover songs in the
   exporter's staged catalog after reading the playlist shelf, then exports its header and rows.
+  A scene loads with one zone, no bookmarks, no loop and songs at their own speed, so for
+  `playing-with-lyrics`, `hebrew-rtl` and `long-titles` the exporter gives its staged player what
+  the sheets draw (`furnishing`): a second zone on another device, bookmarks, a loop in the first
+  two and a 1.25 times speed in the first, then reads once the signal path says so. A debug build
+  opening the scene has none of it.
   Field names are the Kotlin bindings' (camelCase), an enum by its variant's name. The test fails
   when a file no longer matches its scene, naming each
   stale file and its first differing line, committed beside loaded; `RESONATE_LAB_EXPORT=write cargo
@@ -215,7 +221,7 @@ same data.
   previews and in the Robolectric screenshot tests, into the plain state the reworked screens take
   (`android.md`'s *Previews and screenshots*). It reads the language, direction, online state,
   song and favourite counts, library, album count and albums, artist count and artists, playlists,
-  collection pages, queue, lyrics and covers. For the single-voice timed lyric fixtures, the staged
+  collection pages, queue, lyrics, zones, speed, loop, bookmarks, signal path and covers. For the single-voice timed lyric fixtures, the staged
   frame uses the queue's exported moment to find the current timed row and lights it when it holds
   words. The mini player uses that same queue for the current song, transport and progress. The
   failure and party remain unread.

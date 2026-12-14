@@ -201,31 +201,39 @@ object SignalWords {
         }
 }
 
+data class SignalPathState(val path: SignalPath?)
+
 @Composable
 internal fun SignalPathSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
     val playing by model.playing.collectAsStateWithLifecycle()
-    val path = playing?.signalPath
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("signal-path-sheet")) {
-        Column(
-            Modifier.navigationBarsPadding()
-                .padding(bottom = 16.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
+        SignalPathContent(SignalPathState(playing?.signalPath))
+    }
+}
+
+@Composable
+fun SignalPathContent(state: SignalPathState, modifier: Modifier = Modifier) {
+    val path = state.path
+    Column(
+        modifier
+            .navigationBarsPadding()
+            .padding(bottom = 16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text(
+            stringResource(R.string.signal_path_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
+        )
+        if (path == null) {
             Text(
-                stringResource(R.string.signal_path_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
+                stringResource(R.string.signal_path_closed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            if (path == null) {
-                Text(
-                    stringResource(R.string.signal_path_closed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                )
-            } else {
-                SignalPathStages(path)
-            }
+        } else {
+            SignalPathStages(path)
         }
     }
 }

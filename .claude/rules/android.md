@@ -2248,6 +2248,12 @@ library (grouped as the region formats `%1$,d`); `AlbumsTab` builds `AlbumsState
 `ModelAlbumsPresses` (`AlbumsPresses`) for `AlbumsShelf`, `ArtistsTab` builds `ArtistsState` and
 `ModelArtistsPresses` (`ArtistsPresses`) for `ArtistsShelf`, and `PlaylistsTab` builds
 `PlaylistsState` and `ModelPlaylistsPresses` (`PlaylistsPresses`) for `PlaylistsShelf`.
+The player's sheets split the same way, each wired composable owning its `ModalBottomSheet` around
+a plain content composable: `QueueContent` draws the `QueueView` through `QueuePresses` and takes
+the mix button and a served song's download as slots, `ZonesContent` draws a `ZonesState` through
+`ZonesPresses`, `SpeedContent` a `SpeedState` through `SpeedPresses`, `MarksContent` a
+`MarksState` through `MarksPresses`, and `SignalPathContent` a `SignalPathState` alone. The dialogs
+a sheet's rows open belong to its content.
 `AlbumScreen`, `ArtistScreen` and `PlaylistScreen` each collect their view model into
 `AlbumScreenState`, `ArtistScreenState` and `PlaylistScreenState` for their plain overloads.
 `ModelAlbumPresses`, `ModelArtistPresses` and `ModelPlaylistPresses` wire their page actions and
@@ -2273,9 +2279,13 @@ and direction through a configuration context of its own, holds its covers, work
 draws under `ResonateTheme` with the mauve accent, light or dark, `NowPlayingOnStage`,
 `MiniPlayerOnStage`, `LibraryOnStage`, `AlbumsOnStage`, `ArtistsOnStage`, `PlaylistsOnStage`,
 `AlbumOnStage`, `ArtistOnStage`, `PlaylistOnStage`, `SettingsOnStage`, `AppearanceOnStage`,
-`PlaybackOnStage`, `ProcessingOnStage`, `OutputOnStage` and `Unpressed` (every press ignored). The
+`PlaybackOnStage`, `ProcessingOnStage`, `OutputOnStage`, `QueueOnStage`, `ZonesOnStage`,
+`SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage` and `Unpressed` (every press ignored). The
 settings stages draw the scene's `PlaybackPreferences` and, since a JVM test has no `AudioManager`
-devices, made-up outputs of their own and a fixed version, so a release changes no reference.
+devices, made-up outputs of their own and a fixed version, so a release changes no reference. A
+sheet is staged as its content at full size under a drag handle, never through a live
+`ModalBottomSheet`, so no animation decides a shot; the zones stage lists the settings stages' USB
+output.
 `ScenePreviews.kt` gives Android Studio light and dark previews. `LabSceneNames` lists all scenes,
 `LyricsSceneNames` selects the two with lyrics for Now Playing
 with the pane already open, `MiniPlayerSceneNames` selects the seven with a current queue track,
@@ -2295,8 +2305,11 @@ and draw in light and dark. `NowPlayingScenesTest` draws `empty`, `hebrew-rtl`, 
 `hebrew-rtl`, `long-titles` and `huge-library`. The artist test captures the header and album shelf,
 then scrolls to the songs for a second reference. `SettingsScenesTest`, `AppearanceScenesTest`,
 `PlaybackScenesTest`, `ProcessingScenesTest` and `OutputScenesTest` draw `hebrew-rtl` and
-`offline`, each page at its top and again scrolled to its end (`-end` in the reference's name). The
-tests compare against the references in
+`offline`, each page at its top and again scrolled to its end (`-end` in the reference's name).
+`QueueScenesTest` draws `empty`, `playing-with-lyrics`, `hebrew-rtl` and `long-titles`;
+`ZonesScenesTest` the last three; `SpeedScenesTest` `playing-with-lyrics` and `hebrew-rtl`;
+`MarksScenesTest` those two with `empty`, `offline` and `long-titles`; `SignalPathScenesTest` those
+two with `empty`. The tests compare against the references in
 `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`
 (beside the tests, one folder so a failure's `_compare.png` never collides). `android/gradle.properties` sets
 `roborazzi.test.verify=true`, so `:app:testDebugUnitTest` compares every shot and fails on a

@@ -57,6 +57,9 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.22.1] In Hebrew a figure with its unit reorders: *70 %* and *500 ms* put the unit first,
   and Audio output's *Current stream* and *This output takes* lines mix up the rate, depth and
   channel parts, since none is isolated as `Bidi` isolates a figure or a joined line
+- [S · 0.22.1] In Hebrew a speed reads *×0.5* for *0.5×* on the speed sheet and on Now Playing's
+  speed button, since `speedReading` is not held left to right through `Bidi.leftToRight` as
+  `android.md` asks of a figure with a sign
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked

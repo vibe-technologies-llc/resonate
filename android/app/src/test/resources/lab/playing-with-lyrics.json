@@ -53,6 +53,20 @@
       "songs": 8
     }
   ],
+  "bookmarks": [
+    {
+      "atMs": 21000,
+      "id": 1,
+      "name": "Where the second voice comes in",
+      "track": 2
+    },
+    {
+      "atMs": 96000,
+      "id": 2,
+      "name": null,
+      "track": 2
+    }
+  ],
   "collectionPages": null,
   "coverOf": {
     "1": 0,
@@ -642,6 +656,10 @@
       "uri": "content://resonate.lab/playing-with-lyrics/000/05.wav"
     }
   ],
+  "looped": {
+    "endMs": 79000,
+    "startMs": 58000
+  },
   "lyrics": {
     "detail": "Lines",
     "lines": [
@@ -971,5 +989,75 @@
   },
   "rightToLeft": false,
   "scene": "playing-with-lyrics",
-  "songs": 24
+  "signalPath": {
+    "foldedThrough": null,
+    "mode": "Converted",
+    "route": {
+      "format": {
+        "bits": 24,
+        "channels": 2,
+        "float": false,
+        "rate": 96000
+      },
+      "kind": null,
+      "name": null,
+      "path": null
+    },
+    "source": {
+      "bits": 24,
+      "channels": 2,
+      "codec": "PCM",
+      "lossless": true,
+      "rate": 96000
+    },
+    "stages": [
+      "Speed",
+      "PeakGuard",
+      "Dither"
+    ]
+  },
+  "songs": 24,
+  "speed": {
+    "pitchFollowsSpeed": false,
+    "speed": 1.25,
+    "speedHeard": 1.25,
+    "speedHeld": null,
+    "steps": [
+      0.5,
+      0.75,
+      0.9,
+      1.0,
+      1.1,
+      1.25,
+      1.5,
+      1.75,
+      2.0
+    ]
+  },
+  "zones": [
+    {
+      "device": 0,
+      "id": 1,
+      "name": "Zone 1",
+      "playing": "Every Lamp You Lit",
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": true,
+      "transport": "Playing",
+      "volume": 1.0
+    },
+    {
+      "device": 7,
+      "id": 2,
+      "name": "Kitchen",
+      "playing": null,
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": false,
+      "transport": "Stopped",
+      "volume": 1.0
+    }
+  ]
 }

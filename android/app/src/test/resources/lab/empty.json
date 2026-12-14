@@ -3,6 +3,7 @@
   "albums": [],
   "artistCount": 0,
   "artists": [],
+  "bookmarks": [],
   "collectionPages": null,
   "coverOf": {},
   "covers": [],
@@ -10,6 +11,7 @@
   "favourites": 0,
   "language": "en",
   "library": [],
+  "looped": null,
   "lyrics": null,
   "online": true,
   "party": null,
@@ -41,5 +43,37 @@
   "queue": null,
   "rightToLeft": false,
   "scene": "empty",
-  "songs": 0
+  "signalPath": null,
+  "songs": 0,
+  "speed": {
+    "pitchFollowsSpeed": false,
+    "speed": 1.0,
+    "speedHeard": 1.0,
+    "speedHeld": null,
+    "steps": [
+      0.5,
+      0.75,
+      0.9,
+      1.0,
+      1.1,
+      1.25,
+      1.5,
+      1.75,
+      2.0
+    ]
+  },
+  "zones": [
+    {
+      "device": 0,
+      "id": 1,
+      "name": "Zone 1",
+      "playing": null,
+      "renderer": null,
+      "rendererName": null,
+      "route": "",
+      "shown": true,
+      "transport": "Stopped",
+      "volume": 1.0
+    }
+  ]
 }

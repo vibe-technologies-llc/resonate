@@ -69,24 +69,73 @@ import org.resonate.android.served
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.words
 
+data class MarksState(
+    val hasTrack: Boolean,
+    val mayBookmark: Boolean,
+    val looped: LoopedPassage?,
+    val bookmarks: List<Bookmark>,
+)
+
+interface MarksPresses {
+    fun loopFromHere()
+
+    fun loopToHere()
+
+    fun nudgeLoop(side: LoopSide, nudge: LoopNudge)
+
+    fun clearLoop()
+
+    fun bookmarkHere()
+
+    fun jumpToBookmark(bookmark: Bookmark)
+
+    fun renameBookmark(bookmark: Bookmark, name: String?)
+
+    fun forgetBookmark(bookmark: Bookmark)
+}
+
+private class ModelMarksPresses(
+    private val model: PlayerViewModel,
+    private val marked: (suspend (MobilePlayer) -> Unit) -> Unit,
+) : MarksPresses {
+    override fun loopFromHere() = model.loopFromHere()
+
+    override fun loopToHere() = model.loopToHere()
+
+    override fun nudgeLoop(side: LoopSide, nudge: LoopNudge) = model.nudgeLoop(side, nudge)
+
+    override fun clearLoop() = model.clearLoop()
+
+    override fun bookmarkHere() = marked { native -> withContext(Dispatchers.IO) { native.bookmarkHere() } }
+
+    override fun jumpToBookmark(bookmark: Bookmark) = model.jumpTo(bookmark)
+
+    override fun renameBookmark(bookmark: Bookmark, name: String?) =
+        marked { native -> withContext(Dispatchers.IO) { native.renameBookmark(bookmark.id, name) } }
+
+    override fun forgetBookmark(bookmark: Bookmark) =
+        marked { native -> withContext(Dispatchers.IO) { native.forgetBookmark(bookmark.id) } }
+}
+
 @Composable
 internal fun MarksSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
     val resonate = LocalResonate.current
     val scope = rememberCoroutineScope()
-    val words = words()
     val playing by model.playing.collectAsStateWithLifecycle()
     val track = playing?.track
     val song = track?.takeUnless { it.served }?.id
-    val looped = playing?.looped
     var read by remember { mutableIntStateOf(0) }
     var bookmarks by remember(song) { mutableStateOf(emptyList<Bookmark>()) }
-    var naming by remember { mutableStateOf<Bookmark?>(null) }
-    val marked: (suspend (MobilePlayer) -> Unit) -> Unit = { change ->
-        resonate.attempt(scope) { native ->
-            change(native)
-            read++
+    val marked: (suspend (MobilePlayer) -> Unit) -> Unit =
+        remember(resonate, scope) {
+            { change ->
+                resonate.attempt(scope) { native ->
+                    change(native)
+                    read++
+                }
+            }
         }
-    }
+    val presses = remember(model, marked) { ModelMarksPresses(model, marked) }
     LaunchedEffect(song, read) {
         bookmarks =
             song?.let { id ->
@@ -95,71 +144,88 @@ internal fun MarksSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                     .getOrElse { emptyList() }
             } ?: emptyList()
     }
-    val unfilled = ListItemDefaults.colors(containerColor = Color.Transparent)
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("marks-sheet")) {
-        Column(
-            Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)
-        ) {
+        MarksContent(
+            MarksState(
+                hasTrack = track != null,
+                mayBookmark = song != null,
+                looped = playing?.looped,
+                bookmarks = bookmarks,
+            ),
+            presses,
+        )
+    }
+}
+
+@Composable
+fun MarksContent(
+    state: MarksState,
+    presses: MarksPresses,
+    modifier: Modifier = Modifier,
+) {
+    val words = words()
+    var naming by remember { mutableStateOf<Bookmark?>(null) }
+    val unfilled = ListItemDefaults.colors(containerColor = Color.Transparent)
+    Column(
+        modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)
+    ) {
+        Text(
+            stringResource(R.string.marks_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        LoopControls(presses, state.looped, enabled = state.hasTrack)
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text(
+            stringResource(R.string.bookmarks_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.bookmark_this_moment)) },
+            supportingContent =
+                if (state.hasTrack && !state.mayBookmark) {
+                    { Text(stringResource(R.string.bookmarks_unkept)) }
+                } else null,
+            leadingContent = { Icon(Icons.Rounded.BookmarkAdd, contentDescription = null) },
+            colors = unfilled,
+            modifier =
+                Modifier.testTag("bookmark-now").clickable(
+                    enabled = state.mayBookmark,
+                    role = Role.Button,
+                    onClick = presses::bookmarkHere,
+                ),
+        )
+        if (state.mayBookmark && state.bookmarks.isEmpty()) {
             Text(
-                stringResource(R.string.marks_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp),
+                stringResource(R.string.bookmarks_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            Spacer(Modifier.height(12.dp))
-            LoopControls(model, looped, enabled = track != null)
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            Text(
-                stringResource(R.string.bookmarks_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.bookmark_this_moment)) },
-                supportingContent =
-                    if (track != null && song == null) {
-                        { Text(stringResource(R.string.bookmarks_unkept)) }
-                    } else null,
-                leadingContent = { Icon(Icons.Rounded.BookmarkAdd, contentDescription = null) },
+        }
+        state.bookmarks.forEach { bookmark ->
+            BookmarkRow(
+                label = Looping.named(bookmark, words),
                 colors = unfilled,
-                modifier =
-                    Modifier.testTag("bookmark-now").clickable(enabled = song != null, role = Role.Button) {
-                        marked { native -> withContext(Dispatchers.IO) { native.bookmarkHere() } }
-                    },
+                onJump = { presses.jumpToBookmark(bookmark) },
+                onName = { naming = bookmark },
+                onForget = { presses.forgetBookmark(bookmark) },
             )
-            if (song != null && bookmarks.isEmpty()) {
-                Text(
-                    stringResource(R.string.bookmarks_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                )
-            }
-            bookmarks.forEach { bookmark ->
-                BookmarkRow(
-                    label = Looping.named(bookmark, words),
-                    colors = unfilled,
-                    onJump = { model.jumpTo(bookmark) },
-                    onName = { naming = bookmark },
-                    onForget = {
-                        marked { native -> withContext(Dispatchers.IO) { native.forgetBookmark(bookmark.id) } }
-                    },
-                )
-            }
         }
     }
     naming?.let { bookmark ->
         NameBookmarkDialog(
             bookmark,
-            save = { name ->
-                marked { native -> withContext(Dispatchers.IO) { native.renameBookmark(bookmark.id, name) } }
-            },
+            save = { name -> presses.renameBookmark(bookmark, name) },
             dismiss = { naming = null },
         )
     }
 }
 
 @Composable
-private fun LoopControls(model: PlayerViewModel, looped: LoopedPassage?, enabled: Boolean) {
+private fun LoopControls(presses: MarksPresses, looped: LoopedPassage?, enabled: Boolean) {
     val words = words()
     Column(Modifier.padding(horizontal = 24.dp)) {
         Text(stringResource(R.string.loop_title), style = MaterialTheme.typography.titleMedium)
@@ -171,14 +237,14 @@ private fun LoopControls(model: PlayerViewModel, looped: LoopedPassage?, enabled
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(
-                onClick = model::loopFromHere,
+                onClick = presses::loopFromHere,
                 enabled = enabled,
                 modifier = Modifier.weight(1f).testTag("loop-from-here"),
             ) {
                 Text(stringResource(R.string.loop_from_here))
             }
             FilledTonalButton(
-                onClick = model::loopToHere,
+                onClick = presses::loopToHere,
                 enabled = enabled,
                 modifier = Modifier.weight(1f).testTag("loop-to-here"),
             ) {
@@ -191,7 +257,7 @@ private fun LoopControls(model: PlayerViewModel, looped: LoopedPassage?, enabled
                 stringResource(R.string.loop_start_earlier),
                 stringResource(R.string.loop_start_later),
             ) { nudge ->
-                model.nudgeLoop(LoopSide.START, nudge)
+                presses.nudgeLoop(LoopSide.START, nudge)
             }
             if (looped.endMs != null) {
                 Nudges(
@@ -199,10 +265,10 @@ private fun LoopControls(model: PlayerViewModel, looped: LoopedPassage?, enabled
                     stringResource(R.string.loop_end_earlier),
                     stringResource(R.string.loop_end_later),
                 ) { nudge ->
-                    model.nudgeLoop(LoopSide.END, nudge)
+                    presses.nudgeLoop(LoopSide.END, nudge)
                 }
             }
-            TextButton(onClick = model::clearLoop, modifier = Modifier.testTag("loop-clear")) {
+            TextButton(onClick = presses::clearLoop, modifier = Modifier.testTag("loop-clear")) {
                 Text(stringResource(R.string.loop_clear))
             }
         }

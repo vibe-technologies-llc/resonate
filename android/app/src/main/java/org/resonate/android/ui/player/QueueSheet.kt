@@ -61,6 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.resonate.android.R
+import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.SleepTimer
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.clock
@@ -87,14 +88,85 @@ import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.shownTitle
 import org.resonate.android.words
 
+interface QueuePresses {
+    fun jump(row: Int)
+
+    fun move(from: Int, to: Int)
+
+    fun remove(track: Track)
+
+    fun removeAll(tracks: List<Track>)
+
+    fun clear()
+
+    fun widen(earlier: Boolean)
+
+    fun saveAsPlaylist(name: String)
+
+    fun continueFrom(handoff: HandedOff)
+
+    fun browseSongs()
+}
+
+private class ModelQueuePresses(
+    private val model: PlayerViewModel,
+    private val onBrowseSongs: () -> Unit,
+) : QueuePresses {
+    override fun jump(row: Int) = model.jump(row)
+
+    override fun move(from: Int, to: Int) = model.move(from, to)
+
+    override fun remove(track: Track) = model.remove(track)
+
+    override fun removeAll(tracks: List<Track>) = model.removeAll(tracks)
+
+    override fun clear() = model.clear()
+
+    override fun widen(earlier: Boolean) = model.widen(earlier)
+
+    override fun saveAsPlaylist(name: String) = model.saveAsPlaylist(name)
+
+    override fun continueFrom(handoff: HandedOff) = model.continueFrom(handoff)
+
+    override fun browseSongs() = onBrowseSongs()
+}
+
 @Composable
 fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
     val queue by model.queue.collectAsStateWithLifecycle()
-    val sheets = LocalSheets.current
     val navigator = LocalNavigator.current
     val expansion = LocalPlayerExpansion.current
     val scope = rememberCoroutineScope()
     val state = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val presses =
+        remember(model, scope, state, onDismiss, expansion, navigator) {
+            ModelQueuePresses(model) {
+                scope.launch { state.hide() }.invokeOnCompletion {
+                    onDismiss()
+                    expansion.collapse()
+                    navigator.open(Screen.Library)
+                }
+            }
+        }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+        QueueContent(
+            queue = queue,
+            presses = presses,
+            mixIntoQueue = { MixIntoQueueButton() },
+            servedDownload = { ExploreDownloadButton(it.uri) },
+        )
+    }
+}
+
+@Composable
+fun QueueContent(
+    queue: QueueView,
+    presses: QueuePresses,
+    modifier: Modifier = Modifier,
+    mixIntoQueue: @Composable () -> Unit = {},
+    servedDownload: @Composable (Track) -> Unit = {},
+) {
+    val sheets = LocalSheets.current
     var devicesOpen by rememberSaveable { mutableStateOf(false) }
     var clearing by rememberSaveable { mutableStateOf(false) }
     val handoffRows = if (queue.handoffs.isNotEmpty()) 1 else 0
@@ -125,15 +197,15 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
             keyOf = { rowKey(it) },
             firstIndex = { handoffRows + historyRows + currentRows + 1 },
             anchor = { queue.firstUpNext },
-            onMove = { from, to -> model.move(queue.first + from, queue.first + to) },
+            onMove = { from, to -> presses.move(queue.first + from, queue.first + to) },
         )
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+    Column(modifier) {
         if (selection.active) {
             SongSelectionBar(
                 tracks = selection.picked(rows) { rowKey(it) },
                 onSelectAll = { selection.selectAll(rows.map { rowKey(it) }) },
                 onClose = selection::clear,
-                removal = SelectionRemoval(removeFromQueue, model::removeAll),
+                removal = SelectionRemoval(removeFromQueue, presses::removeAll),
                 windowInsets = WindowInsets(0),
             )
         } else Row(
@@ -154,10 +226,10 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                 }
             }
             if (queue.size > 0) {
-                MixIntoQueueButton()
+                mixIntoQueue()
                 IconButton(
                     onClick = {
-                        sheets.name(saveAsPlaylist) { model.saveAsPlaylist(it) }
+                        sheets.name(saveAsPlaylist) { presses.saveAsPlaylist(it) }
                     }
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, saveAsPlaylist)
@@ -181,94 +253,96 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                         stringResource(R.string.queue_empty),
                         detail = stringResource(R.string.queue_empty_detail),
                         action = stringResource(R.string.queue_browse_songs),
-                        onAction = {
-                            scope.launch { state.hide() }.invokeOnCompletion {
-                                onDismiss()
-                                expansion.collapse()
-                                navigator.open(Screen.Library)
+                        onAction = presses::browseSongs,
+                    )
+                }
+            }
+        } else {
+            LaunchedEffect(list) {
+                snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
+                list.scrollToItem(handoffRows + historyRows)
+            }
+            LazyColumn(state = list, modifier = Modifier.fillMaxHeight().navigationBarsPadding()) {
+                if (queue.handoffs.isNotEmpty()) {
+                    item("handoffs") {
+                        CollectionRow(
+                            title = stringResource(R.string.queue_continue_listening),
+                            supporting =
+                                pluralStringResource(
+                                    R.plurals.queue_devices_available,
+                                    queue.handoffs.size,
+                                    queue.handoffs.size,
+                                ),
+                            onClick = { devicesOpen = true },
+                            leading = { IconTile(Icons.Rounded.Devices) },
+                        )
+                    }
+                }
+                if (queue.history.isNotEmpty()) {
+                    item("history") { SectionHeader(stringResource(R.string.queue_history)) }
+                    if (queue.earlier > 0) {
+                        item("earlier") {
+                            MoreRows(
+                                pluralStringResource(R.plurals.queue_earlier, queue.earlier, queue.earlier)
+                            ) {
+                                presses.widen(earlier = true)
                             }
-                        },
-                    )
+                        }
+                    }
+                    itemsIndexed(queue.history, key = { _, track -> rowKey(track) }) { index, track ->
+                        val row = queue.first + index
+                        QueueRow(
+                            track = track,
+                            onRemove = presses::remove,
+                            onClick = { presses.jump(row) },
+                            sheets = sheets,
+                            selection = selection.row(rowKey(track)),
+                            servedDownload = servedDownload,
+                        )
+                    }
                 }
-            }
-            return@ModalBottomSheet
-        }
-        LaunchedEffect(list) {
-            snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
-            list.scrollToItem(handoffRows + historyRows)
-        }
-        LazyColumn(state = list, modifier = Modifier.fillMaxHeight().navigationBarsPadding()) {
-            if (queue.handoffs.isNotEmpty()) {
-                item("handoffs") {
-                    CollectionRow(
-                        title = stringResource(R.string.queue_continue_listening),
-                        supporting =
-                            pluralStringResource(
-                                R.plurals.queue_devices_available,
-                                queue.handoffs.size,
-                                queue.handoffs.size,
-                            ),
-                        onClick = { devicesOpen = true },
-                        leading = { IconTile(Icons.Rounded.Devices) },
-                    )
+                queue.current?.let { current ->
+                    item("now") { SectionHeader(stringResource(R.string.player_now_playing)) }
+                    item(rowKey(current)) {
+                        TrackRow(
+                            current,
+                            playing = true,
+                            onClick = {},
+                            onMore = { sheets.song(current, queueId = current.queueId) },
+                            selection = selection.row(rowKey(current)),
+                        )
+                    }
                 }
-            }
-            if (queue.history.isNotEmpty()) {
-                item("history") { SectionHeader(stringResource(R.string.queue_history)) }
-                if (queue.earlier > 0) {
-                    item("earlier") {
-                        MoreRows(
-                            pluralStringResource(R.plurals.queue_earlier, queue.earlier, queue.earlier)
-                        ) {
-                            model.widen(earlier = true)
+                item("next") { SectionHeader(stringResource(R.string.queue_up_next)) }
+                items(reorder.shown.filter { rowKey(it) !in standing }, key = { rowKey(it) }) { track ->
+                    val key = rowKey(track)
+                    val at = upNextIndex[key] ?: -1
+                    val absolute = queue.first + queue.firstUpNext + at
+                    Box(reorderable(reorder, key)) {
+                        QueueRow(
+                            track = track,
+                            onRemove = presses::remove,
+                            onClick = { if (at >= 0) presses.jump(absolute) },
+                            sheets = sheets,
+                            selection = selection.row(key),
+                            servedDownload = servedDownload,
+                            onMoveUp = if (at > 0) ({ presses.move(absolute, absolute - 1) }) else null,
+                            onMoveDown =
+                                if (at in 0 until queue.upNext.size - 1) ({ presses.move(absolute, absolute + 1) })
+                                else null,
+                            handle = { DragHandle(reorder, key, track.shownTitle) },
+                        )
+                    }
+                }
+                if (queue.later > 0) {
+                    item("later") {
+                        MoreRows(pluralStringResource(R.plurals.queue_more, queue.later, queue.later)) {
+                            presses.widen(earlier = false)
                         }
                     }
                 }
-                itemsIndexed(queue.history, key = { _, track -> rowKey(track) }) { index, track ->
-                    val row = queue.first + index
-                    QueueRow(model, track, onClick = { model.jump(row) }, sheets = sheets, selection = selection.row(rowKey(track)))
-                }
+                item("end") { Spacer(Modifier.height(24.dp)) }
             }
-            queue.current?.let { current ->
-                item("now") { SectionHeader(stringResource(R.string.player_now_playing)) }
-                item(rowKey(current)) {
-                    TrackRow(
-                        current,
-                        playing = true,
-                        onClick = {},
-                        onMore = { sheets.song(current, queueId = current.queueId) },
-                        selection = selection.row(rowKey(current)),
-                    )
-                }
-            }
-            item("next") { SectionHeader(stringResource(R.string.queue_up_next)) }
-            items(reorder.shown.filter { rowKey(it) !in standing }, key = { rowKey(it) }) { track ->
-                val key = rowKey(track)
-                val at = upNextIndex[key] ?: -1
-                val absolute = queue.first + queue.firstUpNext + at
-                Box(reorderable(reorder, key)) {
-                    QueueRow(
-                        model,
-                        track,
-                        onClick = { if (at >= 0) model.jump(absolute) },
-                        sheets = sheets,
-                        selection = selection.row(key),
-                        onMoveUp = if (at > 0) ({ model.move(absolute, absolute - 1) }) else null,
-                        onMoveDown =
-                            if (at in 0 until queue.upNext.size - 1) ({ model.move(absolute, absolute + 1) })
-                            else null,
-                        handle = { DragHandle(reorder, key, track.shownTitle) },
-                    )
-                }
-            }
-            if (queue.later > 0) {
-                item("later") {
-                    MoreRows(pluralStringResource(R.plurals.queue_more, queue.later, queue.later)) {
-                        model.widen(earlier = false)
-                    }
-                }
-            }
-            item("end") { Spacer(Modifier.height(24.dp)) }
         }
     }
     if (clearing) {
@@ -280,7 +354,7 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                 TextButton(
                     onClick = {
                         clearing = false
-                        model.clear()
+                        presses.clear()
                     }
                 ) {
                     Text(
@@ -309,7 +383,7 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                         handoff,
                         onClick = {
                             devicesOpen = false
-                            model.continueFrom(handoff)
+                            presses.continueFrom(handoff)
                         },
                     )
                 }
@@ -333,11 +407,12 @@ private fun rowKey(track: Track): String = "q${track.queueId ?: track.id}"
 
 @Composable
 private fun QueueRow(
-    model: PlayerViewModel,
     track: Track,
+    onRemove: (Track) -> Unit,
     onClick: () -> Unit,
     sheets: org.resonate.android.ui.components.Sheets,
     selection: RowSelection,
+    servedDownload: @Composable (Track) -> Unit,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
     handle: (@Composable () -> Unit)? = null,
@@ -345,7 +420,7 @@ private fun QueueRow(
     val dismiss = rememberSwipeToDismissBoxState()
     LaunchedEffect(dismiss.currentValue) {
         if (dismiss.currentValue == SwipeToDismissBoxValue.EndToStart) {
-            model.remove(track)
+            onRemove(track)
             delay(UNREMOVED_AFTER_MS)
             dismiss.reset()
         }
@@ -370,7 +445,7 @@ private fun QueueRow(
                 words = words(),
                 title = track.shownTitle,
                 removal = R.string.reorder_remove_from_queue,
-                onRemove = { model.remove(track) },
+                onRemove = { onRemove(track) },
                 onMoveUp = onMoveUp,
                 onMoveDown = onMoveDown,
             ),
@@ -385,7 +460,7 @@ private fun QueueRow(
                     if (handle != null || track.id == 0uL) {
                         {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (track.id == 0uL) ExploreDownloadButton(track.uri)
+                                if (track.id == 0uL) servedDownload(track)
                                 IconButton(onClick = { sheets.song(track, queueId = track.queueId) }) {
                                     Icon(
                                         Icons.Rounded.MoreVert,

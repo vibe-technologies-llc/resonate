@@ -7,10 +7,14 @@ import android.media.AudioFormat
 import android.os.LocaleList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
@@ -31,10 +35,14 @@ import org.resonate.android.AudioOutput
 import org.resonate.android.ThemeMode
 import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
+import org.resonate.android.nativecore.Bookmark
 import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CollectionOrder
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.GainMode
+import org.resonate.android.nativecore.HandedOff
+import org.resonate.android.nativecore.LoopNudge
+import org.resonate.android.nativecore.LoopSide
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.OutputEncoding
@@ -56,6 +64,7 @@ import org.resonate.android.nativecore.Transport
 import org.resonate.android.outputKind
 import org.resonate.android.outputName
 import org.resonate.android.outputRouteOf
+import org.resonate.android.served
 import org.resonate.android.ui.Repeat
 import org.resonate.android.ui.components.LocalHeldCovers
 import org.resonate.android.ui.components.LocalSheets
@@ -87,6 +96,9 @@ import org.resonate.android.ui.library.SongsShelf
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.navigation.rememberNavigator
+import org.resonate.android.ui.player.MarksContent
+import org.resonate.android.ui.player.MarksPresses
+import org.resonate.android.ui.player.MarksState
 import org.resonate.android.ui.player.MiniPlayerCapsule
 import org.resonate.android.ui.player.MiniPlayerPresses
 import org.resonate.android.ui.player.MiniPlayerState
@@ -95,6 +107,16 @@ import org.resonate.android.ui.player.NowPlayingState
 import org.resonate.android.ui.player.PlayerExpansion
 import org.resonate.android.ui.player.PlayerPresses
 import org.resonate.android.ui.player.Playing
+import org.resonate.android.ui.player.QueueContent
+import org.resonate.android.ui.player.QueuePresses
+import org.resonate.android.ui.player.QueueView
+import org.resonate.android.ui.player.SignalPathContent
+import org.resonate.android.ui.player.SignalPathState
+import org.resonate.android.ui.player.SpeedContent
+import org.resonate.android.ui.player.SpeedPresses
+import org.resonate.android.ui.player.ZonesContent
+import org.resonate.android.ui.player.ZonesPresses
+import org.resonate.android.ui.player.ZonesState
 import org.resonate.android.ui.settings.AppearancePage
 import org.resonate.android.ui.settings.AppearancePresses
 import org.resonate.android.ui.settings.OutputPage
@@ -392,6 +414,77 @@ private fun stagedOutput(
     )
 }
 
+@Composable
+private fun SheetStage(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BottomSheetDefaults.DragHandle()
+            }
+            content()
+        }
+    }
+}
+
+private fun queueViewOf(queue: LabQueue?): QueueView {
+    if (queue == null) return QueueView(emptyList(), null, emptyList(), emptyList())
+    val row = queue.row.coerceIn(0, queue.tracks.size)
+    return QueueView(
+        history = queue.tracks.subList(0, row),
+        current = queue.tracks.getOrNull(row),
+        upNext = if (row + 1 < queue.tracks.size) queue.tracks.subList(row + 1, queue.tracks.size) else emptyList(),
+        handoffs = emptyList(),
+        first = 0,
+        total = queue.tracks.size,
+    )
+}
+
+@Composable
+fun QueueOnStage(scene: LabScene) {
+    SheetStage { QueueContent(queueViewOf(scene.queue), Unpressed, Modifier.fillMaxSize()) }
+}
+
+@Composable
+fun ZonesOnStage(scene: LabScene) {
+    SheetStage {
+        ZonesContent(
+            ZonesState(zones = scene.zones, outputs = listOf(stagedDac()), hasQueue = scene.queue != null),
+            Unpressed,
+            Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+fun SpeedOnStage(scene: LabScene) {
+    SheetStage { SpeedContent(scene.speed, Unpressed, Modifier.fillMaxSize()) }
+}
+
+@Composable
+fun MarksOnStage(scene: LabScene) {
+    val track = scene.queue?.current
+    SheetStage {
+        MarksContent(
+            MarksState(
+                hasTrack = track != null,
+                mayBookmark = track != null && !track.served,
+                looped = scene.looped,
+                bookmarks = scene.bookmarks,
+            ),
+            Unpressed,
+            Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+fun SignalPathOnStage(scene: LabScene) {
+    SheetStage { SignalPathContent(SignalPathState(scene.signalPath), Modifier.fillMaxSize()) }
+}
+
 val UNFILTERED =
     TrackFilter(
         text = "",
@@ -410,7 +503,8 @@ val UNFILTERED =
 object Unpressed :
     PlayerPresses, MiniPlayerPresses, LyricsPresses, LibraryPresses, SongsPresses,
     AlbumsPresses, ArtistsPresses, PlaylistsPresses, AlbumPresses, ArtistPresses, PlaylistPresses,
-    SettingsPresses, AppearancePresses, PlaybackPresses, ProcessingPresses, OutputPresses {
+    SettingsPresses, AppearancePresses, PlaybackPresses, ProcessingPresses, OutputPresses,
+    QueuePresses, ZonesPresses, SpeedPresses, MarksPresses {
     override fun toggle() {}
 
     override fun previous() {}
@@ -646,4 +740,68 @@ object Unpressed :
     override fun renameOutputSetup(from: String, to: String) {}
 
     override fun forgetOutputSetup(name: String) {}
+
+    override fun jump(row: Int) {}
+
+    override fun move(from: Int, to: Int) {}
+
+    override fun remove(track: Track) {}
+
+    override fun removeAll(tracks: List<Track>) {}
+
+    override fun clear() {}
+
+    override fun widen(earlier: Boolean) {}
+
+    override fun saveAsPlaylist(name: String) {}
+
+    override fun continueFrom(handoff: HandedOff) {}
+
+    override fun browseSongs() {}
+
+    override fun showZone(id: UInt) {}
+
+    override fun handOverTo(id: UInt) {}
+
+    override fun renameZone(id: UInt, name: String) {}
+
+    override fun removeZone(id: UInt) {}
+
+    override fun playZoneOn(id: UInt, renderer: String?) {}
+
+    override fun addZone(name: String, output: AudioOutput) {}
+
+    override fun lookForRenderers(enabled: Boolean) {}
+
+    override fun addRendererAddress(address: String) {}
+
+    override fun forgetRendererAddress(address: String) {}
+
+    override fun addReceiverAddress(address: String) {}
+
+    override fun forgetReceiverAddress(address: String) {}
+
+    override fun learnRenderer(node: String) {}
+
+    override fun forgetRendererLearnt(node: String) {}
+
+    override fun chooseSpeed(rate: Double) {}
+
+    override fun pitchFollowsSpeed(follows: Boolean) {}
+
+    override fun loopFromHere() {}
+
+    override fun loopToHere() {}
+
+    override fun nudgeLoop(side: LoopSide, nudge: LoopNudge) {}
+
+    override fun clearLoop() {}
+
+    override fun bookmarkHere() {}
+
+    override fun jumpToBookmark(bookmark: Bookmark) {}
+
+    override fun renameBookmark(bookmark: Bookmark, name: String?) {}
+
+    override fun forgetBookmark(bookmark: Bookmark) {}
 }
