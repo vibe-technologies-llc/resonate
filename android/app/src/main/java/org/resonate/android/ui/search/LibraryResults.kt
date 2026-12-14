@@ -561,16 +561,20 @@ private fun LazyListScope.hints(answer: LibraryAnswer, search: (String) -> Unit)
     }
     if (answer.completions.isNotEmpty()) {
         item(key = "completions") {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = Sizes.gutter),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.testTag("completions"),
-            ) {
-                items(answer.completions, key = { it }) { completion ->
-                    SuggestionChip(
-                        onClick = { search(completion) },
-                        label = { Text(completion, maxLines = 1) },
-                    )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val chipWidth = (maxWidth - Sizes.gutter * 2).coerceAtLeast(0.dp)
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = Sizes.gutter),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.testTag("completions"),
+                ) {
+                    items(answer.completions, key = { it }) { completion ->
+                        SuggestionChip(
+                            onClick = { search(completion) },
+                            label = { Text(completion, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.widthIn(max = chipWidth),
+                        )
+                    }
                 }
             }
         }

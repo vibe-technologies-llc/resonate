@@ -1481,7 +1481,9 @@ lyrics), then favourites, then play count, then folded title and id. Exports:
 full `track_count`, the albums and artists holding them with those named by the words first, the
 *Reads* chips, completions from `Spellings::completing`, and `did_you_mean` only where nothing
 matched), and `search_tracks(text, offset, limit)` the same ranking a page at a time (Search's *Show more* in the Songs scope reads the next 500 and lights them); `highlights(query, text, column)` is `Search::lit` in UTF-16 code units, as Swift and
-Kotlin index. `albums(order)`/`artists(order)` (`CollectionOrder`: alphabetical, artist, year newest
+Kotlin index. A completion chip takes at most the search row's width inside its gutters, with a
+single line ellipsised at that width. The row scrolls to the remaining chips and each chip submits
+its whole completion. `albums(order)`/`artists(order)` (`CollectionOrder`: alphabetical, artist, year newest
 first, recently added, plays) group in Rust: an album by folded title plus folded album artist,
 else artist (an empty album title is no album), and then, as the desktop's `grouping_keys` gather,
 keys meeting in a release id, or in one title and one sleeve (`sleeve_of`: the document's folder
