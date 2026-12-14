@@ -8806,7 +8806,9 @@ fn lit_as_its_words_are_heard(speed: PlaybackSpeed) -> Result<()> {
     const SUNG_LEVEL: i16 = 8_000;
     const DEVICE_LATENCY: usize = DEVICE_HZ / 5;
     const PULLED_A_TIME: usize = DEVICE_HZ / 200;
-    const LIT_LATE_BY_AT_MOST: usize = DEVICE_HZ / 16;
+    const CHAIN_ERROR_AT_MOST: usize = DEVICE_HZ / 1_000;
+    const LATE_MARGIN: usize = DEVICE_HZ / 1_000;
+    const LIT_LATE_BY_AT_MOST: usize = PULLED_A_TIME + CHAIN_ERROR_AT_MOST + LATE_MARGIN;
     const LIT_EARLY_BY_AT_MOST: usize = DEVICE_HZ / 1_000;
 
     let tree = Tree::new();
