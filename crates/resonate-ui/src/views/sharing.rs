@@ -186,17 +186,13 @@ impl RootView {
         };
         let can_share = together_of(cx).is_some();
 
-        let scroll = self.sheets.read(cx).scrolls().sharing();
-
         let mut card = kit::sheet()
             .id("sharing-sheet")
-            .debug_selector(|| "sharing-sheet".to_owned())
             .dialog(words::sharing::share_label())
             .track_focus(&self.sheet_panels.holding(sheets::SHARING_PANEL, cx))
             .w(px(theme::wrapped_width()))
             .max_h(relative(0.94))
             .overflow_y_scroll()
-            .track_scroll(&scroll)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_sharing(cx)));
 
         card = match &sharing.seen {

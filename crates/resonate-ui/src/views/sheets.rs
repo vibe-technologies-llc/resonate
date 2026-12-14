@@ -1,10 +1,9 @@
 use gpui::{App, Context, FocusHandle, WeakFocusHandle, Window};
 
-pub(crate) use self::{asked::Sheets, scrolls::SheetScrolls};
+pub(crate) use self::asked::Sheets;
 use crate::views::root::RootView;
 
 mod asked;
-mod scrolls;
 
 const TAB_STOPS_AT_MOST: usize = 128;
 
@@ -249,14 +248,6 @@ impl RootView {
         }
     }
 
-    fn rewind_what_is_closed(&self, cx: &App) {
-        let social = self.social.read(cx);
-
-        self.sheets
-            .read(cx)
-            .rewind_what_is_closed(social.wrapped.is_some(), social.sharing.is_some());
-    }
-
     pub(crate) fn remember_the_opener(&mut self, window: &Window, cx: &mut Context<Self>) {
         let opener = window.focused(cx);
 
@@ -272,9 +263,6 @@ impl RootView {
         self.sheet_panels.opening();
 
         let now = self.sheet_in_front(cx);
-
-        self.rewind_what_is_closed(cx);
-
         let change = Change::of(self.sheets.read(cx).standing.sheet, now);
         let focused = window.focused(cx);
 

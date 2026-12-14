@@ -286,17 +286,13 @@ impl RootView {
         let system = cx.platform_info().os;
         let groups = in_force(&cx.key_bindings().borrow(), system);
 
-        let scroll = self.sheets.read(cx).scrolls().shortcuts();
-
         let card = kit::sheet()
             .id("shortcuts-sheet")
-            .debug_selector(|| "shortcuts-sheet".to_owned())
             .dialog(words::shortcuts::heading())
             .track_focus(&self.sheet_panels.holding(sheets::SHORTCUTS_PANEL, cx))
             .w(px(theme::wrapped_width()))
             .max_h(relative(0.94))
             .overflow_y_scroll()
-            .track_scroll(&scroll)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_the_shortcuts(cx)))
             .child(
                 kit::sheet_heading(

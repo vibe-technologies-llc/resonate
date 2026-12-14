@@ -1,8 +1,7 @@
 use std::{env, fs, path::PathBuf, sync::Arc, time::SystemTime};
 
 use gpui::{
-    Context, Div, FontWeight, Role, ScrollHandle, SharedString, Stateful, div, prelude::*, px,
-    relative, rgb,
+    Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px, relative, rgb,
 };
 use resonate_core::{
     Calendar,
@@ -268,7 +267,6 @@ impl RootView {
             return div();
         };
         let slide = deck.slides.get(deck.at).cloned();
-        let scroll = self.sheets.read(cx).scrolls().slide_at(deck.at);
 
         let stage = div()
             .flex()
@@ -279,7 +277,7 @@ impl RootView {
             .min_h(px(0.0))
             .when_some(slide, |stage, slide| {
                 stage.child(motion::faded_in(
-                    slide_drawn(&slide, &deck.review, &scroll),
+                    slide_drawn(&slide, &deck.review),
                     ("wrapped-slide", deck.at),
                     motion::HANDS_OVER,
                 ))
@@ -473,7 +471,7 @@ fn named_file(path: &std::path::Path) -> String {
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
-fn slide_drawn(slide: &Slide, review: &YearReview, scroll: &ScrollHandle) -> Stateful<Div> {
+fn slide_drawn(slide: &Slide, review: &YearReview) -> Stateful<Div> {
     let headline = SharedString::from(slide.headline.clone());
     let tallied = slide.kind == SlideKind::Whole && review.holds_anything();
     let says_little = slide.rows.is_empty() && slide.bars.is_empty();
@@ -486,13 +484,11 @@ fn slide_drawn(slide: &Slide, review: &YearReview, scroll: &ScrollHandle) -> Sta
 
     div()
         .id("wrapped-slide-body")
-        .debug_selector(|| "wrapped-slide-body".to_owned())
         .flex()
         .flex_col()
         .gap_3()
         .min_h(px(0.0))
         .overflow_y_scroll()
-        .track_scroll(scroll)
         .when(says_little, |body| body.items_center().text_center())
         .child(kit::eyebrow(slide.eyebrow.clone()).text_color(rgb(theme::accent())))
         .child(
