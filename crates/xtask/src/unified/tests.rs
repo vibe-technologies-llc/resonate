@@ -1,10 +1,13 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use super::{PackageId, derived, direct_listed, features_listed, resolved};
-use crate::plan::{Host, WINDOW};
+use crate::{
+    plan::{Host, WINDOW},
+    run,
+};
 
 fn set(items: &[&str]) -> BTreeSet<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
@@ -15,13 +18,6 @@ fn id(name: &str, version: &str) -> PackageId {
         name: name.to_owned(),
         version: version.to_owned(),
     }
-}
-
-fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("the workspace root")
 }
 
 #[test]
@@ -135,7 +131,9 @@ thiserror v2.0.21\tstd
 
 #[test]
 fn the_workspace_derives_the_features_gpui_unifies_in_without_naming_the_window() {
-    let unified = resolved(&workspace(), false, Host::here()).expect("cargo tree resolves");
+    let root = run::workspace_root().expect("the workspace root as cargo spells it");
+
+    let unified = resolved(&root, false, Host::here()).expect("cargo tree resolves");
 
     assert!(!unified.packages.contains(WINDOW));
     assert!(
