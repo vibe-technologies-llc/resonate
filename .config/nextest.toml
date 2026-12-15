@@ -1,4 +1,4 @@
-nextest-version = { required = "0.9.151", recommended = "0.9.152" }
+nextest-version = { required = "0.9.151", recommended = "0.9.154" }
 
 [store]
 dir = "target/nextest"

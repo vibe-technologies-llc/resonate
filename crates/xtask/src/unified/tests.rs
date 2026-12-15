@@ -151,6 +151,7 @@ fn the_workspace_derives_the_features_gpui_unifies_in_without_naming_the_window(
         "{:?}",
         unified.features
     );
-    assert!(unified.packages.contains("resonate-codec"));
     assert!(unified.packages.contains("resonate-lyrics"));
+    assert!(unified.packages.contains("resonate-upnp"));
+    assert!(unified.packages.contains("resonate-engine"));
 }
