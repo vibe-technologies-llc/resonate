@@ -19,10 +19,11 @@ and wait for `adb wait-for-device` and `adb shell getprop sys.boot_completed` to
 
 ## Build, install, launch
 
-From the repository root (Gradle builds the Rust library and the Kotlin bindings first):
+From the repository root (Gradle builds the Rust library and the Kotlin bindings first, only for
+the device's ABI when it is named, which halves the Rust build):
 
 ```bash
-android/gradlew -p android :app:installDebug -q
+android/gradlew -p android :app:installDebug -q -Presonate.debugAbis="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 adb shell am force-stop org.resonate.android
 adb shell am start -n org.resonate.android/.MainActivity
 ```

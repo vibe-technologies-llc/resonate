@@ -20,12 +20,21 @@ fun versionCodeOf(version: String): Int {
     return ((major * 100 + minor) * 100 + patch) * 10 + candidate
 }
 
-val debugAbis: List<String> =
-    (findProperty("resonate.debugAbis") as String?)
+val shippedAbis = listOf("arm64-v8a", "x86_64")
+
+fun abisListed(property: String): List<String> =
+    providers
+        .gradleProperty(property)
+        .orNull
         ?.split(',')
         ?.map(String::trim)
         ?.filter(String::isNotEmpty)
-        ?.takeIf { it.isNotEmpty() } ?: listOf("arm64-v8a", "x86_64")
+        .orEmpty()
+
+val debugAbis: List<String> =
+    abisListed("android.injected.build.abi").firstOrNull { it in shippedAbis }?.let(::listOf)
+        ?: abisListed("resonate.debugAbis").takeIf { it.isNotEmpty() }
+        ?: shippedAbis
 
 val releaseKeystore = signingValue("resonate.signing.storeFile", "RESONATE_SIGNING_STORE_FILE")
 

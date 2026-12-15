@@ -129,7 +129,7 @@ screen, and write the preferences only when the words or the artwork move, never
 play or a pause; a drawing that fails (a launcher refusing the views, a cover too big for memory, the
 cover decoded at most 512 px) is logged and never ends the process. No widget starts a second engine or decodes the original music file.
 
-Each APK variant owns its native build task. Debug passes `--lab` to `build-native.py`, building
+Each APK variant owns its native build task. `build-native.py` builds every ABI the variant packages in one `cargo build` with a `--target` per triple (each triple's linker, `CC`, `CXX` and `AR` named in one environment), so one jobserver keeps the cores busy across both graphs where two runs left them idle while one ABI's last crates compiled and linked. The debug variant builds the ABIs `debugAbis` names: the first ABI the app ships among those Android Studio passes for the device it deploys to (`android.injected.build.abi`), else `-Presonate.debugAbis` (a comma-separated list), else both, so a run from Studio or the `run-android` skill compiles one. Debug passes `--lab` to `build-native.py`, building
 `resonate-mobile` with its `lab` feature; release omits it (and `build-native.py --lab` refuses
 `--profile release`), uses Cargo's release profile, including optimization and thin LTO, in a
 separate generated directory and packages ARM64 alone without emulator binaries; it never packages
@@ -2242,7 +2242,7 @@ both native ABIs and checks Kotlin and the manifest, and `:app:testDebugUnitTest
 JVM tests (`android/app/src/test`: queue edit arithmetic, queue read pacing, the loves sentence, the settings search, the search words, the lyric lines, the accents, the organising of a tree against a fake one, the welcome tour's first-launch decision and its steps) and the screenshot tests of
 `android/app/src/testDebug` (*Previews and screenshots*, below).
 `python3 android/check-native.py --sdk "$ANDROID_HOME"` checks ELF/APK alignment and runs
-clippy for both native targets, with and without `resonate-mobile`'s `lab` feature. With an emulator or device connected,
+clippy for both native targets in one run each, with and without `resonate-mobile`'s `lab` feature. With an emulator or device connected,
 `android/gradlew -p android :app:connectedDebugAndroidTest` exercises native loading, document
 identity, decode, playback, seeking, resumption, sound-setting restoration, sleep timers,
 metadata/artwork/sidecar lyrics, analysis, filtering, duplicate playlist/queue rows, listening

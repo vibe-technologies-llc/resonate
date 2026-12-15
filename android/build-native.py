@@ -50,26 +50,30 @@ TARGETS = [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86
 swept_before_building()
 selected = [entry for entry in TARGETS if entry[1] in args.abis]
 shutil.rmtree(output / "jniLibs", ignore_errors=True)
-for triple, abi in selected:
-    native = environment.copy()
+native = environment.copy()
+native.update({
+    "ANDROID_NDK_HOME": str(ndk),
+    "ANDROID_NDK_ROOT": str(ndk),
+    "RUSTFLAGS": "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--no-undefined",
+})
+command = [cargo, "build", "--locked", "-p", "resonate-mobile", "--lib"]
+for triple, _ in selected:
     key = triple.replace("-", "_")
     native.update({
         f"CARGO_TARGET_{key.upper()}_LINKER": str(toolchain / f"{triple}34-clang{compiler_suffix}"),
         f"CC_{key}": str(toolchain / f"{triple}34-clang{compiler_suffix}"),
         f"CXX_{key}": str(toolchain / f"{triple}34-clang++{compiler_suffix}"),
         f"AR_{key}": str(toolchain / f"llvm-ar{executable_suffix}"),
-        "ANDROID_NDK_HOME": str(ndk),
-        "ANDROID_NDK_ROOT": str(ndk),
-        "RUSTFLAGS": "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--no-undefined",
     })
-    command = [cargo, "build", "--locked", "-p", "resonate-mobile", "--lib", "--target", triple]
-    if args.lab:
-        command += ["--features", "lab"]
-    if args.profile == "release":
-        native["CARGO_PROFILE_RELEASE_STRIP"] = "debuginfo"
-        native["CARGO_PROFILE_RELEASE_PANIC"] = "unwind"
-        command.append("--release")
-    run(command, native)
+    command += ["--target", triple]
+if args.lab:
+    command += ["--features", "lab"]
+if args.profile == "release":
+    native["CARGO_PROFILE_RELEASE_STRIP"] = "debuginfo"
+    native["CARGO_PROFILE_RELEASE_PANIC"] = "unwind"
+    command.append("--release")
+run(command, native)
+for triple, abi in selected:
     destination = output / "jniLibs" / abi
     destination.mkdir(parents=True, exist_ok=True)
     shutil.copy2(target / triple / args.profile / "libresonate_mobile.so", destination)
