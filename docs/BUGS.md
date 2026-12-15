@@ -40,7 +40,7 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Sync
 
 ## Equaliser
-- [M] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
+- [M · 0.22.1] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
   above full scale. A matched noise burst at −1.65 dBTP before correction reached +3.40 dBTP
   through a unity direct tap and a quiet, two-second diffuse tail starting 0.25 s later.
   The bound gave −0.41 dBTP, a 3.81 dB shortfall. Tail-only and whole-response binary bursts
