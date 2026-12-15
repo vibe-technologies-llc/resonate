@@ -2040,3 +2040,192 @@ fn a_tone_on_a_tooth_of_a_long_reverberant_tail_is_bounded_where_the_tail_meets_
         }
     }
 }
+
+const PAST_NEAR_WINDOW: usize = RATE as usize / 5 + 1;
+const ROOM_MODE_HZ: f64 = 83.0;
+const LONG_ROOM_SECONDS: usize = 10;
+const FULL_SCALE_PCM: i32 = i16::MAX as i32;
+const STEREO_SILENCE_SAMPLES: usize = RATE as usize / 2;
+
+fn ten_second_room_taps() -> Vec<f64> {
+    let mut seed = 0x7a11_u32;
+
+    (0..RATE as usize * LONG_ROOM_SECONDS)
+        .map(|frame| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+
+            let white = f64::from(seed >> 8) / f64::from(1_u32 << 24) - 0.5;
+            let seconds = frame as f64 / f64::from(RATE);
+            let direct = if frame == 0 { 0.8 } else { 0.0 };
+            direct + white * 0.05 * (-seconds * 1.5).exp()
+        })
+        .collect()
+}
+
+fn damped_room_mode() -> Vec<f64> {
+    let mut taps: Vec<_> = (0..3 * RATE as usize)
+        .map(|frame| {
+            let seconds = frame as f64 / f64::from(RATE);
+            let phase = std::f64::consts::TAU * ROOM_MODE_HZ * seconds;
+            0.00012 * phase.sin() * (-seconds * 3.0).exp()
+        })
+        .collect();
+
+    taps[0] = 0.8;
+    taps
+}
+
+fn reverse_sign_song(response: &[f64], from: usize) -> Vec<i32> {
+    response
+        .iter()
+        .enumerate()
+        .rev()
+        .flat_map(|(lag, tap)| {
+            let sample = if lag < from || *tap == 0.0 {
+                0
+            } else {
+                (tap.signum() as i32) * FULL_SCALE_PCM
+            };
+            [sample, sample]
+        })
+        .chain(std::iter::repeat_n(0, STEREO_SILENCE_SAMPLES))
+        .collect()
+}
+
+fn damped_diffuse_tail() -> Vec<f64> {
+    let mut taps = a_long_reverberant_tail(0.0012);
+
+    for (lag, tap) in taps[TAIL_FROM..].iter_mut().enumerate() {
+        *tap *= (-1.5 * lag as f64 / f64::from(RATE)).exp();
+    }
+    taps
+}
+
+fn corrected_room(profile: Arc<Profile>, taps: Vec<f64>) -> Applied {
+    let correction = Impulse::new(SampleRate::HZ_44100, vec![taps]).expect("an impulse");
+    Applied::from(profile).corrected_by(Some(Arc::new(correction)))
+}
+
+fn bound_and_decode(applied: &Applied, gains: &BandGains, location: &MediaLocation) -> (f64, f64) {
+    let figures =
+        band_figures(&Sources::local(), location, None, &Watch::default()).expect("band figures");
+    let bounded = 20.0 * gains.bound(&figures.peaks).log10();
+    (bounded, peak_db_through_chain(applied, location))
+}
+
+fn assert_decode_margin(location: &MediaLocation, bounded: f64, decoded: f64, margin: f64) {
+    const MARGIN_TOLERANCE_DB: f64 = 0.1;
+
+    assert!(
+        (decoded - bounded - margin).abs() < MARGIN_TOLERANCE_DB,
+        "{location}: decoded {decoded:.2} dBTP, bound {bounded:.2} dBTP, expected decode minus bound {margin:+.2} dB"
+    );
+}
+
+#[test]
+fn reverse_sign_songs_exceed_the_bound_through_long_room_responses() {
+    let tree = Tree::new();
+    let rooms = [
+        (
+            "ten-second-room-with-smile",
+            octaves([6.0, 5.0, 3.0, 1.0, -1.0, -1.0, 1.0, 3.0, 5.0, 6.0]),
+            ten_second_room_taps(),
+            [13.74, 11.11],
+        ),
+        (
+            "damped-diffuse-tail",
+            Arc::new(Profile::flat()),
+            damped_diffuse_tail(),
+            [9.84, 8.87],
+        ),
+        (
+            "damped-room-mode",
+            Arc::new(Profile::flat()),
+            damped_room_mode(),
+            [0.26, 0.26],
+        ),
+    ];
+
+    for (room, profile, taps, margins) in rooms {
+        let frames = taps.len();
+        let applied = corrected_room(profile, taps);
+        let gains = bounded_under(&applied);
+
+        let responses = applied
+            .impulse_responses(frames, SampleRate::HZ_44100)
+            .expect("a response");
+        let response = &responses[0];
+
+        for ((song, from), margin) in [("whole", 0), ("tail", PAST_NEAR_WINDOW)]
+            .into_iter()
+            .zip(margins)
+        {
+            let location = tree.wave(
+                &format!("{room}-{song}.wav"),
+                RATE,
+                16,
+                &reverse_sign_song(response, from),
+            );
+            let (bounded, decoded) = bound_and_decode(&applied, &gains, &location);
+            let aligned: f64 = response[from..].iter().map(|tap| tap.abs()).sum();
+            let aligned_db = 20.0 * (aligned * f64::from(FULL_SCALE_PCM) / 32_768.0).log10();
+
+            assert!(
+                decoded >= aligned_db - 0.02,
+                "{location}: {decoded} under aligned peak {aligned_db}"
+            );
+
+            assert_decode_margin(&location, bounded, decoded, margin);
+        }
+    }
+}
+
+#[test]
+fn a_matched_noise_burst_exceeds_the_bound_through_a_quiet_diffuse_tail() {
+    let tree = Tree::new();
+    let profile = Arc::new(Profile::flat());
+    let taps = damped_diffuse_tail();
+    let tail = &taps[PAST_NEAR_WINDOW..];
+    let loudest = tail.iter().fold(0.0_f64, |peak, tap| peak.max(tap.abs()));
+    let scale = 0.5 / loudest;
+
+    let samples: Vec<_> = tail
+        .iter()
+        .rev()
+        .flat_map(|tap| {
+            let sample = (tap * scale * f64::from(FULL_SCALE_PCM)).round() as i32;
+            [sample, sample]
+        })
+        .chain(std::iter::repeat_n(0, STEREO_SILENCE_SAMPLES))
+        .collect();
+    let aligned = scale * tail.iter().map(|tap| tap * tap).sum::<f64>();
+    let aligned_db = 20.0 * aligned.log10();
+    let location = tree.wave("matched-diffuse-tail.wav", RATE, 16, &samples);
+    let dry = peak_db_through(&profile, &location);
+    let applied = corrected_room(profile, taps);
+
+    let (bounded, decoded) = bound_and_decode(&applied, &bounded_under(&applied), &location);
+
+    assert!(dry < 0.0, "{dry} dBTP before correction");
+    assert!(
+        (decoded - aligned_db).abs() < 0.02,
+        "{decoded} against aligned peak {aligned_db}"
+    );
+    assert!(
+        bounded < 0.0 && decoded > 0.0,
+        "{bounded} dBTP bounded, {decoded} dBTP decoded"
+    );
+
+    assert_decode_margin(&location, bounded, decoded, 3.81);
+}
+
+#[test]
+fn a_sustained_tone_at_the_room_mode_stays_under_the_bound() {
+    let tree = Tree::new();
+    let location = tree.wave("room-mode-tone.wav", RATE, 16, &tone(ROOM_MODE_HZ, 1.0));
+    let applied = corrected_room(Arc::new(Profile::flat()), damped_room_mode());
+
+    let (bounded, decoded) = bound_and_decode(&applied, &bounded_under(&applied), &location);
+
+    assert_decode_margin(&location, bounded, decoded, -2.56);
+}

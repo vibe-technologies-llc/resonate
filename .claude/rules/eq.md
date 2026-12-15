@@ -409,10 +409,25 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   `music_heard_apart_through_a_late_linear_phase_lift_is_bounded_moment_by_moment`), and a causal
   curve's ring is paid within twice the span it was. `Applied::impulse_responses` orders its
   responses as `heard_at` does (profile group outer, correction channel inner), so near and whole
-  are subtracted channel for channel. **What is rigorous and what is not**: the sum over a
+  are subtracted channel for channel. **A transient can exceed the late price.** At 44.1 kHz,
+  playing the reversed signs of the whole response or only the taps past 0.2 s, at full sample
+  scale, aligned those taps at one output sample. The decoded true peak exceeded the bound by
+  13.74 and 11.11 dB through the bench's ten-second room with its smile curve, and by 9.84 and
+  8.87 dB through a unity direct tap followed after 0.25 s by two seconds of decaying diffuse taps
+  whose total energy was 27.5 dB below the direct tap's. Through a three-second damped 83 Hz mode
+  with a direct tap, both sign songs exceeded the bound by 0.26 dB at peaks away from the alignment
+  sample, while a three-second tone at 83 Hz stayed 2.56 dB under it
+  (`reverse_sign_songs_exceed_the_bound_through_long_room_responses`,
+  `a_sustained_tone_at_the_room_mode_stays_under_the_bound`). A noise burst made of the reversed
+  diffuse taps themselves, scaled to half sample scale, had a true peak of −1.65 dBTP before
+  correction. The late taps aligned at +3.40 dBTP against a bound of −0.41 dBTP, a 3.81 dB shortfall
+  that leaves the fitted preamp at unity
+  (`a_matched_noise_burst_exceeds_the_bound_through_a_quiet_diffuse_tail`). The frequency envelope
+  covers the ring's steady gain. A burst can sum the taps coherently in time and exceed that price.
+  **What is rigorous and what is not**: the sum over a
   partition is exact, the moments hold every stretch with its neighbours, the codes round up, the
-  near envelope holds between bins, the ring is bounded by the whole song and its envelope between
-  the points, the whole node alone
+  near and late frequency envelopes hold between bins, the late response is priced at its steady
+  gain against whole-song peaks, the whole near node alone
   pays its L1, but what came together is read at one instant and held only as long as above, and
   `|G - c| * peak` bounds a narrower node's term exactly only for a steady tone or
   a sustained sum of tones; a transient

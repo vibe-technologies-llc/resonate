@@ -196,8 +196,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   scale passes under by 0.65 (`eq.md`). The node factors divide by the band's own L1, so they are a
   measure, not a proof; dropping that division would charge every chain the 1 to 2 a band-limited
   response carries whatever the curve
-- [M] *Fit the preamp*'s bound prices the response beyond the near window (the reverberant tail past
-  0.2 s) at its steady gain, and no adversarial song has been tried against it (`eq.md`)
 - [S] The encoder's declared lowpass is known for LAME, ffmpeg's AAC from Lavf 57.25 to 63.21 and
   libvorbis in stereo at 40 to 50 kHz alone (`resonate_core::Encoder`, `audio.md`): FAAC, a later
   ffmpeg, Apple's AAC and Opus declare none, so a master's lowpass under them is still read as a wall;
