@@ -13102,6 +13102,38 @@ fn a_stop_fades_the_level_out_before_the_stream_closes() -> Result<()> {
 }
 
 #[test]
+fn shutting_down_a_playing_engine_fades_before_the_stream_closes() -> Result<()> {
+    let (player, graph, _tree) = a_steady_level_playing(16_000)?;
+    let pull = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+    let player = Arc::new(player);
+    let stopping = Arc::clone(&player);
+    let shutting_down = thread::spawn(move || stopping.stop_engine());
+    let deadline = Instant::now() + PATIENCE;
+
+    while !shutting_down.is_finished() && Instant::now() < deadline {
+        graph.lock().pull(pull);
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    assert!(shutting_down.is_finished(), "the engine did not shut down");
+
+    shutting_down.join().expect("the engine shuts down");
+
+    assert!(matches!(
+        player.send(Command::Play),
+        Err(EngineError::EngineStopped)
+    ));
+
+    let held = graph.lock();
+    let heard = left_channel(&held.played);
+
+    assert_eq!(held.closes, 1);
+    assert_eq!(heard.last().copied(), Some(0));
+    assert!(largest_step(&heard) < 64);
+    Ok(())
+}
+
+#[test]
 fn a_sleep_timer_fades_the_music_out_before_it_pauses() -> Result<()> {
     let (player, graph, _tree) =
         a_steady_level_playing_for(16_000, LONGER_THAN_A_DOZE_PULLED_FAST_SECONDS)?;

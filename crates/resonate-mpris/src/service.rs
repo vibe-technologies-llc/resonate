@@ -233,6 +233,7 @@ impl Mpris {
 
     fn stop_thread(&mut self) {
         self.stop.store(true, Ordering::Release);
+        self.shared.nudge.nudge();
         match &mut self.service {
             Service::Bus(bus) => bus.rest(),
             #[cfg(any(windows, target_os = "macos"))]
@@ -789,6 +790,10 @@ fn announce(linking: &Linking, link: Link, told: &Receiver<Told>) {
 
     while !linking.stop.load(Ordering::Acquire) {
         let waited = shared.nudge.waited(wait);
+
+        if linking.stop.load(Ordering::Acquire) {
+            break;
+        }
 
         let next = snapshot(shared, playlists, Some(&watched));
         let seeked = next

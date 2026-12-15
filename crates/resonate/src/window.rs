@@ -220,6 +220,9 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             drop(together);
             submitting.leave();
             zones.leave();
+            for zone in zones.listed() {
+                zone.player.stop_engine();
+            }
         })
     };
 

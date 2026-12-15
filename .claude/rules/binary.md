@@ -343,6 +343,10 @@ them no type). Decoders: `audio.md`.
 On Windows the interrupts, the key reader and the settings folders are other modules (`windows.md`);
 what follows describes Unix, where `signals.rs` and termios are used.
 
+- **Desktop quit closes its zones' MPRIS services and then stops their engines.** The window's
+  leaving callback calls `Player::stop_engine` for each zone so a background reader holding a
+  player cannot keep its stream sounding past process exit. The engine publishes its last
+  position and lets the stream fade before shutdown.
 - **Hang-up and quit leave, like an interrupt.** `signals::ASKING_TO_LEAVE` = `SIGINT`, `SIGTERM`,
   `SIGHUP`, `SIGQUIT` (Ctrl-\, which `ISIG` delivers to a terminal taken a key at a time),
   watched by `quit_when_told` and `cancel_when_told`; a hang-up also tells `said` nobody reads where

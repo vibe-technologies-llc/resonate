@@ -588,6 +588,7 @@ struct Shelf {
     playing: Mutex<Option<PlaylistInfo>>,
     activated: Mutex<Vec<PlaylistId>>,
     revision: AtomicU64,
+    polls: AtomicU32,
 }
 
 impl Shelf {
@@ -605,12 +606,14 @@ impl Shelf {
             playing: Mutex::new(None),
             activated: Mutex::new(Vec::new()),
             revision: AtomicU64::new(0),
+            polls: AtomicU32::new(0),
         }
     }
 }
 
 impl Playlists for Shelf {
     fn revision(&self) -> u64 {
+        self.polls.fetch_add(1, Ordering::Relaxed);
         self.revision.load(Ordering::Acquire)
     }
 
@@ -4331,6 +4334,26 @@ fn the_idle_inhibit_is_held_while_sound_plays_and_let_go_when_it_pauses_stops_or
     );
 
     assert_eq!(closed_request(&portaled), again.request);
+}
+
+#[test]
+fn shutting_down_an_idle_bus_player_wakes_its_poll_and_releases_its_name() {
+    let Some(mut harness) = Harness::start() else {
+        return;
+    };
+    let name = harness.name();
+
+    harness.wait_for(
+        |harness| harness.shelf.polls.load(Ordering::Relaxed) >= 7,
+        "the first idle poll at the slower pace",
+    );
+
+    let began = Instant::now();
+
+    harness.mpris.take().expect("a running service").shutdown();
+
+    assert!(began.elapsed() < Duration::from_millis(750));
+    assert!(!harness.names().contains(&name));
 }
 
 #[test]

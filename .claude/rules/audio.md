@@ -595,6 +595,11 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   streams at differing rates; the client itself holds any number, below). **Seek in place** fades old audio out, new in. A stream opened mid-track opens
   `Entering::FadedIn`; at a track's start it opens whole, so a bit-perfect first frame is untouched.
   Only a stream the graph is pulling fades (`Output::is_sounding`).
+- **Engine shutdown publishes the last position, then retires any sounding output.** It waits
+  for the same fade as Stop, with the same limit for a graph that stops pulling, before closing
+  the stream and shutting down the backend. `Player::stop_engine` closes the command channel
+  and joins the engine even while another reader still holds the player
+  (`shutting_down_a_playing_engine_fades_before_the_stream_closes`).
 - **A volume or ReplayGain change is heard at once, on what the ring holds.** The consumer trims each
   frame by level-to-be-heard over level-rendered-at. `RingProducer::hear_at` stores the amplitude to be
   heard; `render_at(amplitude, ahead)` announces the frame from which the chain renders at a new

@@ -9,6 +9,7 @@ use std::{
 
 use ahash::AHashSet;
 use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
+use parking_lot::Mutex;
 use resonate_analysis::{Analysis, Applied, CUTS_AT_MOST, Cut, KeptAnalyses, Loudest, Watching};
 use resonate_audio::SinkInfo;
 use resonate_codec::Sources;
@@ -50,13 +51,13 @@ pub fn desktop_backend(app_name: &str) -> Result<Box<dyn Backend>> {
 }
 
 pub struct Player {
-    commands: Option<Sender<Request>>,
+    commands: Mutex<Option<Sender<Request>>>,
     events: Receiver<Event>,
     published: Published,
     catalog: Catalog,
     sources: Arc<Sources>,
     kept: Option<KeptAnalyses>,
-    thread: Option<JoinHandle<()>>,
+    thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Player {
@@ -125,13 +126,13 @@ impl Player {
 
         match started.recv() {
             Ok(Ok(())) => Ok(Self {
-                commands: Some(commands),
+                commands: Mutex::new(Some(commands)),
                 events,
                 published,
                 catalog: Catalog::new(Arc::clone(&sources)),
                 sources,
                 kept: None,
-                thread: Some(thread),
+                thread: Mutex::new(Some(thread)),
             }),
             Ok(Err(error)) => {
                 let _ = thread.join();
@@ -176,6 +177,7 @@ impl Player {
 
     fn post(&self, request: Request) -> Result<()> {
         self.commands
+            .lock()
             .as_ref()
             .ok_or(Error::EngineStopped)?
             .send(request)
@@ -341,14 +343,16 @@ impl Player {
         self.catalog.revision()
     }
 
-    pub fn shutdown(mut self) -> Result<()> {
-        self.stop_thread();
+    pub fn shutdown(self) -> Result<()> {
+        self.stop_engine();
         Ok(())
     }
 
-    fn stop_thread(&mut self) {
-        drop(self.commands.take());
-        if let Some(thread) = self.thread.take() {
+    pub fn stop_engine(&self) {
+        let mut running = self.thread.lock();
+
+        drop(self.commands.lock().take());
+        if let Some(thread) = running.take() {
             let _ = thread.join();
         }
     }
@@ -371,7 +375,7 @@ pub fn cuts_to_fit(rows: &QueueRows, playing: Option<usize>) -> Vec<Cut> {
 
 impl Drop for Player {
     fn drop(&mut self) {
-        self.stop_thread();
+        self.stop_engine();
     }
 }
 

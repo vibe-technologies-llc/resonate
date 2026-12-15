@@ -167,9 +167,13 @@ subscribes to `NameLost` *before* claiming; a thread of its own reads it. On los
 claims `org.mpris.MediaPlayer2.resonate.instance<pid>` (then `instance<pid>-<n>`, up to `INSTANCES`
 = 16, else `Error::NameTaken`), as `claim` does for a name taken before start. `Claimed` is the cell
 the poll, the name watch and `Mpris` share: the name held (`Mpris::name`) and the connection holding
-it (`Mpris::unique_name`, `None` while the player is off the bus). `Mpris::shutdown`: stop flag, join poll thread,
-`ReleaseName`, close connection (so the release's `NameLost` reads as teardown), remove the cover
-folder; idempotent (`Drop` reruns it). `crates/resonate-mpris/tests/name.rs` is its own test binary:
+it (`Mpris::unique_name`, `None` while the player is off the bus). `Mpris::shutdown` sets the stop
+flag and rings the poll's `Nudge` before joining it. The poll checks the flag again after waking,
+so closing an idle player skips the rest of the one-second wait and any new publish. Shutdown
+then sends `ReleaseName`, closes the connection (so the release's `NameLost` reads as teardown),
+and removes the cover folder. `Drop` can run the same teardown again.
+`shutting_down_an_idle_bus_player_wakes_its_poll_and_releases_its_name` checks the resting poll
+and bus release. `crates/resonate-mpris/tests/name.rs` is its own test binary:
 instance names are keyed by pid and each process has its own `INSTANCES` pool.
 
 **Every zone is a player of its own on the bus, under a name its number keeps.** The window's first

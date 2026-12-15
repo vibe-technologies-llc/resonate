@@ -888,10 +888,13 @@ impl Engine {
 
         self.publish();
         self.tell_what_was_published();
-        if let Some(output) = self.output.as_mut() {
-            output.close();
+        self.retire_the_output();
+        while self.retiring.is_some() {
+            self.finish_fading();
+            if self.retiring.is_some() {
+                thread::sleep(SHORTEST_TICK);
+            }
         }
-        self.close_what_was_retiring();
         self.close_what_was_kept();
         if let Some(streaming) = self.streaming.as_mut() {
             streaming.stop();
