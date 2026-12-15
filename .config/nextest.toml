@@ -24,6 +24,10 @@ filter = "package(resonate-dsp) & test(/^corpus::/)"
 slow-timeout = { period = "60s", terminate-after = 30 }
 
 [[profile.default.overrides]]
+filter = "package(resonate-analysis) & test(=analysis::a_study_alone_and_the_study_inside_an_analysis_are_one_answer)"
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+[[profile.default.overrides]]
 filter = "package(resonate-mpris) & test(/gaming::/)"
 test-group = "game-mode-name"
 

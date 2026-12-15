@@ -346,7 +346,10 @@ three hours.
   (`priority`: `resonate-analysis` at 100, the library, the phones' boundary, UPnP, Cast and the
   engine at 50), so the long tests are not the tail of a run whose sum of test time is about sixteen
   times its length on sixteen threads. `resonate-dsp`'s `corpus::` is killed at thirty minutes
-  instead, since it reads as much as the corpus folder it is given holds. The `ci` profile, which every CI line names (`--profile ci`),
+  instead, since it reads as much as the corpus folder it is given holds. `resonate-analysis`'s
+  `a_study_alone_and_the_study_inside_an_analysis_are_one_answer` is killed at ten minutes, since
+  one of its three whole studies is paced to a quarter of a core (`analysis.md`): a hosted Mac
+  took it from 142 to 171 s and once past five minutes, Windows 116 to 154 s. The `ci` profile, which every CI line names (`--profile ci`),
   prints each failure again at the end and on macOS puts `resonate-engine`'s tests in the
   `engine-alone` group (one at a time, `macos.md`).
 - **A crate's integration tests are one binary, `suite`**: `autotests = false` and one `[[test]]`
