@@ -2090,9 +2090,9 @@ dependencies = [
 
 [[package]]
 name = "mibz2"
-version = "0.5.28"
+version = "0.5.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1acaae012f6e78072c2c2bc9a4e4829862ccd91109817d54bd75e103e3cfb4fe"
+checksum = "24e39827399c9377a8debd67684dd35f087726883cddf1240d7dd328906b1349"
 
 [[package]]
 name = "minimal-lexical"
