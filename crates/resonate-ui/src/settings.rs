@@ -1415,6 +1415,17 @@ impl SettingsWriter {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn in_place(settings: Arc<dyn Settings>) -> Self {
+        Self {
+            settings,
+            pending: Vec::new(),
+            writing: false,
+            sent: None,
+            worker: None,
+        }
+    }
+
     pub(crate) fn change(&mut self, change: SettingChange) {
         self.pending.push(change);
     }

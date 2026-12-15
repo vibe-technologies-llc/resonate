@@ -801,7 +801,8 @@ pub(crate) fn recording_what_is_stored(
     driven: &mut Driven,
 ) -> Arc<parking_lot::Mutex<Vec<crate::settings::SettingChange>>> {
     let recorded = Arc::new(parking_lot::Mutex::new(Vec::new()));
-    let writer = crate::settings::SettingsWriter::over(Arc::new(Recorded(Arc::clone(&recorded))));
+    let writer =
+        crate::settings::SettingsWriter::in_place(Arc::new(Recorded(Arc::clone(&recorded))));
 
     driven.root.update(&mut driven.cx, |root, _| {
         root.settings_written = writer;

@@ -54,7 +54,7 @@ impl Pane {
     fn over(cx: &mut TestAppContext, library: Arc<Library>) -> Self {
         let mut driven = Driven::open(cx, library);
         let written = Arc::new(Mutex::new(Vec::new()));
-        let writer = SettingsWriter::over(Arc::new(Recorded(Arc::clone(&written))));
+        let writer = SettingsWriter::in_place(Arc::new(Recorded(Arc::clone(&written))));
 
         driven.root.update(&mut driven.cx, |root, _| {
             root.settings_written = writer;
