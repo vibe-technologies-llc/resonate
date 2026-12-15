@@ -16,6 +16,8 @@ tasks:
   fmt [--check]             rust-formatter over the workspace, fuzz/ and dsp-lab/
   lint                      every clippy line CI runs, -D warnings, and the DSP lab's on Linux
   test [-- <nextest args>]  cargo nextest run over the workspace and the DSP lab, under dbus-run-session where there is one
+  unified [-- <nextest args>]
+                            headless packages' tests with every direct dependency feature the workspace unifies in
   audit                     cargo audit over Cargo.lock against the advisory database, the ignores in .cargo/audit.toml
   check                     fmt --check, audit, lint and test: the gate before a push
   android                   the debug APK, its lint and unit tests, then the native check (ANDROID_HOME)
@@ -52,6 +54,7 @@ pub enum Task {
     Format,
     Lint,
     Test,
+    Unified,
     Audit,
     Check,
     Android,
@@ -61,10 +64,11 @@ pub enum Task {
 }
 
 impl Task {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Format,
         Self::Lint,
         Self::Test,
+        Self::Unified,
         Self::Audit,
         Self::Check,
         Self::Android,
@@ -78,6 +82,7 @@ impl Task {
             Self::Format => "fmt",
             Self::Lint => "lint",
             Self::Test => "test",
+            Self::Unified => "unified",
             Self::Audit => "audit",
             Self::Check => "check",
             Self::Android => "android",
@@ -190,16 +195,22 @@ fn refuse_what_does_not_apply(task: Task, flags: &Flags) -> Result<(), Error> {
         return Ok(());
     }
 
-    let cargo = [Task::Lint, Task::Test, Task::Check];
+    let changed = [Task::Lint, Task::Test, Task::Check];
+    let locked = [Task::Lint, Task::Test, Task::Unified, Task::Check];
+    let nextest = [Task::Test, Task::Unified];
     let sweep = [Task::Sweep];
 
     let given: [(&'static str, bool, &[Task]); 13] = [
         ("--check", flags.check, &[Task::Format]),
         ("--build", flags.build, &[Task::Ios]),
         ("--target", flags.target.is_some(), &[Task::Lint]),
-        ("--changed", flags.changed || flags.since.is_some(), &cargo),
-        ("--locked", flags.locked, &cargo),
-        ("--", !flags.passed_on.is_empty(), &[Task::Test]),
+        (
+            "--changed",
+            flags.changed || flags.since.is_some(),
+            &changed,
+        ),
+        ("--locked", flags.locked, &locked),
+        ("--", !flags.passed_on.is_empty(), &nextest),
         ("--dry-run", flags.dry_run, &sweep),
         ("--budget-only", flags.budget_only, &sweep),
         ("--older-than", flags.older_than.is_some(), &sweep),

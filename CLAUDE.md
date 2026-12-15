@@ -258,8 +258,11 @@ Invariants the layering protects (the rules files have the rest):
   the packages changed since `origin/master` (`--since <rev>` for another) and those depending on
   them, `resonate-words-build` always tested; a change to a root manifest, the lock or `.cargo/` is
   every package. Each step prints one line and keeps its output under `target/xtask/`, a failure
-  showing its last lines (`--verbose` streams instead); `cargo xtask fmt`, `audit`, `android`, `ios
+  showing its last lines (`--verbose` streams instead); `cargo xtask fmt`, `unified`, `audit`, `android`, `ios
   [--build]`, `sweep` and `help` are the rest (`build.md`).
+- `cargo xtask unified`: derives every direct external dependency feature the full workspace resolve
+  unifies in over the headless resolve and runs the affected headless packages' tests with those
+  features turned on, without building `resonate-ui` (`build.md`'s *One resolve or the other*).
 - `cargo xtask sweep`: the build folders of every checkout (`target`, `target/fuzzing`, `fuzz/target`, `dsp-lab/target`, a target directory cargo is told to use elsewhere, the phones'
   `.cargo-target`, Gradle's `build` and `.cxx`, `ios/.build`, `ios/xtool`, the IPAs), what no build
   touched in 7 days removed, then the oldest past each folder's budget, the newest output of each
@@ -354,7 +357,7 @@ Invariants the layering protects (the rules files have the rest):
   `compare-resamplers` skills). Not in CI: it needs libsoxr unless `--no-default-features`, and an
   idle machine for its timings.
 
-CI (`ci.yml`) runs the clippy lines through `cargo xtask lint --locked --verbose` and the nextest lines (the headless suite runs in one job under `dbus-run-session`, including the bus tests), the DSP ceilings bench, the Windows and macOS builds, the fuzz build, the server package and the Android checks of this list; the other benches, the profiling build, `cargo xwin` (CI builds Windows natively), the iOS checks, `cargo xtask sweep` and the DSP lab run locally, and `release.yml` runs on tags only. The debug profile optimises the realtime and DSP crates and dependencies alone, splits its debug info out of the link, and `target-cpu=native` is set
+CI (`ci.yml`) runs the clippy lines through `cargo xtask lint --locked --verbose` and the nextest lines (the headless suite runs in one job under `dbus-run-session`, including the bus tests), the DSP ceilings bench, the Windows and macOS builds, the fuzz build, the server package and the Android checks of this list; the other benches, the profiling build, `cargo xwin` (CI builds Windows natively), the iOS checks, `cargo xtask sweep`, `cargo xtask unified` and the DSP lab run locally, and `release.yml` runs on tags only. The debug profile optimises the realtime and DSP crates and dependencies alone, splits its debug info out of the link, and `target-cpu=native` is set
 (`build.md`).
 
 `cargo run -- <subcommand> --help` is the grammar (`binary.md`); the binary doubles as the audio

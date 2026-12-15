@@ -1,6 +1,8 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::{DSP_LAB, Host, Program, Selection, Step, Summary, UI_LAB, audit, format, lint, test};
+use super::{
+    DSP_LAB, Host, Program, Selection, Step, Summary, UI_LAB, audit, format, lint, test, unified,
+};
 
 fn these(packages: &[&str]) -> Selection {
     Selection::These(
@@ -310,4 +312,49 @@ fn the_advisories_are_one_cargo_audit_step() {
     let steps: Vec<String> = audit().iter().map(line).collect();
 
     assert_eq!(steps, ["cargo audit"]);
+}
+
+#[test]
+fn unified_runs_the_affected_packages_with_weak_dependency_features_and_skips_when_empty() {
+    let bus = Host {
+        linux: true,
+        bus: true,
+    };
+    let packages: BTreeSet<String> = ["resonate-codec", "resonate-lyrics"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let features = BTreeMap::from([
+        (
+            "image".to_owned(),
+            ["dds", "exr"].into_iter().map(str::to_owned).collect(),
+        ),
+        (
+            "roxmltree".to_owned(),
+            ["positions"].into_iter().map(str::to_owned).collect(),
+        ),
+    ]);
+
+    let steps = unified(
+        &packages,
+        &features,
+        true,
+        &["--profile".to_owned(), "ci".to_owned()],
+        bus,
+    );
+    let plain = unified(&packages, &features, false, &[], LINUX);
+    let empty = unified(&packages, &BTreeMap::new(), false, &[], bus);
+
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0].program, Program::SessionBus);
+    assert_eq!(steps[0].summary, Summary::Nextest);
+    assert_eq!(
+        line(&steps[0]),
+        "dbus-run-session -- cargo nextest run --locked --no-default-features --package resonate-codec --package resonate-lyrics --features image?/dds,image?/exr,roxmltree?/positions --profile ci"
+    );
+    assert_eq!(
+        line(&plain[0]),
+        "cargo nextest run --no-default-features --package resonate-codec --package resonate-lyrics --features image?/dds,image?/exr,roxmltree?/positions"
+    );
+    assert!(empty.is_empty());
 }

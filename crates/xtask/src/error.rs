@@ -85,6 +85,9 @@ pub enum Query {
     Untracked,
     Dependents,
     Worktrees,
+    FullFeatures,
+    HeadlessFeatures,
+    HeadlessDirect,
 }
 
 impl fmt::Display for Query {
@@ -96,6 +99,9 @@ impl fmt::Display for Query {
             Self::Untracked => "the files not yet tracked",
             Self::Dependents => "the packages depending on those changed",
             Self::Worktrees => "the checkouts of this repository",
+            Self::FullFeatures => "the features the workspace resolves",
+            Self::HeadlessFeatures => "the features the headless workspace resolves",
+            Self::HeadlessDirect => "the headless packages' direct dependencies",
         })
     }
 }

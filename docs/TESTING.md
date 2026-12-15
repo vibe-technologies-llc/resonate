@@ -184,10 +184,6 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
   build-time `paste` (lofty) and `basic-toml` (uniffi's askama)
 
 ## Later: Structure
-- [S] A feature gpui unifies in is checked against a crate's text fixtures only by hand
-  (`build.md`'s *One resolve or the other*: `serde_json`'s `preserve_order` is pinned, `image`'s
-  extra decoders were run once): a check running each text-compared crate's tests in its own build
-  with every feature gpui unifies turned on would find the next one before a whole local run does
 - [M · blocked: jxl-oxide reading jxl-encoder's ANS-coded output] The vault builds two JPEG XL
   encoders, `zune-jpegxl` for a cover's pixels and `jxl-encoder` for a JPEG's transcode. Measured on
   600 to 1400 px covers, `jxl-encoder` 0.3.4's lossless effort 7 is about half zune's size (0.6 to

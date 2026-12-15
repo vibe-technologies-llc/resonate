@@ -121,6 +121,23 @@ fn audit_is_a_task_that_takes_no_cargo_flag() {
 }
 
 #[test]
+fn unified_takes_locked_and_nextest_args_and_refuses_changed() {
+    let asked = parsed(words("unified --locked -- --profile ci")).unwrap();
+    let changed = parsed(words("unified --changed"));
+
+    assert_eq!(asked.task, Task::Unified);
+    assert!(asked.locked);
+    assert_eq!(asked.passed_on, words("--profile ci"));
+    assert!(matches!(
+        changed,
+        Err(Error::NotForTask {
+            flag: "--changed",
+            task: "unified"
+        })
+    ));
+}
+
+#[test]
 fn sweep_reads_its_window_its_budgets_and_its_floor() {
     let plain = parsed(words("sweep")).unwrap();
     let asked = parsed(words(

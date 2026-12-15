@@ -34,7 +34,10 @@ added there, and `SYNC` alone without its default features, the crate as `resona
 (every other line unifies `device` back on through the binary, `resonate-driven` or a
 dev-dependency, `sync.md`); off desktop Linux (a `--target` that is not one, or a Windows or Mac host) `OFF_LINUX`
 is left out, as CI's Windows and macOS jobs leave it. `test` is `cargo nextest run --workspace`,
-wrapped in `dbus-run-session` on Linux where it is on the path; `audit` is `cargo audit` over
+wrapped in `dbus-run-session` on Linux where it is on the path; `unified` (`unified.rs`,
+`plan::unified`) derives every direct external dependency feature the full workspace resolve turns
+on over the headless resolve and runs the affected headless packages' tests with those features on,
+without building `resonate-ui` (*One resolve or the other*, below); `audit` is `cargo audit` over
 `Cargo.lock`; `check` is `fmt --check`, `audit`, `lint` and `test`; `android` and `ios` call the phones' own steps. CI's four clippy jobs run `cargo xtask
 lint --locked --verbose` (the arm64 one with `--target aarch64-pc-windows-msvc`). **The DSP lab is
 in the gate on Linux**: `lint` ends with `clippy --manifest-path dsp-lab/Cargo.toml --all-targets
@@ -213,7 +216,7 @@ stage that has grown dearer stays over every time), the layering refusals, the f
   (`macos-latest`, Apple Silicon) the `macos` job (the same clippy lines) beside `macos-tests` (the headless tests and the `signals` test
   `windows-tests` runs, with its excludes, `resonate-engine`'s tests taken apart and run one at a time, `macos.md`) and `macos-window` (the tests of `resonate` and `resonate-ui`, since
   the window builds for macOS on a Mac alone), each test step run whatever the one before
-  answered, so one run names every failure of a build no machine here can run (`macos.md`). A command added to `CLAUDE.md` goes into the workflow (iOS, the DSP lab, `cargo xtask sweep` and the UI lab's `shoot` aside); a crate added to the
+  answered, so one run names every failure of a build no machine here can run (`macos.md`). A command added to `CLAUDE.md` goes into the workflow (iOS, the DSP lab, `cargo xtask sweep`, `cargo xtask unified` and the UI lab's `shoot` aside); a crate added to the
   layering refusals gets a line. Every `cargo tree` result is captured into `held` on a line of its own, so a crate that does not exist or a target that stops resolving fails the job under `set -e`, never a refusal that checks nothing. A refused name is held to the packages `cargo metadata` knows over every target, read once at the job's start, so a typo or a renamed crate in a refusal fails the job (`check`). The layering job has eight shapes: `refuse`, `refuse_headless` (no
   default features), `refuse_shipped` (normal edges alone, so a dev-dependency's features stay out:
   `resonate-server` and `resonate-sync`'s `device` stack, `sync.md`), `only` (the workspace crates a crate may reach), `only_on` (the same in one
@@ -400,10 +403,19 @@ changes what is read or written. Which run holds which resolve:
   committed (`lab.md`'s export), so it does not follow a scene's code order.
 - The other features gpui unifies in change no text a test compares: `image`'s extra decoders are
   reached only through a format the code names (`a_picture_in_a_format_the_vocabulary_does_not_name_is_never_drawn_as_one_it_does`),
-  `jiff`'s bundled zone data and `roxmltree`'s `positions` change no output. To check a new candidate,
-  run the crate's own build with the feature on, `cargo nextest run -p <crate> --features
-  <dependency>/<feature>`, which is the resolve a unification makes; a test that fails there
-  compared output the feature changed, and the feature is pinned or the output made independent of it.
+  `jiff`'s bundled zone data and `roxmltree`'s `positions` change no output. **`cargo xtask unified`
+  checks them without building `resonate-ui`** (`unified::resolved`, `plan::unified`): it compares
+  `cargo tree --workspace` against `--exclude resonate-ui --no-default-features` by package name
+  and version (so two majors like `zbus` 5 and 6 never cross), keeps every extra feature of a
+  dependency a headless package directly names (skipping transitive-only dependencies Cargo cannot
+  name on `--features`), expands to every headless package depending on an affected one, and runs
+  one `cargo nextest run --no-default-features` over them with `--features <dependency>?/<feature>`
+  (weak syntax so an inactive optional dependency in another package stays off), under
+  `dbus-run-session` on Linux where present. A test that fails there compared output a unified
+  feature changed, so the feature is pinned or the output made independent of it. It stays its own
+  subcommand, out of `cargo xtask check` (whose `test` already runs the full `--workspace` resolve)
+  and out of CI (its own feature hash rebuilds the headless tree beside `headless` against the
+  10 GB cache cap).
 
 ## Profiles and target
 

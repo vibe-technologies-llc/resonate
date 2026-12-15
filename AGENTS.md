@@ -73,6 +73,7 @@ cargo xtask check                     # the gate: format check, the advisory aud
 cargo xtask lint                      # every clippy line CI runs, -D warnings
 cargo xtask audit                     # cargo audit over Cargo.lock, a new advisory fails; the known ones are ignored by id in .cargo/audit.toml
 cargo xtask test                      # cargo nextest run --workspace, under dbus-run-session where there is one
+cargo xtask unified                   # headless packages' tests with every direct dependency feature the workspace unifies in; local only
 cargo nextest run --workspace --exclude resonate-ui --no-default-features   # the usual inner loop; never `cargo test`
 cargo nextest run --workspace                                               # everything, gpui included
 dbus-run-session -- cargo nextest run -p resonate-mpris bus::              # the session-bus tests, on a bus of their own

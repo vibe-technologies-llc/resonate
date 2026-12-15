@@ -4,6 +4,7 @@ mod grammar;
 mod plan;
 mod run;
 mod sweep;
+mod unified;
 
 use std::{collections::BTreeSet, env, path::Path, process::ExitCode};
 
@@ -62,6 +63,18 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
             &asked.passed_on,
             host,
         ),
+        Task::Unified => {
+            let unified = unified::resolved(root, asked.locked, host)?;
+
+            tell_unified(&unified);
+            plan::unified(
+                &unified.packages,
+                &unified.features,
+                asked.locked,
+                &asked.passed_on,
+                host,
+            )
+        }
         Task::Audit => audited()?,
         Task::Check => {
             let selection = selection(asked, root)?;
@@ -113,6 +126,23 @@ fn tell(selection: &Selection, since: &str, files: usize) {
             packages.len(),
             listed(packages)
         ),
+    }
+}
+
+fn tell_unified(unified: &unified::Unified) {
+    let features = unified.feature_count();
+    let dependencies = unified.features.len();
+    let transitive = unified.transitive_only.len();
+
+    if features == 0 {
+        println!(
+            "no direct dependency gains features under the workspace resolve ({transitive} transitive-only skipped)"
+        );
+    } else {
+        println!(
+            "{features} unified features across {dependencies} direct dependencies ({transitive} transitive-only skipped); testing {} packages",
+            unified.packages.len()
+        );
     }
 }
 

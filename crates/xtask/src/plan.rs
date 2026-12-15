@@ -1,7 +1,11 @@
 #[cfg(test)]
 mod tests;
 
-use std::{collections::BTreeSet, env, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env,
+    path::Path,
+};
 
 pub const BINARY: &str = "resonate";
 pub const WINDOW: &str = "resonate-ui";
@@ -380,6 +384,55 @@ pub fn test(selection: &Selection, locked: bool, passed_on: &[String], host: Hos
         });
     }
     steps
+}
+
+pub fn unified(
+    packages: &BTreeSet<String>,
+    features: &BTreeMap<String, BTreeSet<String>>,
+    locked: bool,
+    passed_on: &[String],
+    host: Host,
+) -> Vec<Step> {
+    if packages.is_empty() || features.is_empty() {
+        return Vec::new();
+    }
+
+    let feature_list = features
+        .iter()
+        .flat_map(|(dependency, names)| {
+            names
+                .iter()
+                .map(move |feature| format!("{dependency}?/{feature}"))
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+
+    let mut nextest = vec!["nextest".to_owned(), "run".to_owned()];
+
+    if locked {
+        nextest.push("--locked".to_owned());
+    }
+    nextest.push("--no-default-features".to_owned());
+    nextest.extend(each_package(packages.iter().map(String::as_str)));
+    nextest.extend(["--features".to_owned(), feature_list]);
+    nextest.extend(passed_on.iter().cloned());
+
+    let step = if host.bus {
+        Step::new(
+            "nextest unified features under a session bus",
+            Program::SessionBus,
+            ["--".to_owned(), Program::Cargo.path().to_owned()]
+                .into_iter()
+                .chain(nextest),
+        )
+    } else {
+        Step::new("nextest unified features", Program::Cargo, nextest)
+    };
+
+    vec![Step {
+        summary: Summary::Nextest,
+        ..step
+    }]
 }
 
 pub fn audit() -> Vec<Step> {
