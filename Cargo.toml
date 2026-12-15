@@ -115,7 +115,7 @@ unicode-normalization = { version = "0.1.26", default-features = false, features
 encoding_rs = { version = "0.8.44", default-features = false, features = ["alloc"] }
 chardetng = { version = "1.0.0", default-features = false }
 fluent-bundle = { version = "0.16.0", default-features = false }
-fluent-syntax = { version = "0.12.0", default-features = false }
+fluent-syntax = "0.12.0"
 unic-langid = { version = "0.9.6", default-features = false }
 sys-locale = { version = "0.3.2", default-features = false }
 icu_decimal = { version = "2.4.0", default-features = false, features = ["compiled_data"] }

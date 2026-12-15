@@ -640,14 +640,18 @@ changes what is read or written. Which run holds which resolve:
   resonate-ui-lab` (nothing reaches it), beside the refusals that keep `resonate-lab` out of what
   ships.
 - **It is built and run through `cargo ui-lab`** (`.cargo/config.toml`'s alias, `run --package
-  resonate-ui-lab --features window`). Its build resolves features for its own tree, which differs
-  from the binary's in a few leaf crates (`rustix`'s `system` feature, `socket2`'s `all`, zstd's
-  dictionary builder and a handful more the online and sync crates turn on), so its first build
-  compiles gpui and its tree once more into `target`: about 2 min 15 s with six jobs at idle
-  priority and about 3 GB, shared by every later run. After a change in `resonate-ui` it rebuilds
-  that crate and relinks the lab, the binary's own cost; a touched file relinks in about 6 s.
-  Lining the leaf features up by hand would share those units with the binary's, at the price of a
-  dependency list that rots silently; it is not done.
+  resonate-ui-lab --features window`). On Linux, optional dependencies under `window` bring the
+  shared crates to the binary's default feature sets. The lab's smallvec build dependency selects
+  the host features of the binary's word build. The workspace's fluent-syntax declaration takes
+  its empty default so the word builder shares its copy with fluent-bundle.
+  `shared_dependencies_use_the_same_feature_sets` runs locked `cargo tree` for each package
+  separately, compares the feature sets of each shared package over normal and build edges,
+  and names every difference outside the two expected cases. Only the lab
+  enables `resonate-ui`'s `lab`, and the binary alone uses toml_edit at runtime with `display`
+  and `parse`. Both share toml_edit's host copy with `parse` alone. On x86-64 Linux, the
+  `cargo build` unit graphs counted 112 lab units outside the binary's graph before alignment.
+  The lab binary, the scene library, and `resonate-ui` and its two build-script units with `lab`
+  account for the five remaining. GPUI and its platform and renderer units are shared.
 - **CI builds, lints and tests it on Linux**: the `clippy` job's `cargo xtask lint` runs `cargo
   clippy --package resonate-ui-lab --all-targets --features window` as its last line (clippy
   wraps every workspace member it compiles, so `resonate-ui`'s `on_stage.rs` is linted there too),
