@@ -56,7 +56,9 @@ class BackgroundPlaybackTest {
             requireNotNull(resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values))
         try {
             requireNotNull(resolver.openOutputStream(uri)).use { it.write(pcmTone(90)) }
-            ActivityScenario.launch(MainActivity::class.java).use {
+            val scenario = ActivityScenario.launch(MainActivity::class.java)
+            var taskRemoved = false
+            try {
                 val library = (context.applicationContext as ResonateApplication).library
                 val pending =
                     MediaController.Builder(
@@ -188,6 +190,7 @@ class BackgroundPlaybackTest {
                     }
                     val tasks = context.getSystemService(ActivityManager::class.java).appTasks
                     assertTrue(tasks.isNotEmpty())
+                    taskRemoved = true
                     instrumentation.runOnMainSync { tasks.forEach { it.finishAndRemoveTask() } }
                     eventually { library.snapshot.value?.transport == Transport.PAUSED }
                     var playing = true
@@ -205,6 +208,8 @@ class BackgroundPlaybackTest {
                         controller.release()
                     }
                 }
+            } finally {
+                if (!taskRemoved) scenario.close()
             }
         } finally {
             resolver.delete(uri, null, null)
