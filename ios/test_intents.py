@@ -8,6 +8,9 @@ import intents
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 AUDIO_STARTING = "com.apple.link.systemProtocol.AudioStarting"
+TOOL = "com.apple.link.systemProtocol.ToolIntent"
+PLAYING = ["AddToQueueIntent", "PlayFavouritesIntent", "PlayFromLibraryIntent", "PlayNextIntent", "ResumePlaybackIntent", "ShuffleLibraryIntent"]
+ANSWERING = ["NowPlayingIntent", "SearchLibraryIntent"]
 
 
 def entries():
@@ -31,19 +34,46 @@ class Fixture(unittest.TestCase):
 
         self.assertEqual(json.loads(json.dumps(intents.metadata(entries()))), kept)
 
-    def test_every_intent_is_an_audio_starting_action_that_says_a_dialog(self):
+    def test_every_intent_that_plays_is_an_audio_starting_tool_and_the_rest_only_tools(self):
         written = intents.metadata(entries())
 
-        self.assertEqual(
-            sorted(written["actions"]),
-            ["PlayFavouritesIntent", "PlayFromLibraryIntent", "ResumePlaybackIntent", "ShuffleLibraryIntent"],
-        )
+        self.assertEqual(sorted(written["actions"]), sorted(PLAYING + ANSWERING))
+        for identifier in PLAYING:
+            action = written["actions"][identifier]
+            self.assertEqual(action["systemProtocols"], [AUDIO_STARTING, TOOL], identifier)
+            self.assertEqual(action["systemProtocolMetadata"], [AUDIO_STARTING, {"empty": {}}, TOOL, {"empty": {}}], identifier)
+        for identifier in ANSWERING:
+            action = written["actions"][identifier]
+            self.assertEqual(action["systemProtocols"], [TOOL], identifier)
+            self.assertEqual(action["systemProtocolMetadata"], [TOOL, {"empty": {}}], identifier)
+
+    def test_every_intent_says_a_dialog_in_the_background(self):
+        written = intents.metadata(entries())
+
         for action in written["actions"].values():
-            self.assertEqual(action["systemProtocols"], [AUDIO_STARTING], action["identifier"])
-            self.assertEqual(action["systemProtocolMetadata"], [AUDIO_STARTING, {"empty": {}}], action["identifier"])
             self.assertEqual(action["outputFlags"], 4, action["identifier"])
             self.assertFalse(action["openAppWhenRun"], action["identifier"])
             self.assertEqual(action["supportedModes"], 1, action["identifier"])
+            self.assertIn("descriptionMetadata", action, action["identifier"])
+
+    def test_a_parameter_described_for_the_model_carries_its_description(self):
+        written = intents.metadata(entries())
+
+        for identifier in ["AddToQueueIntent", "PlayFromLibraryIntent", "PlayNextIntent", "SearchLibraryIntent"]:
+            parameter = written["actions"][identifier]["parameters"][0]
+            self.assertTrue(parameter["parameterDescription"]["key"], identifier)
+            self.assertEqual(parameter["parameterDescription"]["alternatives"], [], identifier)
+
+    def test_a_parameter_with_no_description_is_written_without_one(self):
+        changed = entries()
+        query = next(prop for prop in named(changed, "Resonate.SearchLibraryIntent")["properties"] if prop["label"] == "_query")
+        description = next(argument for argument in query["value"]["arguments"] if argument["label"] == "description")
+        description.clear()
+        description.update({"label": "description", "type": "Swift.Optional<Foundation.LocalizedStringResource>", "valueKind": "NilLiteral"})
+
+        parameter = intents.metadata(changed)["actions"]["SearchLibraryIntent"]["parameters"][0]
+
+        self.assertNotIn("parameterDescription", parameter)
 
     def test_a_string_parameter_is_written_with_the_types_a_string_resolves_from(self):
         written = intents.metadata(entries())
@@ -60,7 +90,7 @@ class Fixture(unittest.TestCase):
     def test_every_shortcut_names_an_intent_and_every_phrase_says_the_app(self):
         written = intents.metadata(entries())
 
-        self.assertEqual(len(written["autoShortcuts"]), 4)
+        self.assertEqual(len(written["autoShortcuts"]), 8)
         for shortcut in written["autoShortcuts"]:
             self.assertIn(shortcut["actionIdentifier"], written["actions"])
             self.assertTrue(shortcut["phraseTemplates"])
@@ -118,6 +148,14 @@ class Refusals(unittest.TestCase):
         phrase = next(node for node in walked(provider) if isinstance(node, dict) and node.get("valueKind") == "InterpolatedStringLiteral")
         phrase.clear()
         phrase.update({"valueKind": "RawLiteral", "value": "Play music"})
+
+        self.refused(changed)
+
+    def test_a_parameter_description_that_is_not_a_literal_is_refused(self):
+        changed = entries()
+        query = next(prop for prop in named(changed, "Resonate.SearchLibraryIntent")["properties"] if prop["label"] == "_query")
+        description = next(argument for argument in query["value"]["arguments"] if argument["label"] == "description")
+        description["valueKind"] = "Runtime"
 
         self.refused(changed)
 

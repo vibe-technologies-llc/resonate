@@ -32,6 +32,12 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · blocked: Apple] An iPhone signed for free offers its catalog on the network but nothing finds
   it: SSDP's answers and announcements are multicast, which need the same entitlement, and the
   server's port changes on every start, so a control point given its address loses it after the next
+- [M · blocked: Xcode's processor] Siri's model has no skills from Resonate: iOS 27.3 lets an app
+  ship a `Skills.skillsbundle` (a folder a skill, each a `SKILL.md` of YAML frontmatter, `name`,
+  `description` and `allowed-tools` naming its tool intents, over instructions in Markdown) that
+  Xcode's `appintentsskillsprocessor` compiles into a binary store of `LinkMetadataDT`'s
+  (`SkillsStorage`, a header, a schema version and tables), and that processor is an arm64 Mach-O
+  whose output nothing here can write or read back; the eight tool intents stand without one
 - [M · blocked: rust nightly] Pointer authentication (an `arm64e` slice) is not adopted: the Rust
   library builds for `aarch64-apple-ios` on stable, and `arm64e-apple-ios` needs a nightly
   `build-std`

@@ -1,55 +1,10 @@
 [
  {
-  "allConformances": [
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AudioPlaybackIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.SystemIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AppIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.PersistentlyIdentifiable"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents._SupportsAppDependencies"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.Sendable"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.SendableMetatype"
-   }
-  ],
-  "associatedTypeAliases": [
-   {
-    "opaqueTypeProtocolRequirements": [
-     "AppIntents.ProvidesDialog"
-    ],
-    "opaqueTypeSameTypeRequirements": [],
-    "substitutedMangledTypeName": "8Resonate20ResumePlaybackIntentV7performQryYaKFQOy_Qo_",
-    "substitutedTypeName": "some AppIntents.ProvidesDialog",
-    "typeAliasName": "PerformResult"
-   },
-   {
-    "opaqueTypeProtocolRequirements": [
-     "AppIntents.ParameterSummary"
-    ],
-    "opaqueTypeSameTypeRequirements": [],
-    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate014ResumePlaybackC0V_Qo_",
-    "substitutedTypeName": "some AppIntents.ParameterSummary",
-    "typeAliasName": "SummaryContent"
-   }
-  ],
+  "typeName": "Resonate.ResumePlaybackIntent",
+  "mangledTypeName": "8Resonate20ResumePlaybackIntentV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 5,
   "conformances": [
    "AppIntents.AudioPlaybackIntent",
    "AppIntents.SystemIntent",
@@ -57,22 +12,75 @@
    "AppIntents.PersistentlyIdentifiable",
    "AppIntents._SupportsAppDependencies",
    "Swift.Sendable",
-   "Swift.SendableMetatype"
+   "Swift.SendableMetatype",
+   "AppIntents.ToolIntent"
   ],
-  "file": "Sources/Resonate/Siri.swift",
-  "kind": "struct",
-  "line": 5,
-  "mangledTypeName": "8Resonate20ResumePlaybackIntentV",
+  "allConformances": [
+   {
+    "protocolName": "AppIntents.AudioPlaybackIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.SystemIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.AppIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.PersistentlyIdentifiable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents._SupportsAppDependencies",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.ToolIntent",
+    "conformanceDefiningModule": "Resonate"
+   }
+  ],
+  "associatedTypeAliases": [
+   {
+    "typeAliasName": "PerformResult",
+    "substitutedTypeName": "some AppIntents.ProvidesDialog",
+    "substitutedMangledTypeName": "8Resonate20ResumePlaybackIntentV7performQryYaKFQOy_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ProvidesDialog"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   },
+   {
+    "typeAliasName": "SummaryContent",
+    "substitutedTypeName": "some AppIntents.ParameterSummary",
+    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate014ResumePlaybackC0V_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ParameterSummary"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   }
+  ],
   "properties": [
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "false",
     "label": "_library",
-    "line": 9,
-    "mangledTypeName": "n/a - deprecated",
     "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 9,
+    "valueKind": "InitCall",
     "value": {
+     "type": "AppIntents.AppDependency<Resonate.Library>",
      "arguments": [
       {
        "label": "key",
@@ -84,115 +92,67 @@
        "type": "AppIntents.AppDependencyManager",
        "valueKind": "Runtime"
       }
-     ],
-     "type": "AppIntents.AppDependency<Resonate.Library>"
-    },
-    "valueKind": "InitCall"
+     ]
+    }
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "true",
     "label": "title",
-    "line": 6,
-    "mangledTypeName": "n/a - deprecated",
     "type": "Foundation.LocalizedStringResource",
-    "value": "Play",
-    "valueKind": "RawLiteral"
-   },
-   {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
+    "mangledTypeName": "n/a - deprecated",
     "isStatic": "true",
-    "label": "description",
-    "line": 7,
-    "mangledTypeName": "n/a - deprecated",
-    "type": "AppIntents.IntentDescription",
-    "value": "Carries on with what was playing, or shuffles your library when nothing was.",
-    "valueKind": "RawLiteral"
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 6,
+    "valueKind": "RawLiteral",
+    "value": "Play"
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "library",
-    "line": 9,
+    "label": "description",
+    "type": "AppIntents.IntentDescription",
     "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 7,
+    "valueKind": "RawLiteral",
+    "value": "Starts music playing in Resonate: carries on with the song that was playing, or shuffles every song in the person's library when nothing was."
+   },
+   {
+    "label": "library",
+    "type": "Resonate.Library",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 9,
+    "valueKind": "Runtime",
     "propertyWrappers": [
      {
-      "arguments": [],
+      "type": "AppIntents.AppDependency",
       "file": "Sources/Resonate/Siri.swift",
       "line": 9,
-      "type": "AppIntents.AppDependency"
+      "arguments": []
      }
-    ],
-    "type": "Resonate.Library",
-    "valueKind": "Runtime"
+    ]
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
     "label": "$library",
-    "line": 9,
-    "mangledTypeName": "n/a - deprecated",
     "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 9,
     "valueKind": "Runtime"
    }
-  ],
-  "typeName": "Resonate.ResumePlaybackIntent"
+  ]
  },
  {
-  "allConformances": [
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AudioPlaybackIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.SystemIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AppIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.PersistentlyIdentifiable"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents._SupportsAppDependencies"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.Sendable"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.SendableMetatype"
-   }
-  ],
-  "associatedTypeAliases": [
-   {
-    "opaqueTypeProtocolRequirements": [
-     "AppIntents.ProvidesDialog"
-    ],
-    "opaqueTypeSameTypeRequirements": [],
-    "substitutedMangledTypeName": "8Resonate21PlayFromLibraryIntentV7performQryYaKFQOy_Qo_",
-    "substitutedTypeName": "some AppIntents.ProvidesDialog",
-    "typeAliasName": "PerformResult"
-   },
-   {
-    "opaqueTypeProtocolRequirements": [
-     "AppIntents.ParameterSummary"
-    ],
-    "opaqueTypeSameTypeRequirements": [],
-    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate015PlayFromLibraryC0V_Qo_",
-    "substitutedTypeName": "some AppIntents.ParameterSummary",
-    "typeAliasName": "SummaryContent"
-   }
-  ],
+  "typeName": "Resonate.PlayFromLibraryIntent",
+  "mangledTypeName": "8Resonate21PlayFromLibraryIntentV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 26,
   "conformances": [
    "AppIntents.AudioPlaybackIntent",
    "AppIntents.SystemIntent",
@@ -200,33 +160,87 @@
    "AppIntents.PersistentlyIdentifiable",
    "AppIntents._SupportsAppDependencies",
    "Swift.Sendable",
-   "Swift.SendableMetatype"
+   "Swift.SendableMetatype",
+   "AppIntents.ToolIntent"
   ],
-  "file": "Sources/Resonate/Siri.swift",
-  "kind": "struct",
-  "line": 26,
-  "mangledTypeName": "8Resonate21PlayFromLibraryIntentV",
+  "allConformances": [
+   {
+    "protocolName": "AppIntents.AudioPlaybackIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.SystemIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.AppIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.PersistentlyIdentifiable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents._SupportsAppDependencies",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.ToolIntent",
+    "conformanceDefiningModule": "Resonate"
+   }
+  ],
+  "associatedTypeAliases": [
+   {
+    "typeAliasName": "PerformResult",
+    "substitutedTypeName": "some AppIntents.ProvidesDialog",
+    "substitutedMangledTypeName": "8Resonate21PlayFromLibraryIntentV7performQryYaKFQOy_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ProvidesDialog"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   },
+   {
+    "typeAliasName": "SummaryContent",
+    "substitutedTypeName": "some AppIntents.ParameterSummary",
+    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate015PlayFromLibraryC0V_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ParameterSummary"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   }
+  ],
   "properties": [
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "false",
     "label": "_music",
-    "line": 31,
-    "mangledTypeName": "n/a - deprecated",
     "type": "AppIntents.IntentParameter<Swift.String>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 31,
+    "valueKind": "InitCall",
     "value": {
+     "type": "AppIntents.IntentParameter<Swift.String>",
      "arguments": [
       {
        "label": "title",
        "type": "Foundation.LocalizedStringResource",
-       "value": "Music",
-       "valueKind": "RawLiteral"
+       "valueKind": "RawLiteral",
+       "value": "Music"
       },
       {
        "label": "description",
        "type": "Swift.Optional<Foundation.LocalizedStringResource>",
-       "valueKind": "NilLiteral"
+       "valueKind": "RawLiteral",
+       "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
       },
       {
        "label": "default",
@@ -241,28 +255,28 @@
       {
        "label": "requestValueDialog",
        "type": "Swift.Optional<AppIntents.IntentDialog>",
-       "value": "What would you like to play?",
-       "valueKind": "RawLiteral"
+       "valueKind": "RawLiteral",
+       "value": "What would you like to play?"
       },
       {
        "label": "inputConnectionBehavior",
        "type": "AppIntents.InputConnectionBehavior",
        "valueKind": "Runtime"
       }
-     ],
-     "type": "AppIntents.IntentParameter<Swift.String>"
-    },
-    "valueKind": "InitCall"
+     ]
+    }
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "false",
     "label": "_library",
-    "line": 33,
-    "mangledTypeName": "n/a - deprecated",
     "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 33,
+    "valueKind": "InitCall",
     "value": {
+     "type": "AppIntents.AppDependency<Resonate.Library>",
      "arguments": [
       {
        "label": "key",
@@ -274,74 +288,240 @@
        "type": "AppIntents.AppDependencyManager",
        "valueKind": "Runtime"
       }
-     ],
-     "type": "AppIntents.AppDependency<Resonate.Library>"
-    },
-    "valueKind": "InitCall"
+     ]
+    }
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "true",
     "label": "title",
-    "line": 27,
-    "mangledTypeName": "n/a - deprecated",
     "type": "Foundation.LocalizedStringResource",
-    "value": "Play from Your Library",
-    "valueKind": "RawLiteral"
-   },
-   {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
+    "mangledTypeName": "n/a - deprecated",
     "isStatic": "true",
-    "label": "description",
-    "line": 28,
-    "mangledTypeName": "n/a - deprecated",
-    "type": "AppIntents.IntentDescription",
-    "value": "Plays a playlist, artist, album or songs from your library that match what you ask for.",
-    "valueKind": "RawLiteral"
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 27,
+    "valueKind": "RawLiteral",
+    "value": "Play from Your Library"
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "music",
-    "line": 31,
+    "label": "description",
+    "type": "AppIntents.IntentDescription",
     "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 28,
+    "valueKind": "RawLiteral",
+    "value": "Plays music from the person's own library in Resonate, replacing what is queued: a playlist, an artist, an album or songs that match what they asked for."
+   },
+   {
+    "label": "music",
+    "type": "Swift.String",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 31,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.IntentParameter<Swift.String>",
+     "arguments": [
+      {
+       "label": "title",
+       "type": "Foundation.LocalizedStringResource",
+       "valueKind": "RawLiteral",
+       "value": "Music"
+      },
+      {
+       "label": "description",
+       "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+       "valueKind": "RawLiteral",
+       "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+      },
+      {
+       "label": "default",
+       "type": "Swift.Optional<Swift.String>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "inputOptions",
+       "type": "Swift.Optional<Swift.String.IntentInputOptions>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "requestValueDialog",
+       "type": "Swift.Optional<AppIntents.IntentDialog>",
+       "valueKind": "RawLiteral",
+       "value": "What would you like to play?"
+      },
+      {
+       "label": "inputConnectionBehavior",
+       "type": "AppIntents.InputConnectionBehavior",
+       "valueKind": "Runtime"
+      }
+     ]
+    },
     "propertyWrappers": [
      {
+      "type": "AppIntents.IntentParameter",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 30,
       "arguments": [
        {
         "label": "title",
         "type": "Foundation.LocalizedStringResource",
-        "value": "Music",
-        "valueKind": "RawLiteral"
+        "valueKind": "RawLiteral",
+        "value": "Music"
+       },
+       {
+        "label": "description",
+        "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+        "valueKind": "RawLiteral",
+        "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
        },
        {
         "label": "requestValueDialog",
         "type": "Swift.Optional<AppIntents.IntentDialog>",
-        "value": "What would you like to play?",
-        "valueKind": "RawLiteral"
+        "valueKind": "RawLiteral",
+        "value": "What would you like to play?"
        }
-      ],
-      "file": "Sources/Resonate/Siri.swift",
-      "line": 30,
-      "type": "AppIntents.IntentParameter"
+      ]
      }
+    ]
+   },
+   {
+    "label": "$music",
+    "type": "AppIntents.IntentParameter<Swift.String>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 31,
+    "valueKind": "Runtime"
+   },
+   {
+    "label": "library",
+    "type": "Resonate.Library",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 33,
+    "valueKind": "Runtime",
+    "propertyWrappers": [
+     {
+      "type": "AppIntents.AppDependency",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 33,
+      "arguments": []
+     }
+    ]
+   },
+   {
+    "label": "$library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 33,
+    "valueKind": "Runtime"
+   }
+  ]
+ },
+ {
+  "typeName": "Resonate.AddToQueueIntent",
+  "mangledTypeName": "8Resonate16AddToQueueIntentV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 51,
+  "conformances": [
+   "AppIntents.AudioPlaybackIntent",
+   "AppIntents.SystemIntent",
+   "AppIntents.AppIntent",
+   "AppIntents.PersistentlyIdentifiable",
+   "AppIntents._SupportsAppDependencies",
+   "Swift.Sendable",
+   "Swift.SendableMetatype",
+   "AppIntents.ToolIntent"
+  ],
+  "allConformances": [
+   {
+    "protocolName": "AppIntents.AudioPlaybackIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.SystemIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.AppIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.PersistentlyIdentifiable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents._SupportsAppDependencies",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.ToolIntent",
+    "conformanceDefiningModule": "Resonate"
+   }
+  ],
+  "associatedTypeAliases": [
+   {
+    "typeAliasName": "PerformResult",
+    "substitutedTypeName": "some AppIntents.ProvidesDialog",
+    "substitutedMangledTypeName": "8Resonate16AddToQueueIntentV7performQryYaKFQOy_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ProvidesDialog"
     ],
-    "type": "Swift.String",
+    "opaqueTypeSameTypeRequirements": []
+   },
+   {
+    "typeAliasName": "SummaryContent",
+    "substitutedTypeName": "some AppIntents.ParameterSummary",
+    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate010AddToQueueC0V_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ParameterSummary"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   }
+  ],
+  "properties": [
+   {
+    "label": "_music",
+    "type": "AppIntents.IntentParameter<Swift.String>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 56,
+    "valueKind": "InitCall",
     "value": {
+     "type": "AppIntents.IntentParameter<Swift.String>",
      "arguments": [
       {
        "label": "title",
        "type": "Foundation.LocalizedStringResource",
-       "value": "Music",
-       "valueKind": "RawLiteral"
+       "valueKind": "RawLiteral",
+       "value": "Music"
       },
       {
        "label": "description",
        "type": "Swift.Optional<Foundation.LocalizedStringResource>",
-       "valueKind": "NilLiteral"
+       "valueKind": "RawLiteral",
+       "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
       },
       {
        "label": "default",
@@ -356,134 +536,28 @@
       {
        "label": "requestValueDialog",
        "type": "Swift.Optional<AppIntents.IntentDialog>",
-       "value": "What would you like to play?",
-       "valueKind": "RawLiteral"
+       "valueKind": "RawLiteral",
+       "value": "What would you like to add to the queue?"
       },
       {
        "label": "inputConnectionBehavior",
        "type": "AppIntents.InputConnectionBehavior",
        "valueKind": "Runtime"
       }
-     ],
-     "type": "AppIntents.IntentParameter<Swift.String>"
-    },
-    "valueKind": "InitCall"
+     ]
+    }
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "$music",
-    "line": 31,
-    "mangledTypeName": "n/a - deprecated",
-    "type": "AppIntents.IntentParameter<Swift.String>",
-    "valueKind": "Runtime"
-   },
-   {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "library",
-    "line": 33,
-    "mangledTypeName": "n/a - deprecated",
-    "propertyWrappers": [
-     {
-      "arguments": [],
-      "file": "Sources/Resonate/Siri.swift",
-      "line": 33,
-      "type": "AppIntents.AppDependency"
-     }
-    ],
-    "type": "Resonate.Library",
-    "valueKind": "Runtime"
-   },
-   {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "$library",
-    "line": 33,
-    "mangledTypeName": "n/a - deprecated",
-    "type": "AppIntents.AppDependency<Resonate.Library>",
-    "valueKind": "Runtime"
-   }
-  ],
-  "typeName": "Resonate.PlayFromLibraryIntent"
- },
- {
-  "allConformances": [
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AudioPlaybackIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.SystemIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AppIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.PersistentlyIdentifiable"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents._SupportsAppDependencies"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.Sendable"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.SendableMetatype"
-   }
-  ],
-  "associatedTypeAliases": [
-   {
-    "opaqueTypeProtocolRequirements": [
-     "AppIntents.ProvidesDialog"
-    ],
-    "opaqueTypeSameTypeRequirements": [],
-    "substitutedMangledTypeName": "8Resonate20ShuffleLibraryIntentV7performQryYaKFQOy_Qo_",
-    "substitutedTypeName": "some AppIntents.ProvidesDialog",
-    "typeAliasName": "PerformResult"
-   },
-   {
-    "opaqueTypeProtocolRequirements": [
-     "AppIntents.ParameterSummary"
-    ],
-    "opaqueTypeSameTypeRequirements": [],
-    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate014ShuffleLibraryC0V_Qo_",
-    "substitutedTypeName": "some AppIntents.ParameterSummary",
-    "typeAliasName": "SummaryContent"
-   }
-  ],
-  "conformances": [
-   "AppIntents.AudioPlaybackIntent",
-   "AppIntents.SystemIntent",
-   "AppIntents.AppIntent",
-   "AppIntents.PersistentlyIdentifiable",
-   "AppIntents._SupportsAppDependencies",
-   "Swift.Sendable",
-   "Swift.SendableMetatype"
-  ],
-  "file": "Sources/Resonate/Siri.swift",
-  "kind": "struct",
-  "line": 51,
-  "mangledTypeName": "8Resonate20ShuffleLibraryIntentV",
-  "properties": [
-   {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "false",
     "label": "_library",
-    "line": 55,
-    "mangledTypeName": "n/a - deprecated",
     "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 58,
+    "valueKind": "InitCall",
     "value": {
+     "type": "AppIntents.AppDependency<Resonate.Library>",
      "arguments": [
       {
        "label": "key",
@@ -495,115 +569,152 @@
        "type": "AppIntents.AppDependencyManager",
        "valueKind": "Runtime"
       }
-     ],
-     "type": "AppIntents.AppDependency<Resonate.Library>"
-    },
-    "valueKind": "InitCall"
+     ]
+    }
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "true",
     "label": "title",
-    "line": 52,
-    "mangledTypeName": "n/a - deprecated",
     "type": "Foundation.LocalizedStringResource",
-    "value": "Shuffle Your Library",
-    "valueKind": "RawLiteral"
-   },
-   {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
+    "mangledTypeName": "n/a - deprecated",
     "isStatic": "true",
-    "label": "description",
-    "line": 53,
-    "mangledTypeName": "n/a - deprecated",
-    "type": "AppIntents.IntentDescription",
-    "value": "Shuffles every song in your library.",
-    "valueKind": "RawLiteral"
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 52,
+    "valueKind": "RawLiteral",
+    "value": "Add to Queue"
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "library",
-    "line": 55,
+    "label": "description",
+    "type": "AppIntents.IntentDescription",
     "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 53,
+    "valueKind": "RawLiteral",
+    "value": "Adds music from the person's own library to the end of Resonate's queue, keeping what plays now; when nothing is queued it starts playing instead."
+   },
+   {
+    "label": "music",
+    "type": "Swift.String",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 56,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.IntentParameter<Swift.String>",
+     "arguments": [
+      {
+       "label": "title",
+       "type": "Foundation.LocalizedStringResource",
+       "valueKind": "RawLiteral",
+       "value": "Music"
+      },
+      {
+       "label": "description",
+       "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+       "valueKind": "RawLiteral",
+       "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+      },
+      {
+       "label": "default",
+       "type": "Swift.Optional<Swift.String>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "inputOptions",
+       "type": "Swift.Optional<Swift.String.IntentInputOptions>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "requestValueDialog",
+       "type": "Swift.Optional<AppIntents.IntentDialog>",
+       "valueKind": "RawLiteral",
+       "value": "What would you like to add to the queue?"
+      },
+      {
+       "label": "inputConnectionBehavior",
+       "type": "AppIntents.InputConnectionBehavior",
+       "valueKind": "Runtime"
+      }
+     ]
+    },
     "propertyWrappers": [
      {
-      "arguments": [],
+      "type": "AppIntents.IntentParameter",
       "file": "Sources/Resonate/Siri.swift",
       "line": 55,
-      "type": "AppIntents.AppDependency"
+      "arguments": [
+       {
+        "label": "title",
+        "type": "Foundation.LocalizedStringResource",
+        "valueKind": "RawLiteral",
+        "value": "Music"
+       },
+       {
+        "label": "description",
+        "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+        "valueKind": "RawLiteral",
+        "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+       },
+       {
+        "label": "requestValueDialog",
+        "type": "Swift.Optional<AppIntents.IntentDialog>",
+        "valueKind": "RawLiteral",
+        "value": "What would you like to add to the queue?"
+       }
+      ]
      }
-    ],
-    "type": "Resonate.Library",
+    ]
+   },
+   {
+    "label": "$music",
+    "type": "AppIntents.IntentParameter<Swift.String>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 56,
     "valueKind": "Runtime"
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "$library",
-    "line": 55,
+    "label": "library",
+    "type": "Resonate.Library",
     "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 58,
+    "valueKind": "Runtime",
+    "propertyWrappers": [
+     {
+      "type": "AppIntents.AppDependency",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 58,
+      "arguments": []
+     }
+    ]
+   },
+   {
+    "label": "$library",
     "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 58,
     "valueKind": "Runtime"
    }
-  ],
-  "typeName": "Resonate.ShuffleLibraryIntent"
+  ]
  },
  {
-  "allConformances": [
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AudioPlaybackIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.SystemIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AppIntent"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.PersistentlyIdentifiable"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents._SupportsAppDependencies"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.Sendable"
-   },
-   {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.SendableMetatype"
-   }
-  ],
-  "associatedTypeAliases": [
-   {
-    "opaqueTypeProtocolRequirements": [
-     "AppIntents.ProvidesDialog"
-    ],
-    "opaqueTypeSameTypeRequirements": [],
-    "substitutedMangledTypeName": "8Resonate20PlayFavouritesIntentV7performQryYaKFQOy_Qo_",
-    "substitutedTypeName": "some AppIntents.ProvidesDialog",
-    "typeAliasName": "PerformResult"
-   },
-   {
-    "opaqueTypeProtocolRequirements": [
-     "AppIntents.ParameterSummary"
-    ],
-    "opaqueTypeSameTypeRequirements": [],
-    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate014PlayFavouritesC0V_Qo_",
-    "substitutedTypeName": "some AppIntents.ParameterSummary",
-    "typeAliasName": "SummaryContent"
-   }
-  ],
+  "typeName": "Resonate.PlayNextIntent",
+  "mangledTypeName": "8Resonate14PlayNextIntentV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 68,
   "conformances": [
    "AppIntents.AudioPlaybackIntent",
    "AppIntents.SystemIntent",
@@ -611,22 +722,123 @@
    "AppIntents.PersistentlyIdentifiable",
    "AppIntents._SupportsAppDependencies",
    "Swift.Sendable",
-   "Swift.SendableMetatype"
+   "Swift.SendableMetatype",
+   "AppIntents.ToolIntent"
   ],
-  "file": "Sources/Resonate/Siri.swift",
-  "kind": "struct",
-  "line": 66,
-  "mangledTypeName": "8Resonate20PlayFavouritesIntentV",
+  "allConformances": [
+   {
+    "protocolName": "AppIntents.AudioPlaybackIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.SystemIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.AppIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.PersistentlyIdentifiable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents._SupportsAppDependencies",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.ToolIntent",
+    "conformanceDefiningModule": "Resonate"
+   }
+  ],
+  "associatedTypeAliases": [
+   {
+    "typeAliasName": "PerformResult",
+    "substitutedTypeName": "some AppIntents.ProvidesDialog",
+    "substitutedMangledTypeName": "8Resonate14PlayNextIntentV7performQryYaKFQOy_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ProvidesDialog"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   },
+   {
+    "typeAliasName": "SummaryContent",
+    "substitutedTypeName": "some AppIntents.ParameterSummary",
+    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate08PlayNextC0V_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ParameterSummary"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   }
+  ],
   "properties": [
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "false",
-    "label": "_library",
-    "line": 70,
+    "label": "_music",
+    "type": "AppIntents.IntentParameter<Swift.String>",
     "mangledTypeName": "n/a - deprecated",
-    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 73,
+    "valueKind": "InitCall",
     "value": {
+     "type": "AppIntents.IntentParameter<Swift.String>",
+     "arguments": [
+      {
+       "label": "title",
+       "type": "Foundation.LocalizedStringResource",
+       "valueKind": "RawLiteral",
+       "value": "Music"
+      },
+      {
+       "label": "description",
+       "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+       "valueKind": "RawLiteral",
+       "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+      },
+      {
+       "label": "default",
+       "type": "Swift.Optional<Swift.String>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "inputOptions",
+       "type": "Swift.Optional<Swift.String.IntentInputOptions>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "requestValueDialog",
+       "type": "Swift.Optional<AppIntents.IntentDialog>",
+       "valueKind": "RawLiteral",
+       "value": "What would you like to hear next?"
+      },
+      {
+       "label": "inputConnectionBehavior",
+       "type": "AppIntents.InputConnectionBehavior",
+       "valueKind": "Runtime"
+      }
+     ]
+    }
+   },
+   {
+    "label": "_library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 75,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.AppDependency<Resonate.Library>",
      "arguments": [
       {
        "label": "key",
@@ -638,603 +850,1756 @@
        "type": "AppIntents.AppDependencyManager",
        "valueKind": "Runtime"
       }
-     ],
-     "type": "AppIntents.AppDependency<Resonate.Library>"
-    },
-    "valueKind": "InitCall"
+     ]
+    }
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
-    "isStatic": "true",
     "label": "title",
-    "line": 67,
-    "mangledTypeName": "n/a - deprecated",
     "type": "Foundation.LocalizedStringResource",
-    "value": "Play Favourites",
-    "valueKind": "RawLiteral"
-   },
-   {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "false",
+    "mangledTypeName": "n/a - deprecated",
     "isStatic": "true",
-    "label": "description",
-    "line": 68,
-    "mangledTypeName": "n/a - deprecated",
-    "type": "AppIntents.IntentDescription",
-    "value": "Plays the songs you marked as favourites.",
-    "valueKind": "RawLiteral"
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 69,
+    "valueKind": "RawLiteral",
+    "value": "Play Next"
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "library",
-    "line": 70,
+    "label": "description",
+    "type": "AppIntents.IntentDescription",
     "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 70,
+    "valueKind": "RawLiteral",
+    "value": "Puts music from the person's own library right after the song playing now in Resonate, keeping the rest of the queue; when nothing is queued it starts playing instead."
+   },
+   {
+    "label": "music",
+    "type": "Swift.String",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 73,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.IntentParameter<Swift.String>",
+     "arguments": [
+      {
+       "label": "title",
+       "type": "Foundation.LocalizedStringResource",
+       "valueKind": "RawLiteral",
+       "value": "Music"
+      },
+      {
+       "label": "description",
+       "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+       "valueKind": "RawLiteral",
+       "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+      },
+      {
+       "label": "default",
+       "type": "Swift.Optional<Swift.String>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "inputOptions",
+       "type": "Swift.Optional<Swift.String.IntentInputOptions>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "requestValueDialog",
+       "type": "Swift.Optional<AppIntents.IntentDialog>",
+       "valueKind": "RawLiteral",
+       "value": "What would you like to hear next?"
+      },
+      {
+       "label": "inputConnectionBehavior",
+       "type": "AppIntents.InputConnectionBehavior",
+       "valueKind": "Runtime"
+      }
+     ]
+    },
     "propertyWrappers": [
      {
-      "arguments": [],
+      "type": "AppIntents.IntentParameter",
       "file": "Sources/Resonate/Siri.swift",
-      "line": 70,
-      "type": "AppIntents.AppDependency"
+      "line": 72,
+      "arguments": [
+       {
+        "label": "title",
+        "type": "Foundation.LocalizedStringResource",
+        "valueKind": "RawLiteral",
+        "value": "Music"
+       },
+       {
+        "label": "description",
+        "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+        "valueKind": "RawLiteral",
+        "value": "What to play, in the person's words: the name of a playlist, an artist, an album or a song in their own library. A playlist of exactly that name is chosen first, then an artist, then an album, then the songs that match best."
+       },
+       {
+        "label": "requestValueDialog",
+        "type": "Swift.Optional<AppIntents.IntentDialog>",
+        "valueKind": "RawLiteral",
+        "value": "What would you like to hear next?"
+       }
+      ]
      }
-    ],
-    "type": "Resonate.Library",
+    ]
+   },
+   {
+    "label": "$music",
+    "type": "AppIntents.IntentParameter<Swift.String>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 73,
     "valueKind": "Runtime"
    },
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "false",
-    "label": "$library",
-    "line": 70,
+    "label": "library",
+    "type": "Resonate.Library",
     "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 75,
+    "valueKind": "Runtime",
+    "propertyWrappers": [
+     {
+      "type": "AppIntents.AppDependency",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 75,
+      "arguments": []
+     }
+    ]
+   },
+   {
+    "label": "$library",
     "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 75,
     "valueKind": "Runtime"
    }
-  ],
-  "typeName": "Resonate.PlayFavouritesIntent"
+  ]
  },
  {
+  "typeName": "Resonate.NowPlayingIntent",
+  "mangledTypeName": "8Resonate16NowPlayingIntentV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 85,
+  "conformances": [
+   "AppIntents.AppIntent",
+   "AppIntents.PersistentlyIdentifiable",
+   "AppIntents._SupportsAppDependencies",
+   "Swift.Sendable",
+   "Swift.SendableMetatype",
+   "AppIntents.ToolIntent"
+  ],
   "allConformances": [
    {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "AppIntents.AppShortcutsProvider"
+    "protocolName": "AppIntents.AppIntent",
+    "conformanceDefiningModule": "Resonate"
    },
    {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.Sendable"
+    "protocolName": "AppIntents.PersistentlyIdentifiable",
+    "conformanceDefiningModule": "Resonate"
    },
    {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.SendableMetatype"
+    "protocolName": "AppIntents._SupportsAppDependencies",
+    "conformanceDefiningModule": "Resonate"
    },
    {
-    "conformanceDefiningModule": "Resonate",
-    "protocolName": "Swift.BitwiseCopyable"
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.ToolIntent",
+    "conformanceDefiningModule": "Resonate"
    }
   ],
-  "associatedTypeAliases": [],
+  "associatedTypeAliases": [
+   {
+    "typeAliasName": "PerformResult",
+    "substitutedTypeName": "some AppIntents.ProvidesDialog",
+    "substitutedMangledTypeName": "8Resonate16NowPlayingIntentV7performQryYaKFQOy_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ProvidesDialog"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   },
+   {
+    "typeAliasName": "SummaryContent",
+    "substitutedTypeName": "some AppIntents.ParameterSummary",
+    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate010NowPlayingC0V_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ParameterSummary"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   }
+  ],
+  "properties": [
+   {
+    "label": "_library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 89,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.AppDependency<Resonate.Library>",
+     "arguments": [
+      {
+       "label": "key",
+       "type": "Swift.Optional<Swift.AnyHashable>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "manager",
+       "type": "AppIntents.AppDependencyManager",
+       "valueKind": "Runtime"
+      }
+     ]
+    }
+   },
+   {
+    "label": "title",
+    "type": "Foundation.LocalizedStringResource",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 86,
+    "valueKind": "RawLiteral",
+    "value": "What's Playing"
+   },
+   {
+    "label": "description",
+    "type": "AppIntents.IntentDescription",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 87,
+    "valueKind": "RawLiteral",
+    "value": "Tells which song Resonate is playing or paused on, with its artist and album, or that nothing is playing."
+   },
+   {
+    "label": "library",
+    "type": "Resonate.Library",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 89,
+    "valueKind": "Runtime",
+    "propertyWrappers": [
+     {
+      "type": "AppIntents.AppDependency",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 89,
+      "arguments": []
+     }
+    ]
+   },
+   {
+    "label": "$library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 89,
+    "valueKind": "Runtime"
+   }
+  ]
+ },
+ {
+  "typeName": "Resonate.SearchLibraryIntent",
+  "mangledTypeName": "8Resonate19SearchLibraryIntentV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 101,
+  "conformances": [
+   "AppIntents.AppIntent",
+   "AppIntents.PersistentlyIdentifiable",
+   "AppIntents._SupportsAppDependencies",
+   "Swift.Sendable",
+   "Swift.SendableMetatype",
+   "AppIntents.ToolIntent"
+  ],
+  "allConformances": [
+   {
+    "protocolName": "AppIntents.AppIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.PersistentlyIdentifiable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents._SupportsAppDependencies",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.ToolIntent",
+    "conformanceDefiningModule": "Resonate"
+   }
+  ],
+  "associatedTypeAliases": [
+   {
+    "typeAliasName": "PerformResult",
+    "substitutedTypeName": "some AppIntents.ProvidesDialog",
+    "substitutedMangledTypeName": "8Resonate19SearchLibraryIntentV7performQryYaKFQOy_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ProvidesDialog"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   },
+   {
+    "typeAliasName": "SummaryContent",
+    "substitutedTypeName": "some AppIntents.ParameterSummary",
+    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate013SearchLibraryC0V_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ParameterSummary"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   }
+  ],
+  "properties": [
+   {
+    "label": "_query",
+    "type": "AppIntents.IntentParameter<Swift.String>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 106,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.IntentParameter<Swift.String>",
+     "arguments": [
+      {
+       "label": "title",
+       "type": "Foundation.LocalizedStringResource",
+       "valueKind": "RawLiteral",
+       "value": "Search"
+      },
+      {
+       "label": "description",
+       "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+       "valueKind": "RawLiteral",
+       "value": "Words to look for in the person's library: part of a song title, an artist's name, an album title or a playlist name."
+      },
+      {
+       "label": "default",
+       "type": "Swift.Optional<Swift.String>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "inputOptions",
+       "type": "Swift.Optional<Swift.String.IntentInputOptions>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "requestValueDialog",
+       "type": "Swift.Optional<AppIntents.IntentDialog>",
+       "valueKind": "RawLiteral",
+       "value": "What would you like to find?"
+      },
+      {
+       "label": "inputConnectionBehavior",
+       "type": "AppIntents.InputConnectionBehavior",
+       "valueKind": "Runtime"
+      }
+     ]
+    }
+   },
+   {
+    "label": "_library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 108,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.AppDependency<Resonate.Library>",
+     "arguments": [
+      {
+       "label": "key",
+       "type": "Swift.Optional<Swift.AnyHashable>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "manager",
+       "type": "AppIntents.AppDependencyManager",
+       "valueKind": "Runtime"
+      }
+     ]
+    }
+   },
+   {
+    "label": "title",
+    "type": "Foundation.LocalizedStringResource",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 102,
+    "valueKind": "RawLiteral",
+    "value": "Search Your Library"
+   },
+   {
+    "label": "description",
+    "type": "AppIntents.IntentDescription",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 103,
+    "valueKind": "RawLiteral",
+    "value": "Looks through the person's own music library in Resonate without playing anything, and names the playlists, artists, albums and songs that match."
+   },
+   {
+    "label": "query",
+    "type": "Swift.String",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 106,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.IntentParameter<Swift.String>",
+     "arguments": [
+      {
+       "label": "title",
+       "type": "Foundation.LocalizedStringResource",
+       "valueKind": "RawLiteral",
+       "value": "Search"
+      },
+      {
+       "label": "description",
+       "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+       "valueKind": "RawLiteral",
+       "value": "Words to look for in the person's library: part of a song title, an artist's name, an album title or a playlist name."
+      },
+      {
+       "label": "default",
+       "type": "Swift.Optional<Swift.String>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "inputOptions",
+       "type": "Swift.Optional<Swift.String.IntentInputOptions>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "requestValueDialog",
+       "type": "Swift.Optional<AppIntents.IntentDialog>",
+       "valueKind": "RawLiteral",
+       "value": "What would you like to find?"
+      },
+      {
+       "label": "inputConnectionBehavior",
+       "type": "AppIntents.InputConnectionBehavior",
+       "valueKind": "Runtime"
+      }
+     ]
+    },
+    "propertyWrappers": [
+     {
+      "type": "AppIntents.IntentParameter",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 105,
+      "arguments": [
+       {
+        "label": "title",
+        "type": "Foundation.LocalizedStringResource",
+        "valueKind": "RawLiteral",
+        "value": "Search"
+       },
+       {
+        "label": "description",
+        "type": "Swift.Optional<Foundation.LocalizedStringResource>",
+        "valueKind": "RawLiteral",
+        "value": "Words to look for in the person's library: part of a song title, an artist's name, an album title or a playlist name."
+       },
+       {
+        "label": "requestValueDialog",
+        "type": "Swift.Optional<AppIntents.IntentDialog>",
+        "valueKind": "RawLiteral",
+        "value": "What would you like to find?"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "label": "$query",
+    "type": "AppIntents.IntentParameter<Swift.String>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 106,
+    "valueKind": "Runtime"
+   },
+   {
+    "label": "library",
+    "type": "Resonate.Library",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 108,
+    "valueKind": "Runtime",
+    "propertyWrappers": [
+     {
+      "type": "AppIntents.AppDependency",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 108,
+      "arguments": []
+     }
+    ]
+   },
+   {
+    "label": "$library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 108,
+    "valueKind": "Runtime"
+   }
+  ]
+ },
+ {
+  "typeName": "Resonate.ShuffleLibraryIntent",
+  "mangledTypeName": "8Resonate20ShuffleLibraryIntentV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 149,
+  "conformances": [
+   "AppIntents.AudioPlaybackIntent",
+   "AppIntents.SystemIntent",
+   "AppIntents.AppIntent",
+   "AppIntents.PersistentlyIdentifiable",
+   "AppIntents._SupportsAppDependencies",
+   "Swift.Sendable",
+   "Swift.SendableMetatype",
+   "AppIntents.ToolIntent"
+  ],
+  "allConformances": [
+   {
+    "protocolName": "AppIntents.AudioPlaybackIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.SystemIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.AppIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.PersistentlyIdentifiable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents._SupportsAppDependencies",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.ToolIntent",
+    "conformanceDefiningModule": "Resonate"
+   }
+  ],
+  "associatedTypeAliases": [
+   {
+    "typeAliasName": "PerformResult",
+    "substitutedTypeName": "some AppIntents.ProvidesDialog",
+    "substitutedMangledTypeName": "8Resonate20ShuffleLibraryIntentV7performQryYaKFQOy_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ProvidesDialog"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   },
+   {
+    "typeAliasName": "SummaryContent",
+    "substitutedTypeName": "some AppIntents.ParameterSummary",
+    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate014ShuffleLibraryC0V_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ParameterSummary"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   }
+  ],
+  "properties": [
+   {
+    "label": "_library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 153,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.AppDependency<Resonate.Library>",
+     "arguments": [
+      {
+       "label": "key",
+       "type": "Swift.Optional<Swift.AnyHashable>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "manager",
+       "type": "AppIntents.AppDependencyManager",
+       "valueKind": "Runtime"
+      }
+     ]
+    }
+   },
+   {
+    "label": "title",
+    "type": "Foundation.LocalizedStringResource",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 150,
+    "valueKind": "RawLiteral",
+    "value": "Shuffle Your Library"
+   },
+   {
+    "label": "description",
+    "type": "AppIntents.IntentDescription",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 151,
+    "valueKind": "RawLiteral",
+    "value": "Shuffles every song in the person's library in Resonate, replacing what is queued."
+   },
+   {
+    "label": "library",
+    "type": "Resonate.Library",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 153,
+    "valueKind": "Runtime",
+    "propertyWrappers": [
+     {
+      "type": "AppIntents.AppDependency",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 153,
+      "arguments": []
+     }
+    ]
+   },
+   {
+    "label": "$library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 153,
+    "valueKind": "Runtime"
+   }
+  ]
+ },
+ {
+  "typeName": "Resonate.PlayFavouritesIntent",
+  "mangledTypeName": "8Resonate20PlayFavouritesIntentV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 164,
+  "conformances": [
+   "AppIntents.AudioPlaybackIntent",
+   "AppIntents.SystemIntent",
+   "AppIntents.AppIntent",
+   "AppIntents.PersistentlyIdentifiable",
+   "AppIntents._SupportsAppDependencies",
+   "Swift.Sendable",
+   "Swift.SendableMetatype",
+   "AppIntents.ToolIntent"
+  ],
+  "allConformances": [
+   {
+    "protocolName": "AppIntents.AudioPlaybackIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.SystemIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.AppIntent",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.PersistentlyIdentifiable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents._SupportsAppDependencies",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "AppIntents.ToolIntent",
+    "conformanceDefiningModule": "Resonate"
+   }
+  ],
+  "associatedTypeAliases": [
+   {
+    "typeAliasName": "PerformResult",
+    "substitutedTypeName": "some AppIntents.ProvidesDialog",
+    "substitutedMangledTypeName": "8Resonate20PlayFavouritesIntentV7performQryYaKFQOy_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ProvidesDialog"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   },
+   {
+    "typeAliasName": "SummaryContent",
+    "substitutedTypeName": "some AppIntents.ParameterSummary",
+    "substitutedMangledTypeName": "10AppIntents0A6IntentPAAE16parameterSummaryQrvpZQOy8Resonate014PlayFavouritesC0V_Qo_",
+    "opaqueTypeProtocolRequirements": [
+     "AppIntents.ParameterSummary"
+    ],
+    "opaqueTypeSameTypeRequirements": []
+   }
+  ],
+  "properties": [
+   {
+    "label": "_library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 168,
+    "valueKind": "InitCall",
+    "value": {
+     "type": "AppIntents.AppDependency<Resonate.Library>",
+     "arguments": [
+      {
+       "label": "key",
+       "type": "Swift.Optional<Swift.AnyHashable>",
+       "valueKind": "NilLiteral"
+      },
+      {
+       "label": "manager",
+       "type": "AppIntents.AppDependencyManager",
+       "valueKind": "Runtime"
+      }
+     ]
+    }
+   },
+   {
+    "label": "title",
+    "type": "Foundation.LocalizedStringResource",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 165,
+    "valueKind": "RawLiteral",
+    "value": "Play Favourites"
+   },
+   {
+    "label": "description",
+    "type": "AppIntents.IntentDescription",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "false",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 166,
+    "valueKind": "RawLiteral",
+    "value": "Plays the songs the person marked as favourites in Resonate, replacing what is queued."
+   },
+   {
+    "label": "library",
+    "type": "Resonate.Library",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 168,
+    "valueKind": "Runtime",
+    "propertyWrappers": [
+     {
+      "type": "AppIntents.AppDependency",
+      "file": "Sources/Resonate/Siri.swift",
+      "line": 168,
+      "arguments": []
+     }
+    ]
+   },
+   {
+    "label": "$library",
+    "type": "AppIntents.AppDependency<Resonate.Library>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "false",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 168,
+    "valueKind": "Runtime"
+   }
+  ]
+ },
+ {
+  "typeName": "Resonate.ResonateShortcuts",
+  "mangledTypeName": "8Resonate0A9ShortcutsV",
+  "kind": "struct",
+  "file": "Sources/Resonate/Siri.swift",
+  "line": 188,
   "conformances": [
    "AppIntents.AppShortcutsProvider",
    "Swift.Sendable",
    "Swift.SendableMetatype",
    "Swift.BitwiseCopyable"
   ],
-  "file": "Sources/Resonate/Siri.swift",
-  "kind": "struct",
-  "line": 90,
-  "mangledTypeName": "8Resonate0A9ShortcutsV",
+  "allConformances": [
+   {
+    "protocolName": "AppIntents.AppShortcutsProvider",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.Sendable",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.SendableMetatype",
+    "conformanceDefiningModule": "Resonate"
+   },
+   {
+    "protocolName": "Swift.BitwiseCopyable",
+    "conformanceDefiningModule": "Resonate"
+   }
+  ],
+  "associatedTypeAliases": [],
   "properties": [
    {
-    "file": "Sources/Resonate/Siri.swift",
-    "isComputed": "true",
-    "isStatic": "true",
     "label": "appShortcuts",
-    "line": 91,
-    "mangledTypeName": "n/a - deprecated",
     "type": "Swift.Array<AppIntents.AppShortcut>",
+    "mangledTypeName": "n/a - deprecated",
+    "isStatic": "true",
+    "isComputed": "true",
+    "file": "Sources/Resonate/Siri.swift",
+    "line": 189,
+    "valueKind": "Builder",
     "value": {
+     "type": "AppIntents.AppShortcutsBuilder",
      "members": [
       {
+       "kind": "buildExpression",
        "element": {
+        "valueKind": "InitCall",
         "value": {
+         "type": "AppIntents.AppShortcut",
          "arguments": [
           {
            "label": "intent",
            "type": "Resonate.ResumePlaybackIntent",
+           "valueKind": "InitCall",
            "value": {
-            "arguments": [],
-            "type": "Resonate.ResumePlaybackIntent"
-           },
-           "valueKind": "InitCall"
+            "type": "Resonate.ResumePlaybackIntent",
+            "arguments": []
+           }
           },
           {
            "label": "phrases",
            "type": "Swift.Array<AppIntents.AppShortcutPhrase<Resonate.ResumePlaybackIntent>>",
+           "valueKind": "Array",
            "value": [
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Resume ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Resume "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play music in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play music in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play music with ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play music with "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             }
-           ],
-           "valueKind": "Array"
+           ]
           },
           {
            "label": "shortTitle",
            "type": "Foundation.LocalizedStringResource",
-           "value": "Play",
-           "valueKind": "RawLiteral"
+           "valueKind": "RawLiteral",
+           "value": "Play"
           },
           {
            "label": "systemImageName",
            "type": "Swift.String",
-           "value": "play.fill",
-           "valueKind": "RawLiteral"
+           "valueKind": "RawLiteral",
+           "value": "play.fill"
           }
-         ],
-         "type": "AppIntents.AppShortcut"
-        },
-        "valueKind": "InitCall"
-       },
-       "kind": "buildExpression"
+         ]
+        }
+       }
       },
       {
+       "kind": "buildExpression",
        "element": {
+        "valueKind": "InitCall",
         "value": {
+         "type": "AppIntents.AppShortcut",
          "arguments": [
           {
            "label": "intent",
            "type": "Resonate.PlayFromLibraryIntent",
+           "valueKind": "InitCall",
            "value": {
-            "arguments": [],
-            "type": "Resonate.PlayFromLibraryIntent"
-           },
-           "valueKind": "InitCall"
+            "type": "Resonate.PlayFromLibraryIntent",
+            "arguments": []
+           }
           },
           {
            "label": "phrases",
            "type": "Swift.Array<AppIntents.AppShortcutPhrase<Resonate.PlayFromLibraryIntent>>",
+           "valueKind": "Array",
            "value": [
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play something in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play something in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play a song in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play a song in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play an album in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play an album in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play an artist in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play an artist in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play a playlist in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play a playlist in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Find music in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Find music in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             }
-           ],
-           "valueKind": "Array"
+           ]
           },
           {
            "label": "shortTitle",
            "type": "Foundation.LocalizedStringResource",
-           "value": "Play from Library",
-           "valueKind": "RawLiteral"
+           "valueKind": "RawLiteral",
+           "value": "Play from Library"
           },
           {
            "label": "systemImageName",
            "type": "Swift.String",
-           "value": "magnifyingglass",
-           "valueKind": "RawLiteral"
+           "valueKind": "RawLiteral",
+           "value": "magnifyingglass"
           }
-         ],
-         "type": "AppIntents.AppShortcut"
-        },
-        "valueKind": "InitCall"
-       },
-       "kind": "buildExpression"
+         ]
+        }
+       }
       },
       {
+       "kind": "buildExpression",
        "element": {
+        "valueKind": "InitCall",
         "value": {
+         "type": "AppIntents.AppShortcut",
          "arguments": [
           {
            "label": "intent",
            "type": "Resonate.ShuffleLibraryIntent",
+           "valueKind": "InitCall",
            "value": {
-            "arguments": [],
-            "type": "Resonate.ShuffleLibraryIntent"
-           },
-           "valueKind": "InitCall"
+            "type": "Resonate.ShuffleLibraryIntent",
+            "arguments": []
+           }
           },
           {
            "label": "phrases",
            "type": "Swift.Array<AppIntents.AppShortcutPhrase<Resonate.ShuffleLibraryIntent>>",
+           "valueKind": "Array",
            "value": [
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Shuffle ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Shuffle "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Shuffle my music in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Shuffle my music in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Shuffle my library in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Shuffle my library in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             }
-           ],
-           "valueKind": "Array"
+           ]
           },
           {
            "label": "shortTitle",
            "type": "Foundation.LocalizedStringResource",
-           "value": "Shuffle All",
-           "valueKind": "RawLiteral"
+           "valueKind": "RawLiteral",
+           "value": "Shuffle All"
           },
           {
            "label": "systemImageName",
            "type": "Swift.String",
-           "value": "shuffle",
-           "valueKind": "RawLiteral"
+           "valueKind": "RawLiteral",
+           "value": "shuffle"
           }
-         ],
-         "type": "AppIntents.AppShortcut"
-        },
-        "valueKind": "InitCall"
-       },
-       "kind": "buildExpression"
+         ]
+        }
+       }
       },
       {
+       "kind": "buildExpression",
        "element": {
+        "valueKind": "InitCall",
         "value": {
+         "type": "AppIntents.AppShortcut",
          "arguments": [
           {
            "label": "intent",
            "type": "Resonate.PlayFavouritesIntent",
+           "valueKind": "InitCall",
            "value": {
-            "arguments": [],
-            "type": "Resonate.PlayFavouritesIntent"
-           },
-           "valueKind": "InitCall"
+            "type": "Resonate.PlayFavouritesIntent",
+            "arguments": []
+           }
           },
           {
            "label": "phrases",
            "type": "Swift.Array<AppIntents.AppShortcutPhrase<Resonate.PlayFavouritesIntent>>",
+           "valueKind": "Array",
            "value": [
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play my favourites in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play my favourites in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play my favorites in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play my favorites in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             },
             {
+             "valueKind": "InterpolatedStringLiteral",
              "value": {
               "segments": [
                {
-                "value": "Play favourites in ",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": "Play favourites in "
                },
                {
+                "valueKind": "Enum",
                 "value": {
                  "name": "applicationName"
-                },
-                "valueKind": "Enum"
+                }
                },
                {
-                "value": "",
-                "valueKind": "RawLiteral"
+                "valueKind": "RawLiteral",
+                "value": ""
                }
               ]
-             },
-             "valueKind": "InterpolatedStringLiteral"
+             }
             }
-           ],
-           "valueKind": "Array"
+           ]
           },
           {
            "label": "shortTitle",
            "type": "Foundation.LocalizedStringResource",
-           "value": "Favourites",
-           "valueKind": "RawLiteral"
+           "valueKind": "RawLiteral",
+           "value": "Favourites"
           },
           {
            "label": "systemImageName",
            "type": "Swift.String",
-           "value": "heart.fill",
-           "valueKind": "RawLiteral"
+           "valueKind": "RawLiteral",
+           "value": "heart.fill"
           }
-         ],
-         "type": "AppIntents.AppShortcut"
-        },
-        "valueKind": "InitCall"
-       },
-       "kind": "buildExpression"
+         ]
+        }
+       }
+      },
+      {
+       "kind": "buildExpression",
+       "element": {
+        "valueKind": "InitCall",
+        "value": {
+         "type": "AppIntents.AppShortcut",
+         "arguments": [
+          {
+           "label": "intent",
+           "type": "Resonate.AddToQueueIntent",
+           "valueKind": "InitCall",
+           "value": {
+            "type": "Resonate.AddToQueueIntent",
+            "arguments": []
+           }
+          },
+          {
+           "label": "phrases",
+           "type": "Swift.Array<AppIntents.AppShortcutPhrase<Resonate.AddToQueueIntent>>",
+           "valueKind": "Array",
+           "value": [
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "Add to the queue in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            },
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "Queue a song in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            },
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "Queue an album in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "label": "shortTitle",
+           "type": "Foundation.LocalizedStringResource",
+           "valueKind": "RawLiteral",
+           "value": "Add to Queue"
+          },
+          {
+           "label": "systemImageName",
+           "type": "Swift.String",
+           "valueKind": "RawLiteral",
+           "value": "text.append"
+          }
+         ]
+        }
+       }
+      },
+      {
+       "kind": "buildExpression",
+       "element": {
+        "valueKind": "InitCall",
+        "value": {
+         "type": "AppIntents.AppShortcut",
+         "arguments": [
+          {
+           "label": "intent",
+           "type": "Resonate.PlayNextIntent",
+           "valueKind": "InitCall",
+           "value": {
+            "type": "Resonate.PlayNextIntent",
+            "arguments": []
+           }
+          },
+          {
+           "label": "phrases",
+           "type": "Swift.Array<AppIntents.AppShortcutPhrase<Resonate.PlayNextIntent>>",
+           "valueKind": "Array",
+           "value": [
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "Play next in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            },
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "Play a song next in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "label": "shortTitle",
+           "type": "Foundation.LocalizedStringResource",
+           "valueKind": "RawLiteral",
+           "value": "Play Next"
+          },
+          {
+           "label": "systemImageName",
+           "type": "Swift.String",
+           "valueKind": "RawLiteral",
+           "value": "text.insert"
+          }
+         ]
+        }
+       }
+      },
+      {
+       "kind": "buildExpression",
+       "element": {
+        "valueKind": "InitCall",
+        "value": {
+         "type": "AppIntents.AppShortcut",
+         "arguments": [
+          {
+           "label": "intent",
+           "type": "Resonate.NowPlayingIntent",
+           "valueKind": "InitCall",
+           "value": {
+            "type": "Resonate.NowPlayingIntent",
+            "arguments": []
+           }
+          },
+          {
+           "label": "phrases",
+           "type": "Swift.Array<AppIntents.AppShortcutPhrase<Resonate.NowPlayingIntent>>",
+           "valueKind": "Array",
+           "value": [
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "What's playing in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            },
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "What song is playing in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            },
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "What am I listening to in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "label": "shortTitle",
+           "type": "Foundation.LocalizedStringResource",
+           "valueKind": "RawLiteral",
+           "value": "What's Playing"
+          },
+          {
+           "label": "systemImageName",
+           "type": "Swift.String",
+           "valueKind": "RawLiteral",
+           "value": "music.note"
+          }
+         ]
+        }
+       }
+      },
+      {
+       "kind": "buildExpression",
+       "element": {
+        "valueKind": "InitCall",
+        "value": {
+         "type": "AppIntents.AppShortcut",
+         "arguments": [
+          {
+           "label": "intent",
+           "type": "Resonate.SearchLibraryIntent",
+           "valueKind": "InitCall",
+           "value": {
+            "type": "Resonate.SearchLibraryIntent",
+            "arguments": []
+           }
+          },
+          {
+           "label": "phrases",
+           "type": "Swift.Array<AppIntents.AppShortcutPhrase<Resonate.SearchLibraryIntent>>",
+           "valueKind": "Array",
+           "value": [
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "Search "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            },
+            {
+             "valueKind": "InterpolatedStringLiteral",
+             "value": {
+              "segments": [
+               {
+                "valueKind": "RawLiteral",
+                "value": "Search my library in "
+               },
+               {
+                "valueKind": "Enum",
+                "value": {
+                 "name": "applicationName"
+                }
+               },
+               {
+                "valueKind": "RawLiteral",
+                "value": ""
+               }
+              ]
+             }
+            }
+           ]
+          },
+          {
+           "label": "shortTitle",
+           "type": "Foundation.LocalizedStringResource",
+           "valueKind": "RawLiteral",
+           "value": "Search Library"
+          },
+          {
+           "label": "systemImageName",
+           "type": "Swift.String",
+           "valueKind": "RawLiteral",
+           "value": "magnifyingglass"
+          }
+         ]
+        }
+       }
       }
-     ],
-     "type": "AppIntents.AppShortcutsBuilder"
-    },
-    "valueKind": "Builder"
+     ]
+    }
    }
-  ],
-  "typeName": "Resonate.ResonateShortcuts"
+  ]
  }
 ]

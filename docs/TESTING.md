@@ -59,8 +59,16 @@ packaging that need a decision. Format and ordering are in [ROADMAP.md](ROADMAP.
 - [S · blocked: Xcode's processor] `ios/app-intents.py` is held by a fixture of `Siri.swift`'s const
   values and its own output, never by Apple's: it was compared with `appintentsmetadataprocessor`
   by hand, on another xtool app's fixtures (a plain intent, a `String` parameter, App Shortcuts),
-  and `AudioPlaybackIntent` as `AudioStarting` was never set beside Apple's output for it. The
-  processor is an arm64 Mach-O
+  and `AudioPlaybackIntent` as `AudioStarting`, `ToolIntent` as
+  `com.apple.link.systemProtocol.ToolIntent` and a parameter's `description` as
+  `parameterDescription` were never set beside Apple's output for them (read from the identifiers
+  and coding keys of Xcode 27.3's `LinkMetadataDT` and its tool count validator). The processor is
+  an arm64 Mach-O
+- [S · blocked: hardware] Siri's model calling Resonate's intents as tools is unseen: no iPhone on
+  iOS 27.3 with Apple Intelligence has asked Siri to queue, play next, search the library or say
+  what is playing, so neither that iOS reads the tools from `app-intents.py`'s metadata nor how the
+  model fills `music` and `query` from the descriptions has been watched, nor that iOS 26 ignores
+  the extra system protocol
 
 ## Identification
 - [S · blocked: registered key] AcoustID never reached with a real key; its fixture is written from

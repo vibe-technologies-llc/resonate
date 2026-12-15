@@ -33,6 +33,23 @@ struct MiniPlayer: View {
         }
     }
 
+    private func skipsAroundPlay(expanded: Bool) -> some View {
+        HStack(spacing: expanded ? 12 : 0) {
+            Button { skip(forward: false) } label: {
+                Label("player.previous", systemImage: "backward.fill").labelStyle(.iconOnly).touchTarget().buttonShape()
+            }
+            .accessibilityInputLabels([said("player.previous"), said("player.previous.input.song"), said("player.previous.input.back")])
+            .modifier(RidesWithThePlayButton(shown: expanded))
+            PlayButton(transport: library.transport)
+            Button { skip(forward: true) } label: {
+                Label("player.next", systemImage: "forward.fill").labelStyle(.iconOnly).touchTarget().buttonShape()
+            }
+            .accessibilityInputLabels([said("player.next"), said("player.next.input.song"), said("player.next.input.skip")])
+            .modifier(RidesWithThePlayButton(shown: expanded))
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
     var body: some View {
         let track = library.playingTrack
         let expanded = placement != .inline
@@ -57,20 +74,7 @@ struct MiniPlayer: View {
             } else {
                 Spacer(minLength: 0)
             }
-            HStack(spacing: expanded ? 12 : 0) {
-                Button { skip(forward: false) } label: {
-                    Label("player.previous", systemImage: "backward.fill").labelStyle(.iconOnly).touchTarget().buttonShape()
-                }
-                .accessibilityInputLabels([said("player.previous"), said("player.previous.input.song"), said("player.previous.input.back")])
-                .modifier(RidesWithThePlayButton(shown: expanded))
-                PlayButton(transport: library.transport)
-                Button { skip(forward: true) } label: {
-                    Label("player.next", systemImage: "forward.fill").labelStyle(.iconOnly).touchTarget().buttonShape()
-                }
-                .accessibilityInputLabels([said("player.next"), said("player.next.input.song"), said("player.next.input.skip")])
-                .modifier(RidesWithThePlayButton(shown: expanded))
-            }
-            .environment(\.layoutDirection, .leftToRight)
+            skipsAroundPlay(expanded: expanded)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, expanded ? 14 : Self.inlineInset)

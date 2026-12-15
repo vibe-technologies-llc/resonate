@@ -23,8 +23,8 @@ orientations upright and both sides (not upside down, as no iPhone since the X t
 offers Split View, Slide Over and Stage Manager (`ios/test_orientation.py` holds the three). iOS 26 is the minimum, so the app draws with Liquid Glass and
 needs no older-platform branch. The host needs Swift 6.4, the xtool AppImage (1.22.2 or later; older builds miss Xcode 27's SDK),
 `zip` for `--ipa`, `rsvg-convert` (librsvg) for the accent icons, the `darwin` Swift SDK
-`xtool setup` (or `xtool sdk install <xip>`) builds from Xcode's `.xip`, **Xcode 27.1 or later**
-(`ReservedRegion` and the Duo's inner screen drawn edge to edge are 27.1's; a 27.0 SDK fails the build), the `aarch64-apple-ios` Rust target, clang and `llvm-ar`.
+`xtool setup` (or `xtool sdk install <xip>`) builds from Xcode's `.xip`, **Xcode 27.3 or later**
+(`ReservedRegion` and the Duo's inner screen drawn edge to edge are 27.1's and `ToolIntent` is 27.3's; an older SDK fails the build), the `aarch64-apple-ios` Rust target, clang and `llvm-ar`.
 None of this is in CI: the SDK cannot be fetched without the listener's Apple ID.
 
 ## Words
@@ -158,7 +158,7 @@ nothing), which leaves a `.swiftconstvalues` per source under
 one for the whole module in release (`Resonate-primary.swiftconstvalues`, read in place of the
 per-source files, since a whole-module build writes no other), and
 `ios/app-intents.py [-c debug|release] [--ipa]` writes `xtool/Resonate.app/Metadata.appintents`
-(`extract.actionsdata`, `version.json` naming tools version 27A266a) from them after
+(`extract.actionsdata`, `version.json` naming tools version 27C47, Xcode 27.3's build, as its processor's `--xcode-version` would) from them after
 `xtool dev build`, and with `--ipa` packs `xtool/Resonate.ipa`. `xtool dev run` and
 `xtool dev build --ipa` rebuild the bundle without it, so the app is installed with
 `xtool install xtool/Resonate.app`. `ios/install.py [-c debug|release] [--udid] [--lab SCENE]` is that whole run
@@ -168,10 +168,15 @@ moves; asked as `resonate`), checks xtool's sign-in and the `darwin` SDK, then b
 native library, the app and the metadata in the configuration asked (release by default) and
 installs. The generator writes what Apple's processor writes for the
 same input, field for field, for what Resonate uses alone: `AppIntent`s with literal titles and
-descriptions and `String` parameters (`requestValueDialog` leaves no trace), a `perform()` returning
+descriptions and `String` parameters (a literal `description` written as the parameter's
+`parameterDescription`, the key Xcode's `LinkMetadataDT` encodes an action parameter's
+description under; `requestValueDialog` leaves no trace), a `perform()` returning
 a result with or without a dialog, `AudioPlaybackIntent` as the system protocol
-`com.apple.link.systemProtocol.AudioStarting` (the identifier Xcode's `LinkMetadataDT` pairs with
-it), and one `AppShortcutsProvider` whose phrases interpolate only `.applicationName`. Anything else
+`com.apple.link.systemProtocol.AudioStarting` and `ToolIntent` as
+`com.apple.link.systemProtocol.ToolIntent` (the identifiers `LinkMetadataDT` pairs with them; Xcode
+27.3's processor counts an app's tools by that identifier in each action's `systemProtocolMetadata`,
+and `ToolIntent` has no protocol metadata of its own, so it is written `{"empty": {}}` as
+`AudioStarting` is), and one `AppShortcutsProvider` whose phrases interpolate only `.applicationName`. Anything else
 (an entity, an enum, a query, a parameter summary, a phrase with a parameter) stops it, since iOS
 ignores metadata it cannot match to the binary; a new construct is added only against Apple's
 output for it. Without Xcode's second step (`nlu.appintents`) Siri matches the phrases as written,
@@ -184,7 +189,8 @@ it on the host against `ios/fixtures/Siri.swiftconstvalues.json`, the compiler's
 of it: the first changing without the second is a generator that moved, the reverse a fixture to
 renew (copy a debug build's `Siri-t` const values, strip the absolute path from every `file`, and
 write the second with `intents.metadata`). It proves the generator's shape and its refusals, not
-Apple's agreement: no output of Apple's processor for an `AudioPlaybackIntent` is held.
+Apple's agreement: no output of Apple's processor for an `AudioPlaybackIntent` or a `ToolIntent`
+is held.
 
 ## Hardening
 
@@ -2614,16 +2620,41 @@ the plain ground when the background is off, so the background chosen is seen at
 
 ## Siri
 
-- **Siri reaches the library through App Intents** (`Siri.swift`), all four `AudioPlaybackIntent`s,
+- **Siri reaches the library through App Intents** (`Siri.swift`). Six are `AudioPlaybackIntent`s,
   so they run in the background and may start audio from a locked phone, none opening the app: *Play*
   (`ResumePlaybackIntent`: resumes the restored queue, or shuffles the library where nothing is
   loaded), *Play from Your Library* (`PlayFromLibraryIntent`, a `String` Siri asks for: a playlist
   whose folded name is the answer, else `search_library`'s artist or album of that folded name,
-  else its songs from the best), *Shuffle Your Library* and *Play Favourites*, each answering with
-  a dialog that names what plays or why nothing does. `ResonateShortcuts` gives each its phrases
-  (*Play Resonate*, *Play a playlist in Resonate*, *Shuffle Resonate*, *Play my favourites in
-  Resonate*); a phrase holds no parameter, so the music is asked for, never spoken in the phrase.
-  Siri's own *pause*, *skip* and *go back* reach the remote commands, so there is no intent for them.
+  else its songs from the best), *Add to Queue* (`AddToQueueIntent`) and *Play Next*
+  (`PlayNextIntent`), which find the music the same way (`Wanted.matching`) and queue it at the end
+  or after the song playing (`Library.addToQueue`, `playNext`), playing it instead where nothing is
+  loaded (`MusicAsked.queue`), *Shuffle Your Library* and *Play Favourites*. Two only answer:
+  *What's Playing* (`NowPlayingIntent`: the snapshot's song, artist and album, playing or paused,
+  `SiriAnswer.nowPlaying`) and *Search Your Library* (`SearchLibraryIntent`: the playlists whose
+  folded name holds the words, exact names first, then `search_library`'s artists, albums and songs,
+  a few of each, `SiriAnswer.found`, playing nothing). Each answers with a dialog that names what
+  plays, what was found or why nothing was; the wording is `ResonateLogic`'s `SiriFound` and
+  `SiriAnswer`, held on the host (`SiriAnswersTests`). `ResonateShortcuts` gives each its phrases
+  (*Play Resonate*, *Play a playlist in Resonate*, *Add to the queue in Resonate*, *Play next in
+  Resonate*, *Shuffle Resonate*, *Play my favourites in Resonate*, *What's playing in Resonate*,
+  *Search Resonate*); a phrase holds no parameter, so the music is asked for, never spoken in the
+  phrase. Siri's own *pause*, *skip* and *go back* reach the remote commands, so there is no intent
+  for them.
+- **Every intent is a tool Siri's model may call** (iOS 27.3's `ToolIntent`, Apple Intelligence's
+  Siri): an `@available(iOS 27.3, *) extension … : ToolIntent {}` each, so the app still builds and
+  runs on iOS 26, where the conformance is absent and the metadata's extra system protocol is not
+  read. The conformance is written by hand rather than with `@AppIntent(.tool)`, whose macro is
+  itself 27.3-only. Siri calls a tool when the app is named, in the foreground or found by search,
+  and chooses and fills it from the intent's title and description and each parameter's title and
+  `description`, so those are written for a model that has never seen the app: what the intent does
+  to the queue, what a value means and in what words (`music`: a playlist, artist, album or song of
+  the person's own library, chosen in that order; `query`: words to look for). They stay English
+  literals, as every title, description and phrase does (`intents.py` reads only literals).
+  27.3's other additions are not taken: an `@AppEntity(.generable)` entity (a transient entity
+  whose values the model writes itself) is an entity `intents.py` refuses until Apple's output for
+  one is held, and a Siri skill (`Skills.skillsbundle`, a `SKILL.md` per skill with `name`,
+  `description` and `allowed-tools`) is compiled by Xcode's `appintentsskillsprocessor` into a
+  binary store nothing here writes (`docs/FEATURES.md`).
 - **An intent opens the player itself.** A background launch connects no scene, so no `onAppear`
   runs: `ResonateApp.init` makes the `Library` and registers it with `AppDependencyManager`, each
   intent takes it as a `@Dependency` and calls `start()` (which runs once) and `openAgain()` (where
