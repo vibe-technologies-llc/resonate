@@ -16,6 +16,8 @@ const SHELLS: [Shell; 3] = [Shell::Bash, Shell::Fish, Shell::Zsh];
 
 const GRAMMAR_STACK_BYTES: usize = 16 * 1024 * 1024;
 
+const WINDOWS_MAIN_STACK_BYTES: usize = 16 * 1024 * 1024;
+
 const MAN_SECTION: &str = ".SH ";
 
 const MAN_ENDING: &str = "1";
@@ -39,11 +41,21 @@ fn main() -> io::Result<()> {
 
     resonate_words_build::write().map_err(io::Error::other)?;
 
+    reserve_the_main_stack();
+
     #[cfg(windows)]
     if env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == WINDOWS) {
         resources::embed().map_err(io::Error::other)?;
     }
     Ok(())
+}
+
+fn reserve_the_main_stack() {
+    let for_msvc = env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|env| env == "msvc");
+
+    if for_msvc {
+        println!("cargo::rustc-link-arg-bins=/STACK:{WINDOWS_MAIN_STACK_BYTES}");
+    }
 }
 
 fn write_every_grammar(out: &Path) -> io::Result<()> {

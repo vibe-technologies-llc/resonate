@@ -839,6 +839,15 @@ icon records join in ahead of a resource file, and a file that is no icon is ref
 itself runs only on a Windows host; its `.res` was read back with `llvm-cvtres` and
 `llvm-readobj --coff-resources` on Linux, and the icon records were identical to the crate's own.
 
+### The main thread's stack
+
+Windows gives a thread 1 MiB where Linux and macOS give the main thread 8 MiB, and the unoptimised
+clap grammar (`resonate-cli`'s derive, one subcommand a verb) needs more than that to build its
+`Command` (the build script already builds it on a 16 MiB thread). `build.rs` reserves
+`WINDOWS_MAIN_STACK_BYTES` for every MSVC target through `cargo::rustc-link-arg-bins=/STACK:`, so a
+debug build parses its arguments instead of overflowing the stack before it prints a line (the
+`signals` test saw an empty stdout and a dead process, nothing on the log).
+
 ### The installer
 
 `packaging/windows/resonate.iss` is an **Inno Setup** script, compiled by `build.ps1` with `ISCC`
