@@ -208,6 +208,16 @@ receiver and focus request are removed. Only the service's own controllers, the 
 notification and controllers the platform trusts (`ControllerInfo.isTrusted`) may connect
 (`TrustedControllers`); a controller's add, move and remove become engine queue edits
 (`QueueEdits`: an append then moves, a range as moves of the rows it passes, a removal by queue id).
+**An edit is counted from the queue as it stands when it runs and is not done until the session
+holds it** (`LibraryRepository.editQueue`, `RustMediaPlayer.queueEdited`): its rows are worked out on
+the ordered worker against a window read just before it, the window is read and published again just
+after, and the future Media3 waits on completes only once the items built from that read are the
+session's (`QueueRead.begun`, at most `QUEUE_EDIT_HEARD_WITHIN_MS`). `SimpleBasePlayer` shows its own
+placeholder while the future is open and hands a second edit indices into it, so a controller's quick
+second edit lands where it asked; an already-completed future made it fall back at once to the window
+read before the first edit, and the second was clamped against that (`PlaybackLifecycleTest`'s
+queue edits). Every queue read takes a ticket before it reads and is published only when no later
+ticket was (`publishQueue`), so the reader's slower read never puts back the queue an edit replaced.
 A headset, Bluetooth or lock-screen play reaches a service that is gone through the manifest's
 `MediaButtonReceiver`, which starts it; a `setMediaItems` that names the queue the engine already holds
 (`namesTheQueueHeld`, every item's media id in order, a served song's being its uri) only jumps to

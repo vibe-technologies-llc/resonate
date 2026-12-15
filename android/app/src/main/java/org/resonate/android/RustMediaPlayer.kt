@@ -18,7 +18,9 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import kotlin.math.abs
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,10 +29,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.resonate.android.nativecore.HeardElsewhere
+import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
@@ -46,6 +51,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
     private var snapshotAt = 0L
     private var shown = QueueRead.EMPTY
     private var built = emptyList<MediaItemData>()
+    private val builtThrough = MutableStateFlow(0L)
     private var artwork: ByteArray? = null
     private var artworkKey: String? = null
     @Volatile private var resumeAfterFocus = false
@@ -139,6 +145,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
                 val items = withContext(Dispatchers.Default) { read.tracks.map { it.itemData() } }
                 shown = read
                 built = items
+                builtThrough.value = maxOf(builtThrough.value, read.begun)
                 invalidateState()
             }
         }
@@ -309,38 +316,48 @@ class RustMediaPlayer(private val context: Context, private val library: Library
         mediaItems: List<MediaItem>,
     ): ListenableFuture<*> {
         val ids = mediaItems.mapNotNull { BrowseIds.trackOf(it.mediaId) }
-        val read = shown
-        val moves = QueueEdits.appendedThenMoved(read.total, read.first + index, ids.size)
-        library.request { native ->
+        return queueEdited { native, read ->
+            val moves = QueueEdits.appendedThenMoved(read.total, read.first + index, ids.size)
             native.addToQueue(ids)
             moves.forEach { native.moveInQueue(it.from.toUInt(), it.to.toUInt()) }
         }
-        return Futures.immediateVoidFuture()
     }
 
     override fun handleMoveMediaItems(
         fromIndex: Int,
         toIndex: Int,
         newIndex: Int,
-    ): ListenableFuture<*> {
-        val read = shown
-        val moves =
-            QueueEdits.rangeMoved(
+    ): ListenableFuture<*> = queueEdited { native, read ->
+        QueueEdits.rangeMoved(
                 read.total,
                 read.first + fromIndex,
                 read.first + toIndex,
                 read.first + newIndex,
             )
-        library.request { native ->
-            moves.forEach { native.moveInQueue(it.from.toUInt(), it.to.toUInt()) }
-        }
-        return Futures.immediateVoidFuture()
+            .forEach { native.moveInQueue(it.from.toUInt(), it.to.toUInt()) }
     }
 
-    override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> {
-        val rows = QueueEdits.rowsIn(shown.tracks.map { it.queueId }, fromIndex, toIndex)
-        library.request { native -> rows.forEach { native.removeFromQueue(it) } }
-        return Futures.immediateVoidFuture()
+    override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> =
+        queueEdited { native, read ->
+            QueueEdits.rowsIn(read.tracks.map { it.queueId }, fromIndex, toIndex).forEach {
+                native.removeFromQueue(it)
+            }
+        }
+
+    private fun queueEdited(edit: (MobilePlayer, QueueRead) -> Unit): ListenableFuture<*> {
+        val settled = SettableFuture.create<Unit>()
+        val landed = CompletableDeferred<Long?>()
+        library.editQueue(edit) { landed.complete(it) }
+        scope.launch {
+            try {
+                withTimeoutOrNull(QUEUE_EDIT_HEARD_WITHIN_MS) {
+                    landed.await()?.let { begun -> builtThrough.first { it >= begun } }
+                }
+            } finally {
+                settled.set(Unit)
+            }
+        }
+        return settled
     }
 
     override fun handleSeek(
@@ -503,6 +520,8 @@ private val HEARD_ELSEWHERE_COMMANDS =
     )
 
 private const val POSITION_JUMP_MS = 1_000L
+
+private const val QUEUE_EDIT_HEARD_WITHIN_MS = 5_000L
 
 internal fun positionJumped(before: Snapshot?, after: Snapshot?, elapsedMs: Long): Boolean {
     if (before == null || after == null) return false

@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.annotation.StringRes
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -118,7 +119,12 @@ class ResonateApplication : Application() {
 
 val NO_SETUPS = OutputSetupsHeld(emptyList(), null)
 
-data class QueueRead(val first: Int, val total: Int, val tracks: List<Track>) {
+data class QueueRead(
+    val first: Int,
+    val total: Int,
+    val tracks: List<Track>,
+    val begun: Long = 0,
+) {
     companion object {
         val EMPTY = QueueRead(0, 0, emptyList())
     }
@@ -169,6 +175,9 @@ class LibraryRepository(
     private val mutableQueue = MutableStateFlow<List<Track>>(emptyList())
     private val mutableQueueRead = MutableStateFlow(QueueRead.EMPTY)
     private val queueAsks = Channel<QueueAsk>(Channel.CONFLATED)
+    private val queueReadsBegun = AtomicLong()
+    private val queuePublishing = Any()
+    private var queueReadPublished = 0L
     @Volatile private var queueShown = QueueShown()
     private val mutableSnapshot = MutableStateFlow<Snapshot?>(null)
     private val mutablePlace = MutableStateFlow<Place?>(null)
@@ -476,7 +485,7 @@ class LibraryRepository(
                         openEngine.closed(native)
                     }
                     mutableSnapshot.value = null
-                    publishQueue(QueueRead.EMPTY)
+                    publishQueue(QueueRead.EMPTY.copy(begun = queueReadsBegun.incrementAndGet()))
                 }
                 ended(currentCoroutineContext()[Job])
             }
@@ -584,12 +593,10 @@ class LibraryRepository(
             val now = SystemClock.elapsedRealtime()
             if (!reads.due(asked, shown, now)) continue
             try {
-                val window =
-                    openEngine.holding(native) {
-                        it.queueWindow(shown.heard.toUInt(), shown.ahead.toUInt())
-                    }
+                val begun = queueReadsBegun.incrementAndGet()
+                val read = openEngine.holding(native) { windowOf(it, shown, begun) }
                 reads.noted(asked, shown, now)
-                publishQueue(QueueRead(window.first.toInt(), window.total.toInt(), window.tracks))
+                publishQueue(read)
                 failing = null
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -600,9 +607,36 @@ class LibraryRepository(
         }
     }
 
-    private fun publishQueue(read: QueueRead) {
-        mutableQueueRead.value = read
-        mutableQueue.value = read.tracks
+    private fun windowOf(native: MobilePlayer, shown: QueueShown, begun: Long): QueueRead {
+        val window = native.queueWindow(shown.heard.toUInt(), shown.ahead.toUInt())
+        return QueueRead(window.first.toInt(), window.total.toInt(), window.tracks, begun)
+    }
+
+    private fun publishQueue(read: QueueRead) =
+        synchronized(queuePublishing) {
+            if (read.begun < queueReadPublished) return@synchronized
+            queueReadPublished = read.begun
+            mutableQueueRead.value = read
+            mutableQueue.value = read.tracks
+        }
+
+    private fun reviseQueue(change: (List<Track>) -> List<Track>) =
+        synchronized(queuePublishing) {
+            val read = mutableQueueRead.value
+            publishQueue(read.copy(tracks = change(read.tracks)))
+        }
+
+    fun editQueue(edit: (MobilePlayer, QueueRead) -> Unit, landed: (Long?) -> Unit) {
+        request { native ->
+            val edited = runCatching {
+                edit(native, windowOf(native, queueShown, queueReadsBegun.incrementAndGet()))
+            }
+            val published = runCatching {
+                windowOf(native, queueShown, queueReadsBegun.incrementAndGet()).also(::publishQueue)
+            }
+            landed(published.getOrNull()?.begun)
+            edited.getOrThrow()
+        }
     }
 
     fun widenQueue(earlier: Boolean) {
@@ -657,7 +691,7 @@ class LibraryRepository(
                 updated(mutableTracks.value).filter {
                     filter.value?.favourites != true || it.favourite
                 }
-            mutableQueueRead.value.let { read -> publishQueue(read.copy(tracks = updated(read.tracks))) }
+            reviseQueue(::updated)
             mutableSnapshot.value?.let { state ->
                 mutableSnapshot.value =
                     state.copy(
