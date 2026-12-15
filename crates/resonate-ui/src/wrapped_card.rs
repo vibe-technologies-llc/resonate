@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use resonate_core::wrapped::{REVIEW_NAME, YearReview, spelled_listening, spelled_share};
 use resvg::{tiny_skia, usvg};
 use thiserror::Error;
@@ -85,19 +83,16 @@ pub(crate) fn drawn(review: &YearReview, colours: &CardColours) -> String {
 }
 
 pub(crate) fn pictured(review: &YearReview, colours: &CardColours) -> Result<Vec<u8>, CardRefused> {
-    let mut fonts = usvg::fontdb::Database::new();
-
-    fonts.load_system_fonts();
-
-    png_of(&drawn(review, colours), fonts)
+    png_of(&drawn(review, colours), &usvg::FontdbResolver::system())
 }
 
-fn png_of(drawing: &str, fonts: usvg::fontdb::Database) -> Result<Vec<u8>, CardRefused> {
-    let options = usvg::Options {
-        fontdb: Arc::new(fonts),
-        ..usvg::Options::default()
+fn png_of(drawing: &str, fonts: &usvg::FontdbResolver) -> Result<Vec<u8>, CardRefused> {
+    let resolvers = usvg::Resolvers {
+        font: fonts,
+        ..usvg::Resolvers::default()
     };
-    let tree = usvg::Tree::from_str(drawing, &options).map_err(CardRefused::Unreadable)?;
+    let tree = usvg::Tree::from_str(drawing, &usvg::Options::default(), &resolvers)
+        .map_err(CardRefused::Unreadable)?;
     let mut canvas =
         tiny_skia::Pixmap::new(CARD_WIDTH, CARD_HEIGHT).ok_or(CardRefused::NoCanvas)?;
 
@@ -199,7 +194,14 @@ mod tests {
 
         assert!(drawing.contains("Songs &amp; &lt;Stories&gt; &quot;Live&quot;"));
         assert!(!drawing.contains("<Stories>"));
-        assert!(usvg::Tree::from_str(&drawing, &usvg::Options::default()).is_ok());
+        assert!(
+            usvg::Tree::from_str(
+                &drawing,
+                &usvg::Options::default(),
+                &usvg::Resolvers::default()
+            )
+            .is_ok()
+        );
     }
 
     #[test]
@@ -213,8 +215,11 @@ mod tests {
 
     #[test]
     fn the_card_is_a_picture_of_the_size_a_message_carries() {
-        let picture = png_of(&drawn(&review(), &colours()), usvg::fontdb::Database::new())
-            .expect("a card is drawn");
+        let picture = png_of(
+            &drawn(&review(), &colours()),
+            &usvg::FontdbResolver::default(),
+        )
+        .expect("a card is drawn");
 
         assert_eq!(picture[..8], PNG_SIGNATURE);
         assert_eq!(picture[16..20], CARD_WIDTH.to_be_bytes());

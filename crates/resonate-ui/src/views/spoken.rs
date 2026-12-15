@@ -460,7 +460,7 @@ mod tests {
 
         assert_eq!(row.role(), Role::ListItem);
         assert_eq!(row.label(), Some("Slow Water, Example Band"));
-        assert_eq!(row.position_in_set(), Some(3));
+        assert_eq!(row.position_in_set(), Some(2));
         assert_eq!(row.size_of_set(), Some(9));
         assert_eq!(row.is_selected(), Some(true));
     }

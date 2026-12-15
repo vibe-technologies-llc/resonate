@@ -1,6 +1,12 @@
-use std::{fs, num::NonZeroU32, path::Path, sync::Arc, time::SystemTime};
+use std::{
+    fs,
+    num::NonZeroU32,
+    path::Path,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
-use gpui::{App, Context, Image, Pixels, RenderImage, px};
+use gpui::{App, Context, Image, ImageFrame, Pixels, RenderImage, px};
 use resonate_core::{AlbumId, ArtistId};
 use resonate_library::{CoverArt, Drawing, Mbid, Raster};
 
@@ -394,8 +400,8 @@ pub(crate) fn picture_of(raster: Raster) -> Option<Picture> {
         bgra,
     } = raster;
 
-    let held = image::RgbaImage::from_raw(width, height, bgra)?;
-    Some(Arc::new(RenderImage::new(vec![image::Frame::new(held)])))
+    let held = ImageFrame::from_bgra(width, height, bgra, Duration::ZERO).ok()?;
+    Some(Arc::new(RenderImage::from_frames([held])))
 }
 
 pub(crate) fn drawn_within(art: &CoverArt, side: NonZeroU32) -> Option<Picture> {

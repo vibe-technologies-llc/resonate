@@ -136,7 +136,7 @@ image = {
 
 png = { version = "0.18.1", default-features = false }
 x25519-dalek = { version = "3.0.0", default-features = false }
-resvg = { version = "0.49.0", default-features = false, features = ["text", "system-fonts"] }
+resvg = { version = "0.51.0", default-features = false, features = ["text", "system-fonts"] }
 
 realfft = { version = "3.5.1", default-features = false, features = ["avx", "sse", "neon"] }
 rustfft = { version = "6.4.1", default-features = false, features = ["avx", "sse", "neon"] }
@@ -181,7 +181,7 @@ flacenc = { version = "0.5.1", default-features = false, features = ["par"] }
 zstd = { version = "0.14.5", default-features = false }
 zune-core = { version = "0.5.4", default-features = false, features = ["std"] }
 zune-jpegxl = { version = "0.5.3", default-features = false, features = ["std", "threads"] }
-jxl-encoder = { version = "0.3.4", default-features = false, features = ["std", "jpeg-reencoding"] }
+jxl-encoder = { version = "0.4.0", default-features = false, features = ["std", "jpeg-reencoding"] }
 jxl-oxide = { version = "0.12.6", default-features = false }
 
 pipewire = { version = "0.10.1", default-features = false, features = ["v0_3_50"] }
@@ -221,7 +221,7 @@ webpki-root-certs = { version = "1.0.12", default-features = false }
 uuid = { version = "1.29.3", default-features = false, features = ["std", "v4"] }
 if-addrs = { version = "0.15.0", default-features = false }
 socket2 = { version = "0.6.7", default-features = false }
-mdns-sd = { version = "0.22.1", default-features = false, features = ["async"] }
+mdns-sd = { version = "0.23.0", default-features = false, features = ["async"] }
 quinn = {
     version = "0.11.12",
     default-features = false,
@@ -246,12 +246,12 @@ zbus = {
 
 gpui = {
     git = "https://github.com/zed-industries/gpui",
-    rev = "fff4fc1a98860f7ad9df3b543baec3b7f0c19743",
+    rev = "50f2c28048ae1bd355b02e6791bb9938667927b2",
     default-features = false
 }
 gpui_platform = {
     git = "https://github.com/zed-industries/gpui",
-    rev = "fff4fc1a98860f7ad9df3b543baec3b7f0c19743",
+    rev = "50f2c28048ae1bd355b02e6791bb9938667927b2",
     default-features = false,
     features = ["wayland"]
 }

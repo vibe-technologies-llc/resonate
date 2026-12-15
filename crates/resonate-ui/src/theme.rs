@@ -1,6 +1,9 @@
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
-use gpui::{Font, FontFeatures, FontStyle, FontWeight, Pixels, Rgba, SharedString, Size, px, rgba};
+use gpui::{
+    Font, FontFeatureTag, FontFeatures, FontStyle, FontWeight, Pixels, Rgba, SharedString, Size,
+    px, rgba,
+};
 use parking_lot::RwLock;
 use resonate_core::{Accent, Appearance, DesktopLook, Ground, Theme};
 
@@ -1471,7 +1474,7 @@ pub fn tinted(colour: u32, alpha: u8) -> Rgba {
 }
 
 static TABULAR_FIGURES: LazyLock<FontFeatures> =
-    LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
+    LazyLock::new(|| FontFeatures::new([(FontFeatureTag::expect_valid(*b"tnum"), 1)]));
 
 pub fn tabular() -> FontFeatures {
     TABULAR_FIGURES.clone()

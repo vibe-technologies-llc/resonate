@@ -290,11 +290,10 @@ here, add it there.
   `brotli`, `archmage`); licensed AGPL-3.0-only OR commercial, taken under the AGPL, which this project
   is. `jxl-oxide` reads it back and reconstructs the JPEG, so no second JXL decoder joins.
 - **`image`**: the workspace asks for exactly the five formats `CoverArt` names (`bmp`, `gif`, `jpeg`,
-  `png`, `webp`). `resonate-codec`, `-vault`, `-ui`; `-library` dev-only; `-analysis` never. The
-  build holds more: gpui's workspace turns on `dds`, `exr`, `ff`, `hdr`, `ico`, `pnm`, `qoi`, `tga`,
-  `tiff` and `rayon` for `image` (`cargo tree -e features -i image`), so `exr`, `qoi`, `tiff` and
-  `rayon` are compiled in wherever gpui is, and no manifest of ours can switch them off. They draw
-  nothing of ours: a picture is read with the format `ImageFormat` fixed from its magic bytes, else
+  `png`, `webp`). `resonate-codec`, `-vault`; `-ui` and `-library` dev-only (gpui takes a
+  `RenderImage` from BGRA frames, `ImageFrame::from_bgra`); `-analysis` never. gpui no longer
+  reaches `image`, so the build holds those five alone (`cargo tree --target all -e features -i
+  image`). A picture is read with the format `ImageFormat` fixed from its magic bytes, else
   its media type (`ImageReader::with_format` and `set_format`, `read_as`;
   `CoverArt::format_of_its_bytes`, so PNG bytes labelled `image/jpeg` still draw:
   `a_picture_is_read_by_its_bytes_before_the_type_it_declares`), never guessed (`with_guessed_format`,
@@ -357,7 +356,7 @@ here, add it there.
   generated device id, `resonate-online`'s and Subsonic's token salt. `md-5`: Subsonic's token (and Last.fm signing in
   online). TIDAL: `base64` (`alloc`), `roxmltree` (`std`; DASH MPD), at 0.21 against gpui's 0.20:
   a second copy of a small crate, not a held-back pin.
-- **`resvg`** (`text`, `system-fonts`): `resonate-ui`'s, for the Wrapped card (`wrapped_card.rs`), at gpui's 0.49 so one SVG stack (`usvg`, `fontdb`, `tiny-skia`, `rustybuzz`) is built and one system font database loaded; a newer `resvg` would build a second stack beside gpui's (`cargo tree -d -p resonate-ui` names none). Bump it with gpui.
+- **`resvg`** (`text`, `system-fonts`): `resonate-ui`'s, for the Wrapped card (`wrapped_card.rs`), at gpui's `usvg` line (0.51) so one SVG stack (`usvg`, `fontdb` 0.24, `tiny-skia`, `harfrust`) is built; a newer `resvg` would build a second stack beside gpui's (`cargo tree -i usvg` names one version). The card's fonts are a `FontdbResolver::system()` handed to `usvg::Tree::from_str` in `Resolvers`, loaded when text first needs one. gpui's own text system (`cosmic-text`) keeps an older `fontdb`, `skrifa` and `harfrust` beside them; those are gpui's to move. Bump it with gpui.
 - **`futures-channel`**: `resonate-ui`'s; the oneshot `Drawer::draw` returns a cover by.
 - **`hdf5-reader`** (no default features, so no `rayon` and no `lz4`): `resonate-codec`'s SOFA reader alone (`eq.md`). Pure Rust, read only; its `memmap2` and `libc` are not used for a set (`from_vec`). **`hdf5-writer`**: dev-dependency of `resonate-codec`, `-engine` and `-mobile`, building the tests' sets. Both are versions of one family (`hdf5-core`), moved together.
 - **`rustfft`**: `resonate-dsp`'s, `-analysis`', `-codec`'s (`sofa.rs`), library dev; at symphonia's `opt-simd` version.
@@ -437,12 +436,12 @@ here, add it there.
   `resonate-ui`'s `RecursiveRwLock` (`theme.rs`) exists from 0.13, so the workspace cannot come down
   to share one copy.
 - **`md-5` 0.10** (with `digest`, `block-buffer` and `crypto-common` 0.10) beside the workspace's
-  0.11: `ape-decoder` and `flacenc` take it; **`miniz_oxide` 0.8** beside 0.9: `png` and `exr`
-  (under `image`, and `gpui`'s) take it while `flate2` takes 0.9. None is ours to move; each goes
+  0.11: `ape-decoder` and `flacenc` take it; **`miniz_oxide` 0.8** beside 0.9: `png`
+  (under `image`) takes it while `flate2` takes 0.9. None is ours to move; each goes
   when its dependent moves.
 - **gpui's rev brings its own older lines**: `rand` 0.9 and `getrandom` 0.3 beside the newer ones;
   they go when gpui moves. Its `jiff` and `ashpd` are the workspace's lines (1.1 and 0.14).
-- **`if-addrs` is held at 0.15, `mdns-sd`'s line**: `mdns-sd` 0.22.1, the latest, takes 0.15, and
+- **`if-addrs` is held at 0.15, `mdns-sd`'s line**: `mdns-sd` 0.23.0, the latest, takes 0.15, and
   `resonate-sync` and `resonate-upnp` use nothing 0.16 added, so a 0.16 of ours would build a second
   copy for nothing; it moves with `mdns-sd`.
 - **`wide` 0.7 and `safe_arch` 0.7** beside the workspace's 1.7 (`resonate-dsp`'s sum, and `zenjpeg`'s

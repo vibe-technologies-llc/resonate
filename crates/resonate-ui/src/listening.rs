@@ -505,8 +505,8 @@ impl ListenModel {
 
         let picture = heard.picture.as_ref().map(|picture| {
             let format = match picture.format {
-                PictureFormat::Jpeg => ImageFormat::Jpeg,
-                PictureFormat::Png => ImageFormat::Png,
+                PictureFormat::Jpeg => ImageFormat::JPEG,
+                PictureFormat::Png => ImageFormat::PNG,
             };
             Arc::new(Image::from_bytes(format, picture.bytes.clone()))
         });

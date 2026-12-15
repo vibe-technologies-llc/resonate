@@ -55,7 +55,7 @@ fn is_sealed(jxl: &[u8]) -> bool {
 }
 
 pub(crate) fn of(jpeg: &[u8]) -> Option<Transcoded> {
-    let data = read_jpeg(jpeg)
+    let data = read_jpeg(jpeg, None, None)
         .inspect_err(|source| tracing::debug!(%source, "a JPEG cover is not transcoded"))
         .ok()?;
 

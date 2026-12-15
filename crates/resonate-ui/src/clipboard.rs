@@ -13,7 +13,7 @@ use std::{
 };
 
 use futures_channel::oneshot;
-use gpui::{App, ClipboardItem, Global, Task};
+use gpui::{App, ClipboardItem, Global, Timer};
 use parking_lot::{Mutex, MutexGuard};
 use wayland_client::{
     Connection, Dispatch, EventQueue, QueueHandle, delegate_noop, event_created_child,
@@ -142,7 +142,7 @@ fn copy_through(
     .detach();
 }
 
-async fn answered_by(mut heard: oneshot::Receiver<bool>, deadline: Task<()>) -> Answer {
+async fn answered_by(mut heard: oneshot::Receiver<bool>, deadline: Timer) -> Answer {
     let mut deadline = pin!(deadline);
 
     let in_time = poll_fn(|waker| {

@@ -17,7 +17,6 @@ futures-channel.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 icu_segmenter.workspace = true
-image.workspace = true
 parking_lot.workspace = true
 qrcode.workspace = true
 resonate-core.workspace = true
@@ -50,6 +49,7 @@ resonate-words-build.workspace = true
 resonate-lab.workspace = true
 resonate-words-build.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
+image.workspace = true
 proptest.workspace = true
 
 [lints]

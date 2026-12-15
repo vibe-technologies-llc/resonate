@@ -139,10 +139,7 @@ fn the_workspace_derives_the_features_gpui_unifies_in_without_naming_the_window(
 
     assert!(!unified.packages.contains(WINDOW));
     assert!(
-        unified
-            .features
-            .get("image")
-            .is_some_and(|features| features.contains("dds") && features.contains("exr")),
+        !unified.features.contains_key("image"),
         "{:?}",
         unified.features
     );

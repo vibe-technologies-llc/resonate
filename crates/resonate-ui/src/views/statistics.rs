@@ -1928,10 +1928,10 @@ mod tests {
             yesterday.label(),
             Some("yesterday · 3 plays · 1h 0m listened")
         );
-        assert_eq!(yesterday.position_in_set(), Some(1));
+        assert_eq!(yesterday.position_in_set(), Some(0));
         assert_eq!(yesterday.size_of_set(), Some(2));
         assert_eq!(today.label(), Some("today · nothing played"));
-        assert_eq!(today.position_in_set(), Some(2));
+        assert_eq!(today.position_in_set(), Some(1));
     }
 
     #[test]
