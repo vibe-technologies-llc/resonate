@@ -99,8 +99,10 @@ the foreground. `PlaybackService.onStartCommand` reads that action
 (`WidgetPresses.coldSkip`), first calls `startForeground` at once (`startedInTheForeground`, a stand-in
 notification on Media3's own channel and id, so its first real notification replaces it), since the
 saved queue may take seconds to load and Android crashes a service started with
-`startForegroundService` that has not called it within ten (a skip that ends with no row to play
-hands the foreground back and stops the service, `givenUpTheForeground`), adds the session to the service so its notification can take the
+`startForegroundService` that has not called it within ten (a skip that finds no row held and resumes
+no saved queue hands the foreground back and stops the service, `givenUpTheForeground`; Media3's
+`currentMediaItem` is not asked after the resume, since `RustMediaPlayer` builds its items off the main
+thread and a fresh resume still reads none), adds the session to the service so its notification can take the
 foreground, and under one mutex, so a second quick press neither resumes again nor is lost to the
 first's jump, resumes the saved queue the way `onPlaybackResumption` answers it (`savedQueue`, the
 same 8 s wait, its `setMediaItems` naming the held queue and so only jumping to the row), then
