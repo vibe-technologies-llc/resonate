@@ -6,9 +6,12 @@ const HERTZ_A_LAME_LOWPASS_STEP: f64 = 100.0;
 
 const FFMPEG_MUXER: &str = "Lavf";
 const FFMPEG_CODECS: &str = "Lavc";
+const FAAC_TOOL: &str = "FAAC ";
 const LIBVORBIS_THROUGH_FFMPEG: &str = "libvorbis";
 const LIBVORBIS_VENDOR: &str = "Xiph.Org libVorbis I ";
 const LIBVORBIS_TABLES_SINCE: u32 = 20_040_629;
+const LIBOPUS_THROUGH_FFMPEG: &str = "libopus";
+const LIBOPUS_VENDOR: &str = "libopus ";
 
 const TWO_LOOP_RELEASES: RangeInclusive<Lavf> = Lavf::new(57, 25)..=Lavf::new(63, 1);
 const NOISE_TO_MASK_LADDER: RangeInclusive<Lavf> = Lavf::new(63, 16)..=Lavf::new(63, 21);
@@ -21,6 +24,23 @@ const FFMPEG_WIDEST_HZ: f64 = 22_000.0;
 const FFMPEG_NARROWEST_HZ: f64 = 3_000.0;
 const NOISE_TO_MASK_NARROWEST_HZ: f64 = 8_000.0;
 
+const FAAC_RATIO_RELEASES: RangeInclusive<FaacRelease> =
+    FaacRelease::new(1, 29, 9)..=FaacRelease::new(1, 40, u32::MAX);
+const FAAC_ONE_FIFTY_RELEASES: RangeInclusive<FaacRelease> =
+    FaacRelease::new(1, 50, 0)..=FaacRelease::new(1, 50, u32::MAX);
+const FAAC_TWO_ZERO_TO_ONE_RELEASES: RangeInclusive<FaacRelease> =
+    FaacRelease::new(2, 0, 0)..=FaacRelease::new(2, 1, u32::MAX);
+const FAAC_CEILING_RELEASES: RangeInclusive<FaacRelease> =
+    FaacRelease::new(2, 2, 0)..=FaacRelease::new(2, 2, u32::MAX);
+const FAAC_NARROWEST_HZ: f64 = 100.0;
+const FAAC_RATIO_FACTOR: f64 = 0.42;
+const FAAC_RATIO_REFERENCE_BITS: f64 = 50_000.0;
+const FAAC_RATIO_CEILING_HZ: f64 = 18_000.0;
+const FAAC_PIECEWISE_RATES: [f64; 5] = [0.0, 16_000.0, 32_000.0, 64_000.0, 128_000.0];
+const FAAC_PIECEWISE_BANDWIDTHS: [f64; 5] = [4_000.0, 6_000.0, 11_000.0, 18_500.0, 20_000.0];
+const FAAC_CEILING_RATES: [f64; 4] = [8_000.0, 12_000.0, 32_000.0, 48_000.0];
+const FAAC_CEILING_BANDWIDTHS: [f64; 4] = [9_250.0, 14_250.0, 14_250.0, 18_750.0];
+
 const LIBVORBIS_STEREO_RATES_HZ: RangeInclusive<u32> = 40_000..=50_000;
 const LIBVORBIS_STEREO_BITS_A_CHANNEL: [f64; 12] = [
     22_500.0, 32_000.0, 40_000.0, 48_000.0, 56_000.0, 64_000.0, 80_000.0, 96_000.0, 112_000.0,
@@ -30,6 +50,17 @@ const LIBVORBIS_STEREO_LOWPASS_KHZ: [f64; 12] = [
     13.9, 15.1, 15.8, 16.5, 17.2, 18.9, 20.1, 48.0, 999.0, 999.0, 999.0, 999.0,
 ];
 const HERTZ_A_KILOHERTZ: f64 = 1_000.0;
+
+const OPUS_MAJOR: u32 = 1;
+const OPUS_ONE_THREE_MINORS: RangeInclusive<u32> = 3..=6;
+const OPUS_NARROWBAND_HZ: f64 = 4_000.0;
+const OPUS_BAND_CUTOFFS_HZ: [f64; 4] = [6_000.0, 8_000.0, 12_000.0, 20_000.0];
+const OPUS_ONE_ZERO_MONO_THRESHOLDS: [u32; 4] = [14_000, 18_000, 24_000, 33_000];
+const OPUS_ONE_ZERO_STEREO_THRESHOLDS: [u32; 4] = [14_000, 18_000, 24_000, 48_000];
+const OPUS_ONE_ONE_MONO_THRESHOLDS: [u32; 4] = [12_000, 15_000, 18_000, 22_000];
+const OPUS_ONE_ONE_STEREO_THRESHOLDS: [u32; 4] = [12_000, 18_000, 21_000, 30_000];
+const OPUS_ONE_TWO_THRESHOLDS: [u32; 4] = [10_000, 11_000, 13_500, 14_000];
+const OPUS_ONE_THREE_THRESHOLDS: [u32; 4] = [9_000, 9_000, 11_000, 12_000];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Lavf {
@@ -125,6 +156,159 @@ fn interpolated(along: &[f64], values: &[f64], step: usize, at: f64) -> f64 {
     low + (high - low) * (at - from) / (to - from)
 }
 
+fn clamped_ladder_hz(along: &[f64], values: &[f64], at: f64) -> f64 {
+    if at <= along.first().copied().unwrap_or_default() {
+        return values.first().copied().unwrap_or_default();
+    }
+    if at >= along.last().copied().unwrap_or_default() {
+        return values.last().copied().unwrap_or_default();
+    }
+
+    let step = along
+        .windows(2)
+        .position(|pair| matches!(pair, [from, to] if (*from..=*to).contains(&at)))
+        .unwrap_or_default();
+    interpolated(along, values, step, at)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct FaacRelease {
+    major: u32,
+    minor: u32,
+    patch: u32,
+}
+
+impl FaacRelease {
+    const fn new(major: u32, minor: u32, patch: u32) -> Self {
+        Self {
+            major,
+            minor,
+            patch,
+        }
+    }
+
+    fn named_by(tool: &str) -> Option<Self> {
+        let mut parts = tool
+            .strip_prefix(FAAC_TOOL)?
+            .split_whitespace()
+            .next()?
+            .split('.');
+
+        let major = parts.next()?.parse().ok()?;
+        let minor = parts.next()?.parse().ok()?;
+        let patch = match parts.next() {
+            Some(part) => part.parse().ok()?,
+            None => 0,
+        };
+
+        parts
+            .all(|part| part.parse::<u32>().is_ok())
+            .then_some(Self::new(major, minor, patch))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FaacLadder {
+    Ratio,
+    Piecewise,
+    Ceiling,
+}
+
+impl FaacLadder {
+    fn named_by(tool: &str) -> Option<Self> {
+        let release = FaacRelease::named_by(tool)?;
+
+        if FAAC_RATIO_RELEASES.contains(&release) {
+            return Some(Self::Ratio);
+        }
+        if FAAC_ONE_FIFTY_RELEASES.contains(&release)
+            || FAAC_TWO_ZERO_TO_ONE_RELEASES.contains(&release)
+        {
+            return Some(Self::Piecewise);
+        }
+        FAAC_CEILING_RELEASES
+            .contains(&release)
+            .then_some(Self::Ceiling)
+    }
+
+    fn bandwidth_hz(self, bits_a_channel: f64, rate_hz: f64) -> f64 {
+        let raw = match self {
+            Self::Ratio => (bits_a_channel * rate_hz * FAAC_RATIO_FACTOR
+                / FAAC_RATIO_REFERENCE_BITS)
+                .min(FAAC_RATIO_CEILING_HZ),
+            Self::Piecewise => clamped_ladder_hz(
+                &FAAC_PIECEWISE_RATES,
+                &FAAC_PIECEWISE_BANDWIDTHS,
+                bits_a_channel,
+            ),
+            Self::Ceiling => clamped_ladder_hz(
+                &FAAC_CEILING_RATES,
+                &FAAC_CEILING_BANDWIDTHS,
+                bits_a_channel,
+            ),
+        };
+        raw.max(FAAC_NARROWEST_HZ).min(rate_hz / 2.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LibopusLadder {
+    OneZero,
+    OneOne,
+    OneTwo,
+    OneThree,
+}
+
+impl LibopusLadder {
+    fn named_by(name: &str) -> Option<Self> {
+        if let Some(versioned) = name.strip_prefix(LIBOPUS_VENDOR) {
+            let numbers = versioned.split_whitespace().next()?.split('-').next()?;
+            let mut parts = numbers.split('.');
+
+            let major: u32 = parts.next()?.parse().ok()?;
+            let minor: u32 = parts.next()?.parse().ok()?;
+
+            if !parts.all(|part| part.parse::<u32>().is_ok()) || major != OPUS_MAJOR {
+                return None;
+            }
+            return match minor {
+                0 => Some(Self::OneZero),
+                1 => Some(Self::OneOne),
+                2 => Some(Self::OneTwo),
+                minor if OPUS_ONE_THREE_MINORS.contains(&minor) => Some(Self::OneThree),
+                _ => None,
+            };
+        }
+        (name.starts_with(FFMPEG_CODECS)
+            && name
+                .rsplit(' ')
+                .next()
+                .is_some_and(|encoder| encoder == LIBOPUS_THROUGH_FFMPEG))
+        .then_some(Self::OneThree)
+    }
+
+    fn bandwidth_hz(self, average_bitrate: u32, channels: ChannelCount) -> Option<f64> {
+        let thresholds = match (self, channels) {
+            (Self::OneZero, ChannelCount::MONO) => OPUS_ONE_ZERO_MONO_THRESHOLDS,
+            (Self::OneZero, ChannelCount::STEREO) => OPUS_ONE_ZERO_STEREO_THRESHOLDS,
+            (Self::OneOne, ChannelCount::MONO) => OPUS_ONE_ONE_MONO_THRESHOLDS,
+            (Self::OneOne, ChannelCount::STEREO) => OPUS_ONE_ONE_STEREO_THRESHOLDS,
+            (Self::OneTwo, ChannelCount::MONO | ChannelCount::STEREO) => OPUS_ONE_TWO_THRESHOLDS,
+            (Self::OneThree, ChannelCount::MONO | ChannelCount::STEREO) => {
+                OPUS_ONE_THREE_THRESHOLDS
+            }
+            _ => return None,
+        };
+        let cutoff = thresholds
+            .into_iter()
+            .zip(OPUS_BAND_CUTOFFS_HZ)
+            .rev()
+            .find_map(|(threshold, hertz)| (average_bitrate >= threshold).then_some(hertz))
+            .unwrap_or(OPUS_NARROWBAND_HZ);
+        Some(cutoff)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Encoder {
     Lame {
@@ -134,8 +318,16 @@ pub enum Encoder {
         coder: FfmpegAacCoder,
         average_bitrate: u32,
     },
+    Faac {
+        ladder: FaacLadder,
+        average_bitrate: u32,
+    },
     Libvorbis {
         nominal_bitrate: u32,
+    },
+    Libopus {
+        ladder: LibopusLadder,
+        average_bitrate: u32,
     },
 }
 
@@ -145,10 +337,17 @@ impl Encoder {
     }
 
     pub fn of_an_mp4(tool: &str, average_bitrate: u32) -> Option<Self> {
-        let coder = FfmpegAacCoder::muxed_by(Lavf::named_by(tool)?)?;
-
-        (average_bitrate > 0).then_some(Self::FfmpegAac {
-            coder,
+        if average_bitrate == 0 {
+            return None;
+        }
+        if let Some(coder) = Lavf::named_by(tool).and_then(FfmpegAacCoder::muxed_by) {
+            return Some(Self::FfmpegAac {
+                coder,
+                average_bitrate,
+            });
+        }
+        FaacLadder::named_by(tool).map(|ladder| Self::Faac {
+            ladder,
             average_bitrate,
         })
     }
@@ -164,6 +363,21 @@ impl Encoder {
             .filter(|_| nominal_bitrate > 0)
     }
 
+    pub fn of_opus<'a>(
+        names: impl IntoIterator<Item = &'a str>,
+        average_bitrate: u32,
+    ) -> Option<Self> {
+        if average_bitrate == 0 {
+            return None;
+        }
+
+        let ladder = names.into_iter().find_map(LibopusLadder::named_by)?;
+        Some(Self::Libopus {
+            ladder,
+            average_bitrate,
+        })
+    }
+
     pub fn lowpass(self, rate: SampleRate, channels: ChannelCount) -> Option<Frequency> {
         let rate_hz = f64::from(rate.hz());
         let hertz = match self {
@@ -175,9 +389,20 @@ impl Encoder {
                 f64::from(average_bitrate) / f64::from(channels.get()),
                 rate_hz,
             ),
+            Self::Faac {
+                ladder,
+                average_bitrate,
+            } => ladder.bandwidth_hz(
+                f64::from(average_bitrate) / f64::from(channels.get()),
+                rate_hz,
+            ),
             Self::Libvorbis { nominal_bitrate } => {
                 libvorbis_stereo_lowpass_hz(nominal_bitrate, rate, channels)?
             }
+            Self::Libopus {
+                ladder,
+                average_bitrate,
+            } => ladder.bandwidth_hz(average_bitrate, channels)?,
         };
         Frequency::from_hertz(hertz.min(rate_hz / 2.0)).ok()
     }
@@ -263,8 +488,194 @@ mod tests {
             "a release not yet read was named"
         );
         assert_eq!(lavf("Lavf56.40.101"), None);
-        assert_eq!(lavf("FAAC 2.1.0"), None);
         assert_eq!(lavf("iTunes 12.13"), None);
+    }
+
+    #[test]
+    fn faac_is_named_by_its_three_released_ladders_and_no_other() {
+        let faac = |tool: &str, bitrate: u32, rate: SampleRate| {
+            hertz(Encoder::of_an_mp4(tool, bitrate), rate).map(f64::round)
+        };
+
+        assert_eq!(faac("FAAC 1.28", 128_000, SampleRate::HZ_44100), None);
+        assert_eq!(faac("FAAC 1.29.8", 128_000, SampleRate::HZ_44100), None);
+        assert_eq!(faac("FAAC 1.45.0", 128_000, SampleRate::HZ_44100), None);
+        assert_eq!(faac("FAAC 2.3.0", 128_000, SampleRate::HZ_44100), None);
+        assert_eq!(faac("FAAC 2.1.0", 0, SampleRate::HZ_44100), None);
+
+        assert_eq!(
+            faac("FAAC 1.29.9", 64_000, SampleRate::HZ_44100),
+            Some(11_854.0)
+        );
+        assert_eq!(
+            faac("FAAC 1.29.9.2", 64_000, SampleRate::HZ_44100),
+            Some(11_854.0)
+        );
+        assert_eq!(
+            faac("FAAC 1.30", 64_000, SampleRate::HZ_44100),
+            Some(11_854.0)
+        );
+        assert_eq!(
+            faac("FAAC 1.31.1", 128_000, SampleRate::HZ_44100),
+            Some(18_000.0)
+        );
+        assert_eq!(
+            faac("FAAC 1.40.0", 64_000, SampleRate::HZ_48000),
+            Some(12_902.0)
+        );
+
+        assert_eq!(
+            faac("FAAC 1.50.0", 32_000, SampleRate::HZ_44100),
+            Some(6_000.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.0.0", 64_000, SampleRate::HZ_44100),
+            Some(11_000.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.1.0", 96_000, SampleRate::HZ_44100),
+            Some(14_750.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.1.0", 128_000, SampleRate::HZ_44100),
+            Some(18_500.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.1.0", 192_000, SampleRate::HZ_44100),
+            Some(19_250.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.1.0", 256_000, SampleRate::HZ_44100),
+            Some(20_000.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.1.0", 320_000, SampleRate::HZ_44100),
+            Some(20_000.0)
+        );
+
+        assert_eq!(
+            faac("FAAC 2.2.0", 16_000, SampleRate::HZ_44100),
+            Some(9_250.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.2.0", 20_000, SampleRate::HZ_44100),
+            Some(11_750.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.2.0", 48_000, SampleRate::HZ_44100),
+            Some(14_250.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.2.0", 80_000, SampleRate::HZ_44100),
+            Some(16_500.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.2.0", 96_000, SampleRate::HZ_44100),
+            Some(18_750.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.2.0", 256_000, SampleRate::HZ_44100),
+            Some(18_750.0)
+        );
+        assert_eq!(
+            faac("FAAC 2.2.0", 64_000, SampleRate::HZ_22050),
+            Some(11_025.0)
+        );
+    }
+
+    #[test]
+    fn libopus_steps_between_its_fixed_bands_by_version_and_channel_count() {
+        let opus = |names: &[&str], bitrate: u32, channels: ChannelCount| {
+            Encoder::of_opus(names.iter().copied(), bitrate)?
+                .lowpass(SampleRate::HZ_48000, channels)
+                .map(Frequency::hertz)
+        };
+
+        assert_eq!(
+            opus(&["libopus 1.5.2"], 8_000, ChannelCount::STEREO),
+            Some(4_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.5.2"], 9_000, ChannelCount::STEREO),
+            Some(8_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.5.2"], 11_000, ChannelCount::STEREO),
+            Some(12_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.5.2"], 12_000, ChannelCount::STEREO),
+            Some(20_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.5.2-fixed"], 64_000, ChannelCount::MONO),
+            Some(20_000.0)
+        );
+        assert_eq!(
+            opus(
+                &["Lavf63.16.100", "Lavc63.24.100 libopus"],
+                64_000,
+                ChannelCount::STEREO
+            ),
+            Some(20_000.0)
+        );
+
+        assert_eq!(
+            opus(&["libopus 1.2.1"], 9_500, ChannelCount::STEREO),
+            Some(4_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.2.1"], 10_000, ChannelCount::STEREO),
+            Some(6_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.2.1"], 11_000, ChannelCount::STEREO),
+            Some(8_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.2.1"], 13_500, ChannelCount::STEREO),
+            Some(12_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.2.1"], 14_000, ChannelCount::STEREO),
+            Some(20_000.0)
+        );
+
+        assert_eq!(
+            opus(&["libopus 1.1.5"], 25_000, ChannelCount::MONO),
+            Some(20_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.1.5"], 25_000, ChannelCount::STEREO),
+            Some(12_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.1.5"], 30_000, ChannelCount::STEREO),
+            Some(20_000.0)
+        );
+
+        assert_eq!(
+            opus(&["libopus 1.0.3"], 35_000, ChannelCount::MONO),
+            Some(20_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.0.3"], 35_000, ChannelCount::STEREO),
+            Some(12_000.0)
+        );
+        assert_eq!(
+            opus(&["libopus 1.0.3"], 48_000, ChannelCount::STEREO),
+            Some(20_000.0)
+        );
+
+        let surround = ChannelCount::new(6).expect("six channels");
+
+        assert_eq!(opus(&["libopus 1.5.2"], 256_000, surround), None);
+        assert_eq!(Encoder::of_opus(["libopus 0.9.14"], 64_000), None);
+        assert_eq!(Encoder::of_opus(["libopus 1.7.0"], 64_000), None);
+        assert_eq!(Encoder::of_opus(["libopus 2.0.0"], 64_000), None);
+        assert_eq!(Encoder::of_opus(["Lavc63.24.100 opus"], 64_000), None);
+        assert_eq!(Encoder::of_opus(["Lavf63.16.100"], 64_000), None);
+        assert_eq!(Encoder::of_opus(["libopus 1.5.2"], 0), None);
     }
 
     #[test]

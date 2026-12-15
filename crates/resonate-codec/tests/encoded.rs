@@ -29,6 +29,7 @@ use resonate_core::{
     AudioBuffer, ChannelCount, ChannelLayout, ChannelPosition, FrameSpan, Frames, MediaLocation,
     Places, SampleFormat, SampleRate, SourceId, StreamSpec,
 };
+use rustfft::{FftPlanner, num_complex::Complex};
 
 const REQUIRED_BY: &str = "RESONATE_CODEC_ENCODED_TESTS";
 const RATE: u32 = 44_100;
@@ -2500,6 +2501,315 @@ fn the_lowpass_libvorbis_keeps_for_its_nominal_bitrate_reaches_the_probe_and_fla
         "libvorbis's lowpass for 64 kbit/s a channel at 44.1 kHz was not inferred"
     );
     assert_eq!(whole.declared_lowpass, None);
+}
+
+const NOISE_SEED: u64 = 0x5265_736F_6E61_7465;
+const NOISE_LEVEL: f64 = 0.4;
+const SPECTRUM_WINDOW: usize = 1_024;
+const REFERENCE_FROM_HZ: f64 = 1_000.0;
+const REFERENCE_TO_HZ: f64 = 3_500.0;
+const CUT_UNDER_REFERENCE_DB: f64 = 20.0;
+const SILENT_POWER: f64 = 1e-30;
+const TRIMMED_EDGE_DIVISOR: usize = 4;
+const LARGE_OPUS_TAG_BYTES: usize = 32_768;
+
+fn broadband_noise(shape: Shape) -> Vec<i32> {
+    let mut state = NOISE_SEED;
+    let amplitude = shape.full_scale() * NOISE_LEVEL;
+    let mut samples = Vec::with_capacity(shape.frames() * usize::from(shape.channels));
+
+    for _ in 0..shape.frames() * usize::from(shape.channels) {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+
+        let unit = ((state >> 11) as f64 / (1_u64 << 53) as f64) * 2.0 - 1.0;
+
+        samples.push((unit * amplitude) as i32);
+    }
+    samples
+}
+
+fn measured_cutoff_hz(path: &Path) -> f64 {
+    let decoded = decode(path);
+    let channels = usize::from(decoded.spec.channels.count().get());
+    let rate = f64::from(decoded.spec.rate.hz());
+
+    let mono: Vec<f64> = decoded
+        .samples
+        .chunks_exact(channels)
+        .map(|frame| f64::from(frame[0]))
+        .collect();
+    let edge = (decoded.spec.rate.hz() as usize) / TRIMMED_EDGE_DIVISOR;
+
+    let body = mono
+        .get(edge..mono.len().saturating_sub(edge))
+        .unwrap_or(&mono);
+
+    let mut planner = FftPlanner::<f64>::new();
+
+    let fft = planner.plan_fft_forward(SPECTRUM_WINDOW);
+    let hann: Vec<f64> = (0..SPECTRUM_WINDOW)
+        .map(|n| 0.5 - 0.5 * (std::f64::consts::TAU * n as f64 / SPECTRUM_WINDOW as f64).cos())
+        .collect();
+    let mut psd = vec![0.0; SPECTRUM_WINDOW / 2 + 1];
+    let mut windows = 0_usize;
+    let mut at = 0;
+
+    while at + SPECTRUM_WINDOW <= body.len() {
+        let mut spectrum: Vec<Complex<f64>> = (0..SPECTRUM_WINDOW)
+            .map(|n| Complex::new(body[at + n] * hann[n], 0.0))
+            .collect();
+
+        fft.process(&mut spectrum);
+        for (sum, bin) in psd.iter_mut().zip(&spectrum) {
+            *sum += bin.norm_sqr();
+        }
+        windows += 1;
+        at += SPECTRUM_WINDOW / 2;
+    }
+
+    let bin_hz = rate / SPECTRUM_WINDOW as f64;
+    let decibels: Vec<f64> = psd
+        .iter()
+        .map(|power| 10.0 * (power / windows.max(1) as f64).max(SILENT_POWER).log10())
+        .collect();
+
+    let mut reference_bins: Vec<f64> = decibels
+        .iter()
+        .enumerate()
+        .filter(|(bin, _)| {
+            let hz = *bin as f64 * bin_hz;
+            (REFERENCE_FROM_HZ..=REFERENCE_TO_HZ).contains(&hz)
+        })
+        .map(|(_, level)| *level)
+        .collect();
+
+    reference_bins.sort_by(f64::total_cmp);
+
+    let reference = reference_bins[reference_bins.len() / 2];
+    let highest = decibels
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(bin, level)| (*level >= reference - CUT_UNDER_REFERENCE_DB).then_some(bin))
+        .unwrap_or_default();
+    highest as f64 * bin_hz
+}
+
+#[test]
+fn ffmpegs_aac_lowpass_reaches_the_probe_and_matches_the_cut_it_makes() {
+    if !ffmpeg() {
+        passed_over!("no ffmpeg to encode AAC with");
+        return;
+    }
+
+    let tree = Tree::new();
+    let source = tree.at("noise.wav");
+
+    wav(&source, CD, &broadband_noise(CD));
+
+    let sources = Sources::local();
+    for bitrate in ["64k", "128k", "192k"] {
+        let target = tree.at(&format!("ffmpeg-{bitrate}.m4a"));
+        let encoded = ran(
+            "ffmpeg",
+            &[
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                &source.to_string_lossy(),
+                "-c:a",
+                "aac",
+                "-b:a",
+                bitrate,
+                &target.to_string_lossy(),
+            ],
+        );
+
+        assert!(encoded, "ffmpeg failed to encode AAC at {bitrate}");
+
+        let info = probe(&sources, &MediaLocation::local(&target)).expect("an m4a probes");
+        let declared = info
+            .declared_lowpass
+            .unwrap_or_else(|| {
+                panic!(
+                    "ffmpeg AAC at {bitrate} ({:?}) declared no lowpass",
+                    info.tags.encoder
+                )
+            })
+            .hertz();
+        let measured = measured_cutoff_hz(&target);
+
+        assert!(
+            (declared - 500.0..=declared + 1_500.0).contains(&measured),
+            "ffmpeg AAC at {bitrate} declared {declared:.0} Hz but cut at {measured:.0} Hz"
+        );
+    }
+}
+
+#[test]
+fn faacs_lowpass_reaches_the_probe_and_matches_the_cut_it_makes() {
+    let tree = Tree::new();
+    let source = tree.at("noise.wav");
+
+    wav(&source, CD, &broadband_noise(CD));
+
+    let sources = Sources::local();
+
+    for bitrate in ["64", "96", "128", "256"] {
+        let target = tree.at(&format!("faac-{bitrate}.m4a"));
+        let status = Command::new("faac")
+            .args(["-v0", "-b", bitrate, "-o"])
+            .arg(&target)
+            .arg(&source)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+
+        let Ok(status) = status else {
+            eprintln!("skipped: no faac to encode AAC with");
+            return;
+        };
+
+        assert!(status.success(), "faac failed at {bitrate} kbit/s");
+
+        let info = probe(&sources, &MediaLocation::local(&target)).expect("a faac m4a probes");
+        let declared = info
+            .declared_lowpass
+            .unwrap_or_else(|| {
+                panic!(
+                    "FAAC at {bitrate} kbit/s ({:?}) declared no lowpass",
+                    info.tags.encoder
+                )
+            })
+            .hertz();
+        let measured = measured_cutoff_hz(&target);
+
+        assert!(
+            (declared - 500.0..=declared + 2_500.0).contains(&measured),
+            "FAAC at {bitrate} kbit/s declared {declared:.0} Hz but cut at {measured:.0} Hz"
+        );
+    }
+
+    let vbr = tree.at("faac-q100.m4a");
+    let encoded = ran(
+        "faac",
+        &[
+            "-v0",
+            "-q",
+            "100",
+            "-o",
+            &vbr.to_string_lossy(),
+            &source.to_string_lossy(),
+        ],
+    );
+
+    assert!(encoded, "faac failed at -q 100");
+
+    let info = probe(&sources, &MediaLocation::local(&vbr)).expect("a faac VBR m4a probes");
+    let declared = info
+        .declared_lowpass
+        .expect("FAAC VBR declares a lowpass")
+        .hertz();
+    let measured = measured_cutoff_hz(&vbr);
+
+    assert!(
+        measured >= declared - 500.0,
+        "FAAC VBR declared {declared:.0} Hz above its measured cut {measured:.0} Hz"
+    );
+}
+
+#[test]
+fn libopus_lowpass_reaches_the_probe_matches_its_bands_and_ignores_header_tags() {
+    if !ffmpeg() {
+        passed_over!("no ffmpeg to encode libopus with");
+        return;
+    }
+
+    let tree = Tree::new();
+    let source = tree.at("noise48.wav");
+
+    wav(&source, BROADCAST, &broadband_noise(BROADCAST));
+
+    let sources = Sources::local();
+
+    for (bitrate, expected_declared, expected_cut) in [
+        ("6k", 4_000.0, 3_500.0..=5_000.0),
+        ("12k", 8_000.0, 7_500.0..=9_500.0),
+        ("64k", 20_000.0, 19_500.0..=21_000.0),
+        ("128k", 20_000.0, 19_500.0..=21_000.0),
+    ] {
+        let target = tree.at(&format!("opus-{bitrate}.opus"));
+        let encoded = ran(
+            "ffmpeg",
+            &[
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                &source.to_string_lossy(),
+                "-c:a",
+                "libopus",
+                "-b:a",
+                bitrate,
+                &target.to_string_lossy(),
+            ],
+        );
+
+        assert!(encoded, "ffmpeg failed to encode libopus at {bitrate}");
+
+        let info = probe(&sources, &MediaLocation::local(&target)).expect("an opus probes");
+        let declared = info
+            .declared_lowpass
+            .map(resonate_core::eq::Frequency::hertz);
+
+        assert_eq!(
+            declared,
+            Some(expected_declared),
+            "libopus at {bitrate} did not declare {expected_declared} Hz"
+        );
+
+        let measured = measured_cutoff_hz(&target);
+
+        assert!(
+            expected_cut.contains(&measured),
+            "libopus at {bitrate} cut at {measured:.0} Hz outside {expected_cut:?}"
+        );
+    }
+
+    let heavy = tree.at("opus-6k-tagged.opus");
+    let big_comment = format!("comment={}", "x".repeat(LARGE_OPUS_TAG_BYTES));
+
+    let encoded = ran(
+        "ffmpeg",
+        &[
+            "-y",
+            "-v",
+            "error",
+            "-i",
+            &source.to_string_lossy(),
+            "-c:a",
+            "libopus",
+            "-b:a",
+            "6k",
+            "-metadata",
+            &big_comment,
+            &heavy.to_string_lossy(),
+        ],
+    );
+
+    assert!(encoded, "ffmpeg failed to encode a heavily tagged opus");
+
+    let info = probe(&sources, &MediaLocation::local(&heavy)).expect("a tagged opus probes");
+
+    assert_eq!(
+        info.declared_lowpass
+            .map(resonate_core::eq::Frequency::hertz),
+        Some(4_000.0),
+        "a large OpusTags header inflated the bitrate libopus was read at"
+    );
 }
 
 #[test]

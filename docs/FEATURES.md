@@ -196,10 +196,6 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
   scale passes under by 0.65 (`eq.md`). The node factors divide by the band's own L1, so they are a
   measure, not a proof; dropping that division would charge every chain the 1 to 2 a band-limited
   response carries whatever the curve
-- [S] The encoder's declared lowpass is known for LAME, ffmpeg's AAC from Lavf 57.25 to 63.21 and
-  libvorbis in stereo at 40 to 50 kHz alone (`resonate_core::Encoder`, `audio.md`): FAAC, a later
-  ffmpeg, Apple's AAC and Opus declare none, so a master's lowpass under them is still read as a wall;
-  each wants its ladder read from its source
 - [M] A LAME or Vorbis hole longer than lossy restoration's 1,024-frame window is filled only in its
   last held slices once its band is heard again: the return check cost 6 to 12 points of holes
   filled on those encoders (`audio.md`), which more lookahead or another cue would win back
@@ -212,6 +208,10 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 - [M · blocked: encoders] Lossy restoration's thresholds are measured on real music from LAME,
   ffmpeg's AAC, FAAC and libvorbis (`dsp-lab/restoration_corpus.py`, `audio.md`), not on Fraunhofer,
   Apple, Nero or libfdk encodes: none of those encoders is installed here
+- [S · blocked: source] Apple's AAC declares no lowpass (`resonate_core::Encoder`, `audio.md`) since
+  it has no public source to read a ladder from, so a master's lowpass under it is still read as a
+  wall; libvorbis outside stereo at 40 to 50 kHz, multistream Opus, and any release later than
+  ffmpeg's Lavf 63.21, FAAC 2.2 or libopus 1.6 likewise declare none
 - [S · blocked: service] AutoEq is the only online correction source. The one keyless public source of measurements
   found, squig.link (`/data/phone_book.json` and REW text per device, the CrinGraph tool's
   convention every squig site copies), has no documented API or terms and names no rig or

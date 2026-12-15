@@ -211,6 +211,7 @@ struct PageHead {
     serial: u32,
     head: u64,
     body: u64,
+    continues_packet: bool,
 }
 
 impl PageHead {
@@ -232,13 +233,20 @@ impl PageHead {
             serial: u32::from_le_bytes(fixed[SERIAL_AT..SERIAL_AT + 4].try_into().ok()?),
             head: (FIXED_HEADER_BYTES + usize::from(fixed[SEGMENT_COUNT_AT])) as u64,
             body: 0,
+            continues_packet: false,
         })
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct OpusComment {
+    pub(crate) vendor: String,
+    pub(crate) audio_from: u64,
+}
+
 pub(crate) fn vorbis_vendor<S: Read + Seek + ?Sized>(source: &mut S) -> Option<String> {
     let origin = source.stream_position().ok()?;
-    let found = vendor_at(source, origin);
+    let found = vorbis_vendor_at(source, origin);
 
     if source.seek(SeekFrom::Start(origin)).is_err() {
         tracing::debug!("a Vorbis vendor read could not restore the stream position");
@@ -246,7 +254,17 @@ pub(crate) fn vorbis_vendor<S: Read + Seek + ?Sized>(source: &mut S) -> Option<S
     found
 }
 
-fn vendor_at<S: Read + Seek + ?Sized>(source: &mut S, origin: u64) -> Option<String> {
+pub(crate) fn opus_comment<S: Read + Seek + ?Sized>(source: &mut S) -> Option<OpusComment> {
+    let origin = source.stream_position().ok()?;
+    let found = opus_comment_at(source, origin);
+
+    if source.seek(SeekFrom::Start(origin)).is_err() {
+        tracing::debug!("an Opus comment read could not restore the stream position");
+    }
+    found
+}
+
+fn vorbis_vendor_at<S: Read + Seek + ?Sized>(source: &mut S, origin: u64) -> Option<String> {
     let identification = page_at(source, origin)?;
     let mut opening = [0_u8; IDENTIFICATION_READ];
 
@@ -255,18 +273,61 @@ fn vendor_at<S: Read + Seek + ?Sized>(source: &mut S, origin: u64) -> Option<Str
         return None;
     }
 
-    let comment = page_at(source, origin + identification.length())
+    let comment = page_at(source, origin.checked_add(identification.length())?)
         .filter(|comment| comment.serial == identification.serial)?;
-    let mut named = [0_u8; VORBIS_COMMENT.len() + VENDOR_LENGTH_BYTES];
 
-    source.read_exact(&mut named).ok()?;
+    vendor_on_page(source, VORBIS_COMMENT, comment.body)
+}
 
-    let length = named
-        .strip_prefix(VORBIS_COMMENT)
+fn opus_comment_at<S: Read + Seek + ?Sized>(source: &mut S, origin: u64) -> Option<OpusComment> {
+    let identification = page_at(source, origin)?;
+    let mut opening = [0_u8; IDENTIFICATION_READ];
+
+    source.read_exact(&mut opening).ok()?;
+    if !opening.starts_with(OPUS_IDENTIFICATION) {
+        return None;
+    }
+
+    let comment_at = origin.checked_add(identification.length())?;
+    let comment =
+        page_at(source, comment_at).filter(|comment| comment.serial == identification.serial)?;
+    let vendor = vendor_on_page(source, OPUS_COMMENT, comment.body)?;
+
+    let mut end = comment_at.checked_add(comment.length())?;
+    let mut continues = comment.continues_packet;
+    let mut pages = 0;
+
+    while continues && pages < MOST_PAGES {
+        let next = page_at(source, end)
+            .filter(|page| page.serial == identification.serial && page.flags & CONTINUED != 0)?;
+
+        end = end.checked_add(next.length())?;
+        continues = next.continues_packet;
+        pages += 1;
+    }
+    if continues {
+        return None;
+    }
+
+    let audio_from = end.checked_sub(origin)?;
+    Some(OpusComment { vendor, audio_from })
+}
+
+fn vendor_on_page<S: Read + ?Sized>(
+    source: &mut S,
+    marker: &[u8],
+    page_body: u64,
+) -> Option<String> {
+    let mut header = vec![0_u8; marker.len() + VENDOR_LENGTH_BYTES];
+
+    source.read_exact(&mut header).ok()?;
+
+    let length = header
+        .strip_prefix(marker)
         .and_then(|length| Some(u32::from_le_bytes(length.try_into().ok()?)))
         .and_then(|length| usize::try_from(length).ok())
         .filter(|length| *length <= LONGEST_VENDOR)
-        .filter(|length| (named.len() + length) as u64 <= comment.body)?;
+        .filter(|length| (header.len() + length) as u64 <= page_body)?;
     let mut vendor = vec![0_u8; length];
 
     source.read_exact(&mut vendor).ok()?;
@@ -286,7 +347,14 @@ fn page_at<S: Read + Seek + ?Sized>(source: &mut S, at: u64) -> Option<PageHead>
     source.read_exact(&mut lacing).ok()?;
 
     let body = lacing.iter().map(|lace| u64::from(*lace)).sum();
-    Some(PageHead { body, ..page })
+    let continues_packet = lacing
+        .last()
+        .is_some_and(|lace| usize::from(*lace) == LACING_FULL);
+    Some(PageHead {
+        body,
+        continues_packet,
+        ..page
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -775,6 +843,71 @@ mod tests {
             vorbis_vendor(&mut Cursor::new(vorbis_head(&[0xff, 0xfe]))),
             None,
             "a vendor that is not UTF-8 was read"
+        );
+    }
+
+    fn opus_head(vendor: &[u8], comment_padding: usize) -> Vec<u8> {
+        let mut identification = OPUS_IDENTIFICATION.to_vec();
+
+        identification.push(1);
+        identification.push(2);
+        identification.extend_from_slice(&312_u16.to_le_bytes());
+        identification.extend_from_slice(&48_000_u32.to_le_bytes());
+        identification.extend_from_slice(&0_u16.to_le_bytes());
+        identification.push(0);
+
+        let mut comment = OPUS_COMMENT.to_vec();
+
+        comment.extend_from_slice(&(vendor.len() as u32).to_le_bytes());
+        comment.extend_from_slice(vendor);
+        comment.extend_from_slice(&0_u32.to_le_bytes());
+        comment.resize(comment.len() + comment_padding, 0);
+        paginated(0x0905, &[&identification, &comment])
+    }
+
+    #[test]
+    fn the_vendor_and_end_of_an_opus_comment_are_read_across_pages_and_the_position_kept() {
+        let plain_head = opus_head(b"libopus 1.5.2", 0);
+        let plain_audio_from = plain_head.len() as u64;
+        let mut plain = plain_head;
+
+        plain.extend_from_slice(&page(0, 960, 0x0905, 2, &[4], &[0xFC, 1, 2, 3]));
+
+        let mut cursor = Cursor::new(plain);
+
+        assert_eq!(
+            opus_comment(&mut cursor),
+            Some(OpusComment {
+                vendor: "libopus 1.5.2".to_owned(),
+                audio_from: plain_audio_from,
+            })
+        );
+        assert_eq!(cursor.position(), 0, "the read moved the stream");
+
+        let large_head = opus_head(b"libopus 1.5.2", PAGE_BODY_AT_MOST * 3);
+        let large_audio_from = large_head.len() as u64;
+        let mut large = large_head;
+
+        large.extend_from_slice(&page(0, 960, 0x0905, 5, &[4], &[0xFC, 1, 2, 3]));
+
+        assert_eq!(
+            opus_comment(&mut Cursor::new(large)),
+            Some(OpusComment {
+                vendor: "libopus 1.5.2".to_owned(),
+                audio_from: large_audio_from,
+            }),
+            "a multi-page OpusTags header did not reach the first audio page"
+        );
+        assert_eq!(
+            opus_comment(&mut Cursor::new(vorbis_head(
+                b"Xiph.Org libVorbis I 20200704"
+            ))),
+            None
+        );
+        assert_eq!(
+            opus_comment(&mut Cursor::new(opus_head(&[0xff, 0xfe], 0))),
+            None,
+            "an Opus vendor that is not UTF-8 was read"
         );
     }
 

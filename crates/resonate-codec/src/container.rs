@@ -653,27 +653,29 @@ pub(crate) fn coded_info(
             .map(|clock| clock.heard_from(primed.as_ref().map_or(0, |held| held.delay))),
     );
 
+    let duration = playable
+        .and_then(FrameSpan::frames)
+        .or(chained)
+        .or_else(|| {
+            prescan
+                .segment
+                .counted_frames_of(track.id)
+                .or(prescan.mpeg_frames)
+                .or_else(|| duration(track, spec.rate))
+                .filter(|declared| *declared != Frames::ZERO)
+                .or_else(|| prescan.boxes.fragmented_length(spec.rate))
+                .or_else(|| prescan.segment_duration(spec.rate))
+                .map(|declared| {
+                    declared.saturating_sub(carrying.declared_before_the_music(primed.as_ref()))
+                })
+        });
+
     Ok(MediaInfo {
         container: opened.reader.format_info().format,
         codec: prescan.wavpack.codec(params.codec),
         spec,
         speakers: Speakers::of(opus::channels_of(params).as_ref()),
-        duration: playable
-            .and_then(FrameSpan::frames)
-            .or(chained)
-            .or_else(|| {
-                prescan
-                    .segment
-                    .counted_frames_of(track.id)
-                    .or(prescan.mpeg_frames)
-                    .or_else(|| duration(track, spec.rate))
-                    .filter(|declared| *declared != Frames::ZERO)
-                    .or_else(|| prescan.boxes.fragmented_length(spec.rate))
-                    .or_else(|| prescan.segment_duration(spec.rate))
-                    .map(|declared| {
-                        declared.saturating_sub(carrying.declared_before_the_music(primed.as_ref()))
-                    })
-            }),
+        duration,
         whole_file: None,
         encoder_delay: track
             .delay
@@ -691,7 +693,7 @@ pub(crate) fn coded_info(
         packing: Packing::Samples,
         cue: embedded_cue(opened, track, &tags).or_else(|| chaptered(opened, spec.rate, &tags)),
         walked: prescan.walked.clone(),
-        declared_lowpass: declared::encoders_lowpass(params, spec, prescan, &tags),
+        declared_lowpass: declared::encoders_lowpass(params, spec, duration, prescan, &tags),
         tags,
     })
 }

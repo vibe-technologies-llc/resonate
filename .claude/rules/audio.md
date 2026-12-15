@@ -1891,15 +1891,28 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   average bitrate in the `esds` descriptor (`boxes.rs`' `average_bitrate`): releases 57.25 to
   63.1 (ffmpeg 3.0 to 9.0, `TWO_LOOP_RELEASES`) cut at AAC_CUTOFF_FROM_BITRATE of the bits a
   channel (the coder's own is 15 % wider, the psychoacoustic model's is taken as the lower), and
-  63.16 to 63.21 (9.1 on, `NOISE_TO_MASK_LADDER`) at the NMR coder's bandwidth ladder (14 to
-  22 kHz from 24 to 192 kbit/s a channel, the formula 15 % wider under it, never under 8 kHz);
-  the development snapshots between, and anything later, use other ladders and are left
-  unnamed. **libvorbis** is named by its vendor string (`Xiph.Org libVorbis I ` dated from
-  1.1's 20040629, when setup_44.h's rate mapping and psych_44.h's
+  63.16 to 63.21 (9.1 on, up to master's current minor, `NOISE_TO_MASK_LADDER`) at the NMR coder's
+  bandwidth ladder (14 to 22 kHz from 24 to 192 kbit/s a channel, the formula 15 % wider under it,
+  never under 8 kHz); the development snapshots between, and anything later, use other ladders and
+  are left unnamed. **FAAC** is named by `FAAC` and its version in the MP4's tool tag and its
+  `esds` average bitrate (`FaacLadder`): 1.29.9 to 1.40 (`Ratio`: 0.42 of rate times bits a channel
+  over 50 kbit/s, capped at 18 kHz), 1.50 to 2.1 (`Piecewise`: 4 to 20 kHz across 0 to 128 kbit/s a
+  channel) and 2.2 (`Ceiling`: 9.25 to 18.75 kHz across 8 to 48 kbit/s a channel), clamped to 100 Hz
+  and Nyquist; VBR runs at or above each ladder's ABR cut and FAAC snaps upward to scalefactor band
+  edges, so the ABR formula never overstates the encoder's wall, while releases before 1.29.9 or
+  past 2.2 name none. **libvorbis** is named by its vendor string (`Xiph.Org libVorbis I ` dated
+  from 1.1's 20040629, when setup_44.h's rate mapping and psych_44.h's
   lowpass table took the values used since) or ffmpeg's ENCODER tag naming it
   (`ogg.rs`' `vorbis_vendor`); the nominal bitrate a channel is interpolated along those rates to
   the lowpass, stereo at 40 to 50 kHz only, the one template measured, a q6 or higher reading
-  past 20 kHz to Nyquist. FAAC, Apple's AAC, an Opus or anything else names none. **A wall found
+  past 20 kHz to Nyquist. **libopus** is named by its `OpusTags` vendor string (`libopus 1.x`,
+  `ogg.rs`' `opus_comment`, whose `audio_from` skips continued header pages so cover art never
+  inflates the rate) or ffmpeg's ENCODER tag naming `libopus`, with the average bitrate of the Ogg
+  audio pages (`opus_average_bitrate`), for mono and stereo only (`LibopusLadder`): 1.0 (`OneZero`),
+  1.1 (`OneOne`), 1.2 (`OneTwo`) and 1.3 to 1.6 (`OneThree`, and ffmpeg's `libopus`), stepping
+  between Opus's fixed 48 kHz bands (NB 4 kHz, MB 6, WB 8, SWB 12, FB 20 kHz); releases outside
+  1.0 to 1.6, multichannel streams and ffmpeg's own `opus` encoder name none. Apple's AAC or
+  anything else names none. **A wall found
   `AN_ENCODERS_WALL_UNDER_ITS_DECLARED_LOWPASS_HZ` (1 kHz) or more under the declared lowpass is
   the master's** (`is_the_masters_own_lowpass`): it is kept as `masters_top`, which bounds the
   hole readers as a wall would (`top_of_the_music`), so nothing over the master's top is read as

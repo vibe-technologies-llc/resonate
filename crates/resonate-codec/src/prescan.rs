@@ -9,7 +9,7 @@ use crate::{
     flac::{self, Flac},
     matroska::{self, Segment},
     mpa::{self, FrameHeader},
-    ogg::{self, Chain},
+    ogg::{self, Chain, OpusComment},
     riff::{self, Riff},
     tags::ReplayGain,
     walked::{ClusterTally, Walked},
@@ -57,6 +57,7 @@ pub(crate) struct Prescan {
     pub(crate) encoder_gain: ReplayGain,
     pub(crate) lame_lowpass: u8,
     pub(crate) vorbis_vendor: Option<String>,
+    pub(crate) opus_comment: Option<OpusComment>,
     pub(crate) walked: Option<Walked>,
 }
 
@@ -82,6 +83,7 @@ impl Prescan {
             encoder_gain: lame.gain,
             lame_lowpass: lame.lowpass,
             vorbis_vendor: ogg::vorbis_vendor(source),
+            opus_comment: ogg::opus_comment(source),
             walked: None,
         }
     }
