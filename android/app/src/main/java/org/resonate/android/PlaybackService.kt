@@ -1,12 +1,17 @@
 package org.resonate.android
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Bundle
 import android.util.Log
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
@@ -279,7 +284,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun skippedCold(skip: ColdSkip) {
-        val open = session ?: return
+        startedInTheForeground()
+        val open = session ?: return givenUpTheForeground()
         addSession(open)
         val library = (application as ResonateApplication).library
         scope.launch {
@@ -296,9 +302,39 @@ class PlaybackService : MediaLibraryService() {
                 }
                 player.prepare()
                 player.play()
+                if (player.currentMediaItem == null) givenUpTheForeground()
             }
         }
     }
+
+    private fun startedInTheForeground() {
+        val notifications = getSystemService(NotificationManager::class.java)
+        notifications.createNotificationChannel(
+            NotificationChannel(
+                DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID,
+                getString(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_NAME_RESOURCE_ID),
+                NotificationManager.IMPORTANCE_LOW,
+            )
+        )
+        startForeground(
+            DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+            standInNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+        )
+    }
+
+    private fun givenUpTheForeground() {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun standInNotification(): Notification =
+        Notification.Builder(this, DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentIntent(session?.sessionActivity)
+            .setOngoing(true)
+            .build()
 
     private suspend fun resumed(player: Player, library: LibraryRepository) {
         try {

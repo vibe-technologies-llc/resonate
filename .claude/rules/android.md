@@ -96,7 +96,11 @@ widget) carries the widget's own `WidgetPresses.PREVIOUS` or `NEXT` as the inten
 Media3 passes a next or previous key on a cold session over (its notification controller not yet
 connected) or hands it to a player holding no queue, either way skipping nothing and never reaching
 the foreground. `PlaybackService.onStartCommand` reads that action
-(`WidgetPresses.coldSkip`), adds the session to the service so its notification can take the
+(`WidgetPresses.coldSkip`), first calls `startForeground` at once (`startedInTheForeground`, a stand-in
+notification on Media3's own channel and id, so its first real notification replaces it), since the
+saved queue may take seconds to load and Android crashes a service started with
+`startForegroundService` that has not called it within ten (a skip that ends with no row to play
+hands the foreground back and stops the service, `givenUpTheForeground`), adds the session to the service so its notification can take the
 foreground, and under one mutex, so a second quick press neither resumes again nor is lost to the
 first's jump, resumes the saved queue the way `onPlaybackResumption` answers it (`savedQueue`, the
 same 8 s wait, its `setMediaItems` naming the held queue and so only jumping to the row), then
