@@ -321,8 +321,9 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   undone by a chain of all-passes, under fourteen curves, two narrow all-passes among them;
   `a_song_built_to_undo_its_chain_is_bounded_over_what_the_chain_makes_of_it` undoes three more).
   The figures take a bound to about 2 ms a song and leave a fold
-  about 19 us (`BandGains::of` about 45 ms, 250 under a ten-second response, about 100 under a chain
-  refused them, whose 57 nodes are each filtered once a channel). **A refused chain's factors are
+  about 19 us (`BandGains::of` about 38 to 40 ms, was about 45; about 225 under a ten-second response,
+  about 93 under a chain refused them, whose 57 nodes are each filtered once a channel). **A refused
+  chain's factors are
   read bit for bit as a band and a level at a time would read them, for less**
   (`the_transient_factors_are_bit_for_bit_the_ones_read_a_band_and_a_level_at_a_time`): each edge
   of the bank is taken once across the bins, their angles shared (`passed_within_each`, every value
@@ -337,7 +338,22 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   went from 2.43 G to 0.94 G (4.69 to 1.74 at 96 kHz, a dispersive stereo correction 3.99 to 1.45, a
   bell keeping the figures 0.57 to 0.55), about 200 ms to 100 on a loaded desktop. What is left is
   mostly the 114 inverse transforms of 65 536 points (each node's band through the response and
-  through a unit impulse). **Measured and not taken**: `realfft`'s real inverse takes them from
+  through a unit impulse). **The near envelope's spread over the spans is read bit for bit as a
+  level at a time would read it, in one tiled pass**
+  (`the_spread_is_bit_for_bit_the_one_read_a_level_at_a_time`): `Soon::spread_over` reuses its
+  transform buffers and one scratch across the two forward transforms and every channel, and
+  `spread_across` walks each span a cache-sized tile of `SPREAD_BINS_AT_ONCE` (256) bins at a time,
+  deinterleaving the response and its slope once across every level. Each level estimates
+  `|Z - c| + margin` across `SPREAD_LANES` (8) bins at once with `sqrt`, skips a tile whose upper
+  bound (`HYPOT_UPPER`, `HYPOT_FLOOR`) cannot pass what the span already holds, and calls `hypot`
+  (`exact_spread` on non-finite overflow) only on the bins whose upper bound can reach the span's or
+  tile's lower bound (`HYPOT_LOWER`). Because `sqrt` bounds `hypot` within a few ULPs away from
+  underflow and overflow and `max` is exact in any order, every span and every bound is bit for bit
+  the one read a level at a time (`RESONATE_BENCH_BOUNDS`). The scan over the 262 145 bins drops
+  from about 8 ms to about 2 ms (about 7 000 `hypot` calls in place of 2.9 million), taking
+  `BandGains::of` on the bench's five ordinary curves from 42–47 ms to 37–40 ms (and
+  `ten-second room` from 244 to 224 ms; the rest of `spread_over` is planning, zeroing and running
+  the two 524 288-point transforms). **Measured and not taken**: `realfft`'s real inverse takes them from
   about 31 ms to 17, but rounds otherwise than the complex transform, so a bound could fall by a
   rounding; keeping each band's unit response across calls would hold 30 MB a size and rate for a
   fit that asks once a rate, and a call already makes each once; a smaller transform changes how

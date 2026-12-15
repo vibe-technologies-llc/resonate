@@ -50,9 +50,6 @@ are in [ROADMAP.md](ROADMAP.md).
   to 17 but rounds differently, so a bound could fall by a rounding and the bit-for-bit check of
   the factors would no longer hold, unless a margin of the rounding is added to every factor; the
   phones' *Fit the preamp* was not timed on a phone
-- [S] `Soon::spread_over`, run for every chain, walks all 262 145 bins with a `hypot` per level, the
-  cost `transients_over` had before it read every level in one pass; the same reading would cut
-  `BandGains::of`'s common path (about 40 ms of its 45, measured on a loaded desktop)
 - [S] `excerpt` walks on one thread: its decode is the 14 to 20 ms of it (20 s of 16/44.1 stereo FLAC) and
   the mono mix is two multiply-adds a frame, so handing slabs to another thread, as `peak_through` and `print`
   do now (`analysis.md`), could hide only the mix; not built

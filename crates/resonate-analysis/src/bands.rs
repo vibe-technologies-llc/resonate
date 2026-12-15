@@ -48,6 +48,18 @@ const LEVELS_AT_ONCE: usize = (LEVELS_BETWEEN + 2).next_power_of_two();
 
 const BINS_AT_ONCE: usize = 1 << 10;
 
+const SPREAD_BINS_AT_ONCE: usize = 1 << 8;
+
+const SPREAD_LANES: usize = 8;
+
+const HYPOT_SLACK: f64 = 1e-11;
+
+const HYPOT_UPPER: f64 = 1.0 + HYPOT_SLACK;
+
+const HYPOT_LOWER: f64 = 1.0 - HYPOT_SLACK;
+
+const HYPOT_FLOOR: f64 = 1e-148;
+
 const TAPERED_SHARE: usize = 4;
 
 const ENVELOPE_BINS_A_TAP: usize = 32;
@@ -744,6 +756,12 @@ impl Soon {
     }
 
     fn spread_over(&self, levels: &[f64], spans: &[(f64, f64)], rate: SampleRate) -> Vec<Vec<f64>> {
+        let mut spread = vec![vec![0.0_f64; spans.len()]; levels.len()];
+
+        if self.taps.is_empty() || levels.is_empty() || spans.is_empty() {
+            return spread;
+        }
+
         let longest = self.taps.iter().map(Vec::len).max().unwrap_or(0).max(1);
         let size = (longest * ENVELOPE_BINS_A_TAP).next_power_of_two();
         let fft = FftPlanner::<f64>::new().plan_fft_forward(size);
@@ -759,11 +777,16 @@ impl Soon {
                 (first, last)
             })
             .collect();
-        let mut spread = vec![vec![0.0_f64; spans.len()]; levels.len()];
+        let mut heard = vec![Complex::new(0.0, 0.0); size];
+        let mut turning = vec![Complex::new(0.0, 0.0); size];
+        let mut scratch = vec![Complex::new(0.0, 0.0); fft.get_inplace_scratch_len()];
 
-        for taps in &self.taps {
-            let mut heard = vec![Complex::new(0.0, 0.0); size];
-            let mut turning = vec![Complex::new(0.0, 0.0); size];
+        for (channel, taps) in self.taps.iter().enumerate() {
+            if channel > 0 {
+                heard.fill(Complex::new(0.0, 0.0));
+                turning.fill(Complex::new(0.0, 0.0));
+            }
+
             let mut bending = 0.0;
 
             for (into, tap) in taps.iter().enumerate() {
@@ -774,26 +797,20 @@ impl Soon {
                 turning[at] = Complex::new(offset * tap, 0.0);
                 bending += offset * offset * tap.abs();
             }
-            fft.process(&mut heard);
-            fft.process(&mut turning);
+            fft.process_with_scratch(&mut heard, &mut scratch);
+            fft.process_with_scratch(&mut turning, &mut scratch);
 
             let bent = half_bin * half_bin / 2.0 * bending;
-            let margins: Vec<f64> = turning[..=last_bin]
-                .iter()
-                .map(|turned| half_bin * turned.norm() + bent)
-                .collect();
-            for (level, spread) in levels.iter().zip(&mut spread) {
-                let apart: Vec<f64> = heard[..=last_bin]
-                    .iter()
-                    .zip(&margins)
-                    .map(|(heard, margin)| (heard.re - level).hypot(heard.im) + margin)
-                    .collect();
-                for ((first, last), widest) in ranges.iter().zip(spread.iter_mut()) {
-                    let here = apart[*first..=*last].iter().copied().fold(0.0, f64::max);
 
-                    *widest = widest.max(here);
-                }
-            }
+            spread_across(
+                &heard[..=last_bin],
+                &turning[..=last_bin],
+                levels,
+                &ranges,
+                half_bin,
+                bent,
+                &mut spread,
+            );
         }
         spread
     }
@@ -939,6 +956,142 @@ impl Soon {
             .unzip();
         (near, held)
     }
+}
+
+const fn larger(one: f64, other: f64) -> f64 {
+    if one > other { one } else { other }
+}
+
+fn spread_across(
+    heard: &[Complex<f64>],
+    turning: &[Complex<f64>],
+    levels: &[f64],
+    ranges: &[(usize, usize)],
+    half_bin: f64,
+    bent: f64,
+    spread: &mut [Vec<f64>],
+) {
+    let mut tile_re = [0.0_f64; SPREAD_BINS_AT_ONCE];
+    let mut tile_im_sq = [0.0_f64; SPREAD_BINS_AT_ONCE];
+    let mut tile_margins = [0.0_f64; SPREAD_BINS_AT_ONCE];
+    let mut tile_approx = [0.0_f64; SPREAD_BINS_AT_ONCE];
+
+    for (span, &(first, last)) in ranges.iter().enumerate() {
+        for tile_from in (first..=last).step_by(SPREAD_BINS_AT_ONCE) {
+            let tile_to = (tile_from + SPREAD_BINS_AT_ONCE - 1).min(last);
+            let tile_len = tile_to - tile_from + 1;
+            let tile_heard = &heard[tile_from..=tile_to];
+            let tile_turning = &turning[tile_from..=tile_to];
+
+            for (((re, im_sq), margin), (heard, turned)) in tile_re[..tile_len]
+                .iter_mut()
+                .zip(&mut tile_im_sq[..tile_len])
+                .zip(&mut tile_margins[..tile_len])
+                .zip(tile_heard.iter().zip(tile_turning))
+            {
+                *re = heard.re;
+                *im_sq = heard.im * heard.im;
+                *margin = turned.re * turned.re + turned.im * turned.im;
+            }
+            for margin in &mut tile_margins[..tile_len] {
+                *margin = half_bin * margin.sqrt() + bent;
+            }
+
+            let re = &tile_re[..tile_len];
+            let im_sq = &tile_im_sq[..tile_len];
+            let margins = &tile_margins[..tile_len];
+            let approx = &mut tile_approx[..tile_len];
+
+            for (level, spread) in levels.iter().zip(spread.iter_mut()) {
+                let held = &mut spread[span];
+
+                if !bent.is_finite() || !level.is_finite() {
+                    *held = exact_spread(*held, tile_heard, tile_turning, *level, half_bin, bent);
+                    continue;
+                }
+
+                let mut peaks = [0.0_f64; SPREAD_LANES];
+                let (approx_chunks, approx_tail) = approx.as_chunks_mut::<SPREAD_LANES>();
+                let (re_chunks, re_tail) = re.as_chunks::<SPREAD_LANES>();
+                let (im_sq_chunks, im_sq_tail) = im_sq.as_chunks::<SPREAD_LANES>();
+                let (margin_chunks, margin_tail) = margins.as_chunks::<SPREAD_LANES>();
+
+                for (((into, re), im_sq), margin) in approx_chunks
+                    .iter_mut()
+                    .zip(re_chunks)
+                    .zip(im_sq_chunks)
+                    .zip(margin_chunks)
+                {
+                    for ((((into, peak), re), im_sq), margin) in into
+                        .iter_mut()
+                        .zip(&mut peaks)
+                        .zip(re)
+                        .zip(im_sq)
+                        .zip(margin)
+                    {
+                        let real = re - level;
+                        let value = (real * real + im_sq).sqrt() + margin;
+
+                        *into = value;
+                        *peak = larger(*peak, value);
+                    }
+                }
+
+                let mut peak = peaks.into_iter().fold(0.0_f64, larger);
+
+                for (((into, re), im_sq), margin) in approx_tail
+                    .iter_mut()
+                    .zip(re_tail)
+                    .zip(im_sq_tail)
+                    .zip(margin_tail)
+                {
+                    let real = re - level;
+                    let value = (real * real + im_sq).sqrt() + margin;
+
+                    *into = value;
+                    peak = larger(peak, value);
+                }
+
+                if !peak.is_finite() {
+                    *held = exact_spread(*held, tile_heard, tile_turning, *level, half_bin, bent);
+                    continue;
+                }
+                if peak * HYPOT_UPPER + HYPOT_FLOOR <= *held {
+                    continue;
+                }
+
+                let floor = held.max(peak * HYPOT_LOWER - HYPOT_FLOOR);
+                let cutoff = ((floor - HYPOT_FLOOR) / HYPOT_UPPER - HYPOT_FLOOR) * HYPOT_LOWER;
+
+                for (estimate, (heard, turned)) in
+                    approx.iter().zip(tile_heard.iter().zip(tile_turning))
+                {
+                    if *estimate > cutoff || estimate.is_nan() {
+                        let exact =
+                            (heard.re - level).hypot(heard.im) + (half_bin * turned.norm() + bent);
+
+                        *held = held.max(exact);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn exact_spread(
+    mut held: f64,
+    heard: &[Complex<f64>],
+    turning: &[Complex<f64>],
+    level: f64,
+    half_bin: f64,
+    bent: f64,
+) -> f64 {
+    for (heard, turned) in heard.iter().zip(turning) {
+        let exact = (heard.re - level).hypot(heard.im) + (half_bin * turned.norm() + bent);
+
+        held = held.max(exact);
+    }
+    held
 }
 
 type Lanes = [f64; LEVELS_AT_ONCE];
@@ -1484,6 +1637,151 @@ mod tests {
             })
             .collect();
         Arc::new(Profile::new(Preamp::NONE, bands).expect("a profile in range"))
+    }
+
+    fn spread_read_a_level_at_a_time(
+        soon: &Soon,
+        levels: &[f64],
+        spans: &[(f64, f64)],
+        rate: SampleRate,
+    ) -> Vec<Vec<f64>> {
+        let longest = soon.taps.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        let size = (longest * ENVELOPE_BINS_A_TAP).next_power_of_two();
+        let fft = FftPlanner::<f64>::new().plan_fft_forward(size);
+        let half_bin = std::f64::consts::PI / size as f64;
+        let bins_a_hertz = size as f64 / f64::from(rate.hz());
+        let last_bin = size / 2;
+
+        let ranges: Vec<(usize, usize)> = spans
+            .iter()
+            .map(|(from, to)| {
+                let first = ((from * bins_a_hertz).round() as usize).min(last_bin);
+                let last = ((to * bins_a_hertz).round() as usize).clamp(first, last_bin);
+                (first, last)
+            })
+            .collect();
+        let mut spread = vec![vec![0.0_f64; spans.len()]; levels.len()];
+
+        for taps in &soon.taps {
+            let mut heard = vec![Complex::new(0.0, 0.0); size];
+            let mut turning = vec![Complex::new(0.0, 0.0); size];
+            let mut bending = 0.0;
+
+            for (into, tap) in taps.iter().enumerate() {
+                let offset = (soon.from + into) as f64 - soon.centre as f64;
+                let at = (soon.from + into + size - soon.centre % size) % size;
+
+                heard[at] = Complex::new(*tap, 0.0);
+                turning[at] = Complex::new(offset * tap, 0.0);
+                bending += offset * offset * tap.abs();
+            }
+            fft.process(&mut heard);
+            fft.process(&mut turning);
+
+            let bent = half_bin * half_bin / 2.0 * bending;
+            let margins: Vec<f64> = turning[..=last_bin]
+                .iter()
+                .map(|turned| half_bin * turned.norm() + bent)
+                .collect();
+            for (level, spread) in levels.iter().zip(&mut spread) {
+                let apart: Vec<f64> = heard[..=last_bin]
+                    .iter()
+                    .zip(&margins)
+                    .map(|(heard, margin)| (heard.re - level).hypot(heard.im) + margin)
+                    .collect();
+                for ((first, last), widest) in ranges.iter().zip(spread.iter_mut()) {
+                    let here = apart[*first..=*last].iter().copied().fold(0.0, f64::max);
+
+                    *widest = widest.max(here);
+                }
+            }
+        }
+        spread
+    }
+
+    fn spread_bits(spread: &[Vec<f64>]) -> Vec<Vec<u64>> {
+        spread
+            .iter()
+            .map(|spans| spans.iter().map(|value| value.to_bits()).collect())
+            .collect()
+    }
+
+    #[test]
+    fn the_spread_is_bit_for_bit_the_one_read_a_level_at_a_time() {
+        let rate = SampleRate::HZ_44100;
+        let tones = Tones::across(rate);
+        let reached = TILES_REACHED_EACH_WAY * (rate.hz() as usize / TILES_A_SECOND);
+        let correction = Impulse::new(rate, vec![vec![1.0, 0.3, -0.2], vec![0.8, 0.0, 0.4]])
+            .expect("an impulse");
+        let chains = [
+            Applied::from(boosting(110.0, 6.0)),
+            Applied::from(bell(25.0, 12.0, 20.0)),
+            Applied::from(two_narrow_all_passes()).corrected_by(Some(Arc::new(correction))),
+        ];
+        let levels: Vec<f64> = (0..LEVELS_AT_ONCE + 3)
+            .map(|step| step as f64 * 0.15)
+            .collect();
+
+        for applied in &chains {
+            let applied = applied.at_rate(rate);
+            let lasting = applied.correction_frames(rate).expect("frames") + 2 * reached + 1;
+
+            let soon = Soon::within(
+                &applied.impulse_responses(lasting, rate).expect("responses"),
+                reached,
+            );
+
+            assert_eq!(
+                spread_bits(&soon.spread_over(&levels, tones.spans(), rate)),
+                spread_bits(&spread_read_a_level_at_a_time(
+                    &soon,
+                    &levels,
+                    tones.spans(),
+                    rate,
+                ))
+            );
+        }
+
+        let spans = [(0.0, 500.0), (500.0, 5_000.0), (5_000.0, 22_050.0)];
+        let extremes = [
+            (
+                Soon {
+                    centre: 0,
+                    from: 0,
+                    taps: vec![vec![0.0; 16]],
+                },
+                vec![0.0, 1.0],
+            ),
+            (
+                Soon {
+                    centre: 1,
+                    from: 0,
+                    taps: vec![vec![1e-160, -2e-160, 0.5e-160]],
+                },
+                vec![0.0, 1e-160],
+            ),
+            (
+                Soon {
+                    centre: 1,
+                    from: 0,
+                    taps: vec![vec![1e160, -2e160, 0.5e160]],
+                },
+                vec![0.0, 1e160],
+            ),
+        ];
+
+        for (soon, levels) in &extremes {
+            assert_eq!(
+                spread_bits(&soon.spread_over(levels, &spans, rate)),
+                spread_bits(&spread_read_a_level_at_a_time(soon, levels, &spans, rate))
+            );
+        }
+
+        assert!(extremes[0].0.spread_over(&[], &spans, rate).is_empty());
+        assert_eq!(
+            extremes[0].0.spread_over(&[0.0, 1.0], &[], rate),
+            vec![Vec::new(), Vec::new()]
+        );
     }
 
     fn transients_read_a_band_and_a_level_at_a_time(
