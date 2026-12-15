@@ -600,6 +600,7 @@ impl RootView {
 
                     moved.update(cx, |this, cx| {
                         let near = this.lyrics.read(cx).opened_by(at);
+
                         if this.lyrics.update(cx, |model, _| model.open_out(near)) {
                             cx.notify();
                         }
@@ -709,6 +710,7 @@ impl RootView {
                                     .text_color(rgb(unsung))
                                     .child(swept(shown, &sweep, unsung, sung))
                             }
+
                             None => words.text_color(rgb(sung)).child(kit::paragraph(shown)),
                         }
                     }),
@@ -795,6 +797,7 @@ impl RootView {
                 }
 
                 let moved = lyrics.update(cx, |model, _| model.reached(index, Instant::now()));
+
                 if moved {
                     window.refresh();
                 }
@@ -958,6 +961,7 @@ fn swept(text: SharedString, sweep: &Sweep, unsung: u32, sung: u32) -> AnyElemen
     if wiped.sung_to > 0 {
         runs.push((0..wiped.sung_to, coloured(sung)));
     }
+
     if let Some(blending) = wiped.blending {
         runs.push((
             blending.letter,
@@ -1082,6 +1086,7 @@ fn breather(breath: Breath, measures: Measures) -> Div {
         |_, _, _| (),
         move |bounds: Bounds<Pixels>, (), window, _| {
             let middle = bounds.center();
+
             for dot in 0..BREATH_DOTS {
                 #[expect(clippy::cast_precision_loss, reason = "three dots fit an f32 exactly")]
                 let dot = dot as f32;

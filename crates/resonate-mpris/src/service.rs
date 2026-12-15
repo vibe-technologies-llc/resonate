@@ -189,6 +189,7 @@ impl Mpris {
     ) -> Result<Service> {
         match OnTheBus::start(zone, shared, playlists.clone(), told, stop) {
             Ok(bus) => Ok(Service::Bus(bus)),
+
             Err(error) => {
                 tracing::debug!(%error, "no session bus; the player is served on a pipe");
 
@@ -234,15 +235,18 @@ impl Mpris {
     fn stop_thread(&mut self) {
         self.stop.store(true, Ordering::Release);
         self.shared.nudge.nudge();
+
         match &mut self.service {
             Service::Bus(bus) => bus.rest(),
             #[cfg(any(windows, target_os = "macos"))]
             Service::Pipe(pipe) => pipe.rest(),
         }
+
         #[cfg(any(windows, target_os = "macos"))]
         if let Some(transport) = self.transport.take() {
             let _ = transport.join();
         }
+
         self.shared.pictures.forget();
     }
 }
@@ -253,6 +257,7 @@ impl OnThePipe {
         if let Some(toasts) = self.toasts.take() {
             let _ = toasts.join();
         }
+
         self.serving.rest();
     }
 }
@@ -273,6 +278,7 @@ fn toasting(
 
     match spawned {
         Ok(toasts) => Some(toasts),
+
         Err(error) => {
             tracing::warn!(%error, "a track change will not be told to the desktop");
             None
@@ -295,6 +301,7 @@ fn transporting(shared: &Arc<Shared>, stop: &Arc<AtomicBool>) -> Option<JoinHand
 
     match spawned {
         Ok(transport) => Some(transport),
+
         Err(error) => {
             tracing::warn!(%error, "media keys and the system's media controls are unavailable");
             None
@@ -311,6 +318,7 @@ fn transport_what_plays(shared: &Arc<Shared>, stop: &AtomicBool) {
 
     let mut transport = match crate::smtc::Transport::open(shared) {
         Ok(transport) => transport,
+
         Err(error) => {
             tracing::warn!(%error, "media keys and the Windows media controls are unavailable");
             return;
@@ -421,6 +429,7 @@ impl OnTheBus {
                 claimed,
                 thread: Some(thread),
             }),
+
             Err(_) => {
                 if let Some(connection) = claimed.let_go() {
                     let _ = connection.close();
@@ -434,6 +443,7 @@ impl OnTheBus {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+
         if let Some(connection) = self.claimed.let_go() {
             hand_back(&connection, &self.claimed.name());
 
@@ -463,6 +473,7 @@ impl Linking {
         let name = claim(&link.connection, self.zone)?;
 
         self.claimed.took(name, link.connection.clone());
+
         if let Some(losses) = losses {
             watch_the_name(
                 link.connection.clone(),
@@ -523,6 +534,7 @@ impl Linking {
     fn kept(&self, link: Option<Link>, reopening: &mut Reopening) -> Option<Link> {
         match link {
             Some(link) if !link.connection.is_closed() => Some(link),
+
             Some(_) => {
                 tracing::warn!(
                     "the session bus closed the player's connection; claiming its name again on another"
@@ -530,6 +542,7 @@ impl Linking {
                 self.claimed.let_go();
                 self.reopened(reopening)
             }
+
             None => self.reopened(reopening),
         }
     }
@@ -584,9 +597,11 @@ impl Link {
         publish_root(&self.root, before, now);
         publish_ours(&self.ours, before, now);
         publish_tracks(&self.tracks, shared, before, now);
+
         if let Some(collected) = self.collected.as_ref() {
             publish_playlists(collected, &before.playlists, &now.playlists);
         }
+
         if let Some(position) = seeked {
             emit_seeked(&self.player, position);
         }
@@ -623,6 +638,7 @@ fn instances(
         if owned(connection, &name)? {
             return Ok(name);
         }
+
         taken = name;
     }
 
@@ -639,6 +655,7 @@ fn name_losses(connection: &Connection) -> Option<Arrivals<NameLostStream>> {
 
     match subscribed {
         Ok(losses) => Some(losses),
+
         Err(error) => {
             tracing::warn!(%error, "a bus name taken away by another player will go unnoticed");
             None
@@ -657,6 +674,7 @@ fn watch_the_name(
         .name("resonate-mpris-name".to_owned())
         .spawn(move || {
             let mut losses = ManuallyDrop::new(losses);
+
             for loss in losses.by_ref() {
                 if stop.load(Ordering::Acquire) {
                     break;
@@ -675,6 +693,7 @@ fn watch_the_name(
                         tracing::warn!(%lost, %name, "another player took the bus name; serving under an instance name instead");
                         claimed.moved_to(name);
                     }
+
                     Err(error) => {
                         tracing::warn!(%error, %lost, "the bus name was taken away and no instance name was free");
                         break;
@@ -802,15 +821,19 @@ fn announce(linking: &Linking, link: Link, told: &Receiver<Told>) {
             .map(|playhead| micros(playhead.position, playhead.rate));
 
         link = linking.kept(link, &mut reopening);
+
         if let Some(link) = link.as_ref() {
             link.publish(shared, &watched, &next, seeked);
         }
+
         if let Some(headsets) = headsets.as_ref() {
             publish(headsets.player(), &watched, &next);
+
             if let Some(position) = seeked {
                 emit_seeked(headsets.player(), position);
             }
         }
+
         told = tell_the_desktop(shared, errands.as_ref(), &next, told, heard_from);
         wait = pace.after(seen(&watched, &next), waited);
         watched = next;
@@ -819,6 +842,7 @@ fn announce(linking: &Linking, link: Link, told: &Receiver<Told>) {
     if let Some(errands) = errands {
         errands.rest();
     }
+
     if let Some(headsets) = headsets {
         headsets.rest();
     }
@@ -910,6 +934,7 @@ fn tell(
     match telling(now.shown.as_ref(), told.as_ref(), now.playback, wanted) {
         Telling::Hold => told,
         Telling::Note => now.shown.clone(),
+
         Telling::Raise => {
             if let (Some(errands), Some(shown)) = (errands, now.shown.as_ref()) {
                 errands.show(shown);
@@ -962,6 +987,7 @@ impl Reading {
             {
                 *held
             }
+
             _ => Self {
                 heard: shared.heard(state, queue),
                 of,
@@ -1033,6 +1059,7 @@ fn snapshot(
         {
             Arc::clone(&held.listed)
         }
+
         _ => Arc::from(queued.in_list_order()),
     };
     let queue = queued.rows;
@@ -1097,33 +1124,43 @@ fn publish(player: &InterfaceRef<PlayerInterface>, before: &Watched, now: &Watch
     if status_moved(before.playback, now.playback) {
         report(block_on(iface.playback_status_changed(emitter)));
     }
+
     if before.repeat != now.repeat {
         report(block_on(iface.loop_status_changed(emitter)));
     }
+
     if before.shuffle != now.shuffle {
         report(block_on(iface.shuffle_changed(emitter)));
     }
+
     if before.volume != now.volume {
         report(block_on(iface.volume_changed(emitter)));
     }
+
     if before.rate != now.rate {
         report(block_on(iface.rate_changed(emitter)));
     }
+
     if before.track != now.track || described_otherwise(before, now) {
         report(block_on(iface.metadata_changed(emitter)));
     }
+
     if before.can_go_next != now.can_go_next {
         report(block_on(iface.can_go_next_changed(emitter)));
     }
+
     if before.can_go_previous != now.can_go_previous {
         report(block_on(iface.can_go_previous_changed(emitter)));
     }
+
     if before.can_play != now.can_play {
         report(block_on(iface.can_play_changed(emitter)));
     }
+
     if before.can_pause != now.can_pause {
         report(block_on(iface.can_pause_changed(emitter)));
     }
+
     if before.can_seek != now.can_seek {
         report(block_on(iface.can_seek_changed(emitter)));
     }
@@ -1143,9 +1180,11 @@ fn publish_ours(ours: &InterfaceRef<OwnInterface>, before: &Watched, now: &Watch
     if before.zone != now.zone {
         report(block_on(ours.get().zone_changed(ours.signal_emitter())));
     }
+
     if before.sleep != now.sleep {
         report(block_on(ours.get().sleep_changed(ours.signal_emitter())));
     }
+
     if before.waiting != now.waiting {
         report(block_on(
             ours.get().playing_next_changed(ours.signal_emitter()),
@@ -1176,6 +1215,7 @@ fn publish_tracks(
             (*now.metadata).clone(),
         )));
     }
+
     if before.reads != now.reads || shared.owed.is_owing() {
         publish_late_reads(tracks, shared, now);
     }
@@ -1191,8 +1231,10 @@ fn publish_queue_moves(
 
     match change_between(before.sampled(), now.sampled()) {
         Change::Unchanged => {}
+
         Change::Edited(edits) => {
             let until = Instant::now() + ANNOUNCE_BUDGET;
+
             for edit in edits {
                 match edit {
                     Edit::Removed { at } => {
@@ -1203,6 +1245,7 @@ fn publish_queue_moves(
                             )));
                         }
                     }
+
                     Edit::Added { at } => {
                         if let Some(item) = now.listed.get(at) {
                             let patience = until.saturating_duration_since(Instant::now());
@@ -1239,6 +1282,7 @@ fn publish_queue_moves(
                 }
             }
         }
+
         Change::Replaced => {
             let rows = now.listed.iter().map(|item| track_path(item.id)).collect();
 
@@ -1249,6 +1293,7 @@ fn publish_queue_moves(
             )));
         }
     }
+
     if !before
         .listed
         .iter()
@@ -1286,6 +1331,7 @@ fn publish_late_reads(tracks: &InterfaceRef<TrackList>, shared: &Arc<Shared>, no
         let media = match shared.player.tags_read(&item.location, item.span) {
             TagsRead::Answered(media) => Some(media),
             TagsRead::Nothing => None,
+
             TagsRead::NotYet => {
                 waiting.push(track);
                 continue;
@@ -1296,9 +1342,11 @@ fn publish_late_reads(tracks: &InterfaceRef<TrackList>, shared: &Arc<Shared>, no
             RowArt::NotYet => waiting.push(track),
         }
     }
+
     shared.owed.owed_again(waiting);
 
     let emitter = tracks.signal_emitter();
+
     for (track, item, media, cover) in landed {
         let metadata = queued_metadata(
             item,
@@ -1356,6 +1404,7 @@ fn publish_playlists(
     if moved.arrived_or_left {
         report(block_on(iface.playlist_count_changed(emitter)));
     }
+
     for row in moved.renamed {
         report(block_on(PlaylistsInterface::playlist_changed(
             emitter,

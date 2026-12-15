@@ -111,11 +111,13 @@ fn every_step_and_service_is_named_in_every_language() {
         for step in Step::ALL {
             assert!(!step.label().is_empty(), "{step:?} in {language:?}");
         }
+
         for account in Account::ALL {
             assert!(!account.name().is_empty(), "{account:?} in {language:?}");
             assert!(!account.about().is_empty(), "{account:?} in {language:?}");
         }
     }
+
     resonate_words::speak(Language::English);
 }
 
@@ -324,6 +326,7 @@ mod drawn_text {
             if shown(&mut driven) == Some(Step::Guide) {
                 break;
             }
+
             driven.cx.simulate_keystrokes("left");
             driven.settle();
         }

@@ -134,16 +134,21 @@ impl StatisticsPane {
         if counts.is_none() && heard.is_none() {
             return;
         }
+
         if let Some(counts) = counts {
             self.counts = counts;
         }
+
         if let Some(heard) = heard {
             self.most_listened = Arc::new(heard.most_listened);
+
             if renewed(&mut self.by_day, heard.by_day) {
                 self.charted = Arc::new(Chart::of(&self.by_day, SystemTime::now(), BARS_AT_MOST));
             }
+
             self.habits = Arc::new(heard.habits);
         }
+
         cx.notify();
     }
 
@@ -698,6 +703,7 @@ impl RootView {
                 .into_any_element(),
             );
         }
+
         if let Some(album) = listened.albums.first() {
             drawn.push(
                 number_one(
@@ -712,6 +718,7 @@ impl RootView {
                 .into_any_element(),
             );
         }
+
         if let Some(artist) = listened.artists.first() {
             drawn.push(
                 number_one(
@@ -726,6 +733,7 @@ impl RootView {
                 .into_any_element(),
             );
         }
+
         if drawn.is_empty() {
             return None;
         }
@@ -816,6 +824,7 @@ impl RootView {
                 .get(row - tracks)
                 .map(|held| Selection::Album(held.id)),
         };
+
         if let Some(opened) = opened {
             self.opened(opened, cx);
         }
@@ -1027,6 +1036,7 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
             words::statistics::listened(format::heard_for(busiest.listened)),
         ));
     }
+
     if let Some(streak) = rhythm.longest_streak {
         drawn.push(moment(
             "longest-run",
@@ -1035,6 +1045,7 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
             words::statistics::from(dated(streak.from, this_year)),
         ));
     }
+
     if let Some(hour) = rhythm.busiest_hour() {
         drawn.push(moment(
             "most-often-at",
@@ -1043,6 +1054,7 @@ fn moments(wide: bool, rhythm: &Rhythm, this_year: i64) -> Option<Div> {
             words::statistics::the_hour_heard_most().to_owned(),
         ));
     }
+
     if let Some(day) = rhythm.busiest_weekday() {
         drawn.push(moment(
             "most-often-on",
@@ -1347,9 +1359,11 @@ fn the_sound_heard(wide: bool, habits: &Habits) -> Option<Div> {
 
     match (genres, sound) {
         (Some(genres), Some(sound)) => Some(side_by_side(wide, genres, sound)),
+
         (Some(alone), None) | (None, Some(alone)) => {
             Some(div().flex_in_reading_order().child(alone))
         }
+
         (None, None) => None,
     }
 }
@@ -1615,6 +1629,7 @@ mod tests {
 
         assert_eq!(driven.read(|root, _| root.pane), Pane::Statistics);
         assert!(driven.cx.debug_bounds("open-wrapped").is_some());
+
         for window in 0..Window::ALL.len() {
             assert!(
                 driven

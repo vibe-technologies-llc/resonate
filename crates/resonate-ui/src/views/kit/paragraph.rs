@@ -145,6 +145,7 @@ impl Element for Paragraph {
     ) -> Self::PrepaintState {
         match drawing {
             Drawing::Broken(laying) => Some(laying.laid(Some(bounds.size.width), window)),
+
             Drawing::Whole => {
                 self.whole
                     .prepaint(id, inspector_id, bounds, &mut (), window, cx);
@@ -168,6 +169,7 @@ impl Element for Paragraph {
                 self.whole
                     .paint(id, inspector_id, bounds, &mut (), &mut (), window, cx);
             }
+
             return;
         };
 
@@ -224,18 +226,21 @@ impl Look {
             if lit.is_empty() {
                 continue;
             }
+
             if at < lit.start {
                 styled.push(Stretch {
                     bytes: at..lit.start,
                     run: self.style.to_run(lit.start - at),
                 });
             }
+
             styled.push(Stretch {
                 run: self.style.clone().highlight(*highlight).to_run(lit.len()),
                 bytes: lit.clone(),
             });
             at = lit.end;
         }
+
         if at < len {
             styled.push(Stretch {
                 bytes: at..len,
@@ -339,6 +344,7 @@ impl Laying {
                     },
                 });
             }
+
             from += written.len() + 1;
         }
 
@@ -487,6 +493,7 @@ fn cut_within(written: &str, words: Range<usize>, reaches: &Reaches, width: Pixe
         if cut.is_some() && reaches.across(words.start..end) > width {
             break;
         }
+
         cut = Some(end);
     }
     cut.unwrap_or(words.end)
@@ -528,9 +535,11 @@ fn open_isolates(written: &str, start: usize) -> Vec<Side> {
             BidiClass::LRI => open.push(Side::Left),
             BidiClass::RLI => open.push(Side::Right),
             BidiClass::FSI => open.push(isolated_from(&written[at + letter.len_utf8()..])),
+
             BidiClass::PDI => {
                 open.pop();
             }
+
             _ => {}
         }
     }
@@ -783,6 +792,7 @@ mod tests {
             reach += px(LETTER);
             before[at + 1..at + letter.len_utf8()].fill(reach);
         }
+
         before[written.len()] = reach;
 
         Reaches { before }

@@ -51,7 +51,9 @@ impl LibraryModel {
         if let Some(held) = self.pictures.covers.get(&wanted) {
             return held.clone();
         }
+
         settling::picture_pending();
+
         if !self.pictures.decoding.may_ask(&wanted) {
             return None;
         }
@@ -95,8 +97,10 @@ impl LibraryModel {
             if matches!(magnified, Magnifying::Reading(_)) {
                 settling::picture_pending();
             }
+
             return whole;
         }
+
         settling::picture_pending();
         self.pictures
             .magnified
@@ -164,6 +168,7 @@ impl LibraryModel {
         if !self.pictures.fetching_covers.has_failed(release) {
             settling::picture_pending();
         }
+
         if !self.pictures.fetching_covers.may_ask(release) {
             return None;
         }
@@ -179,14 +184,17 @@ impl LibraryModel {
                 match library.unheld_cover(group) {
                     Ok(Some(kept)) => return (Ok(Some(kept)), true),
                     Ok(None) => {}
+
                     Err(error) => {
                         tracing::warn!(%error, "a kept cover for a release not held could not be read");
                     }
                 }
             }
+
             match library.found_cover(&asked) {
                 Ok(Some(kept)) => return (Ok(Some(kept)), true),
                 Ok(None) => {}
+
                 Err(error) => {
                     tracing::warn!(%error, "a kept cover for a song found beyond the library could not be read");
                 }
@@ -202,6 +210,7 @@ impl LibraryModel {
                     }
                     (fetched, true)
                 }
+
                 None => (Ok(None), false),
             }
         });
@@ -211,6 +220,7 @@ impl LibraryModel {
             let (art, answered) = fetched.await;
             let (art, answered) = match art {
                 Ok(art) => (art, answered),
+
                 Err(error) => {
                     tracing::warn!(%error, "a found song's cover could not be fetched");
                     (None, false)
@@ -260,7 +270,9 @@ impl LibraryModel {
         if let Some(held) = self.pictures.portraits.get(&wanted) {
             return held.clone();
         }
+
         settling::picture_pending();
+
         if !self.pictures.decoding_portraits.may_ask(&wanted) {
             return None;
         }
@@ -389,6 +401,7 @@ pub(crate) fn renewed<T: PartialEq>(held: &mut Arc<[T]>, read: Vec<T>) -> bool {
     if **held == *read {
         return false;
     }
+
     *held = read.into();
     true
 }

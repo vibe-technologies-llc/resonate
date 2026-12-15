@@ -114,6 +114,7 @@ mod tests {
     #[test]
     fn the_packaged_icon_opens_and_is_graded_the_way_the_recolouring_expects() {
         assert!(PACKAGED.starts_with(OPENS));
+
         for packaged in PACKAGED_STOPS {
             assert_eq!(PACKAGED.matches(packaged).count(), 1, "{packaged}");
         }
@@ -145,6 +146,7 @@ mod tests {
 
             assert!(AppIcon::drawn_here(drawn.as_bytes()));
             assert_eq!(marks(drawn), marks(PACKAGED));
+
             for packaged in PACKAGED_STOPS {
                 assert!(!drawn.contains(packaged), "{drawn}");
             }

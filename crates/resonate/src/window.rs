@@ -220,6 +220,7 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             drop(together);
             submitting.leave();
             zones.leave();
+
             for zone in zones.listed() {
                 zone.player.stop_engine();
             }
@@ -422,11 +423,13 @@ fn queue_what_the_system_opens(
                     tracing::warn!("no window answered for what the system opened");
                     continue;
                 };
+
                 if let Err(error) = queued_in(&window, &arguments, &library, &served) {
                     tracing::warn!(%error, "what the system opened was not queued");
                 }
             }
         });
+
     if let Err(error) = spawned {
         tracing::warn!(%error, "nothing listens for what the system opens");
     }
@@ -439,9 +442,11 @@ fn the_window_once_it_answers() -> Option<Running> {
         if let Some(window) = Running::a_window().ok().flatten() {
             return Some(window);
         }
+
         if std::time::Instant::now() >= deadline {
             return None;
         }
+
         thread::sleep(THE_WINDOW_IS_LOOKED_FOR_EVERY);
     }
 }
@@ -485,6 +490,7 @@ fn watch_the_desktop(told: crossbeam_channel::Sender<resonate_core::DesktopLook>
     let watching = resonate_mpris::watch_the_desktop(move |preferences| {
         let _ = told.send(look_of(preferences));
     });
+
     if let Err(error) = watching {
         tracing::debug!(%error, "the desktop's colour scheme and text scale are read once, at start");
     }
@@ -529,6 +535,7 @@ fn handed_to(
         tracing::warn!(%error, "the window already open did not take the settings given");
         told!("{}", words::main::untuned());
     }
+
     queued_in(window, arguments, library, served)?;
     said!("{}", words::main::handed(window.name().to_string()));
     Ok(())
@@ -555,6 +562,7 @@ fn queued_in(
             },
         )?;
     }
+
     window.raise()?;
     Ok(())
 }
@@ -637,6 +645,7 @@ fn opening(
 fn resumed(library: &Library) -> Option<Resumption> {
     match library.resumption() {
         Ok(resumption) => resumption,
+
         Err(error) => {
             tracing::warn!(%error, "the queue kept from the last run could not be read");
             None
@@ -731,6 +740,7 @@ mod tests {
 
         assert_eq!(invitations, [link, page]);
         assert_eq!(files, [OsString::from("a.flac"), OsString::from("b.flac")]);
+
         for invitation in &invitations {
             let read = invitation_in(invitation).expect("the window reads an invitation");
 

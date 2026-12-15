@@ -139,6 +139,7 @@ impl Typing {
 
     fn describe(&self, run: NodeId, parent: &mut Node) {
         parent.set_text_selection(self.selection(run));
+
         if self.refused {
             parent.set_invalid(Invalid::True);
         }
@@ -220,6 +221,7 @@ pub(crate) trait Spoken: StatefulInteractiveElement + Sized {
         if !listening() {
             return self;
         }
+
         if label.is_empty() {
             return self.said_as(role, saying);
         }

@@ -41,6 +41,7 @@ impl RootView {
         if !self.typed.search.read(cx).is_focused(window) {
             return;
         }
+
         if self.library.read(cx).is_reading_the_search() {
             self.searched
                 .update(cx, |searched, _| searched.wait_for_the_results(exit));
@@ -48,6 +49,7 @@ impl RootView {
                 .update(cx, |library, cx| library.read_the_search_now(cx));
             return;
         }
+
         self.finish_the_search_exit(exit, window, cx);
     }
 
@@ -74,7 +76,9 @@ impl RootView {
         if !self.typed.search.read(cx).is_focused(window) {
             return;
         }
+
         window.focus(&self.focus, cx);
+
         if matches!(exit, SearchExit::Open)
             && self.library.read(cx).page_narrowed_by().is_some()
             && !self.something_stands_over_the_pane(cx)
@@ -83,6 +87,7 @@ impl RootView {
             cx.notify();
             return;
         }
+
         self.set_reach(None, cx);
         self.reach_row(Step::Below, cx);
         cx.notify();
@@ -129,9 +134,11 @@ impl RootView {
             Some(SearchShows::Albums) if !library.albums_found().is_empty() => {
                 TopEntry::AlbumFound(0)
             }
+
             Some(SearchShows::Artists) if !library.artists_found().is_empty() => {
                 TopEntry::ArtistFound(0)
             }
+
             _ => return false,
         };
 
@@ -153,6 +160,7 @@ impl RootView {
 
             search.focus(window, cx);
         }
+
         self.step_the_focus(true, window, cx);
     }
 
@@ -163,6 +171,7 @@ impl RootView {
             search.focus(window, cx);
             return;
         }
+
         self.step_the_focus(false, window, cx);
     }
 
@@ -170,6 +179,7 @@ impl RootView {
         if !self.typed.search.read(cx).is_focused(window) {
             return;
         }
+
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -178,18 +188,22 @@ impl RootView {
         if self.close_the_menu(cx) {
             return;
         }
+
         if self.command_palette.read(cx).is_open() {
             self.escape_command_palette(window, cx);
             return;
         }
+
         if self.zones.read(cx).name.read(cx).is_focused(window) {
             self.stop_naming_the_zone(window, cx);
             return;
         }
+
         if self.typed.bookmark_name.read(cx).is_focused(window) {
             self.stop_naming_a_bookmark(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -205,12 +219,14 @@ impl RootView {
             self.leave_filter(window, cx);
             return;
         }
+
         if self.services.read(cx).search.read(cx).is_focused(window) {
             self.clear_the_services_search(cx);
             window.focus(&self.focus, cx);
             cx.notify();
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -221,6 +237,7 @@ impl RootView {
             self.put_back_acoustid(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -231,6 +248,7 @@ impl RootView {
             self.put_back_replication_token(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -241,6 +259,7 @@ impl RootView {
             self.put_back_audd(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -251,10 +270,12 @@ impl RootView {
             self.put_back_listenbrainz(window, cx);
             return;
         }
+
         if self.an_account_field_is_focused(window, cx) {
             self.put_back_the_account(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -265,6 +286,7 @@ impl RootView {
             self.leave_discord_app(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -275,6 +297,7 @@ impl RootView {
             self.leave_discord_icon(window, cx);
             return;
         }
+
         if [
             &self.settings_fields.read(cx).sync_server.clone(),
             &self.settings_fields.read(cx).sync_device.clone(),
@@ -286,6 +309,7 @@ impl RootView {
             self.leave_sync_field(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -308,6 +332,7 @@ impl RootView {
             cx.notify();
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -318,6 +343,7 @@ impl RootView {
             self.put_back_organising(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -333,6 +359,7 @@ impl RootView {
             self.leave_typed_root(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -343,6 +370,7 @@ impl RootView {
             self.leave_figure(window, cx);
             return;
         }
+
         if self
             .settings_fields
             .read(cx)
@@ -353,6 +381,7 @@ impl RootView {
             self.leave_looking(window, cx);
             return;
         }
+
         if self.matching.read(cx).is_open() {
             self.leave_the_matching(window, cx);
             return;
@@ -364,10 +393,12 @@ impl RootView {
             self.stop_naming(window, cx);
             return;
         }
+
         if self.adding_songs_to.is_some() {
             self.finish_adding_songs(cx);
             return;
         }
+
         if self.pane == Pane::Settings
             && self
                 .settings_fields
@@ -384,14 +415,17 @@ impl RootView {
 
         self.set_reach(None, cx);
         window.focus(&self.focus, cx);
+
         if self.typed.search.read(cx).text().is_empty() {
             let scoped = self.library.read(cx).selection() != Selection::Everything;
+
             if scoped || self.goes_back_to_a_scope(cx) {
                 self.step_back(cx);
             }
         } else {
             self.typed.search.update(cx, |search, cx| search.clear(cx));
         }
+
         cx.notify();
     }
 
@@ -402,6 +436,7 @@ impl RootView {
 
     pub(super) fn leave_the_scope(&mut self, cx: &mut Context<Self>) {
         pointed::forget();
+
         if self.library.read(cx).selection() == Selection::Everything {
             return;
         }
@@ -438,8 +473,10 @@ impl RootView {
             if self.library.read(cx).selection() != Selection::Everything {
                 self.show_everything(cx);
             }
+
             self.set_pane(Pane::Tracks, cx);
         }
+
         self.shows.search = SearchShows::Top;
         self.change_the_orders(cx, |orders| orders.ordering = None);
     }
@@ -476,14 +513,18 @@ impl RootView {
         if was == query {
             return;
         }
+
         self.attention.moved();
+
         if was.is_empty() {
             self.leave_the_scroll_for_the_search(cx);
             self.open_the_search(cx);
         }
+
         if query.is_empty() {
             self.land_where_the_search_began(cx);
         }
+
         self.scrolls(cx).search.set_offset(point(px(0.0), px(0.0)));
         self.read_from_the_top(cx);
         self.browsing.update(cx, |browsing, _| {
@@ -498,6 +539,7 @@ impl RootView {
         if self.library.read(cx).opened() != opened {
             self.read_the_kept_order(opened, cx);
         }
+
         self.browsing
             .update(cx, |browsing, _| browsing.open_the_rows_of(opened));
         self.library

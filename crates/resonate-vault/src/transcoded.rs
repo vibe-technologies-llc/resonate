@@ -97,13 +97,16 @@ fn encodable(data: &JpegData) -> bool {
 pub(crate) fn reconstructed(jxl: &[u8], picture: &JxlImage) -> Result<Option<Vec<u8>>> {
     match picture.jpeg_reconstruction_status() {
         JpegReconstructionStatus::Unavailable => return Ok(None),
+
         _ if !is_sealed(jxl) => {
             tracing::warn!("a transcoded JPEG cover is damaged or not this build's own");
             return Err(Error::PictureRead {
                 op: PictureOp::Reconstruct,
             });
         }
+
         JpegReconstructionStatus::Available => {}
+
         JpegReconstructionStatus::Invalid | JpegReconstructionStatus::NeedMoreData => {
             return Err(Error::PictureRead {
                 op: PictureOp::Reconstruct,

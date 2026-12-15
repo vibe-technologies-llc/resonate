@@ -135,6 +135,7 @@ fn copy_through(
             Answer::Late(_) if claim.given_up() => false,
             Answer::Late(heard) => heard.await.unwrap_or(false),
         };
+
         if !taken && claim.is_the_newest() {
             cx.update(|cx| cx.write_to_clipboard(ClipboardItem::new_string(text)));
         }
@@ -186,6 +187,7 @@ fn serve(text: Vec<u8>, claim: &Claim, told: Told) {
             break;
         }
     }
+
     offered.source.destroy();
     offered.device.destroy();
 
@@ -228,6 +230,7 @@ fn offer(offering: &mut Offering, claim: &Claim) -> Option<Offered> {
 
         return None;
     }
+
     device.set_selection(Some(&source));
 
     queue
@@ -270,6 +273,7 @@ impl Dispatch<ExtDataControlSourceV1, ()> for Offering {
                     tracing::debug!(%error, "a reader went before the copy was written to it");
                 }
             }
+
             ext_data_control_source_v1::Event::Cancelled => state.taken = true,
             _ => {}
         }

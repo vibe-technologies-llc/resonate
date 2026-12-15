@@ -102,6 +102,7 @@ impl FfmpegAacCoder {
     fn bandwidth_hz(self, bits_a_channel: f64, rate_hz: f64) -> f64 {
         match self {
             Self::TwoLoop => ffmpeg_cutoff_hz(bits_a_channel, rate_hz).max(FFMPEG_NARROWEST_HZ),
+
             Self::NoiseToMask => {
                 let laddered = if bits_a_channel >= NOISE_TO_MASK_LADDER_FROM_BITS {
                     noise_to_mask_ladder_hz(bits_a_channel)
@@ -160,6 +161,7 @@ fn clamped_ladder_hz(along: &[f64], values: &[f64], at: f64) -> f64 {
     if at <= along.first().copied().unwrap_or_default() {
         return values.first().copied().unwrap_or_default();
     }
+
     if at >= along.last().copied().unwrap_or_default() {
         return values.last().copied().unwrap_or_default();
     }
@@ -221,6 +223,7 @@ impl FaacLadder {
         if FAAC_RATIO_RELEASES.contains(&release) {
             return Some(Self::Ratio);
         }
+
         if FAAC_ONE_FIFTY_RELEASES.contains(&release)
             || FAAC_TWO_ZERO_TO_ONE_RELEASES.contains(&release)
         {
@@ -271,6 +274,7 @@ impl LibopusLadder {
             if !parts.all(|part| part.parse::<u32>().is_ok()) || major != OPUS_MAJOR {
                 return None;
             }
+
             return match minor {
                 0 => Some(Self::OneZero),
                 1 => Some(Self::OneOne),
@@ -294,9 +298,11 @@ impl LibopusLadder {
             (Self::OneOne, ChannelCount::MONO) => OPUS_ONE_ONE_MONO_THRESHOLDS,
             (Self::OneOne, ChannelCount::STEREO) => OPUS_ONE_ONE_STEREO_THRESHOLDS,
             (Self::OneTwo, ChannelCount::MONO | ChannelCount::STEREO) => OPUS_ONE_TWO_THRESHOLDS,
+
             (Self::OneThree, ChannelCount::MONO | ChannelCount::STEREO) => {
                 OPUS_ONE_THREE_THRESHOLDS
             }
+
             _ => return None,
         };
         let cutoff = thresholds
@@ -340,6 +346,7 @@ impl Encoder {
         if average_bitrate == 0 {
             return None;
         }
+
         if let Some(coder) = Lavf::named_by(tool).and_then(FfmpegAacCoder::muxed_by) {
             return Some(Self::FfmpegAac {
                 coder,
@@ -396,9 +403,11 @@ impl Encoder {
                 f64::from(average_bitrate) / f64::from(channels.get()),
                 rate_hz,
             ),
+
             Self::Libvorbis { nominal_bitrate } => {
                 libvorbis_stereo_lowpass_hz(nominal_bitrate, rate, channels)?
             }
+
             Self::Libopus {
                 ladder,
                 average_bitrate,

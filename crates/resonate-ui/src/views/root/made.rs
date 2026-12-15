@@ -174,10 +174,13 @@ impl RootView {
             if !relocated.is_empty() {
                 this.send(Command::Relocate(relocated), cx);
             }
+
             this.follow_what_arrives(streamed, cx);
+
             if let Some(Arrival { track, zone }) = arrived {
                 this.play_what_was_downloaded(track, zone, cx);
             }
+
             this.read_the_shares(cx);
             this.take_the_results_waited_for(window, cx);
             cx.notify();
@@ -280,6 +283,7 @@ impl RootView {
         cx.observe(&server, |_, _, cx| cx.notify()).detach();
         cx.observe_global::<ResonateApp>(|this, cx| {
             this.server.update(cx, |server, cx| server.refresh(cx));
+
             if this.pane == Pane::Server && !this.server.read(cx).is_open() {
                 this.set_pane(Pane::default(), cx);
             }
@@ -309,6 +313,7 @@ impl RootView {
             if let Some(notice) = notice {
                 toast::tell(notice, cx);
             }
+
             if untold {
                 this.tell_the_engine(cx);
             }
@@ -488,6 +493,7 @@ impl RootView {
 
     pub(crate) fn keep_what_the_window_leaves(&mut self, cx: &mut App) {
         self.keep_the_volume_as_the_window_leaves(cx);
+
         if let Some(size) = self.window_size_to_keep(cx) {
             self.settings_written
                 .change(SettingChange::Store(Setting::WindowSize(size)));

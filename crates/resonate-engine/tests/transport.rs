@@ -190,6 +190,7 @@ fn chunk(into: &mut Vec<u8>, id: &[u8; 4], payload: &[u8]) {
     into.extend_from_slice(id);
     into.extend_from_slice(&(payload.len() as u32).to_le_bytes());
     into.extend_from_slice(payload);
+
     if payload.len() % 2 == 1 {
         into.push(0);
     }
@@ -373,6 +374,7 @@ impl Surveyor for Surveyed {
         if breaks {
             panic!("the fake surveyor breaks as it was told to");
         }
+
         if let Some(gate) = gate {
             let _ = gate.recv();
         }
@@ -400,14 +402,17 @@ impl Opener for FakeSink {
             if graph.away {
                 return Err(SinkError::Disconnected);
             }
+
             if graph.unanswering {
                 return Err(SinkError::OpenUnanswered);
             }
+
             if graph.gone_at_open {
                 return Err(request
                     .target
                     .map_or(SinkError::NoSink, |node| SinkError::SinkGone { node }));
             }
+
             graph.opens += 1;
 
             let played = graph.played.len();
@@ -439,12 +444,15 @@ impl Opener for FakeSink {
 
                 match command {
                     StreamCommand::SetActive(active) => graph.active = active,
+
                     StreamCommand::Drain => {
                         graph.drains += 1;
+
                         if answers_drain && let Some(events) = graph.events.as_ref() {
                             let _ = events.try_send(StreamEvent::Drained);
                         }
                     }
+
                     StreamCommand::Close => {
                         graph.closes += 1;
                         graph.active = false;
@@ -485,6 +493,7 @@ fn reshaper(graph: Arc<Mutex<Graph>>, settles: bool) -> Reshaper {
                 because: Unreshapable::NoStream,
             };
         }
+
         if request.target != open.target {
             return Reshaped::Refused {
                 source,
@@ -612,6 +621,7 @@ fn dsf_tone_short_by(dop_frames: usize) -> Vec<u8> {
             let within = n % 8;
 
             byte |= u8::from(high) << within;
+
             if within == 7 {
                 plane.push(byte);
                 byte = 0;
@@ -804,6 +814,7 @@ impl MediaProvider for Gated {
         while !self.open.load(Ordering::Acquire) && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(1));
         }
+
         if location.locator().as_key() == Some("refused") {
             return Err(CodecError::LocatorNotUsable {
                 location: location.clone(),
@@ -1007,6 +1018,7 @@ impl std::io::Read for Broken {
         if self.broken.load(Ordering::Acquire) || self.reads_allowed == 0 {
             return Err(std::io::ErrorKind::InvalidData.into());
         }
+
         self.reads_allowed -= 1;
 
         let read = into.len().min(self.bytes.len() - self.at);
@@ -1127,8 +1139,10 @@ fn wait_for(player: &Player, mut ready: impl FnMut(&Player) -> bool, what: &str)
         if ready(player) {
             return;
         }
+
         thread::sleep(Duration::from_millis(1));
     }
+
     panic!("timed out waiting for {what}; {}", transport(player));
 }
 
@@ -1241,8 +1255,10 @@ fn play_paced_within(
         if settled {
             return;
         }
+
         thread::sleep(pause);
     }
+
     panic!(
         "timed out waiting for {what}; {}, {}",
         transport(player),
@@ -2687,19 +2703,24 @@ impl Clocked {
                 .collect();
 
             late.sort_by_key(|(lateness, _)| *lateness);
+
             for (lateness, device) in late {
                 let called = due.after(lateness);
 
                 while Moment::now() < called {
                     thread::sleep(Duration::from_micros(100));
                 }
+
                 device.pull(due);
             }
+
             self.ticks += 1;
+
             if done() {
                 return;
             }
         }
+
         panic!("timed out waiting for {what}");
     }
 }
@@ -2853,6 +2874,7 @@ fn nudged_towards(frames_ahead: i64) -> Result<(i64, bool)> {
         if !measured.ran_dry {
             break;
         }
+
         measured = nudged_once(&first, &device, &mut clocked, frames_ahead)?;
     }
 
@@ -4457,6 +4479,7 @@ fn a_skip_while_the_graph_is_away_waits_for_it_rather_than_failing_every_row() -
         held.away = true;
         held.source = None;
     }
+
     wait_for(
         &player,
         |player| player.state().playback == PlaybackState::Buffering,
@@ -4588,6 +4611,7 @@ fn a_device_unplugged_between_the_survey_and_the_open_leaves_the_row_waiting_for
         unplugged.sinks.clear();
         unplugged.gone_at_open = true;
     }
+
     player.send(Command::Load {
         items: vec![track(&first, 1)],
         start_at: 0,
@@ -6006,6 +6030,7 @@ fn a_row_that_found_no_device_to_start_on_is_announced_once_it_plays() -> Result
 
         assert!(removed.is_some_and(|sent| sent.is_ok()));
     }
+
     wait_for(
         &player,
         |player| player.sinks().is_empty(),
@@ -7372,13 +7397,16 @@ fn a_row_heard_on_without_a_gap_is_announced_as_the_graph_reaches_it_not_as_it_i
                     Event::TrackFinished(id) if id.get() == 1 => {
                         finished_at = Some(graph.played.len());
                     }
+
                     Event::TrackStarted(id) if id.get() == 2 => {
                         started_at = Some(graph.played.len());
                     }
+
                     Event::Failed { error, .. } => panic!("playback failed: {error}"),
                     _ => {}
                 }
             }
+
             if graph.played.len() < boundary && plays(player, 2) {
                 published_early = Some(graph.played.len());
             }
@@ -7454,14 +7482,17 @@ fn a_row_failing_just_after_a_gapless_handover_lets_the_leaving_tail_play_out_wh
             if graph.played.len() >= breaks_at {
                 broken.store(true, Ordering::Release);
             }
+
             for event in player.events().try_iter() {
                 match event {
                     Event::TrackFinished(id) if id.get() == 1 => {
                         finished_at = Some(graph.played.len());
                     }
+
                     Event::Failed { track, .. } if track.get() == 2 => {
                         failed_at = Some(graph.played.len());
                     }
+
                     _ => {}
                 }
             }
@@ -7713,12 +7744,15 @@ fn a_run_of_rows_each_shorter_than_the_ring_plays_on_without_a_gap_each_announce
 
             thread::sleep(SHORTEST_PAUSE_BETWEEN_PULLS);
         }
+
         for (row, boundary) in boundaries.iter().enumerate() {
             let entering = row as u64 + 2;
+
             if played < *boundary && plays(&player, entering) {
                 published_early.push((entering, played));
             }
         }
+
         if played >= heard.len() && started.last().is_some_and(|(id, _)| *id == SHORT_ROWS + 1) {
             break;
         }
@@ -8248,6 +8282,7 @@ fn the_leaving_tail_the_chain_holds_at_a_turn_prepared_after(
 
         player.request(command)?.wait_for(PATIENCE)?;
     }
+
     play_until(
         &player,
         &graph,
@@ -8582,6 +8617,7 @@ fn a_queue_that_runs_out_says_so_however_many_events_went_undrained_before_it() 
                 _ => {}
             }
         }
+
         thread::sleep(Duration::from_millis(10));
     }
 
@@ -8769,6 +8805,7 @@ fn a_rebind_mid_track_never_publishes_a_position_behind_one_already_published() 
             if now < furthest {
                 behind.push((furthest, now));
             }
+
             furthest = furthest.max(now);
             now >= Frames(u64::from(RATE) * 2)
         },
@@ -8877,6 +8914,7 @@ fn lit_as_its_words_are_heard(speed: PlaybackSpeed) -> Result<()> {
         if lyrics.voices_in_play(heard)[0].is_some() {
             break played;
         }
+
         thread::sleep(pause);
     };
     let heard_through = played.saturating_sub(DEVICE_LATENCY);
@@ -10434,6 +10472,7 @@ fn a_boost_its_full_scale_peak_caps_at_unity_reaches_the_graph_byte_for_byte() -
                 if let Some(output) = player.state().output {
                     mode = Some(output.mode);
                 }
+
                 if let Some(digest) = player.digest() {
                     applied = Some(digest.replay_gain);
                 }
@@ -10604,6 +10643,7 @@ fn dop_rows_play_on_through_one_stream_with_no_drain_no_gap_and_the_marker_unbro
             "word {index} (frame {frame}, the boundary at {frames}) broke the marker sequence"
         );
     }
+
     for (index, (left, entered)) in leaving.iter().zip(entering).enumerate() {
         assert_eq!(
             [left[0], left[1]],
@@ -11561,6 +11601,7 @@ fn a_volume_scrolled_up_fast_from_zero_is_never_heard_louder_than_where_it_lands
     for volume in scrolled {
         player.send(Command::SetVolume(volume))?;
     }
+
     player
         .request(Command::SetVolume(landed))?
         .wait_for(PATIENCE)?;
@@ -11674,6 +11715,7 @@ fn equaliser_changes_asked_for_faster_than_the_graph_reaches_them_end_on_the_las
     );
 
     player.events().try_iter().for_each(drop);
+
     for decibels in [-6.0, -12.0, -9.0, -3.0] {
         player
             .request(Command::SetEqualisation(preamped(decibels)))?
@@ -11771,10 +11813,12 @@ fn play_waiting_on_the_engine(
             .filter(|event| changed(event))
             .count();
         changes += player.events().try_iter().filter(changed).count();
+
         if done(frames, changes) {
             return frames;
         }
     }
+
     panic!(
         "timed out waiting for {what}; {}, {}",
         transport(player),
@@ -12244,6 +12288,7 @@ fn the_bytes_the_graph_is_handed_carry_the_correction() -> Result<()> {
                 .request(Command::SetEqualisation(equaliser))?
                 .wait_for(PATIENCE)?;
         }
+
         player.send(Command::Load {
             items: vec![track(&path, 1)],
             start_at: 0,
@@ -12618,6 +12663,7 @@ fn a_chain_reshaped_mid_song_behind_a_new_true_peak_guard_is_heard_at_the_frame_
             start.after_frames((pulled * PULLED) as f64, SampleRate::HZ_44100),
         );
     }
+
     wait_for(
         &player,
         |player| player.heard_at().is_some(),
@@ -14752,6 +14798,7 @@ fn a_device_echoing_a_fast_drag_rounded_to_its_own_steps_leaves_the_slider_and_t
     for volume in &dragged {
         answered(&player, Command::SetVolume(*volume))?;
     }
+
     answered(&player, Command::SetVolume(Volume::MUTE))?;
     change_the_graph(&graph, SinkChange::Turned(SinkId::new(1)), |sinks| {
         sinks[0] = turning_its_own_volume(rounded_to_a_step(dragged[0]));
@@ -15400,6 +15447,7 @@ fn pull_to(graph: &Arc<Mutex<Graph>>, stride: usize, frame: usize, what: &str) {
 
         thread::sleep(pause);
     }
+
     panic!("timed out pulling {what}; {}", pulls(&graph.lock()));
 }
 
@@ -15413,12 +15461,14 @@ fn pull_until_reopened(graph: &Arc<Mutex<Graph>>, stride: usize, opens: usize) -
             if let Some(opened) = held.opened_after.get(opens) {
                 return opened / stride;
             }
+
             held.pull(BLOCK_FRAMES * stride);
             held.pause_after_pulling(BLOCK_FRAMES * stride, AUDITIONS_PULLED_TIMES_REAL_TIME)
         };
 
         thread::sleep(pause);
     }
+
     panic!(
         "timed out waiting for the audition's stream to open; {}",
         pulls(&graph.lock())
@@ -15432,8 +15482,10 @@ fn wait_for_the_ring_to_hold(player: &Player, graph: &Arc<Mutex<Graph>>, frames:
         if graph.lock().frames_ready() >= frames {
             return;
         }
+
         thread::sleep(SHORTEST_PAUSE_BETWEEN_PULLS);
     }
+
     panic!(
         "timed out waiting for the engine to write {frames} frames ahead of the graph; {}",
         transport(player)
@@ -15849,6 +15901,7 @@ fn band_power_db(samples: &[f32], frames: Range<usize>, hertz: Range<f64>) -> f6
                 f64::from(samples[(from + n) * 2]) * hann
             })
             .collect();
+
         for bin in bin_of(hertz.start)..bin_of(hertz.end) {
             let step = std::f64::consts::TAU * bin as f64 / WINDOW_FRAMES as f64;
             let (re, im) = left

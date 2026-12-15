@@ -112,12 +112,15 @@ impl RootView {
     pub(crate) fn follow(&mut self, followed: Followed, cx: &mut Context<Self>) {
         match followed {
             Followed::Bindings(bindings) => self.follow_the_bindings_read_again(bindings, cx),
+
             Followed::Tidal(signed_in) => {
                 self.follow_the_tidal_sign_in_made_elsewhere(signed_in, cx)
             }
+
             Followed::Spotify(signed_in) => {
                 self.follow_the_spotify_sign_in_made_elsewhere(signed_in, cx)
             }
+
             Followed::Learnt(learnt) => self.follow_what_was_learnt_elsewhere(learnt, cx),
             Followed::PartyOffered(link) => self.offer_a_party(link, cx),
             Followed::ListOffered(offered) => self.offer_a_shared_list(offered, cx),
@@ -418,6 +421,7 @@ impl RootView {
                     _ => places.push((place, vec![group])),
                 }
             }
+
             if places.is_empty() {
                 column = column.child(kit::empty(
                     Icon::Search,
@@ -425,6 +429,7 @@ impl RootView {
                     Some(words::settings_pane::nothing_found_more()),
                 ));
             }
+
             for ((category, page), groups) in places {
                 let mut place = div().flex().flex_col().gap_3().child(
                     div()
@@ -435,6 +440,7 @@ impl RootView {
                 for group in groups {
                     place = place.child(self.group(group, standing, cx));
                 }
+
                 column = column.child(place);
             }
         } else {
@@ -444,6 +450,7 @@ impl RootView {
                         column = column.child(self.group(group, standing, cx));
                     }
                 }
+
                 None => {
                     for drawn in category.drawn() {
                         column = column.child(match drawn {
@@ -451,6 +458,7 @@ impl RootView {
                             Drawn::Pages(pages) => self.pages(&pages, cx),
                         });
                     }
+
                     if category.groups().any(can_be_put_back) {
                         column = column.child(self.reset(category, cx));
                     }
@@ -553,10 +561,12 @@ impl RootView {
 
     pub(crate) fn open_the_settings_page(&mut self, page: Page, cx: &mut Context<Self>) {
         self.stop_listening_for_a_key(cx);
+
         if page == Page::Storage {
             self.library
                 .update(cx, |library, cx| library.read_the_largest_files(cx));
         }
+
         self.show_settings(page.category(), cx);
         self.settings_pane
             .update(cx, |pane, _| pane.shown.page = Some(page));
@@ -570,6 +580,7 @@ impl RootView {
 
     pub(crate) fn leave_the_settings_page(&mut self, cx: &mut Context<Self>) -> bool {
         self.stop_listening_for_a_key(cx);
+
         if self
             .settings_pane
             .update(cx, |pane, _| pane.shown.page.take())
@@ -577,6 +588,7 @@ impl RootView {
         {
             return false;
         }
+
         self.settings_pane
             .read(cx)
             .shown
@@ -600,6 +612,7 @@ impl RootView {
             .update(cx, |finding, cx| finding.clear(cx));
         match page {
             Some(page) => self.open_the_settings_page(page, cx),
+
             None => {
                 self.show_settings(category, cx);
                 self.settings_pane
@@ -619,6 +632,7 @@ impl RootView {
         {
             self.open_the_place(first.category(), first.page(), cx);
         }
+
         self.leave_filter(window, cx);
     }
 
@@ -790,6 +804,7 @@ impl RootView {
         for command in puts_back(group) {
             self.send(command, cx);
         }
+
         for switch in group.switches() {
             self.put_the_switch_back(switch, cx);
         }
@@ -829,6 +844,7 @@ impl RootView {
             Group::Discord => self.put_discord_back(cx),
             Group::SyncConnection => self.put_the_connection_back(cx),
             Group::SyncedSongs => self.follow_songs(resonate_core::SyncedSongs::default(), cx),
+
             Group::SyncControl => {
                 self.trust_other_devices(resonate_core::RemoteTrust::default(), cx);
                 self.let_other_devices_delete(
@@ -836,21 +852,26 @@ impl RootView {
                     cx,
                 );
             }
+
             Group::DiscordShows => self.put_discord_shows_back(cx),
             Group::SharedCatalog => self.name_the_offer(String::new(), cx),
             Group::Measurers => self.wear_the_measurers(Measurers::default(), cx),
+
             Group::Recognition => {
                 self.clear_acoustid_key(cx);
                 self.clear_audd_token(cx);
             }
+
             Group::Submitting => self.clear_listenbrainz_token(cx),
             Group::Lastfm => self.forget_the_lastfm_account(cx),
+
             Group::Listening => {
                 self.listen.update(cx, |listen, cx| {
                     listen.choose(Listening::Desktop, cx);
                     listen.listen_for(CLIP_BY_DEFAULT, cx);
                 });
             }
+
             Group::Inbox => self
                 .library
                 .update(cx, |library, cx| library.set_inbox(None, cx)),
@@ -862,20 +883,24 @@ impl RootView {
             Group::Spotify => self.forget_the_spotify_account(cx),
             Group::YoutubeMusic => self.forget_youtube_music(cx),
             Group::RoomCorrection => self.correct_the_room(None, cx),
+
             Group::Speakers => {
                 self.set_the_speaker_angle(SpeakerAngle::STANDARD, cx);
                 self.set_the_speaker_elevation(SpeakerElevation::LEVEL, cx);
                 self.set_the_head_yaw(HeadYaw::AHEAD, cx);
             }
+
             Group::Organising => self.set_organise_as(DEFAULT_LAYOUT.to_owned(), cx),
             Group::Recompressing => self.recompress_to(defaults::RECOMPRESS_TO, cx),
             Group::WindowButtons => self.show_window_buttons(defaults::WINDOW_BUTTONS, cx),
             Group::Motion => self.reduce_motion(defaults::REDUCED_MOTION, cx),
             Group::Scrollbars => self.draw_scrollbars(defaults::SCROLLBARS, cx),
+
             Group::Language => {
                 self.speak(defaults::LANGUAGE, cx);
                 self.settle_the_region(defaults::REGION, cx);
             }
+
             Group::LiveSpectrum => self.read_the_spectrum(defaults::SPECTRAL, cx),
             Group::Tabs => self.show_tabs(defaults::TABS, cx),
             Group::KeyBindings => self.put_every_key_back(cx),
@@ -885,6 +910,7 @@ impl RootView {
         for key in group.keys() {
             self.forget(*key, cx);
         }
+
         cx.notify();
     }
 

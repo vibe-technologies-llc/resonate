@@ -457,6 +457,7 @@ pub(crate) fn button_when(
             let drawn = icons::icon(icon, theme::row_control_icon(), ink);
             button.child(match (tone, press) {
                 (Tone::Primary | Tone::Destructive, _) | (_, Press::Greyed) => drawn,
+
                 (Tone::Ghost | Tone::Outlined, Press::Takes) => {
                     icons::lit_on_hover(drawn, BUTTON_GROUP)
                 }
@@ -1114,6 +1115,7 @@ impl ParentElement for Rows {
             if self.held > 0 {
                 self.card.extend([row_rule().into_any_element()]);
             }
+
             self.card.extend([cell().child(element).into_any_element()]);
             self.held += 1;
         }
@@ -1739,6 +1741,7 @@ pub(crate) fn ledger(across: usize, cells: Vec<AnyElement>) -> Div {
                     .children(cells.next()),
             );
         }
+
         ledger = ledger.child(line);
         below_the_first = true;
     }
@@ -1965,6 +1968,7 @@ pub(crate) fn measures_the_grid(grid: Rc<GridWidth>) -> impl IntoElement {
             let narrower = Some(across - bounds.size.width);
 
             grid.seen_in(across);
+
             if grid.narrower_than_the_window.get() != narrower {
                 grid.narrower_than_the_window.set(narrower);
                 settling::layout_measuring();
@@ -2045,11 +2049,13 @@ pub(crate) fn brought_into_view_within(
 
                 down.set_offset(point(offset.x, offset.y + moved));
             }
+
             if let Some((across, moved)) = slid {
                 let offset = across.offset();
 
                 across.set_offset(point(offset.x + moved, offset.y));
             }
+
             if lowered.is_some() || slid.is_some() {
                 window.refresh();
             }

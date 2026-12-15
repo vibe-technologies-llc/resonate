@@ -88,6 +88,7 @@ impl Pane {
         let began = Instant::now();
         loop {
             self.driven.settle();
+
             if self.written.lock().contains(last) {
                 return;
             }
@@ -107,6 +108,7 @@ impl Pane {
 
     fn not_drawn(&mut self, selector: &'static str) {
         self.driven.scroll("settings", -SCROLLED_PAST);
+
         for _ in 0..SCROLLS_AT_MOST {
             assert!(
                 self.driven.cx.debug_bounds(selector).is_none(),
@@ -211,8 +213,10 @@ pub(super) fn reach(driven: &mut Driven, selector: &'static str) {
         if reached {
             return;
         }
+
         driven.scroll("settings", SCROLL_STEP);
     }
+
     panic!("{selector} could not be scrolled to");
 }
 
@@ -610,6 +614,7 @@ fn the_window_page_writes_the_button_switch(cx: &mut TestAppContext) {
     let mut pane = Pane::open(cx);
 
     pane.category(Category::Window);
+
     if !Group::WindowButtons.is_offered() {
         pane.not_drawn("show-the-minimise-button-track");
         return;
@@ -645,9 +650,11 @@ fn a_group_moved_off_its_default_offers_to_be_put_back_and_writes_the_default_wh
     let mut pane = Pane::open(cx);
 
     pane.category(Category::Online);
+
     if !pane.app(|app| app.online.enabled) {
         pane.pressing("reference-lookups-track", 1);
     }
+
     pane.pressing("reference-lookups-track", 1);
 
     let written = pane.pressing(leaked(format!("revert-{}", Group::Lookups.title())), 1);
@@ -663,9 +670,11 @@ fn resetting_a_category_puts_each_of_its_groups_back(cx: &mut TestAppContext) {
     let mut pane = Pane::open(cx);
 
     pane.category(Category::Online);
+
     if !pane.app(|app| app.online.enabled) {
         pane.pressing("reference-lookups-track", 1);
     }
+
     pane.pressing("reference-lookups-track", 1);
 
     let written = pane.pressing("reset-the-category", 1);

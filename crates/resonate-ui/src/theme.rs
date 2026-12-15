@@ -1600,6 +1600,7 @@ mod tests {
                     "{theme}: text on {pane:06x} reads at {read:.1}"
                 );
             }
+
             for lifted in [flavour.raised, flavour.hover] {
                 let read = contrast(flavour.text, lifted);
 
@@ -1617,6 +1618,7 @@ mod tests {
                     "{theme}: muted text on {under:06x} reads at {read:.2}"
                 );
             }
+
             for pane in [flavour.background, flavour.surface] {
                 let read = contrast(flavour.faint, pane);
 
@@ -1735,6 +1737,7 @@ mod tests {
     fn no_theme_gives_two_accents_the_same_colour() {
         for theme in Theme::ALL {
             let accents = &flavour(theme).accents;
+
             for accent in Accent::ALL {
                 let sharing = Accent::ALL
                     .into_iter()
@@ -1843,6 +1846,7 @@ mod tests {
             let inks = Inks::legible_over(&grounds);
 
             assert_eq!(Inks::legible_over(&[veil]), Inks::of_the_theme());
+
             for ink in [inks.loud, inks.quiet, inks.faint] {
                 assert!(
                     least(ink) >= LEGIBLE_AT_LEAST.min(best),
@@ -1907,6 +1911,7 @@ mod tests {
             let knob = reads_better_on(flavour.outline, flavour.pitch, flavour.paper);
 
             let read = contrast(knob, flavour.outline);
+
             if read < RING_STANDS_APART {
                 failures.push(format!(
                     "{theme}: the off knob reads at {read:.2} on its track"
@@ -1923,8 +1928,10 @@ mod tests {
 
         for theme in Theme::ALL {
             let flavour = flavour(theme);
+
             for (name, pane) in resting_panes_of(flavour) {
                 let read = contrast(flavour.outline, pane);
+
                 if read < STANDS_APART {
                     failures.push(format!("{theme}: outline on {name} reads at {read:.2}"));
                 }
@@ -1951,12 +1958,14 @@ mod tests {
                         "{theme}: the soft edge on {name} reads at {read:.2}"
                     ));
                 }
+
                 if !strong && read >= STANDS_APART {
                     failures.push(format!(
                         "{theme}: the soft edge on {name} glows at {read:.2}"
                     ));
                 }
             }
+
             if contrast(soft, flavour.raised) <= 1.0 {
                 failures.push(format!("{theme}: the soft edge is lost on what floats"));
             }
@@ -1978,11 +1987,13 @@ mod tests {
             if pressed == flavour.hover {
                 failures.push(format!("{theme}: a press looks as the hover does"));
             }
+
             if read < READS_AS_BODY {
                 failures.push(format!(
                     "{theme}: text on a pressed ground reads at {read:.2}"
                 ));
             }
+
             if pressed == flavour.raised {
                 failures.push(format!("{theme}: a press looks as a resting button does"));
             }
@@ -2003,6 +2014,7 @@ mod tests {
 
             for (name, pane) in panes_of(flavour) {
                 let read = contrast(ring, pane);
+
                 if read < STANDS_APART {
                     failures.push(format!(
                         "{theme}/{named}: the focus ring on {name} reads at {read:.2}"
@@ -2020,9 +2032,11 @@ mod tests {
 
         for theme in Theme::ALL {
             let flavour = flavour(theme);
+
             for (hue, colour) in colours_of(flavour) {
                 for (name, pane) in panes_of(flavour) {
                     let read = contrast(colour, pane);
+
                     if read < READS_AS_BODY {
                         failures.push(format!("{theme}: {hue} text on {name} reads at {read:.2}"));
                     }
@@ -2039,10 +2053,12 @@ mod tests {
 
         for theme in Theme::ALL {
             let flavour = flavour(theme);
+
             for (hue, colour) in colours_of(flavour) {
                 for (name, pane) in resting_panes_of(flavour) {
                     let washed = mixed(colour, WASH_ALPHA, pane);
                     let read = contrast(colour, washed);
+
                     if read < READS_AS_BODY {
                         failures.push(format!(
                             "{theme}: {hue} text on its wash over {name} reads at {read:.2}"
@@ -2061,9 +2077,11 @@ mod tests {
 
         for theme in Theme::ALL {
             let flavour = flavour(theme);
+
             for (name, pane) in resting_panes_of(flavour) {
                 for (ink, colour) in [("muted", flavour.muted), ("faint", flavour.faint)] {
                     let read = contrast(colour, pane);
+
                     if read < READS_AS_BODY {
                         failures.push(format!("{theme}: {ink} on {name} reads at {read:.2}"));
                     }
@@ -2087,6 +2105,7 @@ mod tests {
             for (name, pane) in resting_panes_of(flavour) {
                 let selected = mixed(accent, SELECTION_ALPHA, pane);
                 let read = contrast(flavour.text, selected);
+
                 if read < READS_AS_BODY {
                     failures.push(format!(
                         "{theme}/{named}: text on the selection over {name} reads at {read:.2}"
@@ -2136,38 +2155,45 @@ mod tests {
                 ("faint", flavour.faint),
             ] {
                 let read = contrast(colour, pane);
+
                 if read < SEVEN_TO_ONE {
                     failures.push(format!("{ink} on {name} reads at {read:.2}"));
                 }
             }
+
             for (hue, colour) in colours_of(flavour) {
                 let read = contrast(colour, pane);
 
                 if read < SEVEN_TO_ONE {
                     failures.push(format!("{hue} on {name} reads at {read:.2}"));
                 }
+
                 if name == "hover" {
                     continue;
                 }
 
                 let washed = mixed(colour, WASH_ALPHA, pane);
                 let read = contrast(colour, washed);
+
                 if read < SEVEN_TO_ONE {
                     failures.push(format!("{hue} on its wash over {name} reads at {read:.2}"));
                 }
             }
+
             for (edge, colour) in [("border", flavour.border), ("outline", flavour.outline)] {
                 if name == "hover" {
                     continue;
                 }
 
                 let read = contrast(colour, pane);
+
                 if read < FOUR_AND_A_HALF {
                     failures.push(format!("{edge} on {name} reads at {read:.2}"));
                 }
             }
 
             let ring = contrast(ring_of(flavour, flavour.accent(None)), pane);
+
             if ring < SEVEN_TO_ONE {
                 failures.push(format!("the focus ring on {name} reads at {ring:.2}"));
             }
@@ -2348,8 +2374,10 @@ mod tests {
 
         for line in source.lines() {
             let line = line.trim();
+
             for call in HEIGHT_CALLS {
                 let mut rest = line;
+
                 while let Some(at) = rest.find(call) {
                     let after = &rest[at + call.len()..];
                     let digits: String = after
@@ -2364,6 +2392,7 @@ mod tests {
                     if drawn && !hairline {
                         found.push(format!("{call}{digits}))"));
                     }
+
                     rest = after;
                 }
             }
@@ -2410,6 +2439,7 @@ mod tests {
             unlisted.is_empty(),
             "a pixel height that does not grow with the text size: {unlisted:?}"
         );
+
         for (file, literal) in FIXED_BY_DESIGN {
             assert!(
                 used.iter()

@@ -41,18 +41,22 @@ impl RootView {
         let landed = chosen.gathered_by(to, held);
 
         self.shift_chosen(shift, &chosen, to, cx);
+
         match (chosen.single(), landed) {
             (Some(rows), _) if rows == reach.rows() => {
                 self.set_reach(Some(reach.stepped(step)), cx);
             }
+
             (Some(_), Some(landed)) => {
                 self.set_reach(
                     Some(Reach::spanning(shift, landed.first(), landed.last())),
                     cx,
                 );
             }
+
             _ => {}
         }
+
         self.typed_ahead
             .update(cx, |typed, _| typed.forget_the_jump());
         self.show_row(shift, to, cx);
@@ -96,6 +100,7 @@ impl RootView {
     ) {
         match shift {
             Shift::Queue => self.send_by_position(Command::JumpTo(row), cx),
+
             Shift::Playlist(playlist) => {
                 let library = self.library.read(cx);
                 let narrowed = library.narrowing().is_some();
@@ -103,6 +108,7 @@ impl RootView {
 
                 self.play_playlist(playlist, &entries, row, !narrowed, cx);
             }
+
             Shift::Listing(Listed::Tracks) => {
                 if let Some(found) = self.library.read(cx).found_at(row) {
                     let zone = self.zone_acted_on(cx);
@@ -118,6 +124,7 @@ impl RootView {
 
                 self.play_the_listing_from(&played, start, window, cx);
             }
+
             Shift::Listing(Listed::Albums) => {
                 let Some(album) = self.library.read(cx).albums().get(row).map(|held| held.id)
                 else {
@@ -126,6 +133,7 @@ impl RootView {
 
                 self.opened(Selection::Album(album), cx);
             }
+
             Shift::Listing(Listed::Artists) => {
                 let Some(artist) = self.library.read(cx).artists().get(row).map(|held| held.id)
                 else {
@@ -134,6 +142,7 @@ impl RootView {
 
                 self.opened(Selection::Artist(artist), cx);
             }
+
             Shift::Listing(Listed::Playlists) => {
                 let Some(playlist) = self
                     .library
@@ -147,11 +156,13 @@ impl RootView {
 
                 self.show_playlist(Some(playlist), cx);
             }
+
             Shift::Listing(Listed::Favourites) => {
                 let tracks = self.library.read(cx).favourite_tracks();
 
                 self.play(&tracks, row, cx);
             }
+
             Shift::Listing(Listed::FavouriteArtists) => {
                 let Some(artist) = self
                     .library
@@ -165,6 +176,7 @@ impl RootView {
 
                 self.opened(Selection::Artist(artist), cx);
             }
+
             Shift::Listing(Listed::FavouriteAlbums) => {
                 let Some(album) = self
                     .library
@@ -178,8 +190,10 @@ impl RootView {
 
                 self.opened(Selection::Album(album), cx);
             }
+
             Shift::Listing(Listed::Missing) => self.open_what_is_missing_at(row, cx),
             Shift::Listing(Listed::Top) => self.press_at_the_top(row, window, cx),
+
             Shift::Listing(Listed::Suggested) => {
                 let Some(tracks) = self
                     .suggestions
@@ -192,6 +206,7 @@ impl RootView {
 
                 self.play(&tracks, row, cx);
             }
+
             Shift::Listing(Listed::Offered) => {
                 let Some(query) = self.offered_in_shelf_order(cx).into_iter().nth(row) else {
                     return;
@@ -199,6 +214,7 @@ impl RootView {
 
                 self.open_offered(query, cx);
             }
+
             Shift::Listing(Listed::Heard) => self.open_what_was_heard_at(row, cx),
         }
     }
@@ -222,6 +238,7 @@ impl RootView {
                     cx,
                 );
             }
+
             Shift::Listing(Listed::Artists | Listed::FavouriteArtists) => {
                 let artists = self.artists_chosen(shift, chosen, cx);
 
@@ -233,11 +250,13 @@ impl RootView {
                     cx,
                 );
             }
+
             Shift::Listing(Listed::Playlists) => {
                 let playlists = self.library.read(cx).playlists_at(chosen.rows());
 
                 self.queue_the_playlists(playlists, Placement::Queued, true, cx);
             }
+
             _ => {
                 let tracks = self.tracks_chosen(shift, chosen, cx);
 
@@ -260,9 +279,11 @@ impl RootView {
             .update(cx, |typed, _| typed.forget_the_jump());
 
         self.send_by_position(Command::RemoveAll(runs), cx);
+
         if let Some(kept) = kept {
             toast::tell(took_out(kept), cx);
         }
+
         cx.notify();
     }
 
@@ -274,6 +295,7 @@ impl RootView {
 
         match shift {
             Shift::Queue => self.drop_queue_runs(chosen.runs().to_vec(), cx),
+
             Shift::Playlist(playlist) => {
                 let held = self.library.read(cx).entries().len();
                 let runs = chosen.runs().to_vec();
@@ -288,6 +310,7 @@ impl RootView {
                 });
                 cx.notify();
             }
+
             Shift::Listing(_) => {}
         }
     }
@@ -298,6 +321,7 @@ impl RootView {
                 self.drop_queue_runs(vec![rows], cx);
                 return;
             }
+
             Shift::Playlist(playlist) => {
                 let held = self.library.read(cx).entries().len();
 
@@ -308,6 +332,7 @@ impl RootView {
                 });
                 held
             }
+
             Shift::Listing(_) => return,
         };
 
@@ -342,6 +367,7 @@ impl RootView {
                 Ok(listing) => this.act_on_the_zone(zone, cx, |this, cx| {
                     then(this, drawn.ordered(listing.into()), window, cx);
                 }),
+
                 Err(error) => {
                     tracing::error!(%error, "the whole listing could not be read");
                     toast::tell(
@@ -377,6 +403,7 @@ impl RootView {
                         then(this, tracks.into(), window, cx)
                     });
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "the whole library could not be read");
                     toast::tell(
@@ -412,10 +439,12 @@ impl RootView {
             });
             return;
         }
+
         if self.library.read(cx).is_the_whole_listing(held) {
             self.play(held, start, cx);
             return;
         }
+
         self.play_from_the_listing_read_whole(pressed, start, window, cx);
     }
 
@@ -464,6 +493,7 @@ impl RootView {
                 Ok(rows) => {
                     this.act_on_the_zone(zone, cx, |this, cx| then(this, rows.into(), window, cx))
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "a suggestion's rows could not be read");
                     toast::tell(
@@ -511,6 +541,7 @@ impl RootView {
                     true => this.play(&listing, 0, cx),
                     false => this.queue(&listed(&listing), at, cx),
                 }),
+
                 Err(error) => {
                     tracing::error!(%error, "a scoped listing could not be read");
                     toast::tell(
@@ -553,6 +584,7 @@ impl RootView {
                 Ok(listing) => {
                     this.act_on_the_zone(zone, cx, |this, cx| this.play_shuffled(&listing, cx))
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "a scoped listing could not be read");
                     toast::tell(
@@ -587,6 +619,7 @@ impl RootView {
 
                     this.hold_for_a_playlist(Held::of(cuts), window, cx);
                 }
+
                 Err(error) => {
                     tracing::error!(%error, "a scoped listing could not be read");
                     toast::tell(

@@ -133,12 +133,15 @@ impl Folder {
         bytes.extend_from_slice(&16_u16.to_le_bytes());
         bytes.extend_from_slice(b"data");
         bytes.extend_from_slice(&(frames * block).to_le_bytes());
+
         for frame in 0..frames {
             let level = ((frame % 100) as i16 - 50) * 200;
+
             for _ in 0..CHANNELS {
                 bytes.extend_from_slice(&level.to_le_bytes());
             }
         }
+
         if !tags.is_empty() {
             let mut listed = b"INFO".to_vec();
 
@@ -146,13 +149,16 @@ impl Folder {
                 let mut value = text.as_bytes().to_vec();
 
                 value.push(0);
+
                 if value.len() % 2 == 1 {
                     value.push(0);
                 }
+
                 listed.extend_from_slice(*id);
                 listed.extend_from_slice(&(value.len() as u32).to_le_bytes());
                 listed.extend_from_slice(&value);
             }
+
             bytes.extend_from_slice(b"LIST");
             bytes.extend_from_slice(&(listed.len() as u32).to_le_bytes());
             bytes.extend_from_slice(&listed);
@@ -212,6 +218,7 @@ impl Drop for Driven {
         if thread::panicking() {
             return;
         }
+
         self.cx.update(|window, _| window.remove_window());
         self.cx.run_until_parked();
         self.cx.cx.update(|cx| cx.clear_globals());
@@ -507,6 +514,7 @@ impl Driven {
         let began = Instant::now();
         loop {
             self.settle();
+
             if self.read(&mut holds) {
                 return;
             }
@@ -525,6 +533,7 @@ impl Driven {
         let began = Instant::now();
         loop {
             self.settle();
+
             if self.cx.debug_bounds(selector).is_some() {
                 return;
             }
@@ -717,6 +726,7 @@ impl Driven {
                 .simulate_mouse_move(point(x, y), Some(MouseButton::Left), Modifiers::none());
             self.settle();
         }
+
         self.cx
             .simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
         self.settle();
@@ -1917,6 +1927,7 @@ mod tests {
                 crate::settings::SettingChange::Store(crate::settings::Setting::Volume(volume)) => {
                     Some(*volume)
                 }
+
                 _ => None,
             })
             .collect()
@@ -1958,6 +1969,7 @@ mod tests {
         });
 
         let deadline = Instant::now() + PATIENCE;
+
         while !recorded.lock().iter().any(|change| {
             matches!(
                 change,
@@ -2221,9 +2233,11 @@ mod tests {
                 crate::settings::SettingChange::Store(crate::settings::Setting::LastTab(tab)) => {
                     Some(Some(*tab))
                 }
+
                 crate::settings::SettingChange::Forget(resonate_core::ConfigKey::LastTab) => {
                     Some(None)
                 }
+
                 _ => None,
             })
             .collect();
@@ -3401,6 +3415,7 @@ mod tests {
                 crate::settings::SettingChange::Store(crate::settings::Setting::Speed(speed)) => {
                     Some(*speed)
                 }
+
                 _ => None,
             })
             .collect()
@@ -3519,6 +3534,7 @@ mod tests {
                 crate::settings::SettingChange::Store(crate::settings::Setting::SingAlong(on)) => {
                     Some(*on)
                 }
+
                 _ => None,
             })
             .collect()
@@ -4080,6 +4096,7 @@ mod tests {
         assert!(!driven.read(a_playlist_picked_for));
 
         let began = Instant::now();
+
         while library
             .playlist_entries(playlist, None)
             .expect("the playlist's rows")
@@ -4150,6 +4167,7 @@ mod tests {
         driven.drag(from, onto);
 
         let began = Instant::now();
+
         while library
             .playlist_entries(playlist, None)
             .expect("the playlist's rows")
@@ -4570,6 +4588,7 @@ mod tests {
                 .is_ok_and(|counted| counted == 2)
         });
         driven.until(|root, cx| !root.library.read(cx).is_busy());
+
         if filed {
             driven.until(|_, _| folder.path().join("Singer/Second.wav").is_file());
             driven.until(|root, cx| !root.library.read(cx).is_busy());
@@ -4849,6 +4868,7 @@ mod tests {
         assert_eq!(held, 1, "a reload emptied the names the queue draws from");
 
         let began = Instant::now();
+
         while titled(&mut driven).as_deref() != Some("Slow Water") {
             assert!(
                 began.elapsed() < Duration::from_secs(10),
@@ -5768,6 +5788,7 @@ mod tests {
             .unwrap_or_else(|| panic!("the menu offers no {label}"));
         match offered {
             Offered::Here(at) => driven.click(named("menu-entry", at)),
+
             Offered::Beneath(at, under) => {
                 driven.click(named("menu-entry", at));
                 driven.click(named(&format!("menu-beneath-{at}"), under));
@@ -5965,6 +5986,7 @@ mod tests {
         ] {
             assert!(labels.iter().any(|label| label == offered), "{offered}");
         }
+
         for withheld in [words::menu::share(), words::menu::go_to_album()] {
             assert!(!labels.iter().any(|label| label == withheld), "{withheld}");
         }
@@ -6216,6 +6238,7 @@ mod tests {
 
         Driven::scanned(&library, folder);
         favourite_everything(&library);
+
         for album in library
             .albums(&resonate_library::AlbumQuery::default())
             .expect("the scanned albums")
@@ -6224,6 +6247,7 @@ mod tests {
                 .favour(resonate_library::Favoured::Album(album.id), true)
                 .expect("a favourite kept");
         }
+
         for artist in library
             .artists(&resonate_library::ArtistQuery::default())
             .expect("the scanned artists")
@@ -7193,6 +7217,7 @@ mod tests {
         });
 
         driven.focus(|root| &root.typed.search);
+
         for key in [
             "down",
             "secondary-shift-down",
@@ -7411,6 +7436,7 @@ mod tests {
         caret.steady();
         driven.cx.executor().advance_clock(Duration::from_secs(2));
         driven.settle();
+
         for _ in 0..40 {
             driven.cx.executor().advance_clock(FRAME * 4);
             driven.settle();
@@ -8210,6 +8236,7 @@ mod tests {
         for held in roots {
             library.remove_root(&held).expect("the root is forgotten");
         }
+
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
                 root.library.update(cx, |model, cx| model.reload(cx))
@@ -9379,6 +9406,7 @@ mod tests {
         driven.focus_on(|root, cx| root.settings_fields.read(cx).finding.clone());
         driven.cx.simulate_input("jellyfin");
         driven.settle();
+
         for (nth, typed) in [(0, "http://music.local:8096"), (2, "sesame")] {
             driven.focus_on(move |root, cx| root.settings_fields.read(cx).jellyfin[nth].clone());
             driven.cx.simulate_input(typed);
@@ -10434,6 +10462,7 @@ mod tests {
                 settings.quality == held
             });
         }
+
         for (index, held) in [
             FilterPhase::Linear,
             FilterPhase::Intermediate,
@@ -10446,6 +10475,7 @@ mod tests {
                 settings.filter_phase == held
             });
         }
+
         for (index, held) in [Restoration::Off, Restoration::Repair, Restoration::Extend]
             .into_iter()
             .enumerate()
@@ -10454,6 +10484,7 @@ mod tests {
                 settings.restoration == held
             });
         }
+
         for (index, held) in [
             DitherKind::None,
             DitherKind::Rectangular,
@@ -10466,6 +10497,7 @@ mod tests {
                 settings.dither == held
             });
         }
+
         for (index, held) in [
             NoiseShaping::None,
             NoiseShaping::Lipshitz,
@@ -10478,6 +10510,7 @@ mod tests {
                 settings.noise_shaping == held
             });
         }
+
         for (index, held) in [
             ReplayGainMode::Off,
             ReplayGainMode::Track,
@@ -10490,11 +10523,13 @@ mod tests {
                 settings.replay_gain == held
             });
         }
+
         for (index, millibels) in [-600, -300, 0, 300, 600].into_iter().enumerate() {
             pressed_until(&mut driven, "pre-amp", index, |settings| {
                 settings.levelling.pre_amp == trim(millibels)
             });
         }
+
         for (index, millibels) in [0, -300, -600, -900].into_iter().enumerate() {
             pressed_until(&mut driven, "untagged", index, |settings| {
                 settings.levelling.untagged == trim(millibels)
@@ -10512,6 +10547,7 @@ mod tests {
 
         flipped_until(&mut driven, "true-peak", |settings| settings.true_peak);
         driven.scroll("settings", 600.0);
+
         for (index, held) in [
             Crossfeed::Off,
             Crossfeed::Light,
@@ -10534,6 +10570,7 @@ mod tests {
         let mut driven = Driven::open(cx, catalog());
 
         showing_settings_page(&mut driven, crate::views::settings::Page::RoomCorrection);
+
         for _ in 0..60 {
             let in_reach = driven
                 .cx
@@ -10545,6 +10582,7 @@ mod tests {
             if in_reach {
                 break;
             }
+
             driven.scroll("settings", 200.0);
         }
 
@@ -10562,6 +10600,7 @@ mod tests {
             if in_reach {
                 return;
             }
+
             driven.scroll("settings", 200.0);
         }
     }
@@ -10740,6 +10779,7 @@ mod tests {
         pressed_until(&mut driven, "sample-rate", 0, |settings| {
             settings.prefer_bit_perfect
         });
+
         for (index, held) in resonate_core::ChannelFold::ALL
             .into_iter()
             .enumerate()
@@ -10749,6 +10789,7 @@ mod tests {
                 settings.channel_fold == held
             });
         }
+
         if Group::GraphRate.is_offered() {
             pressed_until(&mut driven, "graph-rate", 0, |settings| {
                 settings.force_graph_rate
@@ -10757,6 +10798,7 @@ mod tests {
                 !settings.force_graph_rate
             });
         }
+
         for (index, millis) in [100, 250, 500, 1_000].into_iter().enumerate() {
             pressed_until(&mut driven, "buffer", index, |settings| {
                 settings.buffer == Duration::from_millis(millis)
@@ -10859,6 +10901,7 @@ mod tests {
                 settings.bluetooth.lead == Duration::from_millis(millis)
             });
         }
+
         for (index, seconds) in [60, 300, 900, 3_600].into_iter().enumerate() {
             pressed_until(&mut driven, "bluetooth-awake", index, |settings| {
                 settings.bluetooth.awake_for == Duration::from_secs(seconds)

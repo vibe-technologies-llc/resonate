@@ -205,6 +205,7 @@ impl RootView {
         for group in Group::ALL {
             self.put_back(group, cx);
         }
+
         self.lower(&Armed::ResetEverything, cx);
         self.settings_pane
             .update(cx, |pane, _| pane.shown.reset_everything_landed = true);
@@ -236,6 +237,7 @@ impl SettingsPane {
                 {
                     return;
                 }
+
                 cx.background_executor().timer(LOOKED_AT_AGAIN_EVERY).await;
             }
         });
@@ -260,6 +262,7 @@ impl SettingsPane {
                 cx,
             );
         }
+
         cx.notify();
     }
 }

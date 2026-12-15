@@ -116,6 +116,7 @@ impl Player {
 
                             engine.run();
                         }
+
                         Err(error) => {
                             let _ = ready.send(Err(error));
                         }
@@ -134,10 +135,12 @@ impl Player {
                 kept: None,
                 thread: Mutex::new(Some(thread)),
             }),
+
             Ok(Err(error)) => {
                 let _ = thread.join();
                 Err(error)
             }
+
             Err(_) => Err(Error::EngineStopped),
         }
     }
@@ -352,6 +355,7 @@ impl Player {
         let mut running = self.thread.lock();
 
         drop(self.commands.lock().take());
+
         if let Some(thread) = running.take() {
             let _ = thread.join();
         }

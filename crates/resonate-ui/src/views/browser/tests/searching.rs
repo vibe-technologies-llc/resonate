@@ -223,9 +223,11 @@ fn every_found_song_below_the_held_ones_can_be_reached_from_the_keyboard(cx: &mu
         driven.read(|root, cx| TopRun::of(root.library.read(cx)).row_of(TopEntry::Found(0)));
 
     driven.focus(|root| &root.typed.search);
+
     for _ in 0..=found {
         driven.cx.simulate_keystrokes("down");
     }
+
     driven.settle();
 
     assert!(driven.read(|root, cx| root.reaches(Shift::Listing(Listed::Top), found, cx)));

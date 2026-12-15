@@ -104,6 +104,7 @@ pub(crate) fn headers<S: Read + ?Sized>(codec: Codec, source: &mut S) -> Option<
         let mut fixed = [0_u8; FIXED_HEADER_BYTES];
 
         source.read_exact(&mut fixed).ok()?;
+
         if fixed[..CAPTURE.len()] != CAPTURE || fixed[VERSION_AT] != 0 {
             return None;
         }
@@ -136,6 +137,7 @@ pub(crate) fn headers<S: Read + ?Sized>(codec: Codec, source: &mut S) -> Option<
         let body_bytes: usize = lacing.iter().map(|lace| usize::from(*lace)).sum();
 
         held = held.checked_add(body_bytes)?;
+
         if held > HEADER_BYTES_AT_MOST {
             return None;
         }
@@ -146,13 +148,16 @@ pub(crate) fn headers<S: Read + ?Sized>(codec: Codec, source: &mut S) -> Option<
         length += (FIXED_HEADER_BYTES + lacing.len() + body_bytes) as u64;
 
         let mut rest = body.as_slice();
+
         for (index, lace) in lacing.iter().enumerate() {
             let (taken, after) = rest.split_at(usize::from(*lace));
 
             open.extend_from_slice(taken);
             rest = after;
+
             if usize::from(*lace) < LACING_FULL {
                 packets.push(std::mem::take(&mut open));
+
                 if packets.len() == wanted {
                     let ends_the_page = index + 1 == lacing.len();
 
@@ -269,6 +274,7 @@ fn vorbis_vendor_at<S: Read + Seek + ?Sized>(source: &mut S, origin: u64) -> Opt
     let mut opening = [0_u8; IDENTIFICATION_READ];
 
     source.read_exact(&mut opening).ok()?;
+
     if !opening.starts_with(VORBIS_IDENTIFICATION) {
         return None;
     }
@@ -284,6 +290,7 @@ fn opus_comment_at<S: Read + Seek + ?Sized>(source: &mut S, origin: u64) -> Opti
     let mut opening = [0_u8; IDENTIFICATION_READ];
 
     source.read_exact(&mut opening).ok()?;
+
     if !opening.starts_with(OPUS_IDENTIFICATION) {
         return None;
     }
@@ -305,6 +312,7 @@ fn opus_comment_at<S: Read + Seek + ?Sized>(source: &mut S, origin: u64) -> Opti
         continues = next.continues_packet;
         pages += 1;
     }
+
     if continues {
         return None;
     }
@@ -375,6 +383,7 @@ impl Sounding {
                 pre_skip: 0,
             });
         }
+
         if identification.starts_with(OPUS_IDENTIFICATION) {
             let skip = identification.get(OPUS_PRE_SKIP_AT..OPUS_PRE_SKIP_AT + 2)?;
 
@@ -427,6 +436,7 @@ pub(crate) fn chain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Chain> {
                 if let Some(finished) = walking.take() {
                     links.push(finished.link()?);
                 }
+
                 walking = Some(Walking::default());
             }
 
@@ -435,6 +445,7 @@ pub(crate) fn chain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Chain> {
                 .map_or(IDENTIFICATION_READ, |body| body.min(IDENTIFICATION_READ));
 
             source.read_exact(identification.get_mut(..read)?).ok()?;
+
             if let Some(link) = walking.as_mut()
                 && link.sounding.is_none()
             {
@@ -446,12 +457,15 @@ pub(crate) fn chain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Chain> {
             let sounds = link
                 .sounding
                 .is_some_and(|sounding| sounding.serial == page.serial);
+
             if sounds && page.granule != NO_GRANULE {
                 link.last_granule = Some(page.granule);
             }
         }
+
         at = at.saturating_add(page.length());
     }
+
     links.push(walking?.link()?);
 
     (links.len() > 1).then_some(Chain { links })
@@ -512,9 +526,11 @@ pub(crate) fn paginated(serial: u32, packets: &[&[u8]]) -> Vec<u8> {
             if lacing.len() != SEGMENTS_A_PAGE {
                 lacing.push((packet.len() % LACING_FULL) as u8);
             }
+
             pages.extend_from_slice(&page(flags, granule, serial, sequence, &lacing, body));
             sequence += 1;
         }
+
         if !packet.is_empty() && packet.len().is_multiple_of(PAGE_BODY_AT_MOST) {
             pages.extend_from_slice(&page(CONTINUED, 0, serial, sequence, &[0], &[]));
             sequence += 1;
@@ -573,6 +589,7 @@ const CHECKSUMS: [u32; 256] = {
             };
             bit += 1;
         }
+
         table[byte] = value;
         byte += 1;
     }
@@ -650,6 +667,7 @@ pub(crate) fn renumbered<R: Read + ?Sized>(
         let ended = whole && page_renumbered(&mut page, renumbering, &mut shift);
 
         through(&page)?;
+
         if !whole || ended {
             return Ok(());
         }
@@ -663,6 +681,7 @@ fn page_read<R: Read + ?Sized>(from: &mut R, page: &mut Vec<u8>) -> io::Result<b
     {
         return Ok(false);
     }
+
     if !taken(from, page, usize::from(page[SEGMENT_COUNT_AT]))? {
         return Ok(false);
     }
@@ -724,6 +743,7 @@ fn page_length_at(bytes: &[u8], at: usize) -> Option<usize> {
 pub(crate) fn renumbered_whole(tail: &mut [u8], renumbering: Renumbering) {
     let mut at = 0;
     let mut shift = None;
+
     while let Some(length) = page_length_at(tail, at) {
         let page = &mut tail[at..at + length];
 
@@ -751,6 +771,7 @@ pub(crate) fn renumbered_whole(tail: &mut [u8], renumbering: Renumbering) {
         page[SEQUENCE_AT..SEQUENCE_AT + 4]
             .copy_from_slice(&sequence.wrapping_add(by).to_le_bytes());
         seal(page);
+
         if page[FLAGS_AT] & LAST_OF_STREAM != 0 {
             return;
         }
@@ -777,6 +798,7 @@ pub(crate) fn pages_are_whole(bytes: &[u8]) -> bool {
         if page[CHECKSUM_AT..CHECKSUM_AT + 4] != stored[..] || !numbered {
             return false;
         }
+
         at += length;
         sequence += 1;
     }
@@ -1117,6 +1139,7 @@ mod tests {
                 &[3; 10],
             ));
         }
+
         tail.extend_from_slice(b"not a page");
 
         let trailing = b"not a page".len();
@@ -1135,6 +1158,7 @@ mod tests {
                 &[3; 10],
             ));
         }
+
         expected.extend_from_slice(b"not a page");
 
         assert_eq!(tail, expected);

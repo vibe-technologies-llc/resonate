@@ -803,6 +803,7 @@ impl Measurers {
             Some(measurer) => {
                 self.by_sink.insert(sink, measurer);
             }
+
             None => {
                 self.by_sink.remove(&sink);
             }
@@ -879,11 +880,14 @@ impl Bindings {
         match sink {
             Some(sink) => {
                 self.by_sink.retain(|(held, _)| held != sink);
+
                 if let Some(binding) = binding {
                     self.by_sink.push((sink.clone(), binding));
                 }
+
                 self.by_sink.sort_by(|one, other| one.0.cmp(&other.0));
             }
+
             None => self.fallback = binding,
         }
     }
@@ -1372,6 +1376,7 @@ impl Batch {
             Some(landed) => {
                 let _ = landed.send(written);
             }
+
             None => {
                 if let Err(error) = written {
                     tracing::error!(%error, "the settings changed at the close could not be saved");
@@ -1448,6 +1453,7 @@ impl SettingsWriter {
         if let Some(batch) = unsent {
             batch.written_by(self.settings.as_ref());
         }
+
         self.writing = true;
         Some(heard)
     }
@@ -1473,6 +1479,7 @@ impl Drop for SettingsWriter {
         if let Some(batch) = unsent {
             batch.written_by(self.settings.as_ref());
         }
+
         if let Some(worker) = self.worker.take()
             && worker.join().is_err()
         {
@@ -1634,6 +1641,7 @@ mod tests {
 
         assert!(printed.contains("listener"));
         assert!(printed.contains("<withheld>"));
+
         for secret in [
             "subsonic-sesame",
             "jellyfin-sesame",

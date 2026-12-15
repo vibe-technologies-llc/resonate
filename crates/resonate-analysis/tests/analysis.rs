@@ -127,6 +127,7 @@ fn noise_up_to(rate: u32, ceiling_hz: f32) -> Vec<f32> {
         if hz > ceiling_hz {
             break;
         }
+
         state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
 
         let phase = (state >> 8) as f32 / (1 << 24) as f32 * std::f32::consts::TAU;
@@ -135,6 +136,7 @@ fn noise_up_to(rate: u32, ceiling_hz: f32) -> Vec<f32> {
         spectrum[bin] = Complex::from_polar(size, phase);
         spectrum[PERIOD - bin] = spectrum[bin].conj();
     }
+
     FftPlanner::new()
         .plan_fft_inverse(PERIOD)
         .process(&mut spectrum);
@@ -498,6 +500,7 @@ impl Coded {
         let step = (quarter_steps / 4.0).exp2() * AAC_STEP;
         match self {
             Self::Losslessly => wandering.laplacian() * step,
+
             Self::OnAacSteps => {
                 let level = wandering.laplacian().round();
                 level.signum() * level.abs().powf(4.0 / 3.0) * step
@@ -531,10 +534,13 @@ fn aac_lane(rate: u32, wall_hz: u32, coded: Coded, seed: u64) -> Vec<f64> {
 
     for frame in 0..frames {
         held.fill(Complex::default());
+
         for (line, turn) in turned_in.iter().enumerate().take(lines) {
             held[line] = turn * coded.coefficient(&mut wandering, line);
         }
+
         inverse.process(&mut held);
+
         for (nth, sample) in lane[frame * AAC_HOP..frame * AAC_HOP + span]
             .iter_mut()
             .enumerate()
@@ -630,6 +636,7 @@ fn lone_walls_are_suspect_and_walls_on_a_codecs_steps_are_fake_at(rate: u32) {
                     "{rate} Hz, {wall_hz} Hz: {judgement:?}"
                 );
             }
+
             Coded::OnAacSteps => {
                 assert_eq!(
                     judgement.verdict,
@@ -829,9 +836,11 @@ fn peak_through_the_chain_on_one_thread(
                 convolver.process(&widened, &mut corrected);
                 equalise(&corrected, &mut meter);
             }
+
             None => equalise(&widened, &mut meter),
         }
     }
+
     if let Some(convolver) = convolver.as_mut() {
         loop {
             let mut corrected = vec![0.0; FRAMES_AT_A_TIME * 2];
@@ -841,6 +850,7 @@ fn peak_through_the_chain_on_one_thread(
             if flushed == 0 {
                 break;
             }
+
             corrected.truncate(flushed * 2);
             equalise(&corrected, &mut meter);
         }
@@ -1141,6 +1151,7 @@ fn noise_between_fades() -> Vec<i32> {
     for frame in 0..frames {
         let seconds = frame as f64 / f64::from(RATE);
         let envelope = faded(seconds).min(faded(SECONDS as f64 - seconds));
+
         for sample in &mut samples[frame * 2..frame * 2 + 2] {
             *sample = (f64::from(*sample) * envelope) as i32;
         }
@@ -1327,6 +1338,7 @@ fn the_bound_holds_over_what_the_decode_measures_whatever_the_curve_and_where_th
 
     for (song, location) in &songs {
         let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
+
         for ((curve, profile), gains) in curves.iter().zip(&bounds) {
             let decoded = peak_db_through(profile, location);
             let bounded = decibels_of_the_bound(gains, &studied);
@@ -1495,6 +1507,7 @@ fn the_bound_still_holds_over_what_the_decode_measures_with_a_correction_in_the_
 
     for (song, location) in &songs {
         let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
+
         for (correction, curve, applied, gains) in &chains {
             let decoded = peak_db_through_chain(applied, location);
             let bounded = decibels_of_the_bound(gains, &studied);
@@ -1724,6 +1737,7 @@ fn the_bound_holds_where_a_curve_could_bring_together_what_the_music_kept_apart(
 
     for (song, location) in &songs {
         let studied = study(&Sources::local(), location, None, &Watch::default()).expect("a study");
+
         for ((curve, profile), gains) in curves.iter().zip(&bounds) {
             let bounded = decibels_of_the_bound(gains, &studied);
             let decoded = peak_db_through(profile, location);
@@ -1980,6 +1994,7 @@ fn a_long_reverberant_tail(level: f64) -> Vec<f64> {
     let mut taps = vec![0.0; TAIL_FROM + TAIL_TAPS];
 
     taps[0] = 1.0;
+
     for tap in &mut taps[TAIL_FROM..] {
         seed ^= seed << 13;
         seed ^= seed >> 7;
@@ -1996,6 +2011,7 @@ fn loudest_tooth_of(taps: &[f64], from_hz: f64, to_hz: f64) -> f64 {
     for (into, tap) in spectrum.iter_mut().zip(taps.iter().skip(TAIL_FROM)) {
         *into = Complex::new(*tap, 0.0);
     }
+
     FftPlanner::new()
         .plan_fft_forward(size)
         .process(&mut spectrum);
@@ -2013,6 +2029,7 @@ fn loudest_tooth_of(taps: &[f64], from_hz: f64, to_hz: f64) -> f64 {
 #[test]
 fn a_tone_on_a_tooth_of_a_long_reverberant_tail_is_bounded_where_the_tail_meets_it() {
     let tree = Tree::new();
+
     for level in [0.003, 0.006] {
         let taps = a_long_reverberant_tail(level);
         let reverberant =
@@ -2020,6 +2037,7 @@ fn a_tone_on_a_tooth_of_a_long_reverberant_tail_is_bounded_where_the_tail_meets_
         let applied =
             Applied::from(Arc::new(Profile::flat())).corrected_by(Some(Arc::clone(&reverberant)));
         let gains = bounded_under(&applied);
+
         for (from_hz, to_hz) in [(900.0, 1_100.0), (3_000.0, 3_300.0), (7_000.0, 7_600.0)] {
             let hertz = loudest_tooth_of(&taps, from_hz, to_hz);
             let sounded = tree.wave(&format!("{level}-{hertz}.wav"), RATE, 16, &tone(hertz, 0.3));

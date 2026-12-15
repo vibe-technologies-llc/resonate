@@ -312,6 +312,7 @@ fn every_pane_is_listed_once_and_read_back_from_the_name_it_is_stored_under() {
         assert_eq!(Pane::parse(pane.as_str()), Some(pane));
         assert_eq!(Pane::ALL.iter().filter(|other| **other == pane).count(), 1);
     }
+
     for pane in Pane::BROWSE
         .into_iter()
         .chain([Pane::Queue, Pane::Settings])
@@ -1146,6 +1147,7 @@ mod driven {
                 .cx
                 .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
         }
+
         driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 3);
         *joining.at.lock() = Some(a_party_seated_on(third));
         driven
@@ -1485,6 +1487,7 @@ mod driven {
         );
 
         driven.hover(gpui::point(gpui::px(2.0), gpui::px(2.0)));
+
         for _ in 0..12 {
             driven
                 .cx
@@ -1656,6 +1659,7 @@ mod driven {
         assert!(driven.read(|root, cx| root.party.read(cx).is_redrawing()));
 
         driven.click("tab-albums");
+
         for _ in 0..3 {
             driven.cx.executor().advance_clock(beat);
             driven.settle();
