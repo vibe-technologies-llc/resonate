@@ -6,12 +6,17 @@ plugins {
 }
 
 fun signingValue(property: String, environment: String): String? =
-    (findProperty(property) as String?)?.takeIf { it.isNotBlank() }
-        ?: System.getenv(environment)?.takeIf { it.isNotBlank() }
+    providers.gradleProperty(property).orNull?.takeIf { it.isNotBlank() }
+        ?: providers.environmentVariable(environment).orNull?.takeIf { it.isNotBlank() }
 
 val releaseVersion: String =
     Regex("""^version = "([^"]+)"""", RegexOption.MULTILINE)
-        .find(rootDir.resolve("../Cargo.toml").readText())!!.groupValues[1]
+        .find(
+            providers
+                .fileContents(rootProject.layout.projectDirectory.file("../Cargo.toml"))
+                .asText
+                .get()
+        )!!.groupValues[1]
 
 fun versionCodeOf(version: String): Int {
     val (core, preRelease) = version.substringBefore('+').split('-', limit = 2).let { it[0] to it.getOrNull(1) }

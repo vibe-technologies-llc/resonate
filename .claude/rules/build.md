@@ -317,6 +317,20 @@ without), each run's report and result XML uploaded as `resonate-android-tests-a
 r30 LTS and 16 KB ELF alignment, running the host binding tool against Android ELF metadata, so no
 Linux sound server or GUI libraries are needed.
 
+**Gradle keeps what it can and lets go of the machine.** `android/gradle.properties` turns on the
+configuration cache and the build cache, so a build whose scripts and inputs are unchanged skips
+configuring and a task whose inputs were seen before (lint's analysis, Kotlin, the JVM tests) is
+taken from `~/.gradle/caches/build-cache-1` after a clean or a branch switch; on CI `setup-gradle`
+carries that folder with the rest of Gradle's home. A test task taken from the cache ran on the same
+inputs, Roborazzi's references among them. The build script reads what may change between runs
+through providers (the root manifest's version through `providers.fileContents`, the signing
+properties and variables through `providers.gradleProperty` and `providers.environmentVariable`), so
+the configuration cache sees each as an input. Kotlin compiles inside the Gradle daemon
+(`kotlin.compiler.execution.strategy=in-process`, still incremental), so no Kotlin daemon starts: it
+would be a second JVM taking the Gradle daemon's 4 GB heap and holding it for up to two idle hours.
+The Gradle daemon stops after 15 idle minutes (`org.gradle.daemon.idletimeout`), not the default
+three hours.
+
 ## Tests run through nextest
 
 - **`cargo nextest run` is the one test runner**, locally, in every CI job and in the PKGBUILDs'
