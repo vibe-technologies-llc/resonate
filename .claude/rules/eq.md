@@ -424,6 +424,21 @@ Parametric, arbitrary bands, bound per device, AutoEq behind it. Chain: `audio.m
   that leaves the fitted preamp at unity
   (`a_matched_noise_burst_exceeds_the_bound_through_a_quiet_diffuse_tail`). The frequency envelope
   covers the ring's steady gain. A burst can sum the taps coherently in time and exceed that price.
+  **Measured and dropped**: a separate whole-signal transient price for corrections longer than
+  the near window. Multiplying the finite ring's L1 by the song's whole-signal true peak holds
+  every phase at the same rate, since the phase's interpolation filter commutes with the ring.
+  The profile's continuation past the correction was charged by its own L1 times the meter's
+  interpolation gain bound, since the decode can cut that continuation short. This put the
+  matched burst 14.56 dB below its bound and the reverse-sign songs 0.66–9.51 dB below theirs.
+  The profile-only bounds stayed bit for bit the same, but the twelve ten-second room bounds
+  rose 18.97–32.64 dB (23.13 on average). The first tone on a reverberant tail's tooth decoded at
+  −5.90 dBTP against +26.30 dBTP, beyond its test's 2 dB allowance, and the moment-by-moment bass
+  lift reached 2.64 dB of slack against its 1 dB allowance. The whole-response binary song through
+  the ten-second room decoded at +54.69 dBTP, beyond the preamp's 40 dB range. A per-band L1 could
+  tighten the bound if its price covers the filters and peaks the study kept, including the bank's finite
+  settling and its treatment of the ends of the song. Pricing successive tap segments against the
+  song peaks at corresponding delays would need time information: the kept moments group similar
+  peak vectors and are ordered by loudness. The frequency-envelope price remains in use.
   **What is rigorous and what is not**: the sum over a
   partition is exact, the moments hold every stretch with its neighbours, the codes round up, the
   near and late frequency envelopes hold between bins, the late response is priced at its steady

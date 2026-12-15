@@ -45,7 +45,10 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   through a unity direct tap and a quiet, two-second diffuse tail starting 0.25 s later.
   The bound gave −0.41 dBTP, a 3.81 dB shortfall. Tail-only and whole-response binary bursts
   exceeded the bound by 11.11 and 13.74 dB through the bench's ten-second room with its smile curve.
-  The response past the near window needs a price that covers transient peaks (`eq.md`)
+  Pricing the late response by its whole-signal L1 covered the bursts but raised the twelve
+  ten-second room bounds by 18.97–32.64 dB and put a tone 32.20 dB below its bound. Find a tighter
+  transient price that the kept song figures can support, or determine what the study needs to
+  keep to support one (`eq.md`)
 
 ## Formats
 - [M · blocked: symphonia] A file embedding a huge picture still costs one materialisation:
