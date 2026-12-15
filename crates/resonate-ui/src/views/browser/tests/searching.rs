@@ -1,6 +1,6 @@
 use std::sync::{Arc, atomic::Ordering};
 
-use gpui::TestAppContext;
+use gpui::{Modifiers, TestAppContext};
 use resonate_library::{ArtistFound, Library};
 use resonate_providers::Providers;
 
@@ -235,6 +235,22 @@ fn every_found_song_below_the_held_ones_can_be_reached_from_the_keyboard(cx: &mu
 }
 
 #[gpui::test]
+fn enter_in_the_songs_tab_skips_the_heading_to_activate_a_song_found_online(
+    cx: &mut TestAppContext,
+) {
+    let musicbrainz = MusicBrainz::new();
+    let mut driven = searching(&musicbrainz, cx);
+
+    driven.focus(|root| &root.typed.search);
+    driven.cx.simulate_input("lantern tonight");
+    answered(&mut driven);
+    driven.click("search-songs");
+    driven.focus(|root| &root.typed.search);
+    driven.cx.simulate_keystrokes("enter");
+    driven.until(|root, cx| !root.library.read(cx).downloads().is_empty());
+}
+
+#[gpui::test]
 fn the_artists_songs_and_albums_on_the_top_results_are_one_run_the_keys_walk_and_press(
     cx: &mut TestAppContext,
 ) {
@@ -258,15 +274,10 @@ fn the_artists_songs_and_albums_on_the_top_results_are_one_run_the_keys_walk_and
 
     driven.click("tab-tracks");
 
-    let model = driven.read(|root, _| root.library.clone());
-
-    driven.cx.update(|_, cx| {
-        model.update(cx, |library, cx| {
-            library.set_query("slow water".to_owned(), cx)
-        });
-    });
-    driven.until(|_, cx| {
-        let library = model.read(cx);
+    driven.focus(|root| &root.typed.search);
+    driven.cx.simulate_input("slow water");
+    driven.until(|root, cx| {
+        let library = root.library.read(cx);
         !library.listing().is_empty()
             && !library.albums().is_empty()
             && !library.artists().is_empty()
@@ -277,7 +288,6 @@ fn the_artists_songs_and_albums_on_the_top_results_are_one_run_the_keys_walk_and
 
     assert_eq!(run.len(), 3);
 
-    driven.focus(|root| &root.typed.search);
     driven.cx.simulate_keystrokes("down");
     driven.settle();
 
@@ -298,13 +308,13 @@ fn the_artists_songs_and_albums_on_the_top_results_are_one_run_the_keys_walk_and
     driven.settle();
 
     assert!(matches!(
-        driven.read(|_, cx| model.read(cx).selection()),
+        driven.read(|root, cx| root.library.read(cx).selection()),
         Selection::Album(_)
     ));
 }
 
 #[gpui::test]
-fn enter_straight_after_the_last_letter_reaches_the_results_typed_not_the_ones_before(
+fn enter_straight_after_the_last_letter_plays_the_first_result_for_the_new_query(
     cx: &mut TestAppContext,
 ) {
     let folder = Folder::new();
@@ -317,7 +327,12 @@ fn enter_straight_after_the_last_letter_reaches_the_results_typed_not_the_ones_b
     folder.tagged(
         "zebra.wav",
         1,
-        &[(b"INAM", "Zebra"), (b"IART", "Example Band")],
+        &[(b"INAM", "Zebra One"), (b"IART", "Example Band")],
+    );
+    folder.tagged(
+        "zebra-two.wav",
+        1,
+        &[(b"INAM", "Zebra Two"), (b"IART", "Example Band")],
     );
 
     let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
@@ -328,8 +343,6 @@ fn enter_straight_after_the_last_letter_reaches_the_results_typed_not_the_ones_b
 
     driven.click("tab-tracks");
 
-    let top = Shift::Listing(Listed::Top);
-
     driven.focus(|root| &root.typed.search);
     driven.cx.simulate_input("zebra");
 
@@ -339,18 +352,108 @@ fn enter_straight_after_the_last_letter_reaches_the_results_typed_not_the_ones_b
     );
 
     driven.cx.simulate_keystrokes("enter");
-    driven.until(|root, cx| root.reaches(top, 0, cx));
+    driven.until(|root, cx| {
+        let listing = root.library.read(cx).listing();
+        let player = root.player.read(cx);
+        let queue = player.queue();
 
-    let titles = driven.read(|root, cx| {
+        listing.len() == 2
+            && listing.get(0).is_some_and(|first| {
+                player
+                    .state()
+                    .queue_position
+                    .and_then(|at| queue.get(at))
+                    .is_some_and(|item| item.id == first.id)
+            })
+    });
+}
+
+#[gpui::test]
+fn enter_in_the_search_box_plays_the_row_highlighted_with_the_pointer(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+
+    folder.tagged("one.wav", 1, &[(b"INAM", "Zebra One")]);
+    folder.tagged("two.wav", 1, &[(b"INAM", "Zebra Two")]);
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let mut driven = Driven::opened_in(cx, library, &folder);
+
+    driven.focus(|root| &root.typed.search);
+    driven.cx.simulate_input("zebra");
+    driven.until(|root, cx| root.library.read(cx).listing().len() == 2);
+
+    let second = driven.read(|root, cx| {
         root.library
             .read(cx)
             .listing()
-            .iter()
-            .map(|track| track.title.to_string())
-            .collect::<Vec<_>>()
+            .get(1)
+            .expect("the second search result")
+            .id
     });
+    let selector = Box::leak(format!("track-{}", second.get()).into_boxed_str());
 
-    assert_eq!(titles, ["Zebra"]);
+    driven.click_with(
+        selector,
+        Modifiers {
+            shift: true,
+            ..Modifiers::none()
+        },
+    );
+
+    assert!(driven.read(|root, cx| root.reaches(Shift::Listing(Listed::Top), 1, cx)));
+    assert!(driven.queue().is_empty());
+
+    driven.focus(|root| &root.typed.search);
+    driven.cx.simulate_keystrokes("enter");
+    driven.until(|root, cx| {
+        let player = root.player.read(cx);
+        let queue = player.queue();
+
+        player
+            .state()
+            .queue_position
+            .and_then(|at| queue.get(at))
+            .is_some_and(|item| item.id == second)
+    });
+}
+
+#[gpui::test]
+fn enter_with_no_search_results_leaves_the_search_page_and_queue_as_they_are(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    folder.tagged("zebra.wav", 1, &[(b"INAM", "Zebra")]);
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let mut driven = Driven::opened_in(cx, library, &folder);
+
+    driven.focus(|root| &root.typed.search);
+    driven.cx.simulate_input("no such song");
+    driven.cx.simulate_keystrokes("enter");
+    driven.until(|root, cx| !root.library.read(cx).is_reading_the_search());
+
+    let root = driven.root.clone();
+
+    assert!(
+        driven
+            .cx
+            .update(|window, cx| root.read(cx).focus.is_focused(window))
+    );
+    assert!(driven.queue().is_empty());
+    assert!(driven.read(|root, cx| {
+        let library = root.library.read(cx);
+
+        library.narrowing() == Some("no such song")
+            && library.selection() == Selection::Everything
+            && root.reached(cx).is_none()
+    }));
 }
 
 #[gpui::test]
@@ -384,6 +487,23 @@ fn typed_in_the_box(driven: &mut Driven, query: &str) {
 
 fn artists_found(driven: &mut Driven) -> Vec<ArtistFound> {
     driven.read(|root, cx| root.library.read(cx).artists_found().to_vec())
+}
+
+#[gpui::test]
+fn enter_in_the_artists_tab_opens_the_first_artist_found_online(cx: &mut TestAppContext) {
+    let musicbrainz = MusicBrainz::new().knowing(vec![marlow_fenn()]);
+    let mut driven = searching(&musicbrainz, cx);
+
+    driven.focus(|root| &root.typed.search);
+    driven.cx.simulate_input("marlow fenn");
+    answered(&mut driven);
+    driven.click("search-artists");
+    driven.focus(|root| &root.typed.search);
+    driven.cx.simulate_keystrokes("enter");
+    driven.until(|root, cx| {
+        matches!(root.library.read(cx).selection(), Selection::Artist(_))
+            && !root.library.read(cx).albums_not_held().is_empty()
+    });
 }
 
 #[gpui::test]

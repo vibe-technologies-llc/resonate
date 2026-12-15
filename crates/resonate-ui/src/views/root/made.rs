@@ -179,7 +179,7 @@ impl RootView {
                 this.play_what_was_downloaded(track, zone, cx);
             }
             this.read_the_shares(cx);
-            this.reach_the_results_waited_for(window, cx);
+            this.take_the_results_waited_for(window, cx);
             cx.notify();
         })
         .detach();
@@ -230,9 +230,7 @@ impl RootView {
         .detach();
 
         cx.subscribe_in(&search, window, |this, _, _: &Submitted, window, cx| {
-            this.library
-                .update(cx, |library, cx| library.ask_elsewhere_now(cx));
-            this.go_to_the_results(window, cx);
+            this.submit_search(window, cx);
         })
         .detach();
 

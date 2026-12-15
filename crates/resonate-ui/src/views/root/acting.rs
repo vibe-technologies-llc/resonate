@@ -84,6 +84,16 @@ impl RootView {
             return;
         }
 
+        self.play_reached_row(shift, row, window, cx);
+    }
+
+    pub(super) fn play_reached_row(
+        &mut self,
+        shift: Shift,
+        row: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match shift {
             Shift::Queue => self.send_by_position(Command::JumpTo(row), cx),
             Shift::Playlist(playlist) => {

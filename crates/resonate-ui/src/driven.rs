@@ -5271,9 +5271,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_setting_found_on_a_page_of_its_own_opens_that_page_and_leaves_the_search(
-        cx: &mut TestAppContext,
-    ) {
+    fn enter_opens_the_first_settings_result_and_leaves_the_search(cx: &mut TestAppContext) {
         use crate::views::settings::Page;
 
         let mut driven = Driven::open(cx, catalog());
@@ -5283,7 +5281,8 @@ mod tests {
         driven.cx.simulate_input("autoeq");
         driven.settle();
 
-        driven.click("settings-place-equaliser-headphone-correction");
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
 
         assert_eq!(
             driven.read(|root, cx| (

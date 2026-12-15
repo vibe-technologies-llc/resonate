@@ -611,6 +611,17 @@ impl RootView {
         }
     }
 
+    pub(crate) fn submit_settings_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let narrowing = Narrowing::of(self.settings_fields.read(cx).finding.read(cx).text());
+
+        if narrowing.narrows()
+            && let Some(first) = narrowing.anywhere().next()
+        {
+            self.open_the_place(first.category(), first.page(), cx);
+        }
+        self.leave_filter(window, cx);
+    }
+
     fn group(&mut self, group: Group, standing: &Standing, cx: &mut Context<Self>) -> Div {
         let body = match group {
             Group::Device => self.device_group(cx),

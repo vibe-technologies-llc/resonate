@@ -22,10 +22,19 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(entry) = TopRun::of(self.library.read(cx)).at(row) {
+            self.press_top_entry(entry, window, cx);
+        }
+    }
+
+    pub(super) fn press_top_entry(
+        &mut self,
+        entry: TopEntry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let library = self.library.read(cx);
-        let Some(entry) = TopRun::of(library).at(row) else {
-            return;
-        };
+
         match entry {
             TopEntry::Artist(at) => {
                 if let Some(artist) = library.artists().get(at).map(|held| held.id) {

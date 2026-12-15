@@ -33,7 +33,7 @@ impl RootView {
             Entered::MinimumLength => self.minimum_length_given(window, cx),
             Entered::Layout => self.layout_given(window, cx),
             Entered::MusicFolder => self.root_typed(window, cx),
-            Entered::Filter => self.leave_filter(window, cx),
+            Entered::Filter => self.submit_settings_search(window, cx),
             Entered::Figure => self.figure_given(window, cx),
             Entered::Looking => self.look_for_a_device(cx),
         }

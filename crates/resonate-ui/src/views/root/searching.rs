@@ -2,13 +2,14 @@ use ahash::AHashSet;
 use gpui::{App, Context, Entity, Focusable, Window, point, px};
 use resonate_core::PlaylistId;
 
-use super::{Pane, RootView};
+use super::{Pane, RootView, searched::SearchExit};
 use crate::{
     LibraryModel, ResonateApp, Selection,
+    models::ListedRow,
     views::{
         pointed::{self},
-        reorder::{Shift, Step},
-        search::SearchShows,
+        reorder::{Listed, Shift, Step},
+        search::{SearchShows, TopEntry},
     },
 };
 
@@ -22,41 +23,120 @@ impl RootView {
     }
 
     pub(super) fn go_to_the_results(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.take_the_search_results(SearchExit::Reach, window, cx);
+    }
+
+    pub(super) fn submit_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.library
+            .update(cx, |library, cx| library.ask_elsewhere_now(cx));
+        self.take_the_search_results(SearchExit::Open, window, cx);
+    }
+
+    fn take_the_search_results(
+        &mut self,
+        exit: SearchExit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.typed.search.read(cx).is_focused(window) {
             return;
         }
         if self.library.read(cx).is_reading_the_search() {
             self.searched
-                .update(cx, |searched, _| searched.wait_for_the_results());
+                .update(cx, |searched, _| searched.wait_for_the_results(exit));
             self.library
                 .update(cx, |library, cx| library.read_the_search_now(cx));
             return;
         }
-        self.reach_the_first_result(window, cx);
+        self.finish_the_search_exit(exit, window, cx);
     }
 
-    pub(super) fn reach_the_results_waited_for(
+    pub(super) fn take_the_results_waited_for(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if !self.library.read(cx).is_reading_the_search()
-            && self
+            && let Some(exit) = self
                 .searched
                 .update(cx, |searched, _| searched.waited_for_the_results())
         {
-            self.reach_the_first_result(window, cx);
+            self.finish_the_search_exit(exit, window, cx);
         }
     }
 
-    pub(super) fn reach_the_first_result(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn finish_the_search_exit(
+        &mut self,
+        exit: SearchExit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.typed.search.read(cx).is_focused(window) {
             return;
         }
         window.focus(&self.focus, cx);
+        if matches!(exit, SearchExit::Open)
+            && self.library.read(cx).page_narrowed_by().is_some()
+            && !self.something_stands_over_the_pane(cx)
+            && self.open_a_search_result(window, cx)
+        {
+            cx.notify();
+            return;
+        }
         self.set_reach(None, cx);
         self.reach_row(Step::Below, cx);
         cx.notify();
+    }
+
+    fn open_a_search_result(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if let Some((shift, held)) = self.reachable(cx) {
+            match shift {
+                Shift::Listing(
+                    Listed::Top
+                    | Listed::Tracks
+                    | Listed::Albums
+                    | Listed::Artists
+                    | Listed::Playlists
+                    | Listed::Missing,
+                )
+                | Shift::Playlist(_) => {}
+                _ => return false,
+            }
+
+            let library = self.library.read(cx);
+            let mut row = self.reach_in(shift, held, cx).map_or(0, |reach| reach.row);
+
+            if shift == Shift::Listing(Listed::Tracks) {
+                let is_heading =
+                    |row: &ListedRow| matches!(row, ListedRow::Disc(_) | ListedRow::NotHeld(_));
+                let rows = library.rows();
+
+                if rows.get(row).is_some_and(is_heading) {
+                    let Some(first) = rows.iter().position(|row| !is_heading(row)) else {
+                        return false;
+                    };
+
+                    row = first;
+                }
+            }
+
+            self.play_reached_row(shift, row, window, cx);
+            return true;
+        }
+
+        let library = self.library.read(cx);
+        let entry = match self.search_in_front(cx) {
+            Some(SearchShows::Albums) if !library.albums_found().is_empty() => {
+                TopEntry::AlbumFound(0)
+            }
+            Some(SearchShows::Artists) if !library.artists_found().is_empty() => {
+                TopEntry::ArtistFound(0)
+            }
+            _ => return false,
+        };
+
+        self.press_top_entry(entry, window, cx);
+        true
     }
 
     pub(super) fn tab_onward(&mut self, window: &mut Window, cx: &mut Context<Self>) {

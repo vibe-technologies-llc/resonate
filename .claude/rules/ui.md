@@ -291,8 +291,8 @@ the root's list:
 - `Searched` (`views/root/searched.rs`, `RootView::searched`): what the search keeps of the window
   around it, apart from `TypedAhead` since it is the search's and not the keys typed at a list: the
   pane and row it began over (`begun_over`, handed to `landing_on` through `where_it_began` as it
-  clears) and whether `enter` waits for a read still settling (`wait_for_the_results`, spent by
-  `reach_the_results_waited_for` as the library lands, `stop_waiting` on the next keystroke). Nothing
+  clears) and how to leave the search when a read is still settling (`wait_for_the_results`, spent by
+  `take_the_results_waited_for` as the library lands, `stop_waiting` when the query changes). Nothing
   on it notifies; each change is the root's answer to a gesture.
 - `Remembered` (`views/root/remembered.rs`, `RootView::remembered`): the three memory switches as the
   window reads them (`tab`, `window_size`, `settings_category`), the size last seen, the size not yet
@@ -659,11 +659,12 @@ so `editing` sees it.
 - **A search remembers the scroll it began over.** `set_query` records the browse pane's top row
   when the query leaves empty (`Searched`'s `left_for_the_search`) and, when it returns to empty on the same pane,
   hands it to `landing_on`, so clearing a search lands the list where it was.
-- **A search is left for its results from the keyboard.** In the search box `down`, `tab`, `enter` all
-  land on `RootView::go_to_the_results`: caret returns to the window, the first listed row is
-  reached. A read the typing is still settling is hurried (`read_the_search_now`) and the reach waits
-  for it (`Searched`'s `waiting_for_the_results`, cleared by the next keystroke), so `enter` straight after the
-  last letter lands on the new results, not on none or the old ones. `tab` binds under
+- **A search is left for its results from the keyboard.** In the search box `down` and `tab` return
+  focus to the window and reach the first listed row (`go_to_the_results`). Enter opens the reached
+  result or the first result in the current listing (`submit_search`), skipping section headings.
+  Opening uses the same action as pressing a reached row. With no matches, Enter still returns focus
+  to the window. A pending local read is hurried (`read_the_search_now`) so Enter after the last letter
+  acts on the new results. `tab` binds under
   `SEARCH_CONTEXT` to outrank the window's; from any other field `tab_onward` is `focus_next`. A moved query drops a reach left in a listing
   (`down_and_tab_in_a_field_are_the_fields_own_before_they_are_the_windows`).
   - `Listed::Albums` steps in reading order (a page = whole grid rows); the reached cell wears
@@ -3758,8 +3759,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   With a query the heading reads *Found*, the rail draws match counts, and the body draws matching
   groups from *every* category and page, whole and working, under a link naming where they are kept
   (`kit::place_link`, `settings-place-<category>-<page or main>`: *Equaliser · Headphone
-  correction*); pressing it clears the query and opens that page
-  (`a_setting_found_on_a_page_of_its_own_opens_that_page_and_leaves_the_search`). **Ranked by how
+  correction*); pressing it clears the query and opens that page. Enter in the field opens the place
+  of the first match, or leaves the field when nothing matches
+  (`enter_opens_the_first_settings_result_and_leaves_the_search`). **Ranked by how
   they answered**: a group answers each word by title, other name, its category's or page's name, or
   hint, in that order of strength, weighed as its weakest word; a category leads by its best group and
   a page within it by its own, so no category or page is drawn under two links
