@@ -7,16 +7,16 @@ plugins {
 
 fun signingValue(property: String, environment: String): String? =
     providers.gradleProperty(property).orNull?.takeIf { it.isNotBlank() }
-        ?: providers.environmentVariable(environment).orNull?.takeIf { it.isNotBlank() }
+    ?: providers.environmentVariable(environment).orNull?.takeIf { it.isNotBlank() }
 
 val releaseVersion: String =
     Regex("""^version = "([^"]+)"""", RegexOption.MULTILINE)
-        .find(
-            providers
-                .fileContents(rootProject.layout.projectDirectory.file("../Cargo.toml"))
-                .asText
-                .get()
-        )!!.groupValues[1]
+    .find(
+        providers
+            .fileContents(rootProject.layout.projectDirectory.file("../Cargo.toml"))
+            .asText
+            .get()
+    )!!.groupValues[1]
 
 fun versionCodeOf(version: String): Int {
     val (core, preRelease) = version.substringBefore('+').split('-', limit = 2).let { it[0] to it.getOrNull(1) }
@@ -29,17 +29,17 @@ val shippedAbis = listOf("arm64-v8a", "x86_64")
 
 fun abisListed(property: String): List<String> =
     providers
-        .gradleProperty(property)
-        .orNull
-        ?.split(',')
-        ?.map(String::trim)
-        ?.filter(String::isNotEmpty)
-        .orEmpty()
+    .gradleProperty(property)
+    .orNull
+    ?.split(',')
+    ?.map(String::trim)
+    ?.filter(String::isNotEmpty)
+    .orEmpty()
 
 val debugAbis: List<String> =
     abisListed("android.injected.build.abi").firstOrNull { it in shippedAbis }?.let(::listOf)
-        ?: abisListed("resonate.debugAbis").takeIf { it.isNotEmpty() }
-        ?: shippedAbis
+    ?: abisListed("resonate.debugAbis").takeIf { it.isNotEmpty() }
+    ?: shippedAbis
 
 val releaseKeystore = signingValue("resonate.signing.storeFile", "RESONATE_SIGNING_STORE_FILE")
 
