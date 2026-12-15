@@ -268,16 +268,11 @@ impl SettingsPane {
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use gpui::{TestAppContext, TextAlign};
+    use gpui::TestAppContext;
     use resonate_library::Library;
-    use resonate_words::Language;
 
     use super::*;
-    use crate::{
-        Updates,
-        driven::Driven,
-        views::{kit::drawn, settings::Category},
-    };
+    use crate::{Updates, driven::Driven};
 
     #[derive(Default)]
     struct Released {
@@ -383,49 +378,57 @@ mod tests {
     }
 
     #[cfg(not(target_os = "macos"))]
-    #[gpui::test]
-    fn a_hebrew_note_under_a_group_breaks_within_its_box_and_reads_from_the_right(
-        cx: &mut TestAppContext,
-    ) {
-        let mut shaped = drawn::shaped_as_on_screen(cx);
+    mod drawn_text {
+        use gpui::TextAlign;
+        use resonate_words::Language;
 
-        resonate_words::speak(Language::Hebrew);
+        use super::*;
+        use crate::views::{kit::drawn, settings::Category};
 
-        let mut driven = Driven::open(
-            &mut shaped,
-            Arc::new(Library::open_in_memory().expect("a catalog")),
-        );
+        #[gpui::test]
+        fn a_hebrew_note_under_a_group_breaks_within_its_box_and_reads_from_the_right(
+            cx: &mut TestAppContext,
+        ) {
+            let mut shaped = drawn::shaped_as_on_screen(cx);
 
-        let root = driven.root.clone();
+            resonate_words::speak(Language::Hebrew);
 
-        driven
-            .cx
-            .simulate_resize(gpui::size(gpui::px(900.0), gpui::px(1_100.0)));
-        driven.click("tab-settings");
-        driven.cx.update(|_, cx| {
-            root.update(cx, |root, cx| {
-                root.open_the_place(Category::About, None, cx);
+            let mut driven = Driven::open(
+                &mut shaped,
+                Arc::new(Library::open_in_memory().expect("a catalog")),
+            );
+
+            let root = driven.root.clone();
+
+            driven
+                .cx
+                .simulate_resize(gpui::size(gpui::px(900.0), gpui::px(1_100.0)));
+            driven.click("tab-settings");
+            driven.cx.update(|_, cx| {
+                root.update(cx, |root, cx| {
+                    root.open_the_place(Category::About, None, cx);
+                });
             });
-        });
-        driven.settle();
+            driven.settle();
 
-        let note = words::settings_about::places();
-        let drawn = drawn::last(note);
+            let note = words::settings_about::places();
+            let drawn = drawn::last(note);
 
-        resonate_words::speak(Language::English);
+            resonate_words::speak(Language::English);
 
-        let drawn = drawn.expect("the note was drawn");
+            let drawn = drawn.expect("the note was drawn");
 
-        assert!(drawn.lines.len() > 1, "{:?}", drawn.words());
-        assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
-        assert!(drawn.stands_as(TextAlign::Right), "{:?}", drawn.words());
-        assert!(drawn.goes_down_a_line_at_a_time());
-        assert!(
-            drawn
-                .lines
-                .iter()
-                .all(drawn::DrawnLine::reads_from_the_right)
-        );
-        assert!(drawn.says(note), "{:?}", drawn.words());
+            assert!(drawn.lines.len() > 1, "{:?}", drawn.words());
+            assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
+            assert!(drawn.stands_as(TextAlign::Right), "{:?}", drawn.words());
+            assert!(drawn.goes_down_a_line_at_a_time());
+            assert!(
+                drawn
+                    .lines
+                    .iter()
+                    .all(drawn::DrawnLine::reads_from_the_right)
+            );
+            assert!(drawn.says(note), "{:?}", drawn.words());
+        }
     }
 }

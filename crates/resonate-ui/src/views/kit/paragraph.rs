@@ -183,7 +183,7 @@ impl Element for Paragraph {
             }
         }
 
-        #[cfg(test)]
+        #[cfg(all(test, not(target_os = "macos")))]
         drawn::keep(&self.text, bounds, laid, &placed, line_height);
     }
 }
@@ -331,7 +331,7 @@ impl Laying {
                 lines.push(Line {
                     reach: reaches.across(words),
                     shaped,
-                    #[cfg(test)]
+                    #[cfg(all(test, not(target_os = "macos")))]
                     source: drawn::Source {
                         bytes,
                         opened: opening.len(),
@@ -389,7 +389,7 @@ impl Laid {
 struct Line {
     reach: Pixels,
     shaped: ShapedLine,
-    #[cfg(test)]
+    #[cfg(all(test, not(target_os = "macos")))]
     source: drawn::Source,
 }
 
@@ -553,7 +553,7 @@ fn isolated_from(within: &str) -> Side {
     Side::Left
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "macos")))]
 pub(crate) mod drawn {
     use std::{cell::RefCell, ops::Range};
 
@@ -764,21 +764,13 @@ pub(crate) mod drawn {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{
-        Context, Render, SharedString, TestAppContext, VisualTestContext, div, prelude::*, px,
-    };
-    use resonate_words::Language;
+    use gpui::px;
 
     use super::*;
-    use crate::views::kit::Reading as _;
 
     const LETTER: f32 = 10.0;
 
     const SENTENCE: &str = "אחת שתיים שלוש ארבע חמש";
-
-    const BOX: f32 = 120.0;
-
-    const LONG: &str = "יש לבחור את התיקייה שבה נשמרת המוזיקה שלך כדי שהספרייה תתמלא בשירים";
 
     const ENGLISH: &str = "Choose the folder your music is kept in so the library fills with songs";
 
@@ -888,78 +880,92 @@ mod tests {
         assert_eq!(lens(&look.runs_within(&styled, 3..3, 0)), [0]);
     }
 
-    struct Boxed {
-        text: SharedString,
-    }
+    #[cfg(not(target_os = "macos"))]
+    mod drawn_text {
+        use gpui::{
+            Context, Render, SharedString, TestAppContext, VisualTestContext, div, prelude::*, px,
+        };
+        use resonate_words::Language;
 
-    impl Render for Boxed {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            let boxed =
-                |selector: &'static str| div().debug_selector(|| selector.to_owned()).w(px(BOX));
+        use super::*;
+        use crate::views::kit::Reading as _;
 
-            div()
-                .flex()
-                .flex_col()
-                .items_start()
-                .font_family("sans-serif")
-                .text_size(px(14.0))
-                .text_at_the_start()
-                .child(boxed("broken").child(paragraph(self.text.clone())))
-                .child(boxed("whole").child(self.text.clone()))
-                .child(boxed("one-line").child("A"))
+        const BOX: f32 = 120.0;
+
+        const LONG: &str = "יש לבחור את התיקייה שבה נשמרת המוזיקה שלך כדי שהספרייה תתמלא בשירים";
+
+        struct Boxed {
+            text: SharedString,
         }
-    }
 
-    fn boxed<'a>(cx: &'a mut TestAppContext, text: &'static str) -> &'a mut VisualTestContext {
-        let (_, window) = cx.add_window_view(|_, _| Boxed {
-            text: SharedString::new_static(text),
-        });
+        impl Render for Boxed {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let boxed = |selector: &'static str| {
+                    div().debug_selector(|| selector.to_owned()).w(px(BOX))
+                };
 
-        window.run_until_parked();
-        window
-    }
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .font_family("sans-serif")
+                    .text_size(px(14.0))
+                    .text_at_the_start()
+                    .child(boxed("broken").child(paragraph(self.text.clone())))
+                    .child(boxed("whole").child(self.text.clone()))
+                    .child(boxed("one-line").child("A"))
+            }
+        }
 
-    #[cfg(not(target_os = "macos"))]
-    #[gpui::test]
-    fn a_hebrew_sentence_wider_than_its_box_is_drawn_line_by_line_each_from_the_right(
-        cx: &mut TestAppContext,
-    ) {
-        let mut shaped = drawn::shaped_as_on_screen(cx);
+        fn boxed<'a>(cx: &'a mut TestAppContext, text: &'static str) -> &'a mut VisualTestContext {
+            let (_, window) = cx.add_window_view(|_, _| Boxed {
+                text: SharedString::new_static(text),
+            });
 
-        resonate_words::speak(Language::Hebrew);
-        boxed(&mut shaped, LONG);
-        resonate_words::speak(Language::English);
+            window.run_until_parked();
+            window
+        }
 
-        let drawn = drawn::last(LONG).expect("the sentence was drawn here");
+        #[gpui::test]
+        fn a_hebrew_sentence_wider_than_its_box_is_drawn_line_by_line_each_from_the_right(
+            cx: &mut TestAppContext,
+        ) {
+            let mut shaped = drawn::shaped_as_on_screen(cx);
 
-        assert!(drawn.lines.len() > 2, "{:?}", drawn.words());
-        assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
-        assert!(drawn.stands_as(TextAlign::Right));
-        assert!(drawn.goes_down_a_line_at_a_time());
-        assert!(
-            drawn
-                .lines
-                .iter()
-                .all(drawn::DrawnLine::reads_from_the_right)
-        );
-        assert_eq!(drawn.words().join(" "), LONG);
-        assert!(drawn.says(LONG));
-        assert_eq!(drawn.within.size.width, px(BOX));
-    }
+            resonate_words::speak(Language::Hebrew);
+            boxed(&mut shaped, LONG);
+            resonate_words::speak(Language::English);
 
-    #[cfg(not(target_os = "macos"))]
-    #[gpui::test]
-    fn an_english_sentence_is_left_to_gpui_and_wraps_as_it_always_did(cx: &mut TestAppContext) {
-        let mut shaped = drawn::shaped_as_on_screen(cx);
+            let drawn = drawn::last(LONG).expect("the sentence was drawn here");
 
-        let window = boxed(&mut shaped, ENGLISH);
+            assert!(drawn.lines.len() > 2, "{:?}", drawn.words());
+            assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
+            assert!(drawn.stands_as(TextAlign::Right));
+            assert!(drawn.goes_down_a_line_at_a_time());
+            assert!(
+                drawn
+                    .lines
+                    .iter()
+                    .all(drawn::DrawnLine::reads_from_the_right)
+            );
+            assert_eq!(drawn.words().join(" "), LONG);
+            assert!(drawn.says(LONG));
+            assert_eq!(drawn.within.size.width, px(BOX));
+        }
 
-        let broken = window.debug_bounds("broken").expect("the box was drawn");
-        let whole = window.debug_bounds("whole").expect("the box was drawn");
-        let one_line = window.debug_bounds("one-line").expect("the box was drawn");
+        #[gpui::test]
+        fn an_english_sentence_is_left_to_gpui_and_wraps_as_it_always_did(cx: &mut TestAppContext) {
+            let mut shaped = drawn::shaped_as_on_screen(cx);
 
-        assert!(drawn::last(ENGLISH).is_none());
-        assert_eq!(broken.size, whole.size);
-        assert!(broken.size.height > one_line.size.height * 2.0);
+            let window = boxed(&mut shaped, ENGLISH);
+
+            let broken = window.debug_bounds("broken").expect("the box was drawn");
+            let whole = window.debug_bounds("whole").expect("the box was drawn");
+            let one_line = window.debug_bounds("one-line").expect("the box was drawn");
+
+            assert!(drawn::last(ENGLISH).is_none());
+            assert_eq!(broken.size, whole.size);
+            assert!(broken.size.height > one_line.size.height * 2.0);
+        }
     }
 }

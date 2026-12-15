@@ -24,7 +24,7 @@ use crate::{
 mod paragraph;
 mod reading;
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "macos")))]
 pub(crate) use paragraph::drawn;
 pub(crate) use paragraph::{highlighted, paragraph};
 pub(crate) use reading::{Arrow, Reading, Side, foot_at_the_start, opening_corner, right_to_left};

@@ -705,11 +705,7 @@ fn sorts_by(column: Sortable) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Hsla, TestAppContext, TextAlign};
-    use resonate_words::Language;
-
     use super::*;
-    use crate::views::kit::drawn;
 
     fn fitted_in(room: f32) -> Shown {
         Shown::within(px(room), true, browser::TRACK_CONTROLS)
@@ -744,57 +740,65 @@ mod tests {
     }
 
     #[cfg(not(target_os = "macos"))]
-    #[gpui::test]
-    fn a_hebrew_title_a_search_lit_breaks_within_its_row_its_lit_letters_struck(
-        cx: &mut TestAppContext,
-    ) {
-        const TITLE: &str = "שירים ישנים מהלילה הארוך ביותר של השנה שעברה";
+    mod drawn_text {
+        use gpui::{Hsla, TestAppContext, TextAlign};
+        use resonate_words::Language;
 
-        let _worn = crate::theme::alongside();
+        use super::*;
+        use crate::views::kit::drawn;
 
-        let found = TITLE.find("הלילה").expect("the word is there");
-        let lit: Lit = std::iter::once(found..found + "הלילה".len()).collect();
-        let held = lit.clone();
-        let mut shaped = drawn::shaped_as_on_screen(cx);
+        #[gpui::test]
+        fn a_hebrew_title_a_search_lit_breaks_within_its_row_its_lit_letters_struck(
+            cx: &mut TestAppContext,
+        ) {
+            const TITLE: &str = "שירים ישנים מהלילה הארוך ביותר של השנה שעברה";
 
-        resonate_words::speak(Language::Hebrew);
-        drawn::in_a_box(&mut shaped, px(140.0), move || {
-            div()
-                .text_color(rgb(theme::text()))
-                .child(matched(SharedString::new_static(TITLE), held.clone()))
-                .into_any_element()
-        });
-        resonate_words::speak(Language::English);
+            let _worn = crate::theme::alongside();
 
-        let drawn = drawn::last(TITLE).expect("the title was drawn");
-        let struck = |at: usize| {
-            drawn
-                .lines
-                .iter()
-                .find(|line| line.holds(at))
-                .and_then(|line| line.run_at(at))
-                .is_some_and(|run| {
-                    run.color == Hsla::from(rgb(theme::accent()))
-                        && run.font.weight == FontWeight::MEDIUM
-                })
-        };
+            let found = TITLE.find("הלילה").expect("the word is there");
+            let lit: Lit = std::iter::once(found..found + "הלילה".len()).collect();
+            let held = lit.clone();
+            let mut shaped = drawn::shaped_as_on_screen(cx);
 
-        assert!(drawn.lines.len() > 1, "{:?}", drawn.words());
-        assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
-        assert!(drawn.stands_as(TextAlign::Right));
-        assert!(drawn.goes_down_a_line_at_a_time());
-        assert!(
-            drawn
-                .lines
-                .iter()
-                .all(drawn::DrawnLine::reads_from_the_right)
-        );
-        assert!(drawn.says(TITLE));
-        assert!(
-            TITLE
-                .char_indices()
-                .filter(|(_, letter)| !letter.is_whitespace())
-                .all(|(at, _)| struck(at) == lit.iter().any(|run| run.contains(&at)))
-        );
+            resonate_words::speak(Language::Hebrew);
+            drawn::in_a_box(&mut shaped, px(140.0), move || {
+                div()
+                    .text_color(rgb(theme::text()))
+                    .child(matched(SharedString::new_static(TITLE), held.clone()))
+                    .into_any_element()
+            });
+            resonate_words::speak(Language::English);
+
+            let drawn = drawn::last(TITLE).expect("the title was drawn");
+            let struck = |at: usize| {
+                drawn
+                    .lines
+                    .iter()
+                    .find(|line| line.holds(at))
+                    .and_then(|line| line.run_at(at))
+                    .is_some_and(|run| {
+                        run.color == Hsla::from(rgb(theme::accent()))
+                            && run.font.weight == FontWeight::MEDIUM
+                    })
+            };
+
+            assert!(drawn.lines.len() > 1, "{:?}", drawn.words());
+            assert!(drawn.stays_within_its_box(), "{:?}", drawn.words());
+            assert!(drawn.stands_as(TextAlign::Right));
+            assert!(drawn.goes_down_a_line_at_a_time());
+            assert!(
+                drawn
+                    .lines
+                    .iter()
+                    .all(drawn::DrawnLine::reads_from_the_right)
+            );
+            assert!(drawn.says(TITLE));
+            assert!(
+                TITLE
+                    .char_indices()
+                    .filter(|(_, letter)| !letter.is_whitespace())
+                    .all(|(at, _)| struck(at) == lit.iter().any(|run| run.contains(&at)))
+            );
+        }
     }
 }

@@ -1192,16 +1192,14 @@ fn said_ahead(ahead: LyricsAhead) -> String {
 mod tests {
     use std::{fs, sync::Arc};
 
-    use gpui::{Hsla, TestAppContext, TextAlign};
+    use gpui::TestAppContext;
     use resonate_core::MediaLocation;
     use resonate_library::Library;
-    use resonate_lyrics::Singing;
 
     use super::*;
     use crate::{
         Pane,
         driven::{Driven, Folder},
-        views::kit::drawn::{self, Drawn},
     };
 
     fn sung(
@@ -1500,113 +1498,124 @@ mod tests {
         assert_eq!(mended.len(), text.len());
     }
 
-    const SUNG_ON: u32 = 0x00ff_ffff;
-
-    const UNSUNG_ON: u32 = 0x0040_4040;
-
-    const SWEPT_LINE: &str = "הלכתי לאט לאט אל הים הכחול ושרתי שיר ישן בלילה";
-
-    fn sung_in_a_box(cx: &mut TestAppContext, draw: impl Fn() -> AnyElement + 'static) -> Drawn {
-        drawn::in_a_box(cx, px(160.0), move || {
-            div()
-                .text_center()
-                .text_size(px(20.0))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(UNSUNG_ON))
-                .child(draw())
-                .into_any_element()
-        });
-        drawn::last(SWEPT_LINE).expect("the line was drawn")
-    }
-
     #[cfg(not(target_os = "macos"))]
-    #[gpui::test]
-    fn a_hebrew_line_being_swept_breaks_as_unswept_with_its_sung_letters_lit_on_the_right(
-        cx: &mut TestAppContext,
-    ) {
-        let word = SWEPT_LINE.find("הכחול").expect("the word is there");
-        let sweep = Sweep {
-            sung: word,
-            singing: Some(Singing {
-                word: word..word + "הכחול ".len(),
-                through: 0.5,
-            }),
-        };
-        let wiped = sweep.wiped(SWEPT_LINE);
-        let blending = wiped.blending.clone().expect("a letter is part sung");
-        let blended = Hsla::from(rgb(motion::blended(UNSUNG_ON, SUNG_ON, blending.share)));
-        let mut shaped = drawn::shaped_as_on_screen(cx);
+    mod drawn_text {
+        use gpui::{Hsla, TextAlign};
+        use resonate_lyrics::Singing;
 
-        let swept_drawn = sung_in_a_box(&mut shaped, move || {
-            swept(
-                SharedString::new_static(SWEPT_LINE),
-                &sweep,
-                UNSUNG_ON,
-                SUNG_ON,
-            )
-        });
-        let unswept = sung_in_a_box(&mut shaped, || kit::paragraph(SWEPT_LINE));
+        use super::*;
+        use crate::views::kit::drawn::{self, Drawn};
 
-        let broken = |drawn: &Drawn| {
-            drawn
-                .lines
-                .iter()
-                .map(|line| line.source.bytes.clone())
-                .collect::<Vec<_>>()
-        };
-        let letters = SWEPT_LINE
-            .char_indices()
-            .filter(|(_, letter)| !letter.is_whitespace())
-            .map(|(at, _)| at)
-            .collect::<Vec<_>>();
-        let colour_at = |at: usize| {
-            swept_drawn
-                .lines
-                .iter()
-                .find(|line| line.holds(at))
-                .and_then(|line| line.run_at(at))
-                .map(|run| run.color)
-        };
-        let expected = |at: usize| {
-            if blending.letter.contains(&at) {
-                blended
-            } else if at < wiped.sung_to {
-                Hsla::from(rgb(SUNG_ON))
-            } else {
-                Hsla::from(rgb(UNSUNG_ON))
+        const SUNG_ON: u32 = 0x00ff_ffff;
+
+        const UNSUNG_ON: u32 = 0x0040_4040;
+
+        const SWEPT_LINE: &str = "הלכתי לאט לאט אל הים הכחול ושרתי שיר ישן בלילה";
+
+        fn sung_in_a_box(
+            cx: &mut TestAppContext,
+            draw: impl Fn() -> AnyElement + 'static,
+        ) -> Drawn {
+            drawn::in_a_box(cx, px(160.0), move || {
+                div()
+                    .text_center()
+                    .text_size(px(20.0))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(UNSUNG_ON))
+                    .child(draw())
+                    .into_any_element()
+            });
+            drawn::last(SWEPT_LINE).expect("the line was drawn")
+        }
+
+        #[gpui::test]
+        fn a_hebrew_line_being_swept_breaks_as_unswept_with_its_sung_letters_lit_on_the_right(
+            cx: &mut TestAppContext,
+        ) {
+            let word = SWEPT_LINE.find("הכחול").expect("the word is there");
+            let sweep = Sweep {
+                sung: word,
+                singing: Some(Singing {
+                    word: word..word + "הכחול ".len(),
+                    through: 0.5,
+                }),
+            };
+            let wiped = sweep.wiped(SWEPT_LINE);
+            let blending = wiped.blending.clone().expect("a letter is part sung");
+            let blended = Hsla::from(rgb(motion::blended(UNSUNG_ON, SUNG_ON, blending.share)));
+            let mut shaped = drawn::shaped_as_on_screen(cx);
+
+            let swept_drawn = sung_in_a_box(&mut shaped, move || {
+                swept(
+                    SharedString::new_static(SWEPT_LINE),
+                    &sweep,
+                    UNSUNG_ON,
+                    SUNG_ON,
+                )
+            });
+            let unswept = sung_in_a_box(&mut shaped, || kit::paragraph(SWEPT_LINE));
+
+            let broken = |drawn: &Drawn| {
+                drawn
+                    .lines
+                    .iter()
+                    .map(|line| line.source.bytes.clone())
+                    .collect::<Vec<_>>()
+            };
+            let letters = SWEPT_LINE
+                .char_indices()
+                .filter(|(_, letter)| !letter.is_whitespace())
+                .map(|(at, _)| at)
+                .collect::<Vec<_>>();
+            let colour_at = |at: usize| {
+                swept_drawn
+                    .lines
+                    .iter()
+                    .find(|line| line.holds(at))
+                    .and_then(|line| line.run_at(at))
+                    .map(|run| run.color)
+            };
+            let expected = |at: usize| {
+                if blending.letter.contains(&at) {
+                    blended
+                } else if at < wiped.sung_to {
+                    Hsla::from(rgb(SUNG_ON))
+                } else {
+                    Hsla::from(rgb(UNSUNG_ON))
+                }
+            };
+
+            assert!(swept_drawn.lines.len() > 1, "{:?}", swept_drawn.words());
+            assert_eq!(broken(&swept_drawn), broken(&unswept));
+            assert!(
+                swept_drawn.stays_within_its_box(),
+                "{:?}",
+                swept_drawn.words()
+            );
+            assert!(swept_drawn.stands_as(TextAlign::Center));
+            assert!(swept_drawn.goes_down_a_line_at_a_time());
+            assert!(swept_drawn.says(SWEPT_LINE));
+            assert!(
+                letters
+                    .iter()
+                    .all(|at| colour_at(*at) == Some(expected(*at))),
+                "{:?}",
+                letters.iter().map(|at| colour_at(*at)).collect::<Vec<_>>()
+            );
+
+            for line in &swept_drawn.lines {
+                let held = letters.iter().filter(|at| line.holds(**at));
+                let sung = held
+                    .clone()
+                    .filter(|at| **at < blending.letter.start)
+                    .map(|at| line.x_of(*at));
+                let unsung = held
+                    .filter(|at| **at >= blending.letter.end)
+                    .map(|at| line.x_of(*at))
+                    .fold(Pixels::MIN, Pixels::max);
+
+                assert!(sung.into_iter().all(|x| x > unsung), "{:?}", line.words());
             }
-        };
-
-        assert!(swept_drawn.lines.len() > 1, "{:?}", swept_drawn.words());
-        assert_eq!(broken(&swept_drawn), broken(&unswept));
-        assert!(
-            swept_drawn.stays_within_its_box(),
-            "{:?}",
-            swept_drawn.words()
-        );
-        assert!(swept_drawn.stands_as(TextAlign::Center));
-        assert!(swept_drawn.goes_down_a_line_at_a_time());
-        assert!(swept_drawn.says(SWEPT_LINE));
-        assert!(
-            letters
-                .iter()
-                .all(|at| colour_at(*at) == Some(expected(*at))),
-            "{:?}",
-            letters.iter().map(|at| colour_at(*at)).collect::<Vec<_>>()
-        );
-
-        for line in &swept_drawn.lines {
-            let held = letters.iter().filter(|at| line.holds(**at));
-            let sung = held
-                .clone()
-                .filter(|at| **at < blending.letter.start)
-                .map(|at| line.x_of(*at));
-            let unsung = held
-                .filter(|at| **at >= blending.letter.end)
-                .map(|at| line.x_of(*at))
-                .fold(Pixels::MIN, Pixels::max);
-
-            assert!(sung.into_iter().all(|x| x > unsung), "{:?}", line.words());
         }
     }
 }
