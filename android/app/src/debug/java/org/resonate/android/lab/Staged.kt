@@ -9,6 +9,7 @@ import android.os.LocaleList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -73,6 +74,8 @@ import org.resonate.android.nativecore.KeptHistory
 import org.resonate.android.nativecore.LoopNudge
 import org.resonate.android.nativecore.LoopSide
 import org.resonate.android.nativecore.LossyRestoration
+import org.resonate.android.nativecore.LyricNudge
+import org.resonate.android.nativecore.LyricsStanding
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.MusicProvider
 import org.resonate.android.nativecore.MusicbrainzCopy
@@ -86,6 +89,7 @@ import org.resonate.android.nativecore.OutputStream
 import org.resonate.android.nativecore.PartyReactionKind
 import org.resonate.android.nativecore.ProfileFollowed
 import org.resonate.android.nativecore.ReleaseNotHeld
+import org.resonate.android.nativecore.RemoteControl
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.nativecore.RoomCorrection
@@ -170,6 +174,7 @@ import org.resonate.android.ui.library.ArtistScreen
 import org.resonate.android.ui.library.ArtistsPresses
 import org.resonate.android.ui.library.ArtistsShelf
 import org.resonate.android.ui.library.ArtistsState
+import org.resonate.android.ui.library.ExplorePlaylistPresses
 import org.resonate.android.ui.library.FavouritesCover
 import org.resonate.android.ui.library.LibraryOpening
 import org.resonate.android.ui.library.LibraryPage
@@ -214,6 +219,7 @@ import org.resonate.android.ui.player.ZonesPresses
 import org.resonate.android.ui.player.ZonesState
 import org.resonate.android.ui.search.LibraryScope
 import org.resonate.android.ui.search.LibraryShown
+import org.resonate.android.ui.search.OnlineResultsPresses
 import org.resonate.android.ui.search.OnlineTop
 import org.resonate.android.ui.search.OnlineView
 import org.resonate.android.ui.search.SearchPage
@@ -222,12 +228,13 @@ import org.resonate.android.ui.search.SearchState
 import org.resonate.android.ui.search.WantedPage
 import org.resonate.android.ui.search.WantedPresses
 import org.resonate.android.ui.search.WantedState
-import org.resonate.android.ui.server.ServedPresses
+import org.resonate.android.ui.server.ServedPagePresses
 import org.resonate.android.ui.server.ServerPage
 import org.resonate.android.ui.server.ServerPageState
 import org.resonate.android.ui.server.ServerPresses
 import org.resonate.android.ui.settings.AppearancePage
 import org.resonate.android.ui.settings.AppearancePresses
+import org.resonate.android.ui.settings.DrivenPresses
 import org.resonate.android.ui.settings.FoldersPage
 import org.resonate.android.ui.settings.FoldersPresses
 import org.resonate.android.ui.settings.FoldersState
@@ -300,8 +307,8 @@ import org.resonate.android.ui.tools.DetailsPresses
 import org.resonate.android.ui.tools.DetailsState
 import org.resonate.android.ui.tools.InspectorState
 import org.resonate.android.ui.tools.LyricsPane
-import org.resonate.android.ui.tools.LyricsPresses
 import org.resonate.android.ui.tools.SingingAlong
+import org.resonate.android.ui.tools.SongLyricsPresses
 import org.resonate.android.ui.tools.VisualizerFrame
 import org.resonate.android.ui.tools.VisualizerPage
 import org.resonate.android.ui.tools.VisualizerPresses
@@ -856,6 +863,7 @@ fun SearchOnStage(
     scene: LabScene,
     scope: LibraryScope = LibraryScope.TOP,
     onlineTop: OnlineTop? = null,
+    onlineContent: (@Composable (PaddingValues) -> Unit)? = null,
 ) {
     val answer = scene.search
     val query = answer?.query.orEmpty()
@@ -873,11 +881,13 @@ fun SearchOnStage(
             recent = emptyList(),
             online = onlineTop != null || scene.online,
             onlineTop = onlineTop,
+            onlinePage = onlineContent != null,
         ),
         field = field,
         listState = listState,
         selection = selection,
         presses = Unpressed,
+        onlineContent = onlineContent ?: {},
     )
 }
 
@@ -1114,7 +1124,7 @@ fun ServerOnStage(scene: LabScene) {
     )
 }
 
-private fun stagedServed(scene: LabScene) =
+internal fun stagedServed(scene: LabScene) =
     ServedFound(
         artists =
             scene.artists.take(3).mapIndexed { index, artist ->
@@ -1198,7 +1208,7 @@ private fun stagedSyncConfig(scene: LabScene) =
         certificate = "",
     )
 
-private fun stagedSyncStatus(scene: LabScene) =
+internal fun stagedSyncStatus(scene: LabScene) =
     SyncStatus(
         standing = if (scene.online) SyncStanding.CONNECTED else SyncStanding.NEARBY,
         code = STAGED_SYNC_CODE,
@@ -1259,7 +1269,6 @@ val UNFILTERED =
 object Unpressed :
     PlayerPresses,
     MiniPlayerPresses,
-    LyricsPresses,
     LibraryPresses,
     SongsPresses,
     AlbumsPresses,
@@ -1279,6 +1288,7 @@ object Unpressed :
     MarksPresses,
     HomePresses,
     SearchPresses,
+    OnlineResultsPresses,
     BannersPresses,
     PartyPresses,
     EqualiserPresses,
@@ -1297,10 +1307,13 @@ object Unpressed :
     ProviderAccountPresses,
     MusicbrainzCopyPresses,
     ServerPresses,
-    ServedPresses,
+    ServedPagePresses,
     ScrobblingPresses,
     SpotifyPresses,
     SongCollectionPresses,
+    ExplorePlaylistPresses,
+    SongLyricsPresses,
+    DrivenPresses,
     DetailsPresses,
     AnalysisPresses,
     VisualizerPresses,
@@ -1309,6 +1322,44 @@ object Unpressed :
     OrganisePresses,
     WrappedPresses,
     SyncPresses {
+    override fun retry() {}
+
+    override fun play(index: Int) {}
+
+    override fun shuffle() {}
+
+    override fun download(songs: List<SearchSong>) {}
+
+    override fun retryServed() {}
+
+    override fun openAlbum(album: ServedAlbum) {}
+
+    override fun control(zone: UInt, control: RemoteControl, queueRevision: ULong?) {}
+
+    override fun refreshLyrics() {}
+
+    override fun nudgeLyrics(nudge: LyricNudge) {}
+
+    override fun saveLyricsBeside(standing: LyricsStanding) {}
+
+    override fun saveLyricsIntoTags() {}
+
+    override fun back() = false
+
+    override fun followProfile(link: String, keptInStep: Boolean) {}
+
+    override fun open(view: OnlineView) {}
+
+    override fun more() {}
+
+    override fun saveAll(songs: List<SearchSong>) {}
+
+    override fun pressSong(song: SearchSong) {}
+
+    override fun import(name: String, songs: List<SearchSong>) {}
+
+    override fun importLinked(link: String, name: String, songs: List<SearchSong>, keptInStep: Boolean) {}
+
     override fun retryCollection() {}
 
     override fun addCollectionToPlaylist(tracks: List<Track>) {}

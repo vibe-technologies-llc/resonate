@@ -82,10 +82,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.resonate.android.R
 import org.resonate.android.lyricsKey
-import org.resonate.android.nativecore.LyricDetail
 import org.resonate.android.nativecore.LyricFrame
 import org.resonate.android.nativecore.LyricNudge
 import org.resonate.android.nativecore.LyricSheet
+import org.resonate.android.nativecore.LyricTiming
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.Resonate
@@ -116,7 +116,7 @@ interface LyricsPresses {
     fun singAlong(enabled: Boolean)
 }
 
-private class ModelLyricsPresses(
+internal class ModelLyricsPresses(
     private val resonate: Resonate,
     private val song: ULong,
 ) : LyricsPresses {
@@ -157,15 +157,7 @@ fun LyricsPane(
 }
 
 @Composable
-fun LyricsView(track: Track, style: TextStyle, modifier: Modifier = Modifier) {
-    val resonate = LocalResonate.current
-    val song = track.lyricsKey
-    val presses = remember(resonate, song) { ModelLyricsPresses(resonate, song) }
-    LyricsContent(rememberLyricsState(resonate, song), style, presses, modifier)
-}
-
-@Composable
-private fun rememberLyricsState(resonate: Resonate, song: ULong): LyricsState {
+internal fun rememberLyricsState(resonate: Resonate, song: ULong): LyricsState {
     val features = resonate.features
     val sheet by features.lyrics.collectAsStateWithLifecycle()
     val loading by features.lyricsLoading.collectAsStateWithLifecycle()
@@ -198,7 +190,7 @@ private fun rememberLyricsState(resonate: Resonate, song: ULong): LyricsState {
 }
 
 @Composable
-private fun LyricsContent(state: LyricsState, style: TextStyle, presses: LyricsPresses, modifier: Modifier) {
+internal fun LyricsContent(state: LyricsState, style: TextStyle, presses: LyricsPresses, modifier: Modifier) {
     val shown = state.sheet
     Box(modifier.testTag("lyrics"), contentAlignment = Alignment.Center) {
         when {
@@ -227,14 +219,7 @@ private fun LyricsContent(state: LyricsState, style: TextStyle, presses: LyricsP
 }
 
 @Composable
-fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
-    val features = LocalResonate.current.features
-    val sheet by features.lyrics.collectAsStateWithLifecycle()
-    val shown =
-        sheet?.takeIf {
-            it.trackId == track.lyricsKey && it.lines.isNotEmpty() && it.detail != LyricDetail.UNSYNCED
-        } ?: return
-    val timing = shown.timing
+fun LyricTiming(timing: LyricTiming, nudge: (LyricNudge) -> Unit, modifier: Modifier = Modifier) {
     val putBack = stringResource(R.string.lyrics_as_written)
     Row(
         modifier.fillMaxWidth().testTag("lyric-timing"),
@@ -242,7 +227,7 @@ fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
-            onClick = { features.nudgeLyrics(track.lyricsKey, LyricNudge.EARLIER) },
+            onClick = { nudge(LyricNudge.EARLIER) },
             modifier = Modifier.testTag("lyrics-earlier"),
         ) {
             Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.lyrics_earlier))
@@ -259,13 +244,13 @@ fun LyricTiming(track: Track, modifier: Modifier = Modifier) {
                         enabled = timing.moved,
                         role = Role.Button,
                         onClickLabel = putBack,
-                        onClick = { features.nudgeLyrics(track.lyricsKey, LyricNudge.AS_WRITTEN) },
+                        onClick = { nudge(LyricNudge.AS_WRITTEN) },
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .testTag("lyrics-as-written"),
         )
         IconButton(
-            onClick = { features.nudgeLyrics(track.lyricsKey, LyricNudge.LATER) },
+            onClick = { nudge(LyricNudge.LATER) },
             modifier = Modifier.testTag("lyrics-later"),
         ) {
             Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.lyrics_later))

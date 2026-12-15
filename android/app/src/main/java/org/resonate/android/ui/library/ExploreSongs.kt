@@ -398,6 +398,23 @@ internal fun MixIntoQueueButton() {
     }
 }
 
+data class ExplorePlaylistState(
+    val name: String,
+    val playlist: ExplorePlaylist?,
+    val loading: Boolean,
+    val held: Set<String>,
+)
+
+interface ExplorePlaylistPresses {
+    fun retry()
+
+    fun play(index: Int)
+
+    fun shuffle()
+
+    fun download(songs: List<SearchSong>)
+}
+
 @Composable
 fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
     val resonate = LocalResonate.current
@@ -412,17 +429,51 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
         loaded.valueOrNull()?.playlists?.firstOrNull { it.id == screen.id }
     val held = DownloadPlan.held(jobs)
 
-    Page(playlist?.name ?: screen.name, supplied = true) { padding ->
+    val presses = object : ExplorePlaylistPresses {
+        override fun retry() {
+            retry++
+        }
+
+        override fun play(index: Int) {
+            val uris = playlist?.songs.orEmpty().map { it.song.uri }
+            resonate.playback.playServed(uris, index)
+        }
+
+        override fun shuffle() {
+            val uris = playlist?.songs.orEmpty().map { it.song.uri }.shuffled()
+            resonate.playback.playServed(uris, 0)
+        }
+
+        override fun download(songs: List<SearchSong>) {
+            if (songs.isNotEmpty()) downloads.request(songs) { choosing = songs }
+        }
+    }
+    ExplorePlaylistPage(
+        ExplorePlaylistState(screen.name, playlist, loaded is Loaded.Loading, held),
+        presses,
+        downloadCard = { DownloadCard(downloads) },
+    )
+    choosing?.let { songs -> DownloadChooser(songs, downloads) { choosing = null } }
+}
+
+@Composable
+fun ExplorePlaylistPage(
+    state: ExplorePlaylistState,
+    presses: ExplorePlaylistPresses,
+    downloadCard: @Composable () -> Unit = {},
+) {
+    val playlist = state.playlist
+    Page(playlist?.name ?: state.name, supplied = true) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag("explore-playlist"),
             contentPadding =
                 PaddingValues(
                     top = padding.calculateTopPadding() + 8.dp,
                     bottom = padding.calculateBottomPadding() + 24.dp,
                 ),
         ) {
-            item("downloads") { DownloadCard(downloads) }
-            if (loaded is Loaded.Loading && playlist == null) {
+            item("downloads") { downloadCard() }
+            if (state.loading && playlist == null) {
                 item("loading") {
                     Text(
                         stringResource(R.string.explore_loading),
@@ -437,7 +488,7 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
                             stringResource(R.string.explore_playlist_gone),
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        TextButton(onClick = { retry++ }) {
+                        TextButton(onClick = presses::retry) {
                             Text(stringResource(R.string.explore_retry))
                         }
                     }
@@ -470,37 +521,21 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = {
-                                    resonate.playback.playServed(playlist.songs.map { it.song.uri }, 0)
-                                }
-                            ) {
+                            Button(onClick = { presses.play(0) }) {
                                 Icon(Icons.Rounded.PlayArrow, null)
                                 Text(stringResource(R.string.rows_play))
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    val shuffled = playlist.songs.map { it.song.uri }.shuffled()
-                                    resonate.playback.playServed(shuffled, 0)
-                                }
-                            ) {
+                            OutlinedButton(onClick = presses::shuffle) {
                                 Icon(Icons.Rounded.Shuffle, null)
                                 Text(stringResource(R.string.rows_shuffle))
                             }
-                            IconButton(
-                                onClick = {
-                                    val pending = playlist.songs.map { it.download }
-                                    if (pending.isNotEmpty()) {
-                                        downloads.request(pending) { choosing = pending }
-                                    }
-                                }
-                            ) {
+                            IconButton(onClick = { presses.download(playlist.songs.map { it.download }) }) {
                                 Icon(
                                     Icons.Rounded.Download,
                                     stringResource(R.string.explore_download_all),
                                 )
                             }
-                            IconButton(onClick = { retry++ }) {
+                            IconButton(onClick = presses::retry) {
                                 Icon(Icons.Rounded.Refresh, stringResource(R.string.explore_refresh))
                             }
                         }
@@ -508,15 +543,10 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
                 }
                 itemsIndexed(playlist.songs, key = { _, offer -> offer.song.uri }) { index, offer ->
                     val song = offer.song
-                    val queued = offer.download.heldKey() in held
+                    val queued = offer.download.heldKey() in state.held
                     Row(
                         Modifier.fillMaxWidth()
-                            .clickable {
-                                resonate.playback.playServed(
-                                    playlist.songs.map { it.song.uri },
-                                    index,
-                                )
-                            }
+                            .clickable { presses.play(index) }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -539,9 +569,7 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
                         }
                         IconButton(
                             enabled = !queued,
-                            onClick = {
-                                downloads.request(listOf(offer.download)) { choosing = listOf(offer.download) }
-                            },
+                            onClick = { presses.download(listOf(offer.download)) },
                         ) {
                             Icon(
                                 if (queued) Icons.Rounded.Check else Icons.Rounded.Download,
@@ -556,5 +584,4 @@ fun ExplorePlaylistScreen(screen: Screen.ExplorePlaylist) {
             }
         }
     }
-    choosing?.let { songs -> DownloadChooser(songs, downloads) { choosing = null } }
 }

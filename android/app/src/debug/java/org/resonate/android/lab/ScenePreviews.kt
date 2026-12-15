@@ -492,3 +492,45 @@ private fun ScanAndSyncPreview(@PreviewParameter(DeviceActivitySceneNames::class
 private fun FetchingPreview(@PreviewParameter(DeviceActivitySceneNames::class) scene: String) {
     OnStage(scene) { FetchingOnStage(it) }
 }
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ExplorePlaylistPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { ExplorePlaylistOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SyncDevicePreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { SyncDeviceOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ServedArtistPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { ServedArtistOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ServedAlbumPreview(@PreviewParameter(SongPageSceneNames::class) scene: String) {
+    OnStage(scene) { ServedAlbumOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun SongLyricsPreview(@PreviewParameter(LyricsSceneNames::class) scene: String) {
+    OnStage(scene) { SongLyricsOnStage(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun OnlineResultsPreview(@PreviewParameter(SearchResultSceneNames::class) scene: String) {
+    OnStage(scene) { OnlineResultsOnStage(it) }
+}

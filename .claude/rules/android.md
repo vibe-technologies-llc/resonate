@@ -1998,7 +1998,7 @@ are off; *Save queue as playlist* leaves served rows out (`ServedTest`, `ServerW
 like a served row (`pictureKey`, `rowKey`) and its cover is `Served.bitmap` too, asked through
 `streamed_cover` and keyed by the uri and `Track.artRevision` (the party), a failure not
 remembered since the head may not have arrived. Its lyrics pane runs on `Track.lyricsKey` (the
-boundary's `StreamedKey`), which `Place.track`, `LyricsView`, `LyricTiming` and `LyricLines` use in
+boundary's `StreamedKey`), which `Place.track`, `rememberLyricsState` and `LyricLines` use in
 place of the id (`ServedTest`). **A served
 song is counted and starred** (`mobile.md`): its listens are in the statistics with no change here, and
 a song row whose `ServedSong.favourite` is not null draws `ServedStar`, a star toggled at once and put
@@ -2263,7 +2263,9 @@ marked) and `ModelPresses` (a `PlayerPresses`) for `NowPlayingScreen`, which tak
 key handling as a modifier. It draws its lyrics, served download and sheet slots inside the
 artwork's theme. The wired `LyricsPane` supplies `LyricsState`, the zone's `SingingAlong`, and
 `ModelLyricsPresses` to the plain pane. The state carries the song's sheet, whether to follow it,
-and the empty state's flags. Only the lines read the clock's `State<LyricFrame?>`. The song's lyrics page shares `LyricsContent`.
+and the empty state's flags. Only the lines read the clock's `State<LyricFrame?>`.
+`LyricsScreen` supplies `SongLyricsState` and `SongLyricsPresses` to `SongLyricsPage`,
+which shares `LyricsContent` with the pane and also draws the timing and save controls.
 `MiniPlayer` gives `MiniPlayerCapsule` a `MiniPlayerState`, the position as a `State<Long>`, and
 `ModelMiniPlayerPresses` for transport and expansion. `LibraryScreen` builds
 `LibraryState` and `ModelLibraryPresses` for `LibraryPage`, whose shelves are a slot; `SongsTab`
@@ -2287,7 +2289,8 @@ The wired screens host the dialogs and sheets for their page actions.
 `FavouritesScreen`, `MixScreen` and `SuggestedScreen` share `SongCollectionPage`, which takes a
 `SongCollectionState` and the Explore rows and counts when offered. `ModelSongCollectionPresses`
 wires playback, Explore, selection and queue actions. The wired collection owns the Explore feed
-and download chooser.
+and download chooser. `ExplorePlaylistScreen` supplies `ExplorePlaylistState` and
+`ExplorePlaylistPresses` to `ExplorePlaylistPage` and owns the download card and chooser.
 `DetailsScreen` draws `DetailsPage` from `DetailsState` (including `InspectorState`), and
 `AnalysisScreen` draws `AnalysisPage` from `AnalysisState`. `VisualizerScreen` owns the lifecycle
 of the tap and rotation, giving `VisualizerPage` its drawing state so only the plot reads each
@@ -2323,11 +2326,17 @@ the year in review, so a stage fixes all three), `SuggestionsScreen` `Suggestion
 implements), `ScrobblingScreen` `ScrobblingPage` (a `ScrobblingState`), `SpotifyScreen`
 `SpotifyPage` (a `SpotifyState`) and `SyncScreen` `SyncPage` (a `SyncPageState`, which carries the
 device-control wording, a native call, and takes a driven device's zones as a slot).
+`SyncDeviceScreen` supplies a `SyncDeviceState` and `DrivenPresses` to `SyncDevicePage`,
+whose zones share `DrivenDeviceContent` with the slot on `SyncPage`. The wired screens
+own the lifecycle of the remote watch. `ServedArtistScreen` and `ServedAlbumScreen` give
+`ServedArtistPage` and `ServedAlbumPage` their loaded state and `ServedPagePresses`.
 `HomeScreen` builds `HomeState` and `ModelHomePresses` (`HomePresses`) for `HomePage`; the state
 carries the greeting's hour, the glance's day and its time zone, so a stage fixes all three.
 `SearchScreen` builds `SearchState` and `ModelSearchPresses` (`SearchPresses`) for `SearchPage`,
 which draws the library answer through `LibraryResults` and takes slots for the selection bar, the
-`DownloadCard` and the online page (`OnlineResults`). `Welcome` and `WelcomeWords` take their two
+`DownloadCard` and the online page (`OnlineResults`). The wired online page collects
+`OnlineResultsState`, including the services a link names, and supplies `OnlineResultsPresses`
+and a download card to the plain overload. `Welcome` and `WelcomeWords` take their two
 presses. `PartyScreen` builds `ModelPartyPresses` (`PartyPresses`) for `PartyPage`, which takes the
 `ListeningParty` (none shows *Listen together*) and the host's invitation link as a slot.
 `InvitationLinkContent` draws the link, QR code and buttons with copy and share supplied as
@@ -2358,7 +2367,9 @@ schemes inline and draws under `ResonateTheme` with the mauve accent, light or d
 `ServerOnStage`, `ScrobblingOnStage`, `SpotifyOnStage`, `SyncOnStage`, `QueueOnStage`, `ZonesOnStage`, `SpeedOnStage`, `MarksOnStage`, `SignalPathOnStage`, `PartyOnStage`,
 `PartyHostOnStage`, `BannersOnStage` (the shell on the Library's songs under its banners and
 mini-player), `ScanAndSyncOnStage`, `FetchingOnStage`,
-`FavouritesOnStage`, `MixOnStage`, `DetailsOnStage`, `AnalysisOnStage`, `VisualizerOnStage`,
+`FavouritesOnStage`, `MixOnStage`, `ExplorePlaylistOnStage`, `SyncDeviceOnStage`,
+`ServedArtistOnStage`, `ServedAlbumOnStage`, `SongLyricsOnStage`, `OnlineResultsOnStage`,
+`DetailsOnStage`, `AnalysisOnStage`, `VisualizerOnStage`,
 `WelcomeOnStage`, `IdenticalSongsOnStage`, `OrganiseOnStage`, `WrappedOnStage` and
 `Unpressed` (every press ignored). The analysis stage draws fixed levels, a generated
 waveform envelope and spectrum, and a lossless verdict. The visualiser draws a fixed angle,
@@ -2378,7 +2389,11 @@ MusicBrainz. There the scene's online state also picks between two states of a p
 none, a saved account or one being added, a copy held or arriving, a browsed server or a service
 that shows nothing until searched). `SearchOnStage` draws a chosen library scope, and `OnlineSearchOnStage` gives it a
 fixed `OnlineTop` for the inline section on the Top scope, using the same rows as the nested
-`OnlineResults` page. A sheet is staged as its content at full
+`OnlineResults` page. `OnlineResultsOnStage` opens the nested songs result inside Search.
+The Explore playlist uses the lab mix's songs as served offers with one already held.
+The paired desktop shows the scene's queue and zones, and the served pages use the same
+Subsonic catalog as the server stage. The song's lyrics page draws the same timed lines
+as the lyrics pane, with the song title, timing and save controls. A sheet is staged as its content at full
 size under a drag handle, never through a live `ModalBottomSheet`, so no animation decides a shot;
 the zones stage lists the settings stages' USB output.
 `DeviceActivityStages.kt` gives the party host a fixed example invitation and QR, a named guest
@@ -2413,6 +2428,9 @@ and to the listening glance for a reference of each, and `SearchScenesTest` to t
 a scene with a query.
 `SearchResultScenesTest` draws the Songs, Albums and Artists scopes in `long-titles` and
 `hebrew-rtl`, and captures each scene's Top scope scrolled to its inline online results.
+`OnlineResultsScenesTest` draws the nested songs result in those same scenes.
+`ExplorePlaylistScenesTest`, `SyncDeviceScenesTest`, `ServedArtistScenesTest`,
+`ServedAlbumScenesTest` and `SongLyricsScenesTest` draw `playing-with-lyrics` and `hebrew-rtl`.
 `AlbumPageScenesTest`, `ArtistPageScenesTest` and `PlaylistPageScenesTest` each draw
 `hebrew-rtl`, `long-titles` and `huge-library`. The artist test captures the header and album shelf,
 then scrolls to the songs for a second reference. `SettingsScenesTest`, `AppearanceScenesTest`,

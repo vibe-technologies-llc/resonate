@@ -1,19 +1,54 @@
 package org.resonate.android.lab
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import org.resonate.android.nativecore.SearchAlbum
 import org.resonate.android.nativecore.SearchArtist
 import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.ui.search.OnlineAnswer
+import org.resonate.android.ui.search.OnlineKind
+import org.resonate.android.ui.search.OnlineResults
+import org.resonate.android.ui.search.OnlineResultsState
+import org.resonate.android.ui.search.OnlineScroll
 import org.resonate.android.ui.search.OnlineSection
+import org.resonate.android.ui.search.OnlineShown
 import org.resonate.android.ui.search.OnlineTop
+import org.resonate.android.ui.search.OnlineTrail
+import org.resonate.android.ui.search.OnlineView
 
 val SEARCH_RESULT_SCENES = listOf("long-titles", "hebrew-rtl")
 
 @Composable
 fun OnlineSearchOnStage(scene: LabScene) {
-    val answer = if (scene.language == "he") hebrewOnlineAnswer else englishOnlineAnswer
-    SearchOnStage(scene, onlineTop = answer)
+    SearchOnStage(scene, onlineTop = stagedOnlineAnswer(scene))
 }
+
+@Composable
+fun OnlineResultsOnStage(scene: LabScene) {
+    val songs = (stagedOnlineAnswer(scene).songs as OnlineSection.Ready).items
+    val scroll = remember { OnlineScroll() }
+    SearchOnStage(
+        scene,
+        onlineContent = { padding ->
+            OnlineResults(
+                OnlineResultsState(
+                    trail = OnlineTrail().opened(OnlineView.Found(OnlineKind.SONGS)),
+                    shown = OnlineShown.Ready(OnlineAnswer.Songs(songs), more = false),
+                    online = true,
+                    following = emptySet(),
+                    profileService = null,
+                    playlistService = null,
+                ),
+                Unpressed,
+                scroll,
+                padding,
+            )
+        },
+    )
+}
+
+private fun stagedOnlineAnswer(scene: LabScene): OnlineTop =
+    if (scene.language == "he") hebrewOnlineAnswer else englishOnlineAnswer
 
 private val englishOnlineAnswer =
     onlineAnswer(
