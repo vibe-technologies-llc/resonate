@@ -40,6 +40,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -63,6 +64,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -418,10 +420,12 @@ fun Field(
     enabled: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
     error: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
 ) {
     var revealed by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
+        textStyle = textStyle,
         onValueChange = onValueChange,
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingText = supporting?.let { { Text(it) } },

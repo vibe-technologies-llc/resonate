@@ -51,12 +51,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 ## Window
 
 ## Android
-- [S · 0.22.1] In Hebrew, *Organise* displays the layout template with its fields and separators
-  reordered. Mixed Hebrew and Latin file paths in the move preview also reorder components and can
-  put a file extension before the name
-- [S · 0.22.1] On Hebrew Home, a paired device or handoff with a Latin name aligns its title to
-  the left edge of the text column and its subtitle to the right, separating them across the row
-  at 360 dp (`home-devices-hebrew-rtl` references).
 
 ## macOS
 - [S · blocked: a Mac] The desktop capture reads the aggregate's first input stream, never checked

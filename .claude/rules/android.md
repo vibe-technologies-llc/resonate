@@ -61,6 +61,13 @@ helpers and refuses a `values-iw` string that writes a figure and its unit apart
 right-to-left layout, so it fills from the side its thumb starts from, loop band and all
 (`CommitSliderDirectionTest`).
 
+Organise draws the editable template with `TextStyle.leftToRight`, leaving the field's label and
+help in the layout's direction. Both paths in a proposed move use `Bidi.path`, which isolates
+the whole path left to right and bounds right-to-left components and the filename extension so
+the slashes and the extension stay in their written order. On Home a device or handoff aligns
+both lines to the side picked by the name's first strong letter, falling back to the layout's
+start for a name with no strong letter. The status or song count keeps the catalog's direction.
+
 `MainActivity` is a `ComponentActivity` that draws edge to edge and sets `ResonateApp`; it keeps
 the `MediaController` connection (made again on start where none is, or the last one failed or was
 lost) and implements `ui.Host` (folder and room-response pickers,
@@ -2428,6 +2435,8 @@ listener (`sync-follow`), and `SuggestionsScenesTest` scrolls to Explore only of
 tags, Analysis its levels, Welcome the Look step, and Organise the proposed moves. Identical
 Songs shows the empty result because these scenes carry no identical files. `WrappedScenesTest`
 draws the first two slides from `long-titles` and `hebrew-rtl`.
+The Hebrew Organise shots hold the layout template and mixed-script destinations, and
+`OrganiseSentencesTest` holds the isolated source path inside its Hebrew sentence.
 `QueueScenesTest` draws `empty`, `playing-with-lyrics`, `hebrew-rtl` and `long-titles`;
 `ZonesScenesTest` the last three; `SpeedScenesTest` `playing-with-lyrics` and `hebrew-rtl`;
 `MarksScenesTest` those two with `empty`, `offline` and `long-titles`; `SignalPathScenesTest` those
@@ -2436,7 +2445,8 @@ two with `empty`. `PartyScenesTest` draws `party-guest`, at its top and its end 
 notice, and `offline`, where no banner stands since the app raises none for being offline.
 `DeviceActivityScenesTest` draws `playing-with-lyrics` and `hebrew-rtl` in light and dark.
 Its references show the party invitation, then the guest controls, hand-over and request actions.
-Home is scrolled to its new releases and to its devices and handoff. The footer shows each of the
+Home is scrolled to its new releases and to its devices and handoff, holding the alignment of the
+Latin device names with their Hebrew subtitles. The footer shows each of the
 two staged progress states, with the indeterminate indicators captured at a fixed Compose frame.
 The tests compare against the references in
 `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`

@@ -5,6 +5,7 @@ import android.provider.DocumentsContract
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import org.resonate.android.Bidi
 import org.resonate.android.OrganiseSentences
 import org.resonate.android.R
 import org.resonate.android.Words
@@ -40,6 +42,7 @@ import org.resonate.android.nativecore.organiseLayoutProblem
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
+import org.resonate.android.ui.components.leftToRight
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.words
@@ -202,6 +205,7 @@ fun OrganisePage(state: OrganisePageState, presses: OrganisePresses) {
                     supporting = problem ?: stringResource(R.string.organise_fields),
                     error = problem != null,
                     keyboardType = KeyboardType.Uri,
+                    textStyle = LocalTextStyle.current.leftToRight(),
                     modifier = Modifier.testTag("organise-layout"),
                 )
             }
@@ -268,7 +272,7 @@ fun OrganisePage(state: OrganisePageState, presses: OrganisePresses) {
                     items(moves.take(OrganiseSentences.LISTED_AT_MOST), key = { "move-${it.id}" }) {
                         move ->
                         SettingRow(
-                            move.to.joinToString(" / "),
+                            Bidi.path(move.to),
                             supporting = OrganiseSentences.shown(words, move.from, state.rootId),
                         )
                     }

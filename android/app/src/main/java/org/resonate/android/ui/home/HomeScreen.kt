@@ -330,6 +330,7 @@ private fun HomeFeedList(state: HomeState, presses: HomePresses, padding: Paddin
                         onClick = { presses.open(Screen.SyncDevice(device.id)) },
                         leading = { IconTile(iconFor(device)) },
                         modifier = Modifier.testTag("home-device"),
+                        supportingFollowsTitle = true,
                     )
                 }
             }
@@ -343,7 +344,9 @@ private fun HomeFeedList(state: HomeState, presses: HomePresses, padding: Paddin
                 )
             }
             state.handoffs.forEach { handoff ->
-                item("handoff-${handoff.id}") { HandoffRow(handoff, onClick = { presses.continueFrom(handoff) }) }
+                item("handoff-${handoff.id}") {
+                    HandoffRow(handoff, onClick = { presses.continueFrom(handoff) }, supportingFollowsTitle = true)
+                }
             }
             item("together-title") { SectionHeader(stringResource(R.string.home_together)) }
             item("party") {

@@ -19,6 +19,27 @@ object Bidi {
             parts.joinToString(SEPARATOR)
         }
 
+    fun path(parts: List<String>, separator: String = " / "): String {
+        val name = parts.lastOrNull().orEmpty()
+        val dot = name.lastIndexOf('.')
+        val displayed = parts.map { if (reachesRightToLeft(it)) leftToRight(it) else it }
+        val withExtension =
+            if (reachesRightToLeft(name) && dot > 0) {
+                displayed.dropLast(1) + (leftToRight(name.take(dot)) + "." + leftToRight(name.drop(dot + 1)))
+            } else {
+                displayed
+            }
+        return leftToRight(withExtension.joinToString(separator))
+    }
+
+    fun startsRightToLeft(text: String): Boolean? =
+        text.codePoints()
+            .filter { directionality(it) in RIGHT_TO_LEFT || directionality(it) == Character.DIRECTIONALITY_LEFT_TO_RIGHT }
+            .findFirst()
+            .orElse(-1)
+            .takeIf { it >= 0 }
+            ?.let { directionality(it) in RIGHT_TO_LEFT }
+
     fun reachesRightToLeft(text: String): Boolean =
         text.codePoints().anyMatch { directionality(it) in RIGHT_TO_LEFT }
 
